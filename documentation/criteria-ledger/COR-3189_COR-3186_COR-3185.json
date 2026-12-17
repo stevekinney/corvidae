@@ -1,0 +1,174 @@
+{
+  "issue": "COR-3189_COR-3186_COR-3185",
+  "branch": "bureau-temporal/b3-contexts-goals-schedules",
+  "checkedAt": "8cf69f217f7fd0b01ea2c5f5363c041721e59a0b",
+  "briefVersion": "bd475ad1ac61",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-3189/AC1",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario.test-support.ts via session.integration.test.ts (5 pass); shown failing with contextId routing disabled (tmp/scratch/old-code-failure.log)"
+    },
+    {
+      "id": "COR-3189/AC2",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: append rows verbatim, continue answers, BAD_REQUEST when not ending in user/tool row"
+    },
+    {
+      "id": "COR-3189/AC3",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: supersede Update behind bureau-input-supersede-v1, receipt reads superseded"
+    },
+    {
+      "id": "COR-3189/AC4",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: tools run under request authority; failed check gives CONFLICT, no Run; credentials kept out of history"
+    },
+    {
+      "id": "COR-3189/AC5",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: another owner reads not-found and cannot continue"
+    },
+    {
+      "id": "COR-3189/AC6",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: Weft context ID refused with named not-found"
+    },
+    {
+      "id": "COR-3189/AC7",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: input naming an old incarnation gets not-found, not admitted"
+    },
+    {
+      "id": "COR-3189/AC8",
+      "status": "met-on-branch",
+      "evidence": "0.1.0 fixture replays in session-scenario; new histories replay; supersede behind bureau-input-supersede-v1; continuing Runs are a new Workflow type with no prior history (decision listed)"
+    },
+    {
+      "id": "COR-3189/AC9",
+      "status": "met-on-branch",
+      "evidence": "existingContext 'supported' in driver.test.ts and the 17-key table; agent-engine.integration.test.ts 1 pass unchanged"
+    },
+    {
+      "id": "COR-3189/AC10",
+      "status": "met-on-branch",
+      "evidence": "temporal-execution.md Contexts section: STARTS_WITH visibility, no search attribute, retention"
+    },
+    {
+      "id": "COR-3189/AC11",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: list, get, rename, archive, fork, delete, input on a Temporal context; engine-contexts.test.ts routing; contexts.test.ts visibility-lag test"
+    },
+    {
+      "id": "COR-3189/AC12",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: concurrent starts each a Run, repeated command ID returns original receipt, archived context CONFLICT"
+    },
+    {
+      "id": "COR-3186/AC1",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario.test-support.ts (5th test of session.integration.test.ts): continuer rejected then accepted, succeeded/validator-passed"
+    },
+    {
+      "id": "COR-3186/AC2",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario: refuser exhausted/attempt-limit-reached after maximumAttempts 2"
+    },
+    {
+      "id": "COR-3186/AC3",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario: attempts carry exact Run references (shown failing with the projection disabled, tmp/scratch/goal-old-code.log); cancel leaves attempt Workflow CANCELLED and no further attempt"
+    },
+    {
+      "id": "COR-3186/AC4",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario: Worker authorizeGoalAttempt before every attempt; denied owner fails with no attempt; unavailable pinned validator ends validator-infrastructure-error after one attempt"
+    },
+    {
+      "id": "COR-3186/AC5",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario: intruder get undefined, list empty, cancel not-found"
+    },
+    {
+      "id": "COR-3186/AC6",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario: Worker and host stop between attempts, new Worker and Bureau finish the goal, model asked twice in all, repeated create returns existing"
+    },
+    {
+      "id": "COR-3186/AC7",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario: continue, fork-from-baseline and fresh-from-artifact seeds asserted; maximumTotalSteps budget refused with UNSUPPORTED_CAPABILITY and nothing stored"
+    },
+    {
+      "id": "COR-3186/AC8",
+      "status": "met-on-branch",
+      "evidence": "0.1.0 fixture still replays; controller and attempt histories replay in session-goal-scenario; shared runSession change behind bureau-goal-attempt-v1; controller and attempt are new Workflow types (decision listed)"
+    },
+    {
+      "id": "COR-3186/AC9",
+      "status": "met-on-branch",
+      "evidence": "agent-engine.integration.test.ts 1 pass; 37 goal test files 982 pass with no edit"
+    },
+    {
+      "id": "COR-3186/AC10",
+      "status": "met-on-branch",
+      "evidence": "goal 'supported' in driver.test.ts and the 17-key table; guide no longer says unverified"
+    },
+    {
+      "id": "COR-3185/AC1",
+      "status": "not-met",
+      "evidence": "not implemented pending the decision"
+    },
+    {
+      "id": "COR-3185/AC2",
+      "status": "not-met",
+      "evidence": "not implemented pending the decision"
+    },
+    {
+      "id": "COR-3185/AC3",
+      "status": "not-met",
+      "evidence": "not implemented pending the decision"
+    },
+    {
+      "id": "COR-3185/AC4",
+      "status": "needs-decision",
+      "evidence": "native Schedule describe keeps only numActionsMissedCatchupWindow and numActionsSkippedOverlap counters (tmp/scratch/probe.log); Weft rows carry reason late or dst-gap with instants, windowStart, windowEnd (packages/weft/src/core/engine/schedule-missed-fires.ts lateMisses, gapMisses)"
+    },
+    {
+      "id": "COR-3185/AC5",
+      "status": "not-met",
+      "evidence": "not implemented pending the decision"
+    },
+    {
+      "id": "COR-3185/AC6",
+      "status": "not-met",
+      "evidence": "not implemented pending the decision"
+    },
+    {
+      "id": "COR-3185/AC7",
+      "status": "not-met",
+      "evidence": "not implemented pending the decision"
+    },
+    {
+      "id": "COR-3185/AC8",
+      "status": "not-met",
+      "evidence": "not implemented pending the decision"
+    },
+    {
+      "id": "COR-3185/AC9",
+      "status": "not-met",
+      "evidence": "not implemented pending the decision"
+    },
+    {
+      "id": "COR-3185/AC10",
+      "status": "not-met",
+      "evidence": "not implemented pending the decision"
+    },
+    {
+      "id": "COR-3185/AC11",
+      "status": "needs-decision",
+      "evidence": "probe: a native Schedule for 01:30 local fired at both 05:30Z and 06:30Z on 2026-11-01 (01:30 EDT and 01:30 EST), and for 02:30 local skipped 2026-03-08 silently, next firing 2026-03-09T06:30Z; Weft fires once (packages/weft/src/core/schedule/cron-zoned.ts header: a repeated local time resolves to its first instant)"
+    }
+  ]
+}
