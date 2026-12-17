@@ -330,6 +330,13 @@ const VALIDATOR_ACTIVITY_MARGIN_MILLISECONDS = 60 * 1000;
  * timeout always ends it first and the attempt records the verdict Weft records; `undefined` when
  * the session Activities' timeout already does.
  */
+/**
+ * The start-to-close timeout of the validation Activity of a goal that set no validator timeout
+ * (COR-3186): a year, so the validator runs as long as it does on Weft, which sets it no bound. Its
+ * heartbeat timeout still ends an attempt whose Worker stopped.
+ */
+export const UNBOUNDED_VALIDATION_MILLISECONDS = 365 * 24 * 60 * 60 * 1000;
+
 export function validationActivityTimeoutMilliseconds(
   validatorTimeoutMs: number | undefined,
 ): number | undefined {

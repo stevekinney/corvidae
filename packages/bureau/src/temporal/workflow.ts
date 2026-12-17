@@ -60,6 +60,7 @@ import {
   replayReview,
   sessionStateQuery,
   RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS,
+  UNBOUNDED_VALIDATION_MILLISECONDS,
   validationActivityTimeoutMilliseconds,
 } from './contract';
 import type { PersistedSessionTaint, SessionInputReceipt } from '@lostgradient/operative';
@@ -116,6 +117,13 @@ const goalAttemptPatch = 'bureau-goal-attempt-v1';
  * an attempt whose goal set such a timeout reaches this patch, which no Run recorded before it set.
  */
 const validatorTimeoutPatch = 'bureau-goal-validator-timeout-v1';
+/**
+ * COR-3186: a goal attempt whose goal set no validator timeout waits on its validator as Weft
+ * does, without the five minutes the session Activities may run: its validation Activity's
+ * start-to-close timeout is {@link UNBOUNDED_VALIDATION_MILLISECONDS}, and its heartbeat timeout
+ * still ends an attempt whose Worker stopped. Only such an attempt reaches this patch.
+ */
+const unboundedValidatorPatch = 'bureau-goal-validator-unbounded-v1';
 const supersedeInput = defineUpdate<InputUpdateOutcome, [InputCommand]>(
   sessionInputSupersedeUpdate,
 );
@@ -674,9 +682,13 @@ async function runSession(
     }
     accepting = false;
     if (start.goalAttempt !== undefined && result?.finishReason === 'stop-condition') {
-      const longer = validationActivityTimeoutMilliseconds(start.goalAttempt.timeoutMs);
+      const unbounded =
+        start.goalAttempt.timeoutMs === undefined && patched(unboundedValidatorPatch);
+      const longer = unbounded
+        ? UNBOUNDED_VALIDATION_MILLISECONDS
+        : validationActivityTimeoutMilliseconds(start.goalAttempt.timeoutMs);
       const validate =
-        longer !== undefined && patched(validatorTimeoutPatch)
+        longer !== undefined && (unbounded || patched(validatorTimeoutPatch))
           ? proxyActivities<SessionActivities>({
               ...activityOptions,
               startToCloseTimeout: longer,

@@ -231,6 +231,17 @@ function reviewCommandOf(request: ReviewCommand): ReviewCommand {
   return { ...decision, arguments: shown };
 }
 
+/**
+ * Whether `workflowId` is a Run of the continuing start whose first Workflow ID is `baseId`
+ * (COR-3189): `baseId` itself or one of `baseId-1`, `baseId-2` and so on.
+ */
+function runOfCommand(workflowId: string, baseId: string): boolean {
+  return (
+    workflowId === baseId ||
+    (workflowId.startsWith(`${baseId}-`) && /^\d+$/.test(workflowId.slice(baseId.length + 1)))
+  );
+}
+
 /** Whether a decision carries what only a tool approval's decision takes. */
 function hasApprovalFields(command: ReviewCommand): boolean {
   return command.reason !== undefined || Object.hasOwn(command, 'arguments');
@@ -469,10 +480,11 @@ export function createTemporalBureauExecution({
      * the context and command, whose identity names the context and its incarnation, seeded with
      * the context's conversation as it stands. A start first holds its command ID, as Weft's ledger
      * does, then claims the context with a revision of its record, which an archive must wait out
-     * or, once the claim lapses, refuse by taking the Run's Workflow ID first. That refusal stands
-     * only once the archive commits; one whose archive lost the context to another write leaves the
-     * start the next Workflow ID, `<run>-1` and so on. Once the Run exists, it checks the context
-     * again and cancels the Run when a deletion overtook it.
+     * or, once the claim lapses, refuse by taking the Run's Workflow ID first. A retry then tries
+     * the next Workflow ID, `<run>-1` and so on, which the context refuses while it is archived:
+     * the refusal stands while the archive does, and a start whose archive lost the context to
+     * another write, or that was unarchived since, runs there, as Weft admits it. Once the Run
+     * exists, it checks the context again and cancels the Run when a deletion overtook it.
      */
     async function continueContext(
       { agentName, commandId, contextId, input, principal, signal }: AgentExecutionStart,
@@ -511,17 +523,22 @@ export function createTemporalBureauExecution({
         // An exact retry answers first, as Weft's ledger does, before the archive is checked.
         const slot = await contexts.runSlot(baseId);
         if (slot.found !== undefined) return admittedOrRefused(slot.found, base);
-        const outcome = await startOnContext(slot, base, authority, {
-          agentName,
-          commandId,
-          contextId,
-          input,
-          principal,
-          signal,
-        });
+        const outcome = await startOnContext(
+          { workflowId: slot.workflowId, baseId },
+          base,
+          authority,
+          {
+            agentName,
+            commandId,
+            contextId,
+            input,
+            principal,
+            signal,
+          },
+        );
         // `undefined`: an archive took the Run's Workflow ID while the start stalled past its
-        // claim, so the start reads its slot again, where that refusal stands only if the archive
-        // committed.
+        // claim, so the start reads its slot again, the next Workflow ID, where the context refuses
+        // it while the archive stands.
         if (outcome !== undefined) return outcome;
       }
       throw new BureauError(
@@ -535,7 +552,7 @@ export function createTemporalBureauExecution({
      * `undefined` when an archive took the slot's Workflow ID before the Run started there.
      */
     async function startOnContext(
-      slot: { readonly workflowId: string; readonly refused?: string },
+      slot: { readonly workflowId: string; readonly baseId: string },
       base: Omit<SessionIdentity, 'incarnation'>,
       authority: StoredRequestContext | undefined,
       {
@@ -550,11 +567,15 @@ export function createTemporalBureauExecution({
       const { workflowId } = slot;
       const context = await contexts.resolve(contextId);
       if (context === undefined || context.principal !== principal) return missing;
-      // A start an archive refused, and every retry of its command, is refused once that archive
-      // has committed. A refusal whose archive lost the context to another write is passed by.
-      if (slot.refused !== undefined && contexts.refusalCommitted(context, slot.refused)) {
-        throw new ContextArchivedError(contextId);
+      // The command's Run at a later Workflow ID, once retention removed a refusal before it, so
+      // the slot reads free again: a retry answers with that Run rather than start another.
+      const started = context.runs.find(({ info }) => runOfCommand(info.workflowId, slot.baseId));
+      if (started !== undefined) {
+        const found = await describe(workflows.getHandle(started.info.workflowId));
+        if (found !== undefined) return admittedOrRefused(found, base);
       }
+      // A start an archive refused is refused while the context stays archived; once it is
+      // unarchived, a retry of its command starts at the next Workflow ID, as Weft admits it.
       contexts.assertOpen(context);
       if (context.agentName !== undefined && context.agentName !== agentName) {
         toBadRequest(

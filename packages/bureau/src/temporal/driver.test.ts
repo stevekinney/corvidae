@@ -178,6 +178,16 @@ describe('a start on a context racing an archive', () => {
     expect(await rejectionOf(start('a', contextId))).toMatchObject({ reason: 'context-archived' });
     // Its Run never started, so it ran no step.
     expect(temporal.executions.get(stalled)?.type).not.toBe(contextSessionWorkflowName);
+
+    // Once the context is unarchived, a retry of the refused command is admitted, as on Weft,
+    expect(await driver.contexts!.unarchive(contextId)).toMatchObject({ changed: true });
+    const retried = await start('a', contextId);
+    if (retried.status !== 'admitted') throw new Error('the retry was not admitted');
+    expect(retried.reference.run.id.split('@')[0]).toBe(`${stalled}-1`);
+    finish(retried.reference);
+    // and once retention removes the refusal before its Run, a retry still answers with that Run.
+    temporal.executions.delete(stalled);
+    expect(await start('a', contextId)).toEqual(retried);
   });
 
   it('admits a stalled start whose refusal came from an archive that lost the context to another start', async () => {
