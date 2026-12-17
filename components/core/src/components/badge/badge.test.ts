@@ -414,3 +414,12 @@ describe('Badge — the variants example', () => {
     expect(example).toContain('variant="accent"');
   });
 });
+
+describe('Badge size steps', () => {
+  test('the small badge takes more inline padding than the extra-small one', async () => {
+    const css = await Bun.file(new URL('./badge.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\[data-cinder-size='sm'\] \{[^}]*padding: 0 var\(--cinder-space-1-5\);/s,
+    );
+  });
+});

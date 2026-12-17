@@ -152,6 +152,7 @@
 
   @media (hover: hover) {
     .cinder-text__toggle:hover {
+      color: var(--cinder-accent-text-hover);
       text-decoration: underline;
     }
   }
@@ -177,7 +178,9 @@
    * box). The span keeps that room itself, so nothing it holds overruns it. */
   .cinder-text__actions {
     min-inline-size: 0;
-    padding-inline-end: var(--cinder-space-0-5);
+    /* The Link's negative end margin is space-1; the earlier space-0-5 here left it 2px short, which
+     * is the 2px the probe still read in round four. The padding equals the margin it receives. */
+    padding-inline-end: var(--cinder-space-1);
   }
 
   /* The tooltip's wrapper fills the line and may shrink, so the head can give way inside it. */
