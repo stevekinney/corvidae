@@ -145,8 +145,8 @@
     <span class="cinder-statistic__icon" aria-hidden="true">{@render icon()}</span>
   {/if}
   <span id={labelId} class="cinder-statistic__label"
-    >{#if attention}<span class="cinder-statistic__attention" aria-hidden="true"
-      ></span>{/if}{label}</span
+    >{label}{#if attention}<span class="cinder-statistic__attention" aria-hidden="true"
+      ></span>{/if}</span
   >
   {#if loading}
     <span id={valueId} class="cinder-statistic__value cinder-statistic__value--loading">
