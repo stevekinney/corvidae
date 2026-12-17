@@ -33,12 +33,13 @@ describe('RunStepTimeline stylesheet', () => {
     expect(trigger.get('max-inline-size')).toBe('100%');
   });
 
-  test('a winning lane carries a second edge, so it reads at every width', () => {
+  test('a winning lane colours its divider and draws no thicker edge (COR-1821)', () => {
     const won = declarationsFor(
       stylesheet,
       ".cinder-run-step-timeline__lane[data-cinder-outcome='won']",
     );
-    expect(won.get('border-inline-start')).toContain('var(--cinder-status-success-border)');
+    expect(won.get('border-color')).toBe('var(--cinder-status-success-border)');
+    expect(won.has('border-inline-start')).toBe(false);
   });
 
   test('a lane is a flat column with a divider, not a card inside the group', () => {

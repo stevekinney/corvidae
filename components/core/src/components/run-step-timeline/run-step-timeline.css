@@ -499,7 +499,8 @@
   }
 
   /* A lane is a flat column, not a card inside the group: one divider on its inline start edge
-     separates it from its neighbour, and the winner and a racing lane take a coloured edge. */
+     separates it from its neighbour, and the winner and a racing lane colour that divider. No lane
+     draws a thicker edge: that is an accent stripe (COR-1821). */
   .cinder-run-step-timeline__lane {
     border: 0;
     border-inline-start: var(--cinder-border-width) solid var(--cinder-border);
@@ -538,9 +539,9 @@
 
   /* Winner: emphasized border + full-strength text. */
   .cinder-run-step-timeline__lane[data-cinder-outcome='won'] {
-    /* A thicker coloured edge makes the winner read at every width; the word "Won" is still what
-       carries it for assistive technology. */
-    border-inline-start: var(--cinder-ring-width) solid var(--cinder-status-success-border);
+    /* The divider takes the success colour at the same width; the word "Won" is still what carries
+       the outcome for assistive technology. */
+    border-color: var(--cinder-status-success-border);
   }
 
   /* Loser: muted via a muted border and lane label — not a blanket opacity, so
