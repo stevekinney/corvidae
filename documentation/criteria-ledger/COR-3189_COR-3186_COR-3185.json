@@ -1,0 +1,174 @@
+{
+  "issue": "COR-3189_COR-3186_COR-3185",
+  "branch": "bureau-temporal/b3-correction-2",
+  "checkedAt": "6731b9a5bd3cc4253c4b8e556d67b6bbda6d6463",
+  "briefVersion": "bd475ad1ac61",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-3189/AC1",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario via session.integration.test.ts, 5 pass at correction 2 head"
+    },
+    {
+      "id": "COR-3189/AC2",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: append rows verbatim, continue answers, BAD_REQUEST when not ending in user/tool row"
+    },
+    {
+      "id": "COR-3189/AC3",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: supersede Update behind bureau-input-supersede-v1, receipt reads superseded"
+    },
+    {
+      "id": "COR-3189/AC4",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: tools run under request authority; failed check gives CONFLICT, no Run"
+    },
+    {
+      "id": "COR-3189/AC5",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: another owner reads not-found and cannot continue"
+    },
+    {
+      "id": "COR-3189/AC6",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: Weft context ID refused with named not-found"
+    },
+    {
+      "id": "COR-3189/AC7",
+      "status": "met-on-branch",
+      "evidence": "session-context-scenario: input naming an old incarnation gets not-found; driver.test.ts: a stale archive, rename or delete that loses a revision to a delete and same-command restart leaves the new incarnation untouched (red on efb2665908)"
+    },
+    {
+      "id": "COR-3189/AC8",
+      "status": "met-on-branch",
+      "evidence": "0.1.0 fixture and every context history replay in session.integration.test.ts; COR-3189 correction 2 changes contexts.ts and driver.ts, no workflow.ts line"
+    },
+    {
+      "id": "COR-3189/AC9",
+      "status": "met-on-branch",
+      "evidence": "existingContext supported in driver.test.ts and the 17-key table; agent-engine.integration.test.ts passed at 6df3c110ae and correction 2 does not touch the Weft path"
+    },
+    {
+      "id": "COR-3189/AC10",
+      "status": "met-on-branch",
+      "evidence": "temporal-execution.md Contexts: fork cuts the merged conversation, incarnation rechecked after a lost revision, refusal stands only once its archive commits, <run>-<n> Run IDs"
+    },
+    {
+      "id": "COR-3189/AC11",
+      "status": "met-on-branch",
+      "evidence": "contexts.test.ts: a fork through the second concurrent Run's last reply equals Weft's historyThroughMessage of the merged history (red on efb2665908); session-context-scenario covers every operation"
+    },
+    {
+      "id": "COR-3189/AC12",
+      "status": "met-on-branch",
+      "evidence": "driver.test.ts: an archive that loses its revision to another start leaves the stalled start admitted and its retry the same receipt (red: context-archived on efb2665908); a committed archive still refuses the start and every retry"
+    },
+    {
+      "id": "COR-3186/AC1",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario: continuer rejected then accepted, succeeded"
+    },
+    {
+      "id": "COR-3186/AC2",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario: refuser exhausted at maximumAttempts"
+    },
+    {
+      "id": "COR-3186/AC3",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario and goals.test.ts: attempts, verdicts, cancel"
+    },
+    {
+      "id": "COR-3186/AC4",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario: owner check before every attempt; unavailable pinned validator ends validator-infrastructure-error"
+    },
+    {
+      "id": "COR-3186/AC5",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario and goals.test.ts: another owner cannot read, list or cancel"
+    },
+    {
+      "id": "COR-3186/AC6",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario restart block; repeated create returns existing"
+    },
+    {
+      "id": "COR-3186/AC7",
+      "status": "met-on-branch",
+      "evidence": "session-goal-scenario: conversation policies and budget refusals; a 10-minute validatorTimeoutMs goal succeeds and its validation Activity is scheduled with a 660 s start-to-close timeout (red: 300 on efb2665908)"
+    },
+    {
+      "id": "COR-3186/AC8",
+      "status": "met-on-branch",
+      "evidence": "workflow.ts change behind patched('bureau-goal-validator-timeout-v1'), reached only when validatorTimeoutMs + 60 s exceeds 5 minutes; 0.1.0 fixture, controllers and attempts (the patched one included) replay in session.integration.test.ts"
+    },
+    {
+      "id": "COR-3186/AC9",
+      "status": "met-on-branch",
+      "evidence": "Weft goal tests unedited and passing in focused checks; agent-engine.integration.test.ts passed at 6df3c110ae, Weft path untouched since"
+    },
+    {
+      "id": "COR-3186/AC10",
+      "status": "met-on-branch",
+      "evidence": "goal supported in driver.test.ts and the 17-key table; guide does not say unverified"
+    },
+    {
+      "id": "COR-3185/AC1",
+      "status": "not-met",
+      "evidence": "out of scope for this batch: ships separately as a Bureau schedule controller"
+    },
+    {
+      "id": "COR-3185/AC2",
+      "status": "not-met",
+      "evidence": "out of scope for this batch"
+    },
+    {
+      "id": "COR-3185/AC3",
+      "status": "not-met",
+      "evidence": "out of scope for this batch"
+    },
+    {
+      "id": "COR-3185/AC4",
+      "status": "needs-decision",
+      "evidence": "out of scope for this batch; native Schedule missed counters versus Weft missed rows"
+    },
+    {
+      "id": "COR-3185/AC5",
+      "status": "not-met",
+      "evidence": "out of scope for this batch"
+    },
+    {
+      "id": "COR-3185/AC6",
+      "status": "not-met",
+      "evidence": "out of scope for this batch"
+    },
+    {
+      "id": "COR-3185/AC7",
+      "status": "not-met",
+      "evidence": "out of scope for this batch"
+    },
+    {
+      "id": "COR-3185/AC8",
+      "status": "not-met",
+      "evidence": "out of scope for this batch"
+    },
+    {
+      "id": "COR-3185/AC9",
+      "status": "not-met",
+      "evidence": "out of scope for this batch"
+    },
+    {
+      "id": "COR-3185/AC10",
+      "status": "not-met",
+      "evidence": "out of scope for this batch"
+    },
+    {
+      "id": "COR-3185/AC11",
+      "status": "needs-decision",
+      "evidence": "out of scope for this batch; native Schedule repeated local time versus Weft once"
+    }
+  ]
+}

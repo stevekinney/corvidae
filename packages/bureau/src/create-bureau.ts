@@ -332,6 +332,8 @@ import { purgeReviewRecords } from './chat-review-purge';
 import { purgeChatLedgerEntries } from './chat-ledger-purge';
 import { createNotifications } from './notifications/create-notifications';
 import { createContexts } from './contexts/create-contexts';
+import { routeEngineContexts } from './contexts/engine-contexts';
+import { routeEngineGoals } from './engine-goals';
 import { createTasks } from './tasks/create-tasks';
 import { createWeftExecutionDriver } from './weft-execution-driver';
 import { readFailedHooks } from './tasks/failed-hooks';
@@ -5250,10 +5252,13 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
     }).rename(from, to, expectedHash, target);
   };
+  // COR-3189: a selected execution engine that holds its own contexts serves `bureau.contexts` for
+  // them; the Weft driver below is built only when none is selected.
+  const selectedExecution = options.execution?.(bureauId);
   // COR-1706: the context operations stay private implementations that share the session store,
   // the live runs, the steering gates, and the durable mailbox; `events` reads the `session` owner of
   // the history the Bureau already serves.
-  const contexts = createContexts({
+  const weftContexts = createContexts({
     list: listSessions,
     get: getSession,
     delete: deleteSession,
@@ -5275,6 +5280,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     eventHistory: readEventHistory,
     subscribeEventHistory: subscribeToEventHistory,
   });
+  const contexts = routeEngineContexts(weftContexts, selectedExecution?.contexts);
 
   // COR-1707: `start` is a session run over the task input, returned as a handle; the reads and
   // the cancel are the registry's and the Bureau's own, and `events` reads the `run` owner.
@@ -5322,7 +5328,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   });
   const durable = runtime.durable;
   const execution =
-    options.execution?.(bureauId) ??
+    selectedExecution ??
     createWeftExecutionDriver({
       scope: bureauId,
       tasks: bureauTasks,
@@ -5522,17 +5528,37 @@ async function constructBureau<const D extends AgentDefinitions>(
     peerCalls,
     childApprovals: childApprovals.gate,
     // COR-1707: a goal's history is the `goal` owner of the history the Bureau serves.
-    goals: {
-      ...goalsComposition.goals,
-      events: (goalRunId, eventHistoryOptions) =>
-        readEventHistory({ kind: 'goal', id: goalRunId }, eventHistoryOptions),
-      subscribeEvents: (goalRunId, listener, subscribeOptions) =>
-        subscribeToEventHistory({ kind: 'goal', id: goalRunId }, listener, subscribeOptions),
-    } as BureauGoals<AgentNames<D>>,
+    // COR-3186: a goal the execution engine runs is served by that engine.
+    goals: routeEngineGoals(
+      {
+        ...goalsComposition.goals,
+        events: (goalRunId, eventHistoryOptions) =>
+          readEventHistory({ kind: 'goal', id: goalRunId }, eventHistoryOptions),
+        subscribeEvents: (goalRunId, listener, subscribeOptions) =>
+          subscribeToEventHistory({ kind: 'goal', id: goalRunId }, listener, subscribeOptions),
+      },
+      selectedExecution?.goals,
+      {
+        catalog: goalValidatorCatalog,
+        createForPlugin: (request, plugin) =>
+          createGoalForPlugin(goalsComposition.goals, request, plugin),
+      },
+    ) as BureauGoals<AgentNames<D>>,
     get assets(): AssetService | undefined {
       return assetServiceInstance;
     },
-    ownerOf,
+    // COR-3189, COR-3186: a context or goal the execution engine holds has the owner the engine
+    // records. Asynchronous, so a resource that is not one rejects as every other lookup does.
+    ownerOf: async (resource) => {
+      if (resource.kind === 'session' && selectedExecution?.contexts?.owns(resource.id) === true) {
+        return selectedExecution.contexts.owner(resource.id);
+      }
+      if (resource.kind === 'goal' && selectedExecution?.goals !== undefined) {
+        const goal = await selectedExecution.goals.get(resource.id);
+        if (goal !== undefined) return ownerOrLocal(goal.principal);
+      }
+      return ownerOf(resource);
+    },
     durableEngine,
     maintain,
     removeExpiredRecords,
@@ -5786,7 +5812,10 @@ async function constructBureau<const D extends AgentDefinitions>(
       run: subjectsOfRun,
       agentOfSchedule: (scheduleId) => schedules.agentName(scheduleId),
       agentOfGoal: async (goalRunId, attemptIndex) => {
-        const goal = await goalsComposition.goals.get(goalRunId);
+        // COR-3186: a goal the execution engine runs is read from that engine.
+        const goal =
+          (await selectedExecution?.goals?.get(goalRunId)) ??
+          (await goalsComposition.goals.get(goalRunId));
         if (goal === undefined) return undefined;
         return attemptIndex === undefined
           ? goal.objective.agentName
@@ -6366,7 +6395,10 @@ async function constructBureau<const D extends AgentDefinitions>(
         create: (definition) => createSchedule(definition, undefined, plugin),
         list: (filter) => host.schedules.list(filter),
       },
-      goals: { create: (request) => createGoalForPlugin(goalsComposition.goals, request, plugin) },
+      // COR-3186: a plugin's goal records the plugin, whichever engine runs it.
+      goals: {
+        create: (request) => createGoalForPlugin(host.goals, request, plugin),
+      },
       // COR-2204: asked as `plugin:<name>`, whatever principal the plugin passes.
       decisions: {
         decide: createPluginDecide({

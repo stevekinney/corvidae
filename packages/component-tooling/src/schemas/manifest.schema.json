@@ -121,6 +121,58 @@
         "minItems": 2
       }
     },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Loupe rules the package satisfies where no component owns the answer, such as a date formatter or a token contrast guarantee. Core lists the claims of the workspaces it vendors. Absent when the package makes none.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["subject", "id", "handling", "note"],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "The export or token the claim is about."
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^UI-[0-9]{3}$",
+            "description": "A Loupe rule, such as UI-279."
+          },
+          "handling": {
+            "enum": ["default", "option", "caller"],
+            "description": "default: Cinder satisfies the rule with no input. option: a named prop or part does. caller: the page must."
+          },
+          "option": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The prop or part that satisfies the rule. Required for option, and only then."
+          },
+          "note": { "type": "string", "minLength": 1, "maxLength": 280 },
+          "test": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_@.+/-]+$",
+            "description": "The repository path of a test that shows the claim, in any workspace. Required for default and option."
+          }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "handling": { "const": "option" } }, "required": ["handling"] },
+            "then": { "properties": { "option": {} }, "required": ["option"] },
+            "else": { "not": { "properties": { "option": {} }, "required": ["option"] } }
+          },
+          {
+            "if": {
+              "properties": { "handling": { "enum": ["default", "option"] } },
+              "required": ["handling"]
+            },
+            "then": { "properties": { "test": {} }, "required": ["test"] }
+          }
+        ]
+      }
+    },
     "components": {
       "type": "array",
       "description": "Ordered list of every public component. Components are sorted alphabetically by id.",
@@ -274,6 +326,55 @@
                 "description": "Package-relative source path for the enhancement artifact.",
                 "examples": ["src/components/json-editor/json-editor-enhancement.ts"]
               }
+            }
+          },
+          "rules": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Loupe rules the component satisfies, and how. Absent when the component makes no claim.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "handling", "note"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^UI-[0-9]{3}$",
+                  "description": "A Loupe rule, such as UI-279."
+                },
+                "handling": {
+                  "enum": ["default", "option", "caller"],
+                  "description": "default: Cinder satisfies the rule with no input. option: a named prop or part does. caller: the page must."
+                },
+                "option": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The prop or part that satisfies the rule. Required for option, and only then."
+                },
+                "note": { "type": "string", "minLength": 1, "maxLength": 280 },
+                "test": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_@.+/-]+$",
+                  "description": "The repository path of a test that shows the claim, in any workspace. Required for default and option."
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": { "handling": { "const": "option" } },
+                    "required": ["handling"]
+                  },
+                  "then": { "properties": { "option": {} }, "required": ["option"] },
+                  "else": { "not": { "properties": { "option": {} }, "required": ["option"] } }
+                },
+                {
+                  "if": {
+                    "properties": { "handling": { "enum": ["default", "option"] } },
+                    "required": ["handling"]
+                  },
+                  "then": { "properties": { "test": {} }, "required": ["test"] }
+                }
+              ]
             }
           },
           "a11y": {

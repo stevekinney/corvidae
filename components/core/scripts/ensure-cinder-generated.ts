@@ -16,6 +16,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import {
+  PACKAGE_RULES_FILE,
+  ruleClaimRoots,
+} from '../../../packages/component-tooling/scripts/lib/rule-claims.ts';
+import {
   acquireOwnedProcessLease,
   OwnedProcessGroupUnverifiedError,
   runOwnedProcessGroup,
@@ -75,7 +79,7 @@ function findTokensDirectory(root: string): string {
 }
 
 /** The generated outputs, relative to the Cinder package. The tokens workspace's outputs are `TOKENS_GENERATED_OUTPUTS`. */
-export const CINDER_GENERATED_OUTPUTS = ['.metadata/components.json'];
+export const CINDER_GENERATED_OUTPUTS = ['.metadata/components.json', '.metadata/guidance.json'];
 
 export { TOKENS_GENERATED_OUTPUTS };
 
@@ -129,6 +133,18 @@ export function cinderGeneratedStaleness(cinder: string): string | undefined {
     newestInput(join(cinder, 'scripts'), absolute),
     newestInput(join(tooling, 'scripts'), absolute),
     newestInput(join(tooling, 'src'), absolute),
+    // The guidance `.metadata/guidance.json` carries is read from these too.
+    ...[join(cinder, 'documentation'), join(cinder, 'README.md')]
+      .filter((path) => existsSync(path))
+      .map((path) =>
+        statSync(path).isDirectory() ? newestInput(path, absolute) : statSync(path).mtimeMs,
+      ),
+    // The manifest's package-level rule claims come from `rules.meta.json` at the root of core and of
+    // each workspace it vendors. A workspace with none is normal, so only the ones that exist count.
+    ...ruleClaimRoots(cinder, true)
+      .map((directory) => join(directory, PACKAGE_RULES_FILE))
+      .filter((path) => existsSync(path))
+      .map((path) => statSync(path).mtimeMs),
     ...[
       join(tokens, 'package.json'),
       join(cinder, 'package.json'),

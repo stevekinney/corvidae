@@ -1,5 +1,5 @@
 /**
- * The Cinder MCP server inside the `cinder` Worker: `POST /mcp` serves the three tools, and
+ * The Cinder MCP server inside the `cinder` Worker: `POST /mcp` serves the tools, and
  * `GET /mcp/server-card` describes the server. Every other path belongs to the static site.
  */
 
@@ -7,6 +7,14 @@ import { createOperationHandler } from '@lostgradient/backchannel';
 import { createOperationMcpMount } from '@lostgradient/backchannel-mcp';
 
 import { componentKnowledge } from './component-packages.ts';
+import {
+  GUIDANCE_INDEX_PATH,
+  guidanceIndexSchema,
+  guidanceTopicPath,
+  guidanceTopicSchema,
+  TOKENS_PATH,
+  tokensDocumentSchema,
+} from './guidance-asset.ts';
 import {
   KNOWLEDGE_DIRECTORY,
   KNOWLEDGE_PACKAGES_PATH,
@@ -16,6 +24,7 @@ import {
 } from './knowledge-asset.ts';
 import { knowledgeOperations, TOOL_NAMES, type KnowledgeHost } from './operations.ts';
 import { originAllowed } from './origin-policy.ts';
+import { TokenKnowledge } from './token-knowledge.ts';
 
 export type AssetBinding = { fetch(request: Request): Promise<Response> };
 
@@ -41,6 +50,9 @@ const SERVER_INSTRUCTIONS =
   'Call search_components with the job in plain words, read the best match with get_component, and call compare_components when two components seem to fit. ' +
   'Import each component from the specifier its result names, under the export name it names, and never from a guess. ' +
   'When no component fits, say so before you build one by hand. ' +
+  'Call get_guidance with no topic to list the topics of how Cinder composes an interface, and with one topic to read it, before you lay out a page or write its copy. ' +
+  'Call find_tokens with the job in plain words, such as "muted text", to learn which token to use and its light and dark values, rather than writing a color or a length by hand. ' +
+  'When Loupe reports a finding with a rule ID such as UI-279, call get_rule_guidance with it to learn whether Cinder already handles the rule, through a named option, or leaves it to the page; get_component lists the claims of one component. ' +
   ANSWERS_DESCRIBE_MAIN;
 
 /** The tool names the server publishes, in the order it lists them. */
@@ -67,29 +79,47 @@ async function fetchAsset(
 
 /** The host the tools run against, reading the build's assets through `assets`. */
 function createAssetHost(assets: AssetBinding): KnowledgeHost {
-  // The versions never change within a deployment, so one read serves the isolate; a failed read
-  // is tried again by the next call.
-  let versions: Promise<ReadonlyMap<string, string | null>> | undefined;
   return {
     knowledge: componentKnowledge(),
     readAsset: async (component, signal) =>
       knowledgeAssetSchema.parse(
         await fetchAsset(assets, knowledgeAssetPath(component.package, component.id), signal),
       ),
-    publishedVersions: () => {
-      versions ??= fetchAsset(assets, KNOWLEDGE_PACKAGES_PATH, undefined).then(
-        (document) =>
-          new Map(
-            knowledgePackagesSchema
-              .parse(document)
-              .packages.map(({ name, publishedVersion }) => [name, publishedVersion]),
-          ),
-      );
-      versions.catch(() => {
-        versions = undefined;
-      });
-      return versions;
-    },
+    // None of these changes within a deployment, so one read serves the isolate; a failed read
+    // is tried again by the next call.
+    publishedVersions: readOnce(
+      async () =>
+        new Map(
+          knowledgePackagesSchema
+            .parse(await fetchAsset(assets, KNOWLEDGE_PACKAGES_PATH, undefined))
+            .packages.map(({ name, publishedVersion }) => [name, publishedVersion]),
+        ),
+    ),
+    guidanceIndex: readOnce(
+      async () =>
+        guidanceIndexSchema.parse(await fetchAsset(assets, GUIDANCE_INDEX_PATH, undefined)).topics,
+    ),
+    // A topic is read only after the index has named it, so a caller's text never builds a path.
+    guidanceTopic: async (topic, signal) =>
+      guidanceTopicSchema.parse(await fetchAsset(assets, guidanceTopicPath(topic), signal)),
+    tokens: readOnce(
+      async () =>
+        new TokenKnowledge(
+          tokensDocumentSchema.parse(await fetchAsset(assets, TOKENS_PATH, undefined)),
+        ),
+    ),
+  };
+}
+
+/** A read that runs once and serves every later call, and runs again after a call that failed. */
+function readOnce<T>(load: () => Promise<T>): () => Promise<T> {
+  let pending: Promise<T> | undefined;
+  return () => {
+    const current = (pending ??= load());
+    current.catch(() => {
+      if (pending === current) pending = undefined;
+    });
+    return current;
   };
 }
 

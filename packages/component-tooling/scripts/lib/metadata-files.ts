@@ -8,6 +8,7 @@
  * ```text
  * .metadata/components.json        the package manifest
  * .metadata/a2ui-catalog.json      Cinder's A2UI catalog (cinder only)
+ * .metadata/guidance.json          Cinder's authored guidance documents and page archetypes (cinder only)
  * .metadata/<id>/schema.json       each component's props schema
  * .metadata/<id>/variables.json    the custom properties it declares
  * .metadata/<id>/examples.json     a copy of its authored <id>.examples.json, when it has one
@@ -15,7 +16,7 @@
  * ```
  *
  * The package exports them as `./manifest`, `./<id>/schema`, `./<id>/variables`,
- * `./<id>/examples` and `./<id>/constraints`. Read them through this module rather than importing the JSON statically, so
+ * `./<id>/examples` and `./<id>/constraints`, and Cinder its guidance as `./guidance`. Read them through this module rather than importing the JSON statically, so
  * a type-check never depends on a generated file and a missing one names the command that makes
  * it.
  */
@@ -63,6 +64,10 @@ export function componentMetadataPath(
 
 export function manifestMetadataPath(packageRoot: string): string {
   return join(metadataRoot(packageRoot), 'components.json');
+}
+
+export function guidanceMetadataPath(packageRoot: string): string {
+  return join(metadataRoot(packageRoot), 'guidance.json');
 }
 
 /** The command that writes a package's `.metadata/`, for error messages. */
