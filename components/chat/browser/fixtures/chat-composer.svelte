@@ -11,6 +11,8 @@
   // edit is stored, and a reload puts the stored draft back. Off by default, so the sweep's states
   // never read storage.
   const keepsDrafts = parameters.get('drafts') === '1';
+  // `?header=1` puts a row of the host's above the composer's fields, as the agent picker does.
+  const showsHeader = parameters.get('header') === '1';
   const DRAFT_KEY = 'chat-composer-fixture-draft';
 
   const FORMATTED = [
@@ -55,6 +57,10 @@
   }
 </script>
 
+{#snippet hostHeader()}
+  <span data-testid="chat-composer-header">Echo image</span>
+{/snippet}
+
 <main class="chat-composer-fixture" data-testid="chat-composer-fixture">
   {#if submitted !== undefined}
     <pre class="chat-composer-fixture-sent" data-testid="chat-composer-submitted">{submitted}</pre>
@@ -65,6 +71,7 @@
     id="composer-fixture"
     placeholder="Message the agent"
     formattingToolbar
+    header={showsHeader ? hostHeader : undefined}
     disabled={fixtureName === 'disabled'}
     onComposerInput={keepDraft}
     onsubmit={submit}

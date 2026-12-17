@@ -82,4 +82,37 @@ test.describe('the rich text composer', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('chat-composer-submitted')).toHaveText(filled);
   });
+
+  // The attachment chips stand as far under the composer's top edge as they stand in from its side
+  // when nothing is above them (the formatting row is in the page but hidden while closed), and
+  // add no inset of their own under a row the host put above them.
+  test('insets the attachment chips evenly, and adds no inset under a header row', async ({
+    page,
+  }) => {
+    function attachmentRoute(header: boolean): string {
+      const url = new URL(fixtureRoute('chat-composer'), 'http://fixture.invalid');
+      url.searchParams.set('fixture', 'attachment');
+      if (header) url.searchParams.set('header', '1');
+      return `${url.pathname}${url.search}`;
+    }
+    const chip = page.locator('.chat-input-attachment-wrapper').first();
+    const strip = page.locator('.chat-input-attachment-strip');
+
+    await page.goto(attachmentRoute(false), { waitUntil: 'load' });
+    await expect(chip).toBeVisible();
+    const box = await page.locator('form.chat-input').boundingBox();
+    const chipBox = await chip.boundingBox();
+    expect(box).not.toBeNull();
+    expect(chipBox).not.toBeNull();
+    const topInset = chipBox!.y - box!.y;
+    const sideInset = chipBox!.x - box!.x;
+    expect(Math.abs(topInset - sideInset)).toBeLessThanOrEqual(1);
+
+    await page.goto(attachmentRoute(true), { waitUntil: 'load' });
+    await expect(chip).toBeVisible();
+    await expect(page.getByTestId('chat-composer-header')).toBeVisible();
+    expect(await strip.evaluate((element) => getComputedStyle(element).paddingBlockStart)).toBe(
+      '0px',
+    );
+  });
 });

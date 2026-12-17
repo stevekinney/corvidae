@@ -2658,10 +2658,11 @@
     padding-block-start: var(--cinder-space-3);
   }
 
-  /* Under the agent header row or the formatting row the strip needs no inset of its own: the row
-   * above already stands it off the composer's edge. */
+  /* Under the agent header row, or the formatting row while it is open (it is in the page and
+   * hidden otherwise), the strip needs no inset of its own: the row above already stands it off the
+   * composer's edge. */
   .chat-input-header ~ .chat-input-attachment-strip,
-  .chat-input-format ~ .chat-input-attachment-strip {
+  .chat-input[data-formatting-open] .chat-input-format ~ .chat-input-attachment-strip {
     padding-block-start: 0;
   }
 
