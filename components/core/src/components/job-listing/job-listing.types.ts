@@ -1,3 +1,4 @@
+import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
 import type { SectionLevel } from '../section/section.types.ts';
@@ -44,6 +45,11 @@ export type JobListingProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'child
    * @default 3
    */
   headingLevel?: JobListingHeadingLevel;
+  /**
+   * Content above the positions, such as a Section heading or a filter. It is inset by the rows'
+   * own padding, so it starts on the same edge as the position titles and group headings.
+   */
+  header?: Snippet;
   /**
    * What is shown when there are no positions.
    * @default "No open positions right now."

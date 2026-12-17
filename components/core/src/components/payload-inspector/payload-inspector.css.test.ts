@@ -81,10 +81,20 @@ describe('PayloadInspector inline pairs', () => {
   });
 });
 
-describe('PayloadInspector long-key tooltip', () => {
-  test('opens below the key, so it never covers the card header with the Fields and JSON switch', async () => {
+describe('PayloadInspector long key', () => {
+  test('carries its length in a native title, never a floating panel over the card header', async () => {
     const source = await Bun.file(new URL('./_payload-fields.svelte', import.meta.url)).text();
-    expect(source).toMatch(/<Tooltip text=\{describeLongKey\(key\)\} placement="bottom">/);
+    expect(source).toContain('title={describeLongKey(key)}');
+    expect(source).not.toContain('<Tooltip');
+  });
+
+  test('a pair and its comma wrap as one unit, so a comma never starts a line', () => {
+    const pair = declarationsFor(
+      new URL('./payload-inspector.css', import.meta.url),
+      '.cinder-payload-inspector__inline-pair',
+    );
+    expect(pair.get('display')).toBe('inline-block');
+    expect(pair.get('max-inline-size')).toBe('100%');
   });
 });
 

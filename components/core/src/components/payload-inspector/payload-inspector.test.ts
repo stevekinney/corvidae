@@ -960,7 +960,9 @@ describe('PayloadInspector', () => {
       // A real button: focusable for the tooltip, and it opens the whole key in place on a touch screen.
       expect(key.tagName).toBe('BUTTON');
       expect(key.getAttribute('aria-expanded')).toBe('false');
-      expect(key.closest('.cinder-tooltip-wrapper')).not.toBeNull();
+      // The length is a native title, never a floating panel that could cover the card's header.
+      expect(key.closest('.cinder-tooltip-wrapper')).toBeNull();
+      expect(key.getAttribute('title')).toMatch(/characters/);
       expect(readCss()).toMatch(/__long-key\s*\{[^}]*overflow-wrap:\s*anywhere/s);
       expect(container.querySelector('.cinder-payload-inspector__size')?.textContent).toMatch(
         /^3 fields/,

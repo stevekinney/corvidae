@@ -43,6 +43,7 @@ Put the list under a display `Section` and set `headingLevel` one deeper than th
 | `emptyMessage` | `string` | no | `"No open positions right now."` | What is shown when there are no positions. |
 | `groupBy` | `"none"` \| `"department"` | no | `"none"` | `department` draws a heading for each department, in the order they first appear, with its positions beneath. A position with no department goes in a final "Other" group. |
 | `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | The heading level of each position's title. When grouped, it is the level of each department heading and the titles sit one level deeper, to `h6`. |
+| `header` | `(opaque)` | no | — | Content above the positions, such as a Section heading or a filter. It is inset by the rows' own padding, so it starts on the same edge as the position titles and group headings. Not expressible in JSON Schema; see the component types for the signature. |
 | `items` | `(opaque)` | yes | — | The open positions, in reading order. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

@@ -47,9 +47,12 @@
   );
 </script>
 
-<div style="display: grid; gap: var(--cinder-space-6); justify-items: start;">
-  <!-- Inset to the rows' own padding, so the control's label starts where the titles do. -->
-  <div style="padding-inline: var(--cinder-space-4);">
+<JobListing
+  items={visible}
+  headingLevel={3}
+  emptyMessage="No open positions in {department} right now."
+>
+  {#snippet header()}
     <SegmentedControl
       id={controlId}
       selectionMode="single"
@@ -61,12 +64,5 @@
         <Segment value={name}>{name}</Segment>
       {/each}
     </SegmentedControl>
-  </div>
-  <div style="inline-size: 100%;">
-    <JobListing
-      items={visible}
-      headingLevel={3}
-      emptyMessage="No open positions in {department} right now."
-    />
-  </div>
-</div>
+  {/snippet}
+</JobListing>

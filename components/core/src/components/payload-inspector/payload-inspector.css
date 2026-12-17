@@ -450,6 +450,15 @@
     user-select: text;
   }
 
+  /* A pair, with its comma, is one unit: it wraps to the next line whole, so a comma can never
+   * start a line. A pair longer than the line breaks inside itself, and its comma stays glued to
+   * the last fragment. */
+  .cinder-payload-inspector__inline-pair {
+    display: inline-block;
+    max-inline-size: 100%;
+    vertical-align: baseline;
+  }
+
   .cinder-payload-inspector__inline .cinder-payload-inspector__field-label {
     color: var(--cinder-text-default);
   }
