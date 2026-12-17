@@ -79,4 +79,4 @@ The code is in `scripts/mcp/`. The Worker bundles each package's `./manifest` (i
 
 `scripts/mcp/mcp-endpoint.integration.test.ts` runs the Worker's entry under workerd with exactly the compatibility date and flags `wrangler.jsonc` declares. The Worker needs no compatibility flag today; if a change makes it need one, the test fails until `wrangler.jsonc` declares it.
 
-The Worker imports `components/*` (the manifests), `packages/backchannel` and `packages/backchannel-mcp`, besides this workspace and the root `bun.lock` dependencies, so the watch paths above already cover it.
+The Worker imports `components/*` (the manifests), `packages/backchannel`, `packages/backchannel-mcp` and `packages/component-tooling` (the pinned Loupe rule index), besides this workspace and the root `bun.lock` dependencies, so the watch paths above already cover it.

@@ -278,12 +278,32 @@ describe.each(lanes)('on the $version lane', ({ version, mode, discovery }) => {
         '"hasConstraints"',
         '"featured"',
         '"guidance"',
+        // The test a claim cites is the repository's own evidence.
+        '.test.ts',
       ]) {
         expect(wire).not.toContain(internal);
       }
       for (const required of (tool.outputSchema?.['required'] as string[] | undefined) ?? []) {
         expect(content).toHaveProperty(required);
       }
+    }
+  });
+
+  test('a component that claims a rule leaks neither its claims nor their tests through search or compare', async () => {
+    const client = await connect(mode);
+    const search = structured(
+      await client.callTool({ name: 'search_components', arguments: { query: 'code block' } }),
+    );
+    expect(search.results.map((hit: { id: string }) => hit.id)).toContain('code-block');
+    const compare = structured(
+      await client.callTool({
+        name: 'compare_components',
+        arguments: { ids: ['code-block', 'button'] },
+      }),
+    );
+    for (const wire of [JSON.stringify(search), JSON.stringify(compare)]) {
+      expect(wire).not.toContain('.test.ts');
+      expect(wire).not.toContain('"rules"');
     }
   });
 

@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { CINDER_BASE, evaluateThemeProperties } from '@lostgradient/cinder/tokens/runtime';
-import tokenRegistry from '@lostgradient/tokens/registry.json' with { type: 'json' };
+import { TOKEN_REGISTRY } from '@lostgradient/tokens/registry';
 
 import {
   ComponentKnowledge,
@@ -110,10 +110,10 @@ async function readThemeValues(): Promise<{ light: ThemeValues; dark: ThemeValue
 
 function readRegistry(): ReturnType<typeof registrySchema.parse> {
   try {
-    return registrySchema.parse(tokenRegistry);
+    return registrySchema.parse(TOKEN_REGISTRY);
   } catch (error) {
     throw new Error(
-      `@lostgradient/tokens/registry.json is not the registry find_tokens is projected from: ${
+      `@lostgradient/tokens/registry is not the registry find_tokens is projected from: ${
         error instanceof Error ? error.message : String(error)
       }`,
       { cause: error },
