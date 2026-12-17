@@ -13,6 +13,12 @@
     margin: 0;
   }
 
+  /* A form is read down one column: left alone, a section on a wide page stretched a postal code to
+     the page's width. :where() keeps the cap at no specificity so a consumer class can lift it. */
+  :where(.cinder-form-section) {
+    max-inline-size: 48rem;
+  }
+
   /* ----------------------------------------
  * Heading / Legend
  * ---------------------------------------- */

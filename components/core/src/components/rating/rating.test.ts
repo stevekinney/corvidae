@@ -361,9 +361,11 @@ describe('Rating error / required / disabled', () => {
   });
 });
 
-test('an empty star is drawn as an outline over a pale body, not a solid grey star', async () => {
+test('an empty star is an outline with no body fill, and an option shares the focus ring shape', async () => {
   const css = await Bun.file(new URL('./rating.css', import.meta.url)).text();
-  expect(css).toMatch(/\.cinder-rating__star \{[^}]*background: var\(--cinder-surface-recessed\)/);
+  expect(css).toMatch(/\.cinder-rating__star \{[^}]*background: transparent/);
+  expect(css).toMatch(/\.cinder-rating__option \{[^}]*border-radius: var\(--cinder-radius-sm\)/);
+  expect(css).toMatch(/\.cinder-rating-field__label \{[^}]*font-size: var\(--cinder-text-sm\)/);
   expect(css).toMatch(/\.cinder-rating__star::before \{[^}]*--_cinder-rating-outline/);
 });
 

@@ -59,6 +59,18 @@
     }
   });
 
+  // A compile warning that only restates a listed error ("Invalid schema found at #/type: Keyword
+  // ...") is the same sentence twice; it is written out, with its badge, only when it adds news.
+  const compileWarningIsNew = $derived.by(() => {
+    const compileError = editorState.validationResult.compileError;
+    if (!compileError) return false;
+    const listed = localValidationErrorCount === 0 ? editorState.validationResult.errors : [];
+    return !listed.some(
+      (validationError) =>
+        validationError.message !== '' && compileError.includes(validationError.message),
+    );
+  });
+
   // ---- Roving tabindex ----
   let toolbarRightElement: HTMLDivElement | undefined = $state();
   let rovingIndex = $state(0);
@@ -166,7 +178,7 @@
 >
   <div class="cinder-jse-toolbar__left">
     <Badge variant={validationBadgeVariant}>{validationBadgeText}</Badge>
-    {#if editorState.validationResult.compileError}
+    {#if compileWarningIsNew}
       <Badge variant="warning" title={editorState.validationResult.compileError}
         >Compile warning</Badge
       >

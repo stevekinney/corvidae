@@ -93,6 +93,12 @@ describe('MultiSelect', () => {
     const panel = container.querySelector('.cinder-multi-select__panel');
     expect(panel?.getAttribute('data-cinder-sheet')).toBe('docked');
     expect(panel?.querySelector('.cinder-multi-select__sheet-title')?.textContent).toBe('Fruits');
+    // A visible Done closes the sheet; the scrim and Escape are not the only way out.
+    const done = panel?.querySelector<HTMLButtonElement>('.cinder-multi-select__sheet-done');
+    expect(done?.textContent?.trim()).toBe('Done');
+    done?.click();
+    flushSync();
+    expect(container.querySelector('.cinder-multi-select__panel')).toBeNull();
   });
 
   test('the filter input has the field inline padding so typed text clears the edge', async () => {
@@ -316,6 +322,24 @@ describe('MultiSelect', () => {
     expect(
       many.container.querySelector('#many .cinder-multi-select__summary-count')?.textContent,
     ).toBe(' +2');
+  });
+
+  test('the summary titles every chosen label so "+N" never hides what else is selected, and the trigger answers hover', async () => {
+    const many = render(MultiSelect, {
+      id: 'titled',
+      items,
+      selectedIds: ['banana', 'apple'],
+    });
+    const summary = many.container.querySelector('#titled .cinder-multi-select__summary');
+    expect(summary?.getAttribute('title')).toBe('Banana, Apple');
+    const one = render(MultiSelect, { id: 'single', items, selectedIds: ['banana'] });
+    expect(
+      one.container.querySelector('#single .cinder-multi-select__summary')?.hasAttribute('title'),
+    ).toBe(false);
+    const css = await Bun.file(new URL('./multi-select.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /@media \(hover: hover\) \{\s*\.cinder-multi-select__trigger:hover:not\(:disabled\)/,
+    );
   });
 
   test('required validation remains invalid when selected ids are all orphaned', () => {

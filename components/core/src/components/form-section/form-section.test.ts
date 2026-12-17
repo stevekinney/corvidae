@@ -427,3 +427,11 @@ describe('FormSection orphan field', () => {
     );
   });
 });
+
+describe('FormSection reading width', () => {
+  test('a section is capped at a reading width with no specificity, so short fields never span a wide page', () => {
+    expect(formSectionStyles).toMatch(
+      /:where\(\.cinder-form-section\) \{\s*max-inline-size: 48rem;/,
+    );
+  });
+});

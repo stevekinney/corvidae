@@ -185,6 +185,30 @@ describe('PropertyList', () => {
     expect(rowText).not.toContain('of text');
   });
 
+  test('the Description column is left out until a property has a description', () => {
+    const bare = render(PropertyList, {
+      idPrefix: 'bare',
+      path: '/properties',
+      properties: { name: { type: 'string' } },
+      required: [],
+      onValueChange: () => {},
+    });
+    expect(
+      bare.container.querySelector('.cinder-jse-property-table--no-descriptions'),
+    ).not.toBeNull();
+    bare.unmount();
+    const described = render(PropertyList, {
+      idPrefix: 'described',
+      path: '/properties',
+      properties: { name: { type: 'string', description: 'Full name' } },
+      required: [],
+      onValueChange: () => {},
+    });
+    expect(
+      described.container.querySelector('.cinder-jse-property-table--no-descriptions'),
+    ).toBeNull();
+  });
+
   test('can add the first required-only property name', async () => {
     let latestRequired: string[] = [];
     const { container } = render(PropertyList, {
@@ -196,6 +220,13 @@ describe('PropertyList', () => {
         latestRequired = required;
       },
     });
+
+    // With nothing required yet the section is collapsed, so the first name opens it.
+    expect(container.querySelector('#properties-required-only-add')).toBeNull();
+    const opener = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Required fields not yet defined (0)'),
+    );
+    await fireEvent.click(opener!);
 
     const input = requiredInstance(
       container.querySelector('#properties-required-only-add'),

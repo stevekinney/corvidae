@@ -13,7 +13,7 @@
   <FormField
     id="email"
     label="Email address"
-    description="We'll never share your email."
+    description="We’ll never share your email."
     error="Enter a valid email address."
     required
   >

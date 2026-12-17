@@ -93,6 +93,8 @@
     flex: 1 1 0;
     min-inline-size: 0;
     overflow-wrap: anywhere;
+    /* A two-line message breaks into even lines, never one word left alone on the second. */
+    text-wrap: pretty;
   }
 
   /* The action is a link in the accent colour, not the error's red: the message is the problem and

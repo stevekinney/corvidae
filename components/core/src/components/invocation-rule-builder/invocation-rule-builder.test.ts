@@ -1872,5 +1872,10 @@ describe('InvocationRuleBuilder narrow layout and rule removal (round three)', (
     expect(stylesheet).toMatch(
       /__condition-fixed-operator \{[^}]*min-block-size: var\(--cinder-control-height-sm, 1\.75rem\);[^}]*background: var\(--cinder-surface-inset\);/,
     );
+    // The dashed edge of a disabled field, so it is not a stray label; the disabled move buttons fade.
+    expect(stylesheet).toMatch(
+      /__condition-fixed-operator \{[^}]*border: var\(--cinder-border-width\) dashed var\(--cinder-control-border-disabled\);/,
+    );
+    expect(stylesheet).toMatch(/__icon-btn:disabled \{[^}]*opacity: 0\.5;/);
   });
 });

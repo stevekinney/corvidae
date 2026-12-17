@@ -95,6 +95,12 @@ describe('FormField error presentation (rows 42l, 34d, 34m, 34t)', () => {
     expect(warning.id).toBe('server-url-warning');
   });
 
+  test('an error message balances its lines so no word is left alone on the last one', async () => {
+    const css = await Bun.file(new URL('./form-field.css', import.meta.url)).text();
+    const body = /\.cinder-form-field__error-body \{([^}]*)\}/s.exec(css)?.[1] ?? '';
+    expect(body).toContain('text-wrap: pretty');
+  });
+
   test('a trailing action keeps one line and its width, and takes the control height', async () => {
     const css = await Bun.file(new URL('./form-field.css', import.meta.url)).text();
     const trailing =
