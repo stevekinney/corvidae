@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import { rejectionOf } from '@lostgradient/testing';
+
 import { buildTokenReaders } from './token-readers.ts';
 
 const CINDER_ROOT = join(import.meta.dir, '../../../../components/core');
@@ -16,10 +18,15 @@ function packageOf(files: Record<string, string>): { root: string; partials: str
   const base = mkdtempSync(join(tmpdir(), 'cinder-token-readers-'));
   roots.push(base);
   const root = join(base, 'package');
-  const partials = join(base, 'partials');
+  const partials = join(base, 'styles', 'components');
   mkdirSync(partials, { recursive: true });
   for (const [path, text] of Object.entries(files)) {
-    const target = path.startsWith('partials/') ? join(base, path) : join(root, path);
+    // `partials/_x.css` is foundation's `styles/components/_x.css`; `styles/x.css` is its own.
+    const target = path.startsWith('partials/')
+      ? join(partials, path.slice('partials/'.length))
+      : path.startsWith('styles/')
+        ? join(base, path)
+        : join(root, path);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, text);
   }
@@ -110,6 +117,67 @@ describe('the tokens a component reads', () => {
     expect(components['panel']).toEqual(['--cinder-text-subtle']);
   });
 
+  test('finds a shared class by the selector that defines it, not by a file named for it', async () => {
+    const { root, partials } = packageOf({
+      ...component('gate', {
+        'src/components/gate/gate.svelte':
+          '<dt class="cinder-_label-text"></dt><dd class="cinder-_value-text"></dd>',
+      }),
+      // One partial defines two classes, and neither is named for the file.
+      'partials/_label-value.css': `.cinder-_label-text { font-weight: var(--cinder-font-semibold); }
+        .cinder-_value-text { color: var(--cinder-text-muted); }`,
+    });
+    const { components } = await buildTokenReaders(root, partials);
+    expect(components['gate']).toEqual(['--cinder-font-semibold', '--cinder-text-muted']);
+  });
+
+  test('takes from a shared class outside the partials only the rules that name it', async () => {
+    const { root, partials } = packageOf({
+      ...component('title', {
+        'src/components/title/title.svelte': '<span class="cinder-_truncate"></span>',
+      }),
+      'styles/utilities.css': `.cinder-_truncate { color: var(--cinder-text-muted); }
+        .other { color: var(--cinder-text-default); }`,
+    });
+    const { components } = await buildTokenReaders(root, partials);
+    expect(components['title']).toEqual(['--cinder-text-muted']);
+  });
+
+  test('follows a class with a template hole to every class with that prefix', async () => {
+    const { root, partials } = packageOf({
+      ...component('scroller', {
+        'src/components/scroller/scroller.svelte': '<div class="cinder-_fade-inline-{edge}"></div>',
+      }),
+      'partials/_fade.css': `.cinder-_fade-inline-start { color: var(--cinder-text-muted); }
+        .cinder-_fade-inline-end { color: var(--cinder-text-subtle); }`,
+    });
+    const { components } = await buildTokenReaders(root, partials);
+    expect(components['scroller']).toEqual(['--cinder-text-muted', '--cinder-text-subtle']);
+  });
+
+  test('fails, naming the class and the component, when a shared class resolves to no stylesheet', async () => {
+    const { root, partials } = packageOf({
+      ...component('orphan', {
+        'src/components/orphan/orphan.svelte': '<div class="cinder-_nowhere"></div>',
+      }),
+      'partials/_nowhere-else.css': '.cinder-_somewhere { color: var(--cinder-text-muted); }',
+    });
+    const message = String(await rejectionOf(buildTokenReaders(root, partials)));
+    expect(message).toContain('cinder-_nowhere');
+    expect(message).toContain('"orphan"');
+  });
+
+  test('accepts a shared-looking class the component defines itself', async () => {
+    const { root, partials } = packageOf(
+      component('own', {
+        'src/components/own/own.svelte': '<div class="cinder-_mine"></div>',
+        'src/components/own/own.css': '.cinder-_mine { color: var(--cinder-text-default); }',
+      }),
+    );
+    const { components } = await buildTokenReaders(root, partials);
+    expect(components['own']).toEqual(['--cinder-text-default']);
+  });
+
   test('lists a component that reads nothing, so a missing entry means a missing component', async () => {
     const { root, partials } = packageOf(component('bare'));
     const { components } = await buildTokenReaders(root, partials);
@@ -140,6 +208,26 @@ describe('the token readers of Cinder', () => {
     ]) {
       expect(readers).toContain(id);
     }
+  });
+
+  test('reach CapabilityGate through _label-value.css, whose classes are named for no file', async () => {
+    const { components } = await buildTokenReaders(CINDER_ROOT);
+    expect(components['capability-gate']).toEqual(
+      expect.arrayContaining(['--cinder-font-semibold', '--cinder-text-muted']),
+    );
+    const readBy = (token: string) =>
+      Object.entries(components)
+        .filter(([, tokens]) => tokens.includes(token))
+        .map(([id]) => id);
+    expect(readBy('--cinder-font-semibold')).toContain('capability-gate');
+    expect(readBy('--cinder-text-muted')).toContain('capability-gate');
+  });
+
+  test('resolve every shared class a Cinder component names, or the build fails', async () => {
+    // buildTokenReaders throws for a cinder-_* class no foundation stylesheet defines.
+    expect(Object.keys((await buildTokenReaders(CINDER_ROOT)).components).length).toBeGreaterThan(
+      200,
+    );
   });
 
   test('reach MarkdownField only through the shared input frame', async () => {
