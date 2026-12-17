@@ -20,6 +20,7 @@ import {
   type RuleClaim,
 } from './component-knowledge.ts';
 import { CINDER_PACKAGE_NAME, PACKAGE_NAMES } from './component-packages.ts';
+import { DECISION_KINDS, describeDecision, type DecisionKnowledge } from './decision-knowledge.ts';
 import type { GuidanceSummary, GuidanceTopic } from './guidance-asset.ts';
 import { constraintsSchema, exampleSchema, type KnowledgeAsset } from './knowledge-asset.ts';
 import { LOUPE_VERSION, loupeRule } from './rule-index.ts';
@@ -28,6 +29,8 @@ import { hasTokenWord, type TokenKnowledge } from './token-knowledge.ts';
 /** What the operations read: the parsed manifests, and one component's detail on demand. */
 export type KnowledgeHost = {
   readonly knowledge: ComponentKnowledge;
+  /** What the owner and the audit's adjudication already settled, and which components it concerns. */
+  readonly decisions: DecisionKnowledge;
   readonly readAsset: (
     component: KnowledgeComponent,
     signal: AbortSignal | undefined,
@@ -207,11 +210,53 @@ const ruleClaimOutputSchema = z.looseObject({
   handling: z
     .string()
     .describe(
-      'How Cinder answers the rule: "default" (with no input), "option" (through the named option) or "caller" (the page must). A new value may follow.',
+      'How Cinder answers the rule: "default" (with no input), "option" (through the named option), "caller" (the page must) or "departs" (Cinder departs from the rule on purpose, by a settled decision). A new value may follow.',
     ),
   option: z.string().optional().describe('The prop or part that satisfies the rule, for "option".'),
   note: z.string().describe('What Cinder does, or what the page must do.'),
+  conditions: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'When the claim holds, as "key: value" strings: "pointer: coarse", "hover: none", "theme: dark", "width: ..." or "sheet: docked". Absent when it holds always.',
+    ),
+  decision: z
+    .string()
+    .optional()
+    .describe(
+      'For "departs": the id of the settled decision in ui.decisions.json, or the COR issue, behind the departure.',
+    ),
 });
+
+/**
+ * A settled decision as the ledger holds it, unchanged: what was decided, by what kind of
+ * decision, on what source and when, and when it holds. Every other field of the entry, such as
+ * `meta`, `where` and `decidedBy`, passes through unchanged, and a new field of Loupe's schema may
+ * follow.
+ */
+const decisionOutputSchema = z.looseObject({
+  id: z.string().describe('The decision identifier, stable across releases.'),
+  decision: z.string().describe('What was decided.'),
+  kind: z
+    .string()
+    .describe(
+      `Who or what settled it: ${DECISION_KINDS.map((kind) => `"${kind}"`).join(', ')} today. A new value may follow.`,
+    ),
+  source: z.string().describe('Where the decision is recorded, such as an issue or a test.'),
+  decidedAt: z.string().describe('The date it was settled, YYYY-MM-DD.'),
+  subject: z.string().describe('What the decision is about, in words.'),
+  conditions: z
+    .array(z.string())
+    .optional()
+    .describe('When the decision holds. Absent when it holds always.'),
+  rules: z
+    .array(z.string())
+    .optional()
+    .describe('The Loupe rules the decision settles, when it settles any.'),
+});
+
+const decisionsSettled =
+  'Settled decisions: the owner or the audit already decided these, so do not re-open them or report them as defects.';
 
 function describeClaim(claim: RuleClaim): z.infer<typeof ruleClaimOutputSchema> {
   return {
@@ -219,6 +264,8 @@ function describeClaim(claim: RuleClaim): z.infer<typeof ruleClaimOutputSchema> 
     handling: claim.handling,
     ...(claim.option === undefined ? {} : { option: claim.option }),
     note: claim.note,
+    ...(claim.conditions === undefined ? {} : { conditions: claim.conditions }),
+    ...(claim.decision === undefined ? {} : { decision: claim.decision }),
   };
 }
 
@@ -228,8 +275,16 @@ const getOutput = componentSchema.extend({
     .describe(
       'The Loupe rules this component claims to satisfy, and how. Empty when it makes no claim, which says nothing either way.',
     ),
+  decisions: z
+    .array(decisionOutputSchema)
+    .describe(`${decisionsSettled} Empty when none concerns this component.`),
   props: z.record(z.string(), z.unknown()).describe("The component's props as a JSON Schema."),
   variables: z.array(z.string()).describe('The CSS custom properties that restyle the component.'),
+  tokensRead: z
+    .array(z.string())
+    .describe(
+      'The design tokens the component\'s stylesheets read with var(), including through the shared stylesheets it imports, such as the input frame. Changing one of these tokens changes this component: find_tokens lists every component that reads a token in "readBy".',
+    ),
   settableVariables: z
     .array(
       z.looseObject({
@@ -292,8 +347,10 @@ const getComponent = defineOperation<typeof getInput, typeof getOutput, Knowledg
     return {
       ...describeComponent(component, versions),
       rules: (component.rules ?? []).map(describeClaim),
+      decisions: host.decisions.forComponent(component.id).map(describeDecision),
       props: asset.props,
       variables: asset.variables,
+      tokensRead: asset.tokensRead,
       settableVariables: (component.settableVariables ?? []).map(({ name, description }) => ({
         name,
         description,
@@ -570,8 +627,21 @@ const tokensOutput = z.looseObject({
         category: z.string().nullable(),
         component: z.string().nullable().describe('The component that owns a component token.'),
         description: z.string(),
-        light: z.string().nullable().describe('The value in the light theme.'),
-        dark: z.string().nullable().describe('The value in the dark theme.'),
+        light: z.string().nullable().describe('The value in the light theme, as written.'),
+        dark: z.string().nullable().describe('The value in the dark theme, as written.'),
+        resolved: z
+          .looseObject({
+            light: z.string().nullable(),
+            dark: z.string().nullable(),
+          })
+          .describe(
+            'The light and dark values with var() chains followed to a final value and rem converted to px at a 16px root, so --cinder-text-xs reads 12px.',
+          ),
+        readBy: z
+          .array(z.string())
+          .describe(
+            'The ids of the components whose stylesheets read the token with var(), directly or through a shared stylesheet they import. Every one of them changes when the token does.',
+          ),
       }),
     )
     .describe('The best match first.'),
@@ -647,13 +717,26 @@ const ruleOutput = z.looseObject({
         handling: z
           .string()
           .describe(
-            '"default" (with no input), "option" (through the named option) or "caller" (the page must). A new value may follow.',
+            '"default" (with no input), "option" (through the named option), "caller" (the page must) or "departs" (Cinder departs from the rule on purpose). A new value may follow.',
           ),
         option: z.string().optional().describe('For "option": the prop or part.'),
         note: z.string().describe('What Cinder does, or what the page must do.'),
+        conditions: z
+          .array(z.string())
+          .optional()
+          .describe(
+            'When the claim holds, as "key: value" strings: "pointer: coarse", "hover: none", "theme: dark", "width: ..." or "sheet: docked". Absent when it holds always.',
+          ),
+        decision: z
+          .string()
+          .optional()
+          .describe('For "departs": the settled decision or COR issue behind the departure.'),
       }),
     )
     .describe('Every claim on the rule. Empty when nothing claims it.'),
+  decisions: z
+    .array(decisionOutputSchema)
+    .describe(`${decisionsSettled} The ones whose rules include this rule. Empty when none does.`),
   message: z
     .string()
     .optional()
@@ -699,6 +782,7 @@ const getRuleGuidance = defineOperation<typeof ruleInput, typeof ruleOutput, Kno
       loupeVersion: LOUPE_VERSION,
       claimed: claims.length > 0,
       claims,
+      decisions: host.decisions.forRule(id).map(describeDecision),
       ...(claims.length > 0
         ? {}
         : {
@@ -708,6 +792,56 @@ const getRuleGuidance = defineOperation<typeof ruleInput, typeof ruleOutput, Kno
   },
 });
 
+const decisionsInput = z.object({
+  kind: z
+    .enum(DECISION_KINDS)
+    .optional()
+    .describe(
+      'Only decisions of this kind: "owner" (the owner decided), "design" (an agreed design), "accepted-debt" (known and accepted) or "reviewed" (an adjudicated review finding).',
+    ),
+});
+
+const decisionsOutput = z.looseObject({
+  ...packageVersionFields,
+  decisions: z
+    .array(
+      decisionOutputSchema.extend({
+        components: z
+          .array(z.string())
+          .describe(
+            'The ids of the components the decision concerns, which get_component takes. Empty for a rule that cuts across components, such as the ban on middle-dot separators.',
+          ),
+      }),
+    )
+    .describe('In the ledger’s order.'),
+  total: z.number().int().describe('How many decisions the ledger holds of this kind.'),
+});
+
+const listDecisions = defineOperation<typeof decisionsInput, typeof decisionsOutput, KnowledgeHost>(
+  {
+    ...common,
+    name: 'cinder.decisions.list',
+    summary: 'List Cinder’s settled decisions',
+    description:
+      'List every decision the owner or the audit already settled about Cinder’s interface, each with what was decided, its kind, source, date and conditions, and the components it concerns. Cross-cutting decisions (no middle-dot separators, a disabled control never fades with opacity) name no component, so read the whole list, or filter it by kind, before you report one of them as a defect. get_component carries the decisions of one component, and get_rule_guidance the ones that settle a Loupe rule.',
+    inputSchema: decisionsInput,
+    outputSchema: decisionsOutput,
+    producibleFaults: [],
+    invoke: async ({ input, host, signal }) => {
+      const versions = await host.publishedVersions(signal);
+      const decisions = host.decisions.all(input.kind);
+      return {
+        ...describeCinderPackage(versions),
+        decisions: decisions.map((decision) => ({
+          ...describeDecision(decision),
+          components: [...host.decisions.componentsOf(decision.id)],
+        })),
+        total: decisions.length,
+      };
+    },
+  },
+);
+
 /** The operations, in the order the tools list. */
 export const knowledgeOperations = [
   searchComponents,
@@ -716,6 +850,7 @@ export const knowledgeOperations = [
   getGuidance,
   findTokens,
   getRuleGuidance,
+  listDecisions,
 ] as const;
 
 /** The public name each operation's tool answers to. */
@@ -726,4 +861,5 @@ export const TOOL_NAMES: Readonly<Record<string, string>> = {
   [getGuidance.name]: 'get_guidance',
   [findTokens.name]: 'find_tokens',
   [getRuleGuidance.name]: 'get_rule_guidance',
+  [listDecisions.name]: 'list_decisions',
 };

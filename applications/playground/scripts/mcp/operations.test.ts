@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { ComponentKnowledge } from './component-knowledge.ts';
+import { DecisionKnowledge } from './decision-knowledge.ts';
 import { createKnowledgeHandler } from './mcp-endpoint.ts';
 import type { KnowledgeHost } from './operations.ts';
 import { TokenKnowledge } from './token-knowledge.ts';
@@ -38,7 +39,25 @@ const knowledge = new ComponentKnowledge([
         },
       ],
       components: [
-        component('first-card', { name: 'Card', exportName: 'FirstCard' }),
+        component('first-card', {
+          name: 'Card',
+          exportName: 'FirstCard',
+          rules: [
+            {
+              id: 'UI-125',
+              handling: 'default',
+              note: 'Floors the text at 16px.',
+              test: 'c.test.ts',
+              conditions: ['pointer: coarse'],
+            },
+            {
+              id: 'UI-264',
+              handling: 'departs',
+              note: 'A quiet edge.',
+              decision: 'dark-control-edges-3to1-structural-quiet',
+            },
+          ],
+        }),
         component('data-list', {
           name: 'DataList',
           exportName: 'DataList',
@@ -111,6 +130,8 @@ const tokenDocument = {
       description: 'Accent used as text.',
       light: 'oklch(45% 0.22 270)',
       dark: 'oklch(72% 0.14 270)',
+      resolved: { light: 'oklch(45% 0.22 270)', dark: 'oklch(72% 0.14 270)' },
+      readBy: ['first-card', 'tile'],
     },
     {
       name: '--cinder-space-4',
@@ -120,6 +141,8 @@ const tokenDocument = {
       description: 'Spacing scale step (16px).',
       light: '1rem',
       dark: '1rem',
+      resolved: { light: '16px', dark: '16px' },
+      readBy: [],
     },
     {
       name: '--cinder-surface-raised',
@@ -129,13 +152,49 @@ const tokenDocument = {
       description: 'A lifted surface.',
       light: 'white',
       dark: null,
+      resolved: { light: 'white', dark: null },
+      readBy: ['tile'],
     },
   ],
 };
 
+/** No entry of the real ledger carries `rules` yet, so the rule lookup is tested on a fixture. */
+const decisions = new DecisionKnowledge(
+  {
+    version: 1,
+    decisions: [
+      {
+        id: 'text-floor-on-touch',
+        decision: 'Fields floor their text at 16px on a touch screen.',
+        kind: 'owner',
+        source: 'COR-2559',
+        decidedAt: '2026-12-01',
+        subject: 'field text',
+        rules: ['UI-125'],
+        conditions: ['pointer: coarse'],
+        meta: { rows: [4] },
+      },
+      {
+        id: 'quiet-card-edge',
+        decision: 'A card edge is quiet.',
+        kind: 'design',
+        source: 'COR-1',
+        decidedAt: '2026-11-01',
+        subject: 'Card',
+      },
+    ],
+  },
+  { 'text-floor-on-touch': ['first-card'], 'quiet-card-edge': [] },
+);
+
 const host: KnowledgeHost = {
   knowledge,
-  readAsset: async () => ({ props: {}, variables: [] }),
+  decisions,
+  readAsset: async () => ({
+    props: {},
+    variables: [],
+    tokensRead: ['--cinder-accent-text', '--cinder-space-4'],
+  }),
   guidanceIndex: async () => guidanceTopics.map(({ topic, summary }) => ({ topic, summary })),
   guidanceTopic: async (topic) => guidanceTopics.find((entry) => entry.topic === topic)!,
   tokens: async () => new TokenKnowledge(tokenDocument),
@@ -179,6 +238,15 @@ describe('get_component', () => {
       expect(text).toContain('first-card (@example/one)');
       expect(text).toContain('second-card (@example/two)');
     }
+  });
+
+  test('lists the tokens the component reads, beside the variables it declares', async () => {
+    const result = await call('get_component', { id: 'tile' });
+    expect(result.structuredContent.tokensRead).toEqual([
+      '--cinder-accent-text',
+      '--cinder-space-4',
+    ]);
+    expect(result.structuredContent.variables).toEqual([]);
   });
 
   test('lists the variables a page is meant to set, each with what it does, beside the declared ones', async () => {
@@ -252,6 +320,55 @@ describe('get_rule_guidance', () => {
       identifier: 'UI-999',
       identifiers: ['UI-999'],
     });
+  });
+
+  test('serves a claim with its conditions, and a departure with its decision, and never their test', async () => {
+    const result = await call('get_rule_guidance', { id: 'UI-125' });
+    expect(result.structuredContent.claims).toEqual([
+      expect.objectContaining({
+        kind: 'component',
+        handling: 'default',
+        conditions: ['pointer: coarse'],
+      }),
+    ]);
+    const departure = await call('get_rule_guidance', { id: 'UI-264' });
+    expect(departure.structuredContent.claims).toEqual([
+      expect.objectContaining({
+        handling: 'departs',
+        decision: 'dark-control-edges-3to1-structural-quiet',
+      }),
+    ]);
+    expect(JSON.stringify([result.structuredContent, departure.structuredContent])).not.toContain(
+      '.test.ts',
+    );
+    // A claim with no condition holds always, so it carries no `conditions` field at all.
+    const unconditional = await call('get_rule_guidance', { id: 'UI-002' });
+    expect(unconditional.structuredContent.claims[0]).not.toHaveProperty('conditions');
+    const component = await call('get_component', { id: 'first-card' });
+    expect(component.structuredContent.rules).toEqual([
+      expect.objectContaining({ id: 'UI-125', conditions: ['pointer: coarse'] }),
+      expect.objectContaining({ id: 'UI-264', decision: expect.any(String) }),
+    ]);
+  });
+
+  test('returns the decisions whose rules include the rule, beside its claims, and none for another rule', async () => {
+    const result = await call('get_rule_guidance', { id: 'ui-125' });
+    expect(result.structuredContent.claims).toHaveLength(1);
+    expect(result.structuredContent.decisions).toEqual([
+      {
+        id: 'text-floor-on-touch',
+        decision: 'Fields floor their text at 16px on a touch screen.',
+        kind: 'owner',
+        source: 'COR-2559',
+        decidedAt: '2026-12-01',
+        subject: 'field text',
+        rules: ['UI-125'],
+        conditions: ['pointer: coarse'],
+        meta: { rows: [4] },
+      },
+    ]);
+    const other = await call('get_rule_guidance', { id: 'UI-002' });
+    expect(other.structuredContent.decisions).toEqual([]);
   });
 
   test('get_component carries the same claims, without their test', async () => {
@@ -434,6 +551,17 @@ describe('find_tokens', () => {
     });
   });
 
+  test('adds the components that read a token and its resolved values, beside every field it had', async () => {
+    const result = await call('find_tokens', { query: '--cinder-space-4' });
+    expect(result.structuredContent.tokens[0]).toEqual({
+      ...tokenDocument.tokens[1]!,
+      resolved: { light: '16px', dark: '16px' },
+      readBy: [],
+    });
+    const read = await call('find_tokens', { query: '--cinder-accent-text' });
+    expect(read.structuredContent.tokens[0]).toMatchObject({ readBy: ['first-card', 'tile'] });
+  });
+
   test('is an empty, successful result when nothing matches', async () => {
     const result = await call('find_tokens', { query: 'zebra' });
     expect(result.isError).toBeFalsy();
@@ -477,7 +605,7 @@ describe('the output schemas the server lists', () => {
 
   test('close no object, so a field can be added later', async () => {
     const { tools } = await rpc('tools/list', {});
-    expect(tools).toHaveLength(6);
+    expect(tools).toHaveLength(7);
     for (const tool of tools) {
       expect(additionalPropertiesIn(tool.outputSchema)).not.toContain(false);
       expect(tool.outputSchema.type).toBe('object');

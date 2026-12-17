@@ -26,6 +26,10 @@ const ruleClaimSchema = z.object({
   option: z.string().optional(),
   note: z.string(),
   test: z.string().optional(),
+  /** When the claim holds, as `key: value` strings. Absent: always. */
+  conditions: z.array(z.string()).optional(),
+  /** For a departure: the settled decision or COR issue behind it. */
+  decision: z.string().optional(),
 });
 
 /** A CSS variable a page is meant to set on a component, with what it does. */

@@ -9,6 +9,8 @@
  * .metadata/components.json        the package manifest
  * .metadata/a2ui-catalog.json      Cinder's A2UI catalog (cinder only)
  * .metadata/guidance.json          Cinder's authored guidance documents and page archetypes (cinder only)
+ * .metadata/token-readers.json     the design tokens each component's stylesheets read, by component id
+ * .metadata/decisions.json         the settled-decisions ledger, `components/ui.decisions.json` as written (cinder only)
  * .metadata/<id>/schema.json       each component's props schema
  * .metadata/<id>/variables.json    the custom properties it declares
  * .metadata/<id>/examples.json     a copy of its authored <id>.examples.json, when it has one
@@ -16,9 +18,10 @@
  * ```
  *
  * The package exports them as `./manifest`, `./<id>/schema`, `./<id>/variables`,
- * `./<id>/examples` and `./<id>/constraints`, and Cinder its guidance as `./guidance`. Read them through this module rather than importing the JSON statically, so
- * a type-check never depends on a generated file and a missing one names the command that makes
- * it.
+ * `./<id>/examples` and `./<id>/constraints`, each package its token readers as `./token-readers`,
+ * and Cinder its guidance as `./guidance` and its settled decisions as `./decisions`. Read them through this module rather than importing the
+ * JSON statically, so a type-check never depends on a generated file and a missing one names the
+ * command that makes it.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -68,6 +71,14 @@ export function manifestMetadataPath(packageRoot: string): string {
 
 export function guidanceMetadataPath(packageRoot: string): string {
   return join(metadataRoot(packageRoot), 'guidance.json');
+}
+
+export function decisionsMetadataPath(packageRoot: string): string {
+  return join(metadataRoot(packageRoot), 'decisions.json');
+}
+
+export function tokenReadersMetadataPath(packageRoot: string): string {
+  return join(metadataRoot(packageRoot), 'token-readers.json');
 }
 
 /** The command that writes a package's `.metadata/`, for error messages. */

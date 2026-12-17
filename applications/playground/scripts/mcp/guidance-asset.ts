@@ -66,6 +66,10 @@ const tokenSchema = z.object({
   /** The resolved value in the light theme, or `null` when the theme declares none. */
   light: z.string().nullable(),
   dark: z.string().nullable(),
+  /** The light and dark values with `var()` chains followed and `rem` converted to `px`. */
+  resolved: z.object({ light: z.string().nullable(), dark: z.string().nullable() }),
+  /** The ids of the components whose stylesheets read the token with `var()`, sorted. */
+  readBy: z.array(z.string()),
 });
 
 export const tokensDocumentSchema = z.object({

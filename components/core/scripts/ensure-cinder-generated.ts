@@ -30,6 +30,9 @@ import { TOKENS_GENERATED_OUTPUTS } from '../../tokens/scripts/tokens/generated-
 /** A workspace sits two directories below the repository root, and this file sits in its `scripts`. */
 const REPOSITORY_ROOT = resolve(import.meta.dirname, '../../..');
 
+/** The settled-decisions ledger `.metadata/decisions.json` is written from, beside the workspaces. */
+const DECISIONS_LEDGER_FILE = 'ui.decisions.json';
+
 /** The name that identifies the Cinder workspace, whatever directory it lives in. */
 export const CINDER_PACKAGE_NAME = '@lostgradient/cinder';
 /** The name that identifies the tokens workspace, whatever directory it lives in. */
@@ -79,7 +82,12 @@ function findTokensDirectory(root: string): string {
 }
 
 /** The generated outputs, relative to the Cinder package. The tokens workspace's outputs are `TOKENS_GENERATED_OUTPUTS`. */
-export const CINDER_GENERATED_OUTPUTS = ['.metadata/components.json', '.metadata/guidance.json'];
+export const CINDER_GENERATED_OUTPUTS = [
+  '.metadata/components.json',
+  '.metadata/guidance.json',
+  '.metadata/token-readers.json',
+  '.metadata/decisions.json',
+];
 
 export { TOKENS_GENERATED_OUTPUTS };
 
@@ -139,6 +147,15 @@ export function cinderGeneratedStaleness(cinder: string): string | undefined {
       .map((path) =>
         statSync(path).isDirectory() ? newestInput(path, absolute) : statSync(path).mtimeMs,
       ),
+    // The tokens a component's stylesheets read (`.metadata/token-readers.json`) include those of
+    // the foundation partials its markup names, which sit beside core in the foundation workspace.
+    ...[join(dirname(cinder), 'foundation', 'src', 'styles')]
+      .filter((path) => existsSync(path))
+      .map((path) => newestInput(path, absolute)),
+    // `.metadata/decisions.json` is the settled-decisions ledger, which sits beside core's workspace.
+    ...[join(dirname(cinder), DECISIONS_LEDGER_FILE)]
+      .filter((path) => existsSync(path))
+      .map((path) => statSync(path).mtimeMs),
     // The manifest's package-level rule claims come from `rules.meta.json` at the root of core and of
     // each workspace it vendors. A workspace with none is normal, so only the ones that exist count.
     ...ruleClaimRoots(cinder, true)
