@@ -77,6 +77,7 @@
         <div
           class="cinder-filter-bar__option"
           data-cinder-selected={values.includes(option.value) ? '' : undefined}
+          data-cinder-code={option.code === true ? '' : undefined}
         >
           <Checkbox
             class="cinder-filter-bar__option-control"
@@ -116,6 +117,7 @@
         <div
           class="cinder-filter-bar__option"
           data-cinder-selected={values[0] === option.value ? '' : undefined}
+          data-cinder-code={option.code === true ? '' : undefined}
         >
           <Radio
             id={`${groupName}-${option.value}`}

@@ -14,6 +14,13 @@ export type FacetOption = {
    * popover ("Chats 5"). It reads as part of the row's accessible name. Zero is shown.
    */
   count?: number;
+  /**
+   * The label is an identifier (a price version, a model name). It is drawn in the monospace face:
+   * in a select facet's list and on its control while it is chosen, as a `Select` option's `code`
+   * draws it, and in a choice facet's popover row and the Filter menu. The row that clears a select
+   * facet keeps the default face.
+   */
+  code?: boolean;
 };
 
 /**
