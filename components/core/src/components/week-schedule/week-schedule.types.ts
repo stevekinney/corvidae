@@ -4,10 +4,15 @@ import type { HTMLAttributes } from 'svelte/elements';
 export type WeekScheduleDay = {
   /** The day as short text, such as "Mon". It fills the fixed day column. */
   day: string;
-  /** When the window starts, as text such as "2:00 pm". */
-  start: string;
-  /** When the window ends, as text such as "8:00 pm". */
-  end: string;
+  /** When the window starts, as text such as "2:00 pm". Left out on a closed day. */
+  start?: string;
+  /** When the window ends, as text such as "8:00 pm". Left out on a closed day. */
+  end?: string;
+  /**
+   * Marks a day with no window. The row stays in the list and reads "Closed" in muted text, so a
+   * missing day is never mistaken for a gap in the data.
+   */
+  closed?: boolean;
   /** Set when the window ends after midnight, on the following day. The range then reads "next day" after the end time. */
   endsNextDay?: boolean;
   /** What happens in the window, such as "Happy hour". */
@@ -26,6 +31,8 @@ export type WeekScheduleProps = Omit<HTMLAttributes<HTMLOListElement>, 'class'> 
   label?: string;
   /** Text of the live pill. Defaults to "On now". */
   liveLabel?: string;
+  /** Text of a closed day's row. Defaults to "Closed". */
+  closedLabel?: string;
   /** Custom class merged with `.cinder-week-schedule`. */
   class?: string;
 };
