@@ -368,15 +368,27 @@
 
   /* A step's detail is a flat row, not a card: the step already sits in a list, and a card with a
      header band around a code frame made three nested boxes under one failure. The flat trigger is
-     pulled out past its start edge for the focus ring; it is not pulled past the end too, which
-     made every detail row 8px wider than its step and scroll sideways at a large text size. */
+     pulled out past its start edge by its own inline padding, so its label sits on the step's text
+     edge, and it ends exactly on the step's end edge: a trigger wider than its step by that amount
+     made every detail row 8px wider and scroll sideways at a large text size. */
   .cinder-run-step-timeline__details
     .cinder-collapsible[data-cinder-variant='flat']
     > .cinder-collapsible__trigger {
-    margin-inline-end: 0;
+    margin-inline: calc(-1 * var(--cinder-space-2)) 0;
     inline-size: calc(100% + var(--cinder-space-2));
     max-inline-size: calc(100% + var(--cinder-space-2));
     box-sizing: border-box;
+    border-radius: var(--cinder-radius-sm);
+  }
+
+  /* The row is one control from label to chevron: it takes a hover surface, so a label at the start
+     and a chevron at the end read as one bounded row rather than a heading and a stray icon. */
+  @media (hover: hover) {
+    .cinder-run-step-timeline__details
+      .cinder-collapsible[data-cinder-variant='flat']
+      > .cinder-collapsible__trigger:hover:not(:disabled) {
+      background: var(--cinder-surface-hover);
+    }
   }
 
   .cinder-run-step-timeline__detail-content {
