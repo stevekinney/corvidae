@@ -268,6 +268,17 @@ describe('ArticleHeader facts and gutter', () => {
     expect(css).not.toContain('.cinder-article-header__author, .cinder-article-header__item');
   });
 
+  // Loupe audit round three: a cover at the full width of a wide Container was taller than the
+  // screen, and a centred standfirst wrapped to three ragged lines in a phone column.
+  test('the cover is capped in both directions and a narrow header start-aligns, after the centred rules', async () => {
+    const css = await Bun.file(new URL('./article-header.css', import.meta.url)).text();
+    expect(css).toMatch(/__figure \{\s*max-inline-size: 60rem;/);
+    expect(css).toMatch(/__figure :where\(\.cinder-image\) \{[^}]*max-block-size: 32rem;/);
+    const narrow = css.indexOf('@container (width < 30rem)');
+    expect(narrow).toBeGreaterThan(css.indexOf('.cinder-article-header__tags {'));
+    expect(css.slice(narrow)).toContain('text-align: start;');
+  });
+
   test('the header adds no inline gutter of its own, so it lines up with the body beneath it', async () => {
     const css = await Bun.file(new URL('./article-header.css', import.meta.url)).text();
     const start = css.indexOf('.cinder-article-header__inner {');

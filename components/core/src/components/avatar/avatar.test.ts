@@ -114,6 +114,14 @@ describe('Avatar', () => {
     );
   });
 
+  test('the smallest size gives its initials room inside the 24px disc', async () => {
+    const css = await Bun.file(new URL('./avatar.css', import.meta.url)).text();
+    const rule =
+      css.match(/\[data-cinder-size='xs'\] \.cinder-avatar__initials \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('padding-inline: 0;');
+    expect(rule).toContain('letter-spacing: 0;');
+  });
+
   test('falls back to initials when the image fails to load', async () => {
     const { container } = render(Avatar, { src: '/missing.jpg', name: 'Alice Smith' });
     const img = container.querySelector('img');

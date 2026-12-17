@@ -25,7 +25,7 @@
       "id": "state-aware-trigger",
       "title": "State-aware trigger label",
       "description": "A snippet trigger receives { open, disabled } so the label can react to state.",
-      "code": "<script lang=\"ts\">\n  import { Collapsible } from '@lostgradient/cinder';\n</script>\n\n<Collapsible>\n  {#snippet trigger({ open })}\n    {open ? 'Hide advanced options' : 'Show advanced options'}\n  {/snippet}\n  <p>Advanced configuration lives here.</p>\n</Collapsible>\n"
+      "code": "<script lang=\"ts\">\n  import { Collapsible } from '@lostgradient/cinder';\n</script>\n\n<Collapsible open>\n  {#snippet trigger({ open })}\n    {open ? 'Hide advanced options' : 'Show advanced options'}\n  {/snippet}\n  <p>Advanced configuration lives here.</p>\n</Collapsible>\n"
     }
   ]
 }

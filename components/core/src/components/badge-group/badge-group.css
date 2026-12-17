@@ -13,9 +13,10 @@
     max-inline-size: 100%;
     min-inline-size: 0;
     padding: var(--cinder-space-1) var(--cinder-space-3);
-    /* The pill is told apart by its tone, not an edge. The border stays, transparent, so forced
-       colours can paint it without moving the content. */
-    border: var(--cinder-border-width) solid transparent;
+    /* The pill has a muted hairline: its grey fill sits within a few percent of the tone fills
+       inside it and of the page in the dark scheme, so without an edge the group had no visible
+       shape. Forced colours paint their own border below. */
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-surface-inset);
     color: var(--cinder-text-muted);

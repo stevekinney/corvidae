@@ -132,17 +132,33 @@
     overflow-wrap: break-word;
   }
 
-  /* The footer sits at the block end so a row of unequal cards lines its footers up. */
+  /* The footer follows the text it belongs to. Only a card with an excerpt pushes it to the block
+   * end, so the cards of a grid row line their footers up under their excerpts; a card with no
+   * excerpt has nothing to align with, and pinned to the bottom of a stretched box it left a
+   * hundred pixels of empty card between its title and its date. */
   .cinder-article-card__meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-2) var(--cinder-space-3);
-    margin-block-start: auto;
     padding-block-start: var(--cinder-space-2);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-snug);
+  }
+
+  .cinder-article-card__excerpt ~ .cinder-article-card__meta {
+    margin-block-start: auto;
+  }
+
+  /* One arrangement in a narrow card: the byline, then the date and reading time under it. Left to
+   * wrap, a longer role pushed the facts to a second row on one card of a row and not its
+   * neighbours. */
+  @container (width < 32rem) {
+    .cinder-article-card__meta:has(> .cinder-article-card__author) {
+      flex-direction: column;
+      align-items: flex-start;
+    }
   }
 
   .cinder-article-card__author {

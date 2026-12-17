@@ -15,6 +15,6 @@
 </script>
 
 <div class="example-preview-row">
-  <AvatarGroup {avatars} overlap="0.5rem" zOrder="first-on-top" size="lg" />
-  <AvatarGroup {avatars} overlap="1rem" zOrder="last-on-top" shape="square" />
+  <AvatarGroup {avatars} overlap="0.25rem" zOrder="first-on-top" size="lg" />
+  <AvatarGroup {avatars} overlap="0.25rem" zOrder="last-on-top" shape="square" />
 </div>

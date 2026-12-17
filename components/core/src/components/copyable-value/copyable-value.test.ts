@@ -86,7 +86,7 @@ describe('CopyableValue', () => {
       /\.cinder-copyable-value__control\s*\{[^}]*inline-size:\s*1\.5rem;[^}]*min-block-size:\s*1\.5rem;/s,
     );
     expect(css).toMatch(
-      /\.cinder-copyable-value__control > \.cinder-copy-button\[data-cinder-appearance='inline'\]\s*\{[^}]*inline-size:\s*100%;[^}]*block-size:\s*100%;/s,
+      /\.cinder-copyable-value__control \.cinder-copy-button\[data-cinder-appearance='inline'\]\s*\{[^}]*inline-size:\s*100%;[^}]*block-size:\s*100%;/s,
     );
     // The control sits one gap from the value's last character, never against it.
     expect(css).toMatch(
@@ -94,6 +94,20 @@ describe('CopyableValue', () => {
     );
     expect(css).toMatch(
       /@media \(any-pointer: coarse\)\s*\{\s*\.cinder-copyable-value__control\s*\{[^}]*inline-size:\s*var\(--cinder-touch-target-min\);[^}]*min-block-size:\s*var\(--cinder-touch-target-min\);/s,
+    );
+  });
+
+  // Loupe audit round three: the copy icon sits inside a Tooltip wrapper, so a stylesheet rule that
+  // reaches the button with a child combinator from the control matches nothing, and the copied
+  // colour, hover tint and full-size target never applied.
+  test('the copy button is not a direct child of the control, so its rules select by descendant', () => {
+    const { container } = render(CopyableValue, { props: { value: ADDRESS } });
+    const button = container.querySelector('.cinder-copyable-value__control .cinder-copy-button');
+    expect(button).toBeTruthy();
+    expect(button?.parentElement?.classList.contains('cinder-copyable-value__control')).toBe(false);
+    expect(css).not.toMatch(/\.cinder-copyable-value__control\s*>\s*\.cinder-copy-button/);
+    expect(css).toMatch(
+      /\.cinder-copyable-value__control\s*\.cinder-copy-button\[data-cinder-appearance='inline'\]\[data-cinder-copied\]\s*\{\s*color:\s*var\(--cinder-status-success-text\);/,
     );
   });
 
@@ -294,10 +308,10 @@ describe('CopyableValue copy control feedback', () => {
   // Paint cannot run here, so the rules that fix the round-two findings are pinned.
   test('the inline copy face tints on hover and press, and turns success-coloured once copied', () => {
     expect(css).toMatch(
-      /> \.cinder-copy-button\[data-cinder-appearance='inline'\]:hover \{[^}]*background: var\(--cinder-surface-hover\);/s,
+      /\.cinder-copy-button\[data-cinder-appearance='inline'\]:hover:not\(\[data-cinder-copied\]\) \{[^}]*background: var\(--cinder-surface-hover\);/s,
     );
     expect(css).toMatch(
-      /> \.cinder-copy-button\[data-cinder-appearance='inline'\]:active \{[^}]*background: var\(--cinder-surface-pressed\);/s,
+      /\.cinder-copy-button\[data-cinder-appearance='inline'\]:active:not\(\[data-cinder-copied\]\) \{[^}]*background: var\(--cinder-surface-pressed\);/s,
     );
     expect(css).toMatch(/\[data-cinder-copied\] \{\s*color: var\(--cinder-status-success-text\);/);
   });

@@ -111,4 +111,14 @@ describe('AttemptsIndicator', () => {
     expect(stylesheet).toContain('forced-colors: active');
     expect(stylesheet).toContain('Highlight');
   });
+
+  // Loupe audit round three: the track fill alone is about 1.8:1 on white, so an empty segment
+  // draws a contrast edge, and a filled segment covers it.
+  test('an empty segment is outlined to 3:1 and a filled one drops the outline', () => {
+    const stylesheet = readFileSync(new URL('./attempts-indicator.css', import.meta.url), 'utf8');
+    expect(stylesheet).toMatch(
+      /__segment \{[^}]*box-shadow: inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-contrast\);/,
+    );
+    expect(stylesheet).toMatch(/__segment\[data-cinder-filled\] \{[^}]*box-shadow: none;/);
+  });
 });

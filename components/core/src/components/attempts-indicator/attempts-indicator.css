@@ -43,6 +43,10 @@
     /* The empty track: the shared track fill, visible on the white page and on the dark card
      * ground, where the faint border step it replaced measured about 1.4:1. */
     background: var(--cinder-fill-track);
+    /* The track fill alone is about 1.8:1 on the page, under the 3:1 a graphic needs to be seen. An
+     * inset edge in the contrast border gives every empty segment a visible shape, and a filled
+     * one covers it. */
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
   /* The block bar fills its container, so its segments share the width equally. */
@@ -54,6 +58,7 @@
 
   .cinder-attempts-indicator__segment[data-cinder-filled] {
     background: var(--_cinder-attempts-indicator-fill);
+    box-shadow: none;
   }
 
   /* Forced colors replace author colours: a filled segment is Highlight, an empty one an outline. */

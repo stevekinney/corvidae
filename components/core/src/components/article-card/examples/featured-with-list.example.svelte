@@ -61,7 +61,6 @@
     <Stack gap="var(--cinder-space-4)" style="block-size: 100%">
       {#each recent as post (post.title)}
         <ArticleCard
-          style="flex: 1"
           layout="horizontal"
           href="#post"
           title={post.title}

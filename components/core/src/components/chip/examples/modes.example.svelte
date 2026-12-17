@@ -16,7 +16,7 @@
 
   <Chip
     mode="toggle"
-    label={pressed ? 'Active' : 'Inactive'}
+    label="Active"
     {pressed}
     onPressedChange={(value) => {
       pressed = value;

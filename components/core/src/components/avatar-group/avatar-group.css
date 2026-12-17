@@ -33,11 +33,18 @@
   }
 
   /* Overlap is a share of the avatar, not a fixed length, so a stack reads at every size and shape:
-   * by default 15% of the avatar hides behind its neighbour, and a caller's `overlap` is capped at
-   * 25%. Two centred initials leave about 17% of the width free on each side once the 2px surface
-   * ring is counted, so these bounds keep the initials of every avatar but the top one legible. */
+   * by default 12% of the avatar hides behind its neighbour, and a caller's `overlap` is capped at
+   * 15%. Two centred initials leave about 20% of the width free on each side, and the 2px surface
+   * ring paints over the covered edge as well, so these bounds keep the initials of every avatar
+   * but the top one legible.
+   *
+   * The default is declared on the group itself. The public `--cinder-avatar-group-overlap` token
+   * ships a fixed length at the root, and a fallback inside `var()` never applies while that
+   * inherited value exists: in the round-three capture a 40px avatar stepped 30px (a quarter)
+   * instead of the intended share. A caller's inline `overlap` still wins over this declaration. */
   .cinder-avatar-group {
     --_cinder-avatar-group-size: 2.5rem;
+    --cinder-avatar-group-overlap: calc(var(--_cinder-avatar-group-size) * 0.12);
   }
 
   .cinder-avatar-group[data-cinder-size='xs'] {
@@ -62,11 +69,7 @@
 
   .cinder-avatar-group__item + .cinder-avatar-group__item {
     margin-inline-start: calc(
-      min(
-          var(--cinder-avatar-group-overlap, calc(var(--_cinder-avatar-group-size) * 0.15)),
-          var(--_cinder-avatar-group-size) * 0.25
-        ) *
-        -1
+      min(var(--cinder-avatar-group-overlap), var(--_cinder-avatar-group-size) * 0.15) * -1
     );
   }
 
@@ -101,17 +104,18 @@
     box-shadow: var(--_cinder-focus-ring-filled-shadow);
   }
 
-  /* The count chip wears the avatar's own chrome (inset fill, muted edge) so it reads as one more
-   * member of the stack; the size is a minimum so a longer count such as +120 widens it. */
+  /* The count chip is an outlined counter on the surface, not a filled disc: an avatar is filled,
+   * so a "+3" in the same fill read as one more person. It keeps the avatar's size and shape so it
+   * still closes the stack; the size is a minimum so a longer count such as +120 widens it. */
   .cinder-avatar-group__overflow {
     box-sizing: border-box;
     min-inline-size: var(--_cinder-avatar-group-size);
     min-block-size: var(--_cinder-avatar-group-size);
     padding-inline: var(--cinder-space-1);
-    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-full);
-    background: var(--cinder-surface-inset);
-    color: var(--cinder-text-muted);
+    background: var(--cinder-surface);
+    color: var(--cinder-text-default);
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-medium);
   }

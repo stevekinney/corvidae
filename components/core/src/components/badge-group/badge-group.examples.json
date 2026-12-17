@@ -25,7 +25,7 @@
       "id": "tones-and-sizes",
       "title": "Tones and sizes",
       "description": "Each tone in the medium and small sizes; only the badge is tinted, so the pill stays a light surface.",
-      "code": "<script lang=\"ts\">\n  import { BadgeGroup, Stack } from '@lostgradient/cinder';\n\n  const tones = ['accent', 'neutral', 'success', 'warning', 'danger'] as const;\n  const sizes = ['md', 'sm'] as const;\n</script>\n\n<Stack align=\"start\" gap=\"var(--cinder-space-3)\">\n  {#each sizes as size (size)}\n    {#each tones as tone (tone)}\n      <BadgeGroup badge={tone} message={`A ${tone} badge, ${size}`} {tone} {size} href=\"#tones\" />\n    {/each}\n  {/each}\n</Stack>\n"
+      "code": "<script lang=\"ts\">\n  import { BadgeGroup, Stack } from '@lostgradient/cinder';\n\n  const tones = ['accent', 'neutral', 'success', 'warning', 'danger'] as const;\n  const sizes = ['md', 'sm'] as const;\n</script>\n\n<Stack align=\"start\" gap=\"var(--cinder-space-3)\">\n  {#each sizes as size (size)}\n    {#each tones as tone (tone)}\n      <BadgeGroup\n        badge={tone}\n        message={`${tone.charAt(0).toUpperCase()}${tone.slice(1)} badge, ${size}`}\n        {tone}\n        {size}\n        href=\"#tones\"\n      />\n    {/each}\n  {/each}\n</Stack>\n"
     }
   ]
 }
