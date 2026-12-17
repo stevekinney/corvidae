@@ -395,7 +395,8 @@ export function createTemporalBureauExecution({
       memory: 'supported',
       guardrails: 'supported',
       toolApproval: 'supported',
-      expiringWait: 'unsupported',
+      // A held call's approval lapses at its binding's expiry, as on Weft (COR-3183).
+      expiringWait: 'supported',
       recurringSchedule: 'unsupported',
       childAgents: 'unsupported',
       tasks: 'unsupported',
@@ -986,13 +987,19 @@ export function createTemporalBureauExecution({
             review,
           };
         }
-        // Each tool call the Run holds for approval is its own review (COR-3182).
-        const [first] = approvals;
+        // Each tool call the Run holds for approval is its own review (COR-3182). One whose
+        // approval has lapsed is left out as soon as it lapses, before the Run's timer lets it go,
+        // as Weft's list leaves out an expired review before its expiry pass runs (COR-3183).
+        const now = Date.now();
+        const live = approvals.filter(
+          (wait) => wait.expiresAt === undefined || wait.expiresAt > now,
+        );
+        const [first] = live;
         return first === undefined
           ? { status: 'not-waiting' }
           : {
               status: 'waiting',
-              waits: approvals.map((wait) => ({
+              waits: live.map((wait) => ({
                 kind: 'tool-approval',
                 reviewId: wait.reviewId,
                 callId: wait.callId ?? '',
@@ -1031,6 +1038,11 @@ export function createTemporalBureauExecution({
             ? await handle.query<SessionState>(sessionStateQuery)
             : undefined;
           const held = current?.approvals;
+          // A call whose approval has lapsed is no longer offered, as `wait` leaves it out, so a
+          // decision on it answers as one on a review no longer pending, before the Run's timer
+          // lets it go (COR-3183).
+          const expiresAt = held?.find((wait) => wait.reviewId === command.reviewId)?.expiresAt;
+          if (expiresAt !== undefined && expiresAt <= Date.now()) return closed();
           if (held !== undefined) {
             await refuseUnderPolicy(reviewPolicy, reference, handle, command, reviewer);
           }

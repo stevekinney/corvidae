@@ -61,6 +61,7 @@ import {
 } from './step-calls';
 import {
   createStepAskRecords,
+  fenceApprovedCall,
   isAsk,
   isHeldApproval,
   settleToolApproval,
@@ -703,7 +704,24 @@ export function createTemporalSessionActivities({
     request: ApprovalSettlementRequest,
     signal: AbortSignal,
   ): Promise<ApprovalSettlement> {
-    const definition = await pinnedDefinition(request, signal);
+    const { activityId, attempt } = Context.current().info;
+    const tenant = savedResultTenant(request.scope, request.principal);
+    let definition: Awaited<ReturnType<typeof pinnedDefinition>>;
+    try {
+      definition = await pinnedDefinition(request, signal);
+    } catch (error) {
+      // A failure no later attempt retries answers the approver, so this attempt claims the call
+      // first: an earlier attempt that stalled before its own claim then never runs it. A failure
+      // Temporal retries leaves the claim to the attempt that settles.
+      if (error instanceof ApplicationFailure && error.nonRetryable) {
+        await fenceApprovedCall(request, {
+          savedResults,
+          tenant,
+          activity: { id: activityId, attempt },
+        });
+      }
+      throw error;
+    }
     const tools = definition.toolbox;
     if (
       approvalStateStore === undefined ||
@@ -719,14 +737,13 @@ export function createTemporalSessionActivities({
       raised ??= persistedSessionTaintOf(event, Date.now(), request.executionId);
     };
     const agent = createAgent({ ...definition, maximumSteps: 1 });
-    const { activityId, attempt } = Context.current().info;
     const settled = await settleToolApproval(request, {
       activity: { id: activityId, attempt },
       toolbox: toolbox ?? tools,
       tools,
       approvalStateStore,
       savedResults,
-      tenant: savedResultTenant(request.scope, request.principal),
+      tenant,
       requestContext,
       authorityCurrent: async () =>
         request.requestContext === undefined ||

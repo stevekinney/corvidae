@@ -26,7 +26,7 @@ const features = {
   memory: 'supported',
   guardrails: 'supported',
   toolApproval: 'supported',
-  expiringWait: 'unsupported',
+  expiringWait: 'supported',
   recurringSchedule: 'unsupported',
   childAgents: 'unsupported',
   tasks: 'unsupported',

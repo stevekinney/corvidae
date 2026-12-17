@@ -31,14 +31,15 @@ async function runScenario(file: string, verified: string, ...extra: string[]) {
 }
 
 /**
- * Runs the tool-approval scenario (COR-3182). It asks for an Activity Worker in a process of its
- * own, or for the last one to be killed by SIGKILL, and this answers once that is done. Returns
- * the names of the tests the scenario verified.
+ * Runs a scenario that asks for Worker processes: the tool-approval scenario (COR-3182) or the
+ * approval-expiry scenario (COR-3183). It asks for a Worker in a process of its own, or for the
+ * last one to be killed by SIGKILL, and this answers once that is done. Returns the names of the
+ * tests the scenario verified, once it printed `finished`.
  */
-async function runApprovalScenario(): Promise<string[]> {
+async function runWorkerScenario(name: string, finished: string): Promise<string[]> {
   const binary = await resolveNativeNode();
   const bundle = await bundleForNode([
-    join(import.meta.dir, 'session-approval-scenario.test-support.ts'),
+    join(import.meta.dir, `${name}.test-support.ts`),
     join(import.meta.dir, 'session-approval-worker.test-support.ts'),
   ]);
   const workers: ReturnType<typeof spawnWithHangGuard>[] = [];
@@ -48,10 +49,11 @@ async function runApprovalScenario(): Promise<string[]> {
       if (file === undefined) throw new Error(`The ${name} fixture did not build.`);
       return file;
     };
-    const scenario = spawnWithHangGuard(
-      [binary, built('session-approval-scenario.test-support'), workflow],
-      { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' },
-    );
+    const scenario = spawnWithHangGuard([binary, built(`${name}.test-support`), workflow], {
+      stdin: 'pipe',
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
     const diagnostics = new Response(scenario.stderr).text();
     const decoder = new TextDecoder();
     let pending = '';
@@ -101,7 +103,7 @@ async function runApprovalScenario(): Promise<string[]> {
     await scenario.exited;
     void scenario.stdin.end();
     expect(scenario.exitCode, await diagnostics).toBe(0);
-    expect(output).toContain('Bureau Temporal approvals verified.');
+    expect(output).toContain(finished);
     return output
       .split('\n')
       .filter((line) => line.startsWith(APPROVAL_VERIFIED))
@@ -115,9 +117,10 @@ async function runApprovalScenario(): Promise<string[]> {
   }
 }
 
-/** The tests the approval scenario verified, once it ran. */
+/** The tests the approval and expiry scenarios verified, once each ran. */
 let approvalsVerified: string[] = [];
-const [scenario, guardrails, memory, contexts, goals, approvals] = await Promise.all([
+let expiryVerified: string[] = [];
+const [scenario, guardrails, memory, contexts, goals, approvals, expiry] = await Promise.all([
   // The bundled script runs from a temporary directory, so it takes the recorded history by path.
   outcomeOf(() =>
     runScenario(
@@ -142,7 +145,16 @@ const [scenario, guardrails, memory, contexts, goals, approvals] = await Promise
     runScenario('session-goal-scenario.test-support.ts', 'Bureau Temporal goals verified.'),
   ),
   outcomeOf(async () => {
-    approvalsVerified = await runApprovalScenario();
+    approvalsVerified = await runWorkerScenario(
+      'session-approval-scenario',
+      'Bureau Temporal approvals verified.',
+    );
+  }),
+  outcomeOf(async () => {
+    expiryVerified = await runWorkerScenario(
+      'session-expiry-scenario',
+      'Bureau Temporal approval expiry verified.',
+    );
   }),
 ]);
 
@@ -150,6 +162,12 @@ const [scenario, guardrails, memory, contexts, goals, approvals] = await Promise
 function approvalVerified(name: string) {
   rethrow(approvals);
   expect(approvalsVerified).toContain(name);
+}
+
+/** Passes once the expiry scenario verified the test of this name. */
+function expiryVerifiedAs(name: string) {
+  rethrow(expiry);
+  expect(expiryVerified).toContain(name);
 }
 
 test('preserves owned Temporal sessions across whole steps, cancellation and replay', () => {
@@ -179,4 +197,12 @@ for (const name of [
   'carries session taint across a Temporal approval wait',
 ]) {
   test(name, () => approvalVerified(name));
+}
+
+for (const name of [
+  'expires a held Temporal approval at its binding',
+  'ends a Temporal Run whose approvals all expired',
+  "keeps a Temporal approval's expiry across a Worker restart",
+]) {
+  test(name, () => expiryVerifiedAs(name));
 }

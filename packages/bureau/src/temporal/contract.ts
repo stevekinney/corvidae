@@ -221,6 +221,12 @@ export interface ReviewWait {
    * review policy can match it (COR-3182).
    */
   readonly action?: ToolAction;
+  /**
+   * When a held call's approval lapses (COR-3183): its signed binding's `expiresAt`, in epoch
+   * milliseconds, as Weft expires the call's review. Absent for a Run started before approvals
+   * expired, and for the review before the first step, which never expires.
+   */
+  readonly expiresAt?: number;
 }
 
 /** The review ID of the tool approval that holds `callId` in a Run (COR-3182). */
@@ -312,6 +318,11 @@ export interface SessionState {
   readonly verdict: GoalAttemptVerdict | undefined;
   /** The tool calls the Run holds for an owner decision (COR-3182), oldest first. */
   readonly approvals?: readonly ReviewWait[];
+  /**
+   * The held calls whose approval lapsed before anyone decided them (COR-3183), oldest first, each
+   * with the Workflow time it lapsed at. Absent for a Run started before approvals expired.
+   */
+  readonly expired?: readonly { readonly wait: ReviewWait; readonly at: number }[];
 }
 
 export interface StepRequest {
