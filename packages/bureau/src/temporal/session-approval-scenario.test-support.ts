@@ -17,6 +17,7 @@ import {
   createMemoryAssetStorage,
   type AgentExecutionReference,
   type Bureau,
+  type ReviewPolicy,
 } from '@lostgradient/bureau';
 import { createTemporalBureauExecution } from '@lostgradient/bureau/temporal';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -26,13 +27,14 @@ import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
 import type { ApprovalBindingPayload } from 'armorer';
 
-import type { ReviewCommand, SessionActivities, StepRequest } from './contract';
+import type { ReviewCommand, ReviewWait, SessionActivities, StepRequest } from './contract';
 import {
   APPROVAL_AGENTS,
   approvalActivities,
   approvalDefinition,
   approvalStore,
   countOf,
+  expireApprovals,
   readJournal,
   savedResultFile,
 } from './session-approval-fixtures.test-support';
@@ -68,7 +70,15 @@ async function askTest(line: string): Promise<void> {
   assert.equal(answer.value, APPROVAL_WORKER_DONE);
 }
 
-function bureauOn(taskQueue: string): Promise<Bureau> {
+/** A review policy that matches every review, so it refuses a decision that edits arguments. */
+const everyReview: ReviewPolicy = {
+  matches: () => true,
+  mayRead: () => true,
+  mayDecide: () => true,
+  effect: async () => undefined,
+};
+
+function bureauOn(taskQueue: string, reviewPolicy?: ReviewPolicy): Promise<Bureau> {
   return createBureau({
     id: scope,
     execution: createTemporalBureauExecution({
@@ -76,8 +86,41 @@ function bureauOn(taskQueue: string): Promise<Bureau> {
       taskQueue,
       resolveAgent: (name) =>
         (APPROVAL_AGENTS as readonly string[]).includes(name) ? approvalDefinition : undefined,
+      requestAuthorityValidator: () => true,
+      ...(reviewPolicy === undefined ? {} : { reviewPolicy }),
     }),
   });
+}
+
+/** A request authority Bureau did not issue, which each Worker checks before a call runs. */
+const transported = {
+  authority: {
+    principalId: principal,
+    tenantId: 'tenant',
+    ownerId: principal,
+    capabilities: ['tools:execute'],
+    authorizationRevision: 'transport:1',
+  },
+  credentials: 'never-stored',
+} as const;
+/** The Runs whose closed histories the scenario replays at its end. */
+const replays: AgentExecutionReference[] = [];
+/** Whether the local Worker finds a session's stated authority current. */
+let authorityCurrent = true;
+/** The settlements the local Worker holds, by the held call's `id`, until each promise settles. */
+const holds = new Map<string, Promise<void>>();
+
+/** The tests a case failed in. Each failure is reported as it happens, so one run shows them all. */
+const failures = new Set<string>();
+async function check(test: string, name: string, run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    failures.add(test);
+    process.stderr.write(
+      `Case "${name}" of "${test}" failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+    );
+  }
 }
 
 function handle(reference: AgentExecutionReference) {
@@ -97,7 +140,11 @@ const seenBy = (id: string) =>
 const forSession = (request: StepRequest, id: string) =>
   JSON.stringify(request.seed).includes(`"${id}"`);
 
-/** The scenario's Activities, losing the result of the first attempt of the named sessions. */
+/**
+ * The scenario's Activities, losing the result of the first attempt of the named sessions. The
+ * settlement of `lost-purged` first moves the store's clock past its binding's expiry, so the
+ * store purges the binding the call consumed before the next attempt reads it.
+ */
 function lossyActivities(): SessionActivities {
   const real = approvalActivities({ journalPath, approvals, savedResults });
   const lose = <Request extends StepRequest, Result>(
@@ -107,6 +154,9 @@ function lossyActivities(): SessionActivities {
     return async (request: Request): Promise<Result> => {
       const result = await run(request);
       if (Context.current().info.attempt === 1 && ids.some((id) => forSession(request, id))) {
+        if (forSession(request, 'lost-purged')) {
+          expireApprovals(approvalPath, request.executionId);
+        }
         throw new Error('The Worker lost the Activity’s result.');
       }
       return result;
@@ -115,12 +165,17 @@ function lossyActivities(): SessionActivities {
   return {
     ...real,
     bureauApprovalAgentStep: lose(real.bureauApprovalAgentStep, ['lost-ask']),
-    bureauSettleToolApproval: lose(real.bureauSettleToolApproval, ['lost-safe', 'lost-unsafe']),
+    bureauSettleToolApproval: lose(real.bureauSettleToolApproval, [
+      'lost-safe',
+      'lost-unsafe',
+      'lost-purged',
+    ]),
   };
 }
 
 try {
   const local = await bureauOn('corvidae-approval-local');
+  const policed = await bureauOn('corvidae-approval-local', everyReview);
   const lossy = await bureauOn('corvidae-approval-lossy');
   const crash = await bureauOn('corvidae-approval-crash');
   const workers = await Promise.all([
@@ -129,7 +184,14 @@ try {
       taskQueue: 'corvidae-approval-local',
       workflowsPath,
       // With an asset service too, so its tools join a toolbox that still signs its approvals.
-      activities: approvalActivities({ journalPath, approvals, savedResults, assets }),
+      activities: approvalActivities({
+        journalPath,
+        approvals,
+        savedResults,
+        assets,
+        authorityCurrent: () => authorityCurrent,
+        holdSettlement: (id) => holds.get(id) ?? Promise.resolve(),
+      }),
     }),
     Worker.create({
       connection,
@@ -173,20 +235,34 @@ try {
     assert(bureau.execution.review);
     return bureau.execution.review(reference, by, command);
   };
+  /** An approval of the call `review` holds, with the arguments it showed unless others are named. */
+  const approval = (review: ReviewWait, id: string, extra: Partial<ReviewCommand> = {}) => ({
+    id,
+    reviewId: review.reviewId,
+    revision: review.revision,
+    decision: 'approve' as const,
+    ...(review.arguments === undefined ? {} : { arguments: review.arguments }),
+    ...extra,
+  });
   const approve = async (bureau: Bureau, reference: AgentExecutionReference, id: string) => {
     const { review } = await held(bureau, reference);
-    assert.deepEqual(
-      await decide(bureau, reference, {
-        id: `${id}/approve`,
-        reviewId: review.reviewId,
-        revision: review.revision,
-        decision: 'approve',
-        ...(review.arguments === undefined ? {} : { arguments: review.arguments }),
-      }),
-      { status: 'admitted', decision: 'approve' },
-    );
+    assert.deepEqual(await decide(bureau, reference, approval(review, `${id}/approve`)), {
+      status: 'admitted',
+      decision: 'approve',
+    });
   };
-  const verified = (name: string) => process.stdout.write(`${APPROVAL_VERIFIED}${name}\n`);
+  /** Asserts `answer` is a refusal before the call ran: CONFLICT, as Weft's `Cannot approve`. */
+  const refusedAs = (answer: unknown, message: RegExp) => {
+    const refusal = answer as { status?: string; message?: string };
+    assert.equal(refusal.status, 'conflict', JSON.stringify(answer));
+    assert.match(refusal.message ?? '', message);
+  };
+  const verified = (name: string) => {
+    if (!failures.has(name)) process.stdout.write(`${APPROVAL_VERIFIED}${name}\n`);
+  };
+  const SETTLES = 'settles Temporal approval decisions as Weft does';
+  const RESTARTS = 'keeps a pending Temporal approval across a Worker restart';
+  const TAINTS = 'carries session taint across a Temporal approval wait';
 
   await localWorker.runUntil(() =>
     lossyWorker.runUntil(() =>
@@ -254,37 +330,176 @@ try {
         assert(seenDenied?.includes('Tool call denied: Not today.'), seenDenied);
         const [seenRejected] = seenBy('rejected');
         assert(seenRejected?.includes('Tool call rejected: Wrong account.'), seenRejected);
-        // An approval refused before the call ran, here because its binding is no longer issued,
-        // stays held at its revision, as Weft keeps the review pending at its round; a later
-        // decision under another ID settles it.
-        const revoked = await start(local, 'approval', 'revoked');
-        const revokedWait = await held(local, revoked);
-        const stored = Object.values(
-          JSON.parse(readFileSync(approvalPath, 'utf8')) as Record<string, string>,
-        ).map((entry) => JSON.parse(entry) as { binding: ApprovalBindingPayload });
-        const binding = stored.find((entry) => entry.binding.runId === revoked.run.id)?.binding;
-        assert(binding);
-        await approvals.revoke(binding);
-        await approve(local, revoked, 'revoked');
-        const refusedWait = await held(local, revoked);
-        assert.deepEqual(refusedWait.review, revokedWait.review);
-        assert.equal(count('effect:transfer:revoked'), 0);
-        assert.deepEqual(
-          await decide(local, revoked, {
-            id: 'revoked/deny',
-            reviewId: refusedWait.review.reviewId,
-            revision: refusedWait.review.revision,
-            decision: 'deny',
-          }),
-          { status: 'admitted', decision: 'deny' },
-        );
-        await handle(revoked).result();
-        assert.equal(count('effect:transfer:revoked'), 0);
-        const [seenRevoked] = seenBy('revoked');
-        assert(seenRevoked?.includes('Tool call denied'), seenRevoked);
+        // AC4: an approve refused before the call ran answers CONFLICT, as Weft's `Cannot
+        // approve` does, records no decision and leaves the call held at its revision, so a
+        // later decision settles it. Here its binding was revoked, then it expired.
+        for (const cause of ['revoked', 'expired'] as const) {
+          await check(SETTLES, `an approve of a ${cause} binding`, async () => {
+            const refused = await start(local, 'approval', cause);
+            const refusedWait = await held(local, refused);
+            if (cause === 'expired') {
+              expireApprovals(approvalPath, refused.run.id);
+            } else {
+              const stored = Object.values(
+                JSON.parse(readFileSync(approvalPath, 'utf8')) as Record<string, string>,
+              ).map((entry) => JSON.parse(entry) as { binding: ApprovalBindingPayload });
+              const binding = stored.find(
+                (entry) => entry.binding.runId === refused.run.id,
+              )?.binding;
+              assert(binding);
+              await approvals.revoke(binding);
+            }
+            refusedAs(
+              await decide(local, refused, approval(refusedWait.review, `${cause}/approve`)),
+              /^Cannot approve: /,
+            );
+            const stillHeld = await held(local, refused);
+            assert.deepEqual(stillHeld.review, refusedWait.review);
+            assert.equal(count(`effect:transfer:${cause}`), 0);
+            assert.deepEqual(
+              await decide(local, refused, {
+                id: `${cause}/deny`,
+                reviewId: refusedWait.review.reviewId,
+                revision: refusedWait.review.revision,
+                decision: 'deny',
+              }),
+              { status: 'admitted', decision: 'deny' },
+            );
+            await handle(refused).result();
+            assert.equal(count(`effect:transfer:${cause}`), 0);
+            const [seenRefused] = seenBy(cause);
+            assert(seenRefused?.includes('Tool call denied'), seenRefused);
+          });
+        }
+        // AC4: an approve whose request authority is no longer current is refused the same way
+        // and does not spend its decision ID, which settles the call once the authority is.
+        await check(SETTLES, 'an approve whose authority is no longer current', async () => {
+          const started = await local.execution.start({
+            principal,
+            agentName: 'approval',
+            commandId: 'stale-authority',
+            input: 'stale-authority',
+            requestContext: transported,
+          });
+          assert.equal(started.status, 'admitted');
+          const stale = started.reference;
+          replays.push(stale);
+          const staleWait = await held(local, stale);
+          const command = approval(staleWait.review, 'stale-authority/approve');
+          authorityCurrent = false;
+          try {
+            refusedAs(
+              await decide(local, stale, command),
+              /^Cannot approve: the request authority is no longer current\.$/,
+            );
+          } finally {
+            authorityCurrent = true;
+          }
+          const stillHeld = await held(local, stale);
+          assert.deepEqual(stillHeld.review, staleWait.review);
+          assert.equal(count('effect:transfer:stale-authority'), 0);
+          assert.deepEqual(await decide(local, stale, command), {
+            status: 'admitted',
+            decision: 'approve',
+          });
+          await handle(stale).result();
+          assert.equal(count('effect:transfer:stale-authority'), 1);
+        });
+        // A second decision while the first settles is refused, as Weft refuses a review that is
+        // already being resolved, and the call stays listed as held until the first settles it.
+        await check(SETTLES, 'a second decision while the first settles', async () => {
+          const contended = await start(local, 'approval', 'contended');
+          replays.push(contended);
+          const contendedWait = await held(local, contended);
+          const release = Promise.withResolvers<void>();
+          holds.set('contended', release.promise);
+          try {
+            const first = decide(
+              local,
+              contended,
+              approval(contendedWait.review, 'contended/approve'),
+            );
+            await waitUntil(() => count('holding:contended') === 1, {
+              message: 'the approve’s settlement to start',
+            });
+            refusedAs(
+              await decide(local, contended, {
+                id: 'contended/deny',
+                reviewId: contendedWait.review.reviewId,
+                revision: contendedWait.review.revision,
+                decision: 'deny',
+              }),
+              /already being resolved/,
+            );
+            const during = await local.execution.wait(contended, principal);
+            assert(during.status === 'waiting', JSON.stringify(during));
+            assert.deepEqual(during.review, contendedWait.review);
+            release.resolve();
+            assert.deepEqual(await first, { status: 'admitted', decision: 'approve' });
+          } finally {
+            release.resolve();
+            holds.delete('contended');
+          }
+          await handle(contended).result();
+          assert.equal(count('effect:transfer:contended'), 1);
+        });
+        // AC4: an approve may edit the call's arguments, as on Weft, and the call resumes with
+        // them, unless the review policy refuses edits, as Weft's does. A tool whose policy asks
+        // for approval asks again for arguments it was not shown, as on Weft, which supersedes the
+        // review with its next round, so the edited call is held again and then runs.
+        await check(SETTLES, 'an approve with edited arguments', async () => {
+          const edited = await start(local, 'approval', 'edited');
+          replays.push(edited);
+          const editedWait = await held(local, edited);
+          assert.deepEqual(
+            await decide(
+              local,
+              edited,
+              approval(editedWait.review, 'edited/approve', {
+                arguments: { id: 'edited-by-owner' },
+              }),
+            ),
+            { status: 'admitted', decision: 'approve', superseded: true },
+          );
+          const reheld = await held(local, edited);
+          assert.equal(reheld.review.reviewId, editedWait.review.reviewId);
+          assert.equal(reheld.review.revision, 2);
+          assert.deepEqual(reheld.review.arguments, { id: 'edited-by-owner' });
+          assert.equal(count('effect:transfer:edited-by-owner'), 0);
+          await approve(local, edited, 'edited/reheld');
+          await handle(edited).result();
+          assert.equal(count('effect:transfer:edited-by-owner'), 1);
+          assert.equal(count('effect:transfer:edited'), 0);
+        });
+        await check(SETTLES, 'an edit the review policy refuses', async () => {
+          const refusedEdit = await start(policed, 'approval', 'policed');
+          const policedWait = await held(policed, refusedEdit);
+          await assert.rejects(
+            decide(
+              policed,
+              refusedEdit,
+              approval(policedWait.review, 'policed/edit', { arguments: { id: 'someone-else' } }),
+            ),
+            /unchanged arguments/,
+          );
+          const stillHeld = await held(policed, refusedEdit);
+          assert.deepEqual(stillHeld.review, policedWait.review);
+          assert.equal(count('effect:transfer:policed'), 0);
+          const { arguments: _shown, ...unedited } = approval(
+            policedWait.review,
+            'policed/approve',
+          );
+          assert.deepEqual(await decide(policed, refusedEdit, unedited), {
+            status: 'admitted',
+            decision: 'approve',
+          });
+          await handle(refusedEdit).result();
+          assert.equal(count('effect:transfer:policed'), 1);
+          assert.equal(count('effect:transfer:someone-else'), 0);
+        });
 
-        // AC4: a decision on another revision, another review or other arguments leaves the call
-        // held; AC6: another principal is answered as an unknown Run is.
+        // AC4: a decision on another revision or another review leaves the call held; AC6:
+        // another principal is answered as an unknown Run is.
         const guarded = await start(local, 'approval', 'guarded');
         const guardedWait = await held(local, guarded);
         const decision = {
@@ -304,7 +519,6 @@ try {
               'another-call',
             ),
           },
-          { ...decision, id: 'guarded/other-arguments', arguments: { id: 'someone-else' } },
         ]) {
           assert.deepEqual(await decide(local, guarded, stale), { status: 'review-mismatch' });
         }
@@ -334,7 +548,7 @@ try {
           status: 'conflict',
         });
         assert.equal(count('effect:transfer:guarded'), 1);
-        verified('settles Temporal approval decisions as Weft does');
+        verified(SETTLES);
 
         // AC8: a step that lost its result after asking is retried into the one approval it
         // offered, and never runs again once it returned the wait.
@@ -367,6 +581,43 @@ try {
           return true;
         });
         assert.equal(count('effect:transfer:lost-unsafe'), 1);
+        // AC8: an approved call whose Activity lost its result after the effect, by which time
+        // the store purged the binding the call consumed, is never held again: the next attempt
+        // reads the missing binding as a call that may have run, and fails as the store that
+        // kept it would make it fail, so no later decision writes a refusal over the call.
+        await check(RESTARTS, 'a settlement retried after its binding was purged', async () => {
+          const purged = await start(lossy, 'approval', 'lost-purged');
+          replays.push(purged);
+          const purgedWait = await held(lossy, purged);
+          const answer = await decide(
+            lossy,
+            purged,
+            approval(purgedWait.review, 'lost-purged/approve'),
+          );
+          assert.deepEqual(answer, { status: 'admitted', decision: 'approve' });
+          let reopened = false;
+          await waitUntil(
+            async () => {
+              const now = await lossy.execution.wait(purged, principal);
+              reopened = now.status === 'waiting' && count('effect:transfer:lost-purged') === 1;
+              if (reopened) return true;
+              const description = await handle(purged).describe();
+              return description.status.name !== 'RUNNING';
+            },
+            { message: 'the purged settlement to end the Run or hold the call again' },
+          );
+          assert.equal(reopened, false, 'The call that ran was held for approval again.');
+          await assert.rejects(handle(purged).result(), (error: unknown) => {
+            assert(error instanceof WorkflowFailedError);
+            assert(error.cause instanceof ActivityFailure);
+            const failure = error.cause.cause;
+            assert(failure instanceof ApplicationFailure);
+            assert.equal(failure.type, 'BUREAU_APPROVED_CALL_NOT_REPEATABLE');
+            return true;
+          });
+          assert.equal(count('effect:transfer:lost-purged'), 1);
+          assert.deepEqual(seenBy('lost-purged'), []);
+        });
 
         // AC7: the Worker is killed while the call is held, and again after the decision but
         // before the call runs; the owner decides once, and the call runs once.
@@ -385,7 +636,8 @@ try {
         await held(crash, restarted);
         await askTest(APPROVAL_WORKER_KILL);
         await askTest(`${APPROVAL_WORKER_START}${workerArguments('park')}`);
-        await approve(crash, restarted, 'restarted');
+        // An approve answers once its settlement does, so it is awaited after the restart.
+        const approvedAcrossRestart = approve(crash, restarted, 'restarted');
         await waitUntil(() => count('parked:restarted') === 1, {
           message: 'the approved call’s settlement to park',
         });
@@ -397,10 +649,34 @@ try {
           activities: approvalActivities({ journalPath, approvals, savedResults }),
         });
         await replacement.runUntil(handle(restarted).result());
+        await approvedAcrossRestart;
         assert.equal(count('effect:transfer:restarted'), 1);
         assert.equal(count('generate:restarted:0'), 1);
         assert.equal(count('generate:restarted:1'), 1);
-        verified('keeps a pending Temporal approval across a Worker restart');
+        // AC10: the histories of a refused approve sent again, a decision refused while another
+        // settled, an edited call held again, and a settlement that ended its Run all replay.
+        await check(
+          RESTARTS,
+          'replays the histories of refused and failed settlements',
+          async () => {
+            const histories = await Promise.all(
+              replays.map(async (reference) => ({
+                workflowId: handle(reference).workflowId,
+                history: await handle(reference).fetchHistory(),
+              })),
+            );
+            const replayed = [];
+            for await (const result of Worker.runReplayHistories({ workflowsPath }, histories)) {
+              replayed.push(result);
+            }
+            assert.equal(replayed.length, histories.length);
+            assert.deepEqual(
+              replayed.filter((result) => result.error !== undefined),
+              [],
+            );
+          },
+        );
+        verified(RESTARTS);
 
         // AC9: the taint the asking step raised holds through the wait into the next step.
         const tainted = await start(local, 'approval-taint', 'tainted');
@@ -409,11 +685,26 @@ try {
         await approve(local, tainted, 'tainted');
         await handle(tainted).result();
         assert.equal(count('taint:tainted:1:true'), 1);
-        verified('carries session taint across a Temporal approval wait');
+        // A guardrail scans an approved call's result at the step index Weft scans it at, 0,
+        // whichever step asked: here the second.
+        await check(TAINTS, 'scans an approved call at Weft’s step index', async () => {
+          const scanned = await start(local, 'approval-scan', 'scan-step');
+          await approve(local, scanned, 'scan-step');
+          await handle(scanned).result();
+          assert.equal(count('effect:inspect:scan-step'), 1);
+          assert.deepEqual(
+            readJournal(journalPath).filter((event) =>
+              event.startsWith(`scan-step:${scanned.run.id}:`),
+            ),
+            [`scan-step:${scanned.run.id}:0`],
+          );
+        });
+        verified(TAINTS);
       }),
     ),
   );
-  await Promise.all([local.dispose(), lossy.dispose(), crash.dispose()]);
+  await Promise.all([local.dispose(), policed.dispose(), lossy.dispose(), crash.dispose()]);
+  assert.deepEqual([...failures], [], 'Every failed case is reported above.');
   process.stdout.write('Bureau Temporal approvals verified.\n');
 } finally {
   parentInput.close();

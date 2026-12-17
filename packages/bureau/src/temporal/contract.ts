@@ -13,6 +13,7 @@ import type {
   ApprovalBindingPayload,
   JSONValue,
   SignedPendingToolApproval,
+  ToolAction,
   ToolAuthority,
   ToolExecutionResult,
 } from 'armorer';
@@ -153,8 +154,11 @@ export interface ReviewCommand {
   /** The note a tool approval's decision leaves, which a refused call's error result carries. */
   readonly reason?: string;
   /**
-   * The arguments the decider saw (COR-3182): a tool approval's decision that names other
-   * arguments than the held call's is refused, so a decision binds to its call and arguments.
+   * The arguments a tool approval's `approve` resumes the call with (COR-3182), as Weft passes a
+   * reviewer's edited arguments to `resumeApproval`; left out, the call runs with its own. A tool
+   * policy that asks again for the edited arguments holds the call under the next revision, and
+   * the approve answers `superseded`, as on Weft. The driver refuses a decision that names them when its review policy matches the review, as Weft
+   * does. A repeated decision ID replays only with the same arguments.
    */
   readonly arguments?: JSONValue;
   /** Who decided a tool approval, which the driver sets from the caller it checked. */
@@ -162,8 +166,25 @@ export interface ReviewCommand {
 }
 
 export type ReviewOutcome =
-  | { readonly status: 'admitted' | 'replayed'; readonly decision: ReviewCommand['decision'] }
-  | { readonly status: 'conflict' | 'review-mismatch' | 'closed' };
+  | {
+      readonly status: 'admitted' | 'replayed';
+      readonly decision: ReviewCommand['decision'];
+      /**
+       * An approve whose call the tool's policy asked again for (COR-3182), as Weft's
+       * `ResolveReviewResult.superseded`: the call did not run and is held under the review's next
+       * revision.
+       */
+      readonly superseded?: true;
+    }
+  | {
+      readonly status: 'conflict' | 'review-mismatch' | 'closed';
+      /**
+       * Why a tool approval's decision was refused without being recorded (COR-3182), as Weft's
+       * CONFLICT says it: `Cannot approve: ...` for an approve refused before the call ran, or
+       * that the review is already being resolved. Absent for a decision ID's own conflict.
+       */
+      readonly message?: string;
+    };
 
 export interface ReviewWait {
   readonly reviewId: string;
@@ -172,6 +193,11 @@ export interface ReviewWait {
   readonly callId?: string;
   readonly toolName?: string;
   readonly arguments?: JSONValue;
+  /**
+   * The action a held call asked approval with, as Weft lists it on the call's review, so a
+   * review policy can match it (COR-3182).
+   */
+  readonly action?: ToolAction;
 }
 
 /** The review ID of the tool approval that holds `callId` in a Run (COR-3182). */
@@ -198,6 +224,8 @@ interface ApprovalDecision {
   readonly decidedBy: string;
   readonly decidedAt: string;
   readonly reason?: string;
+  /** The arguments an `approve` resumes the call with, when the decider named them. */
+  readonly arguments?: JSONValue;
 }
 
 /** What settling a decided tool approval asks a Worker to do (COR-3182). */
@@ -325,18 +353,18 @@ const SESSION_ACTIVITY_START_TO_CLOSE_MILLISECONDS = 5 * 60 * 1000;
 const VALIDATOR_ACTIVITY_MARGIN_MILLISECONDS = 60 * 1000;
 
 /**
- * The start-to-close timeout of a goal attempt's validation Activity when its goal's validator
- * timeout, with the margin, outlasts the session Activities' own (COR-3186), so the validator's
- * timeout always ends it first and the attempt records the verdict Weft records; `undefined` when
- * the session Activities' timeout already does.
- */
-/**
  * The start-to-close timeout of the validation Activity of a goal that set no validator timeout
  * (COR-3186): a year, so the validator runs as long as it does on Weft, which sets it no bound. Its
  * heartbeat timeout still ends an attempt whose Worker stopped.
  */
 export const UNBOUNDED_VALIDATION_MILLISECONDS = 365 * 24 * 60 * 60 * 1000;
 
+/**
+ * The start-to-close timeout of a goal attempt's validation Activity when its goal's validator
+ * timeout, with the margin, outlasts the session Activities' own (COR-3186), so the validator's
+ * timeout always ends it first and the attempt records the verdict Weft records; `undefined` when
+ * the session Activities' timeout already does.
+ */
 export function validationActivityTimeoutMilliseconds(
   validatorTimeoutMs: number | undefined,
 ): number | undefined {

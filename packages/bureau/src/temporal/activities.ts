@@ -719,7 +719,9 @@ export function createTemporalSessionActivities({
       raised ??= persistedSessionTaintOf(event, Date.now(), request.executionId);
     };
     const agent = createAgent({ ...definition, maximumSteps: 1 });
+    const { activityId, attempt } = Context.current().info;
     const settled = await settleToolApproval(request, {
+      activity: { id: activityId, attempt },
       toolbox: toolbox ?? tools,
       tools,
       approvalStateStore,
@@ -742,10 +744,11 @@ export function createTemporalSessionActivities({
             onTainted: raise,
           },
         });
+        // At step 0, as Weft scans an approved call, which runs outside any step of the run.
         const scanned = await scanToolResult(executed, {
           hooks: resolved.hooks,
           conversation: new Conversation(request.seed.conversation),
-          step: request.step - 1,
+          step: 0,
         });
         // A result a guardrail refused taints the session, as Weft's scan of an approved call
         // taints it (COR-2299), when the guardrail that refused it raised none itself.
@@ -757,7 +760,7 @@ export function createTemporalSessionActivities({
               scanned.tripwire?.category ??
               (scanned.failed === true ? 'detector-failure' : 'blocked-tool-result'),
             confidence: scanned.tripwire?.confidence ?? 1,
-            step: request.step - 1,
+            step: 0,
             provenance: 'tool-result',
           });
         }

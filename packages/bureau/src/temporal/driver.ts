@@ -22,6 +22,7 @@ import { Conversation, isConversationHistory, type ConversationHistory } from 'c
 import { z } from 'zod';
 
 import { BureauError, ContextArchivedError, toBadRequest } from '../bureau-errors';
+import type { PendingReview, ReviewPolicy } from '../bureau-types/reviews';
 import { canonicalJson } from '../canonical-json';
 import { BureauLedgerConflictError, serializeTaskInput } from '../command-ledger';
 import { appendRequestRows, assertConversationAnswerable } from '../run-request-validation';
@@ -46,6 +47,7 @@ import {
   type ReviewCommand,
   type ReviewOutcome,
   type ReviewReceiptQuery,
+  type ReviewWait,
   type SessionIdentity,
   type SessionSeed,
   type SessionStart,
@@ -97,6 +99,13 @@ export interface TemporalBureauExecutionOptions {
    * as a Weft-backed Bureau's `resolveFreshAttemptSource` does. Left out, such a goal is refused.
    */
   readonly resolveFreshAttemptSource?: FreshAttemptSourceResolver;
+  /**
+   * The review policy a decision on a held tool call answers to (COR-3182), as a Weft-backed
+   * Bureau's `reviewPolicy` is: when it matches the held call's review, a decision that names
+   * `arguments` is refused, as Weft refuses an edit under a matching policy. Give it the Bureau's
+   * own `reviewPolicy`. Left out, an approve may edit the call's arguments, as on Weft.
+   */
+  readonly reviewPolicy?: ReviewPolicy;
 }
 
 const missing = { status: 'not-found' } as const;
@@ -247,6 +256,51 @@ function hasApprovalFields(command: ReviewCommand): boolean {
   return command.reason !== undefined || Object.hasOwn(command, 'arguments');
 }
 
+/**
+ * The pending review a review policy is asked whether it matches, for a call a Run holds
+ * (COR-3182): Weft's tool-approval review of that call, with its review ID, call, tool, arguments,
+ * action and round, but not its signed token. A held call carries no request time, so it reads as
+ * requested at 0. `undefined` for a wait that names no call.
+ */
+function heldCallReview(
+  reference: AgentExecutionReference,
+  { reviewId, revision, callId, toolName, arguments: shown, action }: ReviewWait,
+): PendingReview | undefined {
+  if (callId === undefined || toolName === undefined || action === undefined) return undefined;
+  return {
+    kind: 'tool-approval',
+    id: reviewId,
+    runId: reference.run.id,
+    sessionId: reference.session.id,
+    agentName: undefined,
+    approval: { callId, toolName, arguments: shown ?? null, action },
+    requestedAt: 0,
+    ageMilliseconds: 0,
+    status: 'pending',
+    round: revision - 1,
+  };
+}
+
+/**
+ * Refuses a decision that edits a held call's arguments under a review policy that matches the
+ * call's review, as Weft's `policyForDecision` refuses it, before anything is sent to the Run.
+ */
+function refuseEditUnderPolicy(
+  policy: ReviewPolicy | undefined,
+  reference: AgentExecutionReference,
+  held: readonly ReviewWait[],
+  command: ReviewCommand,
+): void {
+  if (policy === undefined || !Object.hasOwn(command, 'arguments')) return;
+  const wait = held.find((candidate) => candidate.reviewId === command.reviewId);
+  const review = wait === undefined ? undefined : heldCallReview(reference, wait);
+  if (review !== undefined && policy.matches(review)) {
+    toBadRequest(
+      'Review decision requires reviewer authority, the displayed round, and unchanged arguments',
+    );
+  }
+}
+
 function runResult(
   stored: StoredRunResult | undefined,
   reason: 'aborted' | 'error' | 'elicitation-denied',
@@ -276,6 +330,7 @@ export function createTemporalBureauExecution({
   authorizeGoalAttempt,
   requestAuthorityValidator,
   resolveFreshAttemptSource,
+  reviewPolicy,
 }: TemporalBureauExecutionOptions): (scope: string) => AgentExecutionDriver {
   if (taskQueue.trim().length === 0) toBadRequest('A Temporal task queue is required');
   return (scope) => {
@@ -934,14 +989,19 @@ export function createTemporalBureauExecution({
           const current = approval
             ? await handle.query<SessionState>(sessionStateQuery)
             : undefined;
-          const holds = current?.approvals !== undefined;
-          const update = holds ? sessionApprovalUpdate : sessionReviewUpdate;
-          const decided: ReviewCommand = holds ? { ...command, principal } : command;
+          const held = current?.approvals;
+          if (held !== undefined) refuseEditUnderPolicy(reviewPolicy, reference, held, command);
+          const update = held === undefined ? sessionReviewUpdate : sessionApprovalUpdate;
+          const decided: ReviewCommand = held === undefined ? command : { ...command, principal };
           return await handle.executeUpdate<ReviewOutcome, [ReviewCommand]>(update, {
             args: [decided],
-            updateId: digest([update, decided]),
+            // A tool approval's decision refused before the call ran is sent again under its own
+            // ID, which the Run must answer anew, so each send is its own Update; the Run answers
+            // a decision ID it recorded, or is settling, itself.
+            updateId: held === undefined ? digest([update, decided]) : randomUUID(),
           });
         } catch (cause) {
+          if (cause instanceof BureauError) throw cause;
           try {
             const prior = await observe();
             if (prior !== undefined) return replayReview(prior, command);

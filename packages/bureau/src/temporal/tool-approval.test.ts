@@ -1,8 +1,16 @@
 import { expect, it } from 'bun:test';
 
-import { createToolResultCache, type ToolExecutionResult } from 'armorer';
+import {
+  createToolResultCache,
+  type AnyToolbox,
+  type ApprovalState,
+  type ApprovalStateStore,
+  type ToolExecutionResult,
+  type ToolResultCache,
+} from 'armorer';
 
-import { createStepAskRecords } from './tool-approval';
+import type { ApprovalSettlementRequest } from './contract';
+import { createStepAskRecords, settleToolApproval } from './tool-approval';
 
 /** A key-value store in memory, as `createToolResultCache` takes one. */
 function memoryStore() {
@@ -56,4 +64,88 @@ it('answers a retried step with the first ask, its binding as the store issued i
     JSON.stringify(first.pendingApproval?.approvalBinding),
   );
   expect(await records.read(call, 2)).toBeUndefined();
+});
+
+/** An approve of the held call `ask` names, as the Workflow sends it to be settled. */
+const approveRequest = {
+  scope: 'scope',
+  principal: 'owner',
+  agentName: 'agent',
+  revision: 'r1',
+  executionId: 'run',
+  step: 1,
+  pending: [],
+  seed: { conversation: { ids: [], messages: {} } },
+  callId: 'call-1',
+  approval: ask('held').pendingApproval,
+  decision: { decision: 'approve', decidedBy: 'owner', decidedAt: '2026-12-17T00:00:00.000Z' },
+} as unknown as ApprovalSettlementRequest;
+
+/**
+ * A not-repeat-safe call held for approval, whose settlements each run as one attempt of one
+ * settling Activity. The call's Worker stops once the call has run, so no attempt returns a
+ * result; the test sets what the approval state store reads the binding as.
+ */
+function heldCall(savedResults: ToolResultCache | undefined) {
+  let ran = 0;
+  let binding: ApprovalState | undefined = 'issued';
+  const toolbox = {
+    tools: () => [],
+    resumeApproval: async () => {
+      ran += 1;
+      binding = 'consumed';
+      throw new Error('The Worker stopped after the call ran.');
+    },
+  } as unknown as AnyToolbox;
+  return {
+    ran: () => ran,
+    /** The store purges the binding, as one does once a consumed binding expires. */
+    purge: () => {
+      binding = undefined;
+    },
+    /** Attempt `attempt` of the settling Activity `activity`: its outcome or its failure's type. */
+    settle: (activity: string, attempt: number) =>
+      settleToolApproval(approveRequest, {
+        toolbox,
+        tools: toolbox,
+        approvalStateStore: { state: async () => binding } as unknown as ApprovalStateStore,
+        savedResults,
+        tenant: 'tenant',
+        requestContext: {} as never,
+        authorityCurrent: async () => true,
+        scan: async (result) => result,
+        activity: { id: activity, attempt },
+        signal: new AbortController().signal,
+      }).catch((error: unknown) => ({
+        failed: (error as { type?: string }).type ?? (error as Error).message,
+      })),
+  };
+}
+
+const refusal = {
+  status: 'refused',
+  message: 'Cannot approve: the approval binding is not issued.',
+} as const;
+const mayHaveRun = { failed: 'BUREAU_APPROVED_CALL_NOT_REPEATABLE' };
+const stopped = { failed: 'The Worker stopped after the call ran.' };
+
+it('fails closed when a retried settlement finds the binding the call consumed purged', async () => {
+  const call = heldCall(createToolResultCache({ store: memoryStore() }));
+  expect(await call.settle('settlement-1', 1)).toEqual(stopped);
+  call.purge();
+  // The next attempt may not run the call again, nor reopen it as an approve never run.
+  expect(await call.settle('settlement-1', 2)).toEqual(mayHaveRun);
+  expect(call.ran()).toBe(1);
+  // Each settlement records its own start: another settlement that never reached the call, such
+  // as a later decision's, is refused before it runs, as the binding is no longer issued.
+  expect(await call.settle('settlement-2', 1)).toEqual(refusal);
+  expect(call.ran()).toBe(1);
+});
+
+it('reads every attempt after the first as one that may have run without a saved-result store', async () => {
+  const call = heldCall(undefined);
+  call.purge();
+  expect(await call.settle('settlement-1', 1)).toEqual(refusal);
+  expect(await call.settle('settlement-1', 2)).toEqual(mayHaveRun);
+  expect(call.ran()).toBe(0);
 });

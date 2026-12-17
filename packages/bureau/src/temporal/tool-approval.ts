@@ -11,12 +11,14 @@
  * approval runs the call through `resumeApproval`, and a deny or reject revokes the approval and
  * writes an error result carrying the reason. Either outcome replaces the call's waiting row. The
  * approval's binding, in the Worker's cross-process approval state store, is consumed exactly once,
- * so it is the fence: a later attempt that finds it consumed never runs the call again. A
+ * and a settlement records that it started before the call runs, so a later attempt never runs
+ * the call again: one that finds the binding consumed, or that follows an attempt which reached
+ * the call and finds the binding anything but issued, even purged, takes the call to have run. A
  * repeat-safe tool's saved result answers it instead, and any other tool fails with
  * {@link APPROVAL_FAILURES.notRepeatable}.
  *
- * The ask record's key and encoding are persisted in a host's store, so they are versioned and
- * change only with a new version.
+ * The ask record's and the settlement record's keys and encodings are persisted in a host's store,
+ * so they are versioned and change only with a new version.
  *
  * @module tool-approval
  */
@@ -292,7 +294,50 @@ export interface SettlementDependencies {
   readonly authorityCurrent: () => Promise<boolean>;
   /** Scans an approved call's result with the agent's guardrails, as Weft does (COR-2299). */
   readonly scan: (result: ToolExecutionResult) => Promise<ToolExecutionResult>;
+  /**
+   * The settling Activity: its ID, the same in each of its attempts and unique in the Run, and
+   * this attempt's number, from 1.
+   */
+  readonly activity: { readonly id: string; readonly attempt: number };
+  readonly now?: () => number;
   readonly signal: AbortSignal;
+}
+
+/** The name a settlement record carries where a saved result carries its tool's. */
+const SETTLEMENT_RECORD_NAME = 'bureau-temporal/approved-call-settlement';
+
+/**
+ * Whether an earlier attempt of this settlement reached the approved call (COR-3182), kept apart
+ * from the approval state store, which may purge a consumed binding once it expires. A settlement
+ * records that it started, compared and set in the saved-result store, before the call runs; with
+ * no such store, every attempt after the first is taken to have reached it. Its key and encoding
+ * are persisted in a host's store, so they are versioned and change only with a new version.
+ */
+function settlementRecord(
+  request: ApprovalSettlementRequest,
+  { savedResults, tenant, activity, now = Date.now }: SettlementDependencies,
+) {
+  if (savedResults === undefined) {
+    return { begun: async () => activity.attempt > 1, claim: async () => true };
+  }
+  const key = canonicalJson([SETTLEMENT_RECORD_NAME, 1, tenant, request.executionId, activity.id]);
+  return {
+    begun: async () => (await savedResults.getState(key)) !== undefined,
+    /** Records the start, and returns whether this attempt was the first to record it. */
+    claim: async () => {
+      const claim = await savedResults.claimStarted(
+        key,
+        {
+          status: 'started',
+          toolName: SETTLEMENT_RECORD_NAME,
+          startedAt: now(),
+          ttl: SAVED_RESULT_TTL_MILLISECONDS,
+        },
+        SAVED_RESULT_TTL_MILLISECONDS,
+      );
+      return claim.outcome === 'claimed';
+    },
+  };
 }
 
 function refused(message: string): ApprovalSettlement {
@@ -300,12 +345,14 @@ function refused(message: string): ApprovalSettlement {
 }
 
 /**
- * The result an earlier attempt's approved call saved, when its binding was consumed: a
- * repeat-safe tool's saved result, read under the key Armorer's `withToolboxIdempotency` saved it
- * with. Any other tool, or a repeat-safe call that saved nothing, fails without another attempt.
+ * The result an earlier attempt's approved call saved, when it may have run: a repeat-safe tool's
+ * saved result, read under the key Armorer's `withToolboxIdempotency` saved it with, for the
+ * arguments the call ran with. Any other tool, or a repeat-safe call that saved nothing, fails
+ * without another attempt.
  */
 async function savedApprovedResult(
   approval: HeldApproval,
+  executed: unknown,
   { tools, savedResults, tenant }: SettlementDependencies,
 ): Promise<ToolExecutionResult> {
   const tool = tools
@@ -321,7 +368,7 @@ async function savedApprovedResult(
   const key = canonicalJson([
     tenant,
     tool.id,
-    namespacedKey(tool.id, (keyOf as (input: unknown) => string)(approval.arguments)),
+    namespacedKey(tool.id, (keyOf as (input: unknown) => string)(executed)),
   ]);
   const saved = await savedResults.get(key);
   if (saved === undefined) {
@@ -342,30 +389,48 @@ async function savedApprovedResult(
 }
 
 /**
- * Runs an approved call once: through `resumeApproval` while its binding is issued, from the saved
- * result once an earlier attempt consumed it. A binding that is neither, and a call the toolbox
- * refused before it ran, leaves the approval open, as Weft leaves the review pending.
+ * Runs an approved call once, with the arguments the decision names, as Weft does: through
+ * `resumeApproval` while its binding is issued, and from the saved result once an earlier attempt
+ * may have run it. A binding no longer issued that no attempt reached, a request authority no
+ * longer current, and a call the toolbox refused before it ran each leave the approval open, as
+ * Weft leaves the review pending.
  */
 async function runApproved(
-  approval: HeldApproval,
+  request: ApprovalSettlementRequest,
   dependencies: SettlementDependencies,
 ): Promise<ToolExecutionResult | ApprovalSettlement> {
+  const { approval, decision } = request;
   const { toolbox, approvalStateStore, requestContext, signal } = dependencies;
+  // Weft passes the reviewer's arguments to `resumeApproval` whenever the decision names them.
+  const edited = Object.hasOwn(decision, 'arguments');
+  const executed = edited ? decision.arguments : approval.arguments;
+  const mayHaveRun = () => savedApprovedResult(approval, executed, dependencies);
+  const record = settlementRecord(request, dependencies);
+  let begun = await record.begun();
+  const state = await approvalStateStore.state(approval.approvalBinding);
+  // An earlier attempt reached the call. A call that ran leaves its binding consumed, which a
+  // store may since have purged, so only a binding still issued shows it did not run.
+  if (begun && state !== 'issued') return mayHaveRun();
+  if (state === 'consumed') return mayHaveRun();
   if (!(await dependencies.authorityCurrent())) {
     return refused('Cannot approve: the request authority is no longer current.');
   }
-  const state = await approvalStateStore.state(approval.approvalBinding);
-  if (state === 'consumed') return savedApprovedResult(approval, dependencies);
   if (state !== 'issued') {
     return refused(`Cannot approve: the approval binding is ${state ?? 'not issued'}.`);
   }
+  if (!begun) begun = !(await record.claim());
   let result: ToolExecutionResult;
   try {
-    result = await toolbox.resumeApproval(approval, { requestContext, signal });
+    result = await toolbox.resumeApproval(approval, {
+      requestContext,
+      signal,
+      ...(edited ? { arguments: executed } : {}),
+    });
   } catch (error) {
     if (!(error instanceof ApprovalBindingError)) throw error;
-    // Another attempt of this settlement consumed it first, so it ran the call.
-    if (error.code === 'already-consumed') return savedApprovedResult(approval, dependencies);
+    // Another attempt of this settlement consumed it first, so it ran the call; and one that
+    // reached the call before this one may have, whatever the binding reads as now.
+    if (error.code === 'already-consumed' || begun) return mayHaveRun();
     return refused(`Cannot approve: ${error.message}`);
   }
   if (isAsk(result)) {
@@ -404,7 +469,7 @@ export async function settleToolApproval(
   const { approval, decision, callId } = request;
   let outcome: ToolExecutionResult;
   if (decision.decision === 'approve') {
-    const ran = await runApproved(approval, dependencies);
+    const ran = await runApproved(request, dependencies);
     if ('status' in ran) return ran;
     outcome = await dependencies.scan({ ...ran, callId, toolCallId: callId });
   } else {
