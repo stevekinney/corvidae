@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -143,16 +143,19 @@ describe('TableHeaderCell', () => {
   test('sorting a column scrolls its header into view, clear of the scroll fade', async () => {
     const { fireEvent } = await import('@testing-library/svelte');
     const calls: unknown[] = [];
-    const original = HTMLElement.prototype.scrollIntoView;
-    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, options?: unknown) {
-      calls.push([this.tagName, options]);
-    };
+    const restoreScrollIntoView = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'scrollIntoView',
+      function (this: HTMLElement, options?: unknown) {
+        calls.push([this.tagName, options]);
+      },
+    );
     try {
       const { container } = render(Fixture, { sortable: true });
       await fireEvent.click(container.querySelector('button.cinder-table__sort-button')!);
       expect(calls).toEqual([['TH', { inline: 'nearest', block: 'nearest' }]]);
     } finally {
-      HTMLElement.prototype.scrollIntoView = original;
+      restoreScrollIntoView();
     }
     const tableCss = readFileSync(new URL('../table/table.css', import.meta.url), 'utf8');
     expect(tableCss).toContain('scroll-margin-inline: var(--cinder-space-4);');
