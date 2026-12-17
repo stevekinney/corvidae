@@ -571,10 +571,14 @@ try {
             holdSettlement: (id) => (id === 'tie:first' ? release.promise : Promise.resolve()),
           }),
         });
-        const runWorkflows = async (run: () => Promise<void>) =>
-          (await Worker.create({ connection, taskQueue, workflowsPath })).runUntil(run);
-        const events = async (reference: AgentExecutionReference) =>
-          (await handle(reference).fetchHistory()).events ?? [];
+        const runWorkflows = async (run: () => Promise<void>) => {
+          const workflowWorker = await Worker.create({ connection, taskQueue, workflowsPath });
+          await workflowWorker.runUntil(run);
+        };
+        const events = async (reference: AgentExecutionReference) => {
+          const history = await handle(reference).fetchHistory();
+          return history.events ?? [];
+        };
         try {
           await activityWorker.runUntil(async () => {
             let reference: AgentExecutionReference | undefined;
@@ -583,7 +587,8 @@ try {
             await runWorkflows(async () => {
               reference = await start(tie, 'approval-pair', 'tie');
               await held(tie, reference, 2);
-              const [heldFirst, heldSecond] = (await stateOf(reference)).approvals ?? [];
+              const heldState = await stateOf(reference);
+              const [heldFirst, heldSecond] = heldState.approvals ?? [];
               assert(heldFirst && heldSecond);
               second = heldSecond;
               denied = decide(tie, reference, decision(heldFirst, 'tie/deny', 'deny'));
@@ -615,10 +620,12 @@ try {
               message: 'the settlement to complete',
             });
             const completed = await completedAt();
-            const firedAt = async () =>
-              (await events(run)).findIndex(
+            const firedAt = async () => {
+              const recorded = await events(run);
+              return recorded.findIndex(
                 (event, index) => index > completed && event.timerFiredEventAttributes != null,
               );
+            };
             await waitUntil(async () => (await firedAt()) >= 0, {
               message: 'the other call’s lapse timer to fire',
             });
