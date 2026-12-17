@@ -1,39 +1,39 @@
 {
   "issue": "COR-3199",
-  "branch": "cor-3199-round2",
-  "checkedAt": "4b2d6869d060faffab1783a4580810ebdd9876dd",
-  "briefVersion": "58a691889f0c",
+  "branch": "cor-3199-round3",
+  "checkedAt": "a780dd4c63",
+  "briefVersion": "bf26e8ef50aa",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts tool list on both lanes under workerd, 80 pass at 4b2d6869d0"
+      "evidence": "mcp-endpoint.integration.test.ts, 79 pass under miniflare 5.20261210.1"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts names the server and its discovery method per lane"
+      "evidence": "mcp-endpoint.integration.test.ts, unchanged and passing under miniflare 5"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts search per package with distinct injected publishedVersion; latest-published-version.test.ts"
+      "evidence": "mcp-endpoint.integration.test.ts and latest-published-version.test.ts pass"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts get_component incl. every component with constraints; operations.test.ts constraints schema now declares violates, rule-level examples and open severity and kind"
+      "evidence": "mcp-endpoint.integration.test.ts and operations.test.ts pass"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts compare_components: data.identifier is the first unknown, data.identifiers lists all, including an identifier containing a comma and a space, on both lanes; operations.test.ts asserts the same"
+      "evidence": "mcp-endpoint.integration.test.ts and operations.test.ts pass"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts the client validates every result against the listed output schema on both lanes"
+      "evidence": "mcp-endpoint.integration.test.ts output-schema validation passes on both lanes"
     },
     {
       "id": "AC7",
@@ -43,22 +43,22 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "origin-policy.test.ts and the Origin matrix of the integration test"
+      "evidence": "origin-policy.test.ts and the Origin matrix pass"
     },
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "malformed-input matrix in mcp-endpoint.integration.test.ts"
+      "evidence": "malformed-input matrix passes"
     },
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "the tripwire test 'is clamped only because the installed workerd refuses the declared date' now captures the harness's echo of workerd's refusal line (console.error spy) and asserts it names the date, so nothing leaks to stderr"
+      "evidence": "the clamp, clampToInstalledWorkerd and the tripwire test are deleted; the test starts the Worker on exactly the date (2026-12-08) and flags (none) read from wrangler.jsonc, under miniflare 5.20261210.1 / workerd 1.20261210.1; 79 pass"
     },
     {
       "id": "AC11",
       "status": "not-met",
-      "evidence": "not run on this host; the coordinator verified test:production at a85f400: 495/501, the same six component pages fail on main at b0d1513"
+      "evidence": "verified by the coordinator, not run on this host; the six test:production failures are pre-existing (COR-3210)"
     },
     {
       "id": "AC12",
