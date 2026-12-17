@@ -49,7 +49,11 @@ test.describe('Diff review — DiffViewer annotation hooks', () => {
   test('an unchanged row is commentable on both sides', async ({ page }) => {
     const result = page.locator('#annotation-first-result');
 
-    await control(page, 'example-mount-annotation-first', 'old', 1).click();
+    // The old-side control of an unchanged line is drawn only while it has focus, so it is reached
+    // from the keyboard; a pointer lands on the visible new-side control over it.
+    const oldSide = control(page, 'example-mount-annotation-first', 'old', 1);
+    await oldSide.focus();
+    await page.keyboard.press('Enter');
     await expect(result).toContainText('"startLine":1');
     await expect(result).toContainText('keep');
 
@@ -99,7 +103,9 @@ test.describe('Diff review — DiffViewer annotation hooks', () => {
   });
 
   test('shift-clicking the other side is rejected without moving the origin', async ({ page }) => {
-    await control(page, 'example-mount-annotation-first', 'old', 1).click();
+    // The old-side control of an unchanged line is drawn only while it has focus: keyboard first.
+    await control(page, 'example-mount-annotation-first', 'old', 1).focus();
+    await page.keyboard.press('Enter');
     await control(page, 'example-mount-annotation-first', 'new', 2).click({ modifiers: ['Shift'] });
 
     const result = page.locator('#annotation-first-result');
@@ -231,7 +237,11 @@ test.describe('Diff review — DiffViewer stale-diff annotation gating', () => {
 
     const resultBefore = await page.locator('#stale-annotation-result').textContent();
     expect(resultBefore).toBe('null');
-    const reenabled = page.locator(`#${mountId} [data-cinder-annotation-control]:not(:disabled)`);
+    // The second control of an unchanged line is drawn only while focused, so a pointer press
+    // targets the visible ones.
+    const reenabled = page.locator(
+      `#${mountId} [data-cinder-annotation-control]:not(:disabled):not([data-cinder-annotation-secondary])`,
+    );
     await expect(reenabled.first()).toBeVisible();
     await reenabled.first().click();
     await expect(page.locator('#stale-annotation-result')).not.toHaveText('null');
