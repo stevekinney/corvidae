@@ -556,7 +556,11 @@
     .cinder-segmented-control-option[data-cinder-pressed]:hover:not(:disabled):not(
         [aria-disabled='true']
       ) {
-      background: var(--cinder-surface-raised-hover);
+      background: color-mix(
+        in oklch,
+        var(--_cinder-segmented-control-pill),
+        var(--cinder-accent-solid) 9%
+      );
     }
   }
 
@@ -588,9 +592,17 @@
      also draws a 1px ring in the contrast tier inside its edge (COR-2312): `--cinder-border-contrast`
      clears 3:1 against the inset track and the raised pill in both themes, which the
      `segmented-control:selected-indicator:*` contrast pairings hold. */
+  /* In dark the raised surface sits 1.06:1 from the inset track, so a ring alone set the choice
+     apart. The pill is the raised surface lifted 13% of the way to white: white is already white
+     in light, so light keeps its pill, and the dark one steps from about 23% to 33% lightness, a
+     fill the eye reads against the track without the ring. */
+  .cinder-segmented-control {
+    --_cinder-segmented-control-pill: color-mix(in oklch, var(--cinder-surface-raised), white 13%);
+  }
+
   .cinder-segmented-control-option[data-cinder-selected],
   .cinder-segmented-control-option[data-cinder-current] {
-    background: var(--cinder-surface-raised);
+    background: var(--_cinder-segmented-control-pill);
     color: var(--cinder-text-default);
     box-shadow:
       var(--cinder-shadow-sm),
@@ -622,7 +634,7 @@
   /* ── Pressed (multiple mode) ────────────────────────────────────────────── */
 
   .cinder-segmented-control-option[data-cinder-pressed] {
-    background: var(--cinder-surface-raised);
+    background: var(--_cinder-segmented-control-pill);
     color: var(--cinder-text-default);
     box-shadow:
       var(--cinder-shadow-sm),

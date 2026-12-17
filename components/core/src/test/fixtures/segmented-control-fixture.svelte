@@ -8,6 +8,7 @@
     onclick?: (event: MouseEvent) => void;
     tabindex?: number;
     disabled?: boolean;
+    disabledReason?: string;
     controls?: string;
     count?: number | 'pending';
   };
@@ -114,6 +115,7 @@
       <Segment
         value={option.value ?? option.href ?? ''}
         disabled={option.disabled}
+        disabledReason={option.disabledReason}
         controls={option.controls}
         count={option.count}
       >
