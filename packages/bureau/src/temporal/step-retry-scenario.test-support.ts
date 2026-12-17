@@ -15,7 +15,7 @@ import { MockActivityEnvironment, TestWorkflowEnvironment } from '@temporalio/te
 import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
 
 import { RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS, type SessionActivities } from './contract';
-import { STEP_FAILURES } from './step-calls';
+import { createStepTaintRecord, savedResultTenant, STEP_FAILURES } from './step-calls';
 import {
   CRASH_AFTER_SAVE,
   isRetryAgent,
@@ -374,6 +374,50 @@ try {
         }),
       ),
     );
+
+    // COR-3181: an earlier attempt Temporal gave up on, still running, records the step's taint
+    // after this attempt first read it: the step still reports the taint.
+    const lateExecution = 'bureau-late-taint@00000000-0000-4000-8000-000000000000';
+    const lateTaint = {
+      category: 'probe',
+      detector: 'recall-probe',
+      provenance: 'recalled-memory' as const,
+      confidence: 0.95,
+      at: 1,
+      runId: lateExecution,
+    };
+    let taintRead = false;
+    const lateStore: typeof store = {
+      ...store,
+      // The earlier attempt records the taint just after this attempt's first read of it.
+      async getState(key) {
+        if (key.includes('bureau-temporal/step-taint') && !taintRead) {
+          taintRead = true;
+          await createStepTaintRecord({
+            store,
+            tenant: savedResultTenant(scope, 'late-taint-owner'),
+            executionId: lateExecution,
+            step: 1,
+          }).write(lateTaint);
+          return undefined;
+        }
+        return store.getState(key);
+      },
+    };
+    const lateOutcome = await new MockActivityEnvironment().run(
+      retryActivities({ journalPath, store: lateStore }).bureauRetryingAgentStep,
+      {
+        scope,
+        principal: 'late-taint-owner',
+        agentName: 'goal',
+        revision: retryDefinition.revision,
+        executionId: lateExecution,
+        step: 1,
+        seed: 'Run goal.',
+        pending: [],
+      },
+    );
+    assert.deepEqual(lateOutcome.taint, lateTaint);
 
     // COR-3181: a step whose flagged recall's taint cannot be recorded fails without another
     // attempt, and runs no tool.

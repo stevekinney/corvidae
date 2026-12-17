@@ -476,6 +476,10 @@ export function createTemporalSessionActivities({
         .result();
       signal.throwIfAborted();
       if (taintFailure !== undefined) throw taintFailure;
+      // An earlier attempt still running after Temporal gave up on it can flag the recall, and
+      // quarantine its record, after this attempt read the step's taint: read it again, so the
+      // step never reports an untainted result once a taint is recorded for it.
+      raised ??= await taintRecord?.read();
       if (guard?.failure !== undefined) throw guard.failure;
       if (guard !== undefined && unknownOutcome(result)) {
         throw ApplicationFailure.nonRetryable(
