@@ -33,7 +33,7 @@ function holdsCode(marks: readonly Mark[]): boolean {
 function isBareAddressLink(href: unknown, text: string, line: string): boolean {
   const bare = href === text || href === `http://${text}` || href === `mailto:${text}`;
   // An address written in angle brackets or as a link's text was a link as written.
-  return bare && !line.includes(`<${text}>`) && !line.includes(`](${String(href)}`);
+  return bare && !line.includes(`<${text}>`) && !line.includes(`](${href}`);
 }
 
 function withoutBareAddressLink(node: ProseMirrorNode, line: string): ProseMirrorNode {
