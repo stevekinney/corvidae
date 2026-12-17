@@ -110,6 +110,15 @@
       color var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
+  /* The last stepper sits against the group's rounded outer edge. Its fill (disabled, hovered) is a
+     square box, so it painted over the corner and broke the edge of the field: the round-two disabled
+     fill regressed exactly this. It takes the group's radius less the border, so any fill it paints
+     stays inside the frame (Loupe audit round three, 2026-12-16). */
+  .cinder-number-input__stepper--increment {
+    border-start-end-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
+    border-end-end-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
+  }
+
   .cinder-number-input__adornment {
     display: inline-flex;
     align-items: center;

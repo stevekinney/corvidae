@@ -252,3 +252,20 @@ describe('isInternalValueChange stale-flag regression', () => {
     expect(input.getAttribute('aria-invalid')).toBeNull();
   });
 });
+
+describe('Stepper corner', () => {
+  // Loupe audit round three, 2026-12-16: the round-two disabled fill is a square box on the last
+  // stepper, so it painted over the group's rounded right corner and broke the edge of the field.
+  // The increment stepper takes the group's radius less its border. Layout does not resolve here,
+  // so the declaration is read from the stylesheet.
+  test('the increment stepper rounds its outer corners so a fill stays inside the frame', async () => {
+    const css = await Bun.file(new URL('./number-input.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-number-input__stepper--increment \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain(
+      'border-start-end-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));',
+    );
+    expect(rule).toContain(
+      'border-end-end-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));',
+    );
+  });
+});
