@@ -70,7 +70,9 @@
     content: '';
     position: absolute;
     inset-block: 0;
-    inset-inline-start: 0;
+    /* Symmetric insets plus an auto end margin anchor the bar to the start edge in LTR and RTL. */
+    inset-inline: 0;
+    margin-inline-end: auto;
     inline-size: 2px;
     background: var(--cinder-accent-solid);
   }
