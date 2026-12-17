@@ -871,9 +871,17 @@ describe('run', () => {
       '',
       '- First review instruction.',
       '- Shared instruction.',
-      '',
-      '## Files',
     ].join('\n');
+    const mcpHeading = '## Cinder MCP';
+    const mcpUrl = 'https://cinder.website/mcp';
+    const mcpTools = [
+      'search_components',
+      'get_component',
+      'compare_components',
+      'get_guidance',
+      'find_tokens',
+      'get_rule_guidance',
+    ];
 
     function writeSources(guarded = guardedFixture, review = reviewFixture): void {
       mkdirSync(join(sandbox, 'documentation/repository'), { recursive: true });
@@ -906,7 +914,8 @@ describe('run', () => {
       const result = await runWithRules(['COR-8'], uiIssue);
       expect(result.code, result.output).toBe(0);
       const text = writtenBrief('COR-8');
-      expect(text).toContain(`${expected}\n\n- \`components/core/src/button.tsx:12\``);
+      expect(text).toContain(`${expected}\n\n${mcpHeading}`);
+      expect(text).toContain('\n\n## Files\n\n- `components/core/src/button.tsx:12`');
       expect(text.split(heading)).toHaveLength(2);
       expect(text.split('- Shared instruction.')).toHaveLength(3);
       expect(text).not.toContain('An unrelated bullet.');
@@ -943,6 +952,61 @@ describe('run', () => {
       ]);
       expect(result.code, result.output).toBe(0);
       expect(writtenBrief('COR-7')).toContain(expected);
+    });
+
+    describe('Cinder MCP', () => {
+      const nonUiIssue = batchFetchWith([], description);
+
+      test('a UI brief names the server, its address and each tool, once', async () => {
+        writeSources();
+        const result = await runWithRules(['COR-8'], uiIssue);
+        expect(result.code, result.output).toBe(0);
+        const text = writtenBrief('COR-8');
+        expect(text.split(mcpHeading)).toHaveLength(2);
+        expect(text).toContain(mcpUrl);
+        for (const tool of mcpTools) expect(text).toContain(`\`${tool}\``);
+      });
+
+      test.each(['editor', 'terminal'])(
+        'a brief for %s component sources is a UI brief and names the server',
+        async (component) => {
+          writeSources();
+          const result = await runWithRules(['COR-7'], nonUiIssue, [
+            '--path',
+            `components/${component}/src/example.ts`,
+          ]);
+          expect(result.code, result.output).toBe(0);
+          const text = writtenBrief('COR-7');
+          expect(text).toContain(heading);
+          expect(text.split(mcpHeading)).toHaveLength(2);
+          expect(text).toContain(mcpUrl);
+        },
+      );
+
+      test('a brief with no interface files does not name the server', async () => {
+        const result = await runWithRules(['COR-7'], nonUiIssue);
+        expect(result.code, result.output).toBe(0);
+        const text = writtenBrief('COR-7');
+        expect(text).not.toContain(mcpHeading);
+        expect(text).not.toContain(mcpUrl);
+      });
+
+      test('a batch brief names the server once when an issue names interface files', async () => {
+        writeSources();
+        const result = await runWithRules(['COR-7', 'COR-8'], uiIssue);
+        expect(result.code, result.output).toBe(0);
+        const text = writtenBrief('COR-7_COR-8');
+        expect(text.split(mcpHeading)).toHaveLength(2);
+        expect(text).toContain(mcpUrl);
+      });
+
+      test('a batch brief with no interface files does not name the server', async () => {
+        const result = await runWithRules(['COR-7', 'COR-8'], nonUiIssue);
+        expect(result.code, result.output).toBe(0);
+        const text = writtenBrief('COR-7_COR-8');
+        expect(text).not.toContain(mcpHeading);
+        expect(text).not.toContain(mcpUrl);
+      });
     });
 
     test.each([

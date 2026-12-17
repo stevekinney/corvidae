@@ -1,10 +1,8 @@
 /**
  * What the Cinder MCP server knows about components: the manifests of every package it answers
  * for, parsed once, with the search, lookup and comparison the three tools use. It imports no
- * Node or Bun API, so the Worker bundles it. The ranking follows `@lostgradient/cinder-mcp`'s
- * (`packages/cinder-mcp/src/knowledge/knowledge-search.ts`), which the stdio server keeps until the
- * project's adoption issue removes it; the two are not shared so the published stdio package's
- * surface stays as it is.
+ * Node or Bun API, so the Worker bundles it. The ranking is the one the retired stdio server
+ * used, and this module is now its only copy.
  */
 
 import { z } from 'zod';

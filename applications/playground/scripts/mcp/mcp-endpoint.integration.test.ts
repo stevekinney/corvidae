@@ -87,7 +87,7 @@ const absentRule = (() => {
 const SITE_FILE = '/fixture-site-file.json';
 
 beforeAll(async () => {
-  assetDirectory = await mkdtemp(join(tmpdir(), 'cinder-mcp-assets-'));
+  assetDirectory = await mkdtemp(join(tmpdir(), 'cinder-knowledge-assets-'));
   await writeKnowledgeAssets(assetDirectory, {
     publishedVersion: async (name) => publishedVersions[name] ?? null,
   });
@@ -970,7 +970,7 @@ describe('the guidance is projected from the authored documents', () => {
   beforeAll(async () => {
     const documents = await readGuidanceDocuments();
     expect(documents['brand-book']).toContain(SENTENCE);
-    changedDirectory = await mkdtemp(join(tmpdir(), 'cinder-mcp-changed-'));
+    changedDirectory = await mkdtemp(join(tmpdir(), 'cinder-knowledge-changed-'));
     await writeKnowledgeAssets(changedDirectory, {
       publishedVersion: async (name) => publishedVersions[name] ?? null,
       guidanceDocuments: {
