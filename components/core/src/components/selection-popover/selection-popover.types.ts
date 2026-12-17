@@ -27,7 +27,8 @@ export type SelectionPopoverProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'
   /**
    * The element that opened the popover, such as the button that set `open`. Focus returns to it
    * when the popover closes if nothing held focus when it opened, which is what happens in Safari,
-   * where a click does not focus a button. Without it, focus would land on `<body>`.
+   * where a click does not focus a button. Without it, focus returns to the control most recently
+   * pressed outside the popover, and to `<body>` only when none was.
    */
   triggerRef?: HTMLElement | null;
   /**

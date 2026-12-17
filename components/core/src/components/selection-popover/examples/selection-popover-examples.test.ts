@@ -298,3 +298,12 @@ describe('viewport-clamping triggerRef', () => {
     expect(source.match(/\{triggerRef\}/g)).toHaveLength(3);
   });
 });
+
+describe('null-position opener', () => {
+  it('binds aria-expanded and aria-controls on the Show popover trigger, and says why two buttons are disabled', async () => {
+    const source = await readExample('null-position.example.svelte');
+    expect(source).toContain('aria-expanded={isOpen && position !== null}');
+    expect(source).toContain('aria-controls={popoverId}');
+    expect(source).toContain('stay disabled until the popover has been shown');
+  });
+});
