@@ -24,7 +24,9 @@ async function cellBox(page: Page, selector: string) {
 }
 
 test.describe('ChoiceGrid compact size', () => {
-  test('fine pointer: size="sm" cells match the button sm block-size', async ({ page }) => {
+  test('fine pointer: size="sm" cells take the larger of the button sm block-size and 2.25rem', async ({
+    page,
+  }) => {
     await page.emulateMedia({ media: 'screen' });
     await page.goto(CHOICE_GRID_ROUTE, { waitUntil: 'load' });
     await page.waitForLoadState('networkidle');
@@ -41,8 +43,12 @@ test.describe('ChoiceGrid compact size', () => {
       return height;
     });
     expect(buttonSm).toBeGreaterThan(0);
-    // A small tolerance for sub-pixel layout rounding.
-    expect(Math.abs(box.height - buttonSm)).toBeLessThanOrEqual(2);
+    // The cell is a floor, not the button's height: max(button sm, 2.25rem), so a compact tile is
+    // still a comfortable target. A small tolerance for sub-pixel layout rounding.
+    const floor = await page.evaluate(
+      () => 2.25 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+    );
+    expect(Math.abs(box.height - Math.max(buttonSm, floor))).toBeLessThanOrEqual(2);
   });
 
   test('coarse pointer: size="sm" cells floor at a 44×44 touch target', async ({ browser }) => {
