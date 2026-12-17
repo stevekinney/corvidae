@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 import { discoverAll, discoverExamples } from '../src/discover.ts';
@@ -88,7 +89,7 @@ test.describe('a first visit', () => {
     page,
   }) => {
     for (const width of [320, PHONE.width]) {
-      await page.setViewportSize({ width, height: PHONE.height });
+      await resizeAndSettle(page, { width, height: PHONE.height });
       await page.goto('/theme-builder/preview');
       const everything = page.getByTestId('everything');
       await expect(everything.locator('[data-example="data-table/roster"]')).toBeVisible();
