@@ -43,11 +43,21 @@
     margin: 0;
   }
 
+  /* The error leads with the same glyph every other field's error draws, so the invalid state is
+     never colour alone. */
   .cinder-radio-group__error {
+    display: flex;
+    align-items: flex-start;
+    column-gap: var(--cinder-space-1-5);
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-status-danger-text);
     margin: 0;
+  }
+
+  .cinder-radio-group__error-glyph {
+    flex: none;
+    block-size: 1lh;
   }
 
   /* ========================================
@@ -208,10 +218,11 @@
   .cinder-radio:disabled {
     cursor: not-allowed;
     background: var(--cinder-control-background-disabled);
-    /* An unselected disabled radio is only a ring, so its ring keeps the structural edge rather
-       than the pale disabled edge: on a white page the pale one left a grey dot with no outline,
-       and the option disappeared. */
-    border-color: var(--cinder-border-strong);
+    /* An unselected disabled radio is only a ring, so its ring keeps the functional 3:1 edge, not
+       the pale disabled edge or the structural tier: border-strong is 24 to 32 percent ink in
+       dark and the option disappeared there even after round three raised it. The dimmed label and
+       the disabled fill say it is unavailable. */
+    border-color: var(--cinder-border-contrast);
   }
 
   .cinder-radio:disabled:checked {

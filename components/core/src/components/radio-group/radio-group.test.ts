@@ -701,9 +701,20 @@ describe('radio row target size', () => {
 });
 
 describe('disabled radio ring', () => {
-  test('an unselected disabled radio keeps a visible structural ring, not the pale disabled edge', () => {
+  test('an unselected disabled radio keeps the 3:1 ring, not the pale disabled edge or the dark-faint structural tier', () => {
     const stylesheet = readFileSync(new URL('./radio-group.css', import.meta.url), 'utf8');
     const rule = /\.cinder-radio:disabled \{([^}]*)\}/s.exec(stylesheet)?.[1] ?? '';
-    expect(rule).toContain('border-color: var(--cinder-border-strong);');
+    expect(rule).toContain('border-color: var(--cinder-border-contrast);');
+  });
+
+  test('the group error leads with a glyph so the invalid state is not colour alone', () => {
+    const { container } = render(Wrapper, {
+      name: 'g',
+      error: 'Choose a role.',
+      options: [{ id: 'r-a', value: 'a', label: 'A' }],
+    });
+    const error = container.querySelector('.cinder-radio-group__error');
+    expect(error?.querySelector('svg')).not.toBeNull();
+    expect(error?.textContent?.trim()).toBe('Choose a role.');
   });
 });
