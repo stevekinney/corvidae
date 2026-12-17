@@ -184,10 +184,10 @@ describe('AvatarGroup', () => {
     const css = await Bun.file(new URL('./avatar-group.css', import.meta.url)).text();
     // The group re-declares the public property, so the root token's fixed length never wins.
     expect(css).toMatch(
-      /\.cinder-avatar-group \{[^}]*--cinder-avatar-group-overlap: calc\(var\(--_cinder-avatar-group-size\) \* 0\.12\);/,
+      /\.cinder-avatar-group \{[^}]*--cinder-avatar-group-overlap: calc\(var\(--_cinder-avatar-group-size\) \* 0\.18\);/,
     );
     expect(css).toContain(
-      'min(var(--cinder-avatar-group-overlap), var(--_cinder-avatar-group-size) * 0.15)',
+      'min(var(--cinder-avatar-group-overlap), var(--_cinder-avatar-group-size) * 0.22)',
     );
     expect(css).toMatch(
       /\.cinder-avatar-group \.cinder-avatar,\s*\.cinder-avatar-group__overflow \{\s*box-shadow: 0 0 0 var\(--cinder-space-0-5\) var\(--cinder-surface\);/,

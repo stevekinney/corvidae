@@ -75,6 +75,9 @@
 
   .cinder-avatar__initials {
     padding-inline: var(--cinder-space-0-5);
+    /* The box is square from its width (aspect-ratio), so a line box taller than the glyphs, which
+     * is what doubled text produces, would overflow it by a few pixels (UI-223, round four). */
+    line-height: 1;
     text-transform: uppercase;
     letter-spacing: var(--cinder-tracking-wide);
   }
