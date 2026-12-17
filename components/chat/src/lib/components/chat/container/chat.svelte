@@ -148,7 +148,7 @@
     onNewMessageIndicatorVisibleBindingChange,
     class: className,
     surfaceMode = 'default',
-    scrollFadeVisible = false,
+    scrollFadeVisible = true,
     density = 'comfortable',
     variant = 'bubble',
     notSent,
