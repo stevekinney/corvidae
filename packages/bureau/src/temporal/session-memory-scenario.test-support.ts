@@ -359,7 +359,8 @@ try {
         ...(taint === undefined ? {} : { taint }),
       });
     await flagged('tainted-owner');
-    const raised = (await recall()).taint;
+    const flaggedStep = await recall();
+    const raised = flaggedStep.taint;
     assert.equal(raised?.provenance, 'recalled-memory');
     assert.equal(raised.detector, 'recall-probe');
     await flagged('tainted-owner');
