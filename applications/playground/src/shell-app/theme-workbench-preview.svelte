@@ -22,6 +22,7 @@
   import Minimize2 from '@lucide/svelte/icons/minimize-2';
   import { onMount, untrack } from 'svelte';
 
+  import { MARK_MILLISECONDS } from './theme-preview-change-marks.ts';
   import { ThemePreviewHost } from './theme-preview-host.ts';
   import ThemePreviewNote from './theme-preview-note.svelte';
   import {
@@ -109,6 +110,20 @@
     void workbench.openedRevision;
     void frame;
     untrack(sendCurrentState);
+  });
+
+  /*
+   * What an edit changed is said under the preview while its outlines show, then goes (UX audit
+   * A6). A change that shows nothing here stays twice as long: it says where to look instead.
+   */
+  $effect(() => {
+    const report = workbench.shownChangeReport;
+    if (report === null) return;
+    const timer = setTimeout(
+      () => (workbench.changeReportFaded = report.revision),
+      report.places > 0 ? MARK_MILLISECONDS : MARK_MILLISECONDS * 2,
+    );
+    return () => clearTimeout(timer);
   });
 
   function setColorMode(colorMode: ThemePreviewColorMode): void {

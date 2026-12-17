@@ -57,7 +57,7 @@ test.afterEach(() => {
 });
 
 const apply = () => page.getByRole('button', { name: 'Apply', exact: true });
-// The app bar's Undo; applying a palette also shows an Undo in its toast.
+// The app bar's Undo.
 const undo = () =>
   page.locator('header.app-bar').getByRole('button', { name: 'Undo', exact: true });
 const panel = () => page.getByTestId('checks-panel');

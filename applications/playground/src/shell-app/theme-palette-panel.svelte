@@ -24,7 +24,6 @@
     type PaletteColorMode,
     type PaletteProposal,
   } from './theme-palette-proposal.ts';
-  import { latestEntry } from './theme-history.ts';
   import { fitPaletteToContrast, PaletteFitCancelled } from './theme-palette-contrast.ts';
   import { themePreviewScenesInCategory } from './theme-preview-scenes.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
@@ -183,34 +182,10 @@
     }
     const summary = `Applied the ${familyLabel} palette to ${changedRoles} ${changedRoles === 1 ? 'role' : 'roles'} in ${modes.join(' and ')} mode.`;
     controller.announcement = `${summary} It is fitted to the contrast checks; the full checks run again now.`;
-    // The panel closes, so say what happened where the person is looking, with a way back.
-    // The toast is its own live region, so it is the only announcement while it shows.
-    if (workbench.toaster !== null) {
-      controller.announcement = '';
-      // The toast's Undo belongs to this palette's transaction, not to whatever Undo would do
-      // later: once the theme changes or another transaction lands, it is withdrawn.
-      const theme = controller.draft?.envelope.id;
-      const applied = latestEntry(controller.history);
-      const isCurrent = (): boolean =>
-        outcome.changed &&
-        controller.draft?.envelope.id === theme &&
-        latestEntry(controller.history) === applied;
-      // Cinder's Undo toast stays until it is pressed or withdrawn, so withdrawing it matters.
-      const toast = workbench.toaster.show(summary, {
-        variant: 'success',
-        ...(outcome.changed
-          ? {
-              undo: () => {
-                if (isCurrent()) void controller.undo();
-              },
-              onClose: () => {
-                if (workbench.undoOffer?.toast === toast) workbench.undoOffer = null;
-              },
-            }
-          : {}),
-      });
-      if (outcome.changed) workbench.undoOffer = { toast, isCurrent };
-    }
+    // The panel closes, so the app bar says what happened, in the cell it keeps for that; the
+    // bar's Undo takes it back (UX audit B3: no toast for an edit).
+    if (outcome.changed)
+      controller.noteAction(`Applied the ${familyLabel} palette. Undo brings it back.`);
     onClose();
     // Land on the family's main color with the preview in front, not on whatever was selected.
     // On a phone that means closing the sheet the palette was in, which would cover the preview.

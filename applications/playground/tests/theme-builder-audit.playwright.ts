@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   chooseThemeMenuItem,
   openBuilder,
+  previewFrame,
   selectToken,
   trackConsoleProblems,
   waitForPreviewApplied,
@@ -48,4 +49,70 @@ test('A10: resetting the whole theme asks first, and Cancel keeps every change',
   await chooseThemeMenuItem(page, /^Reset theme/);
   await dialog.getByRole('button', { name: 'Reset theme', exact: true }).click();
   await expect(page.getByTestId('color-authored-text')).not.toHaveText('oklch(0.45 0.2 20)');
+});
+
+test('A6: outlines mark only what can be seen, and they and their note go after a moment', async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  const frame = await previewFrame(page);
+  // Record each outline as it is drawn, with the boxes of every changed-looking element the
+  // eye cannot see: hidden by visibility, as an overflow menu's measuring copies are.
+  await frame.evaluate(() => {
+    const record = window as unknown as { outlinedHidden: string[]; outlines: number };
+    record.outlinedHidden = [];
+    record.outlines = 0;
+    new MutationObserver(() => {
+      const layer = document.querySelector('[data-theme-preview-marks]');
+      if (layer === null) return;
+      const hidden = [...document.querySelectorAll('main.stage *')].filter(
+        (element) =>
+          element.getClientRects().length > 0 &&
+          !element.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+      );
+      for (const mark of layer.children) {
+        record.outlines += 1;
+        const box = mark.getBoundingClientRect();
+        const over = hidden.find((element) => {
+          const rect = element.getBoundingClientRect();
+          return Math.abs(rect.left - box.left - 2) < 1 && Math.abs(rect.top - box.top - 2) < 1;
+        });
+        if (over !== undefined) record.outlinedHidden.push(over.tagName + '.' + over.className);
+      }
+    }).observe(document.body, { childList: true });
+  });
+  // A radius change reaches the navigation's hidden measuring copies, as in the audit.
+  await selectToken(page, 'Foundations', 'radius.medium');
+  const radius = page.getByTestId('presets-radius');
+  await radius.getByLabel('Radius custom multiplier').fill('3');
+  await radius.getByRole('button', { name: 'Review values' }).click();
+  await radius.getByRole('button', { name: /^Apply( to \d+ tokens?)?$/ }).click();
+  await waitForPreviewApplied(page);
+  const report = page.getByTestId('change-report');
+  await expect(report).toContainText(/Changed \d+ places? in the preview/);
+  const recorded = await frame.evaluate(() => {
+    const record = window as unknown as { outlinedHidden: string[]; outlines: number };
+    return { outlinedHidden: record.outlinedHidden, outlines: record.outlines };
+  });
+  expect(recorded.outlines).toBeGreaterThan(0);
+  expect(recorded.outlinedHidden).toEqual([]);
+  // The outlines fade, and the sentence that names them goes with them.
+  await expect(report).toHaveCount(0, { timeout: 15_000 });
+  await expect(frame.locator('[data-theme-preview-marks]')).toHaveCount(0);
+});
+
+test('A7: Undo and Redo stay where they are while the app bar says what happened', async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  await applyAccent(page, 'oklch(0.45 0.2 20)');
+  const undo = page.locator('header.app-bar').getByRole('button', { name: 'Undo', exact: true });
+  const before = await undo.boundingBox();
+  await undo.click();
+  await expect(page.getByTestId('history-notice')).toContainText('Undid');
+  expect(await undo.boundingBox()).toEqual(before);
+  // A theme that cannot be exported says so beside Checks; that moves nothing either.
+  await applyAccent(page, 'oklch(0.85 0.1 237)');
+  await expect(page.getByTestId('export-blocked')).toBeVisible({ timeout: 30_000 });
+  expect(await undo.boundingBox()).toEqual(before);
 });

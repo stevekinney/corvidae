@@ -12,7 +12,6 @@
  * selected token is not in the category being shown.
  */
 
-import type { ToastApi } from '@lostgradient/cinder';
 import type { PaletteFamily } from '@lostgradient/cinder/tokens/runtime';
 import {
   catalogueRowByPath,
@@ -41,14 +40,6 @@ export type PreviewStatus = {
 export type SaveStatus = 'saved' | 'unsaved';
 
 export class ThemeWorkbenchState {
-  /** The page's toast region, once it mounts; null where no region is (component tests). */
-  toaster: ToastApi | null = null;
-  /**
-   * The toast whose Undo is bound to one transaction, while it shows. `isCurrent` is false once
-   * the theme or the latest transaction changed; the toast region then withdraws it, so its Undo
-   * can never revert another theme's edit or a later one.
-   */
-  undoOffer = $state.raw<{ toast: string; isCurrent: () => boolean } | null>(null);
   themeName = $state('Cinder default');
   selectedTokenPath = $state<string | null>(startingSelection().path);
   /** The context the preview shows: the last one whose map has landed. */
@@ -63,6 +54,8 @@ export class ThemeWorkbenchState {
   sceneId = $state(EVERYTHING_PREVIEW_ID);
   /** How many places in the preview the latest edit changed, as the frame measured it. */
   changeReport = $state.raw<{ revision: number; places: number } | null>(null);
+  /** The revision whose change report has had its moment: its note goes with its outlines. */
+  changeReportFaded = $state.raw<number | null>(null);
   /**
    * The revision the builder opened on, once the stored draft has rendered. Loading is not an
    * edit, so only revisions after it are reported as changes.
@@ -237,6 +230,7 @@ export class ThemeWorkbenchState {
     const report = this.changeReport;
     return report !== null &&
       report.revision === this.revision &&
+      report.revision !== this.changeReportFaded &&
       this.openedRevision !== null &&
       report.revision > this.openedRevision
       ? report

@@ -86,8 +86,8 @@ export class ThemeBuilderCore {
   /** The text for the builder's polite live region. */
   announcement = $state('');
   /**
-   * The last undo, redo or reset, for the app bar to show for a moment: those change values the
-   * author may not be looking at. `serial` tells two identical messages apart.
+   * The last undo, redo, reset or palette, for the app bar to show for a moment: those change
+   * values the author may not be looking at. `serial` tells two identical messages apart.
    */
   historyNotice = $state.raw<{ text: string; serial: number } | null>(null);
   /** The last rejected commit's reason, shown at the field that caused it. */
@@ -559,12 +559,13 @@ export class ThemeBuilderCore {
       const verb = direction === 'undo' ? 'Undid' : 'Redid';
       const text = `${verb} ${before ?? 'edit'}`;
       const outcome = await this.#install(entry, draft, history, text);
-      if (outcome.ok) this.#noteHistory(text);
+      if (outcome.ok) this.noteAction(text);
       return outcome;
     });
   }
 
-  #noteHistory(text: string): void {
+  /** Say in the app bar, for a moment, what an action changed. */
+  noteAction(text: string): void {
     this.historyNotice = { text, serial: (this.historyNotice?.serial ?? 0) + 1 };
   }
 
@@ -586,7 +587,7 @@ export class ThemeBuilderCore {
       label,
       state: resetState(editableState(draft.envelope), scope),
     }).then((outcome) => {
-      if (outcome.ok && outcome.changed) this.#noteHistory(`${label}. Undo brings it back.`);
+      if (outcome.ok && outcome.changed) this.noteAction(`${label}. Undo brings it back.`);
       return outcome;
     });
   }

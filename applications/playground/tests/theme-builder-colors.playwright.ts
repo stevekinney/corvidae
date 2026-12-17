@@ -54,7 +54,7 @@ const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: t
 async function oneMode(page: Page): Promise<void> {
   await page.getByLabel('Apply to').selectOption('color-mode');
 }
-// The app bar's Undo; applying a palette also shows an Undo in its toast.
+// The app bar's Undo.
 const undo = (page: Page) =>
   page.locator('header.app-bar').getByRole('button', { name: 'Undo', exact: true });
 
@@ -436,35 +436,21 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
   await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.72 0.14 270)');
 });
 
-test('applying a palette says so where the panel was, with an Undo', async ({ page }) => {
+// UX audit B3: no toast for an edit; the app bar says what happened, beside its Undo.
+test('applying a palette says so in the app bar, and its Undo takes it back', async ({ page }) => {
   await openColors(page);
   const shipped = (await authored(page).textContent())!;
   await showPaletteGenerator(page);
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
   await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
   await page.getByRole('button', { name: 'Apply palette' }).click();
-  const toast = page
-    .locator('.cinder-toast-region')
-    .getByText(/^Applied the Accent palette to \d+ roles? in (light|dark|light and dark) mode\.$/);
-  await expect(toast).toBeVisible();
-  await page.locator('.cinder-toast-region').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByTestId('history-notice')).toHaveText(
+    'Applied the Accent palette. Undo brings it back.',
+  );
+  await expect(page.locator('.cinder-toast-region')).toHaveCount(0);
+  await undo(page).click();
   await expect(authored(page)).toHaveText(shipped);
   await expect(undo(page)).toBeDisabled();
-});
-
-// Its Undo belongs to the palette: once another edit lands, the toast is withdrawn.
-test("a later edit withdraws the palette toast's Undo", async ({ page }) => {
-  await openColors(page);
-  await showPaletteGenerator(page);
-  await page.locator('[id="palette-seed"]').fill('#0ea5e9');
-  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
-  await page.getByRole('button', { name: 'Apply palette' }).click();
-  const toastUndo = page.locator('.cinder-toast-region').getByRole('button', { name: 'Undo' });
-  await expect(toastUndo).toBeVisible();
-  await field(page, 'text').fill('oklch(0.5 0.12 250)');
-  await apply(page).click();
-  await expect(authored(page)).toHaveText('oklch(0.5 0.12 250)');
-  await expect(toastUndo).toHaveCount(0);
 });
 
 test('a locked role and an existing override are never silently replaced', async ({ page }) => {

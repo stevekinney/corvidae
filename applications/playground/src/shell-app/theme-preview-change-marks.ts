@@ -55,9 +55,55 @@ const MARKS_ATTRIBUTE = 'data-theme-preview-marks';
 const STILL_ATTRIBUTE = 'data-theme-preview-measuring';
 /** At most this many outlines are drawn; the count still includes every place. */
 const MAXIMUM_MARKS = 80;
-const MARK_MILLISECONDS = 2400;
+/** How long the outlines, and the builder's note that names them, stay. */
+export const MARK_MILLISECONDS = 4000;
 
 type Snapshot = Map<Element, readonly string[]>;
+
+/** Smaller than this in either direction, a box is a visually hidden one, not a place to see. */
+const SMALLEST_SHOWN = 2;
+
+/**
+ * The part of an element's box a person can see, or null when none of it shows: hidden by
+ * `visibility` or opacity, or clipped away by an ancestor, as visually hidden text and an
+ * overflow menu's measuring copies are. Those once drew outlines over empty space, and were
+ * counted as places that changed (UX audit A6).
+ */
+export function shownBox(element: Element): DOMRect | null {
+  const view = element.ownerDocument.defaultView;
+  if (view === null) return null;
+  if (
+    typeof element.checkVisibility === 'function' &&
+    !element.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+  ) {
+    return null;
+  }
+  if (view.getComputedStyle(element).visibility !== 'visible') return null;
+  const box = element.getBoundingClientRect();
+  let left = box.left;
+  let top = box.top;
+  let right = box.right;
+  let bottom = box.bottom;
+  const root = element.ownerDocument.documentElement;
+  for (
+    let ancestor = element.parentElement;
+    ancestor !== null && ancestor !== root;
+    ancestor = ancestor.parentElement
+  ) {
+    const style = view.getComputedStyle(ancestor);
+    const clips =
+      style.overflowX !== 'visible' || style.overflowY !== 'visible' || style.clipPath !== 'none';
+    if (!clips) continue;
+    const limit = ancestor.getBoundingClientRect();
+    left = Math.max(left, limit.left);
+    top = Math.max(top, limit.top);
+    right = Math.min(right, limit.right);
+    bottom = Math.min(bottom, limit.bottom);
+  }
+  return right - left < SMALLEST_SHOWN || bottom - top < SMALLEST_SHOWN
+    ? null
+    : new view.DOMRect(left, top, right - left, bottom - top);
+}
 
 function measured(root: Element): Element[] {
   return [root, ...root.querySelectorAll('*')].filter(
@@ -117,7 +163,7 @@ export function measureChange(root: Element, apply: () => void): Element[] {
     const before = read(measured(root));
     apply();
     const after = read(measured(root));
-    return changedBetween(before, after);
+    return changedBetween(before, after).filter((element) => shownBox(element) !== null);
   } finally {
     // Read once more so the held style is flushed before it goes: removing it must not start
     // transitions from the old values.
@@ -160,8 +206,8 @@ export class ChangeMarks {
       zIndex: '2147483647',
     });
     const boxes = elements
-      .map((element) => element.getBoundingClientRect())
-      .filter((box) => box.width > 0 && box.height > 0)
+      .map(shownBox)
+      .filter((box) => box !== null)
       .slice(0, MAXIMUM_MARKS);
     for (const box of boxes) {
       const mark = this.#document.createElement('div');

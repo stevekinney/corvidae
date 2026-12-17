@@ -84,11 +84,6 @@
         </Dropdown>
       </div>
     {/if}
-  </div>
-
-  <div class="app-bar__end">
-    <!-- Undo, Redo, Import, Export and the phone's More menu render before the page starts too,
-         disabled, so the bar keeps one shape from the first paint. -->
     <div class="app-bar__history" role="group" aria-label="History">
       <Button
         variant="ghost"
@@ -113,19 +108,31 @@
         <Redo2 size={16} strokeWidth={1.75} aria-hidden="true" />
       </Button>
     </div>
-    <span
-      class="app-bar__save"
-      data-testid="save-state"
-      data-state={workbench.saveStatus}
-      role="status"
-    >
-      {workbench.saveStatus === 'saved' ? 'Saved' : 'Not saved'}<span class="app-bar__save-detail"
-        >&nbsp;locally</span
+    <!-- Save state and the last action share one cell, so a message never moves a button
+         (UX audit A7, B3). Undo and Redo sit before it, at the start of the bar, where nothing
+         that changes width comes before them. -->
+    <div class="app-bar__status" data-testid="app-bar-status">
+      <span
+        class="app-bar__save"
+        class:app-bar__covered={notice !== null}
+        data-testid="save-state"
+        data-state={workbench.saveStatus}
+        role="status"
       >
-    </span>
-    {#if notice !== null}
-      <span class="app-bar__notice" aria-hidden="true" data-testid="history-notice">{notice}</span>
-    {/if}
+        {workbench.saveStatus === 'saved' ? 'Saved' : 'Not saved'}<span class="app-bar__save-detail"
+          >&nbsp;locally</span
+        >
+      </span>
+      {#if notice !== null}
+        <span class="app-bar__notice" aria-hidden="true" data-testid="history-notice">{notice}</span
+        >
+      {/if}
+    </div>
+  </div>
+
+  <div class="app-bar__end">
+    <!-- Import, Export and the phone's More menu render before the page starts too, disabled,
+         so the bar keeps one shape from the first paint. -->
     {#if exportBlocked}
       <!-- Visible beside the count, not only in its tooltip; the readiness below is read aloud. -->
       <span class="app-bar__blocked" aria-hidden="true" data-testid="export-blocked">
@@ -206,7 +213,9 @@
   .app-bar :global(.app-bar__count) {
     padding-block: 0;
   }
+  /* Relative, for the phone's notice that hangs just under the bar. */
   .app-bar {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -271,18 +280,34 @@
     margin-block: -0.125em;
     vertical-align: bottom;
   }
+  /*
+   * One cell of a set width: the save state, and over it for a moment the last action. Its width
+   * comes from the bar, never from the message, so nothing beside it moves when one shows.
+   */
+  .app-bar__status {
+    display: grid;
+    flex: 0 1 20rem;
+    min-width: 6rem;
+    align-items: center;
+  }
+  .app-bar__status > * {
+    grid-area: 1 / 1;
+  }
   .app-bar__save {
-    flex-shrink: 0;
-    max-width: 100%;
+    min-width: 0;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     overflow-wrap: anywhere;
   }
+  .app-bar__covered {
+    visibility: hidden;
+  }
   /* The notice wraps rather than cutting the name of what was undone (WCAG 1.4.4). */
   .app-bar__notice {
-    max-width: min(22rem, 100%);
+    min-width: 0;
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-sm);
+    line-height: 1.25;
     overflow-wrap: anywhere;
   }
   .app-bar__blocked {
@@ -328,9 +353,12 @@
     }
     /* The theme name keeps room for its words; enlarged text moves the actions to a second row
        rather than breaking the name inside a word. */
+    /* Sized to its content: when the theme menu and save state do not fit beside the actions,
+       the actions take a second row, rather than either breaking inside a word. */
     .app-bar__start {
-      flex: 1 1 0;
+      flex: 1 1 auto;
       flex-wrap: nowrap;
+      gap: 4px;
       min-width: auto;
     }
     .app-bar__end {
@@ -339,11 +367,27 @@
       justify-content: flex-end;
       gap: 4px;
     }
-    /* What Undo or Redo just did is said on a row of its own while it shows. */
-    .app-bar__notice {
-      order: 1;
-      flex: 1 1 100%;
+    .app-bar__status {
+      flex: 0 0 auto;
       min-width: 0;
+      max-width: 6rem;
+    }
+    /*
+     * The cell is a word wide here: the last action shows just under the bar, over the line
+     * below it, for a moment, rather than growing the bar and pushing the page down.
+     */
+    .app-bar__notice {
+      position: absolute;
+      inset-block-start: 100%;
+      inset-inline: 12px;
+      z-index: 1;
+      padding: 4px 8px;
+      border: 1px solid var(--cinder-border);
+      border-radius: var(--cinder-radius-md);
+      background: var(--cinder-surface-raised);
+    }
+    .app-bar__covered {
+      visibility: visible;
     }
     .app-bar__history,
     .app-bar__blocked,
