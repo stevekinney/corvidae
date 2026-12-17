@@ -73,7 +73,9 @@
         "tokenNamespaces": {
           "type": "array",
           "description": "Design-token namespaces this package defines CSS custom properties for.",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "examples": [["color", "space", "radius", "ring", "type", "motion", "shadow"]]
         },
         "stylesEntry": {
@@ -110,14 +112,18 @@
     "statusLevels": {
       "type": "object",
       "description": "Closed set of component maturity statuses. Keys are status identifiers; values are human-readable descriptions.",
-      "additionalProperties": { "type": "string" }
+      "additionalProperties": {
+        "type": "string"
+      }
     },
     "overlapFamilies": {
       "type": "object",
       "description": "Named groupings of components that serve overlapping purposes. Use these to decide between similar components. Keys are family names; values are arrays of kebab-case component ids.",
       "additionalProperties": {
         "type": "array",
-        "items": { "type": "string" },
+        "items": {
+          "type": "string"
+        },
         "minItems": 2
       }
     },
@@ -142,8 +148,8 @@
             "description": "A Loupe rule, such as UI-279."
           },
           "handling": {
-            "enum": ["default", "option", "caller"],
-            "description": "default: Cinder satisfies the rule with no input. option: a named prop or part does. caller: the page must."
+            "enum": ["default", "option", "caller", "departs"],
+            "description": "default: Cinder satisfies the rule with no input. option: a named prop or part does. caller: the page must. departs: Cinder departs from the rule on purpose, by a settled decision."
           },
           "option": {
             "type": "string",
@@ -154,7 +160,22 @@
           "test": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_@.+/-]+$",
-            "description": "The repository path of a test that shows the claim, in any workspace. Required for default and option."
+            "description": "The repository path of a test that shows the claim, in any workspace. Required for default and option, and forbidden for departs."
+          },
+          "conditions": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^(pointer: (coarse|fine)|hover: (hover|none)|theme: (light|dark)|width: \\S.*)$"
+            },
+            "description": "When the claim holds, as key: value strings in the vocabulary of ui.decisions.json: pointer (coarse, fine), hover (hover, none), theme (light, dark) and width (free text). Absent: the claim holds always."
+          },
+          "decision": {
+            "type": "string",
+            "pattern": "^(COR-[0-9]+|[a-z0-9]+(-[a-z0-9]+)*)$",
+            "description": "For departs: the id of the ui.decisions.json entry, or the COR issue, that settled the departure. Required for departs, and only then."
           }
         },
         "allOf": [
@@ -169,6 +190,18 @@
               "required": ["handling"]
             },
             "then": { "properties": { "test": {} }, "required": ["test"] }
+          },
+          {
+            "if": {
+              "properties": { "handling": { "const": "departs" } },
+              "required": ["handling"]
+            },
+            "then": {
+              "properties": { "decision": {} },
+              "required": ["decision"],
+              "not": { "properties": { "test": {} }, "required": ["test"] }
+            },
+            "else": { "not": { "properties": { "decision": {} }, "required": ["decision"] } }
           }
         ]
       }
@@ -236,12 +269,17 @@
           "tags": {
             "type": "array",
             "description": "Free-form classification tags for search and filtering.",
-            "items": { "type": "string" }
+            "items": {
+              "type": "string"
+            }
           },
           "useWhen": {
             "type": "array",
             "description": "Guidance on when to reach for this component instead of a similar alternative.",
-            "items": { "type": "string", "maxLength": 140 }
+            "items": {
+              "type": "string",
+              "maxLength": 140
+            }
           },
           "avoidWhen": {
             "type": "array",
@@ -271,7 +309,10 @@
           "related": {
             "type": "array",
             "description": "Kebab-case ids of components that are frequently used alongside this one or serve related purposes.",
-            "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            }
           },
           "hasConstraints": {
             "type": "boolean",
@@ -347,8 +388,8 @@
                   "description": "A Loupe rule, such as UI-279."
                 },
                 "handling": {
-                  "enum": ["default", "option", "caller"],
-                  "description": "default: Cinder satisfies the rule with no input. option: a named prop or part does. caller: the page must."
+                  "enum": ["default", "option", "caller", "departs"],
+                  "description": "default: Cinder satisfies the rule with no input. option: a named prop or part does. caller: the page must. departs: Cinder departs from the rule on purpose, by a settled decision."
                 },
                 "option": {
                   "type": "string",
@@ -359,7 +400,22 @@
                 "test": {
                   "type": "string",
                   "pattern": "^[A-Za-z0-9_@.+/-]+$",
-                  "description": "The repository path of a test that shows the claim, in any workspace. Required for default and option."
+                  "description": "The repository path of a test that shows the claim, in any workspace. Required for default and option, and forbidden for departs."
+                },
+                "conditions": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^(pointer: (coarse|fine)|hover: (hover|none)|theme: (light|dark)|width: \\S.*)$"
+                  },
+                  "description": "When the claim holds, as key: value strings in the vocabulary of ui.decisions.json: pointer (coarse, fine), hover (hover, none), theme (light, dark) and width (free text). Absent: the claim holds always."
+                },
+                "decision": {
+                  "type": "string",
+                  "pattern": "^(COR-[0-9]+|[a-z0-9]+(-[a-z0-9]+)*)$",
+                  "description": "For departs: the id of the ui.decisions.json entry, or the COR issue, that settled the departure. Required for departs, and only then."
                 }
               },
               "allOf": [
@@ -377,6 +433,18 @@
                     "required": ["handling"]
                   },
                   "then": { "properties": { "test": {} }, "required": ["test"] }
+                },
+                {
+                  "if": {
+                    "properties": { "handling": { "const": "departs" } },
+                    "required": ["handling"]
+                  },
+                  "then": {
+                    "properties": { "decision": {} },
+                    "required": ["decision"],
+                    "not": { "properties": { "test": {} }, "required": ["test"] }
+                  },
+                  "else": { "not": { "properties": { "decision": {} }, "required": ["decision"] } }
                 }
               ]
             }
@@ -420,7 +488,11 @@
                 "type": "array",
                 "description": "Free-form accessibility notes.",
                 "minItems": 1,
-                "items": { "type": "string", "minLength": 1, "maxLength": 280 }
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 280
+                }
               }
             }
           }

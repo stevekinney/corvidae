@@ -122,6 +122,20 @@ describe('ComponentKnowledge', () => {
   test('suggests the nearest ids to a misspelling first', () => {
     expect(componentKnowledge().suggest('buton')[0]).toBe('button');
   });
+
+  test('UI-125 carries the coarse-pointer floor of the published manifest, with its condition', () => {
+    const claims = componentKnowledge().claimsOn('UI-125');
+    expect(claims).toEqual([
+      expect.objectContaining({
+        kind: 'package',
+        package: '@lostgradient/cinder',
+        claim: expect.objectContaining({
+          handling: 'default',
+          conditions: ['pointer: coarse'],
+        }),
+      }),
+    ]);
+  });
 });
 
 describe('the knowledge assets the build writes', () => {

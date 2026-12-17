@@ -38,7 +38,25 @@ const knowledge = new ComponentKnowledge([
         },
       ],
       components: [
-        component('first-card', { name: 'Card', exportName: 'FirstCard' }),
+        component('first-card', {
+          name: 'Card',
+          exportName: 'FirstCard',
+          rules: [
+            {
+              id: 'UI-125',
+              handling: 'default',
+              note: 'Floors the text at 16px.',
+              test: 'c.test.ts',
+              conditions: ['pointer: coarse'],
+            },
+            {
+              id: 'UI-264',
+              handling: 'departs',
+              note: 'A quiet edge.',
+              decision: 'dark-control-edges-3to1-structural-quiet',
+            },
+          ],
+        }),
         component('data-list', {
           name: 'DataList',
           exportName: 'DataList',
@@ -252,6 +270,35 @@ describe('get_rule_guidance', () => {
       identifier: 'UI-999',
       identifiers: ['UI-999'],
     });
+  });
+
+  test('serves a claim with its conditions, and a departure with its decision, and never their test', async () => {
+    const result = await call('get_rule_guidance', { id: 'UI-125' });
+    expect(result.structuredContent.claims).toEqual([
+      expect.objectContaining({
+        kind: 'component',
+        handling: 'default',
+        conditions: ['pointer: coarse'],
+      }),
+    ]);
+    const departure = await call('get_rule_guidance', { id: 'UI-264' });
+    expect(departure.structuredContent.claims).toEqual([
+      expect.objectContaining({
+        handling: 'departs',
+        decision: 'dark-control-edges-3to1-structural-quiet',
+      }),
+    ]);
+    expect(JSON.stringify([result.structuredContent, departure.structuredContent])).not.toContain(
+      '.test.ts',
+    );
+    // A claim with no condition holds always, so it carries no `conditions` field at all.
+    const unconditional = await call('get_rule_guidance', { id: 'UI-002' });
+    expect(unconditional.structuredContent.claims[0]).not.toHaveProperty('conditions');
+    const component = await call('get_component', { id: 'first-card' });
+    expect(component.structuredContent.rules).toEqual([
+      expect.objectContaining({ id: 'UI-125', conditions: ['pointer: coarse'] }),
+      expect.objectContaining({ id: 'UI-264', decision: expect.any(String) }),
+    ]);
   });
 
   test('get_component carries the same claims, without their test', async () => {

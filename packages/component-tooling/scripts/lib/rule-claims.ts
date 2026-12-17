@@ -14,10 +14,35 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import loupeRulesIndex from '../../src/loupe-rules.index.json' with { type: 'json' };
+import { readDecisionsLedger } from './decisions-ledger.ts';
 
-/** How Cinder answers a rule: by default, through a named option, or by leaving it to the page. */
-const RULE_HANDLINGS = ['default', 'option', 'caller'] as const;
+/**
+ * How Cinder answers a rule: by default, through a named option, by leaving it to the page, or by
+ * departing from it on purpose (a settled decision, never a defect).
+ */
+const RULE_HANDLINGS = ['default', 'option', 'caller', 'departs'] as const;
 type RuleHandling = (typeof RULE_HANDLINGS)[number];
+
+/**
+ * The keys a claim's `conditions` may use, with the values each takes. They are the vocabulary of
+ * `components/ui.decisions.json`, whose conditions read `theme: dark` and `width: container under
+ * 32rem`; a claim's condition is spelled the same way. A value of `null` is free text.
+ */
+const CONDITION_KEYS: Readonly<Record<string, readonly string[] | null>> = {
+  pointer: ['coarse', 'fine'],
+  hover: ['hover', 'none'],
+  theme: ['light', 'dark'],
+  width: null,
+};
+/** The JSON Schema pattern one condition string matches: `key: value`, built from the keys. */
+const CONDITION_PATTERN = `^(${Object.entries(CONDITION_KEYS)
+  .map(([key, values]) => `${key}: ${values === null ? '\\S.*' : `(${values.join('|')})`}`)
+  .join('|')})$`;
+const CONDITION = new RegExp(CONDITION_PATTERN);
+/** A settled decision's id in `components/ui.decisions.json`, or a COR issue. */
+const DECISION_REFERENCE_PATTERN = '^(COR-[0-9]+|[a-z0-9]+(-[a-z0-9]+)*)$';
+const DECISION_REFERENCE = new RegExp(DECISION_REFERENCE_PATTERN);
+const COR_ISSUE = /^COR-[0-9]+$/;
 
 /** A Loupe rule ID, such as `UI-279`. */
 const RULE_ID_PATTERN = '^UI-[0-9]{3}$';
@@ -38,6 +63,13 @@ export type RuleClaim = {
   note: string;
   /** The repository path of a test that shows the claim: required for `default` and `option`. */
   test?: string;
+  /**
+   * When the claim holds, as `key: value` strings in the vocabulary of `ui.decisions.json`
+   * (`pointer: coarse`, `hover: none`, `theme: dark`, `width: ...`). Absent: it holds always.
+   */
+  conditions?: string[];
+  /** For `departs`: the `ui.decisions.json` id, or the COR issue, that settled the departure. */
+  decision?: string;
 };
 
 /** A claim that belongs to no component: it names the export or token that satisfies the rule. */
@@ -81,7 +113,7 @@ function ruleClaimSchemaProperties(withSubject: boolean): Record<string, unknown
     handling: {
       enum: [...RULE_HANDLINGS],
       description:
-        'default: Cinder satisfies the rule with no input. option: a named prop or part does. caller: the page must.',
+        'default: Cinder satisfies the rule with no input. option: a named prop or part does. caller: the page must. departs: Cinder departs from the rule on purpose, by a settled decision.',
     },
     option: {
       type: 'string',
@@ -93,7 +125,21 @@ function ruleClaimSchemaProperties(withSubject: boolean): Record<string, unknown
       type: 'string',
       pattern: TEST_PATH_PATTERN,
       description:
-        'The repository path of a test that shows the claim, in any workspace. Required for default and option.',
+        'The repository path of a test that shows the claim, in any workspace. Required for default and option, and forbidden for departs.',
+    },
+    conditions: {
+      type: 'array',
+      minItems: 1,
+      uniqueItems: true,
+      items: { type: 'string', pattern: CONDITION_PATTERN },
+      description:
+        'When the claim holds, as key: value strings in the vocabulary of ui.decisions.json: pointer (coarse, fine), hover (hover, none), theme (light, dark) and width (free text). Absent: the claim holds always.',
+    },
+    decision: {
+      type: 'string',
+      pattern: DECISION_REFERENCE_PATTERN,
+      description:
+        'For departs: the id of the ui.decisions.json entry, or the COR issue, that settled the departure. Required for departs, and only then.',
     },
   };
 }
@@ -118,6 +164,17 @@ function ruleClaimSchema(withSubject: boolean): Record<string, unknown> {
         if: { properties: { handling: { enum: ['default', 'option'] } }, required: ['handling'] },
         // oxlint-disable-next-line unicorn/no-thenable
         then: { properties: { test: {} }, required: ['test'] },
+      },
+      {
+        if: { properties: { handling: { const: 'departs' } }, required: ['handling'] },
+        // A departure is settled by a decision, not shown by a test.
+        // oxlint-disable-next-line unicorn/no-thenable
+        then: {
+          properties: { decision: {} },
+          required: ['decision'],
+          not: { properties: { test: {} }, required: ['test'] },
+        },
+        else: { not: { properties: { decision: {} }, required: ['decision'] } },
       },
     ],
   };
@@ -148,7 +205,55 @@ function isRepositoryPath(path: string): boolean {
   return TEST_PATH.test(path) && !path.startsWith('/') && !path.split('/').includes('..');
 }
 
-const CLAIM_FIELDS = new Set(['id', 'handling', 'option', 'note', 'test']);
+const CLAIM_FIELDS = new Set([
+  'id',
+  'handling',
+  'option',
+  'note',
+  'test',
+  'conditions',
+  'decision',
+]);
+
+/** What is wrong with a claim's `conditions`, or `undefined` when they are sound. */
+function conditionsProblem(conditions: unknown, where: string): string | undefined {
+  if (conditions === undefined) return undefined;
+  if (!Array.isArray(conditions) || conditions.length === 0) {
+    return `${where}.conditions must be a non-empty array of \`key: value\` strings`;
+  }
+  const keys = Object.keys(CONDITION_KEYS).join(', ');
+  for (const condition of conditions) {
+    if (typeof condition !== 'string') return `${where}.conditions holds a non-string`;
+    if (CONDITION.test(condition)) continue;
+    const key = condition.split(':', 1)[0]!.trim();
+    return Object.hasOwn(CONDITION_KEYS, key)
+      ? `${where}.conditions "${condition}" has a value the key ${key} does not take`
+      : `${where}.conditions "${condition}" has an unknown key: use ${keys}, as \`key: value\``;
+  }
+  return new Set(conditions).size === conditions.length
+    ? undefined
+    : `${where}.conditions repeats a condition`;
+}
+
+/** What `departs` requires and forbids: a `decision` and no `test`; and `decision` only for it. */
+function departureProblem(
+  handling: string,
+  decision: unknown,
+  test: unknown,
+  where: string,
+): string | undefined {
+  if (handling !== 'departs') {
+    return decision === undefined
+      ? undefined
+      : `${where}.decision is only for the handling departs, not ${handling}`;
+  }
+  if (typeof decision !== 'string' || !DECISION_REFERENCE.test(decision)) {
+    return `${where} has the handling departs, which must name the settled decision (a ui.decisions.json id or a COR issue) in \`decision\``;
+  }
+  return test === undefined
+    ? undefined
+    : `${where} departs from a rule by decision, so it has no \`test\``;
+}
 
 /**
  * Validate one claim with the rules its JSON Schema states, and check its ID against the pinned
@@ -159,7 +264,7 @@ function parseRuleClaim(value: unknown, where: string, withSubject: boolean): Ru
   const allowed = withSubject ? new Set([...CLAIM_FIELDS, 'subject']) : CLAIM_FIELDS;
   const unknown = Object.keys(value).filter((key) => !allowed.has(key));
   if (unknown.length > 0) return `${where} has unknown field(s): ${unknown.join(', ')}`;
-  const { id, handling, option, note, test, subject } = value;
+  const { id, handling, option, note, test, subject, conditions, decision } = value;
   if (typeof id !== 'string' || !RULE_ID.test(id)) {
     return `${where}.id ${JSON.stringify(id)} must look like UI-279`;
   }
@@ -183,7 +288,10 @@ function parseRuleClaim(value: unknown, where: string, withSubject: boolean): Ru
   if (test !== undefined && (typeof test !== 'string' || !isRepositoryPath(test))) {
     return `${where}.test ${JSON.stringify(test)} must be a repository path, with no leading slash or ..`;
   }
-  if (handling !== 'caller' && test === undefined) {
+  const problem =
+    departureProblem(handling, decision, test, where) ?? conditionsProblem(conditions, where);
+  if (problem !== undefined) return problem;
+  if ((handling === 'default' || handling === 'option') && test === undefined) {
     return `${where} claims ${id} is handled (${handling}) with no \`test\` to show it`;
   }
   if (withSubject && (typeof subject !== 'string' || subject.trim() === '')) {
@@ -198,6 +306,8 @@ function parseRuleClaim(value: unknown, where: string, withSubject: boolean): Ru
     ...(typeof option === 'string' ? { option } : {}),
     note,
     ...(typeof test === 'string' ? { test } : {}),
+    ...(Array.isArray(conditions) ? { conditions: conditions as string[] } : {}),
+    ...(typeof decision === 'string' ? { decision } : {}),
     ...(withSubject ? { subject: subject as string } : {}),
   };
 }
@@ -240,6 +350,30 @@ export function claimsWithMissingTest(
   );
 }
 
+/**
+ * The departures whose `decision` names neither a COR issue nor an entry of the settled-decisions
+ * ledger under `repositoryRoot`: a departure from a rule is only as good as the decision behind it.
+ * The ledger is read only when a departure names a ledger id.
+ */
+export function claimsWithUnknownDecision(
+  claims: readonly RuleClaim[],
+  repositoryRoot: string,
+): string[] {
+  const named = claims.filter(
+    (claim) =>
+      claim.handling === 'departs' &&
+      claim.decision !== undefined &&
+      !COR_ISSUE.test(claim.decision),
+  );
+  if (named.length === 0) return [];
+  const ids = new Set(readDecisionsLedger(repositoryRoot).decisions.map((entry) => entry.id));
+  return named.flatMap((claim) =>
+    ids.has(claim.decision!)
+      ? []
+      : [`the decision of ${claim.id}, ${claim.decision}, is not in components/ui.decisions.json`],
+  );
+}
+
 /** The file a package keeps its claims in, at the root of the package. */
 export const PACKAGE_RULES_FILE = 'rules.meta.json';
 
@@ -272,7 +406,10 @@ export function readPackageRules(packageRoot: string, repositoryRoot: string): P
   }
   const claims = parsePackageRuleClaims(value['rules'], 'rules');
   if (typeof claims === 'string') return { ok: false, file, reason: claims };
-  const missing = claimsWithMissingTest(claims, repositoryRoot);
+  const missing = [
+    ...claimsWithMissingTest(claims, repositoryRoot),
+    ...claimsWithUnknownDecision(claims, repositoryRoot),
+  ];
   if (missing.length > 0) return { ok: false, file, reason: missing.join('; ') };
   return { ok: true, claims };
 }

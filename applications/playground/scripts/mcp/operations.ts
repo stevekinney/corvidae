@@ -207,10 +207,22 @@ const ruleClaimOutputSchema = z.looseObject({
   handling: z
     .string()
     .describe(
-      'How Cinder answers the rule: "default" (with no input), "option" (through the named option) or "caller" (the page must). A new value may follow.',
+      'How Cinder answers the rule: "default" (with no input), "option" (through the named option), "caller" (the page must) or "departs" (Cinder departs from the rule on purpose, by a settled decision). A new value may follow.',
     ),
   option: z.string().optional().describe('The prop or part that satisfies the rule, for "option".'),
   note: z.string().describe('What Cinder does, or what the page must do.'),
+  conditions: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'When the claim holds, as "key: value" strings: "pointer: coarse", "hover: none", "theme: dark" or "width: ...". Absent when it holds always.',
+    ),
+  decision: z
+    .string()
+    .optional()
+    .describe(
+      'For "departs": the id of the settled decision in ui.decisions.json, or the COR issue, behind the departure.',
+    ),
 });
 
 function describeClaim(claim: RuleClaim): z.infer<typeof ruleClaimOutputSchema> {
@@ -219,6 +231,8 @@ function describeClaim(claim: RuleClaim): z.infer<typeof ruleClaimOutputSchema> 
     handling: claim.handling,
     ...(claim.option === undefined ? {} : { option: claim.option }),
     note: claim.note,
+    ...(claim.conditions === undefined ? {} : { conditions: claim.conditions }),
+    ...(claim.decision === undefined ? {} : { decision: claim.decision }),
   };
 }
 
@@ -647,10 +661,20 @@ const ruleOutput = z.looseObject({
         handling: z
           .string()
           .describe(
-            '"default" (with no input), "option" (through the named option) or "caller" (the page must). A new value may follow.',
+            '"default" (with no input), "option" (through the named option), "caller" (the page must) or "departs" (Cinder departs from the rule on purpose). A new value may follow.',
           ),
         option: z.string().optional().describe('For "option": the prop or part.'),
         note: z.string().describe('What Cinder does, or what the page must do.'),
+        conditions: z
+          .array(z.string())
+          .optional()
+          .describe(
+            'When the claim holds, as "key: value" strings: "pointer: coarse", "hover: none", "theme: dark" or "width: ...". Absent when it holds always.',
+          ),
+        decision: z
+          .string()
+          .optional()
+          .describe('For "departs": the settled decision or COR issue behind the departure.'),
       }),
     )
     .describe('Every claim on the rule. Empty when nothing claims it.'),

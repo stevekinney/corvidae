@@ -2,6 +2,14 @@
   "$schema": "../../packages/component-tooling/src/schemas/rules-meta.schema.json",
   "rules": [
     {
+      "subject": "--_cinder-field-text-floor",
+      "id": "UI-125",
+      "handling": "default",
+      "conditions": ["pointer: coarse"],
+      "note": "On a touch screen every field you type or choose in sets its text to at least 16px, below which iOS zooms the page when the field takes focus. A fine pointer keeps each field's own size, and a larger field keeps its size.",
+      "test": "components/core/src/styles/field-text-floor.test.ts"
+    },
+    {
       "subject": "formatTimeOfDay",
       "id": "UI-206",
       "handling": "default",

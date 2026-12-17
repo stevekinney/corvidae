@@ -18,6 +18,7 @@ import { categories, statusLevels } from '../../src/manifest.meta.ts';
 import { componentsRootOf } from '../discover-component-directories.ts';
 import {
   claimsWithMissingTest,
+  claimsWithUnknownDecision,
   parseRuleClaims,
   ruleClaimsSchema,
   type RuleClaim,
@@ -492,7 +493,10 @@ export function readComponentMeta(
   const missing = [
     ...(parsed.metadata.rules === undefined
       ? []
-      : claimsWithMissingTest(parsed.metadata.rules, repositoryRoot)),
+      : [
+          ...claimsWithMissingTest(parsed.metadata.rules, repositoryRoot),
+          ...claimsWithUnknownDecision(parsed.metadata.rules, repositoryRoot),
+        ]),
     // So is a listed variable: the component's own stylesheet must read it.
     ...(parsed.metadata.settableVariables === undefined
       ? []
