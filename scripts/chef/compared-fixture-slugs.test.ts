@@ -6,15 +6,14 @@
  * component chat-stress"), and missing a package's own fixture left its images out. Read from the
  * declarations and hosts in the tree.
  */
-import type { ComponentEntry } from '@lostgradient/testing';
 import { expect, test } from 'bun:test';
 import { basename } from 'node:path';
 
-import { comparedFixtureSlugs } from '../../../scripts/chef/verification-plan.ts';
-import { appFixtureDeclarations } from './app-fixture-declarations.ts';
-import { screenshotSweepEntries } from './capture-inventory.ts';
+import { appFixtureDeclarations } from '../../testing/browser-fixtures/src/app-fixture-declarations.ts';
+import { screenshotSweepEntries } from '../../testing/browser-fixtures/src/capture-inventory.ts';
+import { comparedFixtureSlugs } from './verification-plan.ts';
 
-const root = new URL('../../../', import.meta.url).pathname;
+const root = new URL('../../', import.meta.url).pathname;
 const declared = Object.keys(appFixtureDeclarations);
 const known = new Set(declared);
 const hosts = new Map(
@@ -23,7 +22,11 @@ const hosts = new Map(
     .map((path) => [basename(path, '.svelte'), path] as const)
     .filter(([slug]) => known.has(slug)),
 );
-const entries: ComponentEntry[] = declared.map((slug) => ({ name: slug, slug, route: `/${slug}` }));
+const entries: Parameters<typeof screenshotSweepEntries>[0][number][] = declared.map((slug) => ({
+  name: slug,
+  slug,
+  route: `/${slug}`,
+}));
 
 test('every declared application fixture has a host in the tree', () => {
   expect(declared.filter((slug) => !hosts.has(slug))).toEqual([]);

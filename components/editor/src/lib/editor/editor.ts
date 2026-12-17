@@ -291,7 +291,8 @@ function installKeyHook(
 function installOnePieceTextInput(view: EditorState['view']): void {
   view.setProps({
     handleTextInput: (editorView, from, to, text) => {
-      const last = [...text].at(-1);
+      // The last character as a person sees it, so an emoji is never split.
+      const last = [...new Intl.Segmenter().segment(text)].at(-1)?.segment;
       if (last === undefined || last.length === text.length || editorView.composing) return false;
       if (editorView.state.doc.resolve(from).parent.type.spec.code === true) return false;
       const leading = text.slice(0, text.length - last.length);

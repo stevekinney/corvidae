@@ -1478,7 +1478,7 @@ export function concreteFixtureSlugs(
  * its paths name. The one derivation behind the evidence plan and the fixture selection, so a
  * caller that drops identical moves from `changed` plans from the same paths the gate checks.
  */
-export function plannedFixtureSlugs(
+function plannedFixtureSlugs(
   changed: readonly string[],
   knownSlugs: ReadonlySet<string>,
 ): string[] {

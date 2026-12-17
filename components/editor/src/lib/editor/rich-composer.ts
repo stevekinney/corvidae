@@ -35,7 +35,7 @@ import { isSelectionCollapsed } from './commands-state.ts';
 import { createEditor, destroyEditor, setEditorReadonly } from './editor.ts';
 
 /** What the caret is in, for deciding what Enter does. */
-export type ComposerCaretBlock = 'paragraph' | 'list' | 'code' | 'other';
+type ComposerCaretBlock = 'paragraph' | 'list' | 'code' | 'other';
 
 /** The link under the caret, or the selection a new link would cover. */
 export type ComposerLinkState = {
@@ -66,7 +66,7 @@ export type RichComposerOptions = {
 };
 
 /** A pasted text to put back at the position held for it. */
-export type HeldText = {
+type HeldText = {
   /** The id its position was held under. */
   id: string;
   /** The text, as it was pasted. */
