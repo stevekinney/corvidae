@@ -14,8 +14,12 @@
     box-shadow: var(--cinder-shadow-sm);
   }
 
+  /* The recessed surface, not the inset: the dark inset is lighter than the surface by design (a
+     code header steps up from it), so an inset Surface read as the middle tier and sat a few points
+     from raised. The recessed token is the inset in light and the canvas in dark, so the tones
+     order inset < default < raised in both themes (Loupe audit round three, 2026-12-16). */
   .cinder-surface[data-cinder-tone='inset'] {
-    background: var(--cinder-surface-inset);
+    background: var(--cinder-surface-recessed);
     border-color: var(--cinder-border-muted);
   }
 

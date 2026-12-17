@@ -30,3 +30,14 @@ describe('floating surface shared recipe', () => {
     );
   });
 });
+
+describe('floating surface edge', () => {
+  // Loupe audit round three, 2026-12-16: a popup and the field beneath it both paint the raised
+  // fill, and the shadow does not show on a dark page, so the popup draws the strong edge.
+  test('draws the strong structural edge, not the faint one', async () => {
+    const css = await Bun.file(`${import.meta.dir}/components/_floating-surface.css`).text();
+    const root = css.match(/\.cinder-_floating-surface\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(root).toContain('solid var(--cinder-border-strong);');
+    expect(root).not.toMatch(/solid var\(--cinder-border\);/);
+  });
+});

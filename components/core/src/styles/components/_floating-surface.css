@@ -8,7 +8,10 @@
     padding: var(--cinder-space-1);
     overflow: visible;
     overscroll-behavior: contain;
-    border: var(--cinder-border-width) solid var(--cinder-border);
+    /* The strong edge: a popup sits on the raised fill a field below it also uses, and the shadow
+       does not show on a dark page, so the edge is what parts the two (Loupe audit round three,
+       2026-12-16). */
+    border: var(--cinder-border-width) solid var(--cinder-border-strong);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
