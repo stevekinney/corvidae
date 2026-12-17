@@ -105,7 +105,7 @@
      scaling it: a scale moves the text away from its siblings' edge and past the list's own box, and
      in the dark theme, where the shadow does not show, the surface and the hairline carry the lift. */
   .cinder-sortable-item--lifted {
-    background: var(--cinder-surface-raised);
+    background: var(--cinder-surface-raised-hover);
     border-radius: var(--cinder-radius-md);
     box-shadow:
       var(--cinder-shadow-lg),
@@ -162,13 +162,24 @@
    * tracked separately rather than folded into this class.
    */
 
+  /* The two move buttons are one group: close to each other, so they read apart from whatever
+     else the row offers beside them. */
+  .cinder-sortable-move-buttons {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
+  }
+
   .cinder-sortable-handle {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     position: relative;
-    min-width: 1.5rem;
-    min-height: 1.5rem;
+    min-width: 1.75rem;
+    min-height: 1.75rem;
+    /* The ring is drawn outside the handle's box; this keeps it clear of the row's own edge, so a
+       lifted row's border and the ring never merge into one line. */
+    margin-inline-end: var(--cinder-space-1);
     background: none;
     border: none;
     padding: 0;
@@ -220,7 +231,8 @@
      * The 2px outline-offset is only meaningful in the forced-colors block below,
      * where the real outline becomes visible. */
     outline: var(--cinder-ring-width) solid transparent;
-    border-radius: 2px;
+    /* The ring follows the handle's own corner radius, not a square 2px. */
+    border-radius: var(--cinder-radius-sm);
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 

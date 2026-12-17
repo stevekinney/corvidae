@@ -8,6 +8,7 @@ import {
   branchOutcomeSummary,
   branchStartsCollapsed,
   describeSegments,
+  formatDuration,
   hasProgress,
   hiddenNestedStepLabel,
   isCurrent,
@@ -398,5 +399,26 @@ describe('time metadata and progress figure', () => {
     expect(progressPercent({ ...base, progress: 1, progressMax: 3 })).toBe(33);
     expect(progressPercent({ ...base, progress: 500, progressMax: 100 })).toBe(100);
     expect(progressPercent({ ...base, progress: 5, progressMax: 0 })).toBe(0);
+  });
+});
+
+describe('formatDuration', () => {
+  test('writes every duration in one spaced form', () => {
+    expect(formatDuration('4s')).toBe('4 s');
+    expect(formatDuration('5m')).toBe('5 min');
+    expect(formatDuration('1m 30s')).toBe('1 min 30 s');
+    expect(formatDuration('4 min 18 s')).toBe('4 min 18 s');
+    expect(formatDuration('1.2 s')).toBe('1.2 s');
+    expect(formatDuration('250ms')).toBe('250 ms');
+  });
+
+  test('returns text that is not a number and a unit as it came', () => {
+    expect(formatDuration('about a minute')).toBe('about a minute');
+    expect(formatDuration('')).toBe('');
+  });
+
+  test('the metadata line applies it', () => {
+    const items = metadataItems({ id: 'a', label: 'A', status: 'succeeded', duration: '22s' });
+    expect(items[0]?.definition).toBe('22 s');
   });
 });

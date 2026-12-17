@@ -127,6 +127,18 @@
     text-decoration: none;
   }
 
+  /* The icon stays 20px; on a touch screen the link grows to the 44px touch target. */
+  @media (pointer: coarse) {
+    .cinder-person-card__link {
+      min-inline-size: var(--cinder-touch-target-min);
+      min-block-size: var(--cinder-touch-target-min);
+    }
+
+    .cinder-person-card[data-cinder-align='start'] .cinder-person-card__links {
+      margin-inline-start: calc(-1 * var(--cinder-space-3));
+    }
+  }
+
   @media (hover: hover) {
     .cinder-person-card__link:hover {
       color: var(--cinder-text-default);
@@ -144,6 +156,20 @@
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: var(--cinder-ring-width);
       box-shadow: none;
+    }
+  }
+
+  /* A portrait in a phone-width card would stand 400px tall before any text, so three people fill a
+     screen with silhouettes. Between 20rem and 30rem the portrait sits beside the text instead,
+     whatever `layout` says; below 20rem it stays stacked, and from 30rem it is a card-sized photo. */
+  @container (min-inline-size: 20rem) and (max-inline-size: 30rem) {
+    .cinder-person-card[data-cinder-media='portrait'] .cinder-person-card__layout {
+      flex-direction: row;
+      align-items: flex-start;
+    }
+
+    .cinder-person-card[data-cinder-media='portrait'] .cinder-person-card__media {
+      inline-size: 7rem;
     }
   }
 

@@ -384,7 +384,7 @@ describe('JsonDiffViewer markers and accessibility', () => {
     test("matches the parent level's control under a nested level that ends in a control", () => {
       const { container } = render(JsonDiffViewer, { before, after });
       const rootList = requiredInstance(
-        container.querySelector('.cinder-json-diff-viewer > ul'),
+        container.querySelector('.cinder-json-diff-viewer__scroller > ul'),
         HTMLElement,
       );
       const parentControl = requiredInstance(
@@ -403,7 +403,7 @@ describe('JsonDiffViewer markers and accessibility', () => {
     test('stops matching once the nested control is no longer the last thing in its list', async () => {
       const { container } = render(JsonDiffViewer, { before, after });
       const rootList = requiredInstance(
-        container.querySelector('.cinder-json-diff-viewer > ul'),
+        container.querySelector('.cinder-json-diff-viewer__scroller > ul'),
         HTMLElement,
       );
       const nestedButton = requiredInstance(
@@ -621,7 +621,7 @@ describe('JsonDiffViewer bounded rendering', () => {
 
     // The budget ran out inside the root level, so it shows fewer than a page and the rest wait
     // behind its control; opening it adds rows.
-    const topRows = container.querySelectorAll('.cinder-json-diff-viewer > ul > li');
+    const topRows = container.querySelectorAll('.cinder-json-diff-viewer__scroller > ul > li');
     expect(topRows.length).toBeGreaterThan(1);
     expect(topRows.length).toBeLessThan(200);
     const more = requiredInstance(

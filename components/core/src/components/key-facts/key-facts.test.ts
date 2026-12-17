@@ -78,19 +78,24 @@ describe('KeyFacts', () => {
     expect(container.querySelector('ul')?.classList.contains('extra')).toBe(true);
   });
 
-  test('stylesheet wraps between facts and keeps each fact whole', () => {
+  test('stylesheet wraps between facts and wraps a too-long fact inside itself', () => {
     const css = readFileSync(new URL('./key-facts.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.cinder-key-facts \{[^}]*flex-wrap: wrap/);
-    expect(css).toMatch(/\.cinder-key-facts__item \{[^}]*white-space: nowrap/);
+    // A label or value longer than the row wraps; it is neither nowrap (which runs past the row)
+    // nor clipped (which hides the end of it).
+    expect(css).not.toContain('nowrap');
+    expect(css).not.toContain('overflow-x: clip');
+    expect(css).toMatch(/\.cinder-key-facts__value \{[^}]*overflow-wrap: anywhere/);
+    expect(css).toMatch(/\.cinder-key-facts__label \{[^}]*flex: 0 1 auto/);
   });
 
-  test('stylesheet separates facts by a wide gap and clips a value only along the row', () => {
+  test('stylesheet separates facts by a wide gap and sets a drawn label apart by weight too', () => {
     const css = readFileSync(new URL('./key-facts.css', import.meta.url), 'utf8');
     expect(css).toMatch(
       /\.cinder-key-facts \{[^}]*gap: var\(--cinder-space-1-5\) var\(--cinder-space-6\)/,
     );
     expect(css).toMatch(
-      /\.cinder-key-facts__value \{[^}]*overflow-x: clip;[^}]*overflow-y: visible/,
+      /\[data-cinder-labels-visible\] span\.cinder-key-facts__value \{[^}]*font-weight: var\(--cinder-font-medium\)/,
     );
   });
 });

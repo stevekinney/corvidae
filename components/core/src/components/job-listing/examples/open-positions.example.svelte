@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Open positions';
   export const description =
-    'A centred display Section over a list of six positions across three departments, each with a department badge, a description, a location and a kind of employment.';
+    'A start-aligned display Section, on the same edge as the list under it, over a list of six positions across three departments, each with a department badge, a description, a location and a kind of employment.';
 </script>
 
 <script lang="ts">
@@ -66,7 +66,7 @@
 
 <Section
   size="display"
-  align="center"
+  align="start"
   eyebrow="Careers"
   title="Open positions"
   description="Join a small team that cares a great deal about the details."

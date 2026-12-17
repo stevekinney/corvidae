@@ -13,7 +13,7 @@
       "id": "live",
       "title": "Liveness as a status dot",
       "description": "Liveness is a status dot and word above the value, so the value itself stays neutral.",
-      "code": "<script lang=\"ts\">\n  import { Spotlight } from '@lostgradient/cinder';\n</script>\n\n<Spotlight value=\"2 need you\" status=\"online\" statusLabel=\"Live\" />\n"
+      "code": "<script lang=\"ts\">\n  import { Spotlight } from '@lostgradient/cinder';\n</script>\n\n<Spotlight value=\"2 need you\" status=\"online\" statusLabel=\"Live\" caveatTone=\"neutral\">\n  {#snippet caveat()}Reviews waiting on you, updated just now{/snippet}\n</Spotlight>\n"
     },
     {
       "id": "badge-value",

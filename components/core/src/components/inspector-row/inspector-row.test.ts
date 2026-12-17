@@ -340,3 +340,42 @@ describe('InspectorRow stylesheet', () => {
     expect(css).not.toMatch(/\.cinder-inspector-row[\w-]*\s+(span|p|div|a|li|dt|dd)\b/);
   });
 });
+
+describe('InspectorRow editor geometry', () => {
+  const css = readFileSync(new URL('./inspector-row.css', import.meta.url), 'utf8');
+
+  test('an editor field is 32px with a snug line that fits inside it, so opening it never grows the row', () => {
+    expect(css).toMatch(/\.cinder-inspector-row__field \{[^}]*min-block-size: 2rem/);
+    expect(css).toMatch(
+      /\.cinder-inspector-row__field \{[^}]*line-height: var\(--cinder-leading-snug\)/,
+    );
+  });
+
+  test("an editor field is pulled back by its own padding and edge, so its text starts where the value's did", () => {
+    expect(css).toMatch(
+      /\.cinder-inspector-row__field \{[^}]*margin-inline-start: calc\(-1 \* \(var\(--cinder-space-2\) \+ var\(--cinder-border-width\)\)\)/,
+    );
+    expect(css).toMatch(
+      /\.cinder-inspector-row__select \{[^}]*margin-inline-start: calc\(-1 \* \(var\(--cinder-space-2\) \+ var\(--cinder-border-width\)\)\)/,
+    );
+  });
+
+  test('closing a text editor with Escape puts focus back on that row, not another', async () => {
+    const { container } = render(InspectorRow, {
+      label: 'Title',
+      kind: 'text',
+      current: 'A',
+      value: text('A'),
+    });
+    const trigger = container.querySelector('button') as HTMLButtonElement;
+    await fireEvent.click(trigger);
+    const field = container.querySelector('input') as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    await fireEvent.keyDown(field, { key: 'Escape' });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        container.querySelector('.cinder-inspector-row__trigger'),
+      ),
+    );
+  });
+});

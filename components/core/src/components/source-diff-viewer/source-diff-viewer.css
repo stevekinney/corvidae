@@ -51,7 +51,7 @@
 
   /* The default footer's action must own the fine-pointer 24px floor too. On a coarse pointer,
      Button supplies its non-layout 44px hit target without changing this link-like face. */
-  .cinder-source-diff-viewer__show-all.cinder-source-diff-viewer__show-all--default.cinder-button.button-variant-link {
+  .cinder-source-diff-viewer__show-all.cinder-button.button-variant-link {
     min-block-size: var(--_cinder-painted-height-xs);
   }
 
@@ -61,6 +61,7 @@
 
   @media (hover: hover) {
     .cinder-source-diff-viewer__show-all.cinder-button:hover {
+      background: var(--cinder-surface-hover);
       text-decoration: underline;
       text-underline-offset: 0.15em;
     }
@@ -165,7 +166,8 @@
     color: var(--cinder-text-muted);
     cursor: pointer;
     font: inherit;
-    line-height: 1;
+    /* The glyph's own line box, so at a larger text size the plus stays inside its button. */
+    line-height: normal;
     opacity: 0;
   }
 
@@ -233,8 +235,12 @@
     user-select: none;
   }
 
+  /* The first character of the text is the +, - or space marker. A wrapped line hangs by that one
+     character, so a continuation starts under the code after the marker, not under the marker. */
   .cinder-source-diff-viewer__line-code {
     padding: 0 var(--cinder-space-3);
+    padding-inline-start: calc(var(--cinder-space-3) + 1ch);
+    text-indent: -1ch;
     overflow-wrap: anywhere;
     white-space: break-spaces;
     color: var(--cinder-text-default);

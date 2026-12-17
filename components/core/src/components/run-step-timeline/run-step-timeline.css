@@ -173,6 +173,15 @@
     padding-top: var(--_cinder-rst-marker-offset);
   }
 
+  /* StatusDot draws in-flight (info) as a grey dot with a halo, the same grey as Canceled, which on
+     a rail of dots read as "nothing is happening". On the rail a Running step is the point of
+     interest, so its dot takes the accent colour and keeps the halo; Canceled stays grey and has
+     no halo, and a step waiting on approval is the accent dot without one. */
+  .cinder-run-step-timeline .cinder-status-dot[data-cinder-status='info'] {
+    /* @runtime-state */
+    --cinder-status-dot-color: var(--cinder-accent-solid);
+  }
+
   /* ----------------------------------------
    * Content column
    * ---------------------------------------- */
@@ -357,7 +366,22 @@
     white-space: normal;
   }
 
+  /* A step's detail is a flat row, not a card: the step already sits in a list, and a card with a
+     header band around a code frame made three nested boxes under one failure. The flat trigger is
+     pulled out past its start edge for the focus ring; it is not pulled past the end too, which
+     made every detail row 8px wider than its step and scroll sideways at a large text size. */
+  .cinder-run-step-timeline__details
+    .cinder-collapsible[data-cinder-variant='flat']
+    > .cinder-collapsible__trigger {
+    margin-inline-end: 0;
+    inline-size: calc(100% + var(--cinder-space-2));
+    max-inline-size: calc(100% + var(--cinder-space-2));
+    box-sizing: border-box;
+  }
+
   .cinder-run-step-timeline__detail-content {
+    box-sizing: border-box;
+    max-inline-size: 100%;
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-subtle);
@@ -468,8 +492,16 @@
     min-width: 0;
   }
 
+  /* The outcome badge stays beside its lane's label; when the two do not fit on one line the whole
+     badge moves down, never its word inside it. */
+  .cinder-run-step-timeline__lane-header .cinder-badge {
+    flex: none;
+    white-space: nowrap;
+  }
+
   .cinder-run-step-timeline__lane-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--cinder-space-2);

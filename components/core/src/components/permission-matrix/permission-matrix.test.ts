@@ -324,3 +324,51 @@ describe('PermissionMatrix stylesheet', () => {
     );
   });
 });
+
+describe('PermissionMatrix key and ring', () => {
+  const css = readFileSync(new URL('./permission-matrix.css', import.meta.url), 'utf8');
+
+  test('names the three icons in a key that is drawn only below 36rem and never read twice', () => {
+    const { container } = render(PermissionMatrix, {
+      label: 'Access',
+      rows: [{ id: 'r', label: 'Row' }],
+      columns: [{ id: 'c', label: 'Column' }],
+      getCellState: () => 'granted',
+    });
+    const key = container.querySelector('.cinder-permission-matrix__key');
+    expect(key?.getAttribute('aria-hidden')).toBe('true');
+    expect(
+      [...(key?.querySelectorAll('li') ?? [])].map((item) => item.textContent?.trim()),
+    ).toEqual(['granted', 'denied', 'not applicable']);
+    expect(css).toMatch(/\.cinder-permission-matrix__key \{[^}]*display: none/);
+    expect(css).toMatch(
+      /@container cinder-permission-matrix \(width < 36rem\) \{[^@]*\.cinder-permission-matrix__key \{[^}]*display: flex/,
+    );
+  });
+
+  test('the key follows the state labels a caller sets', () => {
+    const { container } = render(PermissionMatrix, {
+      label: 'Access',
+      rows: [{ id: 'r', label: 'Row' }],
+      columns: [{ id: 'c', label: 'Column' }],
+      getCellState: () => 'granted',
+      stateLabels: { denied: 'blocked' },
+    });
+    expect(container.querySelector('.cinder-permission-matrix__key')?.textContent).toContain(
+      'blocked',
+    );
+  });
+
+  test("a cell's focus ring, outline included, stays inside the cell", () => {
+    expect(css).toMatch(
+      /button\.cinder-permission-matrix__cell-control:focus-visible \{[^}]*outline-offset: calc\(-1 \* var\(--cinder-ring-width\)\)/,
+    );
+  });
+
+  test('only the scroll box scrolls, so the sticky headers stick to it directly', () => {
+    const overflowing = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, , body]) => /overflow(-x|-y)?:\s*(auto|scroll)/.test(body ?? ''))
+      .map(([, selector]) => selector?.trim());
+    expect(overflowing).toEqual(['.cinder-permission-matrix__scroll']);
+  });
+});

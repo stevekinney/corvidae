@@ -76,6 +76,9 @@
             : `$${billing === 'annual' ? plan.annual : plan.monthly}`}
           period={plan.monthly === 0 ? '' : '/month'}
           features={plan.features}
+          caveat={billing === 'annual' && plan.monthly > 0
+            ? `Billed annually ($${plan.annual * 12} a year).`
+            : undefined}
           callToActionLabel={plan.callToActionLabel}
           featured={plan.featured}
           onPlanSelect={() => {}}

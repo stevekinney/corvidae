@@ -5,14 +5,12 @@
 </script>
 
 <script lang="ts">
-  import { PricingCard } from '@lostgradient/cinder';
+  import { Grid, PricingCard } from '@lostgradient/cinder';
 
   let selectedPlan = $state<'starter' | 'pro' | 'enterprise'>('pro');
 </script>
 
-<div
-  style="display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--cinder-space-4);"
->
+<Grid columns="repeat(auto-fit, minmax(14rem, 1fr))" gap="var(--cinder-space-4)">
   <PricingCard
     name="Starter"
     price="Free"
@@ -53,4 +51,4 @@
       selectedPlan = 'enterprise';
     }}
   />
-</div>
+</Grid>

@@ -215,7 +215,7 @@ describe('kanban board styles', () => {
   test('the board paints no edge gradients and cues scrolling with a snapping peek of the next column', () => {
     expect(kanbanBoardCss).not.toContain('linear-gradient');
     expect(kanbanBoardCss).toMatch(/scroll-snap-type:\s*inline/);
-    expect(kanbanBoardCss).toMatch(/min\(var\(--cinder-kanban-column-width\),\s*85cqi\)/);
+    expect(kanbanBoardCss).toMatch(/min\(var\(--cinder-kanban-column-width\),\s*75cqi\)/);
     expect(kanbanBoardCss).toMatch(
       /\.cinder-kanban-board__column\s*\{[^}]*scroll-snap-align:\s*start/,
     );

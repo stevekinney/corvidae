@@ -41,3 +41,32 @@ describe('RunStepTimeline stylesheet', () => {
     expect(won.get('box-shadow')).toContain('var(--cinder-status-success-border)');
   });
 });
+
+describe('RunStepTimeline round three', () => {
+  test('a running dot takes the accent colour, so it is not the grey of a canceled one', () => {
+    const dot = declarationsFor(
+      stylesheet,
+      ".cinder-run-step-timeline .cinder-status-dot[data-cinder-status='info']",
+    );
+    expect(dot.get('--cinder-status-dot-color')).toBe('var(--cinder-accent-solid)');
+  });
+
+  test('a detail trigger is not pulled past the end of its step', () => {
+    const trigger = declarationsFor(
+      stylesheet,
+      ".cinder-run-step-timeline__details .cinder-collapsible[data-cinder-variant='flat'] > .cinder-collapsible__trigger",
+    );
+    expect(trigger.get('margin-inline-end')).toBe('0');
+    expect(trigger.get('inline-size')).toBe('calc(100% + var(--cinder-space-2))');
+  });
+
+  test('a lane outcome badge never breaks its word and may drop whole to the next line', () => {
+    const header = declarationsFor(stylesheet, '.cinder-run-step-timeline__lane-header');
+    expect(header.get('flex-wrap')).toBe('wrap');
+    const badge = declarationsFor(
+      stylesheet,
+      '.cinder-run-step-timeline__lane-header .cinder-badge',
+    );
+    expect(badge.get('white-space')).toBe('nowrap');
+  });
+});

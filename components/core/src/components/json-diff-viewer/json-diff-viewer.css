@@ -17,17 +17,23 @@
     background: var(--cinder-surface-inset);
     border-radius: var(--cinder-radius-md);
     padding: var(--cinder-space-3);
-    overflow: auto;
-    /* A comparison of hundreds of changes scrolls inside the viewer instead of making the page
-     * thousands of pixels tall. The viewer is focusable (see the component), so the keyboard
-     * reaches the scroll. */
-    max-block-size: 40rem;
     /* The rows answer to the viewer's own width, so a long key stacks its value beneath it in a
      * narrow viewer instead of wrapping into a column a few characters wide. */
     container-type: inline-size;
   }
 
-  .cinder-json-diff-viewer:focus-visible {
+  /* A comparison of hundreds of changes scrolls inside the viewer instead of making the page
+   * thousands of pixels tall. The scroller is focusable (see the component), so the keyboard
+   * reaches the scroll. It paints nothing itself: its edge fade is a mask, which would fade a
+   * surface along with the rows, so the frame around it paints the surface. */
+  .cinder-json-diff-viewer__scroller {
+    overflow: auto;
+    max-block-size: 40rem;
+    outline: none;
+  }
+
+  /* A mask clips its own box-shadow, so the ring is drawn on the frame around the scroller. */
+  .cinder-json-diff-viewer:has(> .cinder-json-diff-viewer__scroller:focus-visible) {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
@@ -160,6 +166,22 @@
     justify-self: start;
     white-space: normal;
     text-align: start;
+  }
+
+  /* A link-variant button answers a pointer and a press: a tint and an underline, so the control
+   * looks pressable and a click shows it took the input. */
+  @media (hover: hover) {
+    .cinder-json-diff-viewer .cinder-json-diff-viewer__button.cinder-button:hover {
+      background: var(--cinder-surface-hover);
+      text-decoration: underline;
+      text-underline-offset: 0.15em;
+    }
+  }
+
+  .cinder-json-diff-viewer .cinder-json-diff-viewer__button.cinder-button:active {
+    background: var(--cinder-surface-pressed);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
   }
 
   /* On a coarse pointer each control's 44px hit region is Button's pseudo-element, which takes no

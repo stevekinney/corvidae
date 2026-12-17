@@ -129,10 +129,14 @@
   /* The selected view is a quiet accent tint with accent text, not the control's solid fill: the
    * switch sits in every payload on a page, so it must not outshout the data. The hover rule is
    * restated because the control darkens a selected segment on hover. A bare payload keeps the
-   * control's own selected look. */
+   * control's own selected look. A disabled switch (an invalid payload has no JSON view to go to)
+   * keeps the control's own flat disabled look: this tint, which outranks it, would make the chosen
+   * segment read as an enabled, pressed pill. */
   .cinder-payload-inspector:not([data-cinder-bare])
     .cinder-payload-inspector__header
-    .cinder-segmented-control-option[data-cinder-selected],
+    .cinder-segmented-control-option[data-cinder-selected]:not(:disabled):not(
+      [aria-disabled='true']
+    ),
   .cinder-payload-inspector:not([data-cinder-bare])
     .cinder-payload-inspector__header
     .cinder-segmented-control-option[data-cinder-selected]:hover:not(:disabled):not(
@@ -250,7 +254,10 @@
    * more than 40% of the card, so the values line up and no key is stretched across the row. */
   .cinder-payload-inspector__fields[data-cinder-layout='rows'] {
     display: grid;
-    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+    /* The column is never narrower than 7rem, so lists of short keys (a card's own fields, a nested
+       group, each history item) all start their values at the same distance from their edge,
+       instead of each sizing to its own longest key. */
+    grid-template-columns: minmax(min(7rem, 40%), fit-content(40%)) minmax(0, 1fr);
     column-gap: var(--cinder-space-3);
     row-gap: var(--cinder-space-1-5);
   }
@@ -310,6 +317,15 @@
     font-weight: var(--cinder-font-semibold);
   }
 
+  /* The same weight in a plain list, a grid and a tree: what a value is drawn in never depends on
+   * how many fields the card has. A bare payload keeps the regular weight of a record. */
+  .cinder-payload-inspector:not([data-cinder-bare])
+    .cinder-payload-inspector__fields
+    > .cinder-payload-inspector__field:not([data-cinder-block])
+    > .cinder-payload-inspector__field-value {
+    font-weight: var(--cinder-font-semibold);
+  }
+
   .cinder-payload-inspector__field-view[data-cinder-tree] .cinder-payload-inspector__field-label {
     color: var(--cinder-text-muted);
     font-weight: var(--cinder-font-normal);
@@ -332,6 +348,14 @@
    * never pushes every value to the right: the column is as wide as the widest short key, or this
    * cap, whichever is larger. */
   .cinder-payload-inspector__long-key {
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     /* Three lines and an ellipsis, however long the key: the wrap is bounded, so a 2,000-character
@@ -343,6 +367,14 @@
     max-inline-size: 10rem;
     overflow-wrap: anywhere;
     border-radius: var(--cinder-radius-sm);
+  }
+
+  /* Opened by the reader: the whole key, wrapped in the column. */
+  .cinder-payload-inspector__long-key[data-cinder-open] {
+    display: block;
+    -webkit-line-clamp: none;
+    line-clamp: none;
+    overflow: visible;
   }
 
   .cinder-payload-inspector__long-key:focus-visible {
@@ -379,6 +411,19 @@
     flex: none;
   }
 
+  /* A disclosure answers a pointer and a press, so a group label reads as pressable. */
+  @media (hover: hover) {
+    .cinder-payload-inspector__toggle:hover,
+    .cinder-payload-inspector__show-all:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
+  .cinder-payload-inspector__toggle:active,
+  .cinder-payload-inspector__show-all:active {
+    background: var(--cinder-surface-pressed);
+  }
+
   .cinder-payload-inspector__toggle:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
@@ -390,7 +435,9 @@
   .cinder-payload-inspector__inline {
     margin: 0;
     max-inline-size: 100%;
-    overflow-wrap: anywhere;
+    /* break-word, not anywhere: a value breaks inside a word only when the word alone is longer
+       than the line, so the comma that ends a pair stays on that pair's last line. */
+    overflow-wrap: break-word;
     white-space: normal;
     user-select: text;
   }
@@ -455,9 +502,11 @@
   }
 
   @media (max-width: 30rem) {
+    /* A label stacked over its value keeps a line's breathing room, so the end of a clamped label
+       and the value never read as one block. */
     .cinder-payload-inspector__field {
       grid-template-columns: 1fr;
-      gap: 0;
+      gap: var(--cinder-space-1) 0;
     }
 
     .cinder-payload-inspector__fields[data-cinder-layout='rows'] {

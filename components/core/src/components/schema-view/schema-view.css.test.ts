@@ -32,3 +32,14 @@ describe('SchemaView stylesheet', () => {
     expect(frame.get('container-type')).toBe('inline-size');
   });
 });
+
+describe('SchemaView raw-document trigger', () => {
+  test('the flat Collapsible trigger stays inside the view instead of overhanging by 8px', () => {
+    const trigger = declarationsFor(
+      stylesheet,
+      ".cinder-schema-view__raw.cinder-collapsible[data-cinder-variant='flat'] > .cinder-collapsible__trigger",
+    );
+    expect(trigger.get('margin-inline')).toBe('0');
+    expect(trigger.get('inline-size')).toBe('100%');
+  });
+});
