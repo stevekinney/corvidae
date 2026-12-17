@@ -68,11 +68,6 @@ export function previewExampleComponent(name: string): PreviewExampleComponent |
   return previewExampleComponents().find((component) => component.name === name);
 }
 
-/** Whether `<component>/<scenario>` names an example the table holds. */
-export function hasPreviewExample(id: string): boolean {
-  return scenarioLoader(id) !== undefined;
-}
-
 /** Load one example. Rejects for an id the table does not hold. */
 export async function loadPreviewExample(
   id: string,

@@ -30,7 +30,7 @@ export type PreviewSelection =
   | { kind: 'scene'; id: string; title: string; scene: ThemePreviewScene }
   | { kind: 'component'; id: string; title: string; component: PreviewExampleComponent };
 
-export function componentPreviewId(name: string): string {
+function componentPreviewId(name: string): string {
   return `${COMPONENT_PREFIX}${name}`;
 }
 
@@ -54,7 +54,7 @@ export function previewSelectionOrEverything(id: string | null | undefined): Pre
   );
 }
 
-export const PREVIEW_GROUPS = {
+const PREVIEW_GROUPS = {
   scenes: 'Scenes the checks use',
   components: 'Components',
 } as const;
