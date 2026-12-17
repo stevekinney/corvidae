@@ -117,7 +117,8 @@ export interface TemporalBureauExecutionOptions {
    * How long `bureau.reviews` waits for each Run it lists to be described and to answer the Query
    * that reads its reviews, in milliseconds, as a client deadline on those calls (COR-3184). A Run
    * that does not answer in time, such as one no Worker serves, is left out of that listing.
-   * Left out, 5 seconds.
+   * Left out, 5 seconds. At most one hour: a longer one is refused with `BAD_REQUEST` when the
+   * driver is constructed.
    */
   readonly reviewListTimeoutMilliseconds?: number;
 }
@@ -375,6 +376,13 @@ function runResult(
   };
 }
 
+/**
+ * The longest review list timeout the driver takes, an hour. Temporal's client refuses a deadline
+ * far enough out with "Deadline is too far in the future", which would leave every Run out of the
+ * listing, so a longer one is refused when the driver is constructed.
+ */
+const MAXIMUM_REVIEW_LIST_TIMEOUT_MILLISECONDS = 3_600_000;
+
 export function createTemporalBureauExecution({
   client,
   taskQueue,
@@ -388,9 +396,15 @@ export function createTemporalBureauExecution({
   if (taskQueue.trim().length === 0) toBadRequest('A Temporal task queue is required');
   if (
     reviewListTimeoutMilliseconds !== undefined &&
-    !(Number.isFinite(reviewListTimeoutMilliseconds) && reviewListTimeoutMilliseconds > 0)
+    !(
+      Number.isFinite(reviewListTimeoutMilliseconds) &&
+      reviewListTimeoutMilliseconds > 0 &&
+      reviewListTimeoutMilliseconds <= MAXIMUM_REVIEW_LIST_TIMEOUT_MILLISECONDS
+    )
   ) {
-    toBadRequest('A review list timeout must be a positive number of milliseconds');
+    toBadRequest(
+      'A review list timeout must be a positive number of milliseconds, at most one hour',
+    );
   }
   return (scope) => {
     const workflows = client.workflow;
