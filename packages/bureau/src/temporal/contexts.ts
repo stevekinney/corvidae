@@ -148,7 +148,7 @@ const reservationSchema = z.object({
   digest: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
-export type CommandReservation = z.infer<typeof reservationSchema>;
+type CommandReservation = z.infer<typeof reservationSchema>;
 
 /** What a listing and a description both say of an execution, which is all a context reads. */
 export type WorkflowExecutionInfo = Pick<

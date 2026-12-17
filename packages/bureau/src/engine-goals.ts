@@ -3,18 +3,39 @@
  *
  * A goal ID is the caller's to choose, so no pattern tells an engine's goal from a Weft goal: each
  * call that names a goal asks the engine whether it holds it, as the caller may read it, and sends
- * the call to Weft otherwise. Every goal such a Bureau creates runs on the engine, which checks the
- * request against the Bureau's validator catalog first, as Weft does. `list` lists both, oldest
+ * the call to Weft otherwise. Every new goal such a Bureau creates runs on the engine, which checks
+ * the request against the Bureau's validator catalog first, as Weft does; a goal ID Weft already
+ * holds stays Weft's, and Weft answers its `create`. `list` lists both, oldest
  * first. A goal on the engine has no audit history to page and takes no change to its record, so
  * `update`, `close` and `events` refuse it with `UNSUPPORTED_CAPABILITY`, and `recover` answers
  * what the engine already does on its own.
  */
 
 import { BureauError } from './bureau-errors';
-import type { BureauGoalRecoveryEntry, BureauGoals } from './goal-types';
+import type {
+  BureauGoalCreateOutcome,
+  BureauGoalRecoveryEntry,
+  BureauGoalRequest,
+  BureauGoals,
+} from './goal-types';
 import { isTerminalGoalStatus } from './goal-state';
-import { ownerOrLocal } from './owner-of-record';
-import type { AgentExecutionGoals } from './weft-execution-driver';
+import type { GoalValidatorCatalog } from './goal-validator-catalog';
+import {
+  describeConfigurationRefusal,
+  parseValidatorConfiguration,
+} from './goal-validator-configuration';
+import { registerPluginGoalCreator } from './goals';
+import type { AgentExecutionGoalCreateOptions, AgentExecutionGoals } from './weft-execution-driver';
+
+interface EngineGoalRouting {
+  /** The Bureau's validator catalog, which a goal on the engine is checked against, as on Weft. */
+  readonly catalog: Pick<GoalValidatorCatalog, 'resolve'>;
+  /** Creates a Weft goal for a plugin, for a plugin's goal whose ID Weft already holds. */
+  readonly createForPlugin?: (
+    request: BureauGoalRequest,
+    plugin: string,
+  ) => Promise<BureauGoalCreateOutcome>;
+}
 
 function unsupported(operation: string): never {
   throw new BureauError(
@@ -25,9 +46,16 @@ function unsupported(operation: string): never {
 
 export function routeEngineGoals<TName extends string>(
   weft: BureauGoals<TName>,
-  engine: AgentExecutionGoals | undefined,
+  selected: AgentExecutionGoals | undefined,
+  options: EngineGoalRouting,
 ): BureauGoals<TName> {
-  if (engine === undefined) return weft;
+  if (selected === undefined) {
+    if (options.createForPlugin !== undefined) {
+      registerPluginGoalCreator(weft, options.createForPlugin);
+    }
+    return weft;
+  }
+  const engine = selected;
   const held = (goalRunId: string, principal: string | undefined) =>
     engine.holds(goalRunId, principal);
 
@@ -45,40 +73,87 @@ export function routeEngineGoals<TName extends string>(
     return entry;
   }
 
-  return {
+  /**
+   * Creates a goal on the engine, for `source` when a plugin asks. A goal ID Weft or the engine
+   * already holds answers as its holder answers a repeat, and starts nothing new.
+   */
+  async function create(
+    requested: BureauGoalRequest<TName>,
+    source?: string,
+  ): Promise<BureauGoalCreateOutcome> {
+    // The caller owns the request, and it is read again after this call's first await.
+    const request = structuredClone(requested);
+    const settled = settleValidator(request);
+    const { goalRunId } = request;
+    if (goalRunId !== undefined) {
+      // A goal the engine already holds, under any owner, answers `existing` or `conflict` whatever
+      // the catalog holds now, as Weft answers for a stored goal.
+      if (await held(goalRunId, undefined)) {
+        return engine.create(request, 'options' in settled ? settled.options(source) : { source });
+      }
+      // A goal ID Weft holds stays Weft's, which answers the repeat or the conflict (COR-3186).
+      if ((await weft.get(goalRunId)) !== undefined) {
+        return source === undefined || options.createForPlugin === undefined
+          ? weft.create(request)
+          : options.createForPlugin(request, source);
+      }
+    }
+    if ('refusal' in settled) return settled.refusal;
+    return engine.create(request, settled.options(source));
+  }
+
+  /**
+   * What the Bureau's catalog says of the request's validator, as Weft's `create` reads it: the
+   * refusal it earns, or the parsed configuration and the determinism the engine's goal keeps.
+   */
+  function settleValidator(request: BureauGoalRequest<TName>):
+    | { readonly refusal: BureauGoalCreateOutcome }
+    | {
+        readonly options: (source: string | undefined) => AgentExecutionGoalCreateOptions;
+      } {
+    const named = request.validator;
+    const resolution = options.catalog.resolve({ name: named?.name, version: named?.version });
+    if (!resolution.ok) {
+      return {
+        refusal:
+          resolution.reason === 'missing'
+            ? {
+                outcome: 'rejected',
+                code: 'validator-missing',
+                reason: `The validator "${named?.name}@${named?.version}" is not registered.`,
+              }
+            : {
+                outcome: 'rejected',
+                code: 'validator-version-mismatch',
+                reason: `The validator "${named.name}" has no version "${named.version}".`,
+                availableVersions: resolution.availableVersions,
+              },
+      };
+    }
+    const parse = parseValidatorConfiguration(resolution.entry.validator, named.configuration);
+    if (!parse.ok) {
+      return {
+        refusal: {
+          outcome: 'rejected',
+          code: 'invalid-configuration',
+          reason: describeConfigurationRefusal(named, parse.issues),
+          issues: parse.issues,
+        },
+      };
+    }
+    const determinism = resolution.entry.descriptor.determinism ?? undefined;
+    return {
+      options: (source) => ({
+        ...(source === undefined ? {} : { source }),
+        ...(parse.value === undefined ? {} : { validatorConfiguration: parse.value }),
+        ...(determinism === undefined ? {} : { validatorDeterminism: determinism }),
+      }),
+    };
+  }
+
+  const routed: BureauGoals<TName> = {
     validators: () => weft.validators(),
-    async create(requested) {
-      // The caller owns the request, and it is read again after this call's first await.
-      const request = structuredClone(requested);
-      // A goal the engine already holds answers `existing` or `conflict` whatever the catalog
-      // holds now, as Weft answers for a stored goal.
-      const { goalRunId } = request;
-      if (goalRunId !== undefined && (await held(goalRunId, ownerOrLocal(request.principal)))) {
-        return engine.create(request);
-      }
-      // The Bureau's catalog names the validators a goal may pin, whichever engine runs it.
-      const named = request.validator;
-      const versions = weft
-        .validators()
-        .filter(({ name }) => name === named?.name)
-        .map(({ version }) => version);
-      if (versions.length === 0) {
-        return {
-          outcome: 'rejected',
-          code: 'validator-missing',
-          reason: `The validator "${named?.name}@${named?.version}" is not registered.`,
-        };
-      }
-      if (!versions.includes(named.version)) {
-        return {
-          outcome: 'rejected',
-          code: 'validator-version-mismatch',
-          reason: `The validator "${named.name}" has no version "${named.version}".`,
-          availableVersions: versions,
-        };
-      }
-      return engine.create(request);
-    },
+    create: (request) => create(request),
     async get(goalRunId, query) {
       return (await engine.get(goalRunId, query)) ?? weft.get(goalRunId, query);
     },
@@ -120,7 +195,12 @@ export function routeEngineGoals<TName extends string>(
     },
     // A subscription is answered at once, so it cannot ask the engine first; an engine's goal has
     // no history on Weft, so its subscription receives nothing.
-    subscribeEvents: (goalRunId, listener, options) =>
-      weft.subscribeEvents(goalRunId, listener, options),
+    subscribeEvents: (goalRunId, listener, subscribeOptions) =>
+      weft.subscribeEvents(goalRunId, listener, subscribeOptions),
   };
+  // A plugin's goal records its plugin on the engine as on Weft (COR-3186).
+  registerPluginGoalCreator(routed, (request, plugin) =>
+    create(request as BureauGoalRequest<TName>, plugin),
+  );
+  return routed;
 }

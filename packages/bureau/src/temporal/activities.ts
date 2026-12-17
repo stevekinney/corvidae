@@ -581,7 +581,13 @@ export function createTemporalSessionActivities({
     async bureauValidateGoalAttempt(request) {
       return runCancellableActivity(async (signal) => {
         const validator = await resolveValidator?.(request, signal);
-        const { validator: pinned, goalId, attemptIndex } = request.attempt;
+        const {
+          validator: pinned,
+          goalId,
+          attemptIndex,
+          configuration,
+          timeoutMs,
+        } = request.attempt;
         if (
           validator?.identity.name !== pinned.name ||
           validator.identity.version !== pinned.version
@@ -605,9 +611,11 @@ export function createTemporalSessionActivities({
               conversation,
               steps: request.result.steps.map((step) => ({ ...step, conversation })),
             },
+            // A goal's configuration, which the Bureau's catalog parsed when it was created.
+            ...(configuration === undefined ? {} : { configuration }),
           },
           signal,
-          { runtime: createDefaultRuntimeServices() },
+          { runtime: createDefaultRuntimeServices(), timeoutMs },
         );
         signal.throwIfAborted();
         return projectValidatorResult({ identity: pinned, ...execution });

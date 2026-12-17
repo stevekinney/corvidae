@@ -151,6 +151,10 @@ export interface GoalAttempt {
   readonly goalId: string;
   readonly attemptIndex: number;
   readonly validator: Validator['identity'];
+  /** The configuration a goal run across attempts passes its validator (COR-3186). */
+  readonly configuration?: JSONValue | undefined;
+  /** How long a goal run across attempts lets its validator run (COR-3186). */
+  readonly timeoutMs?: number | undefined;
 }
 
 export type GoalAttemptVerdict = ReturnType<typeof projectValidatorResult>;
@@ -354,7 +358,8 @@ export interface GoalAdvance {
 }
 
 export interface GoalCancelCommand {
-  readonly principal: string;
+  /** The caller, which the cancellation records; a trusted cancel names none, as on Weft. */
+  readonly principal?: string | undefined;
   readonly reason?: string | undefined;
   readonly expectedRevision?: number | undefined;
 }

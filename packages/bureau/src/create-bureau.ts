@@ -5538,15 +5538,27 @@ async function constructBureau<const D extends AgentDefinitions>(
           subscribeToEventHistory({ kind: 'goal', id: goalRunId }, listener, subscribeOptions),
       },
       selectedExecution?.goals,
+      {
+        catalog: goalValidatorCatalog,
+        createForPlugin: (request, plugin) =>
+          createGoalForPlugin(goalsComposition.goals, request, plugin),
+      },
     ) as BureauGoals<AgentNames<D>>,
     get assets(): AssetService | undefined {
       return assetServiceInstance;
     },
-    // COR-3189: a context the execution engine holds has the owner the engine records.
-    ownerOf: (resource) =>
-      resource.kind === 'session' && selectedExecution?.contexts?.owns(resource.id) === true
-        ? selectedExecution.contexts.owner(resource.id)
-        : ownerOf(resource),
+    // COR-3189, COR-3186: a context or goal the execution engine holds has the owner the engine
+    // records. Asynchronous, so a resource that is not one rejects as every other lookup does.
+    ownerOf: async (resource) => {
+      if (resource.kind === 'session' && selectedExecution?.contexts?.owns(resource.id) === true) {
+        return selectedExecution.contexts.owner(resource.id);
+      }
+      if (resource.kind === 'goal' && selectedExecution?.goals !== undefined) {
+        const goal = await selectedExecution.goals.get(resource.id);
+        if (goal !== undefined) return ownerOrLocal(goal.principal);
+      }
+      return ownerOf(resource);
+    },
     durableEngine,
     maintain,
     removeExpiredRecords,
@@ -6383,12 +6395,9 @@ async function constructBureau<const D extends AgentDefinitions>(
         create: (definition) => createSchedule(definition, undefined, plugin),
         list: (filter) => host.schedules.list(filter),
       },
-      // COR-3186: a goal the execution engine runs emits no `goal.*` event to carry the plugin.
+      // COR-3186: a plugin's goal records the plugin, whichever engine runs it.
       goals: {
-        create: (request) =>
-          selectedExecution?.goals === undefined
-            ? createGoalForPlugin(goalsComposition.goals, request, plugin)
-            : host.goals.create(request),
+        create: (request) => createGoalForPlugin(host.goals, request, plugin),
       },
       // COR-2204: asked as `plugin:<name>`, whatever principal the plugin passes.
       decisions: {

@@ -2,10 +2,10 @@
  * COR-3186: `bureau.goals` for a goal run on Temporal.
  *
  * A goal is a controller Workflow (`bureauGoalController`) whose state is the goal's record: Bureau
- * keeps no index. Its Workflow ID is derived from the Bureau's scope, the owner and the goal ID, so
- * the owner's reads describe it directly, and a trusted read without a principal finds it by a
- * visibility query on the scope's prefix. A running goal answers its record through a Query, and an
- * ended one through its result, which needs no Worker.
+ * keeps no index. Its Workflow ID is derived from the Bureau's scope and the goal ID alone, so a goal
+ * ID names one goal whoever owns it, as on Weft, and every read describes it directly; the owner is
+ * in its memo. A running goal answers its record through a Query, and an ended one through its
+ * result, which needs no Worker.
  */
 
 import { createHash } from 'node:crypto';
@@ -41,9 +41,14 @@ import type {
   BureauGoalCreateOutcome,
   BureauGoalCreateRejectionCode,
   BureauGoalRequest,
-  BureauGoals,
 } from '../goal-types';
+import { configurationOf } from '../goals';
 import { ownerOrLocal } from '../owner-of-record';
+import { principalAllows } from '../principal-allows';
+import type {
+  AgentExecutionGoalCreateOptions,
+  AgentExecutionGoals,
+} from '../weft-execution-driver';
 import {
   type GoalAttemptPlan,
   type GoalCancelResult,
@@ -55,6 +60,7 @@ import {
   goalStateQuery,
   type TemporalAgentDefinition,
 } from './contract';
+import { endedForDeterminism } from './goal-advance';
 
 /** The aggregate bounds a Weft goal may carry and a Temporal goal refuses by name. */
 const AGGREGATE_BOUNDS = [
@@ -93,15 +99,7 @@ export interface TemporalGoalsOptions {
 }
 
 /** The part of `bureau.goals` a goal on Temporal serves, and whether a goal is one. */
-export interface TemporalGoals {
-  /** Whether the goal is held on Temporal, by an owner this query may read. */
-  holds(goalRunId: string, principal: string | undefined): Promise<boolean>;
-  create: BureauGoals['create'];
-  get: BureauGoals['get'];
-  list: BureauGoals['list'];
-  active: BureauGoals['active'];
-  cancel: BureauGoals['cancel'];
-}
+export type TemporalGoals = AgentExecutionGoals;
 
 interface FoundGoal {
   readonly identity: GoalControllerIdentity;
@@ -113,8 +111,7 @@ export function createTemporalGoals(options: TemporalGoalsOptions): TemporalGoal
   const { scope, client, taskQueue, definitionOf, resolveFreshAttemptSource } = options;
   const workflows = client.workflow;
   const scopePrefix = `bureau-goal-${digest([scope])}-`;
-  const controllerId = (principal: string, goalRunId: string) =>
-    `${scopePrefix}${digest([principal, goalRunId])}`;
+  const controllerId = (goalRunId: string) => `${scopePrefix}${digest([goalRunId])}`;
 
   function identityOf(memo: Record<string, unknown> | undefined) {
     const identity = identitySchema.safeParse(memo?.[goalMemoKey]);
@@ -140,10 +137,7 @@ export function createTemporalGoals(options: TemporalGoalsOptions): TemporalGoal
     const query = `WorkflowType = '${goalControllerWorkflowName}' AND WorkflowId STARTS_WITH '${scopePrefix}'`;
     for await (const info of workflows.list({ query })) {
       const identity = identityOf(info.memo);
-      if (
-        identity !== undefined &&
-        info.workflowId === controllerId(identity.principal, identity.goalRunId)
-      ) {
+      if (identity !== undefined && info.workflowId === controllerId(identity.goalRunId)) {
         found.push({
           identity,
           handle: workflows.getHandle(info.workflowId),
@@ -154,21 +148,14 @@ export function createTemporalGoals(options: TemporalGoalsOptions): TemporalGoal
     return found;
   }
 
-  /** The goal `goalRunId`, owned by `principal`; a trusted read without one finds any owner's. */
+  /** The goal `goalRunId`, when `principal` may read it; a trusted read without one reads any. */
   async function find(goalRunId: string, principal: string | undefined) {
     if (typeof goalRunId !== 'string' || goalRunId.length === 0) return undefined;
-    if (principal !== undefined) {
-      const found = await describeController(controllerId(principal, goalRunId));
-      return found?.identity.goalRunId === goalRunId && found.identity.principal === principal
-        ? found
-        : undefined;
-    }
-    // A goal created with no owner is read by its Workflow ID, so it is found as soon as it
-    // exists; any other owner's is found through visibility, which can trail its start.
-    const local = await describeController(controllerId(ownerOrLocal(undefined), goalRunId));
-    if (local?.identity.goalRunId === goalRunId) return local;
-    const all = await controllers();
-    return all.find(({ identity }) => identity.goalRunId === goalRunId);
+    const found = await describeController(controllerId(goalRunId));
+    return found?.identity.goalRunId === goalRunId &&
+      principalAllows(principal, found.identity.principal)
+      ? found
+      : undefined;
   }
 
   /** The record a controller holds: queried while it runs, its result once it has ended. */
@@ -194,6 +181,7 @@ export function createTemporalGoals(options: TemporalGoalsOptions): TemporalGoal
     request: BureauGoalRequest,
     goalRunId: string,
     principal: string,
+    settled: AgentExecutionGoalCreateOptions | undefined,
   ): GoalState | BureauGoalCreateOutcome {
     try {
       const built = createGoalState({
@@ -205,10 +193,15 @@ export function createTemporalGoals(options: TemporalGoalsOptions): TemporalGoal
           ...(request.instructions === undefined ? {} : { instructions: request.instructions }),
         },
         validator: { name: request.validator.name, version: request.validator.version },
+        // The configuration as the Bureau's catalog parsed it, as Weft records it.
+        validatorConfiguration: settled?.validatorConfiguration,
+        requireDeterministicValidation: request.requireDeterministicValidation,
+        validatorTimeoutMs: request.validatorTimeoutMs,
         conversationPolicy: request.conversationPolicy ?? { kind: 'continue' },
         retryPolicy: request.retryPolicy,
         bounds: { ...request.bounds, ...EVALUATION_BOUND },
         principal,
+        ...(settled?.source === undefined ? {} : { source: settled.source }),
         now: new Date().toISOString(),
       });
       // The record keeps Weft's own `workflowId`, which its rules require; the controller's
@@ -239,24 +232,6 @@ export function createTemporalGoals(options: TemporalGoalsOptions): TemporalGoal
           'UNSUPPORTED_CAPABILITY',
         );
       }
-    }
-    if (request.validator?.configuration !== undefined) {
-      throw new BureauError(
-        'A goal on Temporal passes its validator no configuration.',
-        'UNSUPPORTED_CAPABILITY',
-      );
-    }
-    if (request.requireDeterministicValidation === true) {
-      throw new BureauError(
-        'A goal on Temporal cannot require deterministic validation.',
-        'UNSUPPORTED_CAPABILITY',
-      );
-    }
-    if (request.validatorTimeoutMs !== undefined) {
-      throw new BureauError(
-        'A goal on Temporal takes no validator timeout.',
-        'UNSUPPORTED_CAPABILITY',
-      );
     }
   }
 
@@ -294,17 +269,26 @@ export function createTemporalGoals(options: TemporalGoalsOptions): TemporalGoal
     }
   }
 
+  /**
+   * What a create answers for a goal ID already taken, as Weft answers it: the same request is
+   * `existing`, and any other, another owner's included, is a `conflict` that shows the goal only
+   * to a caller that may read it.
+   */
   async function existing(
     goalRunId: string,
-    principal: string,
+    requester: string | undefined,
     requestDigest: string,
   ): Promise<BureauGoalCreateOutcome> {
-    const found = await find(goalRunId, principal);
+    const found = await find(goalRunId, undefined);
     const goal = found === undefined ? undefined : await recordOf(found);
     if (found === undefined || goal === undefined) {
       return { outcome: 'conflict' };
     }
-    if (found.identity.digest !== requestDigest) return { outcome: 'conflict', goal };
+    if (found.identity.digest !== requestDigest) {
+      return principalAllows(requester, found.identity.principal)
+        ? { outcome: 'conflict', goal }
+        : { outcome: 'conflict' };
+    }
     return {
       outcome: 'existing',
       goal,
@@ -319,29 +303,24 @@ export function createTemporalGoals(options: TemporalGoalsOptions): TemporalGoal
       return (await find(goalRunId, principal)) !== undefined;
     },
 
-    async create(requested) {
+    async create(requested, settled) {
       // The caller owns the request, and it is read again after this call's first await.
       const request = structuredClone(requested);
       refuseUnsupported(request);
       const principal = ownerOrLocal(request.principal);
       const goalRunId = request.goalRunId ?? crypto.randomUUID();
-      const state = recordFor(request, goalRunId, principal);
+      const state = recordFor(request, goalRunId, principal, settled);
       if ('outcome' in state) return state;
-      const requestDigest = digest({
-        agentName: state.objective.agentName,
-        prompt: state.objective.prompt,
-        instructions: state.objective.instructions ?? null,
-        identity: state.identity,
-        validator: state.validator,
-        bounds: state.bounds,
-        conversationPolicy: state.conversationPolicy,
-        retryPolicy: state.retryPolicy ?? null,
-      });
-      if ((await find(goalRunId, principal)) !== undefined) {
-        return existing(goalRunId, principal, requestDigest);
+      // A repeat is told from a conflict by what Weft compares (COR-3186).
+      const requestDigest = digest(configurationOf(state));
+      if ((await find(goalRunId, undefined)) !== undefined) {
+        return existing(goalRunId, request.principal, requestDigest);
       }
       const plan = await planFor(request, state);
       if ('outcome' in plan) return plan;
+      // A goal whose validator cannot give the determinism it requires ends `failed` before any
+      // attempt, as on Weft; its controller holds the ended record and starts no attempt.
+      const ended = await endedForDeterminism(state, settled?.validatorDeterminism, Date.now());
       const identity: GoalControllerIdentity = {
         version: 1,
         scope,
@@ -349,10 +328,10 @@ export function createTemporalGoals(options: TemporalGoalsOptions): TemporalGoal
         goalRunId,
         digest: requestDigest,
       };
-      const start: GoalControllerStart = { identity, state, plan };
+      const start: GoalControllerStart = { identity, state: ended ?? state, plan };
       try {
         await workflows.start(goalControllerWorkflowName, {
-          workflowId: controllerId(principal, goalRunId),
+          workflowId: controllerId(goalRunId),
           taskQueue,
           args: [start],
           memo: { [goalMemoKey]: identity },
@@ -360,9 +339,11 @@ export function createTemporalGoals(options: TemporalGoalsOptions): TemporalGoal
         });
       } catch (error) {
         if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
-        return existing(goalRunId, principal, requestDigest);
+        return existing(goalRunId, request.principal, requestDigest);
       }
-      return { outcome: 'created', goal: state, controller: { status: 'started' } };
+      return ended === undefined
+        ? { outcome: 'created', goal: state, controller: { status: 'started' } }
+        : { outcome: 'created', goal: ended, controller: { status: 'not-needed' } };
     },
 
     async get(goalRunId, query) {
@@ -445,7 +426,10 @@ export function createTemporalGoals(options: TemporalGoalsOptions): TemporalGoal
         {
           args: [
             {
-              principal: found.identity.principal,
+              // The caller, as Weft records it; a trusted cancel names none (COR-3186).
+              ...(cancelOptions?.principal === undefined
+                ? {}
+                : { principal: cancelOptions.principal }),
               ...(cancelOptions?.reason === undefined ? {} : { reason: cancelOptions.reason }),
               ...(cancelOptions?.expectedRevision === undefined
                 ? {}

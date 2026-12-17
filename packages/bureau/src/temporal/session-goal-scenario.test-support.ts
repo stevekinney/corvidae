@@ -14,6 +14,7 @@ import {
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
+import { z } from 'zod';
 
 const workflowsPath = process.argv[2];
 assert(workflowsPath);
@@ -35,6 +36,9 @@ const scripts: Record<string, string[]> = {
   checked: ['done'],
   held: ['done'],
   unowned: ['done'],
+  configured: ['all finished'],
+  timed: ['done'],
+  chance: ['done'],
 };
 const seen: Record<string, string[][]> = {};
 
@@ -71,6 +75,47 @@ function checker(version: string): Validator {
         : { kind: 'fail', feedback: 'say done', evidence: [], retryable: true },
   };
 }
+
+/** Passes an attempt that says the word its goal configured. */
+const worded: Validator = {
+  identity: { name: 'worded', version: '1' },
+  determinism: 'deterministic',
+  configuration: z.object({ word: z.string() }),
+  validate: (input) => {
+    const { word } = input.configuration as { word: string };
+    return input.result.content.includes(word)
+      ? { kind: 'pass', evidence: [] }
+      : { kind: 'fail', feedback: `say ${word}`, evidence: [], retryable: false };
+  },
+};
+
+/** Never settles on its own: only the goal's validator timeout ends it. */
+const unending: Validator = {
+  identity: { name: 'unending', version: '1' },
+  determinism: 'deterministic',
+  validate: (_input, signal) =>
+    new Promise((resolve) => {
+      signal.addEventListener(
+        'abort',
+        () => resolve({ kind: 'fail', feedback: 'stopped', evidence: [], retryable: false }),
+        { once: true },
+      );
+    }),
+};
+
+/** A check that may answer differently each time. */
+const chancy: Validator = {
+  identity: { name: 'chancy', version: '1' },
+  determinism: 'stochastic',
+  validate: () => ({ kind: 'pass', evidence: [] }),
+};
+
+/** The validator each goal the Worker checks pins, by its ID; `checker` otherwise. */
+const pinnedValidators: Record<string, Validator> = {
+  configured: worded,
+  timed: unending,
+  chance: chancy,
+};
 
 const at = new Date();
 const artifact = await finalizeFreshAttemptHandoffArtifact({
@@ -130,7 +175,11 @@ function activities(beforeRestart: boolean) {
         ? undefined
         : { generate: scripted(request.agentName) },
     resolveValidator: ({ attempt }) =>
-      attempt.validator.version === '1' ? checker('1') : undefined,
+      attempt.validator.version !== '1'
+        ? undefined
+        : (Object.values(pinnedValidators).find(
+            ({ identity }) => identity.name === attempt.validator.name,
+          ) ?? checker('1')),
     authorizeGoalAttempt: (_scope, owner, goalId) => {
       if (owner === 'denied') return undefined;
       if (goalId === 'stuck') {
@@ -143,6 +192,8 @@ function activities(beforeRestart: boolean) {
         between.resolve();
         throw new Error('This Worker is shutting down.');
       }
+      const pinned = Object.hasOwn(pinnedValidators, goalId) ? pinnedValidators[goalId] : undefined;
+      if (pinned !== undefined) return pinned.identity;
       return { name: 'checker', version: goalId === 'unavailable' ? '2' : '1' };
     },
   });
@@ -177,7 +228,11 @@ async function ended(bureau: Bureau, goalRunId: string, owner = principal) {
   return goal;
 }
 
-const bureauOptions = { id: scope, execution, validators: [checker('1'), checker('2')] };
+const bureauOptions = {
+  id: scope,
+  execution,
+  validators: [checker('1'), checker('2'), worded, unending, chancy],
+};
 
 try {
   const workerA = await Worker.create({
@@ -255,17 +310,94 @@ try {
       assert.equal(fresh[2], 'user: work');
       assert(!fresh.join('\n').includes('nope'));
 
-      // AC7: a budget a goal on Temporal does not keep is refused by name and starts nothing.
-      await assert.rejects(
-        () =>
-          bureau.goals.create(
-            request('budgeted', 'checked', {
-              bounds: { maximumAttempts: 2, maximumTotalSteps: 9 },
-            }),
-          ),
-        { code: 'UNSUPPORTED_CAPABILITY' },
-      );
+      // AC7: each budget a goal on Temporal does not keep is refused by name and starts nothing.
+      for (const budget of [
+        { maximumTotalSteps: 9 },
+        { maximumTotalDurationMs: 60_000 },
+        { maximumTotalTokens: 1_000 },
+        { maximumTotalCostUsd: 1 },
+      ]) {
+        const [bound] = Object.keys(budget);
+        assert(bound !== undefined);
+        await assert.rejects(
+          () =>
+            bureau.goals.create(
+              request('budgeted', 'checked', { bounds: { maximumAttempts: 2, ...budget } }),
+            ),
+          (error: unknown) =>
+            error instanceof Error &&
+            (error as { code?: string }).code === 'UNSUPPORTED_CAPABILITY' &&
+            error.message.includes(bound),
+        );
+      }
       assert.equal(await bureau.goals.get('budgeted', { principal }), undefined);
+
+      // The validator runs with the configuration the catalog parsed, as on Weft.
+      const refusedConfiguration = await bureau.goals.create(
+        request('configured', 'configured', {
+          validator: { name: 'worded', version: '1', configuration: { word: 7 } },
+        }),
+      );
+      assert.equal(refusedConfiguration.outcome, 'rejected');
+      assert(refusedConfiguration.outcome === 'rejected');
+      assert.equal(refusedConfiguration.code, 'invalid-configuration');
+      await bureau.goals.create(
+        request('configured', 'configured', {
+          validator: { name: 'worded', version: '1', configuration: { word: 'finished' } },
+        }),
+      );
+      const configured = await ended(bureau, 'configured');
+      assert.equal(configured.status, 'succeeded');
+      assert.deepEqual(configured.validatorConfiguration, { word: 'finished' });
+      // A validator that does not settle ends at the goal's validator timeout, as on Weft.
+      await bureau.goals.create(
+        request('timed', 'timed', {
+          validator: { name: 'unending', version: '1' },
+          validatorTimeoutMs: 50,
+        }),
+      );
+      const timed = await ended(bureau, 'timed');
+      assert.equal(timed.status, 'failed');
+      const timedOut = timed.attempts[0]?.validation?.outcome;
+      assert.equal(timedOut?.kind, 'error');
+      assert(timedOut?.kind === 'error');
+      assert.equal(timedOut.error.kind, 'timeout');
+      // A goal that requires deterministic validation of a validator that is not ends before any
+      // attempt, as on Weft.
+      const chance = await bureau.goals.create(
+        request('chance', 'chance', {
+          validator: { name: 'chancy', version: '1' },
+          requireDeterministicValidation: true,
+        }),
+      );
+      assert.equal(chance.outcome, 'created');
+      assert(chance.outcome === 'created');
+      assert.equal(chance.goal.status, 'failed');
+      assert.equal(chance.goal.terminalReason, 'unsupported-validation');
+      assert.deepEqual(chance.controller, { status: 'not-needed' });
+      const chanceEnded = await ended(bureau, 'chance');
+      assert.equal(chanceEnded.terminalReason, 'unsupported-validation');
+      assert.deepEqual(chanceEnded.attempts, []);
+      assert.equal(seen['chance'], undefined);
+
+      // A goal ID names one goal whoever owns it: another owner's create of it is a conflict
+      // that shows them nothing, and a read with no principal finds the one goal.
+      assert.deepEqual(
+        await bureau.goals.create(request('continuer', 'continuer', { principal: 'other' })),
+        { outcome: 'conflict' },
+      );
+      assert.equal((await bureau.goals.get('continuer'))?.principal, principal);
+      assert.equal(await bureau.goals.get('continuer', { principal: 'other' }), undefined);
+      // An ended goal answers a stale revision as stale, before saying it is over, as on Weft.
+      assert.equal(
+        (await bureau.goals.cancel('continuer', { principal, expectedRevision: 0 })).outcome,
+        'stale-revision',
+      );
+      // The Bureau names a goal's owner from the engine that runs it.
+      assert.equal(await bureau.ownerOf({ kind: 'goal', id: 'continuer' }), principal);
+      // A resource that is not one rejects, never throws where it is asked.
+      const noResource = bureau.ownerOf(null as never);
+      await assert.rejects(noResource);
 
       // AC4: an owner the Worker's check refuses starts no attempt.
       await bureau.goals.create(request('denied', 'checked', { principal: 'denied' }));
@@ -307,6 +439,10 @@ try {
       assert.equal(unowned?.principal, 'anonymous:local');
       const unownedCancel = await bureau.goals.cancel('unowned');
       assert.equal(unownedCancel.outcome, 'canceled');
+      // A trusted cancel records no caller, as on Weft.
+      assert(unownedCancel.outcome === 'canceled');
+      assert(unownedCancel.goal.cancellation !== undefined);
+      assert.equal(unownedCancel.goal.cancellation.principal, undefined);
       assert.equal(await bureau.goals.active('unowned'), undefined);
 
       // A cancel interrupts a goal waiting for a Worker to read its owner's authority.
@@ -336,6 +472,8 @@ try {
       assert.equal(canceled.outcome, 'canceled');
       assert(canceled.outcome === 'canceled');
       assert.equal(canceled.goal.terminalReason, 'goal-canceled');
+      // The cancellation records the caller who asked for it.
+      assert.equal(canceled.goal.cancellation?.principal, principal);
       assert.deepEqual(
         canceled.goal.attempts.map(({ status }) => status),
         ['aborted'],

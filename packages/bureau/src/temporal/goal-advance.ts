@@ -20,6 +20,7 @@ import {
   buildValidationDecision,
   decideAttemptRunFailure,
   decideCancellation,
+  decideDeterminismRequirement,
   decideOutcome,
   decideRunFinish,
   decisionContextFor,
@@ -315,9 +316,49 @@ async function prepare(
     agentName,
     definition: request.start.plan.definition,
     input,
-    goalAttempt: { goalId: goalRunId, attemptIndex, validator: state.validator },
+    goalAttempt: {
+      goalId: goalRunId,
+      attemptIndex,
+      validator: state.validator,
+      // The validator runs with the goal's configuration and timeout, as on Weft.
+      ...(state.validatorConfiguration === undefined
+        ? {}
+        : { configuration: state.validatorConfiguration }),
+      ...(state.validatorTimeoutMs === undefined ? {} : { timeoutMs: state.validatorTimeoutMs }),
+    },
   };
   return { state, next: { attemptIndex, workflowId, start } };
+}
+
+/**
+ * A new goal whose pinned validator cannot give the determinism it requires, ended `failed` before
+ * any attempt, as Weft ends it when its controller would start (COR-638); `undefined` when the goal
+ * may run.
+ */
+export async function endedForDeterminism(
+  state: GoalState,
+  determinism: 'deterministic' | 'stochastic' | undefined,
+  now: number,
+): Promise<GoalState | undefined> {
+  const unsupported = decideDeterminismRequirement(
+    state.requireDeterministicValidation,
+    determinism,
+  );
+  if (unsupported?.kind !== 'fail') return undefined;
+  return commit(state, (store) =>
+    store.applyTransition({
+      goalRunId: state.goalRunId,
+      seq: 1,
+      transitionId: goalTransitionId(state.goalRunId, 1),
+      to: 'failed',
+      at: new Date(now).toISOString(),
+      cause: `fail: ${unsupported.reason}`,
+      terminalReason: unsupported.reason,
+      ...(unsupported.failureDetail === undefined
+        ? {}
+        : { failureDetail: unsupported.failureDetail }),
+    }),
+  );
 }
 
 /** The goal controller's next move for `request.event`. */

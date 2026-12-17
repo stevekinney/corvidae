@@ -12,7 +12,8 @@ import {
 
 import { BureauError, toBadRequest } from './bureau-errors';
 import type { BureauContexts, ContextDeletionReport } from './bureau-types/contexts';
-import type { BureauGoals } from './goal-types';
+import type { GoalState } from './goal-state';
+import type { BureauGoalCreateOutcome, BureauGoalRequest, BureauGoals } from './goal-types';
 import type { BureauTasks, StartTaskOptions, TaskInput } from './bureau-types/tasks';
 import { RunCreationReceiptUnrecordedError, type RunCreationReceipt } from './command-ledger';
 import type { TaskCancelOutcome, TaskOpenWait } from './task-registry';
@@ -96,6 +97,16 @@ export interface AgentExecutionContexts {
   input: BureauContexts['input'];
 }
 
+/** What `bureau.goals` settled about a goal before an execution engine creates it (COR-3186). */
+export interface AgentExecutionGoalCreateOptions {
+  /** The plugin the goal is created for, which its record stores, as on Weft. */
+  readonly source?: string | undefined;
+  /** The validator's configuration as the catalog's schema for it parsed it. */
+  readonly validatorConfiguration?: GoalState['validatorConfiguration'];
+  /** The pinned validator's determinism, by the catalog, which `requireDeterministicValidation` checks. */
+  readonly validatorDeterminism?: 'deterministic' | 'stochastic' | undefined;
+}
+
 /**
  * The goals an execution engine runs itself (COR-3186), which `bureau.goals` serves on a Bureau built
  * with that engine. Each member answers as the same `bureau.goals` member does on a Weft-backed
@@ -104,7 +115,14 @@ export interface AgentExecutionContexts {
 export interface AgentExecutionGoals {
   /** Whether the engine holds the goal, for an owner `principal` may read; omitted is trusted. */
   holds(goalRunId: string, principal: string | undefined): Promise<boolean>;
-  create: BureauGoals['create'];
+  /**
+   * Creates a goal as `bureau.goals.create` does on Weft, with what the Bureau settled about it
+   * first: the plugin it is for and its validator as the Bureau's catalog reads it.
+   */
+  create(
+    request: BureauGoalRequest,
+    options?: AgentExecutionGoalCreateOptions,
+  ): Promise<BureauGoalCreateOutcome>;
   get: BureauGoals['get'];
   list: BureauGoals['list'];
   active: BureauGoals['active'];
