@@ -407,11 +407,15 @@
   // A tooltip normally sits below popovers. Its trigger can itself belong to an open popover,
   // though, where the contextual chip is deliberately shown with that panel. Keep this elevation
   // limited to that composition so unrelated tooltips preserve the ordinary overlay ordering and
-  // modal backdrops still remain above both.
+  // modal backdrops still remain above both. The trigger belongs to an open popover either as the
+  // popover's own trigger (the wrapper) or as a control inside its panel; both carry the owner
+  // attribute, and the panel case is the one a quick-settings chip lives in.
   const isAboveOpenPopover = $derived(
     visible &&
       anchorElement !== null &&
-      anchorElement.closest('.cinder-popover__trigger[data-cinder-portal-owner]') !== null,
+      anchorElement.closest(
+        '.cinder-popover__trigger[data-cinder-portal-owner], .cinder-popover[data-cinder-portal-owner]',
+      ) !== null,
   );
 
   onDestroy(clearPendingShow);
