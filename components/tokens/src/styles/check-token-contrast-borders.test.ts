@@ -273,15 +273,18 @@ describe('border-on-surface contrast', () => {
     });
   });
 
-  it('the dark structural tiers are 10% (muted), 20% (border) and 26% (strong) of a white ink', () => {
+  it('the dark structural tiers are 14% (muted), 24% (border) and 32% (strong) of a white ink', () => {
     expect(borderInk.dark).toEqual({ l: 1, c: 0, h: 0 });
-    expect(borderMuted.dark.alpha).toBe(0.1);
+    // Loupe audit round three, 2026-12-16: 10%, 20% and 26% before, raised again because a card,
+    // a stale region and a pill still read as borderless. `strong` is 2.9:1 on the surface, under
+    // the 3:1 only a control edge (36% and up) reaches.
+    expect(borderMuted.dark.alpha).toBe(0.14);
     // COR-2308 set 12% and 15%; the Loupe audit decisions (2026-12-15) raised them so the dark
     // edge matches light's ratio and `strong` stays the heavier tier; the Loupe audit round two
     // (2026-12-16) raised them again (8%, 16% and 20% before) because reviewers still read the
     // dark edges as missing. The tier order muted < border < strong < control (38%) holds.
-    expect(border.dark.alpha).toBe(0.2);
-    expect(borderStrong.dark.alpha).toBe(0.26);
+    expect(border.dark.alpha).toBe(0.24);
+    expect(borderStrong.dark.alpha).toBe(0.32);
     // Light mode read faded (owner, 2026-11-19): its structural tiers are 9%, 16% and 24%.
     expect(borderMuted.light.alpha).toBe(0.09);
     expect(border.light.alpha).toBe(0.16);

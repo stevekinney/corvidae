@@ -55,7 +55,7 @@
             "cssProperty": "--cinder-surface-raised-hover",
             "public": true,
             "category": "color",
-            "cssRecipe": "light-dark( color-mix(in oklch, var(--cinder-surface-raised), var(--cinder-accent-solid) 7%), color-mix(in oklch, var(--cinder-surface-raised), oklch(100% 0 none) 5%) )"
+            "cssRecipe": "light-dark( color-mix(in oklch, var(--cinder-surface-raised), var(--cinder-accent-solid) 7%), color-mix(in oklch, var(--cinder-surface-raised), oklch(100% 0 none) 9%) )"
           }
         }
       },
@@ -70,7 +70,7 @@
             "cssProperty": "--cinder-surface-raised-pressed",
             "public": true,
             "category": "color",
-            "cssRecipe": "light-dark( color-mix(in oklch, var(--cinder-surface-raised), var(--cinder-accent-solid) 12%), color-mix(in oklch, var(--cinder-surface-raised), oklch(100% 0 none) 9%) )"
+            "cssRecipe": "light-dark( color-mix(in oklch, var(--cinder-surface-raised), var(--cinder-accent-solid) 12%), color-mix(in oklch, var(--cinder-surface-raised), oklch(100% 0 none) 13%) )"
           }
         }
       }
@@ -120,7 +120,7 @@
           "cssProperty": "--cinder-surface-hover",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark( color-mix(in oklch, var(--cinder-surface), var(--cinder-accent-solid) 7%), color-mix(in oklch, var(--cinder-surface), oklch(100% 0 none) 8%) )"
+          "cssRecipe": "light-dark( color-mix(in oklch, var(--cinder-surface), var(--cinder-accent-solid) 7%), color-mix(in oklch, var(--cinder-surface), oklch(100% 0 none) 10%) )"
         }
       }
     },
@@ -135,7 +135,7 @@
           "cssProperty": "--cinder-surface-pressed",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark( color-mix(in oklch, var(--cinder-surface), var(--cinder-accent-solid) 12%), color-mix(in oklch, var(--cinder-surface), oklch(100% 0 none) 12%) )"
+          "cssRecipe": "light-dark( color-mix(in oklch, var(--cinder-surface), var(--cinder-accent-solid) 12%), color-mix(in oklch, var(--cinder-surface), oklch(100% 0 none) 15%) )"
         }
       }
     },
@@ -248,7 +248,7 @@
         "colorSpace": "oklch",
         "components": [0.2, 0.02, 255]
       },
-      "$description": "The single polarity-aware ink every neutral border tier is mixed from: a dark cool ink in light mode, neutral white in dark mode. The tiers do three different jobs. STRUCTURAL tiers (`border.muted` 9% light and 10% dark, `border` 16% light and 20% dark, `border.strong` 24% light and 26% dark) separate regions and outline containers; they are deliberately quiet and exempt from WCAG 1.4.11 because the region they bound is identified by its content and surface. CONTROL tiers (`border.control` 32% light and 38% dark, `border.control.hover` 42% light and 44% dark) are the resting edge of an input or bordered button: heavier than every structural tier, quiet in light by owner decision (2026-11-11) and at least 3:1 in dark by owner decision (2026-11-17, controls only: structural borders stay quiet in both themes). CONTRAST tiers (`border.contrast` 48%, `border.contrast.hover` 58%) clear 3:1 against every surface; they are what the control tiers become under `prefers-contrast: more`, and what draws an unchecked checkbox, an unselected radio, and a neutral indicator with no other boundary. All seven are alpha steps over this ink (the dark arm of `border.contrast` is the one opaque literal), so each tier tracks the surface underneath it and one override re-tints them together; the generator re-declares each tier inside every [data-theme] block, so overriding this token on a themed element re-derives them there. The four HUED status borders (info, success, warning, danger) are deliberately NOT derived from it and stay opaque, because a translucent status border would take its hue from whatever it happened to sit on.",
+      "$description": "The single polarity-aware ink every neutral border tier is mixed from: a dark cool ink in light mode, neutral white in dark mode. The tiers do three different jobs. STRUCTURAL tiers (`border.muted` 9% light and 14% dark, `border` 16% light and 24% dark, `border.strong` 24% light and 32% dark) separate regions and outline containers; they are deliberately quiet and exempt from WCAG 1.4.11 because the region they bound is identified by its content and surface. CONTROL tiers (`border.control` 32% light and 38% dark, `border.control.hover` 42% light and 44% dark) are the resting edge of an input or bordered button: heavier than every structural tier, quiet in light by owner decision (2026-11-11) and at least 3:1 in dark by owner decision (2026-11-17, controls only: structural borders stay quiet in both themes). CONTRAST tiers (`border.contrast` 48%, `border.contrast.hover` 58%) clear 3:1 against every surface; they are what the control tiers become under `prefers-contrast: more`, and what draws an unchecked checkbox, an unselected radio, and a neutral indicator with no other boundary. All seven are alpha steps over this ink (the dark arm of `border.contrast` is the one opaque literal), so each tier tracks the surface underneath it and one override re-tints them together; the generator re-declares each tier inside every [data-theme] block, so overriding this token on a themed element re-derives them there. The four HUED status borders (info, success, warning, danger) are deliberately NOT derived from it and stay opaque, because a translucent status border would take its hue from whatever it happened to sit on.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-border-ink",
@@ -268,13 +268,13 @@
         "components": [0.2, 0.02, 255],
         "alpha": 0.16
       },
-      "$description": "Structural edge for containers: cards, dialogs, drawers, popovers, panels, tables, toasts. A 16% alpha step over `border.ink` in light mode (owner, 2026-11-19: at 9% the panels and the page read as one pale grey) and 20% in dark mode (COR-2308 set dark at 12%; Loupe audit decisions, 2026-12-15, raised it to 16% because eight components lost their edge in dark; Loupe audit round two, 2026-12-16, raised it to 20% because the dark edges still read as missing, with `border.strong` at 26% and `border.muted` at 10% to keep the tier order). Quiet on purpose and exempt from WCAG 1.4.11 (the container is identified by its surface and content); a control boundary uses `border.control` instead.",
+      "$description": "Structural edge for containers: cards, dialogs, drawers, popovers, panels, tables, toasts. A 16% alpha step over `border.ink` in light mode (owner, 2026-11-19: at 9% the panels and the page read as one pale grey) and 20% in dark mode (COR-2308 set dark at 12%; Loupe audit decisions, 2026-12-15, raised it to 16% because eight components lost their edge in dark; Loupe audit round two, 2026-12-16, raised it to 20% because the dark edges still read as missing, and Loupe audit round three, 2026-12-16, to 24%, with `border.strong` at 32% and `border.muted` at 14% to keep the tier order). Quiet on purpose and exempt from WCAG 1.4.11 (the container is identified by its surface and content); a control boundary uses `border.control` instead.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-border",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 84%), color-mix(in oklch, var(--cinder-border-ink), transparent 80%))"
+          "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 84%), color-mix(in oklch, var(--cinder-border-ink), transparent 76%))"
         }
       }
     },
@@ -390,13 +390,13 @@
         "components": [0.2, 0.02, 255],
         "alpha": 0.09
       },
-      "$description": "Interior divider: rules between rows, table cells, list items, and under tab lists, and the Divider component. A 9% alpha step over `border.ink` in light mode and 10% in dark mode (8% until the Loupe audit round two, 2026-12-16, when a statistic divider vanished); structural, so exempt from 3:1, and always lighter than `border`.",
+      "$description": "Interior divider: rules between rows, table cells, list items, and under tab lists, and the Divider component. A 9% alpha step over `border.ink` in light mode and 14% in dark mode (8%, then 10% in the Loupe audit round two, 2026-12-16, when a statistic divider vanished; raised again by the Loupe audit round three, 2026-12-16); structural, so exempt from 3:1, and always lighter than `border`.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-border-muted",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 91%), color-mix(in oklch, var(--cinder-border-ink), transparent 90%))"
+          "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 91%), color-mix(in oklch, var(--cinder-border-ink), transparent 86%))"
         }
       }
     },
@@ -406,13 +406,13 @@
         "components": [0.2, 0.02, 255],
         "alpha": 0.24
       },
-      "$description": "Emphasized structural edge for containers and dividers that need more weight than `border`. A 24% alpha step over `border.ink` in light (26% in dark after the Loupe audit round two, 2026-12-16; it was 15%, then 20%): heavier than `border`, lighter than `border.control`, and not a control boundary on its own, so a bordered button or chip reads `border.control` instead.",
+      "$description": "Emphasized structural edge for containers and dividers that need more weight than `border`. A 24% alpha step over `border.ink` in light (32% in dark after the Loupe audit round three, 2026-12-16, 2.9:1 on the surface and still under 3:1; it was 15%, then 20%, then 26%): heavier than `border`, lighter than `border.control`, and not a control boundary on its own, so a bordered button or chip reads `border.control` instead.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-border-strong",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 76%), color-mix(in oklch, var(--cinder-border-ink), transparent 74%))"
+          "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 76%), color-mix(in oklch, var(--cinder-border-ink), transparent 68%))"
         }
       }
     },
@@ -453,15 +453,15 @@
         "$type": "color",
         "$value": {
           "colorSpace": "oklch",
-          "components": [0.955, 0.002, 265]
+          "components": [0.92635, 0.00194, 265]
         },
-        "$description": "Disabled control fill: a flat neutral that reads as inert and recedes. Light arm: `surface.inset`, the fill a disabled Button already uses, so the app has one disabled look and a disabled field is quieter than the white enabled one beside it (it used to alias `fill.disabled`, a mid-gray 86% that made a column of disabled selects the loudest thing on the page). Dark arm: the page surface mixed 19% toward black (about oklch(15% 0.019 265)), a step below the 18.5% page and 8.5 points under the 23.5% raised field (it was `surface.inset`, 21%, which Loupe audit round two (2026-12-16) reviewers could not tell from an enabled field, and before that `fill.disabled`, 30%, which read as raised and active); disabled text still clears 7:1 on it and the disabled edge is unchanged, so a disabled field recedes in both themes. The disabled checked mark of a checkbox, radio or multi-select still paints `fill.disabled` directly.",
+        "$description": "Disabled control fill: a flat neutral that reads as inert and recedes. Light arm: the inset mixed 3% toward black (92.6%; it was the inset itself until the Loupe audit round three, 2026-12-16, because a filled field draws the inset and was pixel-identical to a disabled one), so a disabled field is quieter than the white enabled one beside it and a step under a filled one (it used to alias `fill.disabled`, a mid-gray 86% that made a column of disabled selects the loudest thing on the page). Dark arm: the page surface mixed 19% toward black (about oklch(15% 0.019 265)), a step below the 18.5% page and 8.5 points under the 23.5% raised field (it was `surface.inset`, 21%, which Loupe audit round two (2026-12-16) reviewers could not tell from an enabled field, and before that `fill.disabled`, 30%, which read as raised and active); disabled text still clears 7:1 on it and the disabled edge is unchanged, so a disabled field recedes in both themes. The disabled checked mark of a checkbox, radio or multi-select still paints `fill.disabled` directly.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-control-background-disabled",
             "public": true,
             "category": "color",
-            "cssRecipe": "light-dark(var(--cinder-surface-inset), color-mix(in oklch, var(--cinder-surface), oklch(0% 0 none) 19%))"
+            "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-surface-inset), oklch(0% 0 none) 3%), color-mix(in oklch, var(--cinder-surface), oklch(0% 0 none) 19%))"
           }
         }
       }
@@ -583,13 +583,13 @@
         "colorSpace": "oklch",
         "components": [0.52, 0.01, 245]
       },
-      "$description": "Disabled text color. Clears the 3:1 UI floor in both themes even though disabled controls are exempt from WCAG text contrast; a disabled control still has to be visible as a control. The dark arm is 62% (it was 72%, lighter than `text.subtle` at 68%, so a disabled label read as brighter than a quiet one); it still holds 4.5:1 on every dark surface. The light arm is held at 52% by that same 4.5:1 floor, so it sits 8 points from `text.muted`, and disabled controls part from enabled ones by weight, fill and edge rather than by colour alone.",
+      "$description": "Disabled text color. Clears the 3:1 UI floor in both themes even though disabled controls are exempt from WCAG text contrast; a disabled control still has to be visible as a control. The dark arm is 62% (it was 72%, lighter than `text.subtle` at 68%, so a disabled label read as brighter than a quiet one); it still holds 4.5:1 on every dark surface. The light arm is held at 50% by that same 4.5:1 floor (52% until the Loupe audit round three, 2026-12-16, darkened the light disabled fill by 3%; 4.8:1 on it), so it sits 6 points from `text.muted`, and disabled controls part from enabled ones by weight, fill and edge rather than by colour alone.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-text-disabled",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark(oklch(52% 0.01 245), oklch(62% 0.02 265))",
+          "cssRecipe": "light-dark(oklch(50% 0.01 245), oklch(62% 0.02 265))",
           "palette": {
             "family": "neutral",
             "role": "text-disabled"
@@ -660,13 +660,13 @@
         "colorSpace": "oklch",
         "components": [0.82, 0.006, 255]
       },
-      "$description": "The unfilled channel of a bar the eye reads as a share of a whole: Progress, Meter, a ring chart's track, an AttemptsIndicator's empty segments and an audio seek. It sits about 1.75:1 from the white page in light and about 2.5:1 from the dark surface (46% lightness in dark, raised from 38% by the Loupe audit round two of 2026-12-16 because a meter, quota and progress track sat 1.7:1 from the raised surface and vanished; 2.2 to 2.7:1 against every dark surface), so the remaining range is visible at 0% instead of reading as a surface (`surface.inset` was 1.14:1 in light and 1.05:1 in dark). A bar's fill carries the value, so its channel needs to be seen, not to reach 3:1. A control whose rail is itself the boundary (a Slider) uses `border.control`, which clears 3:1.",
+      "$description": "The unfilled channel of a bar the eye reads as a share of a whole: Progress, Meter, a ring chart's track, an AttemptsIndicator's empty segments and an audio seek. It sits about 2.1:1 from the white page in light (1.75:1 at 82% lightness until the Loupe audit round three, 2026-12-16, when attempt dots, sparkbar tracks and a spinner ring still read as missing; it is 78% now) and about 2.5:1 from the dark surface (46% lightness in dark, raised from 38% by the Loupe audit round two of 2026-12-16 because a meter, quota and progress track sat 1.7:1 from the raised surface and vanished; 2.2 to 2.7:1 against every dark surface), so the remaining range is visible at 0% instead of reading as a surface (`surface.inset` was 1.14:1 in light and 1.05:1 in dark). A bar's fill carries the value, so its channel needs to be seen, not to reach 3:1. A control whose rail is itself the boundary (a Slider) uses `border.control`, which clears 3:1.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-fill-track",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark(oklch(82% 0.006 255), oklch(46% 0.03 265))",
+          "cssRecipe": "light-dark(oklch(78% 0.006 255), oklch(46% 0.03 265))",
           "palette": {
             "family": "neutral",
             "role": "fill-track"

@@ -13,8 +13,10 @@ import { cinderSource } from './cinder-source.test-support.ts';
 
 const fillTrack = values.readOklchToken('--cinder-fill-track');
 
-// The lowest ratio the track measures on any surface in light is 1.75:1 (on white).
-const TRACK_FLOOR = 1.7;
+// The lowest ratio the track measures on any surface in light is 2.0:1 (on white). Loupe audit
+// round three, 2026-12-16: at 82% lightness (1.75:1) attempt dots, sparkbar tracks and a spinner
+// ring still read as missing on a white page, so the light track is 78% and the floor 1.95.
+const TRACK_FLOOR = 1.95;
 // Loupe audit round two, 2026-12-16: at 38% the dark track measured 1.66:1 on the raised surface and
 // meter, quota and progress channels vanished. At 46% the lowest ratio is 2.2:1.
 const DARK_TRACK_FLOOR = 2.0;
