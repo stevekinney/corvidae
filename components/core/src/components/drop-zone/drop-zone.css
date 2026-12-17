@@ -24,12 +24,12 @@
   }
 
   /* The label is always the drag-active face of FileUpload's dropzone (a solid accent edge on an
-     8% accent tint, the same 2px weight), because it only shows while a file is dragged over. The
+     8% accent tint, the same hairline weight), because it only shows while a file is dragged over. The
      tint mixes into FileUpload's own background token, so the two faces match in every theme and
      the scrim does not show through. */
   .cinder-drop-zone__label {
     margin: 0;
-    border: 2px solid var(--cinder-accent-solid);
+    border: var(--cinder-border-width) solid var(--cinder-accent-solid);
     border-radius: var(--cinder-radius-lg);
     background: color-mix(
       in srgb,
