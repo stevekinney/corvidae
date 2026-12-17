@@ -174,7 +174,8 @@ export class ChangeMarks {
         boxSizing: 'border-box',
         border: '2px solid #ff1f8f',
         borderRadius: '4px',
-        boxShadow: '0 0 0 2px rgb(255 255 255 / 0.9)',
+        // A dark ring parts the pink from a pink or red surface; a white one would glow in dark mode.
+        boxShadow: '0 0 0 2px oklch(0% 0 0 / 0.45)',
       });
       if (!reducedMotion) {
         mark.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], {
