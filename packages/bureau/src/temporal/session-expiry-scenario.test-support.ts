@@ -112,6 +112,8 @@ function handle(reference: AgentExecutionReference) {
 const count = (event: string) => countOf(journalPath, event);
 /** The settlements the lapsing Worker holds, by the held call's `id`, until each promise settles. */
 const holds = new Map<string, Promise<void>>();
+/** The approved calls the lapsing Worker holds once they started, by `id`, until each settles. */
+const effects = new Map<string, Promise<void>>();
 /** The Runs whose closed histories the scenario replays at its end. */
 const replays: AgentExecutionReference[] = [];
 
@@ -124,6 +126,24 @@ const closedReview = (reviewId: string) => ({
 /** The Run's state, as its state Query answers it. */
 const stateOf = (reference: AgentExecutionReference) =>
   handle(reference).query<SessionState>(sessionStateQuery);
+
+/** How many decision Updates naming `decisionId` the Run has accepted, as its history records. */
+async function acceptedDecisions(
+  reference: AgentExecutionReference,
+  decisionId: string,
+): Promise<number> {
+  const history = await handle(reference).fetchHistory();
+  const named = JSON.stringify(decisionId);
+  return (history.events ?? []).filter((event) => {
+    const request = event.workflowExecutionUpdateAcceptedEventAttributes?.acceptedRequest;
+    return (request?.input?.args?.payloads ?? []).some(
+      (payload) =>
+        payload.data !== null &&
+        payload.data !== undefined &&
+        new TextDecoder().decode(payload.data).includes(named),
+    );
+  }).length;
+}
 
 /** The binding expiry of every call the Run's first step held, as the step committed it. */
 async function committedExpiries(reference: AgentExecutionReference): Promise<number[]> {
@@ -150,6 +170,7 @@ try {
         savedResults,
         approvalBindingTtlMs: LAPSING_TTL_MILLISECONDS,
         holdSettlement: (id) => holds.get(id) ?? Promise.resolve(),
+        holdEffect: (id) => effects.get(id) ?? Promise.resolve(),
       }),
     }),
     Worker.create({
@@ -316,6 +337,120 @@ try {
         assert.equal(count('generate:unanswered:1'), 0);
         const unansweredState = await stateOf(unanswered);
         assert.equal(unansweredState.expired?.length, 2);
+      });
+
+      // AC4 (correction 1, item 2): input the Run admitted while it held the call is delivered
+      // once the call lapses, as a new message to a stopped Weft run starts work and is answered:
+      // the Run takes its next step with it, and its receipt is never `rejected`.
+      await check(ENDS, 'input admitted while a call was held, then the call lapsed', async () => {
+        const waiting = await start(lapsing, 'approval', 'delivered');
+        await held(lapsing, waiting);
+        const sent = await lapsing.execution.input(waiting, {
+          id: 'delivered/message',
+          payload: 'One more thing.',
+          deliveryMode: 'queue',
+          principal,
+        });
+        assert(
+          sent.status === 'recorded' && sent.admission.outcome === 'admitted',
+          JSON.stringify(sent),
+        );
+        await handle(waiting).result();
+        const receipt = await lapsing.execution.inputReceipt(
+          waiting,
+          principal,
+          'delivered/message',
+        );
+        assert(receipt.status === 'recorded', JSON.stringify(receipt));
+        assert.equal(receipt.receipt.state, 'promoted');
+        assert.equal(count('generate:delivered:1'), 1);
+        assert.equal(count('effect:transfer:delivered'), 0);
+        const deliveredState = await stateOf(waiting);
+        assert.equal(deliveredState.expired?.length, 1);
+      });
+
+      // AC4 (correction 1, item 5): one call decided and settled while the other is still
+      // pending, which then lapses: the last call to finish lapsed, so the Run ends with the step's
+      // result and generates nothing more, as Weft answers the decision `waiting` and starts
+      // nothing when the other review expires.
+      await check(ENDS, 'one call settled, then the other lapsed', async () => {
+        const settledFirst = await start(lapsing, 'approval-pair', 'settled-first');
+        await held(lapsing, settledFirst, 2);
+        const [first, second] = (await stateOf(settledFirst)).approvals ?? [];
+        assert(first && second);
+        assert.deepEqual(
+          await decide(lapsing, settledFirst, decision(first, 'settled-first/deny', 'deny')),
+          { status: 'admitted', decision: 'deny' },
+        );
+        await handle(settledFirst).result();
+        const state = await stateOf(settledFirst);
+        assert.deepEqual(
+          state.expired?.map(({ wait }) => wait.reviewId),
+          [second.reviewId],
+        );
+        assert.equal(count('generate:settled-first:1'), 0);
+        assert.equal(count('effect:transfer:settled-first:first'), 0);
+        assert.equal(count('effect:transfer:settled-first:second'), 0);
+      });
+
+      // AC2, AC3 (correction 1, item 3): an approve the Run accepted before the lapse, whose call
+      // is running when the binding's expiry passes, sent again under its decision ID, is answered
+      // by the Run once it settles, not refused on the host's clock; another decision ID on the
+      // call is refused as one on a review no longer pending.
+      await check(EXPIRES, 'a decision sent again across the lapse', async () => {
+        const resent = await start(lapsing, 'approval', 'resent');
+        const { review } = await held(lapsing, resent);
+        const release = Promise.withResolvers<void>();
+        effects.set('resent', release.promise);
+        try {
+          const approve = decision(review, 'resent/approve', 'approve');
+          const approved = decide(lapsing, resent, approve);
+          await waitUntil(() => count('executing:transfer:resent') === 1, {
+            message: 'the approved call to start running',
+          });
+          // The binding's expiry passes while the call runs: `wait` no longer offers it.
+          await waitUntil(
+            async () => {
+              const now = await lapsing.execution.wait(resent, principal);
+              return now.status !== 'waiting';
+            },
+            { message: 'the running call’s approval to lapse' },
+          );
+          assert.deepEqual(
+            await decide(lapsing, resent, decision(review, 'resent/deny', 'deny')),
+            closedReview(review.reviewId),
+          );
+          // Sent again, it waits in the Run for the settlement, which the held call still holds,
+          // so it answers nothing before the Run has taken it.
+          const again = decide(lapsing, resent, approve);
+          let early: Awaited<typeof again> | undefined;
+          void again.then(
+            (answer) => {
+              early = answer;
+            },
+            () => undefined,
+          );
+          await waitUntil(
+            async () => early !== undefined || (await acceptedDecisions(resent, approve.id)) === 2,
+            { message: 'the decision sent again to reach the Run' },
+          );
+          assert.equal(early, undefined, JSON.stringify(early));
+          release.resolve();
+          assert.deepEqual(await approved, { status: 'admitted', decision: 'approve' });
+          const answer = await again;
+          assert(
+            (answer.status === 'admitted' || answer.status === 'replayed') &&
+              answer.decision === 'approve',
+            JSON.stringify(answer),
+          );
+        } finally {
+          release.resolve();
+          effects.delete('resent');
+        }
+        await handle(resent).result();
+        assert.equal(count('effect:transfer:resent'), 1);
+        assert.equal(count('generate:resent:1'), 1);
+        assert.deepEqual((await stateOf(resent)).expired, []);
       });
 
       // AC3: a decision accepted before the lapse settles as before, and the call runs once. A

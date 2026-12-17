@@ -232,9 +232,10 @@ function reviewCommandOf(request: ReviewCommand): ReviewCommand {
   if (command.decision === 'reject' && (command.reason ?? '').trim() === '') {
     toBadRequest('reject requires a reason');
   }
-  // The decider's principal is the caller the driver checked, never one the request names, and the
-  // reviewer is the driver's to check, never the Run's to keep in its history.
-  const { principal: _named, reviewer: _reviewer, ...decision } = command;
+  // The decider's principal is the caller the driver checked, never one the request names, the
+  // reviewer is the driver's to check, never the Run's to keep in its history, and only the driver
+  // marks a decision past the call's expiry (COR-3183).
+  const { principal: _named, reviewer: _reviewer, pastExpiry: _pastExpiry, ...decision } = command;
   if (!Object.hasOwn(command, 'arguments') || command.arguments === undefined) {
     const { arguments: _none, ...named } = decision;
     return named;
@@ -1085,16 +1086,22 @@ export function createTemporalBureauExecution({
           const held = current?.approvals;
           // A call whose approval has lapsed is no longer offered, as `wait` leaves it out, so a
           // decision on it answers as one on a review no longer pending, before the Run's timer
-          // lets it go (COR-3183).
+          // lets it go (COR-3183). The Run answers that, since only it knows whether the decision
+          // is the one it is already settling, which it answers once it settles.
           const expiresAt = held?.find((wait) => wait.reviewId === command.reviewId)?.expiresAt;
-          if (expiresAt !== undefined && expiresAt <= Date.now()) return closed();
-          if (held !== undefined) {
+          const pastExpiry = expiresAt !== undefined && expiresAt <= Date.now();
+          // Weft's list leaves an expired review out before its policy is asked.
+          if (held !== undefined && !pastExpiry) {
             await refuseUnderPolicy(reviewPolicy, reference, handle, command, reviewer);
           }
           settles = held !== undefined;
           const update = held === undefined ? sessionReviewUpdate : sessionApprovalUpdate;
           // Every decision names who decided it, which the Run reports on the review (COR-3184).
-          const decided: ReviewCommand = { ...command, principal: decider };
+          const decided: ReviewCommand = {
+            ...command,
+            principal: decider,
+            ...(pastExpiry ? { pastExpiry: true } : {}),
+          };
           return await handle.executeUpdate<ReviewOutcome, [ReviewCommand]>(update, {
             args: [decided],
             // A tool approval's decision refused before the call ran is sent again under its own

@@ -190,6 +190,13 @@ export interface ReviewCommand {
    * driver never sends it to the Run, so no Run history holds it.
    */
   readonly reviewer?: Principal;
+  /**
+   * Set by the driver alone, never by a caller (COR-3183): the driver read the held call's approval
+   * as past its binding's `expiresAt`, as Weft's list leaves an expired review out. The Run then
+   * answers only the decision ID it is already settling, once it settles, and any other decision
+   * on the call as one on a review no longer pending.
+   */
+  readonly pastExpiry?: true;
 }
 
 export type ReviewOutcome =

@@ -317,6 +317,44 @@ it('fences an attempt that stalled before its claim when a retry fails without t
   expect(bindingReads).toBe(0);
 });
 
+it('leaves the call unclaimed when the request authority check fails before the call runs', async () => {
+  let ran = 0;
+  let validatorFails = true;
+  const toolbox = {
+    tools: () => [],
+    resumeApproval: async () => {
+      ran += 1;
+      throw new Error('The Worker stopped after the call ran.');
+    },
+  } as unknown as AnyToolbox;
+  const savedResults = createToolResultCache({ store: memoryStore() });
+  const settleWith = (attempt: number) =>
+    settleToolApproval(approveRequest, {
+      toolbox,
+      tools: toolbox,
+      approvalStateStore: { state: async () => 'issued' } as unknown as ApprovalStateStore,
+      savedResults,
+      tenant: 'tenant',
+      requestContext: {} as never,
+      authorityCurrent: async () => {
+        if (validatorFails) throw new Error('The authority validator is unavailable.');
+        return true;
+      },
+      scan: async (result) => result,
+      activity: { id: 'settlement-1', attempt },
+      signal: new AbortController().signal,
+    }).catch((error: unknown) => ({
+      failed: (error as { type?: string }).type ?? (error as Error).message,
+    }));
+  // The validator fails before the call runs, so the attempt claims nothing.
+  expect(await settleWith(1)).toEqual({ failed: 'The authority validator is unavailable.' });
+  validatorFails = false;
+  // The retry finds no claim, so it reaches the call that never ran, and is not answered as one
+  // that may have run.
+  expect(await settleWith(2)).toEqual(stopped);
+  expect(ran).toBe(1);
+});
+
 it('reads every attempt after the first as one that may have run without a saved-result store', async () => {
   const call = heldCall(undefined);
   call.purge();

@@ -420,7 +420,9 @@ async function savedApprovedResult(
  * approve` for a call another attempt may have run. An attempt claims the call before every
  * refusal, the request authority's included, so an earlier attempt that stalled before its own
  * claim loses it to the attempt that answered `Cannot approve`, and never runs the call that answer
- * left held. Once this attempt holds the claim it reads no abort signal, as Weft's resolve passes
+ * left held. It asks whether the request authority is current before it claims, so a check that
+ * throws leaves no claim and the retry can still run the call that never ran, and answers the
+ * refusal only once it holds the claim. Once this attempt holds the claim it reads no abort signal, as Weft's resolve passes
  * `resumeApproval` none: a Run's cancel never reaches it, and a timeout reaches it only through a
  * later heartbeat's answer, so the signal is checked only before the claim, where it ends an
  * attempt that has run nothing.
@@ -438,10 +440,13 @@ async function runApproved(
   const record = settlementRecord(request, dependencies);
   // An earlier attempt claimed the call, and may have run it.
   if (await record.begun()) return mayHaveRun();
+  // Asked before the claim, so a validator that throws leaves the call unclaimed for the retry,
+  // and answered after it, so the attempt that refuses still fences one that stalled.
+  const authorized = await dependencies.authorityCurrent();
   signal.throwIfAborted();
   // Another attempt claimed the call first, and may have run it.
   if (!(await record.claim())) return mayHaveRun();
-  if (!(await dependencies.authorityCurrent())) {
+  if (!authorized) {
     return refused('Cannot approve: the request authority is no longer current.');
   }
   const state = await approvalStateStore.state(approval.approvalBinding);

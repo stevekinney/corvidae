@@ -159,9 +159,11 @@ const heldApproval = defineQuery<HeldApprovalQuery | undefined, [string]>(sessio
 /**
  * COR-3183: a Run started after this change lets a held call's approval lapse at its signed
  * binding's `expiresAt`, as Weft expires the call's review: it waits for a decision only until
- * then, on a timer of Workflow time, and a decision that lands after it answers as one on a review
- * no longer pending. A Run whose step held only calls that lapsed ends with that step's result. A
- * Run recorded before it waits for each decision, as it did.
+ * then, on a timer of Workflow time that runs while another call's decision settles, and a decision
+ * that lands after it answers as one on a review no longer pending. A step whose last held call to
+ * finish lapsed starts no step for its decisions: the Run ends with the result, or takes its next
+ * step only to answer input it admitted meanwhile. A Run recorded before it waits for each
+ * decision, as it did. No history recorded before the patch was released holds it.
  */
 const approvalExpiryPatch = 'bureau-approval-expiry-v1';
 
@@ -259,13 +261,21 @@ function createApprovalHold(
   const decided = new Map<string, ReviewCommand>();
   /** The calls whose approval lapsed, by review ID, with when the Run let them lapse. */
   const expired = new Map<string, { readonly wait: ReviewWait; readonly at: number }>();
-  /** Counts each lapse, so `settle` can tell whether every call a step held lapsed. */
-  let lapses = 0;
+  /**
+   * How the last held call the Run let go finished, so `settle` can tell whether a step's last
+   * call lapsed (COR-3183, correction 1).
+   */
+  let lastFinished: 'settled' | 'lapsed' | undefined;
   const lapsed = (entry: HeldCall, now: number) => {
     const at = lapsesAt(entry.approval);
     return expiring && entry.settling === undefined && at !== undefined && at <= now;
   };
-  /** Every call the Run no longer holds, by review ID, as `bureau.reviews` reads it (COR-3184). */
+  /**
+   * Every call the Run no longer holds, by review ID, as `bureau.reviews` reads it (COR-3184).
+   * This record-keeping, like `closePreStart` in `runSession`, issues no commands, so it runs
+   * outside `bureau-session-reviews-v1` and replays the same on every history; only the Query
+   * that reads it is behind that patch.
+   */
   const closed = new Map<string, SessionReviewRecord>();
   const close = (
     entry: HeldCall,
@@ -289,7 +299,7 @@ function createApprovalHold(
     held.splice(held.indexOf(entry), 1);
     expired.set(entry.wait.reviewId, { wait: entry.wait, at: now });
     close(entry, 'expired', now);
-    lapses += 1;
+    lastFinished = 'lapsed';
   };
   const answered = async (settling: Settling): Promise<ReviewOutcome> => {
     // A Run canceled while it settles a decision still answers that decision.
@@ -311,15 +321,18 @@ function createApprovalHold(
           ? { status: 'conflict' }
           : answered(settling);
       }
+      // Past its expiry the call is no longer offered, so only the decision being settled is.
+      if (command.pastExpiry === true) return noPendingReview(command.reviewId);
       return {
         status: 'conflict',
         message: `Review with id "${command.reviewId}" is already being resolved`,
       };
     }
     // The Run reads no clock here: a call lapses only when its timer fires, so a decision the Run
-    // accepts first is settled, as Weft's expiry pass skips a review being resolved. The driver
-    // refuses a decision once the call's `expiresAt` has passed, as Weft's list leaves out an
-    // expired review before its expiry pass runs.
+    // accepts first is settled, as Weft's expiry pass skips a review being resolved. A decision the
+    // driver sends once the call's `expiresAt` has passed on its clock, as Weft's list leaves out
+    // an expired review before its expiry pass runs, is marked `pastExpiry`: above, it is answered
+    // only as a repeat of the decision being settled, and below, never taken (COR-3183).
     if (open === undefined || root.consideredCancelled) {
       const earlier = decided.get(command.reviewId);
       if (earlier !== undefined && earlier.decision !== command.decision) {
@@ -332,6 +345,7 @@ function createApprovalHold(
         ? noPendingReview(command.reviewId)
         : { status: 'review-mismatch' };
     }
+    if (command.pastExpiry === true) return noPendingReview(command.reviewId);
     if (command.decision === 'reject' && (command.reason ?? '').trim() === '') {
       return { status: 'review-mismatch' };
     }
@@ -386,17 +400,18 @@ function createApprovalHold(
      * once and its result replaces the waiting row, and a deny or reject writes an error result
      * carrying the reason. A call asked for approval again stays held under the review's next
      * revision, and one refused before it ran stays held at its own. With `expiring`, a call whose
-     * approval lapses is no longer held; this answers `true` when every call the step held lapsed
-     * and none was settled, so the Run ends with the step's result, as a Weft run that stopped on
-     * an approval did, and `false` otherwise.
+     * approval lapses is no longer held, even while another call's decision settles; this answers
+     * `true` when the last call the step held to finish lapsed, so the Run takes no step for the
+     * decisions, as Weft answers a decision made while another review is pending `waiting` and
+     * starts nothing when that review expires, and `false` when the last one was settled by a
+     * decision, as Weft continues once the last pending review is decided (COR-3183).
      */
     async settle(
       step: StoredRunResult['steps'][number] | undefined,
       settle: (entry: HeldCall, decision: Settling['command']) => Promise<ApprovalSettlement>,
       executionId: string,
     ): Promise<boolean> {
-      const lapsesBefore = lapses;
-      let settledAny = false;
+      lastFinished = undefined;
       for (const asked of step?.results ?? []) {
         const approval = asked.pendingApproval;
         if (
@@ -442,6 +457,29 @@ function createApprovalHold(
         }
         return earliest;
       };
+      /**
+       * Waits for `work`, a settlement, and meanwhile lets each other held call lapse when its
+       * timer fires, so the order the history records the settlement and each lapse in says which
+       * call finished last, and no branch reads the clock.
+       */
+      const lapsingWhile = async <T>(work: Promise<T>): Promise<T> => {
+        if (!expiring) return work;
+        let finished = false;
+        const done = work.then(
+          () => {
+            finished = true;
+          },
+          () => {
+            finished = true;
+          },
+        );
+        for (let lapse = nextLapse(); lapse !== undefined && !finished; lapse = nextLapse()) {
+          if (await condition(() => finished, Math.max(lapse - Date.now(), 1))) break;
+          expireDue(lapse);
+        }
+        await done;
+        return work;
+      };
       // Every accepted decision is settled to its end, whatever cancel lands meanwhile, including
       // one on another held call that the Run accepted while an earlier one settled.
       const settleAccepted = () =>
@@ -457,7 +495,7 @@ function createApprovalHold(
         const admitted = { status: 'admitted', decision: command.decision } as const;
         let settlement: ApprovalSettlement;
         try {
-          settlement = await settle(entry, settling.command);
+          settlement = await lapsingWhile(settle(entry, settling.command));
         } catch (error) {
           // Nothing is recorded, as Weft records no decision when `resumeApproval` throws, and the
           // Run ends failed with the failure once the decision has answered with it, as Weft's
@@ -487,7 +525,7 @@ function createApprovalHold(
             Date.parse(settling.command.decidedAt),
             command,
           );
-          settledAny = true;
+          lastFinished = 'settled';
           return;
         }
         // A call asked again is the review's next revision, as Weft's re-gate is its next round,
@@ -530,7 +568,7 @@ function createApprovalHold(
         // A cancel that landed while a decision settled ends the Run once that decision has.
         if (root.consideredCancelled) await root.cancelRequested;
       }
-      return lapses !== lapsesBefore && !settledAny;
+      return lastFinished === 'lapsed';
     },
   };
 }
@@ -980,10 +1018,12 @@ async function runSession(
       if (finished || result.error !== undefined) break;
       if (holdsApprovals) {
         // A decision takes no step of `maximumSteps`, as Weft's `resumeApproval` starts no run.
-        // Once every call the step held has lapsed, with none decided, the Run ends with the
-        // step's result, writes no row and starts no step, as a Weft run that stopped on an
-        // approval stays ended when its review expires (COR-3183).
-        const lapsedAll = await approvals.settle(
+        // When the last call the step held to finish lapsed, the decisions start no step: with
+        // no input pending, the Run ends with the step's result, as a Weft run that stopped on an
+        // approval stays ended when its review expires (COR-3183), and with input it admitted
+        // meanwhile, it takes its next step to answer that input, as a new message to a stopped
+        // Weft run starts work, since admitted input is always delivered.
+        const lapsedLast = await approvals.settle(
           committed.steps.at(-1),
           async ({ callId, approval }, decided) => {
             const settlement = await bureauSettleToolApproval({
@@ -1007,7 +1047,7 @@ async function runSession(
           },
           executionId,
         );
-        if (lapsedAll) break;
+        if (lapsedLast && ![...admissions.values()].some(pendingAdmission)) break;
       }
       if (atLimit) result = { ...result, finishReason: 'maximum-steps' };
     }
