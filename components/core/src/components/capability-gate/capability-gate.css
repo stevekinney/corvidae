@@ -1,4 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '../spinner/spinner.css';
 @layer cinder.components {
   .cinder-capability-gate {
     display: flex;
