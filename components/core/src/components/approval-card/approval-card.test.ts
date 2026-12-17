@@ -1408,6 +1408,16 @@ describe('ApprovalCard card layout anatomy', () => {
     expect(queryByRole('checkbox')).toBeNull();
   });
 
+  test('keeps the read-only summary flat: no border, radius, padding or fill of its own', () => {
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8');
+    const rules = [...css.matchAll(/\.cinder-approval-card__readonly-summary[^{]*\{([^}]*)\}/g)];
+
+    expect(rules.length).toBeGreaterThan(0);
+    for (const [, body] of rules) {
+      expect(body).not.toMatch(/(^|[\s;])(border[a-z-]*|padding[a-z-]*|background[a-z-]*)\s*:/);
+    }
+  });
+
   test('never fills the header with a warning or danger colour', () => {
     const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8');
 

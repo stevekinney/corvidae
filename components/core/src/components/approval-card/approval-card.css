@@ -462,11 +462,9 @@
    * ---------------------------------------- */
 
   .cinder-approval-card__readonly-summary {
+    /* A flat line of text on the card's own surface: no border, no fill, no padding. A box inside
+     * the card would be a box in a box. */
     margin: 0;
-    border: var(--cinder-border-width) solid var(--cinder-border-muted);
-    border-radius: var(--cinder-radius-md);
-    padding: var(--cinder-space-3);
-    background: var(--cinder-surface-inset);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
   }
@@ -478,8 +476,7 @@
 
   .cinder-approval-card__readonly-summary[data-cinder-state='approved'],
   .cinder-approval-card__readonly-summary[data-cinder-state='approved_with_edits'] {
-    border-color: var(--cinder-status-success-border);
-    background: var(--cinder-status-success-background);
+    /* The sentence names the state; the tone only echoes it. */
     color: var(--cinder-status-success-text);
   }
 
