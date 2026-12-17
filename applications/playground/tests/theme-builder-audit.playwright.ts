@@ -142,10 +142,11 @@ test('A7 at 900px: a long message keeps the bar one row and Undo where it was', 
 test('B1: Cinder’s own values and swatches are in the page before any script runs', async ({
   browser,
 }) => {
+  const baseURL = test.info().project.use.baseURL;
   const context = await browser.newContext({
     javaScriptEnabled: false,
-    baseURL: test.info().project.use.baseURL,
     viewport: DESKTOP,
+    ...(baseURL === undefined ? {} : { baseURL }),
   });
   const page = await context.newPage();
   await page.goto('/theme-builder?filter=color');
