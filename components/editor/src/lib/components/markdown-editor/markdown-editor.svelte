@@ -995,7 +995,12 @@
     display: flex;
     justify-content: flex-end;
     flex: 0 0 auto;
-    /* Never narrower than the control it holds: at a 320px viewport the box was 3px short of it. */
+    /* The segmented control hands its focus-ring room back with a negative margin on both sides, so
+     * it paints that far outside whatever holds it and the box read as 3px too narrow (a clip at a
+     * 320px viewport). This box takes the same room as padding, so the control lies inside it and
+     * its own box still ends where the toolbar's padding begins. */
+    padding-inline: calc(var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px));
+    /* Never narrower than the control it holds. */
     min-inline-size: max-content;
     margin-inline-start: auto;
   }
