@@ -207,6 +207,7 @@
     /* Light: the inset surface stepped a little toward the ink, so the value reads as a recessed
        box. Dark: the raised surface, a step above the page, because stepping the inset toward the
        ink there drew a black well darker than the page that read as a hole, not as a value. */
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm pick between two surface tokens, not a colour literal */
     background: light-dark(
       color-mix(in oklch, var(--cinder-surface-inset), var(--cinder-border-ink) 6%),
       var(--cinder-surface-raised)
