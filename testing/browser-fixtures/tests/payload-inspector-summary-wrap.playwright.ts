@@ -124,17 +124,26 @@ test('a line that fits is unchanged in a 600px card, and so is the header row', 
     copy: { left: 574, top: 16.5, width: 13, height: 13 },
     switcher: { left: 457.28125, top: 9, width: 108.71875, height: 28 },
   };
-  const close = (actual: Record<string, number> | null, expected: Record<string, number>) => {
+  const close = (
+    actual: Record<string, number> | null,
+    expected: Record<string, number>,
+    label: string,
+  ) => {
     expect(actual).not.toBeNull();
     for (const [key, value] of Object.entries(expected)) {
-      expect(Math.abs(actual![key]! - value)).toBeLessThanOrEqual(0.5);
+      expect
+        .soft(
+          Math.abs(actual![key]! - value),
+          `${label} ${key} is ${actual![key]}, pinned ${value}`,
+        )
+        .toBeLessThanOrEqual(0.5);
     }
   };
-  close(read.card, pinned.card);
-  close(read.line, pinned.line);
+  close(read.card, pinned.card, 'card');
+  close(read.line, pinned.line, 'line');
   expect(read.pairs).toHaveLength(pinned.pairs.length);
-  pinned.pairs.forEach((expected, index) => close(read.pairs[index]!, expected));
-  close(read.count, pinned.count);
-  close(read.copy, pinned.copy);
-  close(read.switcher, pinned.switcher);
+  pinned.pairs.forEach((expected, index) => close(read.pairs[index]!, expected, `pair ${index}`));
+  close(read.count, pinned.count, 'count');
+  close(read.copy, pinned.copy, 'copy');
+  close(read.switcher, pinned.switcher, 'switcher');
 });

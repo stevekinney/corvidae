@@ -92,7 +92,7 @@ test.describe('FilterBar menu rows on a phone', () => {
         menu.evaluate((element) => {
           const rect = element.getBoundingClientRect();
           const removes = [...element.querySelectorAll('.cinder-filter-bar__chip-remove')];
-          return (
+          const fits =
             element.scrollWidth <= element.clientWidth &&
             document.documentElement.scrollWidth <= document.documentElement.clientWidth &&
             removes.every((button) => {
@@ -103,11 +103,20 @@ test.describe('FilterBar menu rows on a phone', () => {
                 target.top >= rect.top &&
                 target.bottom <= rect.bottom
               );
-            })
-          );
+            });
+          if (fits) return 'fits';
+          return JSON.stringify({
+            menu: [rect.left, rect.right, rect.top, rect.bottom],
+            menuScroll: [element.scrollWidth, element.clientWidth],
+            page: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+            removes: removes.map((button) => {
+              const target = button.getBoundingClientRect();
+              return [target.left, target.right, target.top, target.bottom];
+            }),
+          });
         }),
       )
-      .toBe(true);
+      .toBe('fits');
   });
 });
 

@@ -346,6 +346,20 @@ for (const pointer of [
                 {
                   kind,
                   height: box.height,
+                  probes: touchTargets
+                    .map((target) => {
+                      const targetBox = target.getBoundingClientRect();
+                      const x = targetBox.left + targetBox.width / 2;
+                      const y = targetBox.top + targetBox.height / 2;
+                      const describe = (found: Element | null) =>
+                        found === null
+                          ? 'nothing'
+                          : `${found.tagName.toLowerCase()}.${found.getAttribute('class')?.split(' ')[0] ?? ''}`;
+                      return `box ${Math.round(targetBox.height)}h: above ${describe(
+                        document.elementFromPoint(x, y - halfTouchTarget),
+                      )}, below ${describe(document.elementFromPoint(x, y + lastInside))}`;
+                    })
+                    .join('; '),
                   tallEnough:
                     touchTargets.length > 0 &&
                     touchTargets.every((target) => {
@@ -378,7 +392,10 @@ for (const pointer of [
             `${control.kind} height`,
           ).toBeLessThanOrEqual(1);
           if (pointer.touch) {
-            expect(control.tallEnough, `${control.kind} hit area is 44px tall`).toBe(true);
+            expect(
+              control.tallEnough,
+              `${control.kind} hit area is 44px tall (${control.probes})`,
+            ).toBe(true);
             expect(control.wideEnough, `${control.kind} hit area is 44px wide`).toBe(true);
           }
         }

@@ -68,6 +68,21 @@ async function rowOverflow(bar: Locator): Promise<number> {
   });
 }
 
+/** What the row holds, left to right, so an overflow names the part that causes it. */
+async function rowDetail(bar: Locator): Promise<string> {
+  return bar.evaluate((element) => {
+    const row = element.querySelector<HTMLElement>('.cinder-filter-bar__row');
+    if (row === null) return 'no row';
+    const box = row.getBoundingClientRect();
+    const parts = [...row.children].map((child) => {
+      const rect = child.getBoundingClientRect();
+      const first = typeof child.className === 'string' ? child.className.split(' ')[0] : '';
+      return `${child.tagName.toLowerCase()}.${first} ${Math.round(rect.left - box.left)}..${Math.round(rect.right - box.left)}`;
+    });
+    return `row ${Math.round(box.width)}w, scroll ${row.scrollWidth}: ${parts.join(', ')}`;
+  });
+}
+
 test('at 1280px the wide bar reads Type, Status, Kind, Started, Workflow ID, with no overflow', async ({
   browser,
 }) => {
@@ -118,7 +133,7 @@ for (const width of [375, 320]) {
       for (const bar of [wideBar(page), columnBar(page)]) {
         await expect(bar).toHaveAttribute('data-cinder-applied-placement', 'leading');
         await expect(bar).toHaveAttribute('data-cinder-layout', 'narrow');
-        expect(await rowOverflow(bar)).toBeLessThanOrEqual(0);
+        expect(await rowOverflow(bar), await rowDetail(bar)).toBeLessThanOrEqual(0);
       }
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

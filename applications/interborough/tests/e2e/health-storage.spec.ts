@@ -604,7 +604,15 @@ test.describe('Health › Storage on the sample world', () => {
       const drawn = [...element.querySelectorAll('dd, dd *, button')];
       return {
         drawn: drawn.length,
-        contentRight: Math.max(...drawn.map((part) => part.getBoundingClientRect().right)),
+        // An inline Copy button's 24px box hangs its negative end margin past the text it sits
+        // beside, so its painted edge is taken back by that margin.
+        contentRight: Math.max(
+          ...drawn.map(
+            (part) =>
+              part.getBoundingClientRect().right +
+              Math.min(0, Number.parseFloat(getComputedStyle(part).marginInlineEnd)),
+          ),
+        ),
         overflow: element.scrollWidth - element.clientWidth,
         right: own.right,
         frame: frame?.right ?? 0,

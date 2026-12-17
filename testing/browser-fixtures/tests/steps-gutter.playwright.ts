@@ -145,7 +145,10 @@ for (const { width, colorScheme } of [
           TRACK_TOLERANCE,
         );
         expect(focus.anchor.left).toBeLessThan(focusedLabel.x);
-        expect(Math.abs(focus.anchor.top - focus.marker.top)).toBeLessThanOrEqual(TRACK_TOLERANCE);
+        expect(
+          Math.abs(focus.anchor.top - focus.marker.top),
+          `anchor ${JSON.stringify(focus.anchor)}, marker ${JSON.stringify(focus.marker)}`,
+        ).toBeLessThanOrEqual(TRACK_TOLERANCE);
       }
     });
   });

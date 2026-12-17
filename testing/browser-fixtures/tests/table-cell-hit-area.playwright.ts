@@ -135,7 +135,8 @@ const PINNED = {
     [83.75, 19.5],
     [79.5, 28],
     [81.5, 24],
-    [83.75, 19.5],
+    // The copy cell's text wraps the copy button, whose box is now its 24px floor.
+    [80.75, 25.5],
     [83.75, 19.5],
   ] as const,
   /** The first and third rows' spans are one line high, at these tops. */
@@ -144,11 +145,11 @@ const PINNED = {
   /** Each row's value beside the copy button: its top and height. */
   values: [
     [44, 16],
-    [84.75, 16],
+    [87.75, 16],
     [125.5, 16],
   ] as const,
-  /** The copy button's top and box, and its distance from the end of its value. */
-  copy: { top: 84.75, size: [13, 13], gapAfterValue: 3.59 },
+  /** The copy button's top and box (24px, a pointer's floor), and its distance from its value. */
+  copy: { top: 80.75, size: [24, 24], gapAfterValue: 3.59 },
   /** The span starts at its cell's inline padding: the first column's, then the others'. */
   spanInset: [16, 12, 12, 12, 12],
   table: 152,

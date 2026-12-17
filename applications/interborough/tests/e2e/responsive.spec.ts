@@ -272,14 +272,39 @@ async function overflowOf(page: Page): Promise<Overflow> {
         ) {
           const held = `${name(element)} holds ${element.scrollWidth}px in ${element.clientWidth}px`;
           if (style.overflowX === 'auto' || style.overflowX === 'scroll') {
-            if (element.scrollWidth > scrollRegionViewports * viewport) add(`scrolls: ${held}`);
+            if (element.scrollWidth > scrollRegionViewports * viewport) {
+              // Name the widest thing inside, so a failure says what made the region wide.
+              let widest: Element | undefined;
+              let reach = 0;
+              for (const inner of element.querySelectorAll('*')) {
+                const right = inner.getBoundingClientRect().right;
+                if (right > reach) {
+                  reach = right;
+                  widest = inner;
+                }
+              }
+              add(
+                `scrolls: ${held}` +
+                  (widest === undefined
+                    ? ''
+                    : ` (widest inside: ${name(widest)} ends at ${Math.round(reach)}px)`),
+              );
+            }
           } else if (style.textOverflow !== 'ellipsis') {
             add(`cut off: ${held}`);
           }
         }
         const box = element.getBoundingClientRect();
         if (box.width > 0 && box.right > limit && !heldByRegion(element)) {
-          add(`escapes: ${name(element)} ends at ${Math.round(box.right)}px`);
+          const chain: string[] = [];
+          for (let up = element.parentElement; up && up !== outlet && chain.length < 5;) {
+            chain.push(`${name(up)} ${Math.round(up.getBoundingClientRect().width)}w`);
+            up = up.parentElement;
+          }
+          add(
+            `escapes: ${name(element)} ends at ${Math.round(box.right)}px` +
+              ` (text "${(element.textContent ?? '').trim().slice(0, 40)}", inside ${chain.join(' < ')})`,
+          );
         }
       }
     }
@@ -1226,7 +1251,9 @@ for (const width of [320, 375]) {
     expect(sort.selectHeight).toBeLessThanOrEqual(36);
     expect(sort.hitHeight).toBeGreaterThanOrEqual(43.5);
     expect(sort.selectWidth).toBeLessThan(sort.boxWidth);
-    expect(Math.abs(sort.selectRight - sort.rowsRight)).toBeLessThanOrEqual(1);
+    // The control keeps 4px of room inside its scroll box for its focus ring, so it ends 4px short
+    // of the rows' edge.
+    expect(Math.abs(sort.selectRight - (sort.rowsRight - 4))).toBeLessThanOrEqual(1);
     expect(sort.options.filter((option) => option.startsWith('Sort: ')).length).toBeGreaterThan(0);
   });
 

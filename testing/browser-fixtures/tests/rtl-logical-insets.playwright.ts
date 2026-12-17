@@ -58,7 +58,19 @@ async function readFades(page: Page, direction: 'ltr' | 'rtl') {
     const overflow = scroller.scrollWidth - scroller.clientWidth;
     if (overflow <= 0) throw new Error('Expected horizontal overflow');
     scroller.scrollLeft = (direction === 'rtl' ? -1 : 1) * (overflow / 2);
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    // The scroller marks which edges have more content past them from its scroll event, a frame
+    // after the scroll, and the fade sizes follow those marks.
+    for (
+      let frame = 0;
+      frame < 60 &&
+      !(
+        scroller.hasAttribute('data-cinder-overflows-inline-start') &&
+        scroller.hasAttribute('data-cinder-overflows-inline-end')
+      );
+      frame += 1
+    ) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    }
     const style = getComputedStyle(scroller);
     if (style.maskImage === 'none') throw new Error('Missing scroll fade mask');
     const size = (name: string) => {

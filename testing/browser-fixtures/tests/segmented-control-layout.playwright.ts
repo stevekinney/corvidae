@@ -246,7 +246,16 @@ async function assertReviewToolbarActionAccess(reviewEditor: Locator, width: num
   }
 
   if (width === 848) {
-    expect(missingInlineActions, '848px should keep primary formatting actions inline').toEqual([]);
+    const drawn = await formattingToolbar.getByRole('button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const rect = button.getBoundingClientRect();
+        return `${button.getAttribute('aria-label') ?? button.textContent?.trim() ?? ''} ${Math.round(rect.left)}..${Math.round(rect.right)}`;
+      }),
+    );
+    expect(
+      missingInlineActions,
+      `848px should keep primary formatting actions inline (toolbar ${JSON.stringify(toolbarBox)}; buttons ${drawn.join(', ')})`,
+    ).toEqual([]);
   }
 
   if (missingInlineActions.length === 0) return;
