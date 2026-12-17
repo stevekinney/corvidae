@@ -370,6 +370,12 @@ describe('InspectorRow editor geometry', () => {
     );
   });
 
+  test('the switch sits as far from the end edge as the label does from the start edge', () => {
+    expect(css).toMatch(
+      /\.cinder-inspector-row__switch \{[^}]*margin-inline-end: var\(--cinder-space-4\)/,
+    );
+  });
+
   test('an editor is one underline on the row, not a second bordered box inside the card', () => {
     expect(css).toMatch(/\.cinder-inspector-row__field \{[^}]*background: transparent/);
     expect(css).toMatch(

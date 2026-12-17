@@ -120,7 +120,12 @@
           {#each renderableLinks as link (link.id)}
             {@const Icon = link.icon}
             <li>
-              <a class="cinder-person-card__link" href={link.href} aria-label={link.label}>
+              <a
+                class="cinder-person-card__link"
+                href={link.href}
+                aria-label={link.label}
+                title={link.label}
+              >
                 <Icon size={20} aria-hidden="true" />
               </a>
             </li>

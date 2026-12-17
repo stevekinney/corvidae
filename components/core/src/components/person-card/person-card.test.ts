@@ -182,6 +182,23 @@ describe('PersonCard', () => {
   });
 });
 
+describe('PersonCard round four', () => {
+  test('an icon-only link names itself to sight as well as to a screen reader', () => {
+    const { container } = render(PersonCard, {
+      name: 'Ada Quill',
+      links: [{ id: 'site', label: 'Ada’s website', href: 'https://example.com', icon: Globe }],
+    });
+    const link = required(container, '.cinder-person-card__link');
+    expect(link.getAttribute('aria-label')).toBe('Ada’s website');
+    expect(link.getAttribute('title')).toBe('Ada’s website');
+  });
+
+  test('the initials tile has a line height of 1, so enlarged text cannot spill past it', () => {
+    const css = readFileSync(new URL('./person-card.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/__placeholder \{[^}]*line-height: 1;/);
+  });
+});
+
 describe('PersonCard stylesheet contract', () => {
   const css = Bun.file(new URL('./person-card.css', import.meta.url)).text();
 

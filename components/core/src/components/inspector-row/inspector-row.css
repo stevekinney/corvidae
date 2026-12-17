@@ -162,7 +162,9 @@
     flex: none;
     inline-size: 2rem;
     block-size: 1.125rem;
-    margin-inline-end: var(--cinder-space-3);
+    /* The row's own start padding, so the switch sits as far from the card's end edge as the label
+       does from its start edge. */
+    margin-inline-end: var(--cinder-space-4);
     border-radius: var(--cinder-radius-full);
     /* The off track has no other edge, so it is the 3:1 contrast tier, never the quiet control edge. */
     background: var(--cinder-border-contrast);
