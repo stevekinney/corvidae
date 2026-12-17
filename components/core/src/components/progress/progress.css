@@ -66,6 +66,13 @@
 
   .cinder-progress--bar .cinder-progress__fill--indeterminate {
     width: 30%;
+    /* Diagonal stripes in the surface colour, so an unknown amount never reads as a 30% value in
+     * a still frame, in reduced motion, or mid-slide. */
+    background-image: repeating-linear-gradient(
+      135deg,
+      color-mix(in oklch, var(--cinder-surface) 45%, transparent) 0 0.25rem,
+      transparent 0.25rem 0.5rem
+    );
     animation: cinder-progress-bar-slide var(--cinder-duration-progress-bar-indeterminate) linear
       infinite;
   }

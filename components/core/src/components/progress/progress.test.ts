@@ -138,13 +138,13 @@ describe('Progress accessible name', () => {
   });
 
   test('aria-label is absent when ariaLabel is not provided', () => {
-    const { container } = render(Progress, { value: 50 });
+    const { container } = render(Progress, { value: 50, ariaLabelledby: 'name' });
     const el = container.querySelector('[role="progressbar"]');
     expect(el?.getAttribute('aria-label')).toBeNull();
   });
 
   test('aria-labelledby is absent when ariaLabelledby is not provided', () => {
-    const { container } = render(Progress, { value: 50 });
+    const { container } = render(Progress, { value: 50, ariaLabel: 'Name' });
     const el = container.querySelector('[role="progressbar"]');
     expect(el?.getAttribute('aria-labelledby')).toBeNull();
   });
@@ -215,6 +215,14 @@ describe('Progress CSS reduced-motion audit', () => {
     expect(normalizedCss).not.toContain(
       'animation: cinder-progress-ring-spin 1.4s linear infinite;',
     );
+  });
+
+  test('the indeterminate bar is striped, so it never reads as a partial value at rest', async () => {
+    const css = await Bun.file(progressCssPath).text();
+    const rule = /\.cinder-progress--bar \.cinder-progress__fill--indeterminate \{([^}]*)\}/u.exec(
+      css,
+    );
+    expect(rule?.[1]).toContain('repeating-linear-gradient');
   });
 
   test('progress.css disables the indeterminate bar animation under prefers-reduced-motion: reduce', async () => {

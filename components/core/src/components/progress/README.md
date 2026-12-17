@@ -21,8 +21,8 @@ Visual indicator of task completion as a filled bar or percentage readout. Use `
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `ariaLabel` | `string` | no | — | Accessible name applied directly to the progressbar element when no visible label element is present in the page. Required unless `ariaLabelledby` is supplied. |
-| `ariaLabelledby` | `string` | no | — | Id of a visible element that serves as the accessible name for the progressbar. Prefer this over `ariaLabel` when a visible label exists. Required unless `ariaLabel` is supplied. |
+| `ariaLabel` | `string` | no | — | Accessible name applied directly to the progressbar element. |
+| `ariaLabelledby` | `string` | no | — | Id of a visible element that names the progressbar; wins over `ariaLabel`. |
 | `class` | `string` | no | — | Additional class names merged with `.cinder-progress`. |
 | `label` | `string` | no | — | Human-readable status, exposed as `aria-valuetext`. NOT the accessible name — supply `ariaLabel` or `ariaLabelledby` for that. |
 | `max` | `number` | no | — | Maximum value. Defaults to 100. |
