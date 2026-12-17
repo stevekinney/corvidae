@@ -11,3 +11,17 @@ describe('TableOfContents indentation', () => {
     );
   });
 });
+
+describe('TableOfContents current section', () => {
+  test('the current link carries a fill and an accent bar that hover does not', () => {
+    expect(css).toMatch(
+      /\.cinder-table-of-contents__link--active\s*\{[^}]*background:\s*var\(--cinder-selected-background\);/,
+    );
+    expect(css).toMatch(
+      /\.cinder-table-of-contents__link--active::before\s*\{[^}]*inline-size:\s*2px;[^}]*background:\s*var\(--cinder-accent-solid\);/,
+    );
+    expect(css).toMatch(
+      /\.cinder-table-of-contents__link:hover\s*\{[^}]*background:\s*var\(--cinder-surface-hover\);/,
+    );
+  });
+});

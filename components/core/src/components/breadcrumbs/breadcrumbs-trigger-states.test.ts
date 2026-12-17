@@ -39,3 +39,19 @@ describe('Breadcrumbs title switcher', () => {
     expect(clampQuery).toBe('cinder-breadcrumbs (max-width: 30rem)');
   });
 });
+
+describe('docked sheet and focus air', () => {
+  test('a text-only popover hides the docked sheet title that repeats it', async () => {
+    const css = await Bun.file(new URL('./breadcrumbs.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-popover\[data-cinder-sheet='docked'\]:has\(\.cinder-breadcrumbs__popover-text\)\s*>\s*\.cinder-popover__sheet-title\s*\{[^}]*display:\s*none;/,
+    );
+  });
+
+  test('a crumb link has inline padding, given back by a negative margin, so its ring does not hug the text', async () => {
+    const css = await Bun.file(new URL('./breadcrumbs.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-breadcrumbs__link\s*\{[^}]*padding-inline:\s*var\(--cinder-space-1\);\s*margin-inline:\s*calc\(var\(--cinder-space-1\) \* -1\);/,
+    );
+  });
+});

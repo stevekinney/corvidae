@@ -1,0 +1,15 @@
+import { expect, test } from 'bun:test';
+
+const css = await Bun.file(new URL('./side-navigation-group.css', import.meta.url)).text();
+
+test('a collapsible group leaves one row gap between its trigger and its first row', () => {
+  expect(css).toMatch(
+    /\.cinder-side-navigation-group__panel\s*\{[^}]*padding-block:\s*var\(--cinder-space-1\) 0;/,
+  );
+});
+
+test('a static section has no trigger, so its list takes no gap above it', () => {
+  expect(css).toMatch(
+    /\[data-cinder-static\] > \.cinder-side-navigation-group__panel\s*\{[^}]*padding-block-start:\s*0;/,
+  );
+});

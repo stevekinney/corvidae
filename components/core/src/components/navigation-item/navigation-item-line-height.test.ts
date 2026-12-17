@@ -22,3 +22,15 @@ describe('NavigationItem line height', () => {
     expect(lineHeight).toBe('var(--cinder-leading-snug)');
   });
 });
+
+describe('NavigationItem long labels and dividers', () => {
+  test('a long label wraps inside the item instead of running out of it', () => {
+    expect(css).toMatch(/\.cinder-navigation-item\s*\{[^}]*overflow-wrap:\s*anywhere;/);
+  });
+
+  test('side-by-side items draw no row divider, in a bar or on their own', () => {
+    expect(css).toMatch(
+      /^\s*\.cinder-navigation-item\[data-variant='horizontal'\]\[data-cinder-row-divider\]::after,/m,
+    );
+  });
+});

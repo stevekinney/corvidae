@@ -132,7 +132,7 @@
     {#if onPrevious || onNext || onDismiss}
       <div class="cinder-find-bar__actions">
         {#if onPrevious}<Button
-            size="sm"
+            size="md"
             variant="ghost"
             aria-label="Previous match"
             disabled={!matchCount}
@@ -140,7 +140,7 @@
             onclick={onPrevious}><ChevronLeft /></Button
           >{/if}
         {#if onNext}<Button
-            size="sm"
+            size="md"
             variant="ghost"
             aria-label="Next match"
             disabled={!matchCount}
@@ -148,7 +148,7 @@
             onclick={onNext}><ChevronRight /></Button
           >{/if}
         {#if onDismiss}<Button
-            size="sm"
+            size="md"
             variant="ghost"
             iconOnly
             aria-label="Close find bar"

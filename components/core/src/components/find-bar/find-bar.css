@@ -49,10 +49,12 @@
     min-inline-size: 5rem;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
-    text-align: center;
+    /* Start-aligned in a stable slot: a centred count starts at a different x for "2 of 4" and
+       "No matches", and when the controls wrap it sits indented from the field above it. */
+    text-align: start;
   }
   .cinder-find-bar__actions {
     display: flex;
-    gap: var(--cinder-space-1);
+    gap: var(--cinder-space-2);
   }
 }

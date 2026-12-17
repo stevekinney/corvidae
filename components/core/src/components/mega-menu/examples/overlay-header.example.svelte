@@ -38,12 +38,12 @@
 
 <div style="max-inline-size: 40rem;">
   <div
-    style="display: flex; align-items: center; block-size: 3.5rem; padding-inline: 16px; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-md);"
+    style="display: flex; align-items: center; block-size: 3.5rem; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-md);"
   >
     <MegaMenu {items} label="Products" viewportPlacement="overlay" indicatorVisible={false} />
   </div>
   <p style="margin-block-start: 16px;">
-    Page content below the header. Open Products and its panel paints over this text without moving
+    Page content below the header. Opening Products drops its panel over this text without moving
     it.
   </p>
 </div>

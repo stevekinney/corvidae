@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Footer with a count';
   export const description =
-    'With loadedCount and totalCount the footer reads "Showing 10 of 19" beside its button. maxRetries 0 turns the scroll trigger off, so the first footer stays at rest with only Load more. In the second list the first load fails, and the footer keeps the rows and the count, says "Couldn’t load more runs. Showing 10 of 19.", and offers Try again.';
+    'With loadedCount and totalCount the footer reads "Showing 10 of 19" beside its button. maxRetries 0 turns the scroll trigger off, so the first footer stays at rest with only Load more. In the second list the first load fails, and the footer keeps the rows and the count, says "Couldn’t load more runs. Showing 13 of 19.", and offers Try again.';
 </script>
 
 <script lang="ts">
@@ -10,7 +10,8 @@
   const total = 19;
   let restLoaded = $state(10);
   const restHasMore = $derived(restLoaded < total);
-  let loaded = $state(10);
+  // Starts at 13, not 10, so the second list differs from the first at rest: its first press fails.
+  let loaded = $state(13);
   let loading = $state(false);
   let attempts = $state(0);
   const hasMore = $derived(loaded < total);

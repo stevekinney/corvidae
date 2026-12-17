@@ -197,7 +197,9 @@
   .cinder-side-navigation-group__panel {
     list-style: none;
     margin: 0;
-    padding-block: 0;
+    /* One row gap between the trigger and its first row, so the trigger's focus ring and the
+       selected fill of a first child never touch and read as one block. */
+    padding-block: var(--cinder-space-1) 0;
     padding-inline-start: var(--cinder-space-3);
     padding-inline-end: 0;
     display: flex;
@@ -224,6 +226,7 @@
   }
 
   .cinder-side-navigation-group[data-cinder-static] > .cinder-side-navigation-group__panel {
+    padding-block-start: 0;
     padding-inline-start: 0;
     gap: var(--cinder-side-navigation-list-gap, var(--cinder-space-1));
   }

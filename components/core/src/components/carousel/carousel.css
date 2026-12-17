@@ -19,6 +19,12 @@
     background: var(--cinder-surface-raised);
   }
 
+  /* The viewport is an inline-size container: a multi-slide row sizes its slides against the row
+     itself (100cqi), not a percentage that resolved to the 16rem floor on a phone. */
+  .cinder-carousel__viewport {
+    container-type: inline-size;
+  }
+
   .cinder-carousel__viewport::-webkit-scrollbar {
     display: none;
   }
@@ -218,6 +224,14 @@
     background: var(--cinder-border-control);
     color: inherit;
     cursor: pointer;
+  }
+
+  /* An inactive dot answers the pointer: it darkens to the muted text tone, so the row reads as
+     pressable before the click. */
+  @media (hover: hover) {
+    .cinder-carousel__dot:not([aria-current='true']):hover {
+      background: var(--cinder-text-muted);
+    }
   }
 
   .cinder-carousel__dot[aria-current='true'] {

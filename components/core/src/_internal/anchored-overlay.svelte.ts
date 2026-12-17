@@ -11,6 +11,13 @@ export type AnchoredOverlayOptions = {
   offset?: () => number;
   shiftPadding?: () => number;
   shiftCrossAxis?: () => boolean;
+  /**
+   * Placements to try, in order, when the preferred placement does not fit. Leave unset for
+   * floating-ui's default (the opposite side only). A side submenu passes its opposite side and
+   * then a placement below the row, so on a phone it drops under its row instead of sliding
+   * over its parent.
+   */
+  fallbackPlacements?: () => Placement[] | undefined;
   arrowPadding?: () => number;
   arrowVisible?: () => boolean;
   /** Constrain the floating panel to the available block space on its resolved side. */
@@ -227,6 +234,7 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
     const offset = options.offset?.() ?? DEFAULT_OFFSET;
     const shiftPadding = options.shiftPadding?.() ?? DEFAULT_SHIFT_PADDING;
     const shiftCrossAxis = options.shiftCrossAxis?.() ?? false;
+    const fallbackPlacements = options.fallbackPlacements?.();
     const arrowPadding = options.arrowPadding?.() ?? DEFAULT_ARROW_PADDING;
     const arrow = options.arrow?.();
     const arrowVisible = options.arrowVisible?.() ?? Boolean(arrow);
@@ -266,7 +274,12 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         const activePlacement = lockedPlacement ?? placement;
         const middleware: Middleware[] = [offsetMiddleware(offset)];
         if (lockedPlacement === undefined) {
-          middleware.push(flip(getAnchoredOverlayCollisionOptions(boundary, shiftPadding)));
+          middleware.push(
+            flip({
+              ...getAnchoredOverlayCollisionOptions(boundary, shiftPadding),
+              ...(fallbackPlacements ? { fallbackPlacements } : {}),
+            }),
+          );
         }
         if (sizeEnabled) {
           middleware.push(
