@@ -8,6 +8,10 @@
     display: inline-block;
     width: var(--cinder-spinner-size, 1.5rem);
     height: var(--cinder-spinner-size, 1.5rem);
+    /* A floor, so a size token or a parent's shrinking cannot draw a ring too small for its arc to
+     * read as a spinner. */
+    min-inline-size: 1rem;
+    min-block-size: 1rem;
     /* The track is the indicator's own colour at under a third of its strength, so the arc reads against
      * it on any surface, in either theme, inside a filled button or beside a line of text. The
      * neutral border token the track once used was nearly the indicator's colour, and a still
