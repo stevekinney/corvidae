@@ -232,6 +232,30 @@ export class ThemeWorkbenchState {
     if (this.editorSheetOpen) this.editorSheetDetent = 'peek';
   }
 
+  /** What the latest edit changed in the view, once the frame has drawn that very revision. */
+  get shownChangeReport(): { revision: number; places: number } | null {
+    const report = this.changeReport;
+    return report !== null &&
+      report.revision === this.revision &&
+      this.openedRevision !== null &&
+      report.revision > this.openedRevision
+      ? report
+      : null;
+  }
+
+  /** Whether the preview has a note: a value previewed or not applied yet, or what a change did. */
+  get hasPreviewNote(): boolean {
+    return this.livePreview || this.previewIsLastValid || this.shownChangeReport !== null;
+  }
+
+  /**
+   * On a phone the note goes in the open editor sheet, under Apply: from the top of the page the
+   * half-height sheet covers the line under the preview strip.
+   */
+  get previewNoteInSheet(): boolean {
+    return this.editorSheetOpen && this.editorSheetDetent !== 'peek';
+  }
+
   /** Open the phone's editor sheet at half height, under the preview strip. */
   openEditorSheet({ takeFocus = false }: { takeFocus?: boolean } = {}): void {
     this.editorSheetTakesFocus = takeFocus;

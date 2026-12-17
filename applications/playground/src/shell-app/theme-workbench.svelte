@@ -19,6 +19,7 @@
   import { catalogueRowByPath } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import ThemeChecksDrawer from './theme-checks-drawer.svelte';
+  import ThemePreviewNote from './theme-preview-note.svelte';
   import ThemeWorkbenchCatalogue from './theme-workbench-catalogue.svelte';
   import ThemeWorkbenchDraftBar from './theme-workbench-draft-bar.svelte';
   import ThemeWorkbenchEditor from './theme-workbench-editor.svelte';
@@ -110,6 +111,7 @@
       placement="bottom"
       modal={false}
       focusOnOpen={workbench.editorSheetTakesFocus}
+      {...workbench.hasPreviewNote && workbench.previewNoteInSheet ? { footer: sheetNote } : {}}
     >
       <ThemeWorkbenchEditor {workbench} {editor} {controller} inSheet />
     </Drawer>
@@ -126,7 +128,17 @@
   </ToastRegion>
 </div>
 
+{#snippet sheetNote()}
+  <div class="sheet-note"><ThemePreviewNote {workbench} short={false} /></div>
+{/snippet}
+
 <style>
+  /* Under Apply in the phone's editor sheet: a line of text, not a card inside the sheet. */
+  .sheet-note :global(.preview__stale) {
+    margin: 0;
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-sm);
+  }
   .workbench {
     display: grid;
     grid-template-rows: auto auto auto minmax(0, 1fr);

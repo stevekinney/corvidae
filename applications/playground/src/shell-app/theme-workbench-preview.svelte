@@ -23,12 +23,13 @@
   import { onMount, untrack } from 'svelte';
 
   import { ThemePreviewHost } from './theme-preview-host.ts';
+  import ThemePreviewNote from './theme-preview-note.svelte';
   import {
     THEME_PREVIEW_MOTIONS,
     type ThemePreviewColorMode,
     type ThemePreviewMotion,
   } from './theme-preview-message.ts';
-  import { EVERYTHING_PREVIEW_ID, previewOptions } from './theme-preview-selection.ts';
+  import { previewOptions } from './theme-preview-selection.ts';
   import type { WorkbenchLayout } from './theme-workbench-layout.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
@@ -64,16 +65,6 @@
   // Everything, then the scenes the checks use, then every component that has examples.
   const showOptions = previewOptions();
 
-  /** What the latest edit changed in the view, once the frame has drawn that very revision. */
-  const report = $derived(
-    workbench.changeReport !== null &&
-      workbench.changeReport.revision === workbench.revision &&
-      workbench.openedRevision !== null &&
-      workbench.changeReport.revision > workbench.openedRevision
-      ? workbench.changeReport
-      : null,
-  );
-  const placesText = (count: number): string => `${count} ${count === 1 ? 'place' : 'places'}`;
   // The initial scene is part of the frame URL; later changes arrive as messages, so the
   // frame is never reloaded by a scene change.
   const initialSrc = untrack(
@@ -122,33 +113,10 @@
 
 <!--
   On a phone the note shares one line with Full preview, and a second line went under the
-  editor sheet, so it says only what the preview shows; Apply sits in view in the sheet.
+  editor sheet, so it says only what the preview shows. While the sheet is open the note moves
+  into it, under Apply (theme-workbench.svelte): from the top of the page the half-height sheet
+  covers this line.
 -->
-{#snippet pendingNote(short: boolean)}
-  {#if workbench.livePreview}
-    <p class="preview__stale" data-testid="live-preview" role="status">
-      {short ? 'Previewing your value' : 'Previewing your value. Press Enter or Apply to keep it.'}
-    </p>
-  {:else if workbench.previewIsLastValid}
-    <p class="preview__stale" data-testid="stale-preview" role="status">
-      {short ? 'Not applied yet' : 'Not applied yet. Press Enter or Apply to see your value here.'}
-    </p>
-  {:else if report !== null}
-    <p class="preview__stale" data-testid="change-report" data-places={report.places} role="status">
-      {#if report.places > 0}
-        {short
-          ? `Changed ${placesText(report.places)}`
-          : `Changed ${placesText(report.places)} in the preview, outlined for a moment.`}
-      {:else}
-        {short
-          ? 'Not shown in this view'
-          : workbench.sceneId === EVERYTHING_PREVIEW_ID
-            ? 'This change does not show in Everything. Choose a component under Show to see it.'
-            : 'This change does not show here. Choose Everything or another component under Show.'}
-      {/if}
-    </p>
-  {/if}
-{/snippet}
 
 <section
   class="preview"
@@ -238,14 +206,14 @@
       data-testid="theme-preview-frame"
     ></iframe>
     {#if layout !== 'mobile'}
-      {@render pendingNote(false)}
+      <ThemePreviewNote {workbench} short={false} />
     {/if}
   </div>
   <!-- Under the strip it grows, where the eye already is, and with room for a word. -->
   {#if sizeBar}
     <div class="preview__size">
-      {#if layout === 'mobile'}
-        {@render pendingNote(true)}
+      {#if layout === 'mobile' && !workbench.previewNoteInSheet}
+        <ThemePreviewNote {workbench} short />
       {/if}
       <Button
         variant="secondary"
@@ -312,7 +280,7 @@
     padding: 12px;
     background: var(--cinder-surface-inset);
   }
-  .preview__stale {
+  .preview :global(.preview__stale) {
     flex: none;
     margin: 0;
     padding: 6px 10px;
@@ -378,7 +346,7 @@
       padding: 8px;
     }
     /* In the bar under the strip: a line of text beside Full preview, not a floating card. */
-    .preview__stale {
+    .preview :global(.preview__stale) {
       position: static;
       flex: 1 1 auto;
       min-width: 0;

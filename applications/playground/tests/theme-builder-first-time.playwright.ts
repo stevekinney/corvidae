@@ -285,7 +285,11 @@ test.describe('on a touch phone', () => {
     await colorText(page).fill('#d6336c');
     await colorText(page).blur();
     await apply(page).tap();
-    await expect(page.getByTestId('change-report')).toContainText(/Changed \d+ places/);
+    // From the top of the page the half-height sheet covers the line under the strip, so the
+    // report sits in the sheet, under Apply.
+    const report = page.locator('.cinder-drawer').getByTestId('change-report');
+    await expect(report).toContainText(/Changed \d+ places/);
+    await expect(report).toBeInViewport({ ratio: 1 });
     // Focus in a text field would open the keyboard over the strip and its change report.
     // Focus goes to the editor's heading, so a screen reader keeps its place.
     await expect(page.locator('#editor-heading')).toBeFocused();
