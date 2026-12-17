@@ -459,6 +459,9 @@
     flex-wrap: wrap;
     gap: 0 0.75rem;
     padding-inline-start: calc(0.875rem + var(--cinder-space-1-5));
+    /* Takes back the last link's negative inline-end margin, so the box is as wide as its content
+       and does not overflow by the link's inset. */
+    padding-inline-end: var(--cinder-space-1);
   }
 
   .cinder-tool-call-rail__link {

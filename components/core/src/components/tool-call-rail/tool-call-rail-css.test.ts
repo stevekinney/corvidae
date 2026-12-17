@@ -60,6 +60,13 @@ describe('tool call rail round two', () => {
     expect(columns).toMatch(/minmax\(0, var\(--cinder-tool-call-rail-duration-width[^)]*\)\)$/);
   });
 
+  test('the failure links box takes back its links negative end margin, so it does not overflow', () => {
+    expect(declarationOf('.cinder-tool-call-rail__link', 'margin-inline')).toContain('-1');
+    expect(declarationOf('.cinder-tool-call-rail__links', 'padding-inline-end')).toBe(
+      'var(--cinder-space-1)',
+    );
+  });
+
   test('the summary toggle answers hover and press', () => {
     expect(flat).toContain('button.cinder-tool-call-rail__summary:hover');
     expect(flat).toContain('button.cinder-tool-call-rail__summary:active');
