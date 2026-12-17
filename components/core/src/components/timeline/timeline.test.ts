@@ -452,3 +452,56 @@ describe('Timeline horizontal scroll cue', () => {
     );
   });
 });
+
+describe('Timeline round three', () => {
+  function horizontalList(container: HTMLElement): HTMLOListElement {
+    const list = container.querySelector('ol.cinder-timeline');
+    if (!(list instanceof HTMLOListElement)) throw new Error('no timeline list');
+    Object.defineProperty(list, 'scrollWidth', { configurable: true, value: 900 });
+    Object.defineProperty(list, 'clientWidth', { configurable: true, value: 300 });
+    return list;
+  }
+
+  test('End scrolls a focused horizontal timeline to its last entry, and Home back to the first', () => {
+    const { container } = render(Wrapper, { items, orientation: 'horizontal' });
+    const list = horizontalList(container);
+    const scrolls: ScrollToOptions[] = [];
+    list.scrollTo = ((options: ScrollToOptions) => {
+      scrolls.push(options);
+    }) as typeof list.scrollTo;
+
+    const end = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true });
+    list.dispatchEvent(end);
+    const home = new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true });
+    list.dispatchEvent(home);
+
+    expect(end.defaultPrevented).toBe(true);
+    expect(home.defaultPrevented).toBe(true);
+    expect(scrolls).toEqual([{ left: 600 }, { left: 0 }]);
+  });
+
+  test('a vertical timeline leaves Home and End to the browser', () => {
+    const { container } = render(Wrapper, { items });
+    const list = horizontalList(container);
+    const end = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true });
+    list.dispatchEvent(end);
+    expect(end.defaultPrevented).toBe(false);
+  });
+
+  test('a focused horizontal timeline drops its edge mask so the ring is not faded', () => {
+    const css = readFileSync(new URL('./timeline.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\[data-cinder-orientation='horizontal'\]:focus-visible:not\(\[data-cinder-masked\]\) \{[^}]*mask-image: none;/s,
+    );
+  });
+
+  test('a list-variant marker is 12px so the glyph it draws fits, and sits level with a header that has a body', () => {
+    const css = readFileSync(new URL('./timeline.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\[data-cinder-variant='list'\] \{[^}]*--_cinder-timeline-marker-size: 0\.75rem;/s,
+    );
+    expect(css).toMatch(
+      /\.cinder-timeline-item__event:has\(\.cinder-timeline-item__body\)\s*\.cinder-timeline-item__marker \{[^}]*align-self: start;/s,
+    );
+  });
+});

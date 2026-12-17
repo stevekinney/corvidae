@@ -1070,11 +1070,82 @@
     color: inherit;
   }
 
+  /* The label may wrap and shrink: a nowrap label wider than the band (200% text, a long
+   * translation) escaped its button, so it now yields before it overflows. */
   .cinder-stacked-list-item__band-label {
-    flex: none;
+    flex: 0 1 auto;
+    min-inline-size: 0;
     margin-inline-start: auto;
     font-weight: var(--cinder-font-semibold);
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    text-align: end;
+  }
+
+  /* On a phone the band is a grid, not a wrapping line: the chevron, title and label share the
+   * first row and the muted reason takes the whole second row, so it never sits in a sliver beside
+   * the title. The status dot lines up with that first row instead of centring on the whole band. */
+  @container cinder-stacked-list-item (max-width: 639.98px) {
+    .cinder-stacked-list-item:not([data-cinder-phone-width='viewport'])
+      .cinder-stacked-list-item__band-toggle {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    .cinder-stacked-list-item:not([data-cinder-phone-width='viewport'])
+      .cinder-stacked-list-item__band-meta {
+      grid-column: 2 / -1;
+      grid-row: 2;
+      min-inline-size: 0;
+    }
+
+    .cinder-stacked-list-item:not([data-cinder-phone-width='viewport'])
+      .cinder-stacked-list-item__band-label {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .cinder-stacked-list-item:not([data-cinder-phone-width='viewport'])
+      .cinder-stacked-list-item__band-line {
+      align-items: flex-start;
+    }
+
+    .cinder-stacked-list-item:not([data-cinder-phone-width='viewport'])
+      .cinder-stacked-list-item__band-status {
+      min-block-size: max(var(--cinder-list-row-min-height), var(--cinder-space-8));
+    }
+  }
+
+  /* A row that follows the window (phoneWidth="viewport") takes the same arrangement from the
+     script's phone mark. */
+  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
+    .cinder-stacked-list-item__band-toggle {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
+    .cinder-stacked-list-item__band-meta {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    min-inline-size: 0;
+  }
+
+  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
+    .cinder-stacked-list-item__band-label {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
+    .cinder-stacked-list-item__band-line {
+    align-items: flex-start;
+  }
+
+  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
+    .cinder-stacked-list-item__band-status {
+    min-block-size: max(var(--cinder-list-row-min-height), var(--cinder-space-8));
   }
 
   .cinder-stacked-list-item--band .cinder-stacked-list-item__details {

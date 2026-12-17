@@ -405,7 +405,7 @@
             label="Note"
             optional
             description="Saved with your decision. If you deny, the agent reads it as the reason."
-            placeholder="Add a note for the agent or the record"
+            placeholder="Add a note"
             rows={2}
             size="sm"
             disabled={isBusy}

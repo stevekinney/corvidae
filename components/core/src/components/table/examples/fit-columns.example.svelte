@@ -32,7 +32,10 @@
     {#each checks as check (check.check)}
       <Table.Row>
         <Table.Cell as="th">{check.check}</Table.Cell>
-        <Table.Cell><Badge>{check.result}</Badge></Table.Cell>
+        <Table.Cell
+          ><Badge variant={check.result === 'Passed' ? 'success' : 'warning'}>{check.result}</Badge
+          ></Table.Cell
+        >
         <Table.Cell>{check.found}</Table.Cell>
       </Table.Row>
     {/each}

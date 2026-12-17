@@ -67,8 +67,15 @@
   <Table.Body>
     {#each people as person (person.id)}
       {#if person.selectionDisabled}
-        <Table.Row selectionDisabled={true}>
-          <Table.Cell>{person.name}</Table.Cell>
+        <Table.Row
+          selectionDisabled={true}
+          selectionLabel={`${person.name} cannot be selected: under review`}
+        >
+          <Table.Cell
+            >{person.name}
+            <span style="color: var(--cinder-text-muted)">(under review, cannot be selected)</span
+            ></Table.Cell
+          >
           <Table.Cell>{person.role}</Table.Cell>
           <Table.Cell align="right">{person.commits}</Table.Cell>
         </Table.Row>
@@ -88,7 +95,10 @@
 </Table>
 
 {#if selectedIds.size > 0}
-  <p style="margin-top: 0.75rem; font-size: 0.875rem; color: var(--cinder-text-muted)">
+  <p
+    role="status"
+    style="margin-top: 0.75rem; font-size: 0.875rem; color: var(--cinder-text-default)"
+  >
     {selectedIds.size} row{selectedIds.size !== 1 ? 's' : ''} selected
   </p>
 {/if}

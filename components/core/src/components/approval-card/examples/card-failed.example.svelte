@@ -24,7 +24,7 @@
   state="pending"
   failure={{
     summary: 'Couldn’t deny.',
-    detail: 'Interborough couldn’t reach the agent. Nothing changed.',
+    detail: 'The server couldn’t reach the agent. Nothing changed.',
   }}
   onResolve={() => undefined}
 />

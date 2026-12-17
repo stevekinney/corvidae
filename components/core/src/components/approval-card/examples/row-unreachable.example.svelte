@@ -23,6 +23,6 @@
   policyVersion="policy-2026-06"
   idempotencyKey="row-unreachable"
   state="pending"
-  disabledReason="Approving is off until Interborough is reachable"
+  disabledReason="Approving is off until the server is reachable"
   onResolve={() => undefined}
 />

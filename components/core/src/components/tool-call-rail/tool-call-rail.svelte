@@ -398,11 +398,11 @@
     {#if call.identifier !== undefined && call.identifier !== '' && call.identifier !== call.name}
       <Tooltip
         text={call.identifier}
-        placement="top"
+        placement="bottom"
         triggerRef={rowElements.get(call.id) ?? null}
       />
     {:else if cutNames.has(call.id)}
-      <Tooltip text={call.name} placement="top" triggerRef={rowElements.get(call.id) ?? null} />
+      <Tooltip text={call.name} placement="bottom" triggerRef={rowElements.get(call.id) ?? null} />
     {/if}
     {#if call.status === 'failed' && call.failure !== undefined && call.failure !== ''}
       <div class="cinder-tool-call-rail__failure">

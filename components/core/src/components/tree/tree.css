@@ -18,6 +18,9 @@
   .cinder-tree[data-cinder-virtualized] {
     display: block;
     overflow: auto;
+    /* A gap the width of the ring: the focused first or last row's inset ring and the frame the
+       tree sits in no longer merge into one thick line. */
+    padding: var(--cinder-space-0-5);
   }
 
   .cinder-tree__virtual-spacer {
@@ -281,12 +284,30 @@
   }
 
   /* Long labels must not force the tree wider than its container or overlap the
-   * checkbox at narrow (mobile) widths. The element also carries `cinder-_truncate`
-   * (the shared utility), which supplies overflow:hidden / text-overflow:ellipsis /
-   * white-space:nowrap. Only the flex-grow behaviour is tree-specific. */
+   * checkbox at narrow (mobile) widths. A label ends in an ellipsis until its row has focus. The
+   * virtualized tree's label also carries the shared `cinder-_truncate` utility. */
   .cinder-tree-item__label {
     flex: 1 1 auto;
     min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The row that has focus (or the keyboard's roving stop) shows its whole label, wrapped, instead
+   * of an ellipsis: a title attribute never shows on a touch screen, so reading a long name would
+   * otherwise mean widening the tree. The virtualized tree keeps one-line rows (its rows are a
+   * fixed height) and so keeps its ellipsis and its title. This lives here, not on the shared
+   * truncate utility, because an unlayered utility would outrank this layer. */
+  .cinder-tree-item:focus-visible > .cinder-tree-item__row .cinder-tree-item__label,
+  .cinder-tree:focus-within
+    .cinder-tree-item[data-cinder-focused]
+    > .cinder-tree-item__row
+    .cinder-tree-item__label {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   /* An icon or swatch, then the name with an ellipsis, then a right-aligned count in tabular figures. */
