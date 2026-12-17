@@ -33,7 +33,14 @@
         'hideBelow' | 'showOnly'
       >
     >;
-    rows: Array<{ id: string; cells: string[]; selectionDisabled?: boolean; current?: boolean }>;
+    rows: Array<{
+      id: string;
+      cells: string[];
+      selectionDisabled?: boolean;
+      current?: boolean;
+      /** Attach the row to the one before it; it takes no selection props. */
+      attached?: boolean;
+    }>;
     /** Optional extra native attributes forwarded to every TableCell (for passthrough tests). */
     cellProps?: Omit<TableCellProps, 'children'>;
     /** Optional extra native attributes forwarded to TableBody (for passthrough tests). */
@@ -75,7 +82,7 @@
     headerProps,
   }: TableFixtureProps = $props();
 
-  const selectableRows = $derived(rows.filter((r) => !r.selectionDisabled));
+  const selectableRows = $derived(rows.filter((r) => !r.selectionDisabled && !r.attached));
   const allSelected = $derived(
     selectableRows.length > 0 && selectableRows.every((r) => selectedIds.has(r.id)),
   );
@@ -136,7 +143,13 @@
   </TableHeader>
   <TableBody {...bodyProps}>
     {#each rows as row (row.id)}
-      {#if row.selectionDisabled}
+      {#if row.attached}
+        <TableRow attached>
+          {#each row.cells as cell, index (index)}
+            <TableCell {...cellProps}>{cell}</TableCell>
+          {/each}
+        </TableRow>
+      {:else if row.selectionDisabled}
         <TableRow selectionDisabled={true}>
           {#each row.cells as cell, index (index)}
             <TableCell {...cellProps}>{cell}</TableCell>

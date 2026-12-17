@@ -20,6 +20,7 @@
     class: className,
     children,
     current = false,
+    attached = false,
     selected,
     onSelectedChange,
     selectionLabel,
@@ -72,7 +73,8 @@
 
   // Validate body rows when selection is enabled. This is a one-time mount-time
   // guard, so the prop reads are untracked.
-  if (selectionEnabled && section === 'body') {
+  // An attached row belongs to the row before it, which carries the pair's selection.
+  if (selectionEnabled && section === 'body' && !untrack(() => attached)) {
     untrack(() => {
       const hasDisabled = selectionDisabled === true;
       if (!hasDisabled) {
@@ -125,6 +127,7 @@
   class={classNames('cinder-table__row', className)}
   aria-current={current ? 'true' : rest['aria-current']}
   data-cinder-current={current ? '' : undefined}
+  data-cinder-attached={attached ? '' : undefined}
   {@attach watchCells}
 >
   {#if shouldRenderHeaderSelectionCell && headerSelection}
@@ -144,7 +147,10 @@
     </th>
   {/if}
   {#if selectionEnabled && section === 'body'}
-    {#if selectionDisabled}
+    {#if attached}
+      <!-- The row before this one is the one selected; this cell only keeps the column. -->
+      <td class="cinder-table__cell cinder-table__cell--selection"></td>
+    {:else if selectionDisabled}
       <td
         class="cinder-table__cell cinder-table__cell--selection cinder-table__cell--selection-disabled"
       >

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `TableRow` accepts `attached` for a row that belongs to the row before it, such as a full-width note about it: no divider falls between the two, hovering either row tints both, and an open or current row's tint covers its attached row. In a selectable table an attached row takes no selection props.
 - `Table` and `TableCell` accept `verticalAlign` (`'top'` or `'middle'`, the default). A `top` table puts every body cell's first line at the top of its row, and a cell's own value overrides its table's. `TableVerticalAlign` is exported.
 - FilterBar's `FacetOption` accepts `code`, as `SelectOption` does, for an option whose label is an identifier. A select facet draws it in the monospace face in its list and on its control, and a choice facet's popover row and the Filter menu draw its label so too.
 - `Statistic` accepts `loadingCaption`, which keeps a placeholder line for the caption while `loading`, so a captioned statistic is as tall while it loads, and `loadingValueWidth`, a CSS length for the value's placeholder bar (`3rem` by default, as before).
