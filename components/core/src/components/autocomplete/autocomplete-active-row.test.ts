@@ -8,6 +8,11 @@ const sharedRows = readFileSync(
 );
 
 describe('Autocomplete suggestion rows', () => {
+  test('the panel mirrors its scrollbar gutter, so a list that does not scroll centres the active row', () => {
+    const rule = /\.cinder-autocomplete__panel\s*\{([^}]*)\}/.exec(stylesheet);
+    expect(rule?.[1]).toContain('scrollbar-gutter: stable both-edges');
+  });
+
   test('the active row is a fill with no ring, so it is not a box inside the floating surface', () => {
     const rule =
       /\.cinder-autocomplete__option\.cinder-_option-row\[data-cinder-active\]\s*\{([^}]*)\}/.exec(
