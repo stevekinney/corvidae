@@ -29,7 +29,7 @@
   />
 
   <ColorPicker bind:value={current} label="Accent color" format={selectedFormat} />
-  <p style="font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);">
+  <p style="font-size: var(--cinder-text-sm); color: var(--cinder-text-muted);">
     Current: {current}
   </p>
 </div>
