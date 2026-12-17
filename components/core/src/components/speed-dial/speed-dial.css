@@ -115,6 +115,44 @@
     flex-direction: row;
   }
 
+  /* In a vertical dial the circles share one column on the trigger's axis whatever side each label
+     hangs on: the row is three columns (start label, circle, end label) and the label takes the
+     side it asks for, so a mixed `start` and `end` cluster never makes the targets jump left and
+     right. The surface centres on the trigger, so the middle column is that axis. */
+  .cinder-speed-dial__actions[data-cinder-direction='up'],
+  .cinder-speed-dial__actions[data-cinder-direction='down'] {
+    align-items: center;
+  }
+
+  .cinder-speed-dial__actions[data-cinder-direction='up'] .cinder-speed-dial-action,
+  .cinder-speed-dial__actions[data-cinder-direction='down'] .cinder-speed-dial-action {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .cinder-speed-dial__actions[data-cinder-direction='up'] .cinder-speed-dial-action > button,
+  .cinder-speed-dial__actions[data-cinder-direction='down'] .cinder-speed-dial-action > button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .cinder-speed-dial__actions[data-cinder-direction='up'] .cinder-speed-dial-action__label,
+  .cinder-speed-dial__actions[data-cinder-direction='down'] .cinder-speed-dial-action__label {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .cinder-speed-dial__actions[data-cinder-direction='up']
+    .cinder-speed-dial-action[data-cinder-label-placement='start']
+    .cinder-speed-dial-action__label,
+  .cinder-speed-dial__actions[data-cinder-direction='down']
+    .cinder-speed-dial-action[data-cinder-label-placement='start']
+    .cinder-speed-dial-action__label {
+    grid-column: 1;
+    justify-self: end;
+    text-align: end;
+  }
+
   .cinder-speed-dial-action__label {
     max-inline-size: 12rem;
     padding: var(--cinder-space-1) var(--cinder-space-2);
