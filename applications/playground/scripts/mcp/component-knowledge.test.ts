@@ -196,7 +196,7 @@ describe('the knowledge assets the build writes', () => {
         JSON.parse(await readFile(join(directory, KNOWLEDGE_PACKAGES_PATH), 'utf8')),
       );
       expect(packages).toEqual(
-        COMPONENT_SOURCES.map(({ name }) => ({ name, publishedVersion: versions[name] })),
+        COMPONENT_SOURCES.map(({ name }) => ({ name, publishedVersion: versions[name] ?? null })),
       );
     });
   });
