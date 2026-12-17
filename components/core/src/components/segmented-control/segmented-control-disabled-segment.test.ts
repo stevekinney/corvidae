@@ -23,7 +23,11 @@ describe('SegmentedControl disabled chosen segment', () => {
     expect(css).toContain(selector);
     const rule = declarationsFor(css, selector.replace(/\s+/g, ' '));
     expect(rule.get('background')).toBe('var(--cinder-fill-disabled)');
-    expect(rule.get('box-shadow')).toBe(
+    // The flat edge is drawn only while the segment is not keyboard focused: a focused segment
+    // shows the focus ring instead, so a disabled choice that can take focus still shows where it is.
+    const edge = `${selector}:not(:focus-visible)`;
+    expect(css).toContain(edge);
+    expect(declarationsFor(css, edge.replace(/\s+/g, ' ')).get('box-shadow')).toBe(
       'inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled)',
     );
   });
