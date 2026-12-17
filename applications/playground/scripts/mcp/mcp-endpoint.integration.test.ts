@@ -969,7 +969,7 @@ describe('the guidance is projected from the authored documents', () => {
 
   /** The text `get_guidance` serves for `composition`, from the Worker over `assetsWorker`. */
   async function compositionText(assetsWorker: RunningWorker): Promise<string> {
-    const response = (await assetsWorker.dispatchFetch(new URL('/mcp', origin).href, {
+    const response = await assetsWorker.dispatchFetch(new URL('/mcp', origin).href, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -983,7 +983,7 @@ describe('the guidance is projected from the authored documents', () => {
         method: 'tools/call',
         params: { name: 'get_guidance', arguments: { topic: 'composition' } },
       }),
-    } as never)) as unknown as Response;
+    });
     const body = await response.text();
     const data = body.split('\n').find((line) => line.startsWith('data: '));
     const message = JSON.parse(data === undefined ? body : data.slice('data: '.length)) as {

@@ -19,13 +19,13 @@ import { join } from 'node:path';
 import { prettier } from './lib/node-prettier.ts';
 
 /** The pinned index. */
-export const PINNED_INDEX_PATH = join(import.meta.dir, '../src/loupe-rules.index.json');
+const PINNED_INDEX_PATH = join(import.meta.dir, '../src/loupe-rules.index.json');
 
 /** The command that rebuilds it, for the messages that point at it. */
 export const BUILD_LOUPE_RULES_INDEX_COMMAND =
   'bun packages/component-tooling/scripts/build-loupe-rules-index.ts';
 
-export type LoupeRulesIndex = {
+type LoupeRulesIndex = {
   loupeVersion: string;
   rules: Array<{ id: string; title: string; category: string; tier: string }>;
 };
@@ -56,7 +56,7 @@ function readVersion(loupePath: string): string {
 }
 
 /** The rule index of the Loupe at `loupePath`, with the version of that Loupe. */
-export function buildLoupeRulesIndex(loupePath: string): LoupeRulesIndex {
+function buildLoupeRulesIndex(loupePath: string): LoupeRulesIndex {
   const file = join(loupePath, RULES_INDEX_PATH);
   if (!existsSync(file)) {
     throw new Error(`${file} does not exist: pass a Loupe checkout or an installed Loupe plugin.`);
@@ -88,7 +88,7 @@ export function buildLoupeRulesIndex(loupePath: string): LoupeRulesIndex {
 }
 
 /** Write the index at `output`, formatted as the repository formats JSON. */
-export async function writeLoupeRulesIndex(
+async function writeLoupeRulesIndex(
   loupePath: string,
   output: string = PINNED_INDEX_PATH,
 ): Promise<LoupeRulesIndex> {

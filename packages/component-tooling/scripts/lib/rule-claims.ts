@@ -11,18 +11,18 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import loupeRulesIndex from '../../src/loupe-rules.index.json' with { type: 'json' };
 
 /** How Cinder answers a rule: by default, through a named option, or by leaving it to the page. */
-export const RULE_HANDLINGS = ['default', 'option', 'caller'] as const;
-export type RuleHandling = (typeof RULE_HANDLINGS)[number];
+const RULE_HANDLINGS = ['default', 'option', 'caller'] as const;
+type RuleHandling = (typeof RULE_HANDLINGS)[number];
 
 /** A Loupe rule ID, such as `UI-279`. */
-export const RULE_ID_PATTERN = '^UI-[0-9]{3}$';
+const RULE_ID_PATTERN = '^UI-[0-9]{3}$';
 const RULE_ID = new RegExp(RULE_ID_PATTERN);
-export const RULE_NOTE_MAX_LENGTH = 280;
+const RULE_NOTE_MAX_LENGTH = 280;
 const RULE_SUBJECT_MAX_LENGTH = 120;
 const TEST_PATH_PATTERN = '^[A-Za-z0-9_@.+/-]+$';
 const TEST_PATH = new RegExp(TEST_PATH_PATTERN);
@@ -65,7 +65,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** The JSON Schema fields of one claim, which a component's metadata and a package's file share. */
-export function ruleClaimSchemaProperties(withSubject: boolean): Record<string, unknown> {
+function ruleClaimSchemaProperties(withSubject: boolean): Record<string, unknown> {
   return {
     ...(withSubject
       ? {
@@ -99,7 +99,7 @@ export function ruleClaimSchemaProperties(withSubject: boolean): Record<string, 
 }
 
 /** The JSON Schema of one claim. */
-export function ruleClaimSchema(withSubject: boolean): Record<string, unknown> {
+function ruleClaimSchema(withSubject: boolean): Record<string, unknown> {
   return {
     type: 'object',
     additionalProperties: false,
@@ -248,11 +248,6 @@ export const RULES_META_SCHEMA_PATH = join(
   import.meta.dir,
   '../../src/schemas/rules-meta.schema.json',
 );
-
-/** The `$schema` value a `rules.meta.json` in `packageRoot` carries. */
-export function rulesSchemaReference(packageRoot: string): string {
-  return relative(packageRoot, RULES_META_SCHEMA_PATH);
-}
 
 export type PackageRulesRead =
   { ok: true; claims: PackageRuleClaim[] } | { ok: false; file: string; reason: string };

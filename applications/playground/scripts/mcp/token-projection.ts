@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { tokensDocumentSchema, type TokensDocument } from './guidance-asset.ts';
 
 /** One record of the tokens workspace's `registry.json`, as far as the server reads it. */
-export const registryEntrySchema = z.object({
+const registryEntrySchema = z.object({
   path: z.string().min(1),
   cssProperty: z.string().min(1),
   category: z.string().optional(),

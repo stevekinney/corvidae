@@ -24,7 +24,7 @@ export function guidanceTopicPath(topic: string): string {
 export const TOKENS_PATH = `${KNOWLEDGE_DIRECTORY}/tokens.json`;
 
 /** A topic as the index lists it. */
-export const guidanceSummarySchema = z.object({
+const guidanceSummarySchema = z.object({
   topic: z.string().min(1),
   summary: z.string().min(1),
 });
@@ -32,7 +32,7 @@ export const guidanceSummarySchema = z.object({
 export const guidanceIndexSchema = z.object({ topics: z.array(guidanceSummarySchema).min(1) });
 
 /** A page archetype as the authored brand book states it, with the components it composes by id. */
-export const archetypeSchema = z.object({
+const archetypeSchema = z.object({
   name: z.string().min(1),
   purpose: z.string().min(1),
   focalElement: z.string(),
@@ -53,7 +53,7 @@ export type GuidanceArchetype = z.infer<typeof archetypeSchema>;
 export type GuidanceTopic = z.infer<typeof guidanceTopicSchema>;
 
 /** One token: its CSS variable, its resolved values in the light and dark themes, its description. */
-export const tokenSchema = z.object({
+const tokenSchema = z.object({
   /** The CSS custom property, such as `--cinder-accent-text`. */
   name: z.string().min(1),
   /** The first segment of the token's path: `accent` for `accent.text`. */

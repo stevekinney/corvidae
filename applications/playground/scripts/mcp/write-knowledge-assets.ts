@@ -108,14 +108,14 @@ async function readThemeValues(): Promise<{ light: ThemeValues; dark: ThemeValue
 }
 
 async function readRegistry(): Promise<ReturnType<typeof registrySchema.parse>> {
-  const specifier = '@lostgradient/tokens/registry.json';
   try {
-    return registrySchema.parse(
-      JSON.parse(await readFile(fileURLToPath(import.meta.resolve(specifier)), 'utf8')),
-    );
+    const { default: registry } = await import('@lostgradient/tokens/registry.json', {
+      with: { type: 'json' },
+    });
+    return registrySchema.parse(registry);
   } catch (error) {
     throw new Error(
-      `Cannot read ${specifier}, which find_tokens is projected from: ${
+      `Cannot read @lostgradient/tokens/registry.json, which find_tokens is projected from: ${
         error instanceof Error ? error.message : String(error)
       }`,
       { cause: error },
@@ -247,11 +247,8 @@ export async function writeKnowledgeAssets(
     written.push(urlPath);
   }
   const { light, dark } = await readThemeValues();
-  await writeJson(
-    outputDirectory,
-    TOKENS_PATH,
-    projectTokens((await readRegistry()).entries, light, dark),
-  );
+  const registry = await readRegistry();
+  await writeJson(outputDirectory, TOKENS_PATH, projectTokens(registry.entries, light, dark));
   written.push(TOKENS_PATH);
   return written;
 }
