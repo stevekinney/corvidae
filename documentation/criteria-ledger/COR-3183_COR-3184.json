@@ -1,0 +1,99 @@
+{
+  "issue": "COR-3183_COR-3184",
+  "branch": "bureau-temporal/b5-expiry-reviews",
+  "checkedAt": "d03f0e4d8929d812b588718249a9ecf1ce0e1c65",
+  "briefVersion": "32a5887d2a22",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3183 AC1",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'expires a held Temporal approval at its binding' pass; red with bureau-approval-expiry-v1 forced off"
+    },
+    {
+      "id": "COR-3183 AC2",
+      "status": "met-on-branch",
+      "evidence": "same test: late decision answers closed with Weft NOT_FOUND 'No pending review with id'"
+    },
+    {
+      "id": "COR-3183 AC3",
+      "status": "met-on-branch",
+      "evidence": "same test, decided-before-lapse case: call runs once"
+    },
+    {
+      "id": "COR-3183 AC4",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'ends a Temporal Run whose approvals all expired' pass; red-first"
+    },
+    {
+      "id": "COR-3183 AC5",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'keeps a Temporal approval's expiry across a Worker restart' (SIGKILL, replacement Worker, replay) pass; red-first"
+    },
+    {
+      "id": "COR-3183 AC6",
+      "status": "met-on-branch",
+      "evidence": "same session test asserts wakeAt null"
+    },
+    {
+      "id": "COR-3183 AC7",
+      "status": "met-on-branch",
+      "evidence": "agent-engine.integration 'expires an approval the same on both engines' pass; red (hang) with expiry disabled"
+    },
+    {
+      "id": "COR-3183 AC8",
+      "status": "met-on-branch",
+      "evidence": "temporal-execution.md Tool approvals expiry paragraph and upgrade note, read"
+    },
+    {
+      "id": "COR-3183 AC9",
+      "status": "met-on-branch",
+      "evidence": "session.integration replays 0.1.0 history; expiringWait supported in session-scenario and driver.test tables; testing/evaluation/README.md Long wait row"
+    },
+    {
+      "id": "COR-3184 AC1",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'lists Temporal reviews through bureau.reviews' pass; red with engine routing disabled"
+    },
+    {
+      "id": "COR-3184 AC2",
+      "status": "met-on-branch",
+      "evidence": "same test: human-wait pre-start review, tool-approval with call, tool, arguments, round"
+    },
+    {
+      "id": "COR-3184 AC3",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'decides a Temporal review through bureau.reviews' pass: approve/reject/approve-prestart, BAD_REQUEST reject without reason, ReviewRoundChangedError CONFLICT, same effect as the driver"
+    },
+    {
+      "id": "COR-3184 AC4",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'keeps Temporal reviews with their owner' pass: bob 404 on list/get/resolve, reader scope lists"
+    },
+    {
+      "id": "COR-3184 AC5",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'leaves a decided or expired Temporal review out of the list' pass: approved, rejected, expired by system:expiry"
+    },
+    {
+      "id": "COR-3184 AC6",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'lists Temporal reviews after a host restart' pass"
+    },
+    {
+      "id": "COR-3184 AC7",
+      "status": "met-on-branch",
+      "evidence": "Weft review tests 105 + 171 pass unchanged; agent-engine.integration Weft half passes"
+    },
+    {
+      "id": "COR-3184 AC8",
+      "status": "met-on-branch",
+      "evidence": "0.1.0 replay passes; workflow.ts changes behind bureau-session-reviews-v1; reviewed Run histories replay in the scenario"
+    },
+    {
+      "id": "COR-3184 AC9",
+      "status": "met-on-branch",
+      "evidence": "temporal-execution.md Reviews section: advanced visibility, listing query, no search attribute, Query and patch; Weft referral removed, read"
+    }
+  ]
+}
