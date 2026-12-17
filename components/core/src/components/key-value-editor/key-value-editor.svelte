@@ -143,7 +143,7 @@
         />
         {#if !pending}
           <Button
-            variant="ghost"
+            variant="ghost-danger"
             iconOnly
             class="cinder-key-value-editor__remove"
             aria-label={removeLabel(row.key)}

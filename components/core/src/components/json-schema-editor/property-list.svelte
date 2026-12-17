@@ -506,7 +506,7 @@
                 </Button>
                 <Button
                   iconOnly
-                  variant="ghost"
+                  variant="ghost-danger"
                   size="sm"
                   disabled={readonly}
                   aria-label={`Delete ${key}`}
