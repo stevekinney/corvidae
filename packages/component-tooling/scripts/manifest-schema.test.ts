@@ -230,6 +230,29 @@ describe('manifest schema', () => {
     expect(componentRules).toEqual(ruleClaimsSchema(false));
   });
 
+  // The chat and editor packages ship their own copies of the manifest schema, which their
+  // manifests name in `$schema`. Their other definitions differ from the generated one, but a rule
+  // claim is stated once, so each copy must say it exactly as the generated schema does.
+  it.each(['chat', 'editor'])(
+    'the %s package’s copy of the schema states a rule claim as the generated one does',
+    async (name) => {
+      type RuleDefinitions = {
+        properties: {
+          rules: unknown;
+          components: { items: { properties: { rules: unknown } } };
+        };
+      };
+      const generated = (await loadManifestSchema()) as RuleDefinitions;
+      const copy = (await Bun.file(
+        join(import.meta.dir, `../../../components/${name}/src/lib/schemas/manifest.schema.json`),
+      ).json()) as RuleDefinitions;
+      expect(copy.properties.rules).toEqual(generated.properties.rules);
+      expect(copy.properties.components.items.properties.rules).toEqual(
+        generated.properties.components.items.properties.rules,
+      );
+    },
+  );
+
   it('rejects an option claim with no option on a component entry', () => {
     const manifest = buildSyntheticManifest();
     manifest.components[0]!.rules = [
