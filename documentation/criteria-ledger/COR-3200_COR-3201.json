@@ -1,7 +1,7 @@
 {
   "issue": "COR-3200_COR-3201",
-  "branch": "cor-3200-3201",
-  "checkedAt": "b6db181c31b84fa5defb89206cd395d25107a12b",
+  "branch": "cor-3200-3201-round1",
+  "checkedAt": "e6e871bf2f8da54b21857359b1c032ca8de6bdb9",
   "briefVersion": "94a7b6095ae8",
   "status": "READY",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "COR-3200-AC3",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts and operations.test.ts: topic text with components by identifier, archetypes, unknown topic names valid topics"
+      "evidence": "guidance-projection.test.ts \"every topic projects\" (eleven archetypes, Form/Map/Record present, no focal element invented) and \"an archetype page the brand book has no bullet for\"; mcp-endpoint.integration.test.ts get_guidance for page-archetypes lists eleven (workerd)"
     },
     {
       "id": "COR-3200-AC4",
@@ -78,7 +78,7 @@
     {
       "id": "COR-3201-AC6",
       "status": "met-on-branch",
-      "evidence": "rule-claims.test.ts: five IDs each have a claim; missing cited test file fails the check; seeds on code-block, foundation rules.meta.json, button, empty-state, side-navigation-item, textarea"
+      "evidence": "rule-claims.test.ts seed rows; filter-bar UI-002 default cites filter-bar.test.ts \"the folded select keeps its value\" (bar picks its own layout); side-navigation-item-styles.test.ts \"sets no fixed height on the row or the text in it\""
     },
     {
       "id": "COR-3201-AC7",
