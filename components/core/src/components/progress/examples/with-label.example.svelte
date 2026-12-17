@@ -8,7 +8,7 @@
   import { Progress, Text } from '@lostgradient/cinder';
 </script>
 
-<div style="display: grid; gap: 0.25rem;">
+<div style="display: grid; gap: 0.25rem; max-inline-size: 32rem;">
   <div style="display: flex; justify-content: space-between; gap: 1rem;">
     <Text variant="caption" id="upload-progress-label">Uploading photo (3 of 5)</Text>
     <Text variant="caption">60%</Text>
