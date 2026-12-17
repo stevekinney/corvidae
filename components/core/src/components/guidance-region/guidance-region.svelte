@@ -169,6 +169,7 @@
     bind:open={anchoredOpen}
     triggerRef={api.resolveAnchor(activeClaim)}
     label="Guidance"
+    titleVisible={false}
     focusManagement="preserve"
     wireTriggerAria
   >

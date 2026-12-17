@@ -28,6 +28,14 @@ export type PopoverProps = {
   label?: string;
   /** Id of an element labelling the panel. Wins over `label`. */
   ariaLabelledby?: string;
+  /**
+   * Whether the docked phone sheet shows `label` as a visible heading. The heading tells a person
+   * which control the sheet belongs to once it has left the trigger; it is never drawn on the
+   * anchored panel, which sits against its trigger. Pass `false` when the label is only an
+   * accessible name (a generic "Guidance", say) so the sheet does not gain a heading the anchored
+   * panel lacks. Default `true`.
+   */
+  titleVisible?: boolean;
   /** Explicit anchor element. Wins over the snippet-resolved focusable. */
   triggerRef?: HTMLElement | null;
   /** Panel content. Required. */
