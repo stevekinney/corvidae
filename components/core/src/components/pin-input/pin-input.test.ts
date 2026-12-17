@@ -269,6 +269,12 @@ describe('PinInput error / disabled / required', () => {
     );
   });
 
+  test('a cell is a square at any size, so shrunk cells never stay as tall as full ones', async () => {
+    const css = await Bun.file(new URL('./pin-input.css', import.meta.url)).text();
+    expect(css).toMatch(/__segment \{[^}]*aspect-ratio: 1;/);
+    expect(css).not.toMatch(/__segment \{[^}]*min-block-size: 3rem/);
+  });
+
   test('description wires aria-describedby on every segment', () => {
     const { container } = renderPin({
       props: { id: 'otp', value: '', description: 'Enter the 6-digit code we sent you.' },

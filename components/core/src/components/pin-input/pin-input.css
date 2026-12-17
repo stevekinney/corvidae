@@ -15,7 +15,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--cinder-space-1);
-    font-size: var(--cinder-text-xs);
+    font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-medium);
     line-height: 1;
     color: var(--cinder-text-default);
@@ -42,7 +42,9 @@
     flex: 0 1 var(--cinder-touch-target-min);
     min-inline-size: 1.5rem;
     inline-size: var(--cinder-touch-target-min);
-    min-block-size: 3rem;
+    /* A cell is always a square: a long code that shrinks its cells shrinks their height with them,
+       so one form never shows 44 by 48 cells beside 37 by 48 ones. */
+    aspect-ratio: 1;
     padding: 0;
     font-family: var(--cinder-font-mono, ui-monospace, monospace);
     font-size: var(--cinder-text-lg);
