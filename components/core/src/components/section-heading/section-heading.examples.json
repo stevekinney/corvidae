@@ -7,13 +7,13 @@
       "id": "basic",
       "title": "Basic section heading",
       "description": "A leveled section heading with description and actions, rendered without adding extra header landmarks.",
-      "code": "<script lang=\"ts\">\n  import { Button, SectionHeading } from '@lostgradient/cinder';\n</script>\n\n<SectionHeading\n  title=\"Project overview\"\n  description=\"Track the current milestone, recent activity, and next steps.\"\n>\n  {#snippet actions()}\n    <Button size=\"sm\" variant=\"secondary\" label=\"Share\" />\n  {/snippet}\n</SectionHeading>\n"
+      "code": "<script lang=\"ts\">\n  import { Button, SectionHeading } from '@lostgradient/cinder';\n</script>\n\n<SectionHeading\n  title=\"Project overview\"\n  description=\"Track the current milestone, recent activity, and next steps.\"\n>\n  {#snippet actions()}\n    <Button variant=\"secondary\" label=\"Share\" />\n  {/snippet}\n</SectionHeading>\n"
     },
     {
       "id": "card-header",
       "title": "Card header with a badge",
       "description": "A badge after the title carries a short status such as a seat count. It sits inside the heading, so a screen reader announces \"Seats 10/20 seats\" when it reaches the heading.",
-      "code": "<script lang=\"ts\">\n  import { Button, Card, SectionHeading } from '@lostgradient/cinder';\n\n  const members = ['Jordan Lee', 'Taylor Green', 'Riley Park'];\n</script>\n\n<Card headerDivider>\n  {#snippet header()}\n    <SectionHeading\n      level={3}\n      title=\"Seats\"\n      badge=\"10/20 seats\"\n      description=\"People who can edit this workspace.\"\n    >\n      {#snippet actions()}\n        <Button size=\"sm\" variant=\"primary\" label=\"Invite\" />\n        <Button size=\"sm\" variant=\"secondary\" label=\"Manage\" />\n      {/snippet}\n    </SectionHeading>\n  {/snippet}\n  <ul style=\"margin: 0; padding-inline-start: var(--cinder-space-5);\">\n    {#each members as member (member)}\n      <li>{member}</li>\n    {/each}\n  </ul>\n</Card>\n"
+      "code": "<script lang=\"ts\">\n  import { Button, Card, SectionHeading } from '@lostgradient/cinder';\n\n  const members = ['Jordan Lee', 'Taylor Green', 'Riley Park'];\n</script>\n\n<Card headerDivider>\n  {#snippet header()}\n    <SectionHeading\n      level={3}\n      title=\"Seats\"\n      badge=\"10/20 seats\"\n      description=\"People who can edit this workspace.\"\n    >\n      {#snippet actions()}\n        <Button variant=\"primary\" label=\"Invite\" />\n        <Button variant=\"secondary\" label=\"Manage\" />\n      {/snippet}\n    </SectionHeading>\n  {/snippet}\n  <ul style=\"margin: 0; padding-inline-start: var(--cinder-space-5);\">\n    {#each members as member (member)}\n      <li>{member}</li>\n    {/each}\n  </ul>\n</Card>\n"
     }
   ]
 }

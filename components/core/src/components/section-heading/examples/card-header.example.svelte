@@ -19,8 +19,8 @@
       description="People who can edit this workspace."
     >
       {#snippet actions()}
-        <Button size="sm" variant="primary" label="Invite" />
-        <Button size="sm" variant="secondary" label="Manage" />
+        <Button variant="primary" label="Invite" />
+        <Button variant="secondary" label="Manage" />
       {/snippet}
     </SectionHeading>
   {/snippet}

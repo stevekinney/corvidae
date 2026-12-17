@@ -19,7 +19,7 @@
       "id": "disabled",
       "title": "Disabled trigger",
       "description": "A disabled Collapsible cannot be toggled. The native disabled attribute removes the trigger from the tab order.",
-      "code": "<script lang=\"ts\">\n  import { Collapsible } from '@lostgradient/cinder';\n</script>\n\n<Collapsible trigger=\"Locked section\" disabled>\n  <p>This content is inaccessible while the trigger is disabled.</p>\n</Collapsible>\n"
+      "code": "<script lang=\"ts\">\n  import { Collapsible } from '@lostgradient/cinder';\n</script>\n\n<Collapsible trigger=\"Locked section\" disabled>\n  <p>This content is inaccessible while the trigger is disabled.</p>\n</Collapsible>\n<p>A locked section says why next to it: this one opens once the report is approved.</p>\n"
     },
     {
       "id": "state-aware-trigger",
