@@ -1,7 +1,7 @@
 {
   "issue": "COR-2087",
   "branch": "cor-2087",
-  "checkedAt": "597b17daf89861f3cbe458479c1c6557d7f5d32e",
+  "checkedAt": "edc1069f0d4d2af269162630bed4a6b6e1896569",
   "briefVersion": "fe7c211faf71",
   "status": "BLOCKED",
   "criteria": [
@@ -18,12 +18,12 @@
     {
       "id": "COR-2087 AC3",
       "status": "met-on-branch",
-      "evidence": "export-names.ts src/index.ts on core: 1260 lines, identical to main b5b0f2f1c8, the merge base of the last merge (it was 1259 lines, identical, against 6f50af8696; main added one export since)."
+      "evidence": "export-names.ts src/index.ts on core: 1260 lines, identical to main fd0a2056c1, the merge base of the last merge; core's generated .metadata/token-readers.json, guidance.json, decisions.json and a2ui-catalog.json are byte-identical to main's too (it was 1259 lines, identical, against 6f50af8696; main added one export since)."
     },
     {
       "id": "COR-2087 AC4",
       "status": "met-on-branch",
-      "evidence": "Against main b5b0f2f1c8 (generated tokens CSS built in the base): css-fingerprint.ts all.css 94033748... and index.css afcb539f... identical; --rules is 18214 lines, identical (against 6f50af8696 all.css was 62021d0e..., identical; main's tabs.css edit moved it); resolved theme JSON in components/tokens identical (tokens untouched apart from two test files). Packed tarballs: every CSS file identical except lib/ and src/styles/components.css (generated header comment only). Scratch final/css-fingerprint-*.txt, css-rules-*.txt, tarball-diff.txt."
+      "evidence": "Against main fd0a2056c1 (generated tokens CSS built in the base): css-fingerprint.ts all.css 94033748... and index.css afcb539f... identical; --rules is 18214 lines, identical (against 6f50af8696 all.css was 62021d0e..., identical; main's tabs.css edit moved it); resolved theme JSON in components/tokens identical (tokens untouched apart from two test files). Packed tarballs: every CSS file identical except lib/ and src/styles/components.css (generated header comment only). Scratch final/css-fingerprint-*.txt, css-rules-*.txt, tarball-diff.txt."
     },
     {
       "id": "COR-2087 AC5",
