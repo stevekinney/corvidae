@@ -84,7 +84,15 @@ describe('MarkdownEditor toolbar layout CSS ownership', () => {
     );
     expectDeclaration(nestedToolbarBlock, 'flex', '1 1 0');
     expectDeclaration(nestedToolbarBlock, 'min-width', '0');
-    expectDeclaration(nestedToolbarBlock, 'padding', '0');
+    // The scroller clips on both axes, so it keeps the focus ring's room (width plus offset) as
+    // padding and hands it back as a matching negative margin: a focused button's whole ring shows.
+    expectDeclaration(
+      normalizeCssWhitespace(nestedToolbarBlock),
+      '--_cinder-toolbar-ring-room',
+      'calc( var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px) )',
+    );
+    expectDeclaration(nestedToolbarBlock, 'padding', 'var(--_cinder-toolbar-ring-room)');
+    expectDeclaration(nestedToolbarBlock, 'margin', 'calc(-1 * var(--_cinder-toolbar-ring-room))');
     expectDeclaration(nestedToolbarBlock, 'border', '0');
     expectDeclaration(nestedToolbarBlock, 'border-radius', '0');
     expectDeclaration(nestedToolbarBlock, 'background', 'transparent');

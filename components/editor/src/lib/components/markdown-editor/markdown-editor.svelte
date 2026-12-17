@@ -982,7 +982,14 @@
   .editor-toolbar-wrapper :global(.editor-toolbar) {
     flex: 1 1 0;
     min-width: 0;
-    padding: 0;
+    /* Overflow on one axis clips the other, so the scroller keeps room for a button's focus ring
+     * (an outer box-shadow of offset plus width) on every side and hands it straight back with a
+     * matching negative margin, as SegmentedControl does: the buttons stay where they were. */
+    --_cinder-toolbar-ring-room: calc(
+      var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px)
+    );
+    padding: var(--_cinder-toolbar-ring-room);
+    margin: calc(-1 * var(--_cinder-toolbar-ring-room));
     border: 0;
     border-radius: 0;
     background: transparent;
