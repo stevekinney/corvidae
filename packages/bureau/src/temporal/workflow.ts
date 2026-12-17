@@ -25,6 +25,7 @@ import type { GoalState } from '../goal-state';
 import {
   type GoalAttemptOutcome,
   type GoalCancelCommand,
+  type GoalAdvance,
   type GoalCancelResult,
   type GoalControllerStart,
   type GoalEvent,
@@ -237,7 +238,8 @@ export async function bureauGoalController(start: GoalControllerStart): Promise<
   const shown = () => withRunReferences(record, references);
   let cancel: Extract<GoalEvent, { kind: 'cancel' }>['marker'] | undefined;
   let done = false;
-  let attempt: CancellationScope | undefined;
+  /** What a cancel interrupts: the wait for the next attempt's authority, or the running attempt. */
+  let current: CancellationScope | undefined;
   let previous: ConversationHistory | undefined;
   let baseline: ConversationHistory | undefined;
   const advanceGoal = async (event: GoalEvent) => {
@@ -270,22 +272,40 @@ export async function bureauGoalController(start: GoalControllerStart): Promise<
       principal: command.principal,
       ...(command.reason === undefined ? {} : { reason: command.reason }),
     };
-    attempt?.cancel();
+    current?.cancel();
     await condition(() => done);
     return answer();
   });
   try {
-    let event: GoalEvent = { kind: 'begin' };
+    let event: GoalEvent | undefined;
     for (;;) {
       if (cancel !== undefined) {
         await advanceGoal({ kind: 'cancel', marker: cancel });
         break;
       }
-      const next = await advanceGoal(event);
+      // An attempt's outcome is recorded first. Recording it asks for no one's authority.
+      if (event !== undefined) {
+        await advanceGoal(event);
+        event = undefined;
+        continue;
+      }
+      // The next attempt's start asks a Worker for the owner's authority, which can wait for a
+      // Worker able to answer. A cancel interrupts that wait.
+      const asking = new CancellationScope();
+      current = asking;
+      let next: GoalAdvance['next'];
+      try {
+        next = await asking.run(() => advanceGoal({ kind: 'next' }));
+      } catch (error) {
+        if (cancel !== undefined && isCancellation(error)) continue;
+        throw error;
+      } finally {
+        current = undefined;
+      }
       if (next === undefined) break;
       if (cancel !== undefined) continue;
       const scope = new CancellationScope();
-      attempt = scope;
+      current = scope;
       let child: ChildWorkflowHandle<typeof bureauGoalAttemptSession>;
       try {
         child = await scope.run(() =>
@@ -299,7 +319,7 @@ export async function bureauGoalController(start: GoalControllerStart): Promise<
           }),
         );
       } catch (error) {
-        attempt = undefined;
+        current = undefined;
         if (cancel !== undefined && isCancellation(error)) continue;
         // The SDK's own class lives in `@temporalio/common`, which the Workflow does not import.
         if (!(error instanceof Error) || error.name !== 'WorkflowExecutionAlreadyStartedError') {
@@ -327,7 +347,7 @@ export async function bureauGoalController(start: GoalControllerStart): Promise<
           message: cause?.message ?? (error instanceof Error ? error.message : String(error)),
         };
       } finally {
-        attempt = undefined;
+        current = undefined;
       }
     }
   } finally {

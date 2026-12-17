@@ -121,6 +121,7 @@ const execution = createTemporalBureauExecution({
 
 /** The Worker's check: `denied` may not run, and `unavailable` pinned the version no Worker has. */
 const between = Promise.withResolvers<void>();
+const stuckAsked = Promise.withResolvers<void>();
 let restarterChecks = 0;
 function activities(beforeRestart: boolean) {
   return createTemporalSessionActivities({
@@ -132,6 +133,11 @@ function activities(beforeRestart: boolean) {
       attempt.validator.version === '1' ? checker('1') : undefined,
     authorizeGoalAttempt: (_scope, owner, goalId) => {
       if (owner === 'denied') return undefined;
+      if (goalId === 'stuck') {
+        // The owner's authority cannot be read, so the check is retried until it can.
+        stuckAsked.resolve();
+        throw new Error('The owner directory is unreachable.');
+      }
       if (goalId === 'restarter' && beforeRestart && (restarterChecks += 1) > 1) {
         // The goal is between its attempts: this Worker stops here, and the next one goes on.
         between.resolve();
@@ -302,6 +308,14 @@ try {
       const unownedCancel = await bureau.goals.cancel('unowned');
       assert.equal(unownedCancel.outcome, 'canceled');
       assert.equal(await bureau.goals.active('unowned'), undefined);
+
+      // A cancel interrupts a goal waiting for a Worker to read its owner's authority.
+      await bureau.goals.create(request('stuck', 'checked'));
+      await stuckAsked.promise;
+      const stuckCancel = await bureau.goals.cancel('stuck', { principal });
+      assert.equal(stuckCancel.outcome, 'canceled');
+      assert(stuckCancel.outcome === 'canceled');
+      assert.deepEqual(stuckCancel.goal.attempts, []);
 
       // AC3: a canceled goal stops its running attempt and starts no other.
       await bureau.goals.create(request('held', 'held'));

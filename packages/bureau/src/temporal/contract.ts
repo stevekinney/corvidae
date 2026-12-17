@@ -301,8 +301,12 @@ export interface GoalAttemptOutcome {
     | undefined;
 }
 
+/**
+ * What the goal controller asks `bureauAdvanceGoal` to record or decide. Only `next`, the next
+ * attempt's start, asks for the owner's authority; every other event records an outcome.
+ */
 export type GoalEvent =
-  | { readonly kind: 'begin' }
+  | { readonly kind: 'next' }
   | { readonly kind: 'started'; readonly attemptIndex: number }
   | { readonly kind: 'start-failed'; readonly message: string }
   | { readonly kind: 'ended'; readonly attemptIndex: number; readonly outcome: GoalAttemptOutcome }

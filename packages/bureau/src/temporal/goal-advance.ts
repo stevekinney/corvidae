@@ -330,8 +330,12 @@ export async function advanceGoal(
   const now = Date.now();
   if (isTerminalGoalStatus(state.status)) return { state };
   switch (event.kind) {
-    case 'begin':
-      return prepare(request, state, 0, authorize, now);
+    case 'next':
+      // The first attempt, or the retry a recorded outcome decided on.
+      return state.active === undefined &&
+        (state.attempts.length === 0 || state.status === 'retrying')
+        ? prepare(request, state, state.attempts.length, authorize, now)
+        : { state };
     case 'started':
       // The record keeps the IDs Weft's decoder derives for the attempt; the controller shows
       // callers the attempt's Temporal Run and session in their place (`withRunReferences`).
@@ -362,12 +366,8 @@ export async function advanceGoal(
       };
     case 'failed':
       return { state: await runRejected(state, event.attemptIndex, event.message, now) };
-    case 'ended': {
-      const next = await judged(state, event.attemptIndex, event.outcome, now);
-      return next.status === 'retrying'
-        ? prepare(request, next, event.attemptIndex + 1, authorize, now)
-        : { state: next };
-    }
+    case 'ended':
+      return { state: await judged(state, event.attemptIndex, event.outcome, now) };
     case 'cancel': {
       const marked = await commit(state, (store) =>
         store.requestCancellation(
