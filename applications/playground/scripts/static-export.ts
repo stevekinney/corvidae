@@ -30,6 +30,7 @@ import { COMPOUND_COMPONENT_FAMILIES } from '../src/shell-app/compound-families.
 import { THEME_BUILDER_PATH, THEME_PREVIEW_PATH } from '../src/theme-builder-page.ts';
 import { createExportReport, EXPORT_REPORT_PATH, writeExportReport } from './export-report.ts';
 import { assertInitialRoutePayloadBudgets, assetUrlsFromHtml } from './initial-route-payload.ts';
+import type { PublishedVersionLookup } from './mcp/latest-published-version.ts';
 import { writeKnowledgeAssets } from './mcp/write-knowledge-assets.ts';
 import { fingerprintStaticAssets } from './static-asset-fingerprints.ts';
 
@@ -49,6 +50,8 @@ export type StaticExportOptions = {
   allComponents?: string[];
   /** Test-only override. Real exports must supply PLAYGROUND_BASE_URL. */
   baseUrl?: string;
+  /** Test-only override of the npm registry lookup the MCP knowledge assets record. */
+  publishedVersion?: PublishedVersionLookup;
 };
 
 /**
@@ -541,7 +544,11 @@ export async function runStaticExport(
   // The Cinder MCP server reads each component's detail from here (`scripts/mcp/`). It lists no
   // asset URL and is no documentation page, so it is written after the fingerprinting, which would
   // otherwise rewrite the example source it holds.
-  for (const urlPath of await writeKnowledgeAssets(outputDirectory)) context.rendered.add(urlPath);
+  for (const urlPath of await writeKnowledgeAssets(outputDirectory, {
+    publishedVersion: options.publishedVersion,
+  })) {
+    context.rendered.add(urlPath);
+  }
 
   assertDocumentationPagesArePreRendered(documentationPages);
   await assertInitialRoutePayloadBudgets(outputDirectory, canonicalRoutes);

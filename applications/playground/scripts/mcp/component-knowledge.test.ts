@@ -1,11 +1,18 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { rejectionOf } from '@lostgradient/testing';
+
 import { ComponentKnowledge } from './component-knowledge.ts';
-import { componentKnowledge } from './component-packages.ts';
-import { knowledgeAssetPath, knowledgeAssetSchema } from './knowledge-asset.ts';
+import { COMPONENT_SOURCES, componentKnowledge } from './component-packages.ts';
+import {
+  KNOWLEDGE_PACKAGES_PATH,
+  knowledgeAssetPath,
+  knowledgeAssetSchema,
+  knowledgePackagesSchema,
+} from './knowledge-asset.ts';
 import { writeKnowledgeAssets } from './write-knowledge-assets.ts';
 
 const component = (id: string, overrides: Record<string, unknown> = {}) => ({
@@ -25,46 +32,76 @@ const component = (id: string, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const source = (name: string, ...components: ReturnType<typeof component>[]) => ({
+  name,
+  manifest: { overlapFamilies: {}, components },
+});
+
 describe('ComponentKnowledge', () => {
   test('refuses a component id that two packages share, since it would name neither', () => {
-    const manifest = { overlapFamilies: {}, components: [component('card')] };
     expect(
       () =>
         new ComponentKnowledge([
-          { name: 'one', version: '1.0.0', manifest },
-          { name: 'two', version: '2.0.0', manifest },
+          source('one', component('card')),
+          source('two', component('card')),
         ]),
     ).toThrow('two packages');
   });
 
-  test('names each component with its own package, version and import specifier', () => {
+  test('names each component with its own package and import specifier', () => {
     const knowledge = new ComponentKnowledge([
-      {
-        name: 'one',
-        version: '1.0.0',
-        manifest: { overlapFamilies: {}, components: [component('card')] },
-      },
-      {
-        name: 'two',
-        version: '2.0.0',
-        manifest: { overlapFamilies: {}, components: [component('panel', { import: 'two' })] },
-      },
+      source('one', component('card')),
+      source('two', component('panel', { import: 'two' })),
     ]);
-    expect(knowledge.find('card')).toMatchObject({ package: 'one', version: '1.0.0' });
-    expect(knowledge.find('panel')).toMatchObject({
-      package: 'two',
-      version: '2.0.0',
-      importSpecifier: 'two',
+    expect(knowledge.packages).toEqual(['one', 'two']);
+    expect(knowledge.resolve('card')).toMatchObject({
+      kind: 'found',
+      component: { package: 'one' },
+    });
+    expect(knowledge.resolve('panel')).toMatchObject({
+      kind: 'found',
+      component: { package: 'two', importSpecifier: 'two' },
     });
   });
 
-  test('finds a component by id, name or export name, and not by anything else', () => {
+  test('resolves an id, and a name or export name only when one component has it', () => {
     const knowledge = componentKnowledge();
-    const button = knowledge.find('button');
-    expect(button?.id).toBe('button');
-    expect(knowledge.find('Button')).toBe(button);
-    expect(knowledge.find(' BUTTON ')).toBe(button);
-    expect(knowledge.find('no-such-component')).toBeUndefined();
+    const button = knowledge.components.find((candidate) => candidate.id === 'button')!;
+    expect(knowledge.resolve('button')).toEqual({ kind: 'found', component: button });
+    expect(knowledge.resolve('Button')).toEqual({ kind: 'found', component: button });
+    expect(knowledge.resolve(' BUTTON ')).toEqual({ kind: 'found', component: button });
+    expect(knowledge.resolve('no-such-component')).toEqual({ kind: 'unknown' });
+  });
+
+  test('reports a name that two components share as ambiguous, with both as candidates', () => {
+    const knowledge = new ComponentKnowledge([
+      source('one', component('first-card', { name: 'Card', exportName: 'FirstCard' })),
+      source('two', component('second-card', { name: 'Card', exportName: 'SecondCard' })),
+    ]);
+    const resolution = knowledge.resolve('card');
+    expect(resolution.kind).toBe('ambiguous');
+    if (resolution.kind !== 'ambiguous') return;
+    expect(resolution.candidates.map((candidate) => candidate.id)).toEqual([
+      'first-card',
+      'second-card',
+    ]);
+    // Each one is still reachable by its own id and by its own export name.
+    expect(knowledge.resolve('first-card').kind).toBe('found');
+    expect(knowledge.resolve('SecondCard').kind).toBe('found');
+  });
+
+  test('prefers an id over a name that another component carries', () => {
+    const knowledge = new ComponentKnowledge([
+      source(
+        'one',
+        component('card', { name: 'Card' }),
+        component('panel', { name: 'Card', exportName: 'Panel' }),
+      ),
+    ]);
+    expect(knowledge.resolve('card')).toMatchObject({
+      kind: 'found',
+      component: { id: 'card' },
+    });
   });
 
   test('ranks an exact id above a looser mention, and cuts the list at the limit', () => {
@@ -82,10 +119,23 @@ describe('ComponentKnowledge', () => {
 });
 
 describe('the knowledge assets the build writes', () => {
-  test('give every component of every package a detail the tools can read', async () => {
+  /** A temporary directory the assets go to, removed when `use` ends. */
+  async function inDirectory<Result>(use: (directory: string) => Promise<Result>): Promise<Result> {
     const directory = await mkdtemp(join(tmpdir(), 'cinder-knowledge-assets-'));
     try {
-      const written = new Set(await writeKnowledgeAssets(directory));
+      return await use(directory);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+
+  const unpublished = async () => null;
+
+  test('give every component of every package a detail the tools can read', async () => {
+    await inDirectory(async (directory) => {
+      const written = new Set(
+        await writeKnowledgeAssets(directory, { publishedVersion: unpublished }),
+      );
       const knowledge = componentKnowledge();
       for (const { package: packageName, id } of knowledge.components) {
         const path = knowledgeAssetPath(packageName, id);
@@ -102,9 +152,82 @@ describe('the knowledge assets the build writes', () => {
           ).toBe(true);
         }
       }
-      expect(written.size).toBe(knowledge.components.length);
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
+      expect(written.size).toBe(knowledge.components.length + 1);
+    });
+  });
+
+  test('read every artifact through the package export, and publish no more of an example than its own fields', async () => {
+    await inDirectory(async (directory) => {
+      await writeKnowledgeAssets(directory, { publishedVersion: unpublished });
+      const read = async (packageName: string, id: string) =>
+        knowledgeAssetSchema.parse(
+          JSON.parse(await readFile(join(directory, knowledgeAssetPath(packageName, id)), 'utf8')),
+        );
+      const button = await read('@lostgradient/cinder', 'button');
+      expect(button.constraints?.rules.length).toBeGreaterThan(0);
+      expect(button.constraints).not.toHaveProperty('component');
+      expect(button.examples?.length).toBeGreaterThan(0);
+      // The authored examples carry `featured`, which is not part of what the tools publish.
+      const assets = await Promise.all(
+        componentKnowledge().components.map((candidate) => read(candidate.package, candidate.id)),
+      );
+      const everyExample = assets.flatMap((asset) => asset.examples ?? []);
+      expect(everyExample.length).toBeGreaterThan(0);
+      for (const example of everyExample) {
+        expect(Object.keys(example).toSorted()).toEqual(['code', 'description', 'id', 'title']);
+      }
+      const terminal = await read('@lostgradient/terminal', 'terminal');
+      expect(terminal.constraints).toBeUndefined();
+    });
+  });
+
+  test('record each package’s published version, and null for one that has none', async () => {
+    await inDirectory(async (directory) => {
+      const versions: Record<string, string | null> = {
+        '@lostgradient/cinder': '11.0.0',
+        '@lostgradient/chat': '12.0.0',
+        '@lostgradient/editor': '13.0.0',
+        '@lostgradient/terminal': null,
+      };
+      await writeKnowledgeAssets(directory, {
+        publishedVersion: async (name) => versions[name] ?? null,
+      });
+      const { packages } = knowledgePackagesSchema.parse(
+        JSON.parse(await readFile(join(directory, KNOWLEDGE_PACKAGES_PATH), 'utf8')),
+      );
+      expect(packages).toEqual(
+        COMPONENT_SOURCES.map(({ name }) => ({ name, publishedVersion: versions[name] })),
+      );
+    });
+  });
+
+  test('fail the build when two packages share a component id, before they write anything', async () => {
+    await inDirectory(async (directory) => {
+      const failure = await rejectionOf(
+        writeKnowledgeAssets(directory, {
+          publishedVersion: unpublished,
+          sources: [source('one', component('card')), source('two', component('card'))],
+        }),
+      );
+      expect((failure as Error).message).toContain('two packages');
+      expect(await readdir(directory)).toEqual([]);
+    });
+  });
+
+  test('fail the build when a manifest promises an artifact its package does not export', async () => {
+    await inDirectory(async (directory) => {
+      const failure = await rejectionOf(
+        writeKnowledgeAssets(directory, {
+          publishedVersion: unpublished,
+          sources: [
+            source(
+              '@lostgradient/chat',
+              component('chat', { import: '@lostgradient/chat', hasConstraints: true }),
+            ),
+          ],
+        }),
+      );
+      expect((failure as Error).message).toContain('@lostgradient/chat/chat/constraints');
+    });
   });
 });

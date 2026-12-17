@@ -1,19 +1,20 @@
 /**
  * The Cinder MCP server, end to end: the Worker's own entry bundled and run under workerd, with
  * exactly the compatibility flags `wrangler.jsonc` declares (so a flag the code needs and the
- * deployment lacks fails here), that file's compatibility date where the installed workerd
- * accepts it (see `runnableDate`), and the per-component assets the build writes, answering a real
- * MCP client on both protocol lanes.
+ * deployment lacks fails here), that file's compatibility date clamped to the newest date the
+ * installed workerd runs (see `clampToInstalledWorkerd`), and the per-component assets the build
+ * writes, answering a real MCP client on both protocol lanes.
  */
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { rejectionOf } from '@lostgradient/testing';
 import {
   startWorker,
+  withWorker,
   WORKERD_COMPATIBILITY_DATE,
   type RunningWorker,
 } from '@lostgradient/workerd-testing';
@@ -23,7 +24,7 @@ import {
   type ClientOptions,
 } from '@modelcontextprotocol/client';
 
-import { COMPONENT_SOURCES, componentKnowledge } from './component-packages.ts';
+import { componentKnowledge } from './component-packages.ts';
 import {
   MAXIMUM_REQUEST_BYTES,
   PROTOCOL_VERSIONS,
@@ -41,9 +42,14 @@ const wranglerPath = new URL('../../wrangler.jsonc', import.meta.url).pathname;
 const origin = 'https://cinder.test';
 const endpoint = new URL('/mcp', origin);
 
-const lanes: ReadonlyArray<{ version: string; mode: NegotiationMode }> = [
-  { version: PROTOCOL_VERSIONS[0], mode: { pin: PROTOCOL_VERSIONS[0] } },
-  { version: PROTOCOL_VERSIONS[1], mode: 'legacy' },
+/** Each lane, and the JSON-RPC method a client discovers the server with on it. */
+const lanes: ReadonlyArray<{ version: string; mode: NegotiationMode; discovery: string }> = [
+  {
+    version: PROTOCOL_VERSIONS[0],
+    mode: { pin: PROTOCOL_VERSIONS[0] },
+    discovery: 'server/discover',
+  },
+  { version: PROTOCOL_VERSIONS[1], mode: 'legacy', discovery: 'initialize' },
 ];
 
 let assetDirectory = '';
@@ -60,23 +66,39 @@ async function declaredConfiguration(): Promise<{ date: string; flags: string[] 
 }
 
 /**
- * The date the Worker runs on here: the declared one, unless the installed workerd is older than
- * it. Such a workerd refuses to start a Worker on a date past its own build (it is the harness's
- * pinned `WORKERD_COMPATIBILITY_DATE`), so the newest it supports stands in until the harness's
- * Miniflare catches up with the deployment.
+ * THE CLAMP: the compatibility date this test runs the Worker on. It is the date the deployment
+ * declares, unless the installed workerd is older than that date. Such a workerd refuses to start
+ * a Worker on a date past its own build, and the newest date it runs is the harness's
+ * `WORKERD_COMPATIBILITY_DATE`, so that date stands in until the workspace's Miniflare catches up
+ * with the deployment (a workspace-wide upgrade). The flags are never clamped: they are exactly the
+ * declared ones.
  */
-function runnableDate(declared: string): string {
+function clampToInstalledWorkerd(declared: string): string {
   return declared <= WORKERD_COMPATIBILITY_DATE ? declared : WORKERD_COMPATIBILITY_DATE;
 }
 
+/** The versions the registry lookup answers: distinct per package, and none for an unpublished one. */
+const publishedVersions: Readonly<Record<string, string | null>> = {
+  '@lostgradient/cinder': '11.0.0',
+  '@lostgradient/chat': '12.0.0',
+  '@lostgradient/editor': '13.0.0',
+  '@lostgradient/terminal': null,
+};
+
+/** A file only the static site serves, so the test still proves the site answers its own paths. */
+const SITE_FILE = '/fixture-site-file.json';
+
 beforeAll(async () => {
   assetDirectory = await mkdtemp(join(tmpdir(), 'cinder-mcp-assets-'));
-  await writeKnowledgeAssets(assetDirectory);
+  await writeKnowledgeAssets(assetDirectory, {
+    publishedVersion: async (name) => publishedVersions[name] ?? null,
+  });
+  await writeFile(join(assetDirectory, SITE_FILE.slice(1)), '{"site":true}');
   const { date, flags } = await declaredConfiguration();
   worker = await startWorker({
     entry,
     assets: assetDirectory,
-    compatibilityDate: runnableDate(date),
+    compatibilityDate: clampToInstalledWorkerd(date),
     compatibilityFlags: flags,
     exactCompatibilityFlags: true,
   });
@@ -114,11 +136,19 @@ async function byteSize(path: string): Promise<number> {
   return size;
 }
 
+/** The JSON-RPC methods each client sent, in order, which tell how it discovered the server. */
+const methodsSent = new WeakMap<Client, string[]>();
+
 async function connect(mode: NegotiationMode): Promise<Client> {
+  const methods: string[] = [];
   const transport = new StreamableHTTPClientTransport(endpoint, {
     fetch: async (url, init) => {
       // Miniflare's Request refuses the runtime's own AbortSignal, so the client's is not passed.
       const { signal: _signal, ...rest } = init ?? {};
+      if (typeof rest.body === 'string') {
+        const message = JSON.parse(rest.body) as { method?: string };
+        if (message.method !== undefined) methods.push(message.method);
+      }
       const response = await request(url.toString(), rest);
       return new Response(await response.arrayBuffer(), {
         status: response.status,
@@ -133,6 +163,7 @@ async function connect(mode: NegotiationMode): Promise<Client> {
   );
   await client.connect(transport);
   clients.push(client);
+  methodsSent.set(client, methods);
   return client;
 }
 
@@ -165,7 +196,7 @@ function structured(result: Awaited<ReturnType<Client['callTool']>>): any {
   return result.structuredContent as Record<string, any>;
 }
 
-describe.each(lanes)('on the $version lane', ({ version, mode }) => {
+describe.each(lanes)('on the $version lane', ({ version, mode, discovery }) => {
   test('negotiates the lane and lists exactly the three read-only tools, each with an output schema', async () => {
     const client = await connect(mode);
     expect(client.getNegotiatedProtocolVersion()).toBe(version);
@@ -183,12 +214,19 @@ describe.each(lanes)('on the $version lane', ({ version, mode }) => {
 
   test('names the server and tells the model to look a component up before it builds one', async () => {
     const client = await connect(mode);
+    // The client discovers the server the way the lane says: not through the other lane's method.
+    const methods = methodsSent.get(client)!;
+    expect(methods).toContain(discovery);
+    for (const other of lanes.filter((lane) => lane.discovery !== discovery)) {
+      expect(methods).not.toContain(other.discovery);
+    }
     expect(client.getServerVersion()?.name).toBe(SERVER_NAME);
     expect(client.getServerVersion()?.version).toMatch(/^\d+\.\d+\.\d+$/u);
     const instructions = client.getInstructions() ?? '';
     expect(instructions).not.toBe('');
     expect(instructions).toContain('look the component up');
     expect(instructions).toContain('search_components');
+    expect(instructions).toContain('describe the main branch');
   });
 
   test.each([
@@ -197,7 +235,7 @@ describe.each(lanes)('on the $version lane', ({ version, mode }) => {
     { query: 'diff viewer', id: 'diff-viewer', packageName: '@lostgradient/editor' },
     { query: 'terminal session', id: 'terminal', packageName: '@lostgradient/terminal' },
   ])(
-    'search_components finds $id in $packageName and names its package, specifier and version',
+    'search_components finds $id in $packageName and names its package, specifier and published version',
     async ({ query, id, packageName }) => {
       const client = await connect(mode);
       const { results } = structured(
@@ -207,8 +245,10 @@ describe.each(lanes)('on the $version lane', ({ version, mode }) => {
       expect(hit).toBeDefined();
       expect(hit.package).toBe(packageName);
       expect(hit.importSpecifier).toBe(packageName);
-      const source = COMPONENT_SOURCES.find((candidate) => candidate.name === packageName);
-      expect(hit.version).toBe(source?.version as string);
+      // The package's own version: none of the four is the version of core's package, and the
+      // unpublished one has none.
+      expect(hit.publishedVersion).toBe(publishedVersions[packageName] as string | null);
+      expect(hit).not.toHaveProperty('version');
       expect(hit.exportName).toMatch(/^[A-Z]/u);
     },
   );
@@ -227,12 +267,62 @@ describe.each(lanes)('on the $version lane', ({ version, mode }) => {
       const content = structured(result);
       // The ranking's and the manifest's own fields are not part of the wire contract.
       const wire = JSON.stringify(content);
-      for (const internal of ['"score"', '"matched"', '"hasExamples"', '"hasConstraints"']) {
+      for (const internal of [
+        '"score"',
+        '"matched"',
+        '"hasExamples"',
+        '"hasConstraints"',
+        '"featured"',
+        '"guidance"',
+      ]) {
         expect(wire).not.toContain(internal);
       }
       for (const required of (tool.outputSchema?.['required'] as string[] | undefined) ?? []) {
         expect(content).toHaveProperty(required);
       }
+    }
+  });
+
+  test('no served output schema closes an object, so a field can be added later', async () => {
+    const client = await connect(mode);
+    const { tools } = await client.listTools();
+    /** Every `additionalProperties` value in a JSON Schema document, wherever it sits. */
+    const additionalPropertiesIn = (node: unknown): unknown[] => {
+      if (Array.isArray(node)) return node.flatMap(additionalPropertiesIn);
+      if (node === null || typeof node !== 'object') return [];
+      return Object.entries(node).flatMap(([key, value]) => [
+        ...(key === 'additionalProperties' ? [value] : []),
+        ...additionalPropertiesIn(value),
+      ]);
+    };
+    for (const tool of tools) {
+      expect(additionalPropertiesIn(tool.outputSchema)).not.toContain(false);
+    }
+    const compare = tools.find((tool) => tool.name === 'compare_components');
+    expect(Object.keys(compare?.outputSchema?.['properties'] as object).toSorted()).toEqual([
+      'components',
+      'sharedOverlapFamilies',
+    ]);
+    const get = tools.find((tool) => tool.name === 'get_component');
+    const properties = get?.outputSchema?.['properties'] as Record<string, any>;
+    expect(properties['constraints'].properties.rules.type).toBe('array');
+    expect(JSON.stringify(properties['examples'])).not.toContain('featured');
+  });
+
+  test('get_component answers every component that has constraints, and each conforms to the schema', async () => {
+    const client = await connect(mode);
+    const withConstraints = componentKnowledge().components.filter(
+      (component) => component.hasConstraints,
+    );
+    expect(withConstraints.length).toBeGreaterThan(0);
+    for (const { id } of withConstraints) {
+      // `callTool` validates the structured content against the schema `tools/list` named.
+      const result = await client.callTool({ name: 'get_component', arguments: { id } });
+      expect(result.isError).toBeFalsy();
+      const { constraints } = structured(result);
+      expect(constraints.rules.length).toBeGreaterThan(0);
+      expect(constraints).not.toHaveProperty('component');
+      expect(constraints).not.toHaveProperty('$schema');
     }
   });
 
@@ -288,7 +378,7 @@ describe.each(lanes)('on the $version lane', ({ version, mode }) => {
     const files = await readdir(join(assetDirectory, 'mcp-knowledge'), { recursive: true });
     const sizes = await Promise.all(
       files
-        .filter((file) => file.endsWith('.json'))
+        .filter((file) => file.endsWith('.json') && file !== 'packages.json')
         .map(async (file) => ({
           id: file
             .split('/')
@@ -333,7 +423,8 @@ describe.each(lanes)('on the $version lane', ({ version, mode }) => {
       expect(component.avoidWhen.length).toBeGreaterThan(0);
     }
     expect(comparison.sharedOverlapFamilies.overlay).toEqual(['modal', 'drawer']);
-    expect(comparison.guidance.length).toBeGreaterThan(0);
+    // The use and avoid guidance is each component's own; the result adds no constant of its own.
+    expect(comparison).not.toHaveProperty('guidance');
   });
 
   test('compare_components fails when any identifier is unknown', async () => {
@@ -407,6 +498,9 @@ describe('GET /mcp/server-card', () => {
     expect(response.headers.get('content-type')).toContain('application/json');
     const card = (await response.json()) as Record<string, unknown>;
     expect(card['name']).toBe(SERVER_NAME);
+    expect(card['title']).toEqual(expect.any(String));
+    expect(card['title']).not.toBe('');
+    expect(card['description']).toContain('describe the main branch');
     expect(card['version']).toMatch(/^\d+\.\d+\.\d+$/u);
     // The host is the one the request named, which the harness maps to a local port.
     expect(new URL(card['endpoint'] as string).pathname).toBe('/mcp');
@@ -429,6 +523,35 @@ describe('GET /mcp/server-card', () => {
   test('does not change what GET /mcp answers', async () => {
     expect(await statusOf('/mcp')).toBe(405);
     expect(await statusOf(SERVER_CARD_PATH, { method: 'POST', body: '{}' })).toBe(405);
+  });
+});
+
+describe('the compatibility date the Worker runs on', () => {
+  // The clamp stands in only while the installed workerd refuses the declared date. This fails
+  // once the workspace's Miniflare accepts it, which is the cue to delete `clampToInstalledWorkerd`
+  // and run on the declared date alone.
+  test('is clamped only because the installed workerd refuses the declared date', async () => {
+    const { date, flags } = await declaredConfiguration();
+    if (clampToInstalledWorkerd(date) === date) {
+      // Nothing is clamped: the Worker already runs on the declared date.
+      expect(date <= WORKERD_COMPATIBILITY_DATE).toBe(true);
+      return;
+    }
+    // workerd refuses the date when the Worker first runs, not when it is configured.
+    const failure = await rejectionOf(
+      withWorker(
+        {
+          entry,
+          assets: assetDirectory,
+          compatibilityDate: date,
+          compatibilityFlags: flags,
+          exactCompatibilityFlags: true,
+        },
+        ({ dispatchFetch }) => dispatchFetch(new URL(SERVER_CARD_PATH, origin).href),
+      ),
+    );
+    expect((failure as Error).message).toContain(date);
+    expect(clampToInstalledWorkerd(date)).toBe(WORKERD_COMPATIBILITY_DATE);
   });
 });
 
@@ -481,10 +604,35 @@ describe('malformed input to /mcp', () => {
 
 describe('what is not the MCP server stays the static site', () => {
   test('answers a path the site serves from its assets, with the site headers', async () => {
-    const response = await request('/mcp-knowledge/chat/chat.json');
+    const response = await request(SITE_FILE);
     expect(response.status).toBe(200);
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(await response.json()).toHaveProperty('props');
+    expect(await response.json()).toEqual({ site: true });
+  });
+
+  // The knowledge assets are the server's data, which only the tools read, through the asset
+  // binding: a direct request answers 404 however the path is spelled.
+  test.each([
+    '/mcp-knowledge/chat/chat.json',
+    '/mcp-knowledge/packages.json',
+    '/mcp-knowledge',
+    '/mcp-knowledge/',
+    '/MCP-Knowledge/chat/chat.json',
+    '/mcp%2Dknowledge/chat/chat.json',
+    '/mcp-knowledge%2Fchat%2Fchat.json',
+    '//mcp-knowledge/chat/chat.json',
+    '/%6dcp-knowledge/chat/chat.json',
+  ])('%s is not served', async (path) => {
+    const response = await request(path);
+    expect(response.status).toBe(404);
+    expect(await response.text()).not.toContain('props');
+  });
+
+  test('the tools still read the assets the direct request is refused', async () => {
+    const client = await connect(lanes[0]!.mode);
+    const result = await client.callTool({ name: 'get_component', arguments: { id: 'chat' } });
+    expect(result.isError).toBeFalsy();
+    expect(structured(result).props).toBeDefined();
   });
 
   test.each(['/mcpx', '/mcp/', '/mcp/unknown', '/not-a-page'])(

@@ -20,6 +20,7 @@ describe('static export', () => {
         outputDirectory,
         sidebarComponents: ['chat'],
         allComponents: [],
+        publishedVersion: async () => null,
       });
       // `/c/<name>` is a legacy alias redirected by the hosting configuration, so it must NOT
       // be written into build/ — that would restore a second documentation

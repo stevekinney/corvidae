@@ -39,10 +39,9 @@ const manifestSchema = z.object({
   components: z.array(manifestComponentSchema),
 });
 
-/** One package's published knowledge: its npm name, its version, and its `./manifest` export. */
+/** One package's knowledge: its npm name and its `./manifest` export. */
 export type KnowledgeSource = {
   readonly name: string;
-  readonly version: string;
   readonly manifest: unknown;
 };
 
@@ -52,7 +51,6 @@ type Accessibility = z.infer<typeof accessibilitySchema>;
 /** A component as the tools describe it. Every one names the package it belongs to. */
 export type KnowledgeComponent = {
   package: string;
-  version: string;
   importSpecifier: string;
   id: string;
   name: string;
@@ -80,6 +78,15 @@ export type SearchOptions = {
   readonly package?: string | undefined;
   readonly limit?: number | undefined;
 };
+
+/**
+ * What an identifier names: one component, none, or several (a name or an export name that two
+ * packages both use, which names neither).
+ */
+export type Resolution =
+  | { readonly kind: 'found'; readonly component: KnowledgeComponent }
+  | { readonly kind: 'ambiguous'; readonly candidates: readonly KnowledgeComponent[] }
+  | { readonly kind: 'unknown' };
 
 export type Comparison = {
   readonly components: readonly KnowledgeComponent[];
@@ -176,7 +183,7 @@ function scoreComponent(entry: Indexed, query: string, tokens: readonly string[]
 
 /** The parsed knowledge of every source, searched and looked up as one set. */
 export class ComponentKnowledge {
-  readonly packages: ReadonlyArray<{ readonly name: string; readonly version: string }>;
+  readonly packages: readonly string[];
   readonly components: readonly KnowledgeComponent[];
   readonly #entries: readonly Indexed[];
   readonly #byId: ReadonlyMap<string, Indexed>;
@@ -195,7 +202,6 @@ export class ComponentKnowledge {
         const component: KnowledgeComponent = {
           ...rest,
           package: source.name,
-          version: source.version,
           importSpecifier,
           overlapFamilies: [...families]
             .filter(([, members]) => members.includes(item.id))
@@ -208,7 +214,7 @@ export class ComponentKnowledge {
         byId.set(item.id, entry);
       }
     }
-    this.packages = sources.map(({ name, version }) => ({ name, version }));
+    this.packages = sources.map(({ name }) => name);
     this.#entries = entries;
     this.#byId = byId;
     this.components = entries.map((entry) => entry.component);
@@ -229,15 +235,23 @@ export class ComponentKnowledge {
       .slice(0, limit);
   }
 
-  /** The component an id, a name or an export name identifies, or `undefined`. */
-  find(identifier: string): KnowledgeComponent | undefined {
+  /**
+   * The component an identifier names. An id names one (the constructor refuses two packages that
+   * share one); a name or an export name does only when exactly one component has it.
+   */
+  resolve(identifier: string): Resolution {
     const normalized = normalize(identifier);
     const exact = this.#byId.get(normalized);
-    if (exact !== undefined) return exact.component;
-    return this.components.find(
+    if (exact !== undefined) return { kind: 'found', component: exact.component };
+    const candidates = this.components.filter(
       (component) =>
         normalize(component.exportName) === normalized || normalize(component.name) === normalized,
     );
+    if (candidates.length === 0) return { kind: 'unknown' };
+    const [only, ...others] = candidates;
+    return others.length === 0
+      ? { kind: 'found', component: only! }
+      : { kind: 'ambiguous', candidates };
   }
 
   /** Ids that resemble `identifier`, closest first, for a caller that named an unknown one. */

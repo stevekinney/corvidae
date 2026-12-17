@@ -2,6 +2,11 @@
  * The three tools of the Cinder MCP server, defined as catalog operations so the MCP mount serves
  * them: `search_components`, `get_component` and `compare_components`. Their names, input schemas
  * and output schemas are a public wire contract.
+ *
+ * An output schema names the fields a result carries and closes none of its objects, so a later
+ * change can add a field without breaking a client that validates against today's schema. Each
+ * result is projected onto its named fields (`describeComponent`), so the schema being open never
+ * lets an internal field of the ranking or the manifest out.
  */
 
 import { defineOperation } from '@lostgradient/backchannel';
@@ -13,7 +18,7 @@ import {
   type KnowledgeComponent,
 } from './component-knowledge.ts';
 import { PACKAGE_NAMES } from './component-packages.ts';
-import { knowledgeAssetSchema, type KnowledgeAsset } from './knowledge-asset.ts';
+import { constraintsSchema, exampleSchema, type KnowledgeAsset } from './knowledge-asset.ts';
 
 /** What the operations read: the parsed manifests, and one component's detail on demand. */
 export type KnowledgeHost = {
@@ -22,6 +27,10 @@ export type KnowledgeHost = {
     component: KnowledgeComponent,
     signal: AbortSignal | undefined,
   ) => Promise<KnowledgeAsset>;
+  /** Each package's latest npm version when the knowledge was written, or `null`. */
+  readonly publishedVersions: (
+    signal: AbortSignal | undefined,
+  ) => Promise<ReadonlyMap<string, string | null>>;
 };
 
 /** The most results one search returns. */
@@ -33,11 +42,14 @@ const MAXIMUM_TEXT_LENGTH = 200;
 
 const text = z.string().min(1).max(MAXIMUM_TEXT_LENGTH);
 
-const componentShape = {
+const componentSchema = z.looseObject({
   package: z.string().describe('The npm package the component belongs to.'),
-  version: z
+  publishedVersion: z
     .string()
-    .describe("The package's version. `workspace` means the unreleased main branch."),
+    .nullable()
+    .describe(
+      "The package's latest version on npm when this server was built, or null when it is unpublished or the registry could not be reached. The answers describe the main branch, which may be newer.",
+    ),
   importSpecifier: z.string().describe('The module specifier to import the component from.'),
   id: z
     .string()
@@ -51,7 +63,7 @@ const componentShape = {
   useWhen: z.array(z.string()).describe('Situations the component fits.'),
   avoidWhen: z
     .array(
-      z.object({
+      z.looseObject({
         reason: z.string().describe('The situation the component does not fit.'),
         alternative: z.string().optional().describe('The component to use instead.'),
       }),
@@ -62,16 +74,43 @@ const componentShape = {
     .array(z.string())
     .describe('Groups of components that do similar jobs, so a choice between them needs care.'),
   accessibility: z
-    .object({
+    .looseObject({
       pattern: z.string().optional(),
-      keyboard: z.array(z.object({ keys: z.string(), action: z.string() })).optional(),
+      keyboard: z.array(z.looseObject({ keys: z.string(), action: z.string() })).optional(),
       notes: z.array(z.string()).optional(),
     })
     .optional()
     .describe(
       'The accessibility pattern, keyboard interaction and notes, where the component has them.',
     ),
-};
+});
+
+/**
+ * A component as a result describes it: the fields of `componentSchema` and no others, with the
+ * published version of its package. A component's ranking and manifest flags stay inside.
+ */
+function describeComponent(
+  component: KnowledgeComponent,
+  versions: ReadonlyMap<string, string | null>,
+): z.infer<typeof componentSchema> {
+  return {
+    package: component.package,
+    publishedVersion: versions.get(component.package) ?? null,
+    importSpecifier: component.importSpecifier,
+    id: component.id,
+    name: component.name,
+    exportName: component.exportName,
+    category: component.category,
+    status: component.status,
+    purpose: component.purpose,
+    tags: component.tags,
+    useWhen: component.useWhen,
+    avoidWhen: component.avoidWhen,
+    related: component.related,
+    overlapFamilies: component.overlapFamilies,
+    ...(component.accessibility === undefined ? {} : { accessibility: component.accessibility }),
+  };
+}
 
 /** What every tool of this server shares: a public, read-only operation the MCP mount serves. */
 const common = {
@@ -88,6 +127,10 @@ function oneLine(value: string, limit = 500): string {
   const flat = value.replace(/\p{Cc}+/gu, ' ');
   const characters = Array.from(flat);
   return characters.length <= limit ? flat : `${characters.slice(0, limit - 1).join('')}…`;
+}
+
+function listCandidates(candidates: readonly KnowledgeComponent[]): string {
+  return candidates.map((candidate) => `${candidate.id} (${candidate.package})`).join(', ');
 }
 
 const searchInput = z.object({
@@ -107,8 +150,8 @@ const searchInput = z.object({
     .describe('The most results to return. Defaults to 10.'),
 });
 
-const searchOutput = z.object({
-  results: z.array(z.object(componentShape)).describe('The best match first.'),
+const searchOutput = z.looseObject({
+  results: z.array(componentSchema).describe('The best match first.'),
 });
 
 const searchComponents = defineOperation<typeof searchInput, typeof searchOutput, KnowledgeHost>({
@@ -116,11 +159,11 @@ const searchComponents = defineOperation<typeof searchInput, typeof searchOutput
   name: 'cinder.components.search',
   summary: 'Search Cinder components',
   description:
-    'Search the components of Cinder core, Chat, Editor and Terminal by what they are for. Each result names its package, import specifier and version.',
+    'Search the components of Cinder core, Chat, Editor and Terminal by what they are for. Each result names its package, import specifier and published version.',
   inputSchema: searchInput,
   outputSchema: searchOutput,
   producibleFaults: ['Unprocessable'],
-  invoke: async ({ input, host }) => {
+  invoke: async ({ input, host, signal }) => {
     if (!hasSearchableWord(input.query)) {
       throw {
         code: 'Unprocessable',
@@ -133,26 +176,27 @@ const searchComponents = defineOperation<typeof searchInput, typeof searchOutput
       package: input.package,
       limit: input.limit,
     });
-    // The output schema admits the component's fields and drops the ranking's own.
-    return { results: hits };
+    const versions = await host.publishedVersions(signal);
+    return { results: hits.map((hit) => describeComponent(hit, versions)) };
   },
 });
 
 const getInput = z.object({
-  id: text.describe('A component identifier from a search result, such as "button".'),
+  id: text.describe(
+    'A component identifier from a search result, such as "button". A component name or export name works when only one component has it.',
+  ),
 });
 
-const getOutput = z.object({
-  ...componentShape,
+const getOutput = componentSchema.extend({
   props: z.record(z.string(), z.unknown()).describe("The component's props as a JSON Schema."),
   variables: z.array(z.string()).describe('The CSS custom properties that restyle the component.'),
-  examples: knowledgeAssetSchema.shape.examples.describe(
-    'Worked examples with their source code, where the component has them.',
-  ),
-  constraints: z
-    .record(z.string(), z.unknown())
+  examples: z
+    .array(exampleSchema)
     .optional()
-    .describe('Rules the component enforces, where it has them.'),
+    .describe('Worked examples with their source code, where the component has them.'),
+  constraints: constraintsSchema
+    .optional()
+    .describe('Rules the component enforces across its props, where it has them.'),
 });
 
 const getComponent = defineOperation<typeof getInput, typeof getOutput, KnowledgeHost>({
@@ -163,10 +207,10 @@ const getComponent = defineOperation<typeof getInput, typeof getOutput, Knowledg
     'Read how to use one component: its purpose, when to use it and when not, its props schema, its CSS variables, its examples, its constraints and its accessibility notes.',
   inputSchema: getInput,
   outputSchema: getOutput,
-  producibleFaults: ['NotFound'],
+  producibleFaults: ['NotFound', 'Unprocessable'],
   invoke: async ({ input, host, signal }) => {
-    const component = host.knowledge.find(input.id);
-    if (component === undefined) {
+    const resolution = host.knowledge.resolve(input.id);
+    if (resolution.kind === 'unknown') {
       throw {
         code: 'NotFound',
         message: `Unknown component "${input.id}".`,
@@ -176,9 +220,23 @@ const getComponent = defineOperation<typeof getInput, typeof getOutput, Knowledg
         ),
       };
     }
-    const asset = await host.readAsset(component, signal);
+    if (resolution.kind === 'ambiguous') {
+      throw {
+        code: 'Unprocessable',
+        message: `"${input.id}" names more than one component: ${listCandidates(resolution.candidates)}.`,
+        data: { reason: 'ambiguous identifier' },
+        remediation: oneLine(
+          `Call get_component again with the id of one of them: ${listCandidates(resolution.candidates)}.`,
+        ),
+      };
+    }
+    const { component } = resolution;
+    const [asset, versions] = await Promise.all([
+      host.readAsset(component, signal),
+      host.publishedVersions(signal),
+    ]);
     return {
-      ...component,
+      ...describeComponent(component, versions),
       props: asset.props,
       variables: asset.variables,
       ...(asset.examples === undefined ? {} : { examples: asset.examples }),
@@ -195,19 +253,12 @@ const compareInput = z.object({
     .describe('Identifiers of the components to compare, from a search result.'),
 });
 
-const compareOutput = z.object({
-  components: z.array(z.object(componentShape)),
+const compareOutput = z.looseObject({
+  components: z.array(componentSchema),
   sharedOverlapFamilies: z
     .record(z.string(), z.array(z.string()))
     .describe('Each overlap family that holds more than one of the compared components.'),
-  guidance: z.array(z.string()),
 });
-
-const COMPARISON_GUIDANCE = [
-  'Start with purpose, then use useWhen and avoidWhen as the tiebreaker.',
-  'If the components share an overlap family, prefer the component whose avoidWhen entries do not describe your scenario.',
-  'Read a component with get_component before you generate code that uses it.',
-];
 
 const compareComponents = defineOperation<typeof compareInput, typeof compareOutput, KnowledgeHost>(
   {
@@ -219,24 +270,47 @@ const compareComponents = defineOperation<typeof compareInput, typeof compareOut
     inputSchema: compareInput,
     outputSchema: compareOutput,
     producibleFaults: ['NotFound', 'Unprocessable'],
-    invoke: async ({ input, host }) => {
-      const unknown = input.ids.filter((requested) => host.knowledge.find(requested) === undefined);
+    invoke: async ({ input, host, signal }) => {
+      const unknown: string[] = [];
+      const ambiguous: Array<{
+        identifier: string;
+        candidates: readonly KnowledgeComponent[];
+      }> = [];
+      const found: KnowledgeComponent[] = [];
+      for (const requested of input.ids) {
+        const resolution = host.knowledge.resolve(requested);
+        if (resolution.kind === 'found') found.push(resolution.component);
+        else if (resolution.kind === 'unknown') unknown.push(requested);
+        else ambiguous.push({ identifier: requested, candidates: resolution.candidates });
+      }
+      const ambiguousAdvice = ambiguous.map(
+        ({ identifier, candidates }) => `"${identifier}" names ${listCandidates(candidates)}.`,
+      );
       if (unknown.length > 0) {
         throw {
           code: 'NotFound',
           message: `Unknown ${unknown.length === 1 ? 'component' : 'components'} ${unknown.map((requested) => `"${requested}"`).join(', ')}.`,
-          data: { resource: 'component', identifier: unknown[0] },
+          // The fault's data holds one identifier, so every unknown one is listed in it.
+          data: { resource: 'component', identifier: unknown.join(', ') },
           remediation: oneLine(
-            unknown
-              .map(
+            [
+              ...unknown.map(
                 (requested) =>
                   `For "${requested}" try ${host.knowledge.suggest(requested, 3).join(', ')}.`,
-              )
-              .join(' '),
+              ),
+              ...ambiguousAdvice,
+            ].join(' '),
           ),
         };
       }
-      const found = input.ids.flatMap((requested) => host.knowledge.find(requested) ?? []);
+      if (ambiguous.length > 0) {
+        throw {
+          code: 'Unprocessable',
+          message: `${ambiguous.length === 1 ? 'An identifier names' : 'Identifiers name'} more than one component: ${ambiguous.map(({ identifier }) => `"${identifier}"`).join(', ')}.`,
+          data: { reason: 'ambiguous identifier' },
+          remediation: oneLine(`Use the id of one of them. ${ambiguousAdvice.join(' ')}`),
+        };
+      }
       const components = [...new Map(found.map((component) => [component.id, component])).values()];
       if (components.length < 2) {
         throw {
@@ -247,12 +321,12 @@ const compareComponents = defineOperation<typeof compareInput, typeof compareOut
         };
       }
       const { sharedOverlapFamilies } = host.knowledge.compare(components);
+      const versions = await host.publishedVersions(signal);
       return {
-        components,
+        components: components.map((component) => describeComponent(component, versions)),
         sharedOverlapFamilies: Object.fromEntries(
           Object.entries(sharedOverlapFamilies).map(([family, members]) => [family, [...members]]),
         ),
-        guidance: COMPARISON_GUIDANCE,
       };
     },
   },
