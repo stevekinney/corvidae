@@ -54,6 +54,7 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
   /** The values the frame shows, and how many places they changed when they arrived. */
   let shownValues: string | null = null;
   let shownChangedPlaces: number | null = null;
+  let shownChanged: Element[] = [];
   const parent = frameWindow.parent === frameWindow ? null : frameWindow.parent;
   const origin = frameWindow.location.origin;
 
@@ -100,7 +101,8 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
       lastSceneId === message.sceneId &&
       sameThemePreviewContext(context, message.context);
     // The builder previews a value as it is typed, then sends the same values again on Apply.
-    // Those change nothing now: report what they changed when they arrived, and outline nothing.
+    // Those change nothing now: report what they changed when they arrived, and outline those
+    // places again, since the outlines drawn while typing have faded by the time Apply is chosen.
     const values =
       message.type === THEME_PREVIEW_MESSAGE_TYPES.apply
         ? JSON.stringify(message.properties.map(({ name, value }) => [name, value]))
@@ -109,11 +111,14 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     if (measurable && values !== null && values === shownValues) {
       apply();
       changedPlaces = shownChangedPlaces;
+      shownChanged = shownChanged.filter((element) => element.isConnected);
+      marks.show(shownChanged, message.context.motion !== 'default');
     } else if (measurable) {
-      const changed = measureChange(stage, apply);
-      changedPlaces = changed.length;
-      marks.show(changed, message.context.motion !== 'default');
+      shownChanged = measureChange(stage, apply);
+      changedPlaces = shownChanged.length;
+      marks.show(shownChanged, message.context.motion !== 'default');
     } else {
+      shownChanged = [];
       marks.clear();
       apply();
     }

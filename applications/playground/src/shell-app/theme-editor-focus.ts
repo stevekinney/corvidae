@@ -5,14 +5,19 @@ import { tick } from 'svelte';
  * disabled drops focus to the page, so a keyboard user would start again from the top. Once the
  * apply has settled, put focus back on the editor's first field.
  *
- * Not after a tap: focus in a text field opens the on-screen keyboard, which would cover the
- * preview strip and its change report on a phone.
+ * After a tap, focus goes to the editor's heading instead: focus in a text field opens the
+ * on-screen keyboard, which would cover the preview strip and its change report on a phone.
  */
 export async function keepFocusAfterApply(button: HTMLElement, activation: Event): Promise<void> {
-  const pointerType = (activation as Partial<PointerEvent>).pointerType;
-  if (pointerType === 'touch' || pointerType === 'pen') return;
-  await tick();
   const document = button.ownerDocument;
+  // A click that is not a pointer event (older Safari) says nothing of the pointer; the
+  // primary pointer's kind stands in for it. A keyboard activation has an empty pointer type.
+  const pointerType = (activation as Partial<PointerEvent>).pointerType;
+  const tapped =
+    pointerType === undefined
+      ? (document.defaultView?.matchMedia('(pointer: coarse)').matches ?? false)
+      : pointerType === 'touch' || pointerType === 'pen';
+  await tick();
   const active = document.activeElement;
   // The browser moves focus off a disabled button at its next rendering step, so focus may still
   // be on the button here, or already on the page.
@@ -21,8 +26,10 @@ export async function keepFocusAfterApply(button: HTMLElement, activation: Event
     active === document.body ||
     (active === button && button.matches(':disabled'));
   if (!lost) return;
-  const editor = button.closest<HTMLElement>('[data-testid$="-token-editor"]');
-  editor
-    ?.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled])')
-    ?.focus({ preventScroll: true });
+  const target = tapped
+    ? document.getElementById('editor-heading')
+    : button
+        .closest<HTMLElement>('[data-testid$="-token-editor"]')
+        ?.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled])');
+  target?.focus({ preventScroll: true });
 }

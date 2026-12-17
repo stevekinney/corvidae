@@ -114,7 +114,12 @@
     <p class="muted">Choose a token to edit it.</p>
   {:else}
     <header class="editor__header">
-      <h2 id="editor-heading" class:sr-only={inSheet} data-testid="selected-token-name">
+      <h2
+        id="editor-heading"
+        class:sr-only={inSheet}
+        data-testid="selected-token-name"
+        tabindex="-1"
+      >
         {row.name}
       </h2>
       {#snippet pathFact()}

@@ -141,11 +141,16 @@ test.describe('a first visit', () => {
     // A pause previews the typed value; Apply then sends the same values again.
     await expect(page.getByText('Previewing your value')).toBeVisible();
     await waitForPreviewApplied(page);
+    // The outlines drawn while typing fade before a person reaches Apply.
+    const frame = await previewFrame(page);
+    const marks = frame.locator('[data-theme-preview-marks] > *');
+    await expect.poll(() => marks.count()).toBe(0);
     await apply(page).click();
     await waitForPreviewApplied(page);
     const report = page.getByTestId('change-report');
-    await expect(report).toContainText(/Changed \d+ places in the preview/);
+    await expect(report).toContainText(/Changed \d+ places in the preview, outlined/);
     expect(Number(await report.getAttribute('data-places'))).toBeGreaterThan(0);
+    expect(await marks.count()).toBeGreaterThan(0);
   });
 
   test('the Show picker lists every component that has examples, and shows the one chosen', async ({
@@ -272,7 +277,9 @@ test.describe('on a touch phone', () => {
     );
     expect(await frame.evaluate(() => window.scrollY)).toBe(0);
   });
-  test('tapping Apply leaves the on-screen keyboard closed', async ({ page }) => {
+  test('tapping Apply leaves the on-screen keyboard closed and focus in the editor', async ({
+    page,
+  }) => {
     await openBuilder(page);
     await page.getByRole('button', { name: 'Edit the brand color' }).tap();
     await colorText(page).fill('#d6336c');
@@ -280,8 +287,7 @@ test.describe('on a touch phone', () => {
     await apply(page).tap();
     await expect(page.getByTestId('change-report')).toContainText(/Changed \d+ places/);
     // Focus in a text field would open the keyboard over the strip and its change report.
-    expect(
-      await page.evaluate(() => document.activeElement?.matches('input, textarea') ?? false),
-    ).toBe(false);
+    // Focus goes to the editor's heading, so a screen reader keeps its place.
+    await expect(page.locator('#editor-heading')).toBeFocused();
   });
 });
