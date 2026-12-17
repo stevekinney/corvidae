@@ -1,104 +1,104 @@
 {
   "issue": "COR-3182_COR-3190",
-  "branch": "bureau-temporal/b4-approval-artifacts",
-  "checkedAt": "7b579a2423",
+  "branch": "bureau-temporal/b4-correction-1",
+  "checkedAt": "032bdd5ed160b28f610093676693f91866999c7f",
   "briefVersion": "11ad17a540c6",
   "status": "READY",
   "criteria": [
     {
       "id": "COR-3182 AC1",
       "status": "met-on-branch",
-      "evidence": "session.integration.test.ts 'holds a Temporal tool call for approval and runs it once after the owner approves' passes (focused checks)"
+      "evidence": "session.integration 'holds a Temporal tool call for approval and runs it once after the owner approves' passes"
     },
     {
       "id": "COR-3182 AC2",
       "status": "met-on-branch",
-      "evidence": "same test: effect count 1, no new generation, result replaces the pending row"
+      "evidence": "same test: approve answers after the call ran, effect count 1, no new generation, next step sees the result"
     },
     {
       "id": "COR-3182 AC3",
       "status": "met-on-branch",
-      "evidence": "'settles Temporal approval decisions as Weft does': deny and reject leave effect 0, next step sees Tool call denied/rejected with reason"
+      "evidence": "'settles Temporal approval decisions as Weft does': deny and reject leave effect 0, next step sees the reason"
     },
     {
       "id": "COR-3182 AC4",
       "status": "met-on-branch",
-      "evidence": "same test: stale revision, other review ID and changed arguments answer review-mismatch, call held, effect 0"
+      "evidence": "same test: stale revision and other review answer review-mismatch; revoked, expired and stale-authority approves answer conflict 'Cannot approve: ...', leave the call held and the decision ID unspent (the same ID settles once authority is current); a second decision ID during settlement answers 'already being resolved'; an edited approve resumes with the edit; the always-ask policy re-gates it, so it answers admitted with superseded: true and is held at revision 2 under the same review ID, as Weft review-resolution.ts keepPending/superseded does, then runs edited on the next approve; a matching driver reviewPolicy refuses the edit BAD_REQUEST. All six red on 760e800"
     },
     {
       "id": "COR-3182 AC5",
       "status": "met-on-branch",
-      "evidence": "same test: repeated decision ID replays, other decision under it conflicts"
+      "evidence": "same test: repeated decision ID replays, another decision under it conflicts"
     },
     {
       "id": "COR-3182 AC6",
       "status": "met-on-branch",
-      "evidence": "same test: another principal's wait and review answer not-found as an unknown Run; tool never runs"
+      "evidence": "same test: another principal's wait and decision answer as an unknown Run"
     },
     {
       "id": "COR-3182 AC7",
       "status": "met-on-branch",
-      "evidence": "'keeps a pending Temporal approval across a Worker restart': Worker killed while pending and after the decision before the call runs"
+      "evidence": "'keeps a pending Temporal approval across a Worker restart': killed while held and while the settlement is parked; the approve answers after the restart; effect 1"
     },
     {
       "id": "COR-3182 AC8",
       "status": "met-on-branch",
-      "evidence": "same test: lost-result ask retried into one approval; approved non-repeatable call ends BUREAU_APPROVED_CALL_NOT_REPEATABLE non-retryable; tool-approval.test.ts key-order regression"
+      "evidence": "same test: lost ask retried into one approval; lost repeat-safe and non-repeatable results; a settlement retried after its consumed binding was purged fails BUREAU_APPROVED_CALL_NOT_REPEATABLE, effect 1, never held again (red on 760e800); tool-approval.test.ts settlement-record cases (2 red on 760e800)"
     },
     {
       "id": "COR-3182 AC9",
       "status": "met-on-branch",
-      "evidence": "'carries session taint across a Temporal approval wait' passes"
+      "evidence": "'carries session taint across a Temporal approval wait' passes; the approved call is scanned at step 0 (red on 760e800: step 1)"
     },
     {
       "id": "COR-3182 AC10",
       "status": "met-on-branch",
-      "evidence": "session.integration replays the 0.1.0 history and the scenario histories; agent-engine.integration.test.ts passes"
+      "evidence": "session.integration replays the 0.1.0 history, the approved Run's history, and the stale-authority, contended, edited and purged-settlement histories; agent-engine.integration passes"
     },
     {
       "id": "COR-3182 AC11",
       "status": "met-on-branch",
-      "evidence": "toolApproval supported in driver.ts; session scenario's 17-key table and driver.test.ts assert it"
+      "evidence": "toolApproval supported; driver.test.ts and the session capability table assert it"
     },
     {
       "id": "COR-3182 AC12",
       "status": "met-on-branch",
-      "evidence": "temporal-execution.md Tool approvals section, checked line by line against the code"
+      "evidence": "temporal-execution.md Tool approvals: answer after settlement, Cannot approve CONFLICT, already being resolved, edited arguments and reviewPolicy, settlement record, COR-3183 for listing and sweeping"
     },
     {
       "id": "COR-3190 AC1",
       "status": "met-on-branch",
-      "evidence": "session scenario publishesArtifact: owner resolves the same bytes and digest through bureau.assets"
+      "evidence": "session scenario publishesArtifact: the owner resolves the same bytes and digest"
     },
     {
       "id": "COR-3190 AC2",
       "status": "met-on-branch",
-      "evidence": "same: another principal's inspect and resolve reject with AssetNotFoundError"
+      "evidence": "same: another principal gets AssetNotFoundError"
     },
     {
       "id": "COR-3190 AC3",
       "status": "met-on-branch",
-      "evidence": "same: tool result is exactly {status, assetId}; committed result and closed history hold the reference, never the raw bytes. The model's call arguments still carry the base64 body, as on Weft"
+      "evidence": "same: the result deep-equals {status, assetId}; the base64 body is in the history as call arguments but in no tool result row of the committed result or history; mutation proof: echoing the body in the result fails the exact-result assertion, and with it disabled, the no-body assertion"
     },
     {
       "id": "COR-3190 AC4",
       "status": "met-on-branch",
-      "evidence": "activities-assets.test.ts: no asset service, no asset tools. Note: a Weft-backed Bureau registers the asset tools even without assets (they answer not-found), so the criterion's 'as Weft does' clause does not hold"
+      "evidence": "activities-assets.test.ts: with no asset service both asset tools are offered and publish answers not-found (red on 760e800)"
     },
     {
       "id": "COR-3190 AC5",
       "status": "met-on-branch",
-      "evidence": "agent-engine.integration.test.ts runs generated-artifact on both engines and projections match"
+      "evidence": "agent-engine.integration generated-artifact runs on both engines, projections match"
     },
     {
       "id": "COR-3190 AC6",
       "status": "met-on-branch",
-      "evidence": "testing/evaluation/README.md Generated artifacts row"
+      "evidence": "testing/evaluation/README.md unchanged from the stable candidate"
     },
     {
       "id": "COR-3190 AC7",
       "status": "met-on-branch",
-      "evidence": "no capability key added; existing capability assertions pass"
+      "evidence": "no capability key added; capability assertions pass"
     },
     {
       "id": "COR-3190 AC8",
