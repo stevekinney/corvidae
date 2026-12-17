@@ -2458,6 +2458,7 @@
         "src/tokens/runtime/contrast/css-color.ts",
         "src/tokens/runtime/contrast/index.ts",
         "src/tokens/runtime/contrast/measure.ts",
+        "src/tokens/runtime/contrast/pairings.test.ts",
         "src/tokens/runtime/contrast/pairings.ts",
         "src/tokens/runtime/contrast/thresholds.ts",
         "src/tokens/runtime/corpus-documents.test.ts",

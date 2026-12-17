@@ -988,16 +988,28 @@ function addExportPatterns(plan: Plan, workspace: Workspace, manifest: Manifest)
   manifest.exports = exports;
 }
 
-/** Core's manifest: each extracted family is a workspace dependency; export patterns added. */
+/**
+ * Core's manifest: each extracted family is a workspace dependency; a package only a moved
+ * family imported (`qrcode`, with its `@types/qrcode`) leaves core; export patterns added.
+ */
 function writeCoreManifest(plan: Plan): void {
   const path = `${CORE}/package.json`;
   const manifest = readJson<Manifest>(plan.root, path);
   const dependencies = { ...manifest.dependencies };
+  const devDependencies = { ...manifest.devDependencies };
+  const { runtime: coreImports } = importedPackages(plan, CORE);
   for (const workspace of plan.workspaces.values()) {
     if (['core', 'examples', 'tooling'].includes(workspace.name)) continue;
     dependencies[workspace.packageName] = 'workspace:*';
+    const written = readJson<Manifest>(plan.root, `${workspace.directory}/package.json`);
+    for (const name of Object.keys(written.dependencies ?? {})) {
+      if (name === 'svelte' || name.startsWith('@lostgradient/') || coreImports.has(name)) continue;
+      delete dependencies[name];
+      delete devDependencies[`@types/${name.replace(/^@([^/]+)\//, '$1__')}`];
+    }
   }
   manifest.dependencies = sortRecord(dependencies);
+  if (manifest.devDependencies !== undefined) manifest.devDependencies = devDependencies;
   addExportPatterns(plan, plan.workspaces.get('core') as Workspace, manifest);
   writeText(plan, path, `${JSON.stringify(manifest, null, 2)}\n`);
 }
