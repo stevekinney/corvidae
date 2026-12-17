@@ -121,6 +121,30 @@ describe('Table attached rows (cinder#1635)', () => {
       ).toBe('0');
     }
   });
+
+  test('the card form, which tints a row on its ::after, tints the pair together too', () => {
+    const background = (suffix: string, media?: string) =>
+      stackDeclarations(tableCss, 'card', ` .cinder-table__body ${suffix}`, media).get(
+        'background',
+      );
+    expect(
+      background(
+        '.cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(+ .cinder-table__row[data-cinder-attached]:hover)::after',
+        '(hover: hover)',
+      ),
+    ).toBe('var(--_cinder-table-row-hover)');
+    expect(
+      background(
+        '.cinder-table__row:hover:not([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]::after',
+        '(hover: hover)',
+      ),
+    ).toBe('var(--_cinder-table-row-hover)');
+    expect(
+      background(
+        '.cinder-table__row:is([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]::after',
+      ),
+    ).toBe('color-mix(in oklch, var(--cinder-accent-solid), transparent 82%)');
+  });
 });
 
 describe('Table column visibility', () => {

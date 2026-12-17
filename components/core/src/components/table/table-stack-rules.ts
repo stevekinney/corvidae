@@ -479,6 +479,22 @@ const CARD_RULES: readonly StackRule[] = [
     ],
     declarations: 'background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);',
   },
+  // An `attached` row and the row before it read as one (cinder#1635): hovering either tints both,
+  // except an open or current row, which keeps its own tint and lends it to its attached row.
+  {
+    selectors: [
+      '& .cinder-table__body .cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(+ .cinder-table__row[data-cinder-attached]:hover)::after',
+      '& .cinder-table__body .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]::after',
+    ],
+    declarations: 'background: var(--_cinder-table-row-hover);',
+    media: '(hover: hover)',
+  },
+  {
+    selectors: [
+      '& .cinder-table__body .cinder-table__row:is([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]::after',
+    ],
+    declarations: 'background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);',
+  },
   // Inset, inside the tint's shape: the scroll box clips at the tint's edges.
   {
     selectors: [
