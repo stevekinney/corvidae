@@ -1307,7 +1307,7 @@ describe('SegmentedControl — the selected segment is a raised surface pill', (
     const declarations = await declarationsOf(selector);
     const rules = declarations.join('\n');
 
-    expect(rules).toContain('background: var(--cinder-surface-raised);');
+    expect(rules).toContain('background: var(--_cinder-segmented-control-pill);');
     expect(rules).toContain('color: var(--cinder-text-default);');
     expect(rules).not.toContain('--cinder-accent-solid');
     expect(rules).not.toContain('--cinder-accent-contrast');

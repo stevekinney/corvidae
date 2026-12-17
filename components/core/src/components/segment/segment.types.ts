@@ -94,6 +94,13 @@ export type SegmentProps = SharedHtmlAttributes &
     /** Disable just this segment (independent of the control-level `disabled`). */
     disabled?: boolean | undefined;
     /**
+     * Why this segment is disabled, such as "Needs a saved draft". A disabled option is only dimmer
+     * text, so a person cannot tell whether it is broken, loading or deliberately unavailable. The
+     * reason is the segment's native tooltip, which assistive technology reads as its description
+     * because the label already names it, and it is used only while the segment is disabled.
+     */
+    disabledReason?: string | undefined;
+    /**
      * A number drawn after the label in a muted, tabular figure: "Waiting on you 2". It is part of
      * the segment's accessible name ("Waiting on you, 2"), so it never depends on colour. Unlike
      * a Tab's count, zero is shown ("Running 0"); only `undefined` hides it. `'pending'` draws a

@@ -20,6 +20,7 @@
     current = false,
     currentToken = 'page',
     disabled = false,
+    disabledReason,
     controls,
     count,
     leading,
@@ -69,6 +70,7 @@
   const isFocusable = $derived(context.isFocusable(buttonValue));
   const effectiveDisabled = $derived(disabled || context.controlDisabled);
   const isNavigationItem = $derived(context.variant === 'navigation');
+  const reason = $derived(effectiveDisabled && disabledReason ? disabledReason : undefined);
   const anchorDisabled = $derived(effectiveDisabled || href === undefined);
   const elementAttributes = $derived(rest as Omit<HTMLAttributes<HTMLElement>, 'class'>);
   const anchorTabindex = $derived(anchorDisabled ? -1 : elementAttributes.tabindex);
@@ -137,6 +139,7 @@
     data-cinder-segment-value={buttonValue}
     aria-current={current ? currentToken : undefined}
     aria-disabled={anchorDisabled ? 'true' : undefined}
+    title={reason ?? elementAttributes.title}
     tabindex={anchorTabindex}
     class={classNames('cinder-segmented-control-option', customClassName)}
     data-cinder-current={current ? '' : undefined}
@@ -155,6 +158,7 @@
     aria-pressed={context.selectionMode === 'multiple' ? isSelected : undefined}
     aria-controls={role === 'tab' ? controls : undefined}
     aria-disabled={effectiveDisabled ? 'true' : undefined}
+    title={reason ?? elementAttributes.title}
     disabled={context.selectionMode === 'multiple' ? effectiveDisabled : undefined}
     tabindex={isFocusable ? 0 : -1}
     class={classNames('cinder-segmented-control-option', customClassName)}
