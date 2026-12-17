@@ -1,5 +1,11 @@
 import { decisionSurfaceOf } from '../approval-decision-metadata.ts';
-import type { BureauReviews, PendingReview, ResolveReviewInput } from '../bureau-types/reviews.ts';
+import type {
+  BureauReviews,
+  PendingReview,
+  ResolveReviewInput,
+  ReviewResolutionFields,
+  ReviewStatus,
+} from '../bureau-types/reviews.ts';
 import type { EngineAuditEntry } from '../tasks/engine-tasks.ts';
 import type { AgentExecutionReviews } from '../weft-execution-driver.ts';
 
@@ -47,6 +53,28 @@ function decisionAuditEntry(
   };
 }
 
+/** The status a review closes with for each decision. */
+const DECIDED_STATUS: Readonly<Record<ResolveReviewInput['decision'], ReviewStatus>> = {
+  approve: 'approved',
+  deny: 'denied',
+  reject: 'rejected',
+};
+
+/** A closed review as it was asked: pending, without how it closed. */
+function askedOf(closed: PendingReview & ReviewResolutionFields): PendingReview {
+  const {
+    status: _status,
+    resolvedBy: _resolvedBy,
+    resolvedAt: _resolvedAt,
+    resolutionReason: _resolutionReason,
+    answerDigest: _answerDigest,
+    secretRefs: _secretRefs,
+    decisionSurface: _decisionSurface,
+    ...asked
+  } = closed;
+  return { ...asked, status: 'pending' };
+}
+
 /**
  * `bureau.reviews` on a Bureau whose execution engine holds the reviews of its own runs
  * (COR-3184): a review ID the engine claims is read and decided by the engine, and never reaches
@@ -63,6 +91,25 @@ export function routeEngineReviews(
   if (engine === undefined) return weft;
   const owned = (id: string) => engine.owns(id);
   const { audit } = options;
+  /**
+   * Writes the entry of a decision the engine closed the review with, read again from the engine,
+   * when it is `input`'s own: the same decision, by the same decider, with the same reason. The
+   * entry's dedupe key makes it the one the first call wrote, or the one it lost.
+   */
+  async function auditRetriedDecision(input: ResolveReviewInput): Promise<void> {
+    if (audit === undefined) return;
+    const closed = await engine?.get(input.id).catch(() => undefined);
+    if (
+      closed === undefined ||
+      closed.status !== DECIDED_STATUS[input.decision] ||
+      closed.resolvedBy !== input.principal ||
+      closed.resolutionReason !== (closed.kind === 'human-wait' ? undefined : input.reason)
+    ) {
+      return;
+    }
+    const owner = await engine?.owner(input.id).catch(() => undefined);
+    await audit(decisionAuditEntry(askedOf(closed), input, owner, closed));
+  }
   return {
     ...weft,
     // A remembered grant is a Weft chat's; an engine's run keeps none (COR-3184).
@@ -84,7 +131,15 @@ export function routeEngineReviews(
       // The review as it was asked, which the audit entry names, as Weft's does. A read that
       // fails leaves the decision to the engine, which reads the review itself.
       const asked = await engine.get(input.id).catch(() => undefined);
-      const result = await engine.resolve(input);
+      let result: Awaited<ReturnType<BureauReviews['resolve']>>;
+      try {
+        result = await engine.resolve(input);
+      } catch (error) {
+        // A retry of a decision the engine took already is answered as Weft answers it, and
+        // writes the entry the first call may have lost after the engine committed.
+        await auditRetriedDecision(input);
+        throw error;
+      }
       // The decision stands whatever these reads find: the entry then names what it can.
       const [owner, decided] = await Promise.all([
         engine.owner(input.id).catch(() => undefined),

@@ -3,9 +3,9 @@
  * operations, as a Weft-backed Bureau serves its own tasks (COR-3188), against a real Temporal
  * server: listed and read as task views from visibility and each Run, filtered and paged, kept
  * from every other principal but one holding the cross-owner scope, listed the same by a new host,
- * continued on their context through `bureau.tasks.start`, audited when started and decided, and a
- * decision's surface kept on the conversation, the closed review and the audit entry. Its Workers
- * run in this process.
+ * continued on their context through `bureau.tasks.start`, audited when started, cancelled and
+ * decided, kept off attention while they wait on a person, and a decision's surface kept on the
+ * conversation, the closed review and the audit entry. Its Workers run in this process.
  */
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -49,11 +49,15 @@ const scope = 'corvidae-tasks';
 const taskQueue = 'corvidae-tasks';
 
 const LISTS = 'lists Temporal sessions through bureau.tasks';
-const AUDITS = 'audits Temporal starts and review decisions';
+const AUDITS = 'audits Temporal start, cancel and review decisions';
 const OWNERS = 'keeps Temporal tasks with their owner';
 const RESTARTS = 'lists Temporal tasks after a host restart';
 const CONTINUES = 'continues a Temporal context through bureau.tasks.start';
 const SURFACE = "keeps a Temporal decision's surface";
+const ATTENTION = 'keeps a waiting Temporal session off bureau.attention as Weft does';
+
+/** The agent the Bureau admits with a review before its first step. */
+const PRE_START = 'approval-safe';
 
 /** The owners of record a credential's subject gives, as the management operations derive them. */
 const ALICE = 'api-key:alice';
@@ -80,11 +84,13 @@ function host() {
       client: environment.client,
       taskQueue,
       resolveAgent: (name) =>
-        (APPROVAL_AGENTS as readonly string[]).includes(name)
-          ? approvalDefinition
-          : name === BROKEN
-            ? { revision: 'broken-r1', maximumSteps: 1 }
-            : undefined,
+        name === PRE_START
+          ? { ...approvalDefinition, reviewBeforeStart: true }
+          : (APPROVAL_AGENTS as readonly string[]).includes(name)
+            ? approvalDefinition
+            : name === BROKEN
+              ? { revision: 'broken-r1', maximumSteps: 1 }
+              : undefined,
     }),
   });
 }
@@ -320,21 +326,33 @@ try {
       assert.equal(read.status, 'completed');
       assert.equal(completed.finishReason, read.result.finishReason);
       assert.equal(completed.failure, null);
+      assert.equal(completed.statusMessage, null);
       const failed = await viewAt(broken.run.id, 'failed');
       assert.equal(failed.finishReason, 'error');
       assert.equal(failed.agentName, BROKEN);
+      // Weft's failure: the error's code, and null where the engine does not know a field.
+      assert.deepEqual(failed.failure, {
+        step: null,
+        errorCode: 'BUREAU_DEFINITION_UNAVAILABLE',
+        errorKind: null,
+        toolCall: null,
+      });
+      assert.equal(failed.statusMessage, 'The pinned Bureau agent definition is unavailable.');
       const cancel = await bureau.tasks.cancel(canceled.run.id);
       assert.deepEqual(cancel, { receipt: 'cancel-requested' });
       const stopped = await viewAt(canceled.run.id, 'canceled');
       assert.equal(stopped.finishReason, 'aborted');
       assert.equal(stopped.failure, null);
+      assert.equal(stopped.statusMessage, null);
       assert.equal(stopped.cleanup, 'canceled');
       assert.deepEqual(stopped.openWaits, []);
       // A repeated cancel finds the Run settled, as Weft's does.
       assert.deepEqual(await bureau.tasks.cancel(canceled.run.id), { receipt: 'canceled' });
       const timedOut = await viewAt(timedOutId, 'failed');
       assert.equal(timedOut.finishReason, 'error');
+      // A timeout is no error the Run raised, so it has no code; its message is the Workflow's.
       assert.equal(timedOut.failure, null);
+      assert.match(timedOut.statusMessage ?? '', /timed out/i);
     });
 
     // AC3: the listing filters by context, agent, status and owner, and pages by token with the
@@ -484,6 +502,69 @@ try {
       assert.deepEqual(forBob.records, []);
     });
 
+    // AC5: a cancel through `bureau.tasks` writes Weft's `run.aborted` entry once, with no
+    // principal, as Weft's action stream writes it, even though the Run was cancelled twice.
+    await check(AUDITS, 'audits the routed cancel', async () => {
+      const trail = bureau.internals.auditTrail;
+      assert(trail !== undefined);
+      const aborted = await trail.query({ runId: canceled.run.id, type: 'run.aborted' });
+      assert.equal(aborted.length, 1, JSON.stringify(aborted));
+      const [entry] = aborted;
+      assert.equal(entry?.principal, undefined);
+      // The rest of Weft's event depends on the runtime's `Event`; the unit test compares the
+      // whole of it with Weft's own entry.
+      const detail = entry?.detail as Record<string, unknown> | undefined;
+      assert.equal(detail?.['reason'], 'Aborted via API');
+      assert.equal(
+        detail?.['error'],
+        JSON.stringify({
+          name: 'AbortAgentRunError',
+          message: 'Aborted via API',
+          kind: 'abort',
+          code: 'ABORTED',
+        }),
+      );
+      assert(detail !== undefined && !('step' in detail) && !('usage' in detail));
+      const forAlice = await bureau.audit.query({ runId: canceled.run.id }, { owner: ALICE });
+      assert(
+        forAlice.records.some((record) => record.type === 'run.aborted'),
+        JSON.stringify(forAlice),
+      );
+    });
+
+    // AC4: a Run waiting on a person, for a tool call's approval or for its review before it
+    // starts, is the person's work, as on Weft: attention names neither, nor does either view.
+    await check(ATTENTION, 'keeps waiting Temporal sessions off attention', async () => {
+      const waiting = await start(PRE_START, 'tasks-pre-start');
+      const preStartId = await heldReview(waiting);
+      const review = await bureau.reviews.get(preStartId);
+      assert.equal(review?.kind, 'human-wait');
+      for (const id of [held.run.id, waiting.run.id]) {
+        const view = await bureau.tasks.get(id);
+        assert.equal(view?.status, 'input-required', id);
+        assert.deepEqual(view?.attention, [], id);
+        assert.equal(view?.stalledSince, null, id);
+      }
+      const attention = await bureau.attention();
+      for (const id of [held.run.id, waiting.run.id]) {
+        assert(
+          !attention.items.some((item) => 'runId' in item && item.runId === id),
+          JSON.stringify(attention.items),
+        );
+      }
+      const stalled = await bureau.tasks.list({
+        principal: ALICE,
+        attention: 'stalled',
+        limit: 100,
+      });
+      assert.deepEqual(
+        stalled.tasks.map((task) => task.id).filter((id) => id.startsWith('bureau-')),
+        [],
+      );
+      await bureau.reviews.resolve({ id: preStartId, decision: 'deny', principal: ALICE });
+      await handle(waiting).result();
+    });
+
     // AC11: where a decision was made reaches the conversation's outcome row, the closed review
     // and the decision's audit entry, as on Weft.
     await check(SURFACE, 'keeps the surface of a Temporal decision', async () => {
@@ -553,7 +634,7 @@ try {
       .catch(() => undefined);
   });
 
-  for (const name of [LISTS, OWNERS, CONTINUES, AUDITS, SURFACE]) verified(name);
+  for (const name of [LISTS, OWNERS, CONTINUES, AUDITS, SURFACE, ATTENTION]) verified(name);
 
   // AC9: every Run's history replays on the current code.
   await check(RESTARTS, 'replays the histories of the listed Runs', async () => {

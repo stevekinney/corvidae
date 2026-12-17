@@ -119,9 +119,10 @@ export interface TemporalBureauExecutionOptions {
    * How long `bureau.reviews` waits for each Run it lists to be described and to answer the Query
    * that reads its reviews, in milliseconds, as a client deadline on those calls (COR-3184). A Run
    * that does not answer in time, such as one no Worker serves, is left out of that listing.
-   * `bureau.tasks` waits as long for each Run's state or result (COR-3188), but still lists a Run
-   * that does not answer, with what visibility says of it. Left out, 5 seconds. At most one hour: a longer one is refused with `BAD_REQUEST` when the
-   * driver is constructed.
+   * `bureau.tasks` waits as long for its visibility listing and for each Run's state or result
+   * (COR-3188), and leaves out a running or completed Run that does not answer, whose status needs
+   * that read. Left out, 5 seconds. At most one hour: a longer one is refused with `BAD_REQUEST`
+   * when the driver is constructed.
    */
   readonly reviewListTimeoutMilliseconds?: number;
 }

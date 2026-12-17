@@ -337,6 +337,7 @@ import { routeEngineGoals } from './engine-goals';
 import { createTasks } from './tasks/create-tasks';
 import {
   executionRunHost,
+  rememberWeftTaskStart,
   routeEngineTaskRegistry,
   routeEngineTaskStart,
   type EngineAuditEntry,
@@ -5320,8 +5321,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     }
   }
   // COR-3188: on a Bureau whose execution engine holds runs of its own, a task ID the engine claims
-  // is read and cancelled there; every other is the registry's, as before.
-  const routedTaskRegistry = routeEngineTaskRegistry(tasks, selectedExecution);
+  // is read and cancelled there, a cancel writing Weft's `run.aborted`; every other is the
+  // registry's, as before.
+  const routedTaskRegistry = routeEngineTaskRegistry(tasks, selectedExecution, recordEngineAudit);
   // COR-1707: `start` is a session run over the task input, returned as a handle; the reads and
   // the cancel are the registry's and the Bureau's own, and `events` reads the `run` owner.
   const bureauTasks = createTasks({
@@ -5372,13 +5374,25 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
     },
   }) as Bureau<D>['tasks'];
+  // COR-3188: A2A is Weft's alone, so it starts every task through the Bureau's own start, as it
+  // did before `bureau.tasks.start` continued an engine's contexts.
+  rememberWeftTaskStart(bureauTasks, startTask);
 
-  /** COR-3188 — an audit entry about a run the execution engine holds is that run's owner's. */
+  /**
+   * COR-3188 — an audit entry about a run the execution engine holds is that run's owner's. Once
+   * the engine no longer holds the run, the entry names its owner itself where it records one, as
+   * Weft reads an entry whose subject may be gone.
+   */
   async function auditOwnerOf(runId: string, detail: unknown): Promise<string | undefined> {
     const executionTasks = selectedExecution?.tasks;
-    return executionTasks?.owns(runId) === true
-      ? executionTasks.owner(runId)
-      : ownerOf({ kind: 'audit', runId, detail });
+    if (executionTasks?.owns(runId) !== true) return ownerOf({ kind: 'audit', runId, detail });
+    const owner = await executionTasks.owner(runId);
+    if (owner !== undefined) return owner;
+    const recorded =
+      typeof detail === 'object' && detail !== null
+        ? (detail as { owner?: unknown }).owner
+        : undefined;
+    return typeof recorded === 'string' ? recorded : undefined;
   }
   const audit = createAudit({
     trail: () => auditTrailInstance,

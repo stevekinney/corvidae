@@ -612,8 +612,13 @@ export interface TaskRegistryHost {
    */
   readonly executionRuns?:
     ((filter: TaskExecutionRunFilter) => Promise<readonly TaskView[]>) | undefined;
-  /** COR-3188 — whether `taskId` names a run of the execution engine, which a page then keeps. */
+  /** COR-3188 — whether `taskId` has the shape of a run of the execution engine. */
   readonly ownsExecutionRun?: ((taskId: string) => boolean) | undefined;
+  /**
+   * COR-3188 — whether the execution engine still holds the run `taskId` names, which a page then
+   * keeps: a run deleted since the listing started is skipped, as a task removed since is.
+   */
+  readonly holdsExecutionRun?: ((taskId: string) => Promise<boolean>) | undefined;
   /**
    * COR-2526 — the state of the workflow claim of `taskId`'s run, read for a live write of the
    * run's usage, stall or loop, which only the run's current holder may make. `elsewhere` is
@@ -1799,17 +1804,15 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
 
   /**
    * COR-3188 — the runs of the selected execution engine that match `query`, listed beside the
-   * tasks that have records. They record no origin and no parent run, so a filter on either matches
-   * none of them, and an A2A listing (`topLevelOnly`) never holds one. The engine is asked for the
+   * tasks that have records. A goal's attempt has the goal's origin, as on Weft, and no other run
+   * records one. An A2A listing (`topLevelOnly`) never holds one, A2A being Weft's alone, and no
+   * sibling filter does, its task being resolved from the records. The engine is asked for the
    * owner, context, agent and status, and every filter a view can match is judged again here.
    */
   async function executionRunViews(query: TaskListQuery<unknown>): Promise<TaskView[]> {
     if (
       host.executionRuns === undefined ||
       query.topLevelOnly === true ||
-      query.origin !== undefined ||
-      query.parentRunId !== undefined ||
-      query.parentContextId !== undefined ||
       query.siblingsOf !== undefined
     ) {
       return [];
@@ -1827,6 +1830,11 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         (query.contextId === undefined || view.contextId === query.contextId) &&
         (query.agentName === undefined || view.agentName === query.agentName) &&
         (query.status === undefined || view.status === query.status) &&
+        (query.origin === undefined || view.origin?.kind === query.origin) &&
+        (query.parentRunId === undefined ||
+          taskOriginParentOf(view.origin) === query.parentRunId) &&
+        (query.parentContextId === undefined ||
+          taskOriginParentContextOf(view.origin) === query.parentContextId) &&
         (query.workflow === undefined || view.workflow.type === query.workflow) &&
         (query.attention === undefined || view.attention.includes(query.attention)) &&
         matchesFailureFilters(view, query),
@@ -1924,14 +1932,12 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     const tasks: T[] = [];
     for (const entry of record.entries.slice(position, end)) {
       // An entry is a task with a record, an engine run the engine still holds (COR-2423), or a
-      // run of the execution engine (COR-3188), which keeps no record here to be removed.
-      if (
-        host.ownsExecutionRun?.(entry.id) === true ||
-        (await kv.has(recordKey(entry.id))) ||
-        (await host.holdsEngineRun?.(entry.id)) === true
-      ) {
-        tasks.push(entry.value);
-      }
+      // run the execution engine still holds (COR-3188), which keeps no record here.
+      const held =
+        host.ownsExecutionRun?.(entry.id) === true
+          ? (await host.holdsExecutionRun?.(entry.id)) !== false
+          : (await kv.has(recordKey(entry.id))) || (await host.holdsEngineRun?.(entry.id)) === true;
+      if (held) tasks.push(entry.value);
     }
     let nextPageToken: string | null = null;
     if (end < record.entries.length || record.continuation !== null) {

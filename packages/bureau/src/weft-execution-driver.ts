@@ -164,15 +164,23 @@ export interface AgentExecutionTasks {
   owns(id: string): boolean;
   /** The owner of record of the run, or `undefined` when there is none. */
   owner(id: string): Promise<string | undefined>;
+  /**
+   * Whether this Bureau's engine still holds the run: `false` only once the engine says it is
+   * gone, so a run that cannot be read in time is still held.
+   */
+  holds(id: string): Promise<boolean>;
   /** The run as a task view, or `undefined` when this Bureau's engine holds no such run. */
   get(id: string): Promise<TaskView | undefined>;
   /**
-   * Every run of this Bureau that may match `filter`, as task views. A run the engine lists is
-   * always listed, even when it cannot be read in time, with what the listing alone says of it.
+   * Every run of this Bureau that may match `filter`, as task views. A run whose status needs a
+   * read that does not answer in time is left out, so no listing holds a status it may not have.
    */
   list(filter: TaskExecutionRunFilter): Promise<readonly TaskView[]>;
-  /** Cancels the run as its owner, as `bureau.tasks.cancel` does; `undefined` for no such run. */
-  cancel(id: string): Promise<TaskCancelOutcome | undefined>;
+  /**
+   * Cancels the run as its owner, as `bureau.tasks.cancel` does, waiting up to `waitMilliseconds`
+   * for it to report itself canceled; `undefined` for no such run.
+   */
+  cancel(id: string, waitMilliseconds?: number): Promise<TaskCancelOutcome | undefined>;
   /** Settles with the run's result once it completed, as a Weft task's handle does. */
   result(id: string): Promise<RunResult>;
 }

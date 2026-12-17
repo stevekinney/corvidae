@@ -3,7 +3,8 @@
  * a Weft tool approval expires (COR-3183), against a real Temporal server. A decision that lands
  * after the lapse is answered as Weft answers one on an expired review, and a Run whose step held
  * only calls that lapsed ends with that step's result. The test starts and kills the Worker
- * process this scenario asks for, which runs the Runs as well as their Activities.
+ * process this scenario asks for, which runs the Runs as well as their Activities. It runs one
+ * phase, its second argument: `lapse` or `restart`.
  */
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -38,7 +39,12 @@ import {
   APPROVAL_WORKER_START,
 } from './session-approval-protocol.test-support';
 
-const [workflowsPath] = process.argv.slice(2);
+const [workflowsPath, phase] = process.argv.slice(2);
+/**
+ * Each phase runs in a process of its own, so neither waits out the other's approval lifetimes:
+ * `lapse` lets approvals lapse on a running Worker, and `restart` across a killed one.
+ */
+assert(phase === 'lapse' || phase === 'restart', `Unknown phase "${phase}".`);
 assert(workflowsPath);
 const parentInput = createInterface({ input: process.stdin });
 const parentLines = parentInput[Symbol.asyncIterator]();
@@ -235,6 +241,7 @@ try {
 
   await lapsingWorker.runUntil(() =>
     lastingWorker.runUntil(async () => {
+      if (phase !== 'lapse') return;
       // AC1, AC2, AC6: a call no one decides lapses at its binding's expiry, on a timer of
       // Workflow time: the Run no longer offers it, the call never runs, and every decision after
       // the lapse is answered as Weft answers one on an expired review.
@@ -657,8 +664,6 @@ try {
           await tie.dispose();
         }
       });
-      verified(EXPIRES);
-      verified(ENDS);
     }),
   );
 
@@ -666,89 +671,91 @@ try {
   // which first meets each Run through a Query that replays its history, lets one call lapse at
   // the same binding expiry, never before it, and settles the other, decided before its lapse,
   // once. Each wait reports no wake time, as Weft's does for an approval.
-  await check(RESTARTS, 'a Worker killed while approvals are held', async () => {
-    const workerFor = (taskQueue: string, lifetime: string) =>
-      `${APPROVAL_WORKER_START}${JSON.stringify([
-        environment.address,
-        environment.namespace ?? 'default',
-        taskQueue,
-        journalPath,
-        approvalPath,
-        savedPath,
-        'plain',
-        workflowsPath,
-        lifetime,
-      ])}`;
-    await askTest(workerFor('corvidae-expiry-crash', String(RESTART_TTL_MILLISECONDS)));
-    const lapse = await start(crash, 'approval', 'restart-lapse');
-    const before = await held(crash, lapse);
-    assert.equal(before.wakeAt, null);
-    await askTest(APPROVAL_WORKER_KILL);
-    // The call decided after the restart lasts the default lifetime, so no wait for the
-    // replacement races its lapse.
-    await askTest(workerFor('corvidae-expiry-kept', ''));
-    const kept = await start(keeping, 'approval', 'restart-kept');
-    const keptBefore = await held(keeping, kept);
-    assert.equal(keptBefore.wakeAt, null);
-    await askTest(APPROVAL_WORKER_KILL);
-    const [crashReplacement, keptReplacement] = await Promise.all([
-      Worker.create({
-        connection,
-        taskQueue: 'corvidae-expiry-crash',
-        workflowsPath,
-        activities: approvalActivities({
+  const phaseTests = phase === 'lapse' ? [EXPIRES, ENDS] : [RESTARTS];
+  if (phase === 'restart')
+    await check(RESTARTS, 'a Worker killed while approvals are held', async () => {
+      const workerFor = (taskQueue: string, lifetime: string) =>
+        `${APPROVAL_WORKER_START}${JSON.stringify([
+          environment.address,
+          environment.namespace ?? 'default',
+          taskQueue,
           journalPath,
-          approvals,
-          savedResults,
-          approvalBindingTtlMs: RESTART_TTL_MILLISECONDS,
+          approvalPath,
+          savedPath,
+          'plain',
+          workflowsPath,
+          lifetime,
+        ])}`;
+      await askTest(workerFor('corvidae-expiry-crash', String(RESTART_TTL_MILLISECONDS)));
+      const lapse = await start(crash, 'approval', 'restart-lapse');
+      const before = await held(crash, lapse);
+      assert.equal(before.wakeAt, null);
+      await askTest(APPROVAL_WORKER_KILL);
+      // The call decided after the restart lasts the default lifetime, so no wait for the
+      // replacement races its lapse.
+      await askTest(workerFor('corvidae-expiry-kept', ''));
+      const kept = await start(keeping, 'approval', 'restart-kept');
+      const keptBefore = await held(keeping, kept);
+      assert.equal(keptBefore.wakeAt, null);
+      await askTest(APPROVAL_WORKER_KILL);
+      const [crashReplacement, keptReplacement] = await Promise.all([
+        Worker.create({
+          connection,
+          taskQueue: 'corvidae-expiry-crash',
+          workflowsPath,
+          activities: approvalActivities({
+            journalPath,
+            approvals,
+            savedResults,
+            approvalBindingTtlMs: RESTART_TTL_MILLISECONDS,
+          }),
         }),
-      }),
-      Worker.create({
-        connection,
-        taskQueue: 'corvidae-expiry-kept',
-        workflowsPath,
-        activities: approvalActivities({ journalPath, approvals, savedResults }),
-      }),
-    ]);
-    await crashReplacement.runUntil(() =>
-      keptReplacement.runUntil(async () => {
-        // A Query reaches each Run first, so the replacement replays its history to answer it.
-        const lapseAfter = await crash.execution.wait(lapse, principal);
-        assert(
-          lapseAfter.status === 'not-waiting' ||
-            (lapseAfter.status === 'waiting' && lapseAfter.wakeAt === null),
-          JSON.stringify(lapseAfter),
-        );
-        const keptAfter = await held(keeping, kept);
-        assert.deepEqual(keptAfter.review, keptBefore.review);
-        assert.equal(keptAfter.wakeAt, null);
-        assert.deepEqual(
-          await decide(
-            keeping,
-            kept,
-            decision(keptAfter.review, 'restart-kept/approve', 'approve'),
-          ),
-          { status: 'admitted', decision: 'approve' },
-        );
-        await handle(kept).result();
-        await handle(lapse).result();
-        // The lapse is the binding's expiry the Run showed before the kill, never earlier.
-        const expiresAt = before.review.expiresAt;
-        assert(expiresAt !== undefined);
-        assert.deepEqual(await committedExpiries(lapse), [expiresAt]);
-        const lapseState = await stateOf(lapse);
-        const [lapsed] = lapseState.expired ?? [];
-        assert.equal(lapsed?.wait.reviewId, before.review.reviewId);
-        assert.equal(lapsed?.wait.expiresAt, expiresAt);
-        assert((lapsed?.at ?? 0) >= expiresAt, JSON.stringify(lapsed));
-      }),
-    );
-    assert.equal(count('effect:transfer:restart-kept'), 1);
-    assert.equal(count('effect:transfer:restart-lapse'), 0);
-    assert.equal(count('generate:restart-lapse:1'), 0);
-  });
+        Worker.create({
+          connection,
+          taskQueue: 'corvidae-expiry-kept',
+          workflowsPath,
+          activities: approvalActivities({ journalPath, approvals, savedResults }),
+        }),
+      ]);
+      await crashReplacement.runUntil(() =>
+        keptReplacement.runUntil(async () => {
+          // A Query reaches each Run first, so the replacement replays its history to answer it.
+          const lapseAfter = await crash.execution.wait(lapse, principal);
+          assert(
+            lapseAfter.status === 'not-waiting' ||
+              (lapseAfter.status === 'waiting' && lapseAfter.wakeAt === null),
+            JSON.stringify(lapseAfter),
+          );
+          const keptAfter = await held(keeping, kept);
+          assert.deepEqual(keptAfter.review, keptBefore.review);
+          assert.equal(keptAfter.wakeAt, null);
+          assert.deepEqual(
+            await decide(
+              keeping,
+              kept,
+              decision(keptAfter.review, 'restart-kept/approve', 'approve'),
+            ),
+            { status: 'admitted', decision: 'approve' },
+          );
+          await handle(kept).result();
+          await handle(lapse).result();
+          // The lapse is the binding's expiry the Run showed before the kill, never earlier.
+          const expiresAt = before.review.expiresAt;
+          assert(expiresAt !== undefined);
+          assert.deepEqual(await committedExpiries(lapse), [expiresAt]);
+          const lapseState = await stateOf(lapse);
+          const [lapsed] = lapseState.expired ?? [];
+          assert.equal(lapsed?.wait.reviewId, before.review.reviewId);
+          assert.equal(lapsed?.wait.expiresAt, expiresAt);
+          assert((lapsed?.at ?? 0) >= expiresAt, JSON.stringify(lapsed));
+        }),
+      );
+      assert.equal(count('effect:transfer:restart-kept'), 1);
+      assert.equal(count('effect:transfer:restart-lapse'), 0);
+      assert.equal(count('generate:restart-lapse:1'), 0);
+    });
   // AC9: every expiry Run's history, timers included, replays on the current Workflow code.
-  await check(RESTARTS, 'replays the histories of approvals that lapsed', async () => {
+  await check(phaseTests, 'replays the histories of approvals that lapsed', async () => {
     const histories = await Promise.all(
       replays.map(async (reference) => ({
         workflowId: handle(reference).workflowId,
@@ -765,7 +772,7 @@ try {
       [],
     );
   });
-  verified(RESTARTS);
+  for (const name of phaseTests) verified(name);
   await Promise.all([lapsing.dispose(), lasting.dispose(), crash.dispose(), keeping.dispose()]);
   assert.deepEqual([...failures], [], 'Every failed case is reported above.');
   process.stdout.write('Bureau Temporal approval expiry verified.\n');
