@@ -546,14 +546,20 @@ describe.each(lanes)('on the $version lane', ({ version, mode, discovery }) => {
     const archetypes = result.archetypes as Array<{
       name: string;
       purpose: string;
-      focalElement: string;
+      focalElement?: string;
       components: Array<{ id: string }>;
     }>;
     expect(archetypes.map((archetype) => archetype.name)).toEqual(
       expect.arrayContaining(['Focus list', 'Collection', 'Conversation', 'Browse']),
     );
+    // All eleven pages Cinder ships, not only the brand book's eight.
+    expect(archetypes).toHaveLength(11);
+    expect(archetypes.map((archetype) => archetype.name)).toEqual(
+      expect.arrayContaining(['Form', 'Map', 'Record']),
+    );
     for (const archetype of archetypes) {
       expect(archetype.purpose).not.toBe('');
+      // A page that holds no focal element has none, rather than an empty one.
       expect(archetype.focalElement).not.toBe('');
       expect(archetype.components.length).toBeGreaterThan(0);
     }

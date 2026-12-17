@@ -5,6 +5,10 @@
  * archetypes and the components it names all come from the documents, so a topic cannot say
  * anything the authored text does not. No sentence of guidance is written here.
  *
+ * The brand book lists eight archetypes; Cinder ships eleven pages, and the other three (Form, Map
+ * and Record) are read from their own pages, which hold a title, a one-line purpose and markup but
+ * no focal element.
+ *
  * The projection is pure: it takes the documents' text and the component knowledge, and imports no
  * Node or Bun API. The build runs it (`write-knowledge-assets.ts`) and the Worker serves its result.
  *
@@ -293,11 +297,70 @@ function archetypesOf(text: string, knowledge: ComponentKnowledge): GuidanceArch
   return archetypes;
 }
 
+/** The page archetype documents (`form.html`), by file name. */
+export type ArchetypeSources = Readonly<Record<string, string>>;
+
+const ARCHETYPE_TITLE = /<title>\s*(.+?)\s+archetype\s*<\/title>/iu;
+const ARCHETYPE_CARD = /<!--\s*@dsCard\b([\s\S]*?)-->/u;
+const ARCHETYPE_SUBTITLE = /\bsubtitle="([^"]*)"/u;
+const CLASS_ATTRIBUTE = /\bclass="([^"]*)"/gu;
+
+/**
+ * An archetype the brand book does not list, read from its own page: its name from the title, its
+ * purpose from the card's subtitle, and the components its markup composes from the `cinder-*`
+ * classes that are a component's. The page names no focal element, so the archetype has none.
+ */
+function archetypeFromPage(
+  file: string,
+  html: string,
+  knowledge: ComponentKnowledge,
+): GuidanceArchetype {
+  const name = ARCHETYPE_TITLE.exec(html)?.[1];
+  const subtitle = ARCHETYPE_SUBTITLE.exec(ARCHETYPE_CARD.exec(html)?.[1] ?? '')?.[1];
+  if (name === undefined || subtitle === undefined) {
+    throw new Error(`The archetype page ${file} gives no title or no card subtitle.`);
+  }
+  const lead = `${name}: `;
+  const known = new Set(knowledge.components.map((component) => component.id));
+  const components = new Set<string>();
+  for (const [, classes] of html.matchAll(CLASS_ATTRIBUTE)) {
+    for (const token of classes!.split(/\s+/u)) {
+      if (!token.startsWith('cinder-')) continue;
+      const id = token.slice('cinder-'.length).split('__')[0]!;
+      if (known.has(id)) components.add(id);
+    }
+  }
+  const purpose = (subtitle.startsWith(lead) ? subtitle.slice(lead.length) : subtitle).trim();
+  return {
+    name,
+    purpose: purpose.charAt(0).toUpperCase() + purpose.slice(1),
+    components: [...components],
+  };
+}
+
+/**
+ * The archetypes whose page the brand book has no bullet for. A page is covered by the bullet
+ * that is named for it, or that begins with its name ("Detail with inspector" covers Detail).
+ */
+function undocumentedArchetypes(
+  documented: readonly GuidanceArchetype[],
+  sources: ArchetypeSources,
+  knowledge: ComponentKnowledge,
+): GuidanceArchetype[] {
+  const covered = (name: string): boolean =>
+    documented.some((entry) => entry.name === name || entry.name.startsWith(`${name} `));
+  return Object.entries(sources)
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .map(([file, html]) => archetypeFromPage(file, html, knowledge))
+    .filter((archetype) => !covered(archetype.name));
+}
+
 /** One topic, projected from `documents` as `definition` says. */
 export function projectTopic(
   definition: TopicDefinition,
   documents: GuidanceDocuments,
   knowledge: ComponentKnowledge,
+  archetypeSources: ArchetypeSources = {},
 ): GuidanceTopic {
   const bodies = definition.sections.map((source) => ({
     heading: source.heading,
@@ -307,13 +370,17 @@ export function projectTopic(
     if (body === '') throw new Error(`The "${heading}" section is empty.`);
   }
   const text = bodies.map(({ heading, body }) => `## ${heading}\n\n${body}`).join('\n\n');
-  const archetypes =
+  const documented =
     definition.archetypes === undefined
       ? undefined
       : archetypesOf(
           plainText(sectionLines(documents[definition.archetypes.document], definition.archetypes)),
           knowledge,
         );
+  const archetypes =
+    documented === undefined
+      ? undefined
+      : [...documented, ...undocumentedArchetypes(documented, archetypeSources, knowledge)];
   const components = new Set([
     ...componentIds(text, knowledge),
     ...(archetypes ?? []).flatMap((archetype) => archetype.components),
@@ -332,9 +399,10 @@ export function projectTopic(
 export function projectGuidance(
   documents: GuidanceDocuments,
   knowledge: ComponentKnowledge,
+  archetypeSources: ArchetypeSources,
 ): { index: GuidanceSummary[]; topics: GuidanceTopic[] } {
   const topics = GUIDANCE_TOPICS.map((definition) =>
-    projectTopic(definition, documents, knowledge),
+    projectTopic(definition, documents, knowledge, archetypeSources),
   );
   return {
     index: topics.map(({ topic, summary }) => ({ topic, summary })),

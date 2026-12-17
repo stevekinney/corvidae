@@ -9,6 +9,7 @@ import {
   type GuidanceDocuments,
   type TopicDefinition,
 } from './guidance-projection.ts';
+import { readArchetypeSources } from './write-knowledge-assets.ts';
 
 const component = (id: string, exportName: string) => ({
   id,
@@ -157,6 +158,60 @@ describe('projectTopic', () => {
     ).toThrow('"Empty section" section is empty');
   });
 
+  describe('an archetype page the brand book has no bullet for', () => {
+    const definition: TopicDefinition = {
+      topic: 'page-archetypes',
+      sections: [{ document: 'brand-book', heading: 'Page archetypes' }],
+      archetypes: { document: 'brand-book', heading: 'Page archetypes' },
+    };
+    const withBullet = {
+      ...documents,
+      'brand-book':
+        '## Page archetypes\n\n- **Focus list.** A short list. Components: `Section`. Focal element: the first row.\n',
+    };
+    const page = (title: string, subtitle: string, body: string): string =>
+      `<!-- @dsCard group="Page archetypes" height=640 subtitle="${subtitle}" -->\n<title>${title} archetype</title>\n${body}`;
+
+    test('is read from its own page: name, purpose and the components its classes name', () => {
+      const { archetypes, components } = projectTopic(definition, withBullet, knowledge, {
+        'form.html': page(
+          'Form',
+          'Form: one column of fields.',
+          '<main class="arch"><section class="cinder-section cinder-section__title cinder-_private"></section><div class="cinder-data-list"></div><p class="cinder-not-a-component"></p></main>',
+        ),
+        'focus-list.html': page('Focus list', 'Focus list: covered by the bullet.', ''),
+      });
+      expect(archetypes).toEqual([
+        {
+          name: 'Focus list',
+          purpose: 'A short list.',
+          components: ['section'],
+          focalElement: 'the first row.',
+        },
+        { name: 'Form', purpose: 'One column of fields.', components: ['section', 'data-list'] },
+      ]);
+      expect(components).toEqual(['section', 'data-list']);
+    });
+
+    test('is covered by a bullet whose name begins with its own', () => {
+      const bullet = {
+        ...documents,
+        'brand-book':
+          '## Page archetypes\n\n- **Detail with inspector.** One record. Components: `Section`. Focal element: the title.\n',
+      };
+      const { archetypes } = projectTopic(definition, bullet, knowledge, {
+        'detail.html': page('Detail', 'Detail: one record.', ''),
+      });
+      expect(archetypes?.map((archetype) => archetype.name)).toEqual(['Detail with inspector']);
+    });
+
+    test('fails on a page with no title or no card subtitle', () => {
+      expect(() =>
+        projectTopic(definition, withBullet, knowledge, { 'map.html': '<p>No title.</p>' }),
+      ).toThrow('map.html gives no title or no card subtitle');
+    });
+  });
+
   test('fails on an archetype bullet it cannot read', () => {
     const broken = {
       ...documents,
@@ -181,7 +236,8 @@ describe('the shipped documents', () => {
   test('every topic projects, and the text of each is the documents’ own', async () => {
     const { readGuidanceDocuments } = await import('./write-knowledge-assets.ts');
     const real = await readGuidanceDocuments();
-    const { index, topics } = projectGuidance(real, componentKnowledge());
+    const pages = await readArchetypeSources();
+    const { index, topics } = projectGuidance(real, componentKnowledge(), pages);
     expect(index.map((entry) => entry.topic)).toEqual(GUIDANCE_TOPICS.map((entry) => entry.topic));
     for (const topic of topics) {
       expect(topic.text).not.toMatch(/\]\((\.\.?\/|[a-z-]+\.md)/u);
@@ -189,7 +245,18 @@ describe('the shipped documents', () => {
       expect(topic.summary.length).toBeGreaterThan(0);
     }
     const archetypes = topics.find((entry) => entry.topic === 'page-archetypes')?.archetypes ?? [];
-    expect(archetypes.length).toBeGreaterThanOrEqual(8);
+    // Every page Cinder ships is an archetype: the brand book's bullets, and the pages it has none for.
+    expect(Object.keys(pages)).toHaveLength(11);
+    expect(archetypes).toHaveLength(Object.keys(pages).length);
+    expect(archetypes.map((archetype) => archetype.name)).toEqual(
+      expect.arrayContaining(['Form', 'Map', 'Record']),
+    );
     for (const archetype of archetypes) expect(archetype.components.length).toBeGreaterThan(0);
+    for (const name of ['Form', 'Map', 'Record']) {
+      const archetype = archetypes.find((entry) => entry.name === name);
+      expect(archetype?.purpose).not.toBe('');
+      // The page holds no focal element, and none is made up.
+      expect(archetype?.focalElement).toBeUndefined();
+    }
   });
 });

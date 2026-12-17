@@ -35,7 +35,8 @@ export const guidanceIndexSchema = z.object({ topics: z.array(guidanceSummarySch
 const archetypeSchema = z.object({
   name: z.string().min(1),
   purpose: z.string().min(1),
-  focalElement: z.string(),
+  /** Absent for an archetype whose page does not name one. */
+  focalElement: z.string().optional(),
   components: z.array(z.string()),
 });
 

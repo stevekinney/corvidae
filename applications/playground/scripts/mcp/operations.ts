@@ -454,7 +454,10 @@ const guidanceOutput = z.looseObject({
         name: z.string(),
         purpose: z.string().describe('What the page is for.'),
         components: z.array(componentReferenceSchema).describe('The components the page composes.'),
-        focalElement: z.string().describe('What the page leads with.'),
+        focalElement: z
+          .string()
+          .optional()
+          .describe('What the page leads with, where the authored guidance says.'),
       }),
     )
     .optional()
@@ -512,7 +515,9 @@ const getGuidance = defineOperation<typeof guidanceInput, typeof guidanceOutput,
               name: archetype.name,
               purpose: archetype.purpose,
               components: referenceComponents(archetype.components, host),
-              focalElement: archetype.focalElement,
+              ...(archetype.focalElement === undefined
+                ? {}
+                : { focalElement: archetype.focalElement }),
             })),
           }),
     };

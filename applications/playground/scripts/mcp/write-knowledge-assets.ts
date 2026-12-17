@@ -10,7 +10,7 @@
  * a manifest says a component has examples or constraints that its package does not export.
  */
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,6 +33,7 @@ import {
 import {
   GUIDANCE_DOCUMENT_NAMES,
   projectGuidance,
+  type ArchetypeSources,
   type GuidanceDocumentName,
   type GuidanceDocuments,
 } from './guidance-projection.ts';
@@ -83,6 +84,31 @@ export async function readGuidanceDocuments(): Promise<GuidanceDocuments> {
     }),
   );
   return Object.fromEntries(entries) as GuidanceDocuments;
+}
+
+/**
+ * The page archetype pages, by file name, through the `./guidance/archetypes/*` export. The
+ * directory is found through the stylesheet every page shares, so a page added there is read
+ * without a list here to update.
+ */
+export async function readArchetypeSources(): Promise<ArchetypeSources> {
+  const specifier = '@lostgradient/cinder/guidance/archetypes/archetype.css';
+  try {
+    const directory = dirname(fileURLToPath(import.meta.resolve(specifier)));
+    const files = (await readdir(directory)).filter((file) => file.endsWith('.html')).toSorted();
+    return Object.fromEntries(
+      await Promise.all(
+        files.map(async (file) => [file, await readFile(join(directory, file), 'utf8')] as const),
+      ),
+    );
+  } catch (error) {
+    throw new Error(
+      `Cannot read the page archetypes through ${specifier}: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+      { cause: error },
+    );
+  }
 }
 
 /** The light and dark theme's resolved custom properties, from the evaluated shipped corpus. */
@@ -232,6 +258,7 @@ export async function writeKnowledgeAssets(
   const guidance = projectGuidance(
     options.guidanceDocuments ?? (await readGuidanceDocuments()),
     knowledge,
+    await readArchetypeSources(),
   );
   await writeJson(
     outputDirectory,
