@@ -574,6 +574,7 @@ describe('Combobox loading and load error', () => {
     expect(inline.textContent).toContain('Couldn’t load workflows.');
     const trigger = requiredInstance(container.querySelector('#workflow'), HTMLButtonElement);
     expect(trigger.getAttribute('aria-describedby')).toContain(inline.id);
+    expect(trigger.getAttribute('aria-invalid')).toBe('true');
     await fireEvent.click(requiredInstance(inline.querySelector('button'), HTMLButtonElement));
     expect(retried).toBe(1);
 
