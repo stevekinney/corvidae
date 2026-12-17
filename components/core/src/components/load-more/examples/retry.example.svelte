@@ -27,7 +27,7 @@
   }
 </script>
 
-<ul aria-busy={loading}>
+<ul aria-busy={loading} style="margin: 0; padding-inline-start: 1.25rem;">
   {#each items as item}
     <li>{item}</li>
   {/each}

@@ -52,7 +52,7 @@
       </div>
     {/snippet}
     {#snippet actions()}
-      <Button variant="primary" size="sm" label="Get started" />
+      <Button variant="primary" label="Get started" />
     {/snippet}
   </NavigationBar>
   <p style="padding: 16px;">Page content below the bar.</p>

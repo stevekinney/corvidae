@@ -125,7 +125,7 @@
     {/snippet}
     {#snippet actions()}
       <Link href="/login" underline="none">Log in</Link>
-      <Button variant="primary" size="sm" label="Sign up" />
+      <Button variant="primary" label="Sign up" />
     {/snippet}
   </NavigationBar>
   <p style="padding: 16px;">

@@ -194,7 +194,10 @@
     min-inline-size: 2.25rem;
     min-block-size: 2.25rem;
     color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
+    /* A step up from the page numbers, at the medium weight: a three-dot glyph at the numbers' size
+       was a 10px speck beside 36px buttons that read as a smudge, not as a gap in the row. */
+    font-size: var(--cinder-text-base);
+    font-weight: var(--cinder-font-medium);
     user-select: none;
   }
 

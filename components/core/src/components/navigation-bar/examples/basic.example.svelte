@@ -12,7 +12,7 @@
   let mobileMenuOpen = $state(false);
 </script>
 
-<NavigationBar bind:mobileMenuOpen menuTogglePlacement="before-brand">
+<NavigationBar bind:mobileMenuOpen>
   {#snippet brand()}
     <strong>Acme</strong>
   {/snippet}
@@ -42,6 +42,6 @@
     <NavigationItem {variant} disabled>Billing</NavigationItem>
   {/snippet}
   {#snippet actions()}
-    <Button variant="primary" size="sm" label="Sign up" />
+    <Button variant="primary" label="Sign up" />
   {/snippet}
 </NavigationBar>

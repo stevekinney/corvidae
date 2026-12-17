@@ -18,6 +18,9 @@
        item at 14px), so descenders and enlarged text spilled out of it. 1.3 of 14px plus the block
        padding is still under the 32px floor, so the item paints the same at the default size. */
     line-height: var(--cinder-leading-snug);
+    /* A long or unbroken label (a 30-character name at 200% text) wraps inside the item instead of
+       running out of it: the item's box grows with the words. */
+    overflow-wrap: anywhere;
     text-decoration: none;
 
     color: var(--cinder-text-muted);
@@ -35,12 +38,11 @@
       background-color var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
-  /* A row divider separates stacked rows. Tabs a NavigationBar sets side by side, in its top row or
-   * its bottom bar, draw none: there it reads as a short underline beneath every tab but the last.
-   * The bar is part of both selectors because `horizontal` is also the default variant of an item
-   * that a side navigation stacks. */
-  .cinder-navigation-bar
-    .cinder-navigation-item[data-variant='horizontal'][data-cinder-row-divider]::after,
+  /* A row divider separates stacked rows, so only the vertical variant (the side navigation's rows)
+   * draws one. Items set side by side draw none, in a NavigationBar or on their own: there it read
+   * as a short underline beneath every tab but the last. This used to be switched off only inside a
+   * NavigationBar, so the same row of items outside one was still broken. */
+  .cinder-navigation-item[data-variant='horizontal'][data-cinder-row-divider]::after,
   .cinder-navigation-bar[data-cinder-placement='bottom']
     .cinder-navigation-item[data-cinder-row-divider]::after {
     content: none;
