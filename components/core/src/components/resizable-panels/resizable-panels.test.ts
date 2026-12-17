@@ -462,3 +462,27 @@ describe('ResizablePanels', () => {
     expect(firstPane.getAttribute('style')).toContain('120px');
   });
 });
+
+describe('ResizablePanels collapsed handle', () => {
+  test('a handle beside a collapsed pane names it and points at it', async () => {
+    const collapsedPanes = [
+      { ...panes[0]!, defaultCollapsed: true, collapsible: true },
+      panes[1]!,
+    ] satisfies import('./resizable-panels.types.ts').ResizablePanelDefinition[];
+    const { container } = render(ResizablePanels, { panes: collapsedPanes, children: textSnippet });
+    mockMeasurements(container);
+    await tick();
+    const handle = container.querySelector<HTMLElement>('[role="separator"]');
+    expect(handle?.getAttribute('aria-label')).toBe(
+      'Resize Sidebar and Editor (Sidebar collapsed)',
+    );
+    expect(handle?.getAttribute('data-cinder-collapsed-side')).toBe('leading');
+  });
+
+  test('a handle between expanded panes carries no collapsed marker', () => {
+    const { container } = render(ResizablePanels, { panes, children: textSnippet });
+    mockMeasurements(container);
+    const handle = container.querySelector<HTMLElement>('[role="separator"]');
+    expect(handle?.hasAttribute('data-cinder-collapsed-side')).toBe(false);
+  });
+});

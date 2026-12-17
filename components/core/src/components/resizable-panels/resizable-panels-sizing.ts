@@ -133,7 +133,9 @@ function getPanelConstraints(
     // A pane that declares no minimum still keeps `DEFAULT_PANE_FLOOR_PIXELS` whenever the group
     // is wide enough, so it is never dragged or scaled down to a sliver. A collapsible pane may
     // reach zero (that is what collapsing is), and a declared maximum below the floor wins.
-    const defaultFloor = pane.collapsible ? 0 : Math.min(DEFAULT_PANE_FLOOR_PIXELS, maximum);
+    const defaultFloor = pane.collapsible
+      ? 0
+      : Math.min(defaultPaneFloor(availablePanePixels, panes.length), maximum);
     const minimum = resolveSizeToPixels(pane.minSize, availablePanePixels) ?? defaultFloor;
     constraints.push({
       minPixels: Math.max(0, minimum),
@@ -244,6 +246,16 @@ function applyCollapsedConstraints(
  */
 const DEFAULT_PANE_FLOOR_PIXELS = 96;
 
+/**
+ * The floor itself, never more than an equal share of the group. Panes that declare no minimum can
+ * then always fit side by side: a group narrower than `DEFAULT_PANE_FLOOR_PIXELS` times its panes
+ * (a three-pane group on a 320px phone) shrinks its floors with it instead of overflowing.
+ */
+function defaultPaneFloor(availablePanePixels: number, paneCount: number): number {
+  if (paneCount <= 0) return DEFAULT_PANE_FLOOR_PIXELS;
+  return Math.min(DEFAULT_PANE_FLOOR_PIXELS, Math.max(0, availablePanePixels) / paneCount);
+}
+
 function normalizeToAvailable(
   desiredSizes: number[],
   constraints: PanelConstraints[],
@@ -269,12 +281,13 @@ function normalizeToAvailable(
     // proportions, so it is never squeezed to nothing between two panes that do declare one. A
     // collapsed pane keeps its zero size.
     const weights: number[] = [];
+    const count = effectiveConstraints.length;
     for (const constraint of effectiveConstraints) {
       weights.push(
         constraint.maxPixels <= 0
           ? 0
           : Math.min(
-              Math.max(constraint.minPixels, DEFAULT_PANE_FLOOR_PIXELS),
+              Math.max(constraint.minPixels, defaultPaneFloor(availablePanePixels, count)),
               Math.max(constraint.minPixels, constraint.maxPixels),
             ),
       );

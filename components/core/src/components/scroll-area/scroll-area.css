@@ -14,7 +14,7 @@
     min-inline-size: 0;
     /* Content never starts on the box edge: the focus ring and the overflow edge are drawn on that
      * edge, and text touching them reads as cut. A consumer's own padding replaces this. */
-    padding: var(--cinder-space-1);
+    padding: var(--cinder-space-3);
     /* Contain scroll momentum so reaching the end of this region does not
    * bleed into an ancestor scroller (rubber-band on iOS, page-scroll on
    * desktop). Matches the modal / command-palette body convention. */

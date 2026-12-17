@@ -26,7 +26,7 @@
     <div
       role="img"
       aria-label="The deploys screen, listing five recent releases, one of them failed"
-      style="display: grid; grid-template-columns: 29% minmax(0, 1fr); aspect-ratio: 2 / 1; background: var(--cinder-surface);"
+      style="display: grid; grid-template-columns: 29% minmax(0, 1fr); min-block-size: 12rem; background: var(--cinder-surface);"
     >
       <div style="padding: var(--cinder-space-4); background: var(--cinder-surface-inset);">
         <div

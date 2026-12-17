@@ -149,6 +149,8 @@
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-normal);
     line-height: var(--cinder-leading-normal);
+    /* A tagline never leaves one word alone on its second line. */
+    text-wrap: balance;
   }
 
   .cinder-pricing-comparison__mark {

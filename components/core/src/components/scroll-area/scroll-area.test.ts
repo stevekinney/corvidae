@@ -283,7 +283,7 @@ describe('ScrollArea shows its bounds', () => {
 
   test('keeps content off the box edge and caps the fade relative to the box', async () => {
     const source = await Bun.file(new URL('./scroll-area.css', import.meta.url)).text();
-    expect(source).toMatch(/\.cinder-scroll-area\s*\{[^}]*padding:\s*var\(--cinder-space-1\)/);
+    expect(source).toMatch(/\.cinder-scroll-area\s*\{[^}]*padding:\s*var\(--cinder-space-3\)/);
     expect(source).toMatch(/--_cinder-scroll-fade-size:\s*min\(var\(--cinder-space-8\), 12\.5%\)/);
   });
 });

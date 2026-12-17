@@ -81,7 +81,7 @@
       </div>
     {/snippet}
     {#snippet detail(tool)}
-      <div class="detail">
+      <div>
         <Stack gap="var(--cinder-space-2)">
           <h3>{tool.name}</h3>
           <p>{tool.summary}</p>
@@ -97,10 +97,6 @@
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-surface);
     overflow: hidden;
-  }
-
-  .detail {
-    padding: var(--cinder-space-4);
   }
 
   .empty {

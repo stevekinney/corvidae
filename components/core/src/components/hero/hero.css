@@ -146,11 +146,12 @@
     background: var(--cinder-surface-inset);
   }
 
-  /* The inner corner nests inside the tray's: the tray's radius less its padding. */
+  /* The inner corner nests inside the tray's: the tray's radius less its padding. The tray is the
+     frame, so the media inside it draws no shadow of its own: a lifted card in a bordered tray was
+     a box in a box. */
   .cinder-hero__media[data-cinder-frame='framed'] > :where(*) {
     overflow: hidden;
     border-radius: calc(var(--cinder-radius-lg) - var(--cinder-space-2));
-    box-shadow: var(--cinder-shadow-lg);
   }
 
   /* Split: side by side once each column has room, the media on the chosen side. */

@@ -46,7 +46,7 @@
       {/snippet}
       {#snippet focal()}
         <span>$84.20</span>
-        <small>Refund amount</small>
+        <small>Refund amount, 62% of the order</small>
         <Meter value={62} ariaLabel="Share of the order refunded" />
       {/snippet}
     </PageHeader>

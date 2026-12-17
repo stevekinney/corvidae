@@ -151,3 +151,12 @@ describe('Hero', () => {
     );
   });
 });
+
+describe('Hero framed media', () => {
+  test('the media inside the framed tray draws no shadow of its own', async () => {
+    const css = await Bun.file(new URL('./hero.css', import.meta.url)).text();
+    const rule = css.match(/\[data-cinder-frame='framed'\] > :where\(\*\)\s*\{[^}]*\}/)?.[0];
+    expect(rule).toContain('overflow: hidden');
+    expect(rule).not.toContain('box-shadow');
+  });
+});

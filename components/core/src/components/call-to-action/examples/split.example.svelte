@@ -31,9 +31,8 @@
     <div
       role="img"
       aria-label="The deploys screen, listing five recent releases, one of them failed"
-      style="display: grid; grid-template-columns: 5rem 1fr; min-block-size: 12rem; border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-md); background: var(--cinder-surface-raised); overflow: hidden;"
+      style="display: grid; min-block-size: 12rem; border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-md); background: var(--cinder-surface-raised); overflow: hidden;"
     >
-      <div style="background: var(--cinder-surface-inset);"></div>
       <div
         style="display: grid; align-content: start; gap: var(--cinder-space-2); padding: var(--cinder-space-3);"
       >

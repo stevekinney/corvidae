@@ -5,17 +5,17 @@
 </script>
 
 <script lang="ts">
-  import { Grid } from '@lostgradient/cinder';
+  import { Card, Grid } from '@lostgradient/cinder';
 </script>
 
-<Grid columns={12} gap="var(--cinder-space-4)" aria-label="Profile form layout">
+<Grid columns={12} gap="var(--cinder-space-4)" aria-label="Profile layout">
   <Grid.Item span={6}>
-    <div style="padding: 1rem; border: 1px solid var(--cinder-border);">First name</div>
+    <Card edge="border">First name</Card>
   </Grid.Item>
   <Grid.Item span={6}>
-    <div style="padding: 1rem; border: 1px solid var(--cinder-border);">Last name</div>
+    <Card edge="border">Last name</Card>
   </Grid.Item>
   <Grid.Item span={12}>
-    <div style="padding: 1rem; border: 1px solid var(--cinder-border);">Email address</div>
+    <Card edge="border">Email address</Card>
   </Grid.Item>
 </Grid>
