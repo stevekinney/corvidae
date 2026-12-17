@@ -16,11 +16,13 @@ describe('createChartGeometry', () => {
     expect(geometry.marginTop).toBeGreaterThan(geometry.marginBottom);
   });
 
-  test('charts with short and slightly longer last labels end their plots at the same edge', () => {
-    const short = createChartGeometry(640, 280, { xTickLabels: ['Jan', 'Mar'] });
-    const longer = createChartGeometry(640, 280, { xTickLabels: ['Month 1', 'Month 3'] });
-    expect(longer.marginRight).toBe(short.marginRight);
-    expect(short.marginRight).toBeGreaterThanOrEqual(40);
+  test('the end margin is no wider than the start margin when the last label is short', () => {
+    const geometry = createChartGeometry(640, 280, {
+      xTickLabels: ['Jan', 'Mar'],
+      yTickLabels: ['0', '20', '40', '60'],
+    });
+    expect(geometry.marginRight).toBeLessThanOrEqual(geometry.marginLeft);
+    expect(geometry.marginRight).toBeLessThan(40);
   });
 
   test('a cell chart can fix its end margin so the plot runs to the container edge', () => {

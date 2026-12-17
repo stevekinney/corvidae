@@ -12,7 +12,7 @@ export const RADAR_MINIMUM_RADIUS = 24;
  */
 export const RADAR_RING_LABEL_MINIMUM_RADIUS = 80;
 /** Estimated glyph width as a fraction of the font size, used where text cannot be measured. */
-const ESTIMATED_GLYPH_WIDTH = 0.6;
+const ESTIMATED_GLYPH_WIDTH = 0.56;
 const LABEL_FONT_SIZE = 13;
 /** Longest an axis label may be, as a fraction of the container width, before it wraps. */
 const MAXIMUM_LABEL_WIDTH_FRACTION = 0.3;
@@ -137,12 +137,20 @@ export function layoutRadar(options: {
   const maximumLabelWidth = Math.max(MINIMUM_LABEL_WIDTH, width * MAXIMUM_LABEL_WIDTH_FRACTION);
   const wrapped = axisLabels.map((text) => wrapLabel(text, maximumLabelWidth));
 
-  let horizontalExtent = 0;
+  // A side label starts at its spoke's tip, `cos(angle)` of the way out, so it only needs the room
+  // left of that point: a spoke leaning toward the vertical leaves more width for a longer radius.
+  // Each label bounds the radius on its own instead of every label sharing the widest one's room.
+  let widthLimitedRadius = Number.POSITIVE_INFINITY;
   let verticalExtent = RADAR_LABEL_LINE_HEIGHT / 2;
   wrapped.forEach((lines, index) => {
     const angle = axisAngle(index, count);
     const widest = Math.max(...lines.map(estimateTextWidth));
-    if (labelAnchor(angle) !== 'middle') horizontalExtent = Math.max(horizontalExtent, widest);
+    if (labelAnchor(angle) !== 'middle') {
+      widthLimitedRadius = Math.min(
+        widthLimitedRadius,
+        (width / 2 - widest) / Math.abs(Math.cos(angle)) - RADAR_LABEL_GAP,
+      );
+    }
     if (Math.abs(Math.sin(angle)) > 0.5) {
       verticalExtent = Math.max(verticalExtent, lines.length * RADAR_LABEL_LINE_HEIGHT);
     }
@@ -151,7 +159,7 @@ export function layoutRadar(options: {
   const radius = Math.max(
     RADAR_MINIMUM_RADIUS,
     Math.min(
-      width / 2 - horizontalExtent - RADAR_LABEL_GAP,
+      Number.isFinite(widthLimitedRadius) ? widthLimitedRadius : width / 2 - RADAR_LABEL_GAP,
       availableHeight / 2 - verticalExtent - RADAR_LABEL_GAP,
     ),
   );
