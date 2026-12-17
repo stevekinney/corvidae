@@ -345,7 +345,7 @@ await withWorker(
 
 Honored keys become Miniflare options:
 
-- `compatibility_date`, which must equal `WORKERD_COMPATIBILITY_DATE`, and `compatibility_flags`, added to `nodejs_compat`.
+- `compatibility_date`, which must equal `WORKERD_COMPATIBILITY_DATE` (or the `compatibilityDate` option, when you pass one), and `compatibility_flags`, added to `nodejs_compat` (unless `exactCompatibilityFlags` is set).
 - `vars`, as plain-text bindings. Every value must be a string.
 - `durable_objects.bindings` (`name`, `class_name`) with `migrations` (`tag`, `new_classes`, `new_sqlite_classes`). A class in `new_sqlite_classes` gets SQLite storage, and one in `new_classes` gets key-value storage. A class in no migration fails, because its storage would be undefined.
 - `d1_databases`, `r2_buckets` and `kv_namespaces`, by `binding`. The identity keys inside them (`database_name`, `database_id`, `preview_database_id`, `migrations_dir`, `bucket_name`, `preview_bucket_name`, `jurisdiction`, `id`, `preview_id`) are accepted and ignored, because the local databases, buckets and namespaces are not the remote ones.
@@ -355,7 +355,7 @@ Honored keys become Miniflare options:
 
 Accepted and ignored, with no effect: `$schema`, `name`, `main` (the suite is the entry), `account_id`, `workers_dev`, `routes` and `observability`.
 
-Any other key fails with an error that names it, such as `triggers` or `assets`, and so does an unknown key inside an honored section, such as `durable_objects.bindings[0].script_name`. A key is never ignored silently, so a deployable configuration cannot diverge from what the test ran. A missing `compatibility_date`, or one that differs from `WORKERD_COMPATIBILITY_DATE`, fails with an error that names both values.
+Any other key fails with an error that names it, such as `triggers` or `assets`, and so does an unknown key inside an honored section, such as `durable_objects.bindings[0].script_name`. A key is never ignored silently, so a deployable configuration cannot diverge from what the test ran. A missing `compatibility_date`, or one that differs from `WORKERD_COMPATIBILITY_DATE` (or from the `compatibilityDate` option), fails with an error that names both values.
 
 An option passed directly wins over the file: it replaces the file's value for that option as a whole, so `bindings: { A: '1' }` replaces every variable in `vars` instead of adding to them.
 

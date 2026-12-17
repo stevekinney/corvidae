@@ -6,7 +6,7 @@
  * writes, answering a real MCP client on both protocol lanes.
  */
 
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -439,6 +439,25 @@ describe.each(lanes)('on the $version lane', ({ version, mode, discovery }) => {
     expect(fault.remediation).toContain('button');
   });
 
+  test('compare_components keeps identifier as one identifier and lists every unknown one in identifiers', async () => {
+    const client = await connect(mode);
+    const result = await client.callTool({
+      name: 'compare_components',
+      arguments: { ids: ['button', 'first, second', 'missing'] },
+    });
+    expect(result.isError).toBe(true);
+    const fault = result.structuredContent as {
+      code: string;
+      data: { resource: string; identifier: string; identifiers: string[] };
+    };
+    expect(fault.code).toBe('NotFound');
+    expect(fault.data).toEqual({
+      resource: 'component',
+      identifier: 'first, second',
+      identifiers: ['first, second', 'missing'],
+    });
+  });
+
   test('compare_components fails when the identifiers name one component', async () => {
     const client = await connect(mode);
     const result = await client.callTool({
@@ -537,20 +556,31 @@ describe('the compatibility date the Worker runs on', () => {
       expect(date <= WORKERD_COMPATIBILITY_DATE).toBe(true);
       return;
     }
-    // workerd refuses the date when the Worker first runs, not when it is configured.
-    const failure = await rejectionOf(
-      withWorker(
-        {
-          entry,
-          assets: assetDirectory,
-          compatibilityDate: date,
-          compatibilityFlags: flags,
-          exactCompatibilityFlags: true,
-        },
-        ({ dispatchFetch }) => dispatchFetch(new URL(SERVER_CARD_PATH, origin).href),
-      ),
-    );
+    // workerd refuses the date when the Worker first runs, not when it is configured. The harness
+    // echoes the refusal to `console.error`, which is the one line this test expects, so it is
+    // captured here instead of reaching the terminal.
+    const echoed = spyOn(console, 'error').mockImplementation(() => {});
+    let failure: unknown;
+    let echo = '';
+    try {
+      failure = await rejectionOf(
+        withWorker(
+          {
+            entry,
+            assets: assetDirectory,
+            compatibilityDate: date,
+            compatibilityFlags: flags,
+            exactCompatibilityFlags: true,
+          },
+          ({ dispatchFetch }) => dispatchFetch(new URL(SERVER_CARD_PATH, origin).href),
+        ),
+      );
+    } finally {
+      echo = echoed.mock.calls.flat().join('\n');
+      echoed.mockRestore();
+    }
     expect((failure as Error).message).toContain(date);
+    expect(echo).toContain(date);
     expect(clampToInstalledWorkerd(date)).toBe(WORKERD_COMPATIBILITY_DATE);
   });
 });

@@ -290,8 +290,8 @@ const compareComponents = defineOperation<typeof compareInput, typeof compareOut
         throw {
           code: 'NotFound',
           message: `Unknown ${unknown.length === 1 ? 'component' : 'components'} ${unknown.map((requested) => `"${requested}"`).join(', ')}.`,
-          // The fault's data holds one identifier, so every unknown one is listed in it.
-          data: { resource: 'component', identifier: unknown.join(', ') },
+          // `identifier` stays one identifier, the first unknown; `identifiers` lists them all.
+          data: { resource: 'component', identifier: unknown[0], identifiers: unknown },
           remediation: oneLine(
             [
               ...unknown.map(

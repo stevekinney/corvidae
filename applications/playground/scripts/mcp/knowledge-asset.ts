@@ -46,7 +46,25 @@ export const exampleSchema = z.looseObject({
 const constraintExampleSchema = z.looseObject({
   title: z.string().optional(),
   code: z.string().optional(),
+  violates: z
+    .string()
+    .optional()
+    .describe('On an invalid example, the id of the rule the example breaks.'),
 });
+
+/** The prop objects one rule is tested with, as the authored constraints schema allows them. */
+const ruleExamplesSchema = z
+  .looseObject({
+    valid: z
+      .array(z.record(z.string(), z.unknown()))
+      .optional()
+      .describe('Prop objects that satisfy the rule.'),
+    invalid: z
+      .array(z.record(z.string(), z.unknown()))
+      .optional()
+      .describe('Prop objects that break the rule.'),
+  })
+  .describe('Representative prop objects the rule accepts and rejects.');
 
 /**
  * One test of a rule: a prop's value, its presence, a non-empty string, a passed snippet, or a
@@ -76,13 +94,20 @@ const constraintPredicateSchema = z
 
 const constraintRuleSchema = z.looseObject({
   id: z.string(),
-  severity: z.enum(['error', 'warning', 'info']),
+  severity: z
+    .string()
+    .describe(
+      'How severe a violation is: "error", "warning" or "info" today. A new value may follow.',
+    ),
   kind: z
-    .enum(['exactlyOne', 'anyOf', 'allOf', 'requires'])
-    .describe('How the tests in `of` combine.'),
+    .string()
+    .describe(
+      'How the tests in `of` combine: "exactlyOne", "anyOf", "allOf" or "requires" today. A new value may follow.',
+    ),
   description: z.string().describe('What must hold, as a positive statement.'),
   when: constraintPredicateSchema.optional().describe('The rule applies only when this holds.'),
   of: z.array(constraintPredicateSchema),
+  examples: ruleExamplesSchema.optional(),
 });
 
 /** The rules a component enforces across its props, as its authored constraints document states them. */

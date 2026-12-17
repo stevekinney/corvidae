@@ -108,7 +108,11 @@ describe('compare_components', () => {
     const result = await call('compare_components', { ids: ['tile', 'nope', 'missing'] });
     expect(result.isError).toBe(true);
     expect(result.structuredContent.code).toBe('NotFound');
-    expect(result.structuredContent.data.identifier).toBe('nope, missing');
+    expect(result.structuredContent.data).toEqual({
+      resource: 'component',
+      identifier: 'nope',
+      identifiers: ['nope', 'missing'],
+    });
     expect(result.structuredContent.message).toContain('"nope", "missing"');
     expect(result.structuredContent.remediation).toContain('"nope"');
     expect(result.structuredContent.remediation).toContain('"missing"');
@@ -188,13 +192,30 @@ describe('the output schemas the server lists', () => {
     }
   });
 
+  test('declare what an authored constraints file holds, with severity and kind left open', async () => {
+    const { tools } = await rpc('tools/list', {});
+    const get = tools.find((tool: { name: string }) => tool.name === 'get_component');
+    const { constraints } = get.outputSchema.properties;
+    const rule = constraints.properties.rules.items.properties;
+    // A new severity or kind must not break a client that validates the result.
+    for (const field of [rule.severity, rule.kind]) {
+      expect(field.type).toBe('string');
+      expect(field).not.toHaveProperty('enum');
+    }
+    expect(rule.severity.description).toContain('"error", "warning" or "info"');
+    expect(rule.kind.description).toContain('"exactlyOne", "anyOf", "allOf" or "requires"');
+    expect(Object.keys(rule.examples.properties).toSorted()).toEqual(['invalid', 'valid']);
+    const topLevel = constraints.properties.examples.properties;
+    expect(Object.keys(topLevel.invalid.items.properties)).toContain('violates');
+  });
+
   test('give constraints an explicit schema, and examples no featured flag', async () => {
     const { tools } = await rpc('tools/list', {});
     const get = tools.find((tool: { name: string }) => tool.name === 'get_component');
     const { constraints, examples } = get.outputSchema.properties;
     // The tests a rule combines are one shared definition, which the whole schema carries.
     const wire = JSON.stringify(get.outputSchema);
-    for (const field of ['rules', 'severity', 'exactlyOne', 'allOf', 'anyOf', 'nonEmpty']) {
+    for (const field of ['rules', 'severity', 'allOf', 'anyOf', 'nonEmpty']) {
       expect(wire).toContain(`"${field}"`);
     }
     expect(constraints.properties.rules.type).toBe('array');

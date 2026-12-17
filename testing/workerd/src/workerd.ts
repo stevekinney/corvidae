@@ -58,7 +58,8 @@ export type WorkerOptions = {
   bindings?: Readonly<Record<string, string>>;
   /**
    * The compatibility date the Worker runs on. Defaults to {@link WORKERD_COMPATIBILITY_DATE}. Set
-   * it to the date a deployment declares, so the test runs the Worker the way it deploys.
+   * it to the date a deployment declares, so the test runs the Worker the way it deploys. A
+   * `wrangler` file's `compatibility_date` must equal it.
    */
   compatibilityDate?: string;
   /**
@@ -204,7 +205,11 @@ export async function resolveWranglerOptions<Options extends { wrangler?: string
 ): Promise<Omit<Options, 'wrangler'>> {
   const { wrangler, ...explicit } = options;
   if (wrangler === undefined) return explicit;
-  const fromFile = await readWranglerOptions(wrangler, WORKERD_COMPATIBILITY_DATE);
+  const { compatibilityDate } = explicit as { compatibilityDate?: string };
+  const fromFile = await readWranglerOptions(
+    wrangler,
+    compatibilityDate ?? WORKERD_COMPATIBILITY_DATE,
+  );
   const defined = Object.fromEntries(
     Object.entries(explicit).filter(([, value]) => value !== undefined),
   );
