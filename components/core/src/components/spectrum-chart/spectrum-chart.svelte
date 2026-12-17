@@ -44,6 +44,7 @@
   // The plot loses about this much to the magnitude labels and padding, before they are measured.
   const ESTIMATED_AXIS_MARGIN = 56;
   const MINIMUM_DEFAULT_HEIGHT = 240;
+  const MINIMUM_BAR_HEIGHT = 2;
   const MAXIMUM_DEFAULT_HEIGHT = 320;
 
   const observeResize = useResizeObserver((entries) => {
@@ -154,7 +155,12 @@
       const magnitude = sanitizeMagnitude(bin.value);
       // Scale against the axis's own top tick (with a zero guard) — NOT Math.max(maxValue, 1),
       // which would prevent data whose max is < 1 from ever reaching the top tick.
-      const barHeight = maxValue > 0 ? (magnitude / axisMaximum) * plotHeight : 0;
+      // A bar with any value stays at least two pixels tall, so a small bin is not mistaken for a
+      // missing one.
+      const barHeight =
+        maxValue > 0 && magnitude > 0
+          ? Math.max(MINIMUM_BAR_HEIGHT, (magnitude / axisMaximum) * plotHeight)
+          : 0;
       return {
         x: index * barWidth + 1,
         y: plotHeight - barHeight,
@@ -164,6 +170,25 @@
         value: magnitude,
       };
     });
+  });
+
+  // The labels that are drawn: every stride-th bin, plus the tallest bin and the last one. The bar
+  // a spectrum is about must be named whatever the stride; a stepped label closer than a stride to
+  // one of them gives way to it, so no two labels touch.
+  const labelledBins = $derived.by(() => {
+    const last = bins.length - 1;
+    let peak = 0;
+    bins.forEach((bin, index) => {
+      if (sanitizeMagnitude(bin.value) > sanitizeMagnitude(bins[peak]?.value ?? 0)) peak = index;
+    });
+    const pinned = xLabelStep > 1 ? [peak, last] : [];
+    const shown = new Set<number>(pinned);
+    for (let index = 0; index <= last; index += xLabelStep) {
+      if (pinned.every((pin) => pin === index || Math.abs(pin - index) >= xLabelStep)) {
+        shown.add(index);
+      }
+    }
+    return shown;
   });
 
   const hasDataTable = $derived(dataTableVisibility !== 'hidden');
@@ -246,11 +271,11 @@
           {/each}
           <!-- X-axis frequency labels (sampled to avoid overlap) -->
           {#each spectrumBars as bar, index (index)}
-            {#if index % xLabelStep === 0}
+            {#if labelledBins.has(index)}
               <text
                 class="cinder-spectrum-chart__tick-label"
                 x={bar.x + bar.barWidth / 2}
-                y={plotHeight + 16}
+                y={plotHeight + 20}
                 text-anchor="middle"
                 dominant-baseline="auto">{bar.label}</text
               >

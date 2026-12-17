@@ -80,8 +80,12 @@ describe('Spectrogram design defaults', () => {
       frames: wide,
       dataTableVisibility: 'visible',
     });
-    // The test width is 400px: (400 - 144) / 80 is 3 columns, fewer than the ten a hidden table keeps.
-    expect(container.querySelectorAll('thead th')).toHaveLength(1 + 3);
+    // The test width is 400px: (400 - 176) / 96 is 2 columns, fewer than the ten a hidden table keeps.
+    expect(container.querySelectorAll('thead th')).toHaveLength(1 + 2);
     expect(container.querySelector('caption')?.textContent).toContain('frames');
+    // A sighted reader is told too, in text beside the table rather than only in its caption.
+    expect(container.querySelector('.cinder-spectrogram__note')?.textContent).toContain(
+      'of 12 frames',
+    );
   });
 });
