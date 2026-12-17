@@ -147,7 +147,7 @@
       {/if}
     </div>
     {#if staleAge}
-      <span class="cinder-grouped-list-item__stale">
+      <span class="cinder-grouped-list-item__stale" title={`Stale for ${staleAge}`}>
         <Clock size={12} aria-hidden="true" />
         <span class="cinder-sr-only">Stale, </span>{staleAge}
       </span>

@@ -78,16 +78,16 @@
 
 <Section
   size="display"
-  align="center"
+  align="start"
   eyebrow="Contact"
   title="Talk to us"
   description="Tell us what you need and a person will reply within a day."
 >
   <Grid columns="repeat(auto-fit, minmax(min(20rem, 100%), 1fr))" gap="var(--cinder-space-8)">
     {#if sent}
-      <!-- Centred against the contact list beside it, so the confirmation is not stranded at the top
-           of a column the form has just left. -->
-      <div bind:this={successElement} tabindex="-1" style="align-self: center;">
+      <!-- At the top of the column the form just left, where the eye already is, not floating in the
+           middle of a blank half. -->
+      <div bind:this={successElement} tabindex="-1" style="align-self: start;">
         <Callout variant="success" title="Message sent">
           Thanks. We have your message and will reply soon.
         </Callout>

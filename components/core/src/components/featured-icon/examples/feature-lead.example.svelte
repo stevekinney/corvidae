@@ -13,5 +13,5 @@
   <FeaturedIcon icon={ShieldCheck} shape="circle" size="lg" tone="success" />
   <h3>Audit trail</h3>
   <p>See who changed what and when, and export the record for your auditors.</p>
-  <Link href="#audit">Learn more</Link>
+  <Link href="#audit">Read about the audit trail</Link>
 </Stack>

@@ -160,3 +160,10 @@ describe('ContactMethods value styling', () => {
     expect(source).toContain('minmax(min(18rem, 100%), 1fr)');
   });
 });
+
+test('the text column breaks a long word inside itself so it never overflows at 320px', async () => {
+  const css = await Bun.file(new URL('./contact-methods.css', import.meta.url)).text();
+  const start = css.indexOf('.cinder-contact-methods__text {');
+  expect(start).toBeGreaterThan(-1);
+  expect(css.slice(start, css.indexOf('}', start))).toContain('overflow-wrap: anywhere;');
+});
