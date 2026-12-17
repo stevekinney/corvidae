@@ -13,6 +13,8 @@ import { describe, expect, test } from 'bun:test';
 import { parse, type AtRule, type Declaration } from 'postcss';
 
 const FLOOR = '--_cinder-field-text-floor';
+/** The controls the UI-125 claim in `components/foundation/rules.meta.json` names. */
+const PINNED_CONTROLS = ['input', 'textarea', 'duration-field', 'select', 'combobox'];
 
 function read(path: string): string {
   return readFileSync(fileURLToPath(path), 'utf8');
@@ -60,10 +62,27 @@ describe('the field text floor (UI-125)', () => {
     );
   });
 
+  test('the claim names exactly the controls this test pins, and no other component', () => {
+    const rules: { id: string; note: string }[] = JSON.parse(
+      readFileSync(new URL('../../../foundation/rules.meta.json', import.meta.url), 'utf8'),
+    ).rules;
+    const claim = rules.find((rule) => rule.id === 'UI-125')!;
+    const pascal = (id: string) =>
+      id
+        .split('-')
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join('');
+    const named = readdirSync(componentsDirectory, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('_'))
+      .map((entry) => entry.name)
+      .filter((id) => new RegExp(`\\b${pascal(id)}\\b`).test(claim.note));
+    expect(named.toSorted()).toEqual([...PINNED_CONTROLS].toSorted());
+  });
+
   test('every text-entry control that reads it keeps its own size when larger', () => {
     const controls = readers();
     // The claim names these; a control that drops the floor loses the coarse-pointer 16px.
-    for (const id of ['input', 'textarea', 'duration-field', 'select', 'combobox']) {
+    for (const id of PINNED_CONTROLS) {
       expect(controls.has(id)).toBe(true);
     }
     for (const [id, css] of controls) {

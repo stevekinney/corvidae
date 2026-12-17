@@ -33,6 +33,7 @@ const CONDITION_KEYS: Readonly<Record<string, readonly string[] | null>> = {
   hover: ['hover', 'none'],
   theme: ['light', 'dark'],
   width: null,
+  sheet: null,
 };
 /** The JSON Schema pattern one condition string matches: `key: value`, built from the keys. */
 const CONDITION_PATTERN = `^(${Object.entries(CONDITION_KEYS)
@@ -65,7 +66,8 @@ export type RuleClaim = {
   test?: string;
   /**
    * When the claim holds, as `key: value` strings in the vocabulary of `ui.decisions.json`
-   * (`pointer: coarse`, `hover: none`, `theme: dark`, `width: ...`). Absent: it holds always.
+   * (`pointer: coarse`, `hover: none`, `theme: dark`, `width: ...`, `sheet: docked`). Absent: it
+   * holds always. No prose: a claim is tested, so each condition names a key.
    */
   conditions?: string[];
   /** For `departs`: the `ui.decisions.json` id, or the COR issue, that settled the departure. */
@@ -133,7 +135,7 @@ function ruleClaimSchemaProperties(withSubject: boolean): Record<string, unknown
       uniqueItems: true,
       items: { type: 'string', pattern: CONDITION_PATTERN },
       description:
-        'When the claim holds, as key: value strings in the vocabulary of ui.decisions.json: pointer (coarse, fine), hover (hover, none), theme (light, dark) and width (free text). Absent: the claim holds always.',
+        'When the claim holds, as key: value strings in the vocabulary of ui.decisions.json: pointer (coarse, fine), hover (hover, none), theme (light, dark), and width and sheet (free text). Each is a string with a key and no prose. Absent: the claim holds always.',
     },
     decision: {
       type: 'string',

@@ -364,6 +364,7 @@ describe('get_rule_guidance', () => {
         subject: 'field text',
         rules: ['UI-125'],
         conditions: ['pointer: coarse'],
+        meta: { rows: [4] },
       },
     ]);
     const other = await call('get_rule_guidance', { id: 'UI-002' });

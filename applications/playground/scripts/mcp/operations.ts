@@ -218,7 +218,7 @@ const ruleClaimOutputSchema = z.looseObject({
     .array(z.string())
     .optional()
     .describe(
-      'When the claim holds, as "key: value" strings: "pointer: coarse", "hover: none", "theme: dark" or "width: ...". Absent when it holds always.',
+      'When the claim holds, as "key: value" strings: "pointer: coarse", "hover: none", "theme: dark", "width: ..." or "sheet: docked". Absent when it holds always.',
     ),
   decision: z
     .string()
@@ -230,7 +230,9 @@ const ruleClaimOutputSchema = z.looseObject({
 
 /**
  * A settled decision as the ledger holds it, unchanged: what was decided, by what kind of
- * decision, on what source and when, and when it holds. A new field of Loupe's schema may follow.
+ * decision, on what source and when, and when it holds. Every other field of the entry, such as
+ * `meta`, `where` and `decidedBy`, passes through unchanged, and a new field of Loupe's schema may
+ * follow.
  */
 const decisionOutputSchema = z.looseObject({
   id: z.string().describe('The decision identifier, stable across releases.'),
@@ -723,7 +725,7 @@ const ruleOutput = z.looseObject({
           .array(z.string())
           .optional()
           .describe(
-            'When the claim holds, as "key: value" strings: "pointer: coarse", "hover: none", "theme: dark" or "width: ...". Absent when it holds always.',
+            'When the claim holds, as "key: value" strings: "pointer: coarse", "hover: none", "theme: dark", "width: ..." or "sheet: docked". Absent when it holds always.',
           ),
         decision: z
           .string()

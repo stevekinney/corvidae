@@ -25,6 +25,7 @@ const ledgerFile: unknown = JSON.parse(
   readFileSync(join(REPOSITORY_ROOT, 'components/ui.decisions.json'), 'utf8'),
 );
 const ledger = decisionsLedgerSchema.parse(ledgerFile);
+const rawDecisions = (ledgerFile as { decisions: Record<string, unknown>[] }).decisions;
 const componentIds = new Set(componentKnowledge().components.map((component) => component.id));
 
 describe('the settled decisions Cinder publishes', () => {
@@ -116,16 +117,14 @@ describe('DecisionKnowledge', () => {
     expect(knowledge.all('design').map((decision) => decision.id)).toEqual(['everywhere']);
   });
 
-  test('serves every field of a decision unchanged, and not the project’s own bookkeeping', () => {
+  test('serves every field of a decision unchanged, meta and a field not yet known included', () => {
     const served = describeDecision(knowledge.all()[0]!);
     expect(served).toEqual(
       entry('on-button', { rules: ['UI-052'], conditions: ['pointer: coarse'] }),
     );
-    const withMeta = new DecisionKnowledge(
-      { version: 1, decisions: [entry('a', { meta: { rows: [1] }, futureField: 'x' })] },
-      { a: [] },
-    );
-    expect(describeDecision(withMeta.all()[0]!)).toEqual(entry('a', { futureField: 'x' }));
+    const extra = entry('a', { meta: { rows: [1] }, futureField: 'x' });
+    const withExtras = new DecisionKnowledge({ version: 1, decisions: [extra] }, { a: [] });
+    expect(describeDecision(withExtras.all()[0]!)).toEqual(extra);
   });
 });
 
@@ -175,8 +174,10 @@ describe('the decisions the tools serve, on the real ledger', () => {
   test('get_component carries a decision with every field the ledger holds, unchanged', async () => {
     const result = await call('get_component', { id: 'page-header' });
     for (const served of result.structuredContent.decisions) {
-      const written = ledger.decisions.find((decision) => decision.id === served.id)!;
-      expect(served).toEqual(describeDecision(written));
+      // Against the file's own entry, so a field dropped on the way out, `meta` included, fails.
+      const written = rawDecisions.find((decision) => decision['id'] === served.id)!;
+      expect(served).toEqual(written);
+      expect(Object.keys(served).toSorted()).toEqual(Object.keys(written).toSorted());
       for (const field of ['id', 'decision', 'kind', 'source', 'decidedAt', 'conditions']) {
         if (Object.hasOwn(written, field))
           expect(served[field]).toEqual(Reflect.get(written, field));

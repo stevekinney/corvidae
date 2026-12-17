@@ -162,9 +162,9 @@
             "uniqueItems": true,
             "items": {
               "type": "string",
-              "pattern": "^(pointer: (coarse|fine)|hover: (hover|none)|theme: (light|dark)|width: \\S.*)$"
+              "pattern": "^(pointer: (coarse|fine)|hover: (hover|none)|theme: (light|dark)|width: \\S.*|sheet: \\S.*)$"
             },
-            "description": "When the claim holds, as key: value strings in the vocabulary of ui.decisions.json: pointer (coarse, fine), hover (hover, none), theme (light, dark) and width (free text). Absent: the claim holds always."
+            "description": "When the claim holds, as key: value strings in the vocabulary of ui.decisions.json: pointer (coarse, fine), hover (hover, none), theme (light, dark), and width and sheet (free text). Each is a string with a key and no prose. Absent: the claim holds always."
           },
           "decision": {
             "type": "string",
@@ -413,9 +413,9 @@
                   "uniqueItems": true,
                   "items": {
                     "type": "string",
-                    "pattern": "^(pointer: (coarse|fine)|hover: (hover|none)|theme: (light|dark)|width: \\S.*)$"
+                    "pattern": "^(pointer: (coarse|fine)|hover: (hover|none)|theme: (light|dark)|width: \\S.*|sheet: \\S.*)$"
                   },
-                  "description": "When the claim holds, as key: value strings in the vocabulary of ui.decisions.json: pointer (coarse, fine), hover (hover, none), theme (light, dark) and width (free text). Absent: the claim holds always."
+                  "description": "When the claim holds, as key: value strings in the vocabulary of ui.decisions.json: pointer (coarse, fine), hover (hover, none), theme (light, dark), and width and sheet (free text). Each is a string with a key and no prose. Absent: the claim holds always."
                 },
                 "decision": {
                   "type": "string",

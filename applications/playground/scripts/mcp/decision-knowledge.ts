@@ -42,12 +42,11 @@ export type DecisionsLedger = z.infer<typeof decisionsLedgerSchema>;
 export type DecisionComponents = Readonly<Record<string, readonly string[]>>;
 
 /**
- * A decision as the tools serve it: every field the ledger holds, unchanged, except `meta`, which
- * is the project's own bookkeeping (the audit rows that pin it) and not part of the decision.
+ * A decision as the tools serve it: every field the ledger holds, unchanged, including `meta` and
+ * any field a later Loupe adds. Nothing is picked or dropped, so a reader sees the audit's entry.
  */
 export function describeDecision(decision: Decision) {
-  const { meta: _meta, ...served } = decision;
-  return served;
+  return { ...decision };
 }
 
 /** The decisions the mapping and the ledger do not agree on, each as a message that names it. */

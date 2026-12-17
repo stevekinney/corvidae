@@ -149,6 +149,7 @@ describe('a claim states when it holds (conditions)', () => {
     ['hover: none'],
     ['theme: dark'],
     ['width: container under 32rem'],
+    ['sheet: docked'],
     ['pointer: coarse', 'theme: light'],
   ])('accepts %s, and reads it back unchanged', (...conditions: unknown[]) => {
     expect(validate(valid(conditions))).toBe(true);
@@ -159,6 +160,9 @@ describe('a claim states when it holds (conditions)', () => {
   test.each([
     { row: 'an unknown key', conditions: ['viewport: 375'] },
     { row: 'a key with no value', conditions: ['pointer'] },
+    { row: 'a free-text key with an empty value', conditions: ['sheet: '] },
+    { row: 'a string with no key prefix', conditions: ['docked'] },
+    { row: 'a key the ledger spells with a capital', conditions: ['Sheet: docked'] },
     { row: 'a value the key does not take', conditions: ['pointer: loud'] },
     { row: 'prose the ledger would accept', conditions: ['the toggle spans the viewer'] },
     { row: 'an empty list', conditions: [] },

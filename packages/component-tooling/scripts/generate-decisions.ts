@@ -5,7 +5,7 @@
  *
  * The document is the ledger's own text, `components/ui.decisions.json`, validated and never
  * re-serialized: a reader projects it (the Cinder MCP's `get_component`, `get_rule_guidance` and
- * `get_decisions` do) and never re-authors it, so a decision is served as the audit's flow wrote
+ * `list_decisions` do) and never re-authors it, so a decision is served as the audit's flow wrote
  * it. An invalid ledger fails the task, so the package never ships one.
  */
 
