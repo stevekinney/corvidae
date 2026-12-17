@@ -235,7 +235,7 @@ for (const theme of ['light', 'dark'] as const) {
       }
     });
 
-    test(`JsonEditor has no header band: status and Format float in the top corner, ${theme} at ${width}`, async ({
+    test(`JsonEditor has no header band: status and Format sit in a bare row above the code, ${theme} at ${width}`, async ({
       browser,
     }) => {
       const page = await openFixture(browser, {
@@ -280,18 +280,14 @@ for (const theme of ['light', 'dark'] as const) {
               };
             });
             const problems: string[] = [];
-            // The editor starts at the frame's top edge: nothing sits above it.
-            if (Math.abs(corner.editorTop - corner.frameTop) > 1 + TOLERANCE) {
-              problems.push('the editor does not start at the frame top');
-            }
-            // The actions float in the top inline-end corner, over the first line only.
+            // The status and Format sit in a row at the frame's top inline-end edge, above the
+            // code and never over it, so nothing the editor draws can share pixels with them.
             if (corner.actionsTop - corner.frameTop > 8) problems.push('actions sit too low');
             if (corner.frameRight - corner.actionsRight > 24)
               problems.push('actions sit too far in');
-            if (corner.actionsBottom > corner.firstLineBottom + TOLERANCE) {
-              problems.push('actions reach past the first line');
+            if (corner.actionsBottom > corner.editorTop + TOLERANCE) {
+              problems.push('actions reach into the editor');
             }
-            if (corner.actionsLeft < corner.guttersRight) problems.push('actions cover the gutter');
             if (corner.actionsBorder !== '0px') problems.push('actions have a border');
             return problems.length === 0
               ? 'in the corner'
