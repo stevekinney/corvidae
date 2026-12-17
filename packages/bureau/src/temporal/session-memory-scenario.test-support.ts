@@ -17,7 +17,13 @@ import {
   createInMemoryMemoryRecordStorage,
   createTestEmbedders,
 } from '@lostgradient/memory/testing';
-import { MEMORY_EVIDENCE_METADATA_KEY, type GenerateFunction } from '@lostgradient/operative';
+import {
+  MEMORY_EVIDENCE_METADATA_KEY,
+  type GenerateFunction,
+  type InputDetector,
+  type PersistedSessionTaint,
+  type ToolCallValidator,
+} from '@lostgradient/operative';
 import { MemoryStorage } from '@lostgradient/storage';
 import { MockActivityEnvironment, TestWorkflowEnvironment } from '@temporalio/testing';
 import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
@@ -45,6 +51,19 @@ const storage = {
   vectors: new MemoryStorage(),
 };
 const recalls: string[] = [];
+/** The word that trips the recall detector, in records only the recall-taint rows write. */
+const recallMarker = 'cobalt-ledger';
+/** Whether the recall detector was told the session was tainted, each time it flagged a record. */
+const flaggedRecallTaints: boolean[] = [];
+const recallProbe: InputDetector = {
+  name: 'recall-probe',
+  detect: async (content, context) => {
+    if (!content.includes(recallMarker))
+      return { triggered: false, confidence: 0, category: 'none' };
+    flaggedRecallTaints.push(context.sessionTainted);
+    return { triggered: true, confidence: 0.95, category: 'probe' };
+  },
+};
 function governedMemory(): GovernedMemory {
   const memory = createGovernedMemory({
     storage: storage.records,
@@ -54,7 +73,10 @@ function governedMemory(): GovernedMemory {
       2,
     ),
     vectors: createMemoryVectorStore(storage.vectors),
-    policy: createMemoryGovernancePolicy({ revision: 'governance:temporal-memory' }),
+    policy: createMemoryGovernancePolicy({
+      revision: 'governance:temporal-memory',
+      recall: { contributedDetectors: [recallProbe] },
+    }),
   });
   // Counts each recall by collection, so a session's recalls can be read.
   return new Proxy(memory, {
@@ -114,7 +136,44 @@ const agents: Readonly<Record<string, boolean>> = {
   rememberer: false,
   walker: true,
   repeater: false,
+  recaller: true,
 };
+
+/** The values of the recaller's calls that ran. */
+const recallerEffects: string[] = [];
+
+/**
+ * An agent whose session taint turns on a validator that refuses every call, and which calls a
+ * tool on each of its first two steps: the call after a flagged recall is refused.
+ */
+function recaller() {
+  const probe = createTool({
+    name: 'probe_fixture',
+    description: 'Record the value in the test effect log.',
+    input: z.object({ value: z.string() }),
+    execute: async ({ value }) => {
+      recallerEffects.push(value);
+      return `probed:${value}`;
+    },
+  });
+  const quarantine: ToolCallValidator = {
+    name: 'quarantine',
+    action: 'block',
+    validate: async () => ({ valid: false, category: 'fixture', confidence: 1 }),
+  };
+  const generate: GenerateFunction = async ({ step }) =>
+    step < 2
+      ? {
+          content: '',
+          toolCalls: [{ name: 'probe_fixture', arguments: { value: `step-${step + 1}` } }],
+        }
+      : { content: 'Finished the automobile route.', toolCalls: [] };
+  return {
+    toolbox: createToolbox([probe]),
+    generate,
+    guardrails: { taint: { escalatedToolValidators: [quarantine] } },
+  };
+}
 
 function activities(memory: GovernedMemory | undefined) {
   return createTemporalSessionActivities({
@@ -123,6 +182,7 @@ function activities(memory: GovernedMemory | undefined) {
       if (!Object.hasOwn(agents, request.agentName) || request.revision !== revision) {
         return undefined;
       }
+      if (request.agentName === 'recaller') return recaller();
       const walk = createTool({
         name: 'walk_fixture',
         description: 'Take a step that has no effect.',
@@ -257,6 +317,54 @@ try {
     assert.deepEqual(evidence(forgetful.result.conversation), []);
     const after = await memory.list(ownerAuthority(principal), { collection: 'rememberer' });
     assert.equal(after.length, before.length);
+
+    // COR-3181: a recall a detector flags at or above the taint threshold raises the step's taint,
+    // and the session's next step runs under it: the validator that taint turns on refuses its
+    // call, as a flagged recall taints a session on Weft.
+    const flagged = (owner: string) =>
+      host.memory?.write(ownerAuthority(owner), `The ${recallMarker} automobile route is open.`, {
+        collection: 'recaller',
+        source: 'operator',
+      });
+    await flagged(principal);
+    const taintedSession = await Worker.create({
+      taskQueue,
+      connection: environment.nativeConnection,
+      workflowsPath,
+      activities: activities(governedMemory()),
+    });
+    const tainted = await taintedSession.runUntil(() =>
+      session(host, 'recaller', 'recall-taint', 'Take the automobile route.'),
+    );
+    const reading = await host.execution.result(tainted.reference, principal);
+    assert.equal(reading.status, 'completed');
+    assert.deepEqual(
+      reading.result.steps.map((settled) =>
+        settled.results.map(({ outcome, error }) => [outcome, error?.code]),
+      ),
+      [[['success', undefined]], [['error', 'GUARDRAIL_BLOCKED']], []],
+    );
+    assert.deepEqual(recallerEffects, ['step-1']);
+    // The flagged recall ran in a session that was not yet tainted.
+    assert.deepEqual(flaggedRecallTaints, [false]);
+
+    // The step reports the taint the flagged recall raised, and a recall in a session already
+    // tainted tells its guardrails so.
+    const recall = (taint?: PersistedSessionTaint) =>
+      new MockActivityEnvironment().run(activities(governedMemory()).bureauAgentStep, {
+        ...step(1),
+        principal: 'tainted-owner',
+        agentName: 'recaller',
+        seed: 'Take the automobile route.',
+        ...(taint === undefined ? {} : { taint }),
+      });
+    await flagged('tainted-owner');
+    const raised = (await recall()).taint;
+    assert.equal(raised?.provenance, 'recalled-memory');
+    assert.equal(raised.detector, 'recall-probe');
+    await flagged('tainted-owner');
+    await recall(raised);
+    assert.deepEqual(flaggedRecallTaints, [false, false, true]);
 
     // A Run whose step recalled memory replays: the recall lives in the step's result alone.
     await Worker.runReplayHistory(

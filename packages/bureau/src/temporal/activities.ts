@@ -3,6 +3,9 @@ import type { GovernedMemory } from '@lostgradient/memory';
 import {
   assertGuardrailsBuild,
   createAgent,
+  createSessionTaintTracker,
+  declaredTaintThreshold,
+  DEFAULT_TAINT_THRESHOLD,
   executeValidator,
   persistedSessionTaintOf,
   projectValidatorResult,
@@ -14,6 +17,8 @@ import {
   type OperativeHookMap,
   type PersistedSessionTaint,
   type RunResult,
+  type SessionTaintedEvent,
+  type SessionTaintTracker,
   type Validator,
 } from '@lostgradient/operative';
 import { Context } from '@temporalio/activity';
@@ -118,12 +123,19 @@ function stepRequestContext(request: StepRequest): ToolRequestContext {
  * the tenant, the session's principal the owner and the agent the collection. A Temporal step is a
  * one-step run, so each hook reads the session's step: recall runs on the session's first step,
  * the answer of a step with no tool calls is remembered, and the write's dedupe key is the Run and
- * the session step, so a repeated step writes once and a later step is never taken for it.
+ * the session step, so a repeated step writes once and a later step is never taken for it. A
+ * recall a detector flags at or above the threshold taints the session through `taint`, and every
+ * recall guardrail is told whether the session is tainted now (COR-2107, COR-2197).
  */
 function memoryHooks(
   memory: GovernedMemory,
   request: StepRequest,
   options: BureauMemoryAuthorityOptions | undefined,
+  taint: {
+    readonly tracker: SessionTaintTracker;
+    readonly threshold: number;
+    readonly sessionTainted: () => boolean;
+  },
 ): HookRegistry<OperativeHookMap> {
   const authority = createRunMemoryAuthority(
     stepRequestContext(request),
@@ -133,7 +145,25 @@ function memoryHooks(
   // The driver names a session by its Workflow ID, the part of the Run's execution ID before `@`.
   const sessionId = request.executionId.slice(0, request.executionId.lastIndexOf('@'));
   const target = { collection: request.agentName, sessionId };
-  const recall = createMemoryRecallHook(memory, authority, target);
+  const { tracker, threshold, sessionTainted } = taint;
+  const recall = createMemoryRecallHook(
+    memory,
+    authority,
+    target,
+    (detection, step) => {
+      if (detection.confidence < threshold) return;
+      tracker.taint({
+        reason: `Recalled memory flagged by ${detection.detector} (${detection.category})`,
+        detector: detection.detector,
+        category: detection.category,
+        confidence: detection.confidence,
+        step,
+        provenance: 'recalled-memory',
+      });
+      return tracker.settled();
+    },
+    sessionTainted,
+  );
   const persist = createMemoryPersistHook(memory, authority, target, request.executionId);
   const hooks = new HookRegistry<OperativeHookMap>();
   hooks.on('prepareStep', (context) => recall({ ...context, step: request.step - 1 }), {
@@ -149,6 +179,21 @@ function memoryHooks(
     { id: 'bureau:memory-persist', replay: 'effectful' },
   );
   return hooks;
+}
+
+/**
+ * The confidence at which a flagged recall taints the session, judged as Weft judges it (COR-2385):
+ * the agent's own declared threshold, then the Worker's policy's, then Operative's default.
+ */
+function recallTaintThreshold(
+  definition: StepAgentOptions,
+  inherited: GuardrailsOptions | false | undefined,
+): number {
+  return (
+    declaredTaintThreshold(definition) ??
+    (inherited === false ? undefined : inherited?.taint?.taintThreshold) ??
+    DEFAULT_TAINT_THRESHOLD
+  );
 }
 
 /**
@@ -332,11 +377,30 @@ export function createTemporalSessionActivities({
       assertStepGuardrails(definition, guardrails);
       const { guard, options } = await stepAttempt(request, definition, savedResults);
       if (memory !== undefined) await initializeMemory(memory);
+      // The session's taint starts each step's tracker, and a taint this step raises is carried
+      // to the next by the Workflow, as Weft carries it in session metadata.
+      let raised: PersistedSessionTaint | undefined;
+      const raise = (event: SessionTaintedEvent) => {
+        raised ??= persistedSessionTaintOf(event, Date.now(), request.executionId);
+      };
+      const hooks =
+        memory === undefined
+          ? undefined
+          : memoryHooks(memory, request, memoryAuthority, {
+              tracker: createSessionTaintTracker({
+                ...(request.taint === undefined ? {} : { initial: request.taint }),
+                onTainted: raise,
+                runId: request.executionId,
+              }),
+              threshold: recallTaintThreshold(definition, guardrails),
+              // Tainted from an earlier step, or by any check of this one.
+              sessionTainted: () => request.taint !== undefined || raised !== undefined,
+            });
       const { generate } = definition;
       const agent = createAgent({
         ...definition,
         ...options,
-        ...(memory === undefined ? {} : { hooks: memoryHooks(memory, request, memoryAuthority) }),
+        ...(hooks === undefined ? {} : { hooks }),
         // The calls a generation asks for pass the guard before any of them runs.
         generate: async (context) => {
           if (guard?.failure !== undefined) throw guard.failure;
@@ -348,9 +412,6 @@ export function createTemporalSessionActivities({
         stopWhen: stopWhen.maximumSteps(1),
       });
       const input = addPendingInput(request, definition.instructions);
-      // The session's taint starts each step's tracker, and a taint this step raises is carried
-      // to the next by the Workflow, as Weft carries it in session metadata.
-      let raised: PersistedSessionTaint | undefined;
       const result = await agent
         .run(input, {
           agentName: request.agentName,
@@ -358,9 +419,7 @@ export function createTemporalSessionActivities({
           ...(guardrails === undefined ? {} : { inheritedGuardrails: guardrails }),
           sessionTaint: {
             ...(request.taint === undefined ? {} : { initial: request.taint }),
-            onTainted: (event) => {
-              raised ??= persistedSessionTaintOf(event, Date.now(), request.executionId);
-            },
+            onTainted: raise,
           },
         })
         .result();
