@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
 import {
+  componentsDirectoriesOf,
   examplesPackageRoot,
   familyPackageRoots,
 } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
@@ -25,9 +26,9 @@ const componentsDirectory = resolve(repositoryRoot, 'components');
  */
 export function cinderComponentRoots(coreRoot: string): string[] {
   const examples = examplesPackageRoot(coreRoot);
+  // Core holds no `src/components` directory once every family has moved out of it.
   return [
-    resolve(coreRoot, 'src', 'components'),
-    ...familyPackageRoots(coreRoot).map((root) => resolve(root, 'src', 'components')),
+    ...componentsDirectoriesOf([coreRoot, ...familyPackageRoots(coreRoot)]),
     ...(examples === undefined ? [] : [resolve(examples, 'src', 'components')]),
   ];
 }

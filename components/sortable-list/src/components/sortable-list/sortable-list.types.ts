@@ -1,4 +1,5 @@
 import type { Snippet } from 'svelte';
+import type { HTMLAttributes } from 'svelte/elements';
 export type {
   SortableAnnouncements,
   SortableItemContext,
@@ -10,6 +11,15 @@ export type {
  * alternative to dragging (WCAG 2.5.7). `both` keeps the handle and adds the buttons.
  */
 export type SortableReorderMode = 'handle' | 'buttons' | 'both';
+/** Props for the SortableListEditorRow component. */
+export type SortableListEditorRowProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
+  position: number;
+  label: string;
+  layout?: 'card' | 'row';
+  invalid?: boolean;
+  actions?: Snippet | undefined;
+  children: Snippet;
+};
 /** Props for the SortableList component. */
 export type SortableListProps<Item> = {
   /** The list of items to render. */

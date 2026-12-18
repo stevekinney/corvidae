@@ -1,18 +1,6 @@
-<script lang="ts" module>
-  import type { Snippet } from 'svelte';
-  import type { HTMLAttributes } from 'svelte/elements';
-
-  export type SortableListEditorRowProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
-    position: number;
-    label: string;
-    layout?: 'card' | 'row';
-    invalid?: boolean;
-    actions?: Snippet | undefined;
-    children: Snippet;
-  };
-</script>
-
 <script lang="ts">
+  import type { SortableListEditorRowProps } from './sortable-list.types.ts';
+
   let {
     position,
     label,
