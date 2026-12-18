@@ -243,13 +243,24 @@ export interface GeometryFacts {
   readonly selectedRows?: readonly SelectedRowFact[];
   /** The shortest and tallest painted controls in each group sharing a layout row. */
   readonly controlRows?: readonly {
-    readonly shortest: { readonly name: string; readonly height: number };
-    readonly tallest: { readonly name: string; readonly height: number };
+    readonly shortest: {
+      readonly name: string;
+      readonly height: number;
+      /** The control's label, its parent and the sizing that made it this tall. */
+      readonly detail?: string;
+    };
+    readonly tallest: {
+      readonly name: string;
+      readonly height: number;
+      readonly detail?: string;
+    };
   }[];
   /** Distances between the rendered single text lines of two direct layout children in one row. */
   readonly rowTextPairs?: readonly {
     readonly first: string;
     readonly second: string;
+    /** The row's container and the text and box of each member. */
+    readonly detail?: string;
     readonly centreDifference: number;
     readonly bottomDifference: number;
   }[];
@@ -1129,17 +1140,18 @@ function auditAlignment(facts: GeometryFacts, capture: GeometryCapture): Geometr
     findings.push({
       rule: 'control-height-mismatch',
       subject: `${shortest.name} and ${tallest.name}`,
-      measured: `${shortest.name} (${round(shortest.height)}px) and ${tallest.name} (${round(tallest.height)}px) share a row, ${round(difference)}px apart in height`,
+      measured: `${shortest.name} (${round(shortest.height)}px) and ${tallest.name} (${round(tallest.height)}px) share a row, ${round(difference)}px apart in height${shortest.detail === undefined ? '' : `; shortest ${shortest.detail}; tallest ${tallest.detail ?? ''}`}`,
       capture,
     });
   }
   const tolerance = GEOMETRY_THRESHOLDS.rowTextLineTolerance;
-  for (const { first, second, centreDifference, bottomDifference } of facts.rowTextPairs ?? []) {
+  for (const { first, second, detail, centreDifference, bottomDifference } of facts.rowTextPairs ??
+    []) {
     if (centreDifference <= tolerance || bottomDifference <= tolerance) continue;
     findings.push({
       rule: 'row-text-off-line',
       subject: `${first} and ${second}`,
-      measured: `line centres differ by ${round(centreDifference)}px and line bottoms by ${round(bottomDifference)}px`,
+      measured: `line centres differ by ${round(centreDifference)}px and line bottoms by ${round(bottomDifference)}px${detail === undefined ? '' : `; ${detail}`}`,
       capture,
     });
   }

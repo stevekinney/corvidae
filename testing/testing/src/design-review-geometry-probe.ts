@@ -683,7 +683,9 @@ export function collectGeometryFacts(): GeometryFacts {
         const bounds = element.getBoundingClientRect();
         if (!isShown(element, bounds)) return [];
         const line = singleTextLine(element);
-        return line === null ? [] : [{ index, name: nameOf(element), bounds, line }];
+        if (line === null) return [];
+        const text = `"${sampleOf(element.textContent ?? '').slice(0, 24)}" line ${Math.round(line.top)}..${Math.round(line.bottom)}, box ${Math.round(bounds.top)}..${Math.round(bounds.bottom)}, ${getComputedStyle(element).alignSelf}`;
+        return [{ index, name: nameOf(element), text, bounds, line }];
       });
       const measured = new Set<string>();
       for (const row of layoutRows(members)) {
@@ -696,6 +698,7 @@ export function collectGeometryFacts(): GeometryFacts {
             pairs.push({
               first: first.name,
               second: second.name,
+              detail: `in ${nameOf(container)}: ${first.text}; ${second.text}`,
               centreDifference: Math.abs(
                 (first.line.top + first.line.bottom - second.line.top - second.line.bottom) / 2,
               ),
@@ -723,6 +726,7 @@ export function collectGeometryFacts(): GeometryFacts {
     type RowControl = {
       readonly index: number;
       readonly name: string;
+      readonly detail: string;
       readonly bounds: DOMRect;
       readonly height: number;
     };
@@ -779,7 +783,20 @@ export function collectGeometryFacts(): GeometryFacts {
       if (!isShown(paintedElement, paintedBounds)) continue;
       const face = faceBounds(paintedElement, getComputedStyle(paintedElement));
       const name = nameOf(element);
-      const control = { index, name, bounds: paintedBounds, height: face.bottom - face.top };
+      const painted = getComputedStyle(paintedElement);
+      // Which element it is, and the sizing that made it this tall, so a mismatch names its source.
+      const label = sampleOf(element.getAttribute('aria-label') ?? element.textContent ?? '').slice(
+        0,
+        30,
+      );
+      const detail = `"${label}" in ${nameOf(parent ?? element)} (min-block ${painted.minBlockSize}, padding ${painted.paddingBlockStart} ${painted.paddingBlockEnd}, border ${painted.borderBlockStartWidth}, line ${painted.lineHeight})`;
+      const control = {
+        index,
+        name,
+        detail,
+        bounds: paintedBounds,
+        height: face.bottom - face.top,
+      };
       let foundStack = !isAction;
       // Controls in a sidebar and controls in the page beside it are not one row, though the shell
       // lays both out in one grid: a control joins the containers up to its own region.
@@ -861,8 +878,8 @@ export function collectGeometryFacts(): GeometryFacts {
         if (control.height > tallest.height) tallest = control;
       }
       controlRows.push({
-        shortest: { name: shortest.name, height: shortest.height },
-        tallest: { name: tallest.name, height: tallest.height },
+        shortest: { name: shortest.name, height: shortest.height, detail: shortest.detail },
+        tallest: { name: tallest.name, height: tallest.height, detail: tallest.detail },
       });
     }
     for (const controlsInContainer of containers.values()) {

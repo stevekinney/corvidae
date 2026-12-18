@@ -109,29 +109,22 @@ test.describe('FilterBar menu rows on a phone', () => {
             menu: [rect.left, rect.right, rect.top, rect.bottom],
             menuScroll: [element.scrollWidth, element.clientWidth],
             page: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
-            pastViewport: [...document.querySelectorAll('body *')]
-              .map((candidate) => {
-                // The element's own box, and the ::before and ::after a hit area stretches past it.
-                const box = candidate.getBoundingClientRect();
-                const own = getComputedStyle(candidate);
-                let hitRight = box.right;
-                for (const pseudo of ['::before', '::after']) {
-                  const style = getComputedStyle(candidate, pseudo);
-                  if (style.position !== 'absolute' || style.content === 'none') continue;
-                  const right =
-                    box.left +
-                    Number.parseFloat(own.borderLeftWidth) +
-                    Number.parseFloat(style.left) +
-                    Number.parseFloat(style.width);
-                  if (Number.isFinite(right)) hitRight = Math.max(hitRight, right);
-                }
-                return { candidate, right: box.right, hitRight };
+            // Hiding each element in turn names the ones whose box (pseudo-elements and transforms
+            // included) is what makes the page wider than the viewport.
+            culprits: [...document.querySelectorAll('body *')]
+              .filter((candidate) => {
+                const target = candidate as HTMLElement;
+                const before = target.style.display;
+                target.style.display = 'none';
+                const narrower =
+                  document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+                target.style.display = before;
+                return narrower;
               })
-              .filter(({ right, hitRight }) => Math.max(right, hitRight) > window.innerWidth + 0.5)
-              .slice(0, 6)
+              .slice(0, 8)
               .map(
-                ({ candidate, right, hitRight }) =>
-                  `${candidate.tagName.toLowerCase()}.${String(candidate.getAttribute('class')).slice(0, 60)} ${Math.round(right)} hit ${Math.round(hitRight)}`,
+                (candidate) =>
+                  `${candidate.tagName.toLowerCase()}.${String(candidate.getAttribute('class')).slice(0, 60)} ${JSON.stringify(candidate.getBoundingClientRect())} transform ${getComputedStyle(candidate).transform}`,
               ),
             scrollers: [...document.querySelectorAll('body, body *')]
               .filter((candidate) => candidate.scrollWidth > candidate.clientWidth + 0.5)

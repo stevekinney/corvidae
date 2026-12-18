@@ -311,7 +311,26 @@ async function overflowOf(page: Page): Promise<Overflow> {
               );
             }
           } else if (style.textOverflow !== 'ellipsis') {
-            add(`cut off: ${held}`);
+            // Hiding each descendant in turn names the ones that make the region wider than it is.
+            const culprits: string[] = [];
+            if (element.scrollWidth > element.clientWidth + 1) {
+              for (const inner of element.querySelectorAll<HTMLElement>('*')) {
+                const before = inner.style.display;
+                inner.style.display = 'none';
+                const narrower = element.scrollWidth <= element.clientWidth + 1;
+                inner.style.display = before;
+                if (narrower && culprits.length < 6) {
+                  const box = inner.getBoundingClientRect();
+                  culprits.push(
+                    `${name(inner)} ${Math.round(box.left)}..${Math.round(box.right)} scroll ${inner.scrollWidth}/${inner.clientWidth} ${getComputedStyle(inner).whiteSpace}`,
+                  );
+                }
+              }
+            }
+            add(
+              `cut off: ${held}` +
+                (culprits.length === 0 ? '' : ` (made wider by ${culprits.join('; ')})`),
+            );
           }
         }
         const box = element.getBoundingClientRect();
