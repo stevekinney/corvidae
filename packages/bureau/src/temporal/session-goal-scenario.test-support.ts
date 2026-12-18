@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { dirname, join } from 'node:path';
 
 import { createBureau, type Bureau } from '@lostgradient/bureau';
 import {
@@ -19,6 +20,10 @@ import { z } from 'zod';
 
 const workflowsPath = process.argv[2];
 assert(workflowsPath);
+/** Every Worker here, and the replay, runs the race interceptor, so its histories replay. */
+const interceptors = {
+  workflowModules: [join(dirname(workflowsPath), 'session-goal-race-interceptor.test-support.ts')],
+};
 Runtime.install({ logger: new DefaultLogger('ERROR') });
 const environment = await TestWorkflowEnvironment.createLocal();
 const taskQueue = 'corvidae-bureau-goals';
@@ -42,6 +47,7 @@ const scripts: Record<string, string[]> = {
   checked: ['done'],
   held: ['done'],
   unowned: ['done'],
+  racer: ['done'],
   configured: ['all finished'],
   timed: ['done'],
   patient: ['done'],
@@ -163,7 +169,7 @@ const execution = createTemporalBureauExecution({
       : {
           revision: `${name}-r1`,
           maximumSteps: 2,
-          reviewBeforeStart: name === 'held' || name === 'unowned',
+          reviewBeforeStart: name === 'held' || name === 'unowned' || name === 'racer',
         },
   resolveFreshAttemptSource,
   // Only `collide` may start an attempt directly, the way a host without goal control does.
@@ -262,6 +268,66 @@ async function ended(bureau: Bureau, goalRunId: string, owner = principal) {
   return goal;
 }
 
+/** The names of a Workflow's history events, in order, such as `activityTaskScheduled`. */
+async function eventNames(handle: ReturnType<typeof environment.client.workflow.getHandle>) {
+  const history = await handle.fetchHistory();
+  return (history.events ?? []).flatMap((event) =>
+    Object.entries(event)
+      .filter(
+        ([key, value]) => key.endsWith('EventAttributes') && value !== null && value !== undefined,
+      )
+      .map(([key]) => key.slice(0, -'EventAttributes'.length)),
+  );
+}
+
+/** A Workflow's history event names, once `ready` holds for them. */
+async function eventsOnceSettled(
+  handle: ReturnType<typeof environment.client.workflow.getHandle>,
+  ready: (names: readonly string[]) => boolean,
+): Promise<string[]> {
+  let names: string[] = [];
+  await waitUntil(
+    async () => {
+      names = await eventNames(handle);
+      return ready(names);
+    },
+    { message: `${handle.workflowId} to reach the awaited point` },
+  );
+  return names;
+}
+
+/**
+ * The `racer` goal's controller, once it holds its attempt's start: its owner's check has
+ * answered and its Workflow Task has completed without starting the attempt, which the
+ * interceptor holds until the controller takes the goal's cancel.
+ */
+async function racerController() {
+  let found: ReturnType<typeof environment.client.workflow.getHandle> | undefined;
+  await waitUntil(
+    async () => {
+      for await (const info of environment.client.workflow.list({
+        query: `WorkflowType = 'bureauGoalController' AND ExecutionStatus = 'Running'`,
+      })) {
+        const identity = info.memo?.['bureauGoal'] as { goalRunId?: unknown } | undefined;
+        if (identity?.goalRunId !== 'racer') continue;
+        const handle = environment.client.workflow.getHandle(info.workflowId, info.runId);
+        const names = await eventNames(handle);
+        if (
+          names.includes('activityTaskCompleted') &&
+          !names.includes('startChildWorkflowExecutionInitiated') &&
+          names.at(-1) === 'workflowTaskCompleted'
+        ) {
+          found = handle;
+        }
+      }
+      return found !== undefined;
+    },
+    { message: "the racer goal's controller to hold its attempt's start" },
+  );
+  assert(found !== undefined);
+  return found;
+}
+
 const bureauOptions = {
   id: scope,
   execution,
@@ -273,6 +339,7 @@ try {
     taskQueue,
     connection: environment.nativeConnection,
     workflowsPath,
+    interceptors,
     activities: activities(true),
   });
   await workerA.runUntil(async () => {
@@ -522,6 +589,40 @@ try {
       assert.equal(unownedCancel.goal.cancellation.principal, undefined);
       assert.equal(await bureau.goals.active('unowned'), undefined);
 
+      // A cancel that lands after the attempt's start command and before the attempt has started
+      // still stops the attempt (COR-3187 correction 1). Temporal's own cancel of that start asks
+      // to cancel an attempt that does not exist yet, which fails, and the start then succeeds:
+      // the interceptor makes that interleaving, which load produced, certain.
+      await bureau.goals.create(request('racer', 'racer'));
+      note('racer: waiting for its attempt start to be held');
+      const racer = await racerController();
+      const racerCancel = bureau.goals.cancel('racer', { principal });
+      try {
+        const events = await eventsOnceSettled(racer, (names) => {
+          const started = names.indexOf('childWorkflowExecutionStarted');
+          return started >= 0 && names.indexOf('activityTaskScheduled', started) > started;
+        });
+        const started = events.indexOf('childWorkflowExecutionStarted');
+        assert(
+          events
+            .slice(started, events.indexOf('activityTaskScheduled', started))
+            .includes('requestCancelExternalWorkflowExecutionInitiated'),
+          `The controller never asked its started attempt to stop: ${events.join(', ')}`,
+        );
+      } catch (error) {
+        // Without the fix the cancel never returns: end the goal so the case reports its failure.
+        await racer.terminate('The race case failed.');
+        await racerCancel.catch(() => undefined);
+        throw error;
+      }
+      const raced = await racerCancel;
+      assert.equal(raced.outcome, 'canceled');
+      assert(raced.outcome === 'canceled');
+      assert.deepEqual(
+        raced.goal.attempts.map(({ status }) => status),
+        ['aborted'],
+      );
+
       // A cancel interrupts a goal waiting for a Worker to read its owner's authority.
       await bureau.goals.create(request('stuck', 'checked'));
       note('stuck: waiting for a Worker to ask for its owner');
@@ -591,6 +692,7 @@ try {
     taskQueue,
     connection: environment.nativeConnection,
     workflowsPath,
+    interceptors,
     activities: activities(false),
   });
   const histories = await workerB.runUntil(async () => {
@@ -638,7 +740,7 @@ try {
   note(`replaying ${recorded.length} histories`);
   // One replay Worker for them all, as building one for each history costs seconds under load.
   const replayed = [];
-  for await (const result of Worker.runReplayHistories({ workflowsPath }, recorded)) {
+  for await (const result of Worker.runReplayHistories({ workflowsPath, interceptors }, recorded)) {
     replayed.push(result);
   }
   assert.equal(replayed.length, recorded.length);

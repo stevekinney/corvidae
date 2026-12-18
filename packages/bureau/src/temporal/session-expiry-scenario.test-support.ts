@@ -626,10 +626,11 @@ try {
             release.resolve();
             const completedAt = async () => {
               const recorded = await events(run);
-              const scheduled = recorded.find(
-                (event) =>
-                  event.activityTaskScheduledEventAttributes?.activityType?.name ===
-                  'bureauSettleToolApproval',
+              // A Run started since child agents settles as `bureauSettleDelegatingToolApproval`.
+              const scheduled = recorded.find((event) =>
+                ['bureauSettleToolApproval', 'bureauSettleDelegatingToolApproval'].includes(
+                  event.activityTaskScheduledEventAttributes?.activityType?.name ?? '',
+                ),
               );
               return scheduled === undefined
                 ? -1

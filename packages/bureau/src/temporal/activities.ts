@@ -85,6 +85,7 @@ import {
   type ChildCallsSettlement,
   type DeferredChildCall,
   type GoalValidationRequest,
+  type HeldApproval,
   type SessionActivities,
   type SessionSeed,
   type StepRequest,
@@ -98,6 +99,7 @@ import {
   createDeferredChildTools,
   isChildRunTool,
   prepareChildAgent,
+  recordChildAudit,
   releaseChildAgent,
   type TemporalChildAgentOptions,
 } from './child-agents';
@@ -686,16 +688,14 @@ export function createTemporalSessionActivities({
     const pinned = await pinnedAgent(request, signal);
     return pinned.definition;
   }
-  async function runStep(
-    request: StepRequest,
-    signal: AbortSignal,
-    approvals: boolean,
-    delegating: boolean,
-  ): ReturnType<SessionActivities['bureauAgentStep']> {
-    const attempt = await admitAttempt(request, savedResults);
+  /**
+   * The pinned definition a step of a Run that can dispatch runs, with Weft's child-run tools when
+   * its agent names its children (COR-3187), and those tools. They run nothing: each leaves its
+   * call for the Workflow to answer. A settlement of such a Run's approval resumes the call through
+   * the same toolbox, so an approved child-run call is found there (correction 1).
+   */
+  async function delegatingAgent(request: StepRequest, signal: AbortSignal, delegating: boolean) {
     const pinned = await pinnedAgent(request, signal);
-    // A Run that can dispatch holds Weft's child-run tools when its agent names its children
-    // (COR-3187). They run nothing: each leaves its call for the Workflow to answer.
     const childTools =
       delegating && pinned.allowed !== undefined
         ? createDeferredChildTools({
@@ -714,6 +714,16 @@ export function createTemporalSessionActivities({
               childTools.tools.map((tool) => tool.configuration),
             ),
           };
+    return { definition, childTools };
+  }
+  async function runStep(
+    request: StepRequest,
+    signal: AbortSignal,
+    approvals: boolean,
+    delegating: boolean,
+  ): ReturnType<SessionActivities['bureauAgentStep']> {
+    const attempt = await admitAttempt(request, savedResults);
+    const { definition, childTools } = await delegatingAgent(request, signal, delegating);
     const { guard, options } = stepTools(
       request,
       definition,
@@ -845,12 +855,13 @@ export function createTemporalSessionActivities({
   async function settleApproval(
     request: ApprovalSettlementRequest,
     signal: AbortSignal,
+    delegating = false,
   ): Promise<ApprovalSettlement> {
     const { activityId, attempt, retryPolicy } = Context.current().info;
     const activity = { id: activityId, attempt, maximumAttempts: retryPolicy?.maximumAttempts };
     const tenant = savedResultTenant(request.scope, request.principal);
     const settleable = async () => {
-      const pinned = await pinnedDefinition(request, signal);
+      const { definition: pinned, childTools } = await delegatingAgent(request, signal, delegating);
       const pinnedTools = pinned.toolbox;
       if (
         approvalStateStore === undefined ||
@@ -859,7 +870,7 @@ export function createTemporalSessionActivities({
       ) {
         throw unsettleableApproval(request.approval.toolName);
       }
-      return { definition: pinned, tools: pinnedTools, approvalStateStore };
+      return { definition: pinned, tools: pinnedTools, approvalStateStore, childTools };
     };
     let prepared: Awaited<ReturnType<typeof settleable>>;
     try {
@@ -874,7 +885,7 @@ export function createTemporalSessionActivities({
       }
       throw error;
     }
-    const { definition, tools } = prepared;
+    const { definition, tools, childTools } = prepared;
     const toolbox = wrappedTools(request, tools, savedResults, requestAuthorityValidator, true);
     const requestContext = stepRequestContext(request, true);
     const scanner = resultScanner(definition, request);
@@ -896,13 +907,33 @@ export function createTemporalSessionActivities({
       scan: (executed) =>
         scanner.scan(executed, 0, 'A guardrail refused the result of an approved call'),
       signal,
+      // An approved child-run call ran nothing, so a later attempt answers it again.
+      ...(childTools === undefined
+        ? {}
+        : {
+            rerun: (approval: HeldApproval, executed: unknown) => {
+              const id = tools.getTool(approval.toolName)?.id;
+              return id === undefined ? undefined : childTools.rerun(id, executed, approval.callId);
+            },
+          }),
     });
     // Its outcome stands whatever the attempt's signal reads now: once the call is claimed, the
     // settlement runs to its end, as Weft's resolve does.
     const raised = scanner.raised();
-    return settled.status === 'settled' && raised !== undefined
-      ? { ...settled, taint: raised }
-      : settled;
+    const withTaint =
+      settled.status === 'settled' && raised !== undefined
+        ? { ...settled, taint: raised }
+        : settled;
+    if (withTaint.status !== 'settled' || request.decision.decision !== 'approve') {
+      return withTaint;
+    }
+    // The approved child-run call the Workflow answers, under the call ID of the waiting row.
+    const childCall = childTools
+      ?.deferred()
+      .find(({ callId }) => callId === request.approval.callId);
+    return childCall === undefined
+      ? withTaint
+      : { ...withTaint, childCall: { callId: request.callId, request: childCall.request } };
   }
   /**
    * Scans results with the guardrails of the pinned definition a session runs, and keeps the first
@@ -976,10 +1007,14 @@ export function createTemporalSessionActivities({
         content: answer,
         result: answer,
       };
+      // An approved call's answer is scanned as Weft scans an approved call's result: at step 0,
+      // outside any step of the Run (correction 1).
       const scanned = await scanner.scan(
         executed,
-        request.step - 1,
-        'A guardrail refused the answer of a durable child wait',
+        request.approved === true ? 0 : request.step - 1,
+        request.approved === true
+          ? 'A guardrail refused the result of an approved call'
+          : 'A guardrail refused the answer of a durable child wait',
       );
       history = resolveToolResult(history, callId, await materializeToolResultAsync(scanned));
       const { stream: _stream, result: raw, ...settled } = scanned;
@@ -997,9 +1032,12 @@ export function createTemporalSessionActivities({
     bureauDelegatingAgentStep: agentStep(true, true, true),
     bureauSettleToolApproval: (request) =>
       runCancellableActivity((signal) => settleApproval(request, signal)),
+    bureauSettleDelegatingToolApproval: (request) =>
+      runCancellableActivity((signal) => settleApproval(request, signal, true)),
     bureauPrepareChildAgent: (request) =>
       runCancellableActivity((signal) => prepareChildAgent(request, children, signal)),
     bureauReleaseChildAgent: (request) => releaseChildAgent(request, children?.ledger),
+    bureauRecordChildAudit: (request) => recordChildAudit(request, children?.audit),
     bureauSettleChildCalls: (request) =>
       runCancellableActivity((signal) => settleChildCalls(request, signal)),
     bureauAdvanceGoal: (request) => advanceGoal(request, authorizeGoalAttempt),

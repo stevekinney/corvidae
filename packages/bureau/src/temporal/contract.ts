@@ -385,6 +385,12 @@ export type ApprovalSettlement =
       readonly conversation: ConversationHistory;
       /** A taint a guardrail's scan of the approved call's result raised. */
       readonly taint?: PersistedSessionTaint;
+      /**
+       * An approved child-run call (COR-3187 correction 1), which ran nothing: its row is pending,
+       * and the Workflow answers it as it answers a call that was never held. Only
+       * `bureauSettleDelegatingToolApproval` returns it.
+       */
+      readonly childCall?: DeferredChildCall;
     }
   | { readonly status: 'asked-again'; readonly approval: HeldApproval }
   | { readonly status: 'refused'; readonly message: string };
@@ -527,8 +533,9 @@ export interface ChildPreparationRequest {
   /** The child's agent. */
   readonly agentName: string;
   /**
-   * The dispatch's place in the parent: its step, and its ordinal among the step's dispatches,
-   * from which the child's Workflow ID is derived.
+   * The dispatch's place in the parent: its step, and the dispatch call's ordinal among the
+   * step's tool calls, from which the child's Workflow ID is derived, so a dispatch held for
+   * approval and one answered at once never share it.
    */
   readonly step: number;
   readonly ordinal: number;
@@ -569,6 +576,18 @@ export type ChildPreparation =
       readonly reason: string;
     };
 
+/**
+ * One of Weft's child audit entries for the Worker's host to record (COR-3187 correction 1): the
+ * child's start once it committed, or how it ended once its parent observed it, with the child's
+ * record as the parent holds it then.
+ */
+export interface ChildAuditRequest {
+  readonly scope: string;
+  readonly principal: string;
+  readonly event: 'started' | 'settled';
+  readonly record: ChildRecord;
+}
+
 /** Gives back a child's `concurrentChildren` slot (COR-3187). */
 export interface ChildReleaseRequest {
   readonly scope: string;
@@ -581,6 +600,11 @@ export interface ChildReleaseRequest {
 export interface ChildCallsRequest extends StepRequest {
   /** The step's committed conversation, whose pending rows the answers replace. */
   readonly seed: { readonly conversation: ConversationHistory };
+  /**
+   * Whether the answers are of calls an owner approved (correction 1), which the parent's
+   * guardrails scan as Weft scans an approved call's result: outside any step, at step 0.
+   */
+  readonly approved?: boolean;
   readonly answers: readonly {
     readonly callId: string;
     /** The tool the call named, as its pending row in the step's result names it. */
@@ -706,6 +730,21 @@ export interface SessionActivities {
   bureauPrepareChildAgent(request: ChildPreparationRequest): Promise<ChildPreparation>;
   /** Gives back a child's `concurrentChildren` slot once it ends or failed to start (COR-3187). */
   bureauReleaseChildAgent(request: ChildReleaseRequest): Promise<void>;
+  /**
+   * Settles a decided tool approval of a Run that can dispatch child agents (COR-3187 correction
+   * 1), as `bureauSettleToolApproval` does, with the step's child-run tools in its toolbox. An
+   * approved child-run call runs nothing: its row is left pending and the call returned as
+   * `childCall`, which the Workflow answers. It is its own Activity type, so a Worker without the
+   * child-run tools never settles such a call.
+   */
+  bureauSettleDelegatingToolApproval(
+    request: ApprovalSettlementRequest,
+  ): Promise<ApprovalSettlement>;
+  /**
+   * Records one of Weft's child audit entries with the Worker's host's audit writer (COR-3187
+   * correction 1), under a key that records it once however often it runs.
+   */
+  bureauRecordChildAudit(request: ChildAuditRequest): Promise<void>;
   /**
    * Writes the Workflow's answers to a step's child-run calls over their pending rows (COR-3187),
    * each passed through the parent's tool-result guardrails first, as Weft scans a child's answer.

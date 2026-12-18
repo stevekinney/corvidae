@@ -3,6 +3,7 @@ export { createTemporalSessionActivities, type TemporalSessionActivityOptions } 
 export type { TemporalAgentDefinition } from './contract';
 export type {
   TemporalChildAgentOptions,
+  TemporalChildAuditEntry,
   TemporalDelegationLedger,
   TemporalDelegationLimits,
 } from './child-agents';

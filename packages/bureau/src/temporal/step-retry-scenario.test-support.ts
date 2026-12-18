@@ -220,8 +220,11 @@ try {
       bureauApprovalAgentStep: step,
       bureauDelegatingAgentStep: step,
       bureauSettleToolApproval: (request) => local.bureauSettleToolApproval(request),
+      bureauSettleDelegatingToolApproval: (request) =>
+        local.bureauSettleDelegatingToolApproval(request),
       bureauPrepareChildAgent: (request) => local.bureauPrepareChildAgent(request),
       bureauReleaseChildAgent: (request) => local.bureauReleaseChildAgent(request),
+      bureauRecordChildAudit: (request) => local.bureauRecordChildAudit(request),
       bureauSettleChildCalls: (request) => local.bureauSettleChildCalls(request),
       bureauAdvanceGoal: (request) => local.bureauAdvanceGoal(request),
     };

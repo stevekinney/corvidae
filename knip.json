@@ -517,6 +517,7 @@
         "src/temporal/session-context-incarnation-scenario.test-support.ts",
         "src/temporal/session-failure-scenario.test-support.ts",
         "src/temporal/session-goal-scenario.test-support.ts",
+        "src/temporal/session-goal-race-interceptor.test-support.ts",
         "src/temporal/step-retry-scenario.test-support.ts",
         "src/temporal/step-retry-worker.test-support.ts",
         "src/temporal/session-approval-scenario.test-support.ts",

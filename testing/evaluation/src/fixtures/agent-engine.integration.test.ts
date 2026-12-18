@@ -40,6 +40,11 @@ test('delegates to a child agent the same on both engines', () => {
   expect(stdout, stderr).toContain('Matched child-agent delegation on Weft and Temporal.');
 });
 
+test('holds a child-run dispatch for approval on both engines', () => {
+  rethrow(observation);
+  expect(stdout, stderr).toContain('Matched a held child-run dispatch on Weft and Temporal.');
+});
+
 test('expires an approval the same on both engines', () => {
   rethrow(observation);
   expect(stdout, stderr).toContain('Matched approval expiry on Weft and Temporal.');

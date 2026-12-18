@@ -8,10 +8,12 @@ import {
   createAssetService,
   createBureau,
   createMemoryAssetStorage,
+  createToolApprovalHooks,
   type AgentExecutionDriver,
   type AgentExecutionReference,
   type AssetService,
   type Bureau,
+  type ToolApprovalMode,
 } from '@lostgradient/bureau';
 import { agentFileDirectory } from '@lostgradient/bureau/sources';
 import {
@@ -590,6 +592,28 @@ async function sameDelegation(driver: AgentExecutionDriver) {
   };
 }
 
+/**
+ * A dispatch held for approval as an engine offers it: under Weft's default `on-changes` policy,
+ * the `holding` agent's `child-runs-dispatch` call is listed as a tool-approval review of its run
+ * (COR-3187 correction 1). What a decision does next is where the engines differ, so it is not
+ * compared: a Weft run stops at the held call and a later approval answers `parent-terminal`,
+ * while a Temporal Run waits for the decision (COR-3182).
+ */
+async function sameHold(bureau: Pick<Bureau, 'execution' | 'reviews'>) {
+  const reference = await start(bureau.execution, 'holding', 'hold-start', 'Delegate the task.');
+  let toolName: string | undefined;
+  await waitUntil(
+    async () => {
+      const pending = await bureau.reviews.listPending();
+      const review = pending.find((candidate) => candidate.runId === reference.run.id);
+      toolName = review?.kind === 'tool-approval' ? review.approval.toolName : undefined;
+      return toolName !== undefined;
+    },
+    { message: 'the dispatch to be held for approval' },
+  );
+  return { toolName };
+}
+
 function weftCounter(feeds: Bureau['internals']['runEventFeeds']): CountTerminal {
   const outcomes = new Set<string>([
     RunAbortedEvent.type,
@@ -700,25 +724,36 @@ try {
 // COR-3187: a file agent dispatches its child and waits on Weft. Its own Bureau, over agent files,
 // as Weft's child-run tools serve only a file agent, so the Weft half above runs as it did.
 let weftDelegation: Awaited<ReturnType<typeof sameDelegation>> | undefined;
+let weftHold: Awaited<ReturnType<typeof sameHold>> | undefined;
 const delegationDirectory = await mkdtemp(join(tmpdir(), 'corvidae-evaluation-delegation-'));
 const weftDelegationStorage = new MemoryStorage();
 try {
   weftDelegation = await observed(async () => {
-    await writeFile(
-      join(delegationDirectory, 'delegating.md'),
-      [
-        '---',
-        `model: ${SCRIPTED_MODEL}`,
-        'tools: [bureau:child-runs-dispatch, bureau:child-runs-wait]',
-        'children: [worker]',
-        // A Temporal Run's child-run tools ask no approval; this file agent's ask none either.
-        'approvals:',
-        "  'bureau:child-runs-dispatch': never",
-        '---',
-        'You delegate.',
-        '',
-      ].join('\n'),
-    );
+    const delegatingFile = (name: string, approvals: readonly string[]) =>
+      writeFile(
+        join(delegationDirectory, `${name}.md`),
+        [
+          '---',
+          `model: ${SCRIPTED_MODEL}`,
+          'tools: [bureau:child-runs-dispatch, bureau:child-runs-wait]',
+          'children: [worker]',
+          ...approvals,
+          '---',
+          'You delegate.',
+          '',
+        ].join('\n'),
+      );
+    // The delegation is compared with its child-run calls asking no approval, the same override
+    // on both engines: under the default policy, a Weft run stops at a held dispatch, and an
+    // approval then answers `parent-terminal` with no child, while a Temporal Run waits for the
+    // decision (COR-3182), so no delegation through a held dispatch reads the same on both.
+    await delegatingFile('delegating', [
+      'approvals:',
+      "  'bureau:child-runs-dispatch': never",
+      "  'bureau:child-runs-wait': never",
+    ]);
+    // The same agent under the default `on-changes` policy, which holds its dispatch.
+    await delegatingFile('holding', []);
     await writeFile(
       join(delegationDirectory, 'worker.md'),
       ['---', `model: ${SCRIPTED_MODEL}`, '---', 'You work.', ''].join('\n'),
@@ -731,10 +766,14 @@ try {
       storage: weftDelegationStorage,
       durable: true,
       models: { catalog: [scriptedRow], generate: () => generate },
+      // A file agent's mutating calls ask approval under the default `on-changes` policy.
+      agentApprovalSecret: APPROVAL_SECRET,
     });
     try {
       await bureau.agents.refresh();
-      return await sameDelegation(bureau.execution);
+      const delegation = await sameDelegation(bureau.execution);
+      weftHold = await observed(() => sameHold(bureau));
+      return delegation;
     } finally {
       await bureau.dispose();
     }
@@ -822,6 +861,7 @@ let temporalArtifact: Awaited<ReturnType<typeof sameArtifact>> | undefined;
 const temporalExpiryAgent = expiringAgent();
 let temporalExpiry: ExpiryObservation | undefined;
 let temporalDelegation: Awaited<ReturnType<typeof sameDelegation>> | undefined;
+let temporalHold: Awaited<ReturnType<typeof sameHold>> | undefined;
 // The Worker's host supplies the asset service, over storage its own `bureau.assets` reads.
 const temporalAssetStorage = createMemoryAssetStorage();
 const workerAssets = await createAssetService({ storage: temporalAssetStorage });
@@ -957,35 +997,66 @@ try {
   temporalDelegation = await observed(async () => {
     const delegationQueue = 'corvidae-evaluation-delegation';
     const generate = delegationGenerate();
+    // The parent's calls ask approval as the file agents' do on Weft, through the same per-tool
+    // hook: `delegating` with its child-run tools set to `never`, and `holding` under the default
+    // `on-changes`, signed so any Worker settles the decision.
+    const approvalStateStore = createProcessLocalApprovalStateStore();
+    const approvingToolbox = (approvals?: Readonly<Record<string, ToolApprovalMode>>) =>
+      createToolbox([], {
+        approvalSecret: APPROVAL_SECRET,
+        approvalStateStore,
+        policy: createToolApprovalHooks(approvals),
+      });
+    const toolbox = approvingToolbox({
+      'bureau:child-runs-dispatch': 'never',
+      'bureau:child-runs-wait': 'never',
+    });
+    const holdingToolbox = approvingToolbox();
+    // The Worker's host writes the children's audit entries to the Bureau that reads them.
+    let auditing: Bureau | undefined;
     const delegationWorker = await Worker.create({
       workflowsPath,
       taskQueue: delegationQueue,
       connection: environment.nativeConnection,
       activities: createTemporalSessionActivities({
+        approvalStateStore,
         resolveAgent: (request) =>
           request.revision !== definition.revision
             ? undefined
             : request.agentName === 'delegating'
-              ? { generate, children: ['worker'] }
-              : request.agentName === 'worker'
-                ? { generate }
-                : undefined,
+              ? { generate, toolbox, children: ['worker'] }
+              : request.agentName === 'holding'
+                ? { generate, toolbox: holdingToolbox, children: ['worker'] }
+                : request.agentName === 'worker'
+                  ? { generate }
+                  : undefined,
         children: {
           resolveAgent: ({ agentName }) => (agentName === 'worker' ? definition : undefined),
+          audit: async (entry) => {
+            const trail = auditing?.internals.auditTrail;
+            assert(trail, 'The Bureau whose audit trail records child entries is open.');
+            await trail.record(entry);
+          },
         },
       }),
     });
     return delegationWorker.runUntil(async () => {
       const bureau = await createBureau({
         id: scope,
+        // Its audit trail records the children's entries.
+        storage: new MemoryStorage(),
         execution: createTemporalBureauExecution({
           client: environment.client,
           taskQueue: delegationQueue,
-          resolveAgent: (name) => (name === 'delegating' ? delegatingDefinition : undefined),
+          resolveAgent: (name) =>
+            name === 'delegating' || name === 'holding' ? delegatingDefinition : undefined,
         }),
       });
+      auditing = bureau;
       try {
-        return await sameDelegation(bureau.execution);
+        const delegation = await sameDelegation(bureau.execution);
+        temporalHold = await observed(() => sameHold(bureau));
+        return delegation;
       } finally {
         await bureau.dispose();
       }
@@ -994,6 +1065,19 @@ try {
 } finally {
   await workerAssets.shutdown();
   await environment.teardown();
+}
+
+// COR-3187 correction 1: under the default policy, both engines hold the dispatch for approval.
+if (weftHold !== undefined && temporalHold !== undefined) {
+  try {
+    assert.deepEqual(temporalHold, weftHold);
+    assert.deepEqual(weftHold, { toolName: 'bureau:child-runs-dispatch' });
+    process.stdout.write('Matched a held child-run dispatch on Weft and Temporal.\n');
+  } catch (error) {
+    process.stderr.write(
+      `The engines held the dispatch differently: ${error instanceof Error ? error.message : String(error)}\n`,
+    );
+  }
 }
 
 // COR-3187: the same parent reads the same answers from the same child on both engines.

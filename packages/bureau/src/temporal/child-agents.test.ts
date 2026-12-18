@@ -1,4 +1,5 @@
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { createTool, createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 import { z } from 'zod';
@@ -27,6 +28,7 @@ function options(
     resolveAgent: ({ agentName }) => (agentName === 'helper' ? definition : undefined),
     ...(limits === undefined ? {} : { rootAuthority: limits }),
     ledger,
+    audit: async () => {},
   };
 }
 
@@ -163,10 +165,49 @@ describe('prepareChildAgent', () => {
     expect(outcomes.map((outcome) => outcome.status).toSorted()).toEqual(['prepared', 'rejected']);
   });
 
+  it("gives an earlier attempt's slot back when a retry refuses the dispatch", async () => {
+    let pinned = true;
+    const limited: TemporalChildAgentOptions = {
+      ...options({ levels: 3, budget: { concurrentChildren: 1 } }),
+      resolveAgent: () => (pinned ? definition : undefined),
+    };
+    // The first attempt reserves the child's slot, and its result is lost.
+    expect(await prepareChildAgent(request(0), limited, signal)).toMatchObject({
+      status: 'prepared',
+      reserved: true,
+    });
+    // The retry finds the catalog changed, and refuses.
+    pinned = false;
+    expect(await prepareChildAgent(request(0), limited, signal)).toEqual({
+      status: 'rejected',
+      code: 'unknown-agent',
+      reason: 'Unknown agent "helper"',
+    });
+    // The refused child holds no slot, so the parent's next child is admitted.
+    pinned = true;
+    expect(await prepareChildAgent(request(1), limited, signal)).toMatchObject({
+      status: 'prepared',
+      reserved: true,
+    });
+  });
+
   it('applies no limit when the Worker sets none, as a Weft Bureau without delegation', async () => {
     expect(
       await prepareChildAgent(request(0, { level: 9 }), options(undefined), signal),
     ).toMatchObject({ status: 'prepared', reserved: false });
+  });
+});
+
+describe('releaseChildAgent', () => {
+  it('leaves a release to a Worker with a ledger, so a reserved slot is never dropped', async () => {
+    const released = releaseChildAgent(
+      { scope: 'scope', principal: 'owner', tree: ROOT, childWorkflowId: 'bureau-child' },
+      undefined,
+    );
+    expect(await rejectionOf(released)).toMatchObject({
+      type: 'BUREAU_DELEGATION_LEDGER_MISSING',
+      nonRetryable: false,
+    });
   });
 });
 
@@ -197,14 +238,24 @@ describe('isChildRunTool', () => {
 describe('checkChildAgentOptions', () => {
   it('refuses a budget no ledger counts, and a count that is no whole number', () => {
     const resolveAgent = () => definition;
+    const audit = async () => {};
     expect(() =>
       checkChildAgentOptions({
         resolveAgent,
+        audit,
         rootAuthority: { levels: 1, budget: { totalDescendants: 1 } },
       }),
     ).toThrow('A delegation budget needs a ledger that every Worker reaches.');
-    expect(() => checkChildAgentOptions({ resolveAgent, rootAuthority: { levels: 1.5 } })).toThrow(
-      'Delegation levels and budgets must be whole numbers of at least zero.',
+    expect(() =>
+      checkChildAgentOptions({ resolveAgent, audit, rootAuthority: { levels: 1.5 } }),
+    ).toThrow('Delegation levels and budgets must be whole numbers of at least zero.');
+  });
+
+  it("refuses child agents whose audit entries no writer records, as Weft's always are", () => {
+    // A JavaScript host can leave out what the type requires.
+    const unaudited = { resolveAgent: () => definition } as unknown as TemporalChildAgentOptions;
+    expect(() => checkChildAgentOptions(unaudited)).toThrow(
+      "Child agents need an audit writer for Weft's child entries.",
     );
   });
 });

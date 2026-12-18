@@ -16,6 +16,9 @@ for (const name of [
   'carries taint between a Temporal parent and its child',
   'keeps Temporal child agents with their owner',
   "enforces Weft's delegation limits on Temporal children",
+  'asks approval for Temporal child-run calls as Weft does',
+  "writes Weft's child audit entries on Temporal",
+  'offers a held call while a Temporal parent waits on its child',
 ]) {
   test(name, () => {
     rethrow(children.outcome);

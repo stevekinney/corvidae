@@ -31,6 +31,7 @@ import {
   createToolbox,
   createToolResultCache,
 } from 'armorer';
+import { Conversation } from 'conversationalist';
 import { z } from 'zod';
 
 import type { SessionActivities, StepRequest, StoredRunResult } from './contract';
@@ -58,6 +59,9 @@ const ONCE = 'starts a Temporal child once across retries and Worker restarts';
 const TAINT = 'carries taint between a Temporal parent and its child';
 const OWNER = 'keeps Temporal child agents with their owner';
 const LIMITS = "enforces Weft's delegation limits on Temporal children";
+const APPROVES = 'asks approval for Temporal child-run calls as Weft does';
+const AUDITS = "writes Weft's child audit entries on Temporal";
+const HELD_WHILE_WAITING = 'offers a held call while a Temporal parent waits on its child';
 
 /** The task queues: unlimited, Weft's delegation limits, and Workflow Workers in processes. */
 const QUEUE = 'corvidae-children';
@@ -118,9 +122,56 @@ const waitFor =
 const cancelOf =
   (index: number) =>
   ({ started }: Turn): Call => ({ name: CANCEL, arguments: { childRunId: started[index] } });
+const holdCall = ({ id }: Turn): Call => ({ name: 'hold', arguments: { id } });
 
-/** The parent agents and the children each may dispatch. */
-const PARENTS: Record<string, { readonly children: readonly string[]; readonly script: Script }> = {
+/**
+ * The parent agents and the children each may dispatch. A `gated` parent's toolbox asks approval
+ * for every call that changes something, as Weft's default `on-changes` does, so its dispatch and
+ * cancel are held for its owner.
+ */
+const PARENTS: Record<
+  string,
+  { readonly children: readonly string[]; readonly script: Script; readonly gated?: true }
+> = {
+  approver: {
+    children: ['helper'],
+    gated: true,
+    script: [(turn) => [dispatch('helper', 'child')(turn)], (turn) => [waitFor(0)(turn)]],
+  },
+  denier: {
+    children: ['helper'],
+    gated: true,
+    script: [(turn) => [dispatch('helper', 'child')(turn)]],
+  },
+  canceller: {
+    children: ['holder'],
+    gated: true,
+    script: [
+      (turn) => [dispatch('holder', 'held')(turn)],
+      (turn) => [cancelOf(0)(turn)],
+      (turn) => [waitFor(0)(turn)],
+    ],
+  },
+  watcher: {
+    children: ['gated'],
+    script: [
+      (turn) => [dispatch('gated', 'child')(turn)],
+      (turn) => [holdCall(turn), waitFor(0)(turn)],
+    ],
+  },
+  patient: {
+    children: ['holder'],
+    script: [(turn) => [dispatch('holder', 'held')(turn)], (turn) => [waitFor(0)(turn)]],
+  },
+  terminator: {
+    children: ['holder', 'helper'],
+    script: [
+      (turn) => [dispatch('holder', 'held')(turn)],
+      (turn) => [waitFor(0)(turn)],
+      (turn) => [dispatch('helper', 'next')(turn)],
+      (turn) => [waitFor(1)(turn)],
+    ],
+  },
   delegator: {
     children: ['helper'],
     script: [(turn) => [dispatch('helper', 'child')(turn)], (turn) => [waitFor(0)(turn)]],
@@ -151,6 +202,11 @@ const PARENTS: Record<string, { readonly children: readonly string[]; readonly s
       (turn) => [{ name: 'charge', arguments: { id: turn.id } }, dispatch('helper', 'child')(turn)],
       (turn) => [waitFor(0)(turn)],
     ],
+  },
+  // Its second step holds until the scenario has seen its child end, so the child ends during it.
+  overlapper: {
+    children: ['helper'],
+    script: [(turn) => [dispatch('helper', 'child')(turn)], (turn) => [waitFor(0)(turn)]],
   },
   killable: {
     children: ['gated'],
@@ -255,6 +311,12 @@ const toolbox = createToolbox(
   ],
   { approvalSecret: APPROVAL_SECRET, approvalStateStore: approvals },
 );
+/** A toolbox that asks approval for each call that changes something, as Weft's `on-changes`. */
+const gatedToolbox = createToolbox([], {
+  approvalSecret: APPROVAL_SECRET,
+  approvalStateStore: approvals,
+  approvalPolicy: { mode: 'on-mutation' },
+});
 
 /** The answers a step read, parsed, in order. */
 function answersOf(conversation: {
@@ -313,6 +375,10 @@ function stepOf(request: StepRequest) {
         ? [(answer['child'] as { childRunId: string }).childRunId]
         : [],
     );
+    if (request.agentName === 'overlapper' && index === 1) {
+      record(`overlap-step:${id}`);
+      await gate(`overlap:${id}`).promise;
+    }
     const script = parent.script[index];
     return script === undefined
       ? { content: `done:${id}`, toolCalls: [] }
@@ -324,7 +390,10 @@ function stepOf(request: StepRequest) {
 function activities(children: TemporalChildAgentOptions): SessionActivities {
   return createTemporalSessionActivities({
     resolveAgent: (request) => ({
-      toolbox,
+      toolbox:
+        Object.hasOwn(PARENTS, request.agentName) && PARENTS[request.agentName]?.gated
+          ? gatedToolbox
+          : toolbox,
       generate: stepOf(request) as never,
       ...(Object.hasOwn(PARENTS, request.agentName)
         ? { children: PARENTS[request.agentName]?.children ?? [] }
@@ -341,10 +410,22 @@ function activities(children: TemporalChildAgentOptions): SessionActivities {
 const pin: TemporalChildAgentOptions['resolveAgent'] = ({ agentName }) =>
   agentName === 'stranger' ? undefined : definition;
 
-/** Loses the first attempt's result of the `lossy` parent's first step, after it ran. */
+/**
+ * Loses the first attempt's result of the `lossy` parent's first step, and of the `approver`
+ * parent's first settled approval, after each ran.
+ */
 function losing(real: SessionActivities): SessionActivities {
   return {
     ...real,
+    bureauSettleDelegatingToolApproval: async (request) => {
+      const settled = await real.bureauSettleDelegatingToolApproval(request);
+      if (request.agentName === 'approver' && request.decision.decision === 'approve') {
+        const { attempt } = Context.current().info;
+        record(`approver-settlement-attempt:${attempt}`);
+        if (attempt === 1) throw new Error('The settlement lost its result.');
+      }
+      return settled;
+    },
     bureauDelegatingAgentStep: async (request) => {
       const outcome = await real.bureauDelegatingAgentStep(request);
       if (request.agentName === 'lossy' && request.step === 1) {
@@ -430,6 +511,15 @@ async function runOf(id: string): Promise<string> {
   return found;
 }
 
+/** The run ID of the child a dispatch's answer says it started. */
+function startedChild(answer: Record<string, unknown> | undefined): string {
+  const started = answer as { outcome?: string; child?: { childRunId?: string } } | undefined;
+  assert.equal(started?.outcome, 'started', JSON.stringify(answer));
+  const childRunId = started?.child?.childRunId;
+  assert(childRunId !== undefined);
+  return childRunId;
+}
+
 /** The answer of every call a Run's steps made, in order, once it ended with its final step. */
 async function finalAnswers(runId: string): Promise<Record<string, unknown>[]> {
   const result = (await handle(runId).result()) as StoredRunResult;
@@ -451,6 +541,27 @@ async function finalAnswers(runId: string): Promise<Record<string, unknown>[]> {
     results.map(({ content }) => content as Record<string, unknown>),
   );
 }
+
+/**
+ * The answer of every call a Run's conversation holds, in order, once it ended with its final
+ * step: an approved call's answer replaces its waiting row in the conversation, as on Weft.
+ */
+async function conversationAnswers(runId: string): Promise<Record<string, unknown>[]> {
+  await finalAnswers(runId);
+  const result = (await handle(runId).result()) as StoredRunResult;
+  const conversation = new Conversation(result.conversation);
+  return answersOf({
+    getMessages: () =>
+      conversation.getMessages().map((message) => ({
+        role: message.role,
+        ...(message.toolResult === undefined ? {} : { toolResult: message.toolResult }),
+      })),
+  });
+}
+
+/** The Runs whose first step's input began with `prefix`, as the journal logged them. */
+const runsStartedFor = (prefix: string) =>
+  journal.filter((entry) => entry.startsWith(`run:${prefix}`));
 
 /** Every Run the scenario started, whose closed histories it replays at its end. */
 const replays = new Set<string>();
@@ -486,12 +597,20 @@ try {
     return started.reference.run.id;
   };
   const ledger = textValueStore(new MemoryStorage());
+  /** The host's audit trail, which its Workers write a child's entries to, as Weft's Bureau does. */
+  const auditOf =
+    (on: Bureau): TemporalChildAgentOptions['audit'] =>
+    async (entry) => {
+      const trail = on.internals.auditTrail;
+      assert(trail, 'The host keeps an audit trail.');
+      await trail.record(entry);
+    };
   const workers = await Promise.all([
     Worker.create({
       connection: environment.nativeConnection,
       taskQueue: QUEUE,
       workflowBundle,
-      activities: losing(activities({ resolveAgent: pin })),
+      activities: losing(activities({ resolveAgent: pin, audit: auditOf(bureau) })),
     }),
     Worker.create({
       connection: environment.nativeConnection,
@@ -501,15 +620,53 @@ try {
         resolveAgent: pin,
         rootAuthority: { levels: 2, budget: { concurrentChildren: 1, totalDescendants: 2 } },
         ledger,
+        audit: auditOf(limited),
       }),
     }),
     // The restart case's Activities; its Workflows run in the Worker processes.
     Worker.create({
       connection: environment.nativeConnection,
       taskQueue: KILL_QUEUE,
-      activities: holdingPreparation(activities({ resolveAgent: pin })),
+      activities: holdingPreparation(activities({ resolveAgent: pin, audit: auditOf(killing) })),
     }),
   ]);
+  /**
+   * Decides the review of `runId`'s held call to the tool named `tool`, once `bureau.reviews` lists
+   * it, as its owner.
+   */
+  const decideHeld = async (
+    runId: string,
+    tool: string,
+    decision: 'approve' | 'deny',
+    reason?: string,
+  ) => {
+    let id: string | undefined;
+    await waitUntil(
+      async () => {
+        const pending = await bureau.reviews.listPending();
+        id = pending.find(
+          (review) =>
+            review.kind === 'tool-approval' &&
+            review.runId === runId &&
+            review.approval.toolName.includes(tool),
+        )?.id;
+        return id !== undefined;
+      },
+      { message: `${runId}'s ${tool} call to be held` },
+    );
+    assert(id !== undefined);
+    return bureau.reviews.resolve({
+      id,
+      decision,
+      principal: ALICE,
+      ...(reason === undefined ? {} : { reason }),
+    });
+  };
+  /** The entries `bureau.audit` answers `owner` about a child Run, oldest first. */
+  const childAudit = async (on: Bureau, child: string, owner: string) => {
+    const page = await on.audit.query({ runId: child }, { owner });
+    return page.records.filter((entry) => entry.type.startsWith('child.'));
+  };
   const verified = (name: string) => {
     if (!failures.has(name)) process.stdout.write(`${APPROVAL_VERIFIED}${name}\n`);
   };
@@ -668,8 +825,10 @@ try {
         async () => {
           const parent = await start(bureau, 'resilient', 'resilient');
           const answers = await finalAnswers(parent);
-          replays.add(await childRun('resilient', 'failing'));
-          replays.add(await childRun('resilient', 'held'));
+          // The held child is cancelled two steps after it starts, perhaps before its first step,
+          // so its run ID is read from the dispatch's answer rather than from a step it ran.
+          replays.add(startedChild(answers[0]));
+          replays.add(startedChild(answers[2]));
           // AC4: Weft's answers for a child that failed, and for one canceled on its own.
           const failed = answers[1] as {
             status: string;
@@ -779,6 +938,33 @@ try {
         assert.equal((answers[3] as { status: string }).status, 'requested');
       }),
 
+      // A child's end that lands while its parent's step runs: the parent's history, which the
+      // replay case replays, holds the child's `child.<status>` audit and release where the
+      // parent's own flow next reached them, never where the child's end landed.
+      check(ONCE, 'a child that ends during its parent step replays', async () => {
+        const parent = await start(bureau, 'overlapper', 'overlapped');
+        await waitUntil(() => count('overlap-step:overlapped') === 1, {
+          message: 'the parent to take the step its child ends during',
+        });
+        const child = await childRun('overlapped', 'child');
+        await waitUntil(async () => (await workflowStatus(child)) === 'COMPLETED', {
+          message: `${child} to end while its parent's step runs`,
+        });
+        gate('overlap:overlapped').resolve();
+        const answers = await finalAnswers(parent);
+        replays.add(child);
+        const waited = answers[1] as { status: string; child: { status: string } };
+        assert.equal(waited.status, 'settled');
+        assert.equal(waited.child.status, 'completed');
+        const trail = bureau.internals.auditTrail;
+        assert(trail);
+        const entries = await trail.query({ runId: child });
+        assert.deepEqual(
+          entries.map(({ type }) => type).filter((type) => type.startsWith('child.')),
+          ['child.started', 'child.completed'],
+        );
+      }),
+
       check(ONCE, 'killed Workflow Workers start one child', async () => {
         const workerArguments = JSON.stringify([
           environment.address,
@@ -814,9 +1000,302 @@ try {
         });
         await assertStartedByWorkflow(parent, [child]);
       }),
+
+      check(
+        APPROVES,
+        'an approved dispatch starts one child, whose answer the parent reads',
+        async () => {
+          const parent = await start(bureau, 'approver', 'approved');
+          // Held as Weft's default `on-changes` holds a call that changes something, and approved.
+          const decided = await decideHeld(parent, 'child-runs-dispatch', 'approve');
+          assert.equal(decided.decision, 'approve', JSON.stringify(decided));
+          const answers = await conversationAnswers(parent);
+          const child = await childRun('approved', 'child');
+          replays.add(child);
+          assert.equal((answers[0] as { outcome?: string }).outcome, 'started');
+          assert.equal((answers[0] as { child: { childRunId: string } }).child.childRunId, child);
+          assert.deepEqual((answers[1] as { child: { outcome: object } }).child.outcome, {
+            finishReason: 'stop-condition',
+            content: 'helped:approved:child',
+            parts: [{ type: 'text', text: 'helped:approved:child' }],
+          });
+          // The settlement that lost its result ran again, and the child still started once.
+          assert.deepEqual(
+            journal.filter((entry) => entry.startsWith('approver-settlement-attempt:')),
+            ['approver-settlement-attempt:1', 'approver-settlement-attempt:2'],
+          );
+          assert.equal(runsStartedFor('approved:child').length, 1);
+          await assertStartedByWorkflow(parent, [child]);
+        },
+      ),
+
+      check(APPROVES, 'a denied dispatch starts no child', async () => {
+        const parent = await start(bureau, 'denier', 'denied');
+        const decided = await decideHeld(parent, 'child-runs-dispatch', 'deny', 'Not now.');
+        assert.equal(decided.decision, 'deny', JSON.stringify(decided));
+        const answers = await conversationAnswers(parent);
+        assert.deepEqual(answers[0], { text: 'Tool call denied: Not now.' });
+        assert.deepEqual(runsStartedFor('denied:child'), []);
+        await assertStartedByWorkflow(parent, []);
+      }),
+
+      check(APPROVES, 'an approved cancel cancels the child', async () => {
+        const parent = await start(bureau, 'canceller', 'cancelled');
+        const dispatched = await decideHeld(parent, 'child-runs-dispatch', 'approve');
+        assert.equal(dispatched.decision, 'approve');
+        const child = await childRun('cancelled', 'held');
+        replays.add(child);
+        const cancelled = await decideHeld(parent, 'child-runs-cancel', 'approve');
+        assert.equal(cancelled.decision, 'approve');
+        const answers = await conversationAnswers(parent);
+        const canceled = answers[1] as {
+          status: string;
+          child: { status: string; outcome: object };
+        };
+        assert.equal(canceled.status, 'requested');
+        assert.equal(canceled.child.status, 'aborted');
+        assert.deepEqual(canceled.child.outcome, { reason: 'Canceled via Bureau' });
+        assert.equal((answers[2] as { status: string }).status, 'settled');
+        assert.equal(await workflowStatus(child), 'CANCELLED');
+      }),
+
+      check(
+        HELD_WHILE_WAITING,
+        'a call held in the step that waits is offered and decided while the child runs',
+        async () => {
+          const parent = await start(bureau, 'watcher', 'watched');
+          const child = await childRun('watched', 'child');
+          replays.add(child);
+          // The step that holds a call and waits on the running child has committed.
+          await waitUntil(
+            async () => {
+              const state = (await handle(parent).query('bureau/session/state')) as {
+                result?: StoredRunResult;
+              };
+              return (state.result?.steps.length ?? 0) >= 2;
+            },
+            { message: 'the parent to commit the step that waits' },
+          );
+          // Listed by the visibility query `bureau.reviews` reads, before and after the fix.
+          await waitUntil(
+            async () => {
+              for await (const info of environment.client.workflow.list({
+                query: `WorkflowType = 'bureauAgentSession' AND ExecutionStatus = 'Running'`,
+              })) {
+                if (`${info.workflowId}@${info.runId}` === parent) return true;
+              }
+              return false;
+            },
+            { message: 'visibility to list the parent' },
+          );
+          try {
+            // Offered at once, while the child is still running, and decided.
+            assert.equal(await workflowStatus(child), 'RUNNING');
+            const pending = await bureau.reviews.listPending();
+            const held = pending.find(
+              (review) =>
+                review.kind === 'tool-approval' &&
+                review.runId === parent &&
+                review.approval.toolName === 'hold',
+            );
+            assert(held !== undefined, `No held call listed: ${JSON.stringify(pending)}`);
+            const decided = await bureau.reviews.resolve({
+              id: held.id,
+              decision: 'approve',
+              principal: ALICE,
+            });
+            assert.equal(decided.decision, 'approve', JSON.stringify(decided));
+            assert.equal(await workflowStatus(child), 'RUNNING');
+          } finally {
+            // The child's step ends, so the Worker can stop, whatever the case found.
+            gate('watched:child').resolve();
+          }
+          const answers = await conversationAnswers(parent);
+          assert.deepEqual(answers.slice(1), [
+            { text: 'held:watched' },
+            {
+              status: 'settled',
+              child: (answers[2] as { child: object }).child,
+            },
+          ]);
+          assert.equal((answers[2] as { child: { status: string } }).child.status, 'completed');
+        },
+      ),
+
+      check(
+        HELD_WHILE_WAITING,
+        'a child that ends first lets the next step start while the call is still held',
+        async () => {
+          const parent = await start(bureau, 'watcher', 'watched-late');
+          const child = await childRun('watched-late', 'child');
+          replays.add(child);
+          const steps = async () => {
+            const state = (await handle(parent).query('bureau/session/state')) as {
+              result?: StoredRunResult;
+            };
+            return state.result?.steps.length ?? 0;
+          };
+          await waitUntil(async () => (await steps()) >= 2, {
+            message: 'the parent to commit the step that waits',
+          });
+          gate('watched-late:child').resolve();
+          // As Weft's run goes on once its parked wait is answered, the next step starts with the
+          // call still held (`run-workflow-park.ts`), and the Run stays open for its decision.
+          await waitUntil(async () => (await steps()) >= 3, {
+            message: 'the parent to take its next step while the call is held',
+          });
+          assert.equal(await workflowStatus(parent), 'RUNNING');
+          const decided = await decideHeld(parent, 'hold', 'approve');
+          assert.equal(decided.decision, 'approve', JSON.stringify(decided));
+          const result = (await handle(parent).result()) as StoredRunResult;
+          assert.equal(result.steps.length, 3);
+          assert.equal(result.content, 'done:watched-late');
+          const answers = await conversationAnswers(parent);
+          assert.deepEqual(answers[1], { text: 'held:watched-late' });
+          assert.equal((answers[2] as { status: string }).status, 'settled');
+        },
+      ),
+
+      check(CANCELS, 'a child its owner cancels answers the waiting parent', async () => {
+        const parent = await start(bureau, 'patient', 'patient');
+        const child = await childRun('patient', 'held');
+        replays.add(child);
+        await waitUntil(
+          async () => {
+            const waited = await bureau.execution.wait(referenceOf(child), ALICE);
+            return waited.status === 'waiting';
+          },
+          { message: `${child} to hold its call` },
+        );
+        // AC4: canceled through `bureau.execution.cancel`, not by its parent.
+        const cancel = await bureau.execution.cancel(referenceOf(child), ALICE);
+        assert.equal(cancel.status, 'recorded');
+        const answers = await finalAnswers(parent);
+        const waited = answers[1] as { status: string; child: { status: string; outcome: object } };
+        assert.equal(waited.status, 'settled');
+        assert.equal(waited.child.status, 'aborted');
+        assert.deepEqual(waited.child.outcome, { reason: 'Canceled via Bureau' });
+      }),
+
+      check(LIMITS, "a terminated child's slot is given back", async () => {
+        const parent = await start(limited, 'terminator', 'terminated');
+        const child = await childRun('terminated', 'held');
+        replays.add(child);
+        await waitUntil(
+          async () => {
+            const waited = await limited.execution.wait(referenceOf(child), ALICE);
+            return waited.status === 'waiting';
+          },
+          { message: `${child} to hold its call` },
+        );
+        // An operator ends the child, whose own `finally` then never runs.
+        await handle(child).terminate('An operator ended the child.');
+        const answers = await finalAnswers(parent);
+        assert.equal((answers[1] as { child: { status: string } }).child.status, 'failed');
+        // With `concurrentChildren: 1`, the next dispatch is accepted.
+        assert.equal(
+          (answers[2] as { outcome: string }).outcome,
+          'started',
+          JSON.stringify(answers[2]),
+        );
+        replays.add(await childRun('terminated', 'next'));
+      }),
+
+      check(AUDITS, 'a started, a completed, a failed and a canceled child', async () => {
+        const delegated = await start(bureau, 'delegator', 'audited');
+        await finalAnswers(delegated);
+        const completed = await childRun('audited', 'child');
+        const resilient = await start(bureau, 'resilient', 'audited-resilient');
+        const resilientAnswers = await finalAnswers(resilient);
+        // The canceled child may end before its first step, so each is read from its dispatch.
+        const failed = startedChild(resilientAnswers[0]);
+        const canceled = startedChild(resilientAnswers[2]);
+        for (const child of [completed, failed, canceled]) replays.add(child);
+        const trail = bureau.internals.auditTrail;
+        assert(trail);
+        const shapes = async (child: string) => {
+          const entries = await trail.query({ runId: child });
+          return entries
+            .filter((entry) => entry.type.startsWith('child.'))
+            .map(({ type, runId, principal, detail }) => ({ type, runId, principal, detail }));
+        };
+        const workflow = (child: string) => ({
+          kind: 'durable',
+          workflowType: 'bureauChildAgentSession',
+          workflowId: child.split('@')[0],
+        });
+        const base = (parent: string, parentAgentName: string, child: string, agent: string) => ({
+          parentRunId: parent,
+          childRunId: child,
+          parentAgentName,
+          childAgentName: agent,
+          workflow: workflow(child),
+        });
+        assert.deepEqual(await shapes(completed), [
+          {
+            type: 'child.started',
+            runId: completed,
+            principal: ALICE,
+            detail: {
+              ...base(delegated, 'delegator', completed, 'helper'),
+              status: 'running',
+              revision: 1,
+            },
+          },
+          {
+            type: 'child.completed',
+            runId: completed,
+            principal: undefined,
+            detail: {
+              ...base(delegated, 'delegator', completed, 'helper'),
+              status: 'completed',
+              revision: 2,
+              outcome: {
+                finishReason: 'stop-condition',
+                content: 'helped:audited:child',
+                parts: [{ type: 'text', text: 'helped:audited:child' }],
+              },
+            },
+          },
+        ]);
+        const failedShapes = await shapes(failed);
+        assert.deepEqual(
+          failedShapes.map(({ type }) => type),
+          ['child.started', 'child.failed'],
+        );
+        assert.deepEqual(await shapes(canceled).then((entries) => entries.at(-1)), {
+          type: 'child.aborted',
+          runId: canceled,
+          principal: undefined,
+          detail: {
+            ...base(resilient, 'resilient', canceled, 'holder'),
+            status: 'aborted',
+            revision: 2,
+            outcome: { reason: 'Canceled via Bureau' },
+          },
+        });
+        // The owner reads them through `bureau.audit`; another principal does not.
+        const ownerAudit = await childAudit(bureau, completed, ALICE);
+        assert.deepEqual(
+          ownerAudit.map(({ type }) => type),
+          ['child.started', 'child.completed'],
+        );
+        assert.deepEqual(await childAudit(bureau, completed, BOB), []);
+      }),
     ]);
 
-    for (const name of [DELEGATES, CANCELS, TAINT, OWNER, LIMITS]) verified(name);
+    for (const name of [
+      DELEGATES,
+      CANCELS,
+      TAINT,
+      OWNER,
+      LIMITS,
+      APPROVES,
+      AUDITS,
+      HELD_WHILE_WAITING,
+    ]) {
+      verified(name);
+    }
 
     // AC5, AC10: every Run's closed history replays on the current code.
     await check(ONCE, 'replays every parent and child history', async () => {
