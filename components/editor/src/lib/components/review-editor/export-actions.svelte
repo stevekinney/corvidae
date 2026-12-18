@@ -196,8 +196,10 @@
     white-space: nowrap;
   }
 
-  /* In the narrow controls bar the word folds to the glyph and stays the button's name. */
-  @container (max-width: 24rem) {
+  /* Below 56rem the controls bar keeps its room for the formatting actions (Bold, Italic, Inline
+   * Code and Insert Link stay inline at 848px), so the word folds to the glyph and stays the
+   * button's name. */
+  @container (max-width: 56rem) {
     .export-trigger-label {
       position: absolute;
       inline-size: 1px;

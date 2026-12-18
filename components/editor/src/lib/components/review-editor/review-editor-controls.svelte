@@ -489,11 +489,15 @@
     }
   }
 
-  @container (max-width: 34rem) {
+  /* The word "Changes" goes below 56rem, as the "Copy as" word does: the formatting actions keep
+     * the room at 848px. */
+  @container (max-width: 56rem) {
     .controls-diff-statistics-label {
       display: none;
     }
+  }
 
+  @container (max-width: 34rem) {
     .controls-formatting {
       flex: 0 0 auto;
     }
