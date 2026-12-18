@@ -22,9 +22,10 @@ import {
  */
 /** Every component of Cinder, wherever its family workspace keeps it (core holds none). */
 async function analyzeEveryCinderComponent() {
-  return (
-    await Promise.all(CINDER_COMPONENT_SOURCE.componentRoots().map((root) => analyzeAll(root)))
-  ).flat();
+  const perRoot = await Promise.all(
+    CINDER_COMPONENT_SOURCE.componentRoots().map((root) => analyzeAll(root)),
+  );
+  return perRoot.flat();
 }
 
 function componentPath(name: string): string {

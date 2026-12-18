@@ -508,7 +508,10 @@ async function main(): Promise<void> {
 
   let context: CreationContext;
   try {
-    context = buildContext(positionals[0]!, { family: values.family });
+    context = buildContext(
+      positionals[0]!,
+      values.family === undefined ? {} : { family: values.family },
+    );
   } catch (err) {
     process.stderr.write(`  ✗ ${err instanceof Error ? err.message : String(err)}\n`);
     process.exit(1);
