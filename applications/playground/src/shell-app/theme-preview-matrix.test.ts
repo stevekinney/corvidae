@@ -18,18 +18,17 @@ import { cellProps, cellWords, matrixCells, valueWords } from './theme-preview-m
 setupHappyDom();
 
 const definitions = await discoverComponentDefinitions();
-const admitted = (
-  await Promise.all(
-    definitions.map(async (definition) => {
-      const schema = Bun.file(
-        join(dirname(definition.source.manifestPath), definition.name, 'schema.json'),
-      );
-      if (!(await schema.exists())) return null;
-      const matrix = componentMatrix(definition.name, await schema.json());
-      return matrix === null ? null : { definition, matrix };
-    }),
-  )
-).filter((entry) => entry !== null);
+const candidates = await Promise.all(
+  definitions.map(async (definition) => {
+    const schema = Bun.file(
+      join(dirname(definition.source.manifestPath), definition.name, 'schema.json'),
+    );
+    if (!(await schema.exists())) return null;
+    const matrix = componentMatrix(definition.name, await schema.json());
+    return matrix === null ? null : { definition, matrix };
+  }),
+);
+const admitted = candidates.filter((entry) => entry !== null);
 
 afterEach(() => {
   document.body.replaceChildren();

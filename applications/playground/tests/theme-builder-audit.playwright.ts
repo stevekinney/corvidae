@@ -600,7 +600,8 @@ test('B13: a component’s grid shows each variant at each size, and a size toke
   await expect(grid.locator('[data-state="loading"] button')).toBeVisible();
   // On Cinder's type scale, and inside the page's budget of 11 size and weight pairs (UI-024).
   expect(await offScaleText(grid)).toEqual([]);
-  expect((await typePairs(frame.locator('body'))).length).toBeLessThanOrEqual(11);
+  const pairs = await typePairs(frame.locator('body'));
+  expect(pairs.length).toBeLessThanOrEqual(11);
   const smallest = grid.locator('td[data-cell="primary/xs"] button');
   const height = () => smallest.evaluate((node) => node.getBoundingClientRect().height);
   expect(await height()).toBeLessThan(40);
@@ -716,8 +717,14 @@ test('C10: switching light and dark starts no transition, and gives the page its
         };
         return { transitions, framesLeft };
       });
-    await expect.poll(async () => (await record()).framesLeft).toBe(0);
-    expect((await record()).transitions, `transitions while switching to ${mode}`).toBe(0);
+    await expect
+      .poll(async () => {
+        const { framesLeft } = await record();
+        return framesLeft;
+      })
+      .toBe(0);
+    const { transitions } = await record();
+    expect(transitions, `transitions while switching to ${mode}`).toBe(0);
     await expect(frame.locator('#theme-preview-still')).toHaveCount(0);
   }
 });
@@ -730,7 +737,8 @@ test('C9: Everything’s headings say something no label repeats, and the callou
   await openBuilder(page, DESKTOP);
   const frame = await previewFrame(page);
   const everything = frame.getByTestId('everything');
-  const headings = (await everything.locator('h2').allInnerTexts()).map((text) => text.trim());
+  const texts = await everything.locator('h2').allInnerTexts();
+  const headings = texts.map((text) => text.trim());
   expect(new Set(headings).size).toBe(headings.length);
   const labels = await everything
     .locator('[data-example] label, [data-example] [class*="label"]')

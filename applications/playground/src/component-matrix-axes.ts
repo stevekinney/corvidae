@@ -65,7 +65,7 @@ function recordOf(value: unknown): Record<string, unknown> {
 }
 
 function propertyOf(properties: Record<string, unknown>, name: string): SchemaProperty | null {
-  return Object.hasOwn(properties, name) ? (recordOf(properties[name]) as SchemaProperty) : null;
+  return Object.hasOwn(properties, name) ? recordOf(properties[name]) : null;
 }
 
 function axisOf(properties: Record<string, unknown>, names: readonly string[]): MatrixAxis | null {

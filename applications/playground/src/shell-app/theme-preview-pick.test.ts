@@ -140,7 +140,7 @@ describe('pick mode in the frame', () => {
     });
     const send = (data: unknown) =>
       listeners.forEach((listener) =>
-        listener({ data, source: parent, origin: ORIGIN } as MessageEvent),
+        listener({ data, source: parent, origin: ORIGIN } as unknown as MessageEvent),
       );
     const button = document.querySelector('button')!;
     let pressed = 0;
