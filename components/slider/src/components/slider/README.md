@@ -81,3 +81,9 @@ This component does not declare any local CSS variables.
 None.
 
 <!-- generated:subcomponents:end -->
+
+### Reversible gestures
+
+`onValueChange` and `bind:value` preview each pointer movement or keyboard step. Use `onValueCommit` to save the final value once per changed gesture. `onValueCancel` receives the starting value so the consumer can restore its preview after Escape, pointer cancellation, lost capture, or teardown. Both callbacks receive a number in single mode and an ordered tuple in range mode. An unchanged gesture produces neither callback.
+
+Pointer completion belongs to the pointer that started the drag. Keyboard completion belongs to the initiating value key, or focus loss; releasing Shift does not finish a gesture. See the reversible preview example for separate preview and saved values.

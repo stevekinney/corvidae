@@ -1,0 +1,125 @@
+import { setupHappyDom } from '@lostgradient/testing';
+import { afterEach, expect, mock, test } from 'bun:test';
+setupHappyDom();
+const { fireEvent, render, cleanup } = await import('@testing-library/svelte');
+const { default: Slider } = await import('@lostgradient/slider/components/slider/slider.svelte');
+afterEach(cleanup);
+function pointer(target: EventTarget, type: string, pointerId = 1, clientX = 80) {
+  return fireEvent(
+    target,
+    new PointerEvent(type, { bubbles: true, pointerId, clientX, button: 0, pointerType: 'touch' }),
+  );
+}
+function mount() {
+  const onValueChange = mock();
+  const onValueCommit = mock();
+  const onValueCancel = mock();
+  const result = render(Slider, {
+    props: { label: 'Volume', value: 20, onValueChange, onValueCommit, onValueCancel },
+  });
+  const track = result.container.querySelector<HTMLElement>('.cinder-slider__track')!;
+  track.getBoundingClientRect = () => ({ left: 0, width: 100 }) as DOMRect;
+  const thumb = result.container.querySelector<HTMLElement>('[role=slider]')!;
+  return { ...result, thumb, onValueChange, onValueCommit, onValueCancel };
+}
+test('only the owning pointer release settles a changed preview once', async () => {
+  const { thumb, onValueChange, onValueCommit } = mount();
+  await pointer(thumb, 'pointerdown');
+  await pointer(document, 'pointermove');
+  expect(onValueChange).toHaveBeenLastCalledWith(80);
+  await fireEvent.keyUp(thumb, { key: 'Shift' });
+  await pointer(document, 'pointerup', 2);
+  expect(onValueCommit).not.toHaveBeenCalled();
+  await pointer(document, 'pointerup');
+  await pointer(document, 'pointerup');
+  expect(onValueCommit).toHaveBeenCalledTimes(1);
+  expect(onValueCommit).toHaveBeenCalledWith(80);
+});
+for (const cancellation of ['Escape', 'pointercancel', 'lostpointercapture', 'teardown']) {
+  test(`${cancellation} abandons preview without restarting on movement`, async () => {
+    const { thumb, unmount, onValueCommit, onValueCancel, onValueChange } = mount();
+    await pointer(thumb, 'pointerdown');
+    await pointer(document, 'pointermove');
+    if (cancellation === 'Escape') await fireEvent.keyDown(thumb, { key: 'Escape' });
+    else if (cancellation === 'teardown') unmount();
+    else await pointer(thumb, cancellation);
+    expect(onValueCancel).toHaveBeenCalledWith(20);
+    await pointer(document, 'pointermove', 1, 90);
+    await pointer(document, 'pointerup');
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(onValueCancel).toHaveBeenCalledTimes(1);
+    expect(onValueCommit).not.toHaveBeenCalled();
+  });
+}
+test('unchanged tap produces no edit', async () => {
+  const { thumb, onValueCommit, onValueCancel } = mount();
+  await pointer(thumb, 'pointerdown');
+  await pointer(document, 'pointerup');
+  expect(onValueCommit).not.toHaveBeenCalled();
+  expect(onValueCancel).not.toHaveBeenCalled();
+});
+test('repeated arrows then blur and keyup settle once', async () => {
+  const { thumb, onValueCommit } = mount();
+  await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
+  await fireEvent.keyDown(thumb, { key: 'ArrowRight', repeat: true });
+  await fireEvent.focusOut(thumb);
+  await fireEvent.keyUp(thumb, { key: 'ArrowRight' });
+  expect(onValueCommit).toHaveBeenCalledTimes(1);
+  expect(onValueCommit).toHaveBeenCalledWith(22);
+});
+
+test('range touch completion preserves endpoint order, focus and accessible text', async () => {
+  const onValueCommit = mock();
+  const { container } = render(Slider, {
+    props: {
+      label: 'Price',
+      mode: 'range',
+      value: [20, 80],
+      valueText: (value: number) => `${value} dollars`,
+      onValueCommit,
+    },
+  });
+  const track = container.querySelector<HTMLElement>('.cinder-slider__track')!;
+  track.getBoundingClientRect = () => ({ left: 0, width: 100 }) as DOMRect;
+  const thumb = container.querySelector<HTMLElement>('[role=slider]')!;
+  await pointer(thumb, 'pointerdown');
+  await pointer(document, 'pointermove', 2, 100);
+  expect(thumb.getAttribute('aria-valuenow')).toBe('20');
+  await pointer(document, 'pointermove', 1, 100);
+  expect(thumb.getAttribute('aria-valuetext')).toBe('80 dollars');
+  expect(document.activeElement).toBe(thumb);
+  await pointer(document, 'pointerup');
+  expect(onValueCommit).toHaveBeenCalledWith([80, 80]);
+});
+
+test('keyboard cancellation restores its starting value through the consumer callback', async () => {
+  const { thumb, onValueCancel, onValueCommit } = mount();
+  await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
+  await fireEvent.keyDown(thumb, { key: 'Escape' });
+  await fireEvent.keyUp(thumb, { key: 'ArrowRight' });
+  expect(onValueCancel).toHaveBeenCalledWith(20);
+  expect(onValueCommit).not.toHaveBeenCalled();
+});
+
+test('mouse track click completes the preview and ignores secondary button drags', async () => {
+  const { container, onValueCommit } = mount();
+  const track = container.querySelector<HTMLElement>('.cinder-slider__track')!;
+  await fireEvent(
+    track,
+    new PointerEvent('pointerdown', { bubbles: true, pointerId: 5, button: 2, clientX: 60 }),
+  );
+  await pointer(document, 'pointerup', 5);
+  expect(onValueCommit).not.toHaveBeenCalled();
+  await fireEvent(
+    track,
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      pointerId: 5,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 60,
+    }),
+  );
+  await pointer(document, 'pointerup', 5);
+  expect(onValueCommit).toHaveBeenCalledWith(60);
+});

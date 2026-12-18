@@ -10,7 +10,7 @@
 
 <script lang="ts">
   import type { SliderProps, SliderValue } from './slider.types.ts';
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
   import {
@@ -35,6 +35,8 @@
     name,
     class: className,
     onValueChange,
+    onValueCommit,
+    onValueCancel,
     headerVisible = true,
     displayValue,
   }: SliderProps = $props();
@@ -175,10 +177,54 @@
     return (numeric - min) / (max - min);
   }
 
+  type Gesture = { pointer?: number; key?: string; initial: SliderValue; last: SliderValue };
+  let gesture: Gesture | undefined;
+
+  function snapshot(next: SliderValue): SliderValue {
+    return Array.isArray(next) ? [next[0], next[1]] : next;
+  }
+
+  function beginGesture(owner: { pointer: number } | { key: string }) {
+    gesture = { ...owner, initial: snapshot(currentValue), last: snapshot(currentValue) };
+  }
+
+  function finishGesture(cancel = false) {
+    const previous = gesture;
+    gesture = undefined;
+    activeThumb = null;
+    if (!previous || JSON.stringify(previous.initial) === JSON.stringify(previous.last)) return;
+    const callback = cancel ? onValueCancel : onValueCommit;
+    (callback as ((value: SliderValue) => void) | undefined)?.(
+      snapshot(cancel ? previous.initial : previous.last),
+    );
+  }
+
+  function handleGestureKeyUp(event: KeyboardEvent) {
+    if (gesture?.key === event.key) finishGesture();
+  }
+
+  function handleGestureEscape(event: KeyboardEvent) {
+    if (event.key === 'Escape' && gesture) {
+      event.preventDefault();
+      finishGesture(true);
+    }
+  }
+
+  function handleGestureBlur() {
+    if (gesture?.key !== undefined) finishGesture();
+  }
+
+  function handlePointerCancellation(event: PointerEvent) {
+    if (gesture?.pointer === event.pointerId) finishGesture(true);
+  }
+
+  onDestroy(() => finishGesture(true));
+
   /** Apply a new value, respecting the controlled prop. */
   function commit(next: SliderValue) {
     const normalized = normalizeValueForMode(next);
     value = Array.isArray(normalized) ? [normalized[0], normalized[1]] : normalized;
+    if (gesture) gesture.last = snapshot(normalized);
     // The discriminated SliderProps union ensures the parent's onValueChange
     // matches the mode it declared; the cast here bridges the runtime
     // (SliderValue) and prop (number | [number, number]) types.
@@ -246,7 +292,7 @@
   }
 
   function handleKey(event: KeyboardEvent, thumb: 'single' | 'low' | 'high') {
-    if (disabled) return;
+    if (disabled || gesture?.pointer !== undefined) return;
     const current = thumb === 'high' ? highValue : lowValue;
     const hasTickArray = tickList !== null && tickList.length > 0;
     const horizontalStepDirection: 1 | -1 = isRightToLeft ? -1 : 1;
@@ -284,6 +330,7 @@
         return;
     }
     event.preventDefault();
+    if (!gesture) beginGesture({ key: event.key });
     if (thumb === 'single') {
       updateSingle(next);
     } else {
@@ -341,7 +388,8 @@
   }
 
   function handleDocumentPointerMove(event: PointerEvent) {
-    if (!activeThumb) return;
+    if (!activeThumb || gesture?.pointer !== event.pointerId) return;
+    if (disabled) return finishGesture(true);
     const raw = valueFromClientX(event.clientX);
     if (activeThumb === 'single') {
       updateSingle(raw);
@@ -350,12 +398,13 @@
     }
   }
 
-  function handleDocumentPointerEnd() {
-    activeThumb = null;
+  function handleDocumentPointerEnd(event: PointerEvent) {
+    if (gesture?.pointer === event.pointerId) finishGesture();
   }
 
   function handleThumbPointerDown(event: PointerEvent, thumb: 'single' | 'low' | 'high') {
-    if (disabled) return;
+    if (disabled || gesture || event.button !== 0) return;
+    beginGesture({ pointer: event.pointerId });
     event.preventDefault();
     const target = event.currentTarget;
     if (target instanceof HTMLElement && document.activeElement !== target) {
@@ -366,10 +415,11 @@
   }
 
   function handleTrackPointerDown(event: PointerEvent) {
-    if (disabled) return;
+    if (disabled || gesture || event.button !== 0) return;
     // Ignore clicks that originated on a thumb — those are handled above.
     const target = event.target instanceof HTMLElement ? event.target : null;
     if (target?.dataset['cinderSliderThumb'] !== undefined) return;
+    beginGesture({ pointer: event.pointerId });
     event.preventDefault();
     const raw = valueFromClientX(event.clientX);
     let activated: 'single' | 'low' | 'high';
@@ -472,10 +522,16 @@
 <svelte:document
   onpointermove={activeThumb ? handleDocumentPointerMove : null}
   onpointerup={activeThumb ? handleDocumentPointerEnd : null}
-  onpointercancel={activeThumb ? handleDocumentPointerEnd : null}
+  onpointercancel={handlePointerCancellation}
+  onlostpointercapture={handlePointerCancellation}
+  onkeydown={handleGestureEscape}
+  onkeyup={handleGestureKeyUp}
 />
 
+<svelte:window onblur={handleGestureBlur} />
+
 <div
+  onfocusout={handleGestureBlur}
   bind:this={rootElement}
   class={classNames('cinder-slider', isRange && 'cinder-slider--range', className)}
   data-cinder-disabled={disabled || undefined}
