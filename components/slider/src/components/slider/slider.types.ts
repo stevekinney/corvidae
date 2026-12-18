@@ -49,6 +49,10 @@ export type SliderSingleProps = SliderBaseProps & {
   mode?: 'single';
   value?: number;
   onValueChange?: (value: number) => void;
+  /** Called once when a changed pointer or keyboard gesture completes. */
+  onValueCommit?: (value: number) => void;
+  /** Called with the starting value when a changed gesture is abandoned or returns to its start. Restore preview here. */
+  onValueCancel?: (value: number) => void;
   /**
    * Formats the visible value text shown in the header. Replaces only the
    * value display — the `valueText` ARIA formatter is untouched. Absent a
@@ -65,6 +69,10 @@ export type SliderRangeProps = SliderBaseProps & {
   mode: 'range';
   value?: [number, number];
   onValueChange?: (value: [number, number]) => void;
+  /** Called once when a changed pointer or keyboard gesture completes. */
+  onValueCommit?: (value: [number, number]) => void;
+  /** Called with the starting value when a changed gesture is abandoned or returns to its start. Restore preview here. */
+  onValueCancel?: (value: [number, number]) => void;
   /**
    * Formats the visible value text shown in the header from the full
    * `[low, high]` tuple (for example, `'0–22'` or `'7 notes, C4–B4'`).
@@ -82,8 +90,8 @@ export type SliderRangeProps = SliderBaseProps & {
  * `aria-valuenow`, optional `aria-valuetext`, and an accessible name from
  * either `aria-label` or `aria-labelledby`.
  *
- * `value` is bindable. `onValueChange` fires after every committed change
- * (keyboard step, track click, end of pointer drag).
+ * `value` is bindable. `onValueChange` previews each keyboard step or pointer update.
+ * `onValueCommit` settles a changed gesture once; `onValueCancel` provides its starting value.
  *
  * Distinct from `progress.svelte` (passive read-only progress) and from
  * the internal sliders inside `color-picker.svelte` (specialized for

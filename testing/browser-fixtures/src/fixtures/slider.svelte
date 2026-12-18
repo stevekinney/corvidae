@@ -1,6 +1,8 @@
 <script lang="ts">
   import { FormField, Select, Slider } from '@lostgradient/cinder';
-  let value = $state(40);
+  const initialVolume = 40;
+  let volume = $state(initialVolume);
+  let savedVolume = $state(initialVolume);
 
   // COR-291: each row stacks a Slider directly below a Select — both take
   // the full row width, so a test can compare the Slider root's border box
@@ -24,12 +26,15 @@
   <section id="example-mount-basic">
     <Slider
       label="Volume"
-      {value}
-      onValueChange={(next) => {
-        value = next;
+      bind:value={volume}
+      onValueCommit={(next) => {
+        savedVolume = next;
+      }}
+      onValueCancel={(initial) => {
+        volume = initial;
       }}
     />
-    <p>Value: {value}</p>
+    <p>Value: {savedVolume}</p>
   </section>
 
   <section id="example-mount-endpoint-min" class="slider-fixture__row gap-4">
