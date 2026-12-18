@@ -160,6 +160,11 @@
         'status description description'
         'status meta meta';
     }
+
+    /* The status word and the description share a line here, so they sit on one baseline. */
+    .cinder-selectable-row--status-layout .cinder-selectable-row__status {
+      align-self: baseline;
+    }
   }
 
   /* Trailing actions share the row's width with its words. On a phone-width row two pills took
