@@ -1732,7 +1732,7 @@ describe('DataTable — loading more by scrolling', () => {
 
 describe('DataTable row focus ring', () => {
   test('is drawn inside the row so the scroll box never clips it', () => {
-    const css = readFileSync(new URL('./data-table.css', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../../../../data-table/src/components/data-table/data-table.css', import.meta.url), 'utf8');
     const rule = css.slice(css.indexOf('[data-cinder-row-opens]:focus-visible {'));
     const body = rule.slice(0, rule.indexOf('}'));
     expect(body).toContain('box-shadow: inset 0 0 0 var(--cinder-ring-width)');
@@ -1742,7 +1742,7 @@ describe('DataTable row focus ring', () => {
 
 describe('DataTable selection checkbox alignment', () => {
   test('the checkbox field is a flex box, so it centres on the header label instead of the baseline', () => {
-    const css = readFileSync(new URL('./data-table.css', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../../../../data-table/src/components/data-table/data-table.css', import.meta.url), 'utf8');
     const start = css.indexOf(
       '.cinder-data-table .cinder-table__header-cell--selection .cinder-checkbox-field {',
     );
@@ -1755,7 +1755,7 @@ describe('DataTable selection checkbox alignment', () => {
 
 describe('a virtualized data table does not trap the page scroll', () => {
   test('contains its overscroll sideways only, so a touch scroll chains to the page at the ends', () => {
-    const css = readFileSync(new URL('./data-table.css', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../../../../data-table/src/components/data-table/data-table.css', import.meta.url), 'utf8');
     const start = css.indexOf('.cinder-data-table[data-cinder-virtualized] {');
     const body = css.slice(start, css.indexOf('}', start));
     expect(body).toContain('overscroll-behavior-inline: contain;');

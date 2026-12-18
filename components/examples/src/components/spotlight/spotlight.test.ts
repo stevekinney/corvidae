@@ -48,7 +48,7 @@ describe('Spotlight', () => {
         .querySelector('.cinder-spotlight__caveat')
         ?.getAttribute('data-cinder-tone'),
     ).toBe('neutral');
-    const css = readFileSync(new URL('./spotlight.css', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../../../../spotlight/src/components/spotlight/spotlight.css', import.meta.url), 'utf8');
     expect(css).toMatch(
       /__caveat\[data-cinder-tone='neutral'\] \{[^}]*color: var\(--cinder-text-muted\)/s,
     );

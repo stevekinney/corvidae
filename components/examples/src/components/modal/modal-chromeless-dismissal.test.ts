@@ -1,14 +1,18 @@
 /// <reference lib="dom" />
 import { resetScrollLock } from '@lostgradient/foundation/_internal/overlay.ts';
+import {
+  emptySnippet,
+  installModalDialogStubs,
+  textSnippet,
+} from '@lostgradient/modal/components/modal/modal-test-helpers.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet } from 'svelte';
-import { emptySnippet, installModalDialogStubs, textSnippet } from './modal-test-helpers.ts';
 
 setupHappyDom();
 installModalDialogStubs();
 const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
-const { default: Modal } = await import('./modal.svelte');
+const { default: Modal } = await import('@lostgradient/modal/components/modal/modal.svelte');
 
 afterEach(() => {
   cleanup();
@@ -104,12 +108,17 @@ describe('Modal', () => {
     });
     const close = container.querySelector('.cinder-modal__close');
     expect(close?.getAttribute('data-cinder-chrome')).toBe('none');
-    const css = await Bun.file(new URL('./modal.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../modal/src/components/modal/modal.css', import.meta.url),
+    ).text();
     expect(css).toMatch(
       /\.cinder-modal__close\[data-cinder-chrome='none'\]\s*\{[^}]*background:\s*var\(--cinder-surface-raised\);/s,
     );
     const example = await Bun.file(
-      new URL('./examples/chromeless.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/modal/examples/chromeless.example.svelte',
+        import.meta.url,
+      ),
     ).text();
     expect(example).not.toContain('closeButtonVisible={false}');
   });
@@ -119,7 +128,9 @@ describe('Modal', () => {
     // visibly shifts centered content (e.g. an image lightbox's photo) away from true viewport
     // center, and in the default chrome it made the body's end inset wider than its start (s4#8).
     // No body rule reserves one now, chromeless or not.
-    const css = await Bun.file(new URL('./modal.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../modal/src/components/modal/modal.css', import.meta.url),
+    ).text();
     expect(css).toMatch(/\.cinder-modal__body\s*\{[^}]*scrollbar-gutter:\s*auto;/s);
     expect(css).not.toMatch(/scrollbar-gutter:\s*stable/);
   });
@@ -141,7 +152,9 @@ describe('Modal', () => {
     const footer = container.querySelector('.cinder-modal__footer');
     expect(footer?.getAttribute('data-cinder-chrome')).toBe('none');
 
-    const css = await Bun.file(new URL('./modal.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../modal/src/components/modal/modal.css', import.meta.url),
+    ).text();
     expect(css).toMatch(
       /\.cinder-modal__footer\[data-cinder-chrome='none'\]\s*\{[^}]*padding:\s*0;/s,
     );

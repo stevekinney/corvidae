@@ -1,13 +1,16 @@
 /// <reference lib="dom" />
 import { resetScrollLock } from '@lostgradient/foundation/_internal/overlay.ts';
+import {
+  emptySnippet,
+  installModalDialogStubs,
+} from '@lostgradient/modal/components/modal/modal-test-helpers.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
-import { emptySnippet, installModalDialogStubs } from './modal-test-helpers.ts';
 
 setupHappyDom();
 installModalDialogStubs();
 const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
-const { default: Modal } = await import('./modal.svelte');
+const { default: Modal } = await import('@lostgradient/modal/components/modal/modal.svelte');
 
 afterEach(() => {
   cleanup();
@@ -72,7 +75,9 @@ describe('Modal', () => {
     expect(dialog.getAttribute('aria-labelledby')).not.toBeNull();
   });
   test('modal.css suppresses max-width/border/padding for data-cinder-chrome="none" without touching coordination logic', async () => {
-    const css = await Bun.file(new URL('./modal.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../modal/src/components/modal/modal.css', import.meta.url),
+    ).text();
     expect(css).toMatch(/\.cinder-modal\[data-cinder-chrome='none'\]\s*\{[^}]*max-width:\s*none;/s);
     expect(css).toMatch(
       /\.cinder-modal__panel\[data-cinder-chrome='none'\]\s*\{[^}]*border:\s*none;/s,
@@ -91,13 +96,17 @@ describe('Modal', () => {
     // fully suppresses the generated `::after` box; a bare `opacity: 0`
     // would not be enough, since a running `animation-timeline: scroll()`
     // keyframe overrides plain `opacity` regardless of source order.
-    const css = await Bun.file(new URL('./modal.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../modal/src/components/modal/modal.css', import.meta.url),
+    ).text();
     expect(css).toMatch(
       /\.cinder-modal__body\[data-cinder-chrome='none'\]::after\s*\{[^}]*content:\s*none;/s,
     );
   });
   test('exposes --cinder-modal-backdrop as a supported backdrop-color override point', async () => {
-    const css = await Bun.file(new URL('./modal.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../modal/src/components/modal/modal.css', import.meta.url),
+    ).text();
     // Declared on .cinder-modal as a PLAIN (non-self-referencing) reference
     // to --cinder-overlay-backdrop, purely so the variables generator
     // collects --cinder-modal-backdrop into modal.variables.json/README.
@@ -111,7 +120,9 @@ describe('Modal', () => {
     );
   });
   test('the --cinder-modal-backdrop fallback is never a self-referencing (cyclic) custom-property declaration', async () => {
-    const css = await Bun.file(new URL('./modal.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../modal/src/components/modal/modal.css', import.meta.url),
+    ).text();
     // Regression: `--cinder-modal-backdrop: var(--cinder-modal-backdrop, fallback)`
     // is a CSS custom-property dependency CYCLE — a property referencing
     // itself in its own declaration — which the spec resolves by making the
@@ -168,7 +179,10 @@ describe('Modal', () => {
 describe('Modal chromeless example', () => {
   test('the content sits on a themed raised surface, not a fixed dark island with a clashing Close', async () => {
     const source = await Bun.file(
-      new URL('./examples/chromeless.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/modal/examples/chromeless.example.svelte',
+        import.meta.url,
+      ),
     ).text();
     expect(source).toContain('data-cinder-modal-backdrop');
     expect(source).toContain('background: var(--cinder-surface-raised)');

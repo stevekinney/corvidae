@@ -8,14 +8,22 @@ setupHappyDom();
 
 const { cleanup, fireEvent, render, screen, waitFor } = await import('@testing-library/svelte');
 const { flushSync } = await import('svelte');
-const { default: SpeedDialFixture } = await import('./speed-dial.fixture.svelte');
-const { waitForSpeedDialExit } = await import('./speed-dial-exit.ts');
+const { default: SpeedDialFixture } =
+  await import('@lostgradient/speed-dial/components/speed-dial/speed-dial.fixture.svelte');
+const { waitForSpeedDialExit } =
+  await import('@lostgradient/speed-dial/components/speed-dial/speed-dial-exit.ts');
 const { createQueuedFocusRestoration, getFocusTargetBeforeSpeedDial } =
-  await import('./speed-dial-focus.ts');
+  await import('@lostgradient/speed-dial/components/speed-dial/speed-dial-focus.ts');
 const { pushEscapeHandler, resetEscapeStack } =
   await import('@lostgradient/foundation/_internal/overlay.ts');
-const speedDialSource = readFileSync(new URL('./speed-dial.svelte', import.meta.url), 'utf8');
-const speedDialStyles = readFileSync(new URL('./speed-dial.css', import.meta.url), 'utf8');
+const speedDialSource = readFileSync(
+  new URL('../../../../speed-dial/src/components/speed-dial/speed-dial.svelte', import.meta.url),
+  'utf8',
+);
+const speedDialStyles = readFileSync(
+  new URL('../../../../speed-dial/src/components/speed-dial/speed-dial.css', import.meta.url),
+  'utf8',
+);
 
 afterEach(() => {
   cleanup();
@@ -1492,20 +1500,28 @@ describe('SpeedDial', () => {
 
   test('namespace export exposes SpeedDial.Action while flat export remains importable', async () => {
     const [{ default: SpeedDial, SpeedDial: NamedSpeedDial }, { default: SpeedDialAction }] =
-      await Promise.all([import('./index.ts'), import('../speed-dial-action/index.ts')]);
+      await Promise.all([
+        import('@lostgradient/speed-dial/components/speed-dial/index.ts'),
+        import('@lostgradient/speed-dial/components/speed-dial-action/index.ts'),
+      ]);
 
     expect(SpeedDial).toBe(NamedSpeedDial);
     expect(SpeedDial.Action).toBe(SpeedDialAction);
   });
 
   test('index import is SSR-safe', async () => {
-    const module = await import('./index.ts');
+    const module = await import('@lostgradient/speed-dial/components/speed-dial/index.ts');
     expect(typeof module.default).toBe('function');
     expect(typeof module.default.Action).toBe('function');
   });
 
   test('defines a runtime accessible label fallback for generated previews', async () => {
-    const source = await Bun.file(new URL('./speed-dial.svelte', import.meta.url)).text();
+    const source = await Bun.file(
+      new URL(
+        '../../../../speed-dial/src/components/speed-dial/speed-dial.svelte',
+        import.meta.url,
+      ),
+    ).text();
     expect(source).toContain("const defaultAriaLabel = 'Quick actions'");
     expect(source).toContain("'aria-label': ariaLabel = defaultAriaLabel");
   });
@@ -1616,7 +1632,10 @@ describe('SpeedDial open example', () => {
   // mounts the cluster open and shows the label placements and the disabled state.
   test('an example mounts the cluster open with every label on one side and a disabled action', async () => {
     const source = await Bun.file(
-      new URL('./examples/open-actions.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/speed-dial/examples/open-actions.example.svelte',
+        import.meta.url,
+      ),
     ).text();
     expect(source).toContain('let open = $state(true)');
     // Mixed placements zigzag the circles and leave an unlabelled icon beside labelled ones.
@@ -1629,7 +1648,9 @@ describe('SpeedDial open example', () => {
   // The direction rules `.actions[data-cinder-direction] .action` out-ranked the bare placement
   // rule, so `labelPlacement="start"` had no visible effect under direction="up".
   test('an explicit label placement outranks the direction rule that orders the row', async () => {
-    const css = await Bun.file(new URL('./speed-dial.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../speed-dial/src/components/speed-dial/speed-dial.css', import.meta.url),
+    ).text();
     const flat = css.replace(/\s+/g, ' ');
     for (const [placement, order] of [
       ['start', 'row-reverse'],

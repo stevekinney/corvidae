@@ -91,7 +91,7 @@ describe('MultiSelect', () => {
   });
 
   test('a docked sheet has a scrim, a grabber and the field label, as a Combobox sheet does', async () => {
-    const css = await Bun.file(new URL('./multi-select.css', import.meta.url)).text();
+    const css = await Bun.file(new URL('../../../../multi-select/src/components/multi-select/multi-select.css', import.meta.url)).text();
     expect(css).toMatch(
       /\.cinder-multi-select__panel\[data-cinder-sheet='docked'\] \{[^}]*0 0 0 100vmax var\(--cinder-modal-backdrop, var\(--cinder-overlay-backdrop\)\)/s,
     );
@@ -113,7 +113,7 @@ describe('MultiSelect', () => {
   });
 
   test('the filter input has the field inline padding so typed text clears the edge', async () => {
-    const css = await Bun.file(new URL('./multi-select.css', import.meta.url)).text();
+    const css = await Bun.file(new URL('../../../../multi-select/src/components/multi-select/multi-select.css', import.meta.url)).text();
     expect(css).toMatch(
       /\.cinder-multi-select__filter \{[^}]*padding-inline: var\(--cinder-space-3\);/s,
     );
@@ -352,7 +352,7 @@ describe('MultiSelect', () => {
     expect(
       one.container.querySelector('#single .cinder-multi-select__summary')?.hasAttribute('title'),
     ).toBe(false);
-    const css = await Bun.file(new URL('./multi-select.css', import.meta.url)).text();
+    const css = await Bun.file(new URL('../../../../multi-select/src/components/multi-select/multi-select.css', import.meta.url)).text();
     expect(css).toMatch(
       /@media \(hover: hover\) \{\s*\.cinder-multi-select__trigger:hover:not\(:disabled\)/,
     );

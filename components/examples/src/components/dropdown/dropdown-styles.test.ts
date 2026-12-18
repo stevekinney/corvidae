@@ -9,7 +9,12 @@ import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { describe, expect, test } from 'bun:test';
 import { parse, type Rule } from 'postcss';
 
-const dropdownCss = readFileSync(fileURLToPath(new URL('./dropdown.css', import.meta.url)), 'utf8');
+const dropdownCss = readFileSync(
+  fileURLToPath(
+    new URL('../../../../dropdown/src/components/dropdown/dropdown.css', import.meta.url),
+  ),
+  'utf8',
+);
 
 function ruleFor(selector: string): Rule | undefined {
   let match: Rule | undefined;
@@ -141,7 +146,12 @@ describe('Dropdown open example', () => {
   // a menu mounted open is a docked sheet with a page-wide scrim on a phone.
   test('an example holds a group, a label, a separator and a danger item, and starts closed', () => {
     const source = readFileSync(
-      fileURLToPath(new URL('./examples/open-menu.example.svelte', import.meta.url)),
+      fileURLToPath(
+        new URL(
+          '../../../../examples/src/components/dropdown/examples/open-menu.example.svelte',
+          import.meta.url,
+        ),
+      ),
       'utf8',
     );
     expect(source).not.toMatch(/\$state\(true\)/);

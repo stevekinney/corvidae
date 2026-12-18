@@ -13,7 +13,8 @@
     "./*/variables": "./.metadata/*/variables.json",
     "./*/examples": "./.metadata/*/examples.json",
     "./*/constraints": "./.metadata/*/constraints.json",
-    "./components/*": "./src/components/*"
+    "./components/*": "./src/components/*",
+    "./test/*": "./src/test/*"
   },
   "scripts": {
     "types": "bun ../../packages/component-tooling/scripts/emit-declarations.ts",
@@ -39,8 +40,6 @@
     "@types/bun": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
-    "postcss": "catalog:",
-    "postcss-selector-parser": "catalog:",
     "svelte-check": "catalog:",
     "typescript": "catalog:"
   },

@@ -47,3 +47,5 @@ Start with the [Armorer README](../README.md) for the package boundary and the [
 - [Logging Middleware](patterns/logging-middleware.md)
 - [Tool Dependencies](patterns/tool-dependencies.md)
 - [Summary](patterns/summary.md)
+
+See [WebMCP page tools](webmcp.md) for browser-scoped registration and a portable consumer example.

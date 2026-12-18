@@ -9,7 +9,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { render, waitFor, fireEvent, cleanup } = await import('@testing-library/svelte');
-const { default: Badge } = await import('./badge.svelte');
+const { default: Badge } = await import('@lostgradient/badge/components/badge/badge.svelte');
 const { stubCutLayout } = await import('@lostgradient/foundation/_internal/cut-layout-stub.ts');
 
 afterEach(() => {
@@ -22,7 +22,9 @@ afterEach(() => {
 // non-browser environment, making `mount()` throw "not available on the server".
 const { createRawSnippet } = await import('svelte');
 
-const badgeCss = await Bun.file(new URL('./badge.css', import.meta.url)).text();
+const badgeCss = await Bun.file(
+  new URL('../../../../badge/src/components/badge/badge.css', import.meta.url),
+).text();
 
 /** Creates a Svelte 5 Snippet that renders text content. */
 function textSnippet(text: string) {
@@ -234,7 +236,9 @@ describe('Badge — subscription state preset', () => {
   });
 
   test('subscription state icons are sourced from @lucide/svelte, not hand-copied path data', async () => {
-    const source = await Bun.file(new URL('./badge.svelte', import.meta.url)).text();
+    const source = await Bun.file(
+      new URL('../../../../badge/src/components/badge/badge.svelte', import.meta.url),
+    ).text();
     // The hand-copied path-data lookup must be gone entirely — the identifier
     // shouldn't exist to import, let alone be reachable.
     expect(source).not.toContain('subscriptionStateIconPaths');
@@ -349,7 +353,8 @@ describe('Badge truncate', () => {
   });
 
   test('inside a Tooltip it shows that tooltip alone: one hover text, no title', async () => {
-    const { default: Fixture } = await import('./badge-in-tooltip.fixture.svelte');
+    const { default: Fixture } =
+      await import('@lostgradient/badge/components/badge/badge-in-tooltip.fixture.svelte');
     const { container } = render(Fixture, { label: longTag });
     const label = container.querySelector('.cinder-badge__label') as HTMLElement;
     expect(label.hasAttribute('title')).toBe(false);
@@ -408,7 +413,10 @@ describe('Badge — the info variant is neutral (COR-2314)', () => {
 describe('Badge — the variants example', () => {
   test('shows no pill that paints the same as another (info is an alias of neutral)', async () => {
     const example = await Bun.file(
-      new URL('./examples/variants.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/badge/examples/variants.example.svelte',
+        import.meta.url,
+      ),
     ).text();
     expect(example).not.toContain('variant="info"');
     expect(example).toContain('variant="accent"');
@@ -417,7 +425,9 @@ describe('Badge — the variants example', () => {
 
 describe('Badge size steps', () => {
   test('the small badge takes more inline padding than the extra-small one', async () => {
-    const css = await Bun.file(new URL('./badge.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../badge/src/components/badge/badge.css', import.meta.url),
+    ).text();
     expect(css).toMatch(/\[data-cinder-size='sm'\] \{[^}]*padding: 0 var\(--cinder-space-1-5\);/s);
   });
 });

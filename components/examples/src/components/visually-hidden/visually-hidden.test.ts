@@ -9,7 +9,8 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
-const { default: VisuallyHidden } = await import('./visually-hidden.svelte');
+const { default: VisuallyHidden } =
+  await import('@lostgradient/visually-hidden/components/visually-hidden/visually-hidden.svelte');
 // createRawSnippet must be imported dynamically so Bun's svelte plugin (which patches
 // the svelte package to resolve to the client build) applies before this import resolves.
 const { createRawSnippet } = await import('svelte');
@@ -149,7 +150,10 @@ describe('VisuallyHidden — omitted children (runtime safety net)', () => {
 describe('VisuallyHidden — the description-list example', () => {
   test('keeps visible terms where context does not supply them and resets the default dd margin', async () => {
     const example = await Bun.file(
-      new URL('./examples/as-prop.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/visually-hidden/examples/as-prop.example.svelte',
+        import.meta.url,
+      ),
     ).text();
     // Two dates still have a visible term; only the self-naming byline hides its term.
     expect(example).toContain('<dt>Created</dt>');

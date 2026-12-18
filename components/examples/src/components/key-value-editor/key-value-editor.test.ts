@@ -482,7 +482,7 @@ describe('KeyValueEditor as a labelled group (row 33q)', () => {
 });
 
 describe('KeyValueEditor stylesheet contract', () => {
-  const css = readFileSync(new URL('./key-value-editor.css', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../../../../key-value-editor/src/components/key-value-editor/key-value-editor.css', import.meta.url), 'utf8');
 
   test('a bare editor is bounded instead of stretching its boxes across a wide form', () => {
     expect(css).toMatch(/\.cinder-key-value-editor \{[^}]*max-inline-size: 40rem/);

@@ -8,9 +8,13 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
-const { default: FormSection } = await import('./form-section.svelte');
+const { default: FormSection } =
+  await import('@lostgradient/form-section/components/form-section/form-section.svelte');
 
-const formSectionStyles = readFileSync(new URL('./form-section.css', import.meta.url), 'utf8');
+const formSectionStyles = readFileSync(
+  new URL('../../../../form-section/src/components/form-section/form-section.css', import.meta.url),
+  'utf8',
+);
 
 const emptySnippet = createRawSnippet(() => ({
   render: () => `<span></span>`,
@@ -406,7 +410,10 @@ describe('FormSection heading spacing', () => {
 
   test('the responsive grid example no longer shows a resize grip or a dashed frame', () => {
     const example = readFileSync(
-      new URL('./examples/responsive-grid.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/form-section/examples/responsive-grid.example.svelte',
+        import.meta.url,
+      ),
       'utf8',
     );
     expect(example).not.toContain('resize:');

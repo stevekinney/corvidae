@@ -147,14 +147,17 @@ export function toOpenAIResponsesTools(
   tool: SerializedToolDefinition | AnyToolDefinition,
   options?: OpenAIAdapterOptions,
 ): OpenAIResponsesTool;
+/** Converts a list of tool definitions to OpenAI Responses API function tools. */
 export function toOpenAIResponsesTools(
   tools: (SerializedToolDefinition | AnyToolDefinition)[],
   options?: OpenAIAdapterOptions,
 ): OpenAIResponsesTool[];
+/** Converts a registry or toolbox to OpenAI Responses API function tools. */
 export function toOpenAIResponsesTools(
   registry: ToolRegistryLike,
   options?: OpenAIAdapterOptions,
 ): OpenAIResponsesTool[];
+/** Converts supported adapter input, preserving single-tool or list result shape. */
 export function toOpenAIResponsesTools(
   input: AdapterInput,
   options?: OpenAIAdapterOptions,

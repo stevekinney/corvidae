@@ -334,7 +334,10 @@ describe('Slider (single)', () => {
       standalone.container.querySelector('.cinder-slider')?.hasAttribute('data-cinder-in-field'),
     ).toBe(false);
 
-    const styles = readFileSync(new URL('./slider.css', import.meta.url), 'utf8');
+    const styles = readFileSync(
+      new URL('../../../../slider/src/components/slider/slider.css', import.meta.url),
+      'utf8',
+    );
     expect(styles).toMatch(
       /\.cinder-slider\[data-cinder-in-field\] > \.cinder-slider__header\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1;/,
     );
@@ -344,14 +347,20 @@ describe('Slider (single)', () => {
   });
 
   test('the focus ring stands off the thumb as its own halo', () => {
-    const styles = readFileSync(new URL('./slider.css', import.meta.url), 'utf8');
+    const styles = readFileSync(
+      new URL('../../../../slider/src/components/slider/slider.css', import.meta.url),
+      'utf8',
+    );
     expect(styles).toMatch(
       /\.cinder-slider__thumb:focus-visible\s*\{[^}]*outline:\s*var\(--cinder-ring-width\) solid transparent;[^}]*box-shadow:\s*var\(--_cinder-focus-ring-filled-shadow\)/,
     );
   });
 
   test('a single-thumb fill starts at the track edge, the value sits at the inline end, and the thumb has a 30px hit area', () => {
-    const styles = readFileSync(new URL('./slider.css', import.meta.url), 'utf8');
+    const styles = readFileSync(
+      new URL('../../../../slider/src/components/slider/slider.css', import.meta.url),
+      'utf8',
+    );
     expect(styles).toMatch(
       /\.cinder-slider:not\(\.cinder-slider--range\) \.cinder-slider__range\s*\{\s*margin-inline:\s*0\s/,
     );
@@ -631,7 +640,10 @@ describe('Slider (ticks)', () => {
   });
 
   test('a tick carries a hairline of the raised surface so it reads over the fill and the rail', () => {
-    const styles = readFileSync(new URL('./slider.css', import.meta.url), 'utf8');
+    const styles = readFileSync(
+      new URL('../../../../slider/src/components/slider/slider.css', import.meta.url),
+      'utf8',
+    );
     expect(styles).toMatch(
       /\.cinder-slider__tick\s*\{[^}]*box-shadow:\s*0 0 0 var\(--cinder-border-width\) var\(--cinder-surface-raised\);/,
     );
@@ -1136,7 +1148,10 @@ describe('Slider (displayValue)', () => {
 
 describe('Slider label style', () => {
   test('the label takes the form-field label style and the value the same size', () => {
-    const styles = readFileSync(new URL('./slider.css', import.meta.url), 'utf8');
+    const styles = readFileSync(
+      new URL('../../../../slider/src/components/slider/slider.css', import.meta.url),
+      'utf8',
+    );
     const label = /\.cinder-slider__label \{([^}]*)\}/.exec(styles)?.[1] ?? '';
     expect(label).toContain('font-size: var(--cinder-text-xs)');
     expect(label).toContain('font-weight: var(--cinder-font-medium)');
