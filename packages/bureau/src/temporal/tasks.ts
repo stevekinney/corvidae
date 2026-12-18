@@ -276,7 +276,11 @@ function viewOf(
     agentName: identity.agentName ?? null,
     owner: identity.principal,
     actor: null,
-    kind: identity.scheduleId === undefined ? 'chat' : 'schedule-fire',
+    // A Run a schedule started, a 0.1.0 one-time schedule or a repeating one (COR-3185).
+    kind:
+      (identity.scheduleId ?? identity.recurringScheduleId) === undefined
+        ? 'chat'
+        : 'schedule-fire',
     origin: originOf(identity),
     status,
     finishReason,
@@ -288,7 +292,7 @@ function viewOf(
     wakeAt: null,
     workflow: {
       type: RUN_ENGINE_WORKFLOW_TYPE.agentRun,
-      scheduleId: identity.scheduleId ?? null,
+      scheduleId: identity.scheduleId ?? identity.recurringScheduleId ?? null,
       scheduleName: null,
       tick: null,
       steps: null,

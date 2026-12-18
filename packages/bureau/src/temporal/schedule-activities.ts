@@ -5,7 +5,8 @@
  * `bureauAdvanceSchedule` takes a step of the schedule with Weft's own schedule code, from the
  * record and the Workflow's time it is given. `bureauScheduledRunEnded` reads whether a Run has
  * ended, and `bureauStartScheduledRun` starts an occurrence's Run as `bureau.execution.start`
- * does, through the Worker's own Temporal client, with the agent definition the schedule pinned.
+ * does, through the Worker's own Temporal client, with the agent definition read at the start or
+ * the one the schedule pinned.
  *
  * @module temporal/schedule-activities
  */
@@ -14,6 +15,7 @@ import { Context } from '@temporalio/activity';
 import { WorkflowNotFoundError } from '@temporalio/client';
 
 import { BureauError } from '../bureau-errors';
+import type { TemporalAgentDefinition } from './contract';
 import { createTemporalBureauExecution, startScheduledRun } from './driver';
 import type { ScheduleActivities } from './schedule-contract';
 import { advanceSchedule } from './schedule-record';
@@ -21,7 +23,12 @@ import { advanceSchedule } from './schedule-record';
 /** A Run's reference, `<Workflow ID>@<Run ID>`. */
 const runReferencePattern = /^(.+)@([0-9a-f-]{36})$/;
 
-export function createScheduleActivities(): ScheduleActivities {
+/** The Activities of a schedule controller; `resolveAgent` reads each occurrence's definition. */
+export function createScheduleActivities(
+  resolveAgent?: (
+    name: string,
+  ) => TemporalAgentDefinition | undefined | Promise<TemporalAgentDefinition | undefined>,
+): ScheduleActivities {
   return {
     bureauAdvanceSchedule: (request) => Promise.resolve(advanceSchedule(request)),
     async bureauScheduledRunEnded({ runId }) {
@@ -45,8 +52,13 @@ export function createScheduleActivities(): ScheduleActivities {
       const driver = createTemporalBureauExecution({
         client: Context.current().client,
         taskQueue: start.taskQueue,
-        // The definition the schedule pinned when it named the agent, as a goal pins its agent.
-        resolveAgent: (name) => (name === run.agentName ? run.definition : undefined),
+        // The agent as it is now, as Weft's fire reads its catalog, or as the schedule pinned it.
+        resolveAgent: (name) =>
+          name !== run.agentName
+            ? undefined
+            : resolveAgent === undefined
+              ? run.definition
+              : resolveAgent(name),
       })(start.scope);
       try {
         const started = await startScheduledRun(

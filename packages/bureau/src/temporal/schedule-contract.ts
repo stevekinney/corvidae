@@ -19,8 +19,6 @@ import type { TemporalAgentDefinition } from './contract';
 
 /** The Workflow type of a schedule's controller. A Worker from before schedules registers none. */
 export const scheduleControllerWorkflowName = 'bureauScheduleController';
-/** The Query a running controller answers with its {@link ScheduleRecord}. */
-export const scheduleRecordQuery = 'bureau/schedule/record';
 /** The Update a controller applies a {@link ScheduleCommand} through, one at a time. */
 export const scheduleCommandUpdate = 'bureau/schedule/command';
 /** The memo key a controller's {@link ScheduleControllerIdentity} is kept under. */
@@ -115,7 +113,12 @@ export type ScheduleCommand =
  * reads the same error class and message as on Weft.
  */
 export type ScheduleCommandOutcome =
-  | { readonly status: 'applied'; readonly trigger?: ScheduleTriggerResult | undefined }
+  | {
+      readonly status: 'applied';
+      /** Whether the command changed the schedule, so the change is recorded, as on Weft. */
+      readonly changed: boolean;
+      readonly trigger?: ScheduleTriggerResult | undefined;
+    }
   | { readonly status: 'stale-revision'; readonly expected: number; readonly current: number }
   | { readonly status: 'not-next'; readonly occurrence: number; readonly next: number }
   | { readonly status: 'refused'; readonly message: string };
@@ -156,7 +159,15 @@ export type ScheduledRunResult =
 /** One step of a controller, which `bureauAdvanceSchedule` takes with Weft's code. */
 export type ScheduleStep =
   | { readonly kind: 'command'; readonly command: ScheduleCommand }
-  | { readonly kind: 'wake' }
+  | {
+      readonly kind: 'wake';
+      /**
+       * When the controller was first free to take the occurrence: its due time, or the end of the
+       * step that held the controller past it. Lateness counts from here, as Weft counts it from
+       * the tick that reached the occurrence on time and stood aside.
+       */
+      readonly lateSince: number;
+    }
   | {
       readonly kind: 'settle';
       readonly start: ScheduledRunStart;

@@ -19,6 +19,8 @@ import {
   type ScheduleSummary,
   ScheduleOccurrenceNotNextError,
   ScheduleStaleRevisionError,
+  coerceExpectedScheduleRevision,
+  coerceScheduleOccurrence,
   matchesScheduleFilter,
   normalizeScheduleFilter,
 } from '@lostgradient/weft';
@@ -53,6 +55,8 @@ import { createScheduleRecord, missedFiresOf, scheduleSummaryOf } from './schedu
 
 /** A schedule ID this driver mints: its Bureau's prefix and a random UUID. */
 const schedulePattern = /^bureau-recurring-[0-9a-f]{64}-[0-9a-f-]{36}$/;
+/** A Run's reference, `<Workflow ID>@<Run ID>`. */
+const runReferencePattern = /^(.+)@([0-9a-f-]{36})$/;
 
 function digest(value: unknown): string {
   return createHash('sha256').update(canonicalJson(value)).digest('hex');
@@ -113,6 +117,11 @@ function unknownSchedule(scheduleId: string): Error {
 /** Bureau's own refusal of a schedule that does not exist, as its update and cancel raise it. */
 function scheduleDoesNotExist(scheduleId: string): BureauError {
   return new BureauError(`Schedule "${scheduleId}" does not exist`, 'NOT_FOUND');
+}
+
+/** Whether an applied command changed the schedule, so its change is recorded as on Weft. */
+function changedBy(outcome: ScheduleCommandOutcome): boolean {
+  return outcome.status === 'applied' && outcome.changed;
 }
 
 /** Weft's error for each refusal a controller answers with. */
@@ -184,7 +193,34 @@ export function createTemporalSchedules(
     if (identity?.scope !== scope || identity.scheduleId !== scheduleId || record === undefined) {
       return undefined;
     }
-    return { identity, record, handle };
+    return { identity, record: await withCurrentRun(record), handle };
+  }
+
+  /**
+   * The record with its current Run as Weft reports it: Weft clears a schedule's current Run when
+   * the Run ends, dated then, so a Run that has ended is read as cleared at its close. The
+   * controller clears it too, at the next occurrence it takes.
+   */
+  async function withCurrentRun(record: ScheduleRecord): Promise<ScheduleRecord> {
+    const current = record.schedule.currentWorkflowId;
+    const reference = current === undefined ? null : runReferencePattern.exec(current);
+    if (reference === null || reference[1] === undefined) return record;
+    let closedAt: number;
+    try {
+      const description = await workflows
+        .getHandle(reference[1], reference[2], { followRuns: false })
+        .describe();
+      if (description.status.name === 'RUNNING') return record;
+      closedAt = description.closeTime?.getTime() ?? record.schedule.updatedAt;
+    } catch (error) {
+      if (!(error instanceof WorkflowNotFoundError)) throw error;
+      closedAt = record.schedule.updatedAt;
+    }
+    const { currentWorkflowId: _ended, ...schedule } = record.schedule;
+    return {
+      ...record,
+      schedule: { ...schedule, updatedAt: Math.max(schedule.updatedAt, closedAt) },
+    };
   }
 
   async function command(
@@ -220,7 +256,6 @@ export function createTemporalSchedules(
    * is another owner's, is answered as not found, as a workspace Bureau answers it on Weft.
    */
   async function contextFor(sessionId: string, owner: string): Promise<ScheduledContext> {
-    rejectReservedIdentifier('"sessionId"', sessionId);
     const held = await context(sessionId);
     if (held === undefined || held.principal !== owner) {
       throw new BureauError('Session not found', 'NOT_FOUND');
@@ -245,10 +280,16 @@ export function createTemporalSchedules(
       if (definition.continueChat === true && definition.sessionId !== undefined) {
         throw new BureauError('"continueChat" and "sessionId" cannot both be given', 'BAD_REQUEST');
       }
+      // Checked in the order a Weft-backed Bureau checks them, so a definition with several
+      // faults is refused for the same one.
+      if (definition.sessionId !== undefined) {
+        rejectReservedIdentifier('"sessionId"', definition.sessionId.trim());
+      }
       const owner = ownerFromPrincipal(definition.principal, toBadRequest);
-      checkDefinition(definition.overlap, definition.input, definition.sessionId);
       const sessionId = definition.sessionId?.trim();
-      if (sessionId !== undefined) await contextFor(sessionId, owner);
+      if (sessionId !== undefined && sessionId.length > 0) await contextFor(sessionId, owner);
+      const agentDefinition = await pinned(definition.agentName);
+      checkDefinition(definition.overlap, definition.input, definition.sessionId);
       const run: TemporalScheduledRun = {
         agentName: definition.agentName,
         input: definition.input,
@@ -256,7 +297,7 @@ export function createTemporalSchedules(
         principal: owner,
         ...(sessionId === undefined ? {} : { sessionId }),
         ...(definition.continueChat === true ? { continueChat: true as const } : {}),
-        definition: await pinned(definition.agentName),
+        definition: agentDefinition,
       };
       const scheduleId = `${scopePrefix}${randomUUID()}`;
       const record = createScheduleRecord({
@@ -306,25 +347,25 @@ export function createTemporalSchedules(
       return summaries;
     },
     async pause(scheduleId, guard) {
-      await apply(scheduleId, { kind: 'pause', expectedRevision: guard?.expectedRevision });
-      return true;
+      const expectedRevision = coerceExpectedScheduleRevision(guard?.expectedRevision);
+      return changedBy(await apply(scheduleId, { kind: 'pause', expectedRevision }));
     },
     async resume(scheduleId, guard) {
-      await apply(scheduleId, { kind: 'resume', expectedRevision: guard?.expectedRevision });
-      return true;
+      const expectedRevision = coerceExpectedScheduleRevision(guard?.expectedRevision);
+      return changedBy(await apply(scheduleId, { kind: 'resume', expectedRevision }));
     },
     async cancel(scheduleId, guard) {
+      const expectedRevision = coerceExpectedScheduleRevision(guard?.expectedRevision);
       if (guard?.dryRun === true) {
         const found = await find(scheduleId);
         if (found === undefined) throw scheduleDoesNotExist(scheduleId);
         const current = found.record.schedule.revision;
-        if (guard.expectedRevision !== undefined && guard.expectedRevision !== current) {
-          throw new ScheduleStaleRevisionError(scheduleId, guard.expectedRevision, current);
+        if (expectedRevision !== undefined && expectedRevision !== current) {
+          throw new ScheduleStaleRevisionError(scheduleId, expectedRevision, current);
         }
-        return true;
+        return false;
       }
-      await apply(scheduleId, { kind: 'cancel', expectedRevision: guard?.expectedRevision });
-      return true;
+      return changedBy(await apply(scheduleId, { kind: 'cancel', expectedRevision }));
     },
     async update(scheduleId, requested, guard) {
       const change: DurableScheduleUpdate = structuredClone(requested);
@@ -343,6 +384,7 @@ export function createTemporalSchedules(
           'UNSUPPORTED_CAPABILITY',
         );
       }
+      const guardRevision = coerceExpectedScheduleRevision(guard?.expectedRevision);
       const changesRun =
         change.agentName !== undefined ||
         change.input !== undefined ||
@@ -413,7 +455,7 @@ export function createTemporalSchedules(
       // caller named none, as on Weft.
       const fenced = changesRun || change.overlap === 'allow';
       const expectedRevision =
-        guard?.expectedRevision ?? (fenced ? found.record.schedule.revision : undefined);
+        guardRevision ?? (fenced ? found.record.schedule.revision : undefined);
       const outcome = await command(found, {
         kind: 'update',
         spec: change.spec,
@@ -427,19 +469,21 @@ export function createTemporalSchedules(
       return true;
     },
     async skipNext(scheduleId, guard, occurrence) {
+      const expectedRevision = coerceExpectedScheduleRevision(guard?.expectedRevision);
       await apply(scheduleId, {
         kind: 'skip',
-        occurrence,
-        expectedRevision: guard?.expectedRevision,
+        occurrence: coerceScheduleOccurrence(occurrence),
+        expectedRevision,
       });
       return true;
     },
     async unskip(scheduleId, occurrence, guard) {
-      await apply(scheduleId, {
-        kind: 'unskip',
-        occurrence,
-        expectedRevision: guard?.expectedRevision,
-      });
+      const expectedRevision = coerceExpectedScheduleRevision(guard?.expectedRevision);
+      const named = coerceScheduleOccurrence(occurrence);
+      if (named === undefined) {
+        throw new TypeError('options.occurrence must be the occurrence to run after all');
+      }
+      await apply(scheduleId, { kind: 'unskip', occurrence: named, expectedRevision });
       return true;
     },
     async runNow(scheduleId) {

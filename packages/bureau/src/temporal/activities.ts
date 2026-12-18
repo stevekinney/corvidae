@@ -92,6 +92,7 @@ import {
   type StoredRunFailure,
   type StoredRunResult,
   type StoredToolResult,
+  type TemporalAgentDefinition,
 } from './contract';
 import { advanceGoal, type GoalAttemptAuthorizer } from './goal-advance';
 import { createScheduleActivities } from './schedule-activities';
@@ -191,6 +192,15 @@ export interface TemporalSessionActivityOptions {
    * refused `unknown-agent`, as no child's definition can be pinned.
    */
   readonly children?: TemporalChildAgentOptions;
+  /**
+   * The agent definition each occurrence of a repeating schedule runs (COR-3185), read when the
+   * occurrence starts, as a Weft-backed Bureau reads its catalog at each fire: give it the host's
+   * `resolveAgent`. An occurrence of an agent it does not know starts no Run. Left out, each
+   * occurrence runs the definition the host pinned when the schedule named the agent.
+   */
+  readonly resolveScheduledAgent?: (
+    name: string,
+  ) => TemporalAgentDefinition | undefined | Promise<TemporalAgentDefinition | undefined>;
 }
 
 /**
@@ -637,6 +647,7 @@ export function createTemporalSessionActivities({
   approvalStateStore,
   assets,
   children,
+  resolveScheduledAgent,
 }: TemporalSessionActivityOptions): SessionActivities & ScheduleActivities {
   checkChildAgentOptions(children);
   // Initialized once per Worker, as a Weft-backed Bureau initializes its memory once; a failed
@@ -1028,7 +1039,7 @@ export function createTemporalSessionActivities({
   }
   return {
     // A repeating schedule's controller (COR-3185).
-    ...createScheduleActivities(),
+    ...createScheduleActivities(resolveScheduledAgent),
     bureauAgentStep: agentStep(false),
     bureauRetryingAgentStep: agentStep(false),
     bureauContextAgentStep: agentStep(true),

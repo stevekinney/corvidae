@@ -110,7 +110,14 @@ export interface SessionIdentity {
   readonly sessionId: string;
   readonly commandId: string;
   readonly digest: string;
+  /** The native one-time schedule of Bureau Temporal 0.1.0 that started the Run. */
   readonly scheduleId?: string | undefined;
+  /**
+   * The repeating schedule whose occurrence the Run is (COR-3185). A field of its own, so a Worker
+   * from before repeating schedules reads the Run's session as a Worker since does: the session it
+   * names, never its own Workflow ID as for `scheduleId`.
+   */
+  readonly recurringScheduleId?: string | undefined;
   readonly goalId?: string | undefined;
   /** The agent the Run is, so a context can be read without its Workflow's input (COR-3189). */
   readonly agentName?: string | undefined;
@@ -181,15 +188,8 @@ export interface ContextRecord {
   readonly deleted: boolean;
 }
 
-/**
- * The session a Run belongs to. A Run a native one-time schedule started is a session of its own,
- * under its Workflow ID; a scheduled Run that continues a context (COR-3185) names its incarnation,
- * and belongs to the context as every continuing Run does.
- */
 export function sessionIdOf(identity: SessionIdentity, workflowId: string): string {
-  return identity.scheduleId === undefined || identity.incarnation !== undefined
-    ? identity.sessionId
-    : workflowId;
+  return identity.scheduleId === undefined ? identity.sessionId : workflowId;
 }
 
 export type SessionSeed = SessionInputPayload | { readonly conversation: ConversationHistory };

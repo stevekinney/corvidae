@@ -736,7 +736,7 @@ export function createTemporalBureauExecution({
           authority ?? null,
         ]),
         // A schedule's occurrence names its schedule (COR-3185).
-        ...(scheduleId === undefined ? {} : { scheduleId }),
+        ...(scheduleId === undefined ? {} : { recurringScheduleId: scheduleId }),
       } as const;
       for (let attempt = 0; attempt < CONTINUING_START_ATTEMPTS; attempt += 1) {
         // An exact retry answers first, as Weft's ledger does, before the archive is checked.
@@ -923,7 +923,7 @@ export function createTemporalBureauExecution({
         agentName,
         ...(goal === undefined ? {} : { goalId: goal.goalId }),
         // A schedule's occurrence names its schedule, and is a session of its own (COR-3185).
-        ...(scheduleId === undefined ? {} : { scheduleId }),
+        ...(scheduleId === undefined ? {} : { recurringScheduleId: scheduleId }),
       };
       const existing = await describe(workflows.getHandle(workflowId));
       if (existing !== undefined) return admittedOrRefused(existing, identity);

@@ -773,6 +773,45 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   }
 
   /**
+   * COR-3185 — announces a schedule the execution engine created, as {@link createSchedule}
+   * announces one Weft created: `schedule.created`, marked with the plugin and the caller that
+   * asked for it, which the event history and the audit trail record from the emitter.
+   */
+  function announceEngineScheduleCreated(
+    scheduleId: string,
+    definition: DurableScheduleDefinition,
+    actor: ScheduleActor | undefined,
+    source: string | undefined,
+  ): void {
+    const created = new AgentScheduledEvent({
+      agentName: definition.agentName,
+      scheduleId,
+      spec: toScheduleSpec(definition.spec),
+      ...(definition.sessionId === undefined ? {} : { sessionId: definition.sessionId.trim() }),
+    });
+    const sourced = source === undefined ? created : markEventSource(created, source);
+    emitter.dispatch(actor === undefined ? sourced : markEventActor(sourced, actor));
+  }
+
+  /**
+   * COR-3185 — records a pause, resume or cancel the execution engine committed through the same
+   * outbox Weft's transitions go through, so its history entry, audit entry and live event are
+   * Weft's. The engine's change is already committed, so the pending record follows it rather than
+   * landing in the same write: a process that stops between the two leaves the change unrecorded.
+   */
+  async function recordEngineScheduleTransition(
+    kind: ScheduleTransitionKind,
+    scheduleId: string,
+    guard: ScheduleRevisionGuard | undefined,
+  ): Promise<void> {
+    const storage = runtime.durable?.engine.storage;
+    if (storage === undefined) return;
+    await transitionSchedule(kind, scheduleId, guard, async (transition) => {
+      await storage.batch([...(transition.additionalOperations ?? [])]);
+    });
+  }
+
+  /**
    * COR-194 — every drain this process runs, chained, so no two overlap: two drains of the same
    * schedule at once could record its transitions out of order, or one twice.
    */
@@ -1263,5 +1302,8 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     listScheduleMissed,
     updateSchedule,
     rewriteRenamedAgentSchedule,
+    announceEngineScheduleCreated,
+    recordEngineScheduleTransition,
+    recordScheduleUpdated,
   };
 }

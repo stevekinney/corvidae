@@ -55,8 +55,6 @@ import type {
 
 type StoredSchedule = ScheduleRecord['schedule'];
 
-const applied = { status: 'applied' } as const;
-
 /** Weft's error for a schedule that cannot take a command, as data. */
 function refused(message: string): ScheduleCommandOutcome {
   return { status: 'refused', message };
@@ -345,7 +343,6 @@ function applyCommand(
     const next = { ...record, manualRuns };
     return {
       record: next,
-      outcome: applied,
       start: startOf(identity, next, manualCommandId(schedule.id, manualRuns), undefined),
     };
   }
@@ -378,7 +375,12 @@ function applyCommand(
     return { record, outcome: refused(error instanceof Error ? error.message : String(error)) };
   }
   if ('status' in changed && !('id' in changed)) return { record, outcome: changed };
-  return { record: withSchedule(record, changed as StoredSchedule), outcome: applied };
+  // A command that leaves the schedule as it was, as a pause of a paused one, writes nothing.
+  const next = changed as StoredSchedule;
+  return {
+    record: withSchedule(record, next),
+    outcome: { status: 'applied', changed: next !== schedule },
+  };
 }
 
 /**
@@ -387,7 +389,10 @@ function applyCommand(
  * is missed (`late`), and a wall-clock time a daylight-saving gap swallowed is missed (`dst-gap`).
  * A Bureau schedule never backfills, so a tick starts at most one Run.
  */
-function wake({ identity, record, now }: ScheduleAdvanceRequest): ScheduleAdvance {
+function wake(
+  { identity, record, now }: ScheduleAdvanceRequest,
+  lateSince: number,
+): ScheduleAdvance {
   const { schedule } = record;
   if (schedule.status !== 'active' || schedule.nextFireAt === null || now < schedule.nextFireAt) {
     return { record };
@@ -399,7 +404,7 @@ function wake({ identity, record, now }: ScheduleAdvanceRequest): ScheduleAdvanc
     { fireAt: active.nextFireAt },
     now,
     lateAfter,
-    active.nextFireAt,
+    Math.max(active.nextFireAt, lateSince),
   );
   if (planned === null) return { record };
   const described = describeMissedFires(schedule, planned.missed, now);
@@ -463,7 +468,7 @@ function settle(
       start.occurrence === undefined
         ? trigger === undefined
           ? refused(`Schedule "${record.schedule.id}" could not start its run: ${reasonOf(result)}`)
-          : { status: 'applied', trigger }
+          : { status: 'applied', changed: true, trigger }
         : undefined,
   };
 }
@@ -478,7 +483,7 @@ export function advanceSchedule(request: ScheduleAdvanceRequest): ScheduleAdvanc
     case 'command':
       return applyCommand(request, request.step.command);
     case 'wake':
-      return wake(request);
+      return wake(request, request.step.lateSince);
     case 'settle':
       return settle(request, request.step.start, request.step.result);
   }

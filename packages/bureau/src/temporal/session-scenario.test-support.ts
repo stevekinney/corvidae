@@ -267,7 +267,7 @@ try {
         guardrails: 'supported',
         toolApproval: 'supported',
         expiringWait: 'supported',
-        recurringSchedule: 'unsupported',
+        recurringSchedule: 'supported',
         childAgents: 'supported',
         tasks: 'supported',
         existingContext: 'supported',

@@ -7,7 +7,9 @@
  * due by the Workflow's time. Each step is decided by `bureauAdvanceSchedule` with Weft's own
  * schedule code, and the record it returns is committed, to the memo every read describes, before
  * the Run it names is started. An Update only queues its command and waits for the loop to answer
- * it, so a command and a due occurrence never interleave: each sees the record the other left.
+ * it, so a command and a due occurrence never interleave: each sees the record the other left. An
+ * occurrence that came due while a command held the loop counts its lateness from the end of that
+ * command, as Weft counts it from the tick that reached it on time and stood aside.
  *
  * A Run is started by `bureauStartScheduledRun` under a command ID derived from the schedule and
  * the occurrence, so a retried start, or one replayed after a lost Worker, answers the Run it
@@ -22,9 +24,8 @@
 import {
   allHandlersFinished,
   condition,
-  continueAsNew,
-  defineQuery,
   defineUpdate,
+  makeContinueAsNewFunc,
   proxyActivities,
   proxyLocalActivities,
   setHandler,
@@ -42,11 +43,10 @@ import {
   type ScheduledRunResult,
   type ScheduledRunStart,
   scheduleCommandUpdate,
+  scheduleMemoKey,
   scheduleRecordMemoKey,
-  scheduleRecordQuery,
 } from './schedule-contract';
 
-const recordQuery = defineQuery<ScheduleRecord>(scheduleRecordQuery);
 const commandUpdate = defineUpdate<ScheduleCommandOutcome, [ScheduleCommand]>(
   scheduleCommandUpdate,
 );
@@ -70,7 +70,6 @@ export async function bureauScheduleController(start: ScheduleControllerStart): 
   const { identity } = start;
   let record = start.record;
   const pending: PendingCommand[] = [];
-  setHandler(recordQuery, () => record);
   setHandler(commandUpdate, async (command) => {
     const entry: PendingCommand = { command };
     pending.push(entry);
@@ -122,18 +121,30 @@ export async function bureauScheduleController(start: ScheduleControllerStart): 
     return settled.outcome ?? advanced.outcome;
   };
 
+  /**
+   * When the loop began the commands it has taken since it last waited, and when the last of them
+   * ended. An occurrence that came due after the first began was reached on time and held by
+   * them; one already due when they began, as after a Worker outage, was not.
+   */
+  let busySince: number | undefined;
+  let busyUntil = 0;
   for (;;) {
     const entry = pending[0];
     if (entry !== undefined) {
+      busySince ??= Date.now();
       entry.outcome = (await step({ kind: 'command', command: entry.command })) ?? {
         status: 'applied',
+        changed: false,
       };
       pending.shift();
+      busyUntil = Date.now();
       continue;
     }
     const due = record.schedule.status === 'active' ? record.schedule.nextFireAt : null;
     if (due !== null && Date.now() >= due) {
-      await step({ kind: 'wake' });
+      const held = busySince !== undefined && busySince <= due;
+      busySince = undefined;
+      await step({ kind: 'wake', lateSince: held ? Math.max(due, busyUntil) : due });
       // A tick always moves the next occurrence on; one that did not waits for a command.
       if (record.schedule.status === 'active' && record.schedule.nextFireAt === due) {
         await condition(() => pending.length > 0);
@@ -141,8 +152,12 @@ export async function bureauScheduleController(start: ScheduleControllerStart): 
       continue;
     }
     if (workflowInfo().continueAsNewSuggested && allHandlersFinished()) {
-      await continueAsNew<typeof bureauScheduleController>({ identity, record });
+      // The memo every read describes goes with the record, never left to the server to carry.
+      await makeContinueAsNewFunc<typeof bureauScheduleController>({
+        memo: { [scheduleMemoKey]: identity, [scheduleRecordMemoKey]: record },
+      })({ identity, record });
     }
+    busySince = undefined;
     if (due === null) {
       await condition(() => pending.length > 0);
     } else {

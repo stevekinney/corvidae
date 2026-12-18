@@ -219,12 +219,17 @@ export interface AgentExecutionSchedules {
   get(scheduleId: string): Promise<ScheduleSummary | null>;
   /** Every schedule of this Bureau the engine holds that `filter` matches, unpaged. */
   list(filter?: ScheduleFilter): Promise<ScheduleSummary[]>;
-  pause(scheduleId: string, guard?: ScheduleRevisionGuard): Promise<true>;
-  resume(scheduleId: string, guard?: ScheduleRevisionGuard): Promise<true>;
+  /**
+   * Pauses the schedule. Resolves whether it changed, as Weft writes, and the Bureau records, a
+   * pause only of an active schedule; `resume` and `cancel` resolve the same, and a dry run of a
+   * cancel never changes it.
+   */
+  pause(scheduleId: string, guard?: ScheduleRevisionGuard): Promise<boolean>;
+  resume(scheduleId: string, guard?: ScheduleRevisionGuard): Promise<boolean>;
   cancel(
     scheduleId: string,
     guard?: ScheduleRevisionGuard & { readonly dryRun?: boolean | undefined },
-  ): Promise<true>;
+  ): Promise<boolean>;
   update(
     scheduleId: string,
     update: DurableScheduleUpdate,

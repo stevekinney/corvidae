@@ -347,6 +347,7 @@ import { readFailedHooks } from './tasks/failed-hooks';
 import { createReviews } from './reviews/create-reviews';
 import { routeEngineReviews } from './reviews/engine-reviews';
 import { createSchedules } from './schedules/create-schedules';
+import { routeEngineSchedules } from './schedules/engine-schedules';
 import { rewriteSavedAgentScheduleReferences } from './saved-agent-schedule-rewrite';
 import {
   admitSavedAgentHookWrite,
@@ -2559,6 +2560,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     listScheduleMissed,
     updateSchedule,
     rewriteRenamedAgentSchedule,
+    announceEngineScheduleCreated,
+    recordEngineScheduleTransition,
+    recordScheduleUpdated,
   } = createScheduleOperations<D>(core, peers);
   const {
     deliverHumanWaitDecision,
@@ -5123,7 +5127,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   // COR-1704: the schedule operations stay private implementations that share the durable engine,
   // the emitter, and the transition outbox; `events` reads the `schedule` owner of the history the
   // Bureau already serves.
-  const schedules = createSchedules({
+  const weftSchedules = createSchedules({
     // Never the third, internal parameter: only a plugin's host API names a source.
     create: (definition, scheduleOptions) => createSchedule(definition, scheduleOptions),
     createWorkflow: createWorkflowSchedule,
@@ -5145,6 +5149,13 @@ async function constructBureau<const D extends AgentDefinitions>(
     eventHistory: readEventHistory,
     subscribeEventHistory: subscribeToEventHistory,
   });
+  // COR-3185: an execution engine that runs its own repeating schedules holds every agent schedule.
+  const routedSchedules = routeEngineSchedules(weftSchedules, selectedExecution?.schedules, {
+    created: announceEngineScheduleCreated,
+    transitioned: recordEngineScheduleTransition,
+    updated: recordScheduleUpdated,
+  });
+  const schedules = routedSchedules.schedules;
 
   renameSavedAgent = async (from, to, expectedHash, targetDefinition, referenceDocuments) => {
     if (!savedAgentRenameAdmissionEnabled) {
@@ -5640,6 +5651,13 @@ async function constructBureau<const D extends AgentDefinitions>(
     ownerOf: async (resource) => {
       if (resource.kind === 'session' && selectedExecution?.contexts?.owns(resource.id) === true) {
         return selectedExecution.contexts.owner(resource.id);
+      }
+      // COR-3185: a schedule the engine holds has the owner its controller records.
+      if (
+        resource.kind === 'schedule' &&
+        selectedExecution?.schedules?.owns(resource.id) === true
+      ) {
+        return selectedExecution.schedules.owner(resource.id);
       }
       if (resource.kind === 'goal' && selectedExecution?.goals !== undefined) {
         const goal = await selectedExecution.goals.get(resource.id);
@@ -6443,14 +6461,15 @@ async function constructBureau<const D extends AgentDefinitions>(
       const agentNames: string[] = [];
       const pageSize = 100;
       for (let offset = 0; ; offset += pageSize) {
-        const page = await listSchedules({
+        // COR-3185: the engine's schedules run agents too.
+        const page = await schedules.list({
           status: ['active', 'paused'],
           limit: pageSize,
           offset,
         });
         if (page === undefined) break;
         for (const schedule of page.items) {
-          const agentName = await getScheduleAgentName(schedule.id);
+          const agentName = await schedules.agentName(schedule.id);
           if (agentName !== undefined) agentNames.push(agentName);
         }
         if (page.items.length < pageSize || offset + pageSize >= page.total) break;
@@ -6488,7 +6507,11 @@ async function constructBureau<const D extends AgentDefinitions>(
       }),
       agents: { list: () => host.agents.list() },
       schedules: {
-        create: (definition) => createSchedule(definition, undefined, plugin),
+        // COR-3185: an engine that runs its own schedules creates the plugin's too.
+        create: (definition) =>
+          routedSchedules.createFrom === undefined
+            ? createSchedule(definition, undefined, plugin)
+            : routedSchedules.createFrom(definition, undefined, plugin),
         list: (filter) => host.schedules.list(filter),
       },
       // COR-3186: a plugin's goal records the plugin, whichever engine runs it.

@@ -390,7 +390,7 @@ const agent = createAgent({ generate, skills: createAgentSkills({ catalog }) });
 | `tasks` | `BureauTasks<D>` | Starts a task, then reads, waits on, watches, answers, and cancels it. See [Tasks](#tasks-bureautasks). |
 | `contexts` | `BureauContexts` | The durable conversations tasks run in: read, delete, signal, admit input and steering, fork, regenerate an answer, discard an unfinished turn, and read history. See [Contexts](#contexts-bureaucontexts). |
 | `reviews` | `BureauReviews` | The tool approvals and human waits awaiting a decision. See [Reviews](#reviews-bureaureviews). |
-| `schedules` | `BureauSchedules` | Durable recurring schedules backed by the Weft engine. See [Schedules](#schedules-bureauschedules). |
+| `schedules` | `BureauSchedules` | Durable recurring schedules backed by the Weft engine, or by the execution engine's own. See [Schedules](#schedules-bureauschedules). |
 | `decisions` | `BureauDecisions` | Puts a typed question to a model. See [Decisions](#decisions-bureaudecisions). |
 | `settings` | `BureauSettings` | Reads and edits the settings that can change at runtime. See [Settings](#settings-bureausettings). |
 | `models` | `Models` | The frozen model catalog, `replace(rows)`, `generate(row)`, and `plan(request)`. Present whatever `D` is. |
@@ -683,7 +683,7 @@ if (summary !== undefined) {
 
 ### Schedules (`bureau.schedules`)
 
-A durable Bureau registers recurring schedules with the Weft engine. `bureau.schedules` creates, reads, and changes them, and reads the durable history their definitions record: `schedule.created` when one is registered, and `schedule.paused`, `schedule.resumed`, and `schedule.cancelled` for each transition. Every operation resolves `undefined` on a Bureau with no durable engine, and `events` answers `{ outcome: 'unsupported-capability' }` on one with no persistent storage.
+A durable Bureau registers recurring schedules with the Weft engine, or, on a Bureau whose execution engine runs schedules of its own, an agent's schedule with that engine ([Temporal](documentation/temporal-execution.md#repeating-schedules)). `bureau.schedules` creates, reads, and changes them, and reads the durable history their definitions record: `schedule.created` when one is registered, and `schedule.paused`, `schedule.resumed`, and `schedule.cancelled` for each transition. Every operation resolves `undefined` on a Bureau with no durable engine, and `events` answers `{ outcome: 'unsupported-capability' }` on one with no persistent storage.
 
 `schedules.create` dispatches `AgentScheduledEvent` (`schedule.created`) on the Bureau's event surface exactly once per successful registration, for a schedule of a workflow as for one of an agent (COR-2546): the event's `target` is `{ kind: 'agent', agentName }` or `{ kind: 'workflow', workflowType }`, and `agentName` is absent for a workflow, which runs no agent; and `pause`, `resume`, and `cancel` dispatch their lifecycle events once per transition they make. Pausing a schedule that is not active, or resuming one that is active, succeeds without changing it, so it records and dispatches nothing; every cancel is recorded. Each transition commits a pending record in the same write as the schedule's new state, and Bureau records it in durable event history and the audit trail before dispatching the event. A record left pending by a crash or a failed write is recorded once at the next boot or durable maintenance pass. `schedule.deleted` is reserved and unreachable, because the public surface cancels schedules rather than deleting them.
 
