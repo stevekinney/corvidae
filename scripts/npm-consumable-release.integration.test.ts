@@ -10,7 +10,12 @@ const markdownVersion = '0.8.0';
 const fixtureVersion = '0.0.0';
 
 async function run(command: string[]): Promise<void> {
-  const result = await runWithHangGuard(command, { cwd: repository });
+  const result = await runWithHangGuard(command, {
+    cwd: repository,
+    // Packing works through every package and announces each step: the guard bounds the
+    // silence between steps, not their sum, which a loaded runner can stretch past it.
+    outputIsProgress: true,
+  });
   if (!result.success) {
     throw new Error(
       `${command.join(' ')} failed (${result.exitCode}):\n${result.stderr.toString()}\n${result.stdout.toString()}`,
