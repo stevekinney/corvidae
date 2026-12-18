@@ -3,6 +3,8 @@ import { afterEach, expect, mock, test } from 'bun:test';
 setupHappyDom();
 const { fireEvent, render, cleanup } = await import('@testing-library/svelte');
 const { default: Slider } = await import('@lostgradient/slider/components/slider/slider.svelte');
+// Compile the public example once outside the per-test clock, like Slider's other fixtures.
+const { default: ReversiblePreview } = await import('./examples/reversible-preview.example.svelte');
 afterEach(cleanup);
 function pointer(target: EventTarget, type: string, pointerId = 1, clientX = 80) {
   return fireEvent(
@@ -156,8 +158,6 @@ test('separate value keys settle independently and returning to the starting val
 });
 
 test('reversible preview example saves one gesture and undoes it once', async () => {
-  const { default: ReversiblePreview } =
-    await import('./examples/reversible-preview.example.svelte');
   const { getByRole, getByText } = render(ReversiblePreview);
   const thumb = getByRole('slider');
   const undo = getByRole('button', { name: 'Undo last change' }) as HTMLButtonElement;
