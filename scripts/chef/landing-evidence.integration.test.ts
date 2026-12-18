@@ -1754,7 +1754,7 @@ test('witnesses a changed component by the fixture review, a capture, or both, a
   const comparison = withComparisonArtifacts();
   try {
     const { baseline, head } = comparison;
-    const path = 'components/core/src/components/data-grid/_internal/column-model.svelte.ts';
+    const path = 'components/data-grid/src/components/data-grid/_internal/column-model.svelte.ts';
     const paths = [path];
     const slug = 'data-grid';
     const selected = captureScope(baseline, head, paths);

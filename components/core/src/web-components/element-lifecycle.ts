@@ -1,5 +1,5 @@
+import type { SelectOption } from '@lostgradient/select/components/select/select.types.ts';
 import { createRawSnippet } from 'svelte';
-import type { SelectOption } from '../components/select/select.types.ts';
 
 /* Svelte calls extend with the generated element class, which owns mounting and prop accessors. */
 export type ElementConstructor<Element extends HTMLElement = HTMLElement> = new () => Element & {

@@ -35,10 +35,10 @@
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
-  import Chip from '../chip/chip.svelte';
+  import Chip from '@lostgradient/chip/components/chip/chip.svelte';
   import { default as Badge } from '@lostgradient/badge/components/badge/index.ts';
   import { default as Collapsible } from '@lostgradient/collapsible/components/collapsible/index.ts';
-  import { default as Dropdown } from '../dropdown/index.ts';
+  import { default as Dropdown } from '@lostgradient/dropdown/components/dropdown/index.ts';
   import { default as Table } from '../table/index.ts';
   import Input from '@lostgradient/input/components/input/input.svelte';
   import PropertyEditor from './property-editor.svelte';

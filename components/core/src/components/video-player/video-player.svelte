@@ -14,7 +14,7 @@
   import { MediaPlayerState } from '../_internal/media-player-state.svelte.ts';
   import MediaControls from '../_internal/media-controls.svelte';
   import { formatMediaTime } from '../_internal/media-time.ts';
-  import { Dropdown } from '../dropdown/index.ts';
+  import { Dropdown } from '@lostgradient/dropdown/components/dropdown/index.ts';
   import type { VideoPlayerProps } from './video-player.types.ts';
 
   const DEFAULT_PLAYBACK_RATES = [0.5, 1, 1.5, 2];

@@ -37,10 +37,10 @@ components/navigation-bar/src/components/navigation-bar/navigation-bar.css
 components/core/src/components/page-header/page-header-variants.test.ts
 components/core/src/components/page-header/page-header.css
 components/core/src/components/page-header/page-header.svelte
-components/core/src/components/side-navigation/side-navigation.css
-components/core/src/components/side-navigation/side-navigation.test.ts
-components/core/src/components/sidebar/sidebar-rail-labels.test.ts
-components/core/src/components/sidebar/sidebar.css
+components/side-navigation/src/components/side-navigation/side-navigation.css
+components/side-navigation/src/components/side-navigation/side-navigation.test.ts
+components/side-navigation/src/components/sidebar/sidebar-rail-labels.test.ts
+components/side-navigation/src/components/sidebar/sidebar.css
 components/status-dot/src/components/status-dot/README.md
 components/status-dot/src/components/status-dot/status-dot.css
 components/status-dot/src/components/status-dot/status-dot.schema.json

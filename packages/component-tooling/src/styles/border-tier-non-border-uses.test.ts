@@ -245,7 +245,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       occurrences: 2,
     },
   ],
-  'components/core/src/components/chip/chip.css': [
+  'components/chip/src/components/chip/chip.css': [
     { declaration: 'var(--cinder-border-strong) 65%', category: 'mix' },
   ],
   'components/core/src/components/color-field/color-field.css': [
@@ -253,10 +253,10 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     { declaration: 'var(--cinder-border) 55%,', category: 'area', audit: 'color-field' },
   ],
   // The hue and alpha rails' hover edge: a 1px ring outside the rail, drawn where a border would be.
-  'components/core/src/components/color-picker/color-picker.css': [
+  'components/color-picker/src/components/color-picker/color-picker.css': [
     { declaration: 'box-shadow: 0 0 0 1px var(--cinder-border-strong);', category: 'hairline' },
   ],
-  'components/core/src/components/data-grid/data-grid.css': [
+  'components/data-grid/src/components/data-grid/data-grid.css': [
     {
       declaration:
         'inset -1px 0 0 var(--cinder-border), 2px 0 6px var(--cinder-scroll-shadow-color);',
@@ -268,7 +268,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/error-state/error-state.css': [
+  'components/error-state/src/components/error-state/error-state.css': [
     // A neutral bordered row draws its box in the muted hairline a list row uses. The alias feeds
     // `border-color` on the row, a 1px edge, so it is no fill (COR-2534).
     { declaration: '--_cinder-error-state-edge: var(--cinder-border-muted);', category: 'alias' },
@@ -284,7 +284,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'command-palette',
     },
   ],
-  'components/core/src/components/inspector-row/inspector-row.css': [
+  'components/inspector/src/components/inspector-row/inspector-row.css': [
     {
       declaration: 'background: var(--cinder-border-contrast);',
       category: 'area',
@@ -330,7 +330,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'mega-menu',
     },
   ],
-  'components/core/src/components/parameter-field/parameter-field.css': [
+  'components/parameter-field/src/components/parameter-field/parameter-field.css': [
     // CIN-603 moved this from `border.muted` to the 3:1 tier, now `border.contrast`.
     {
       declaration: 'background: var(--cinder-border-contrast);',

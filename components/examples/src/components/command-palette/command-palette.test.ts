@@ -62,7 +62,7 @@ afterEach(() => {
 const { default: CommandPalette } =
   await import('@lostgradient/cinder/components/command-palette/command-palette.svelte');
 const { default: CommandItem } =
-  await import('@lostgradient/cinder/components/command-item/command-item.svelte');
+  await import('@lostgradient/command-menu/components/command-item/command-item.svelte');
 const { default: CommandPaletteFixture } =
   await import('@lostgradient/cinder/test/fixtures/command-palette-fixture.svelte');
 const { default: CommandPaletteRichItemFixture } =
@@ -1035,7 +1035,10 @@ describe('CommandPalette — visual contract', () => {
       ),
     ).text();
     const commandItemCss = await Bun.file(
-      new URL('../../../../core/src/components/command-item/command-item.css', import.meta.url),
+      new URL(
+        '../../../../command-menu/src/components/command-item/command-item.css',
+        import.meta.url,
+      ),
     ).text();
 
     // A row is a 36px target (row 03c); the sheet below raises it to 44px.
@@ -1057,7 +1060,10 @@ describe('CommandPalette — visual contract', () => {
     // CommandItem rules were extracted to command-item/command-item.css so both
     // CommandPalette and CommandMenu can import them without duplication.
     const commandItemCss = await Bun.file(
-      new URL('../../../../core/src/components/command-item/command-item.css', import.meta.url),
+      new URL(
+        '../../../../command-menu/src/components/command-item/command-item.css',
+        import.meta.url,
+      ),
     ).text();
 
     expect(paletteCss).toMatch(

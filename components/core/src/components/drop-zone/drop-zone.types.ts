@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from 'svelte/elements';
 
-import type { RejectedFile } from '../file-upload/file-upload.types.ts';
+import type { RejectedFile } from '@lostgradient/file-upload/components/file-upload/file-upload.types.ts';
 
 /** Props for the DropZone component. */
 export type DropZoneProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'children'> & {

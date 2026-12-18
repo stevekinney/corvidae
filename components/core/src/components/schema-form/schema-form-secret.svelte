@@ -6,10 +6,10 @@
 -->
 <script lang="ts">
   import Button from '@lostgradient/button/components/button/button.svelte';
-  import ErrorState from '../error-state/error-state.svelte';
+  import ErrorState from '@lostgradient/error-state/components/error-state/error-state.svelte';
   import Link from '@lostgradient/link/components/link/link.svelte';
-  import Select from '../select/select.svelte';
-  import type { SelectOption } from '../select/select.types.ts';
+  import Select from '@lostgradient/select/components/select/select.svelte';
+  import type { SelectOption } from '@lostgradient/select/components/select/select.types.ts';
   import Text from '@lostgradient/text/components/text/text.svelte';
   import { resolveSecretCopy, splitAroundKey } from './schema-form-secret.ts';
   import type { SchemaFormSecrets } from './schema-form.types.ts';

@@ -2,12 +2,12 @@
 @import '@lostgradient/input/components/input/input.css';
 @import '@lostgradient/textarea/components/textarea/textarea.css';
 @import '../duration-field/duration-field.css';
-@import '../setting-row/setting-row.css';
+@import '@lostgradient/setting-row/components/setting-row/setting-row.css';
 @import '@lostgradient/tag-input/components/tag-input/tag-input.css';
 /* A secret's key is drawn with Text (truncate="middle"). */
 @import '@lostgradient/text/components/text/text.css';
 /* A secret field whose keys failed to load is ErrorState's one row. */
-@import '../error-state/error-state.css';
+@import '@lostgradient/error-state/components/error-state/error-state.css';
 
 @layer cinder.components {
   .cinder-schema-form {

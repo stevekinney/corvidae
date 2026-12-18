@@ -1,8 +1,8 @@
 <script lang="ts">
   import DescriptionList from './description-list.svelte';
-  import DatePicker from '../date-picker/date-picker.svelte';
+  import DatePicker from '@lostgradient/date-picker/components/date-picker/date-picker.svelte';
   import DurationField from '../duration-field/duration-field.svelte';
-  import Select from '../select/select.svelte';
+  import Select from '@lostgradient/select/components/select/select.svelte';
   import type { DescriptionListItem } from './description-list.types.ts';
 
   const contexts = [

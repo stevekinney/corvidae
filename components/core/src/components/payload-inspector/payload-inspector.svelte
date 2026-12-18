@@ -16,7 +16,7 @@
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
-  import CodeBlock from '../code-block/code-block.svelte';
+  import CodeBlock from '@lostgradient/code-block/components/code-block/code-block.svelte';
   import CopyButton from '@lostgradient/copy-button/components/copy-button/copy-button.svelte';
   import InlineLoading from '@lostgradient/inline-loading/components/inline-loading/inline-loading.svelte';
   import JsonViewer from '@lostgradient/json-viewer/components/json-viewer/json-viewer.svelte';

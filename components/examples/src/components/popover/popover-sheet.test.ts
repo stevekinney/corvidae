@@ -18,9 +18,9 @@ const { default: Combobox } =
 const { default: MultiSelect } =
   await import('@lostgradient/multi-select/components/multi-select/multi-select.svelte');
 const { default: Dropdown } =
-  await import('@lostgradient/cinder/components/dropdown/dropdown.svelte');
+  await import('@lostgradient/dropdown/components/dropdown/dropdown.svelte');
 const { default: DropdownCompoundFixture } =
-  await import('@lostgradient/cinder/test/fixtures/dropdown-compound-fixture.svelte');
+  await import('@lostgradient/dropdown/test/fixtures/dropdown-compound-fixture.svelte');
 const { resetEscapeStack } = await import('@lostgradient/foundation/_internal/overlay.ts');
 
 beforeEach(() => {

@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import type { JsonSchemaTypeName, JsonSchemaValue } from './json-schema-editor-types.ts';
   import type { EnumDraft } from './enum-editor.svelte';
-  import type { SelectOption } from '../select/index.ts';
+  import type { SelectOption } from '@lostgradient/select/components/select/index.ts';
 
   export type PropertyEditorProps = {
     idPrefix: string;
@@ -36,7 +36,7 @@
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
   import { default as Collapsible } from '@lostgradient/collapsible/components/collapsible/index.ts';
-  import { default as Select } from '../select/index.ts';
+  import { default as Select } from '@lostgradient/select/components/select/index.ts';
   import Input from '@lostgradient/input/components/input/input.svelte';
 
   import { reconcileCompositionBranchKeys } from './composition-branch-keys.ts';

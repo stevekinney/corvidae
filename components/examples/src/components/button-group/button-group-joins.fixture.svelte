@@ -1,9 +1,9 @@
 <script lang="ts">
   import { Button } from '@lostgradient/button/components/button/index.ts';
-  import { Dropdown } from '@lostgradient/cinder/components/dropdown/index.ts';
-  import { DropdownItem } from '@lostgradient/cinder/components/dropdown-item/index.ts';
-  import { DropdownMenu } from '@lostgradient/cinder/components/dropdown-menu/index.ts';
-  import { DropdownTrigger } from '@lostgradient/cinder/components/dropdown-trigger/index.ts';
+  import { Dropdown } from '@lostgradient/dropdown/components/dropdown/index.ts';
+  import { DropdownItem } from '@lostgradient/dropdown/components/dropdown-item/index.ts';
+  import { DropdownMenu } from '@lostgradient/dropdown/components/dropdown-menu/index.ts';
+  import { DropdownTrigger } from '@lostgradient/dropdown/components/dropdown-trigger/index.ts';
   import { Tooltip } from '@lostgradient/tooltip/components/tooltip/index.ts';
   import { ButtonGroup } from '@lostgradient/button/components/button-group/index.ts';
   import type { ButtonVariant } from '@lostgradient/button/components/button/button.types.ts';

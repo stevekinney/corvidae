@@ -86,7 +86,7 @@
   import { renderMarkdown } from '@lostgradient/markdown';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import CodeBlock from '../code-block/code-block.svelte';
+  import CodeBlock from '@lostgradient/code-block/components/code-block/code-block.svelte';
   import { preloadMarkdownPipeline } from './markdown-pipeline.ts';
   import MarkdownTableScroller from './markdown-table-scroller.svelte';
   import type { MarkdownProps } from './markdown.types.ts';

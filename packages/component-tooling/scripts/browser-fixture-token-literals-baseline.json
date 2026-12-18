@@ -2,7 +2,7 @@
   "components/accordion/src/components/accordion/accordion.fixture.svelte": [
     "max-inline-size: 42rem"
   ],
-  "components/core/src/components/banner/banner-actions.fixture.svelte": ["inline-size: 24rem"],
+  "components/banner/src/components/banner/banner-actions.fixture.svelte": ["inline-size: 24rem"],
   "components/examples/src/components/capability-gate/capability-gate-actions.fixture.svelte": [
     "max-inline-size: 28rem"
   ],
@@ -11,7 +11,7 @@
     "max-inline-size: 28rem"
   ],
   "components/checkbox/src/components/checkbox/checkbox.fixture.svelte": ["inline-size: 16rem"],
-  "components/core/src/components/code-block/code-block-bar.fixture.svelte": [
+  "components/code-block/src/components/code-block/code-block-bar.fixture.svelte": [
     "inline-size: 6rem",
     "max-inline-size: 36rem"
   ],
@@ -19,14 +19,14 @@
     "min-block-size: 20rem"
   ],
   "components/examples/src/components/drawer/drawer.fixture.svelte": ["min-block-size: 20rem"],
-  "components/core/src/components/dropdown/dropdown.fixture.svelte": ["min-block-size: 12rem"],
-  "components/core/src/components/grouped-list-item/grouped-list-item-suggested.fixture.svelte": [
+  "components/dropdown/src/components/dropdown/dropdown.fixture.svelte": ["min-block-size: 12rem"],
+  "components/grouped-list/src/components/grouped-list-item/grouped-list-item-suggested.fixture.svelte": [
     "max-inline-size: 28rem"
   ],
-  "components/core/src/components/inspector-row/inspector-row-suggested.fixture.svelte": [
+  "components/inspector/src/components/inspector-row/inspector-row-suggested.fixture.svelte": [
     "max-inline-size: 28rem"
   ],
-  "components/core/src/components/inspector/inspector.fixture.svelte": [
+  "components/examples/src/components/inspector/inspector.fixture.svelte": [
     "grid-template-columns: minmax(0, 1fr) 20rem"
   ],
   "components/core/src/components/list-detail/list-detail-groups.fixture.svelte": [
@@ -60,7 +60,7 @@
   "components/core/src/components/segmented-control/segmented-control.fixture.svelte": [
     "inline-size: 280px"
   ],
-  "components/core/src/components/side-navigation/side-navigation.fixture.svelte": [
+  "components/side-navigation/src/components/side-navigation/side-navigation.fixture.svelte": [
     "inline-size: 18rem"
   ],
   "components/core/src/components/stacked-list-item/stacked-list-item-meta-compact.fixture.svelte": [

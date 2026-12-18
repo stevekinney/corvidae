@@ -1,5 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../color-picker/color-picker.css';
+@import '@lostgradient/color-picker/components/color-picker/color-picker.css';
 @import '@lostgradient/popover/components/popover/popover.css';
 
 @layer cinder.components {

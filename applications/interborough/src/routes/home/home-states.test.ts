@@ -250,7 +250,9 @@ describe('Home while it loads (02c, 02d)', () => {
       true,
     );
     expect(
-      cinder(import.meta.resolve('@lostgradient/cinder/components/select/select.css')),
+      cinder(
+        import.meta.resolve('../../../../../components/select/src/components/select/select.css'),
+      ),
     ).toMatch(
       /\.cinder-select\.select-size-small \{ min-height: var\(--_cinder-painted-height-sm\);/,
     );

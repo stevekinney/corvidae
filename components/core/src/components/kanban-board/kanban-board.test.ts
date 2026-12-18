@@ -21,7 +21,10 @@ const tokensBaseCss = await Bun.file(
   new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')),
 ).text();
 const sortableListCss = await Bun.file(
-  new URL('../sortable-list/sortable-list.css', import.meta.url),
+  new URL(
+    '../../../../sortable-list/src/components/sortable-list/sortable-list.css',
+    import.meta.url,
+  ),
 ).text();
 
 afterEach(() => {

@@ -18,7 +18,7 @@
   import NumberInput from '@lostgradient/number-input/components/number-input/number-input.svelte';
   import Segment from '../segment/segment.svelte';
   import SegmentedControl from '../segmented-control/segmented-control.svelte';
-  import SettingRow from '../setting-row/setting-row.svelte';
+  import SettingRow from '@lostgradient/setting-row/components/setting-row/setting-row.svelte';
   import SchemaForm from './schema-form.svelte';
 
   const DESCRIPTION = 'One line of words.';

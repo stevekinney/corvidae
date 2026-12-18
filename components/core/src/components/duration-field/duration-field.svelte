@@ -8,7 +8,7 @@
   import FormFieldProvider from '@lostgradient/foundation/_internal/form-field-provider.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import NumberInput from '@lostgradient/number-input/components/number-input/number-input.svelte';
-  import Select from '../select/select.svelte';
+  import Select from '@lostgradient/select/components/select/select.svelte';
   import type { DurationFieldProps } from './duration-field.types.ts';
   import {
     DURATION_UNITS,

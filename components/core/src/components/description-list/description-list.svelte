@@ -15,7 +15,7 @@
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import { formatDate } from '@lostgradient/foundation/utilities/format-date.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
-  import Chip from '../chip/chip.svelte';
+  import Chip from '@lostgradient/chip/components/chip/chip.svelte';
   import CopyButton from '@lostgradient/copy-button/components/copy-button/copy-button.svelte';
   import { tick } from 'svelte';
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';

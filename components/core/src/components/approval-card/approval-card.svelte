@@ -34,12 +34,12 @@
   } from '@lostgradient/foundation/utilities/format-date.ts';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import Card from '@lostgradient/card/components/card/card.svelte';
-  import CodeBlock from '../code-block/code-block.svelte';
+  import CodeBlock from '@lostgradient/code-block/components/code-block/code-block.svelte';
   import CopyButton from '@lostgradient/copy-button/components/copy-button/copy-button.svelte';
   import Link from '@lostgradient/link/components/link/link.svelte';
   import PayloadInspector from '../payload-inspector/payload-inspector.svelte';
-  import SourceDiffViewer from '../source-diff-viewer/source-diff-viewer.svelte';
-  import { parseUnifiedPatch } from '../source-diff-viewer/source-diff-viewer.utilities.ts';
+  import SourceDiffViewer from '@lostgradient/source-diff-viewer/components/source-diff-viewer/source-diff-viewer.svelte';
+  import { parseUnifiedPatch } from '@lostgradient/source-diff-viewer/components/source-diff-viewer/source-diff-viewer.utilities.ts';
   import StatusDot from '@lostgradient/status-dot/components/status-dot/status-dot.svelte';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import ApprovalCardActions from './approval-card-actions.svelte';

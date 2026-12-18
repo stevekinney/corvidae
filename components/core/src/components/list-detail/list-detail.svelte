@@ -20,7 +20,7 @@
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
   import { Button } from '@lostgradient/button/components/button/index.ts';
   import { DataList } from '../data-list/index.ts';
-  import { EmptyState } from '../empty-state/index.ts';
+  import { EmptyState } from '@lostgradient/empty-state/components/empty-state/index.ts';
   import { ChevronLeft } from '@lostgradient/foundation/components/icons/index.ts';
   import { ResizablePanels } from '@lostgradient/resizable-panels/components/resizable-panels/index.ts';
   import { Skeleton } from '../skeleton/index.ts';

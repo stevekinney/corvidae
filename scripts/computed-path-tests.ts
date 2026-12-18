@@ -50,7 +50,7 @@ const cinder = (subpath = ''): RegExp =>
  */
 const workspaceOf = (path: string): string => path.split('/').slice(0, 2).join('/');
 const SOURCE_STYLE_IMPORTS = 'components/core/src/styles/source-style-imports.test.ts';
-const BANNER_WARNING_TINT = 'components/core/src/components/banner/banner-warning-tint.test.ts';
+const BANNER_WARNING_TINT = 'components/banner/src/components/banner/banner-warning-tint.test.ts';
 const SKELETON_FOOTPRINT = 'components/core/src/components/skeleton/skeleton-footprint.test.ts';
 const TOKENS = 'components/tokens/';
 const FOUNDATION = 'components/foundation/';

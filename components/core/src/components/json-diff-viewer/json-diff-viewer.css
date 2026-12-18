@@ -1,7 +1,7 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 /* Every control is a Button, and the identical-values state is an EmptyState. */
 @import '@lostgradient/button/components/button/button.css';
-@import '../empty-state/empty-state.css';
+@import '@lostgradient/empty-state/components/empty-state/empty-state.css';
 
 @layer cinder.components {
   /* ========================================

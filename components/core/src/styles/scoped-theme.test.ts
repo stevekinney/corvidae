@@ -4,8 +4,14 @@ import { describe, expect, test } from 'bun:test';
 
 const TOKENS_BASE_PATH = new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css'));
 const FOUNDATION_CSS_PATH = new URL(import.meta.resolve('@lostgradient/foundation/foundation.css'));
-const CODE_BLOCK_CSS_PATH = new URL('../components/code-block/code-block.css', import.meta.url);
-const SIDEBAR_CSS_PATH = new URL('../components/sidebar/sidebar.css', import.meta.url);
+const CODE_BLOCK_CSS_PATH = new URL(
+  '../../../code-block/src/components/code-block/code-block.css',
+  import.meta.url,
+);
+const SIDEBAR_CSS_PATH = new URL(
+  '../../../side-navigation/src/components/sidebar/sidebar.css',
+  import.meta.url,
+);
 const DRAWER_CSS_PATH = new URL(
   '../../../drawer/src/components/drawer/drawer.css',
   import.meta.url,
@@ -19,7 +25,7 @@ const NAVIGATION_ITEM_CSS_PATH = new URL(
   import.meta.url,
 );
 const SIDE_NAVIGATION_GROUP_CSS_PATH = new URL(
-  '../components/side-navigation-group/side-navigation-group.css',
+  '../../../side-navigation/src/components/side-navigation-group/side-navigation-group.css',
   import.meta.url,
 );
 

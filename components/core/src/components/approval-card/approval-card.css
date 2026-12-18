@@ -8,10 +8,10 @@
 @import '@lostgradient/button/components/button/button.css';
 @import '@lostgradient/card/components/card/card.css';
 @import '@lostgradient/checkbox/components/checkbox/checkbox.css';
-@import '../code-block/code-block.css';
+@import '@lostgradient/code-block/components/code-block/code-block.css';
 @import '@lostgradient/copy-button/components/copy-button/copy-button.css';
 @import '../description-list/description-list.css';
-@import '../json-editor/json-editor.css';
+@import '@lostgradient/json-editor/components/json-editor/json-editor.css';
 @import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
 @import '@lostgradient/link/components/link/link.css';
 @import '../payload-inspector/payload-inspector.css';

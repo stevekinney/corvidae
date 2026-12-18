@@ -16,7 +16,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { SvelteMap } from 'svelte/reactivity';
 
-  import Select from '../select/select.svelte';
+  import Select from '@lostgradient/select/components/select/select.svelte';
   import {
     holdSortButtonsOutOfTabOrder,
     keepStackFormCurrent,

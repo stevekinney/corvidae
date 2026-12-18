@@ -295,7 +295,7 @@ describe('direct test selection', () => {
       'components/core/src/api-contract.test.ts',
     ],
     [
-      'components/core/src/components/empty-state/empty-state.meta.json',
+      'components/empty-state/src/components/empty-state/empty-state.meta.json',
       'components/core/src/manifest.test.ts',
     ],
     [
@@ -1204,7 +1204,7 @@ describe('runChecks', () => {
 
   test('a component change warns with its fixture specs and runs no browser step', async () => {
     const { runner } = fakeRunner({
-      changed: ['components/core/src/components/citation/citation.svelte'],
+      changed: ['components/citation/src/components/citation/citation.svelte'],
     });
     const deps = {
       ...dependencies(runner),

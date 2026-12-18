@@ -238,7 +238,10 @@ describe('Steps checklist variant', () => {
 
     // The rows are one rounded surface in the raised tone, as GroupedList's group is.
     const groupedListCss = readFileSync(
-      new URL('../../../../core/src/components/grouped-list/grouped-list.css', import.meta.url),
+      new URL(
+        '../../../../grouped-list/src/components/grouped-list/grouped-list.css',
+        import.meta.url,
+      ),
       'utf8',
     );
     const group = declarationsFor(groupedListCss, '.cinder-grouped-list__group');

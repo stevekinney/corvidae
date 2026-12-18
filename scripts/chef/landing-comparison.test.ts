@@ -83,7 +83,7 @@ describe('classifyCaptureInput', () => {
 // end-to-end cases are in `landing-evidence.integration.test.ts`; these hold the receipt rule.
 describe('reviewWitnessProblem', () => {
   const component = 'components/button/src/components/button/button.svelte';
-  const other = 'components/core/src/components/data-grid/_internal/column-model.svelte.ts';
+  const other = 'components/data-grid/src/components/data-grid/_internal/column-model.svelte.ts';
   const application = 'applications/interborough/src/routes/schedules/page.svelte';
   const capture = ['applications/interborough/tests/e2e/schedules.spec.ts'];
   const problem = 'must name witnesses for every unresolved interface path';

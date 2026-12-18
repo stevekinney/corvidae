@@ -1,8 +1,8 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 
+import type { RejectedFile } from '@lostgradient/file-upload/components/file-upload/file-upload.types.ts';
 import { setupHappyDom } from '@lostgradient/testing';
-import type { RejectedFile } from '../file-upload/file-upload.types.ts';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import: testing-library reads
 // `globalThis.document` at module-init, so happy-dom's globals are registered first.

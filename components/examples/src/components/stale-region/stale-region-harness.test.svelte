@@ -1,12 +1,12 @@
 <script lang="ts">
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
-  import Dropdown from '@lostgradient/cinder/components/dropdown/dropdown.svelte';
-  import DropdownItem from '@lostgradient/cinder/components/dropdown-item/dropdown-item.svelte';
-  import DropdownMenu from '@lostgradient/cinder/components/dropdown-menu/dropdown-menu.svelte';
-  import DropdownTrigger from '@lostgradient/cinder/components/dropdown-trigger/dropdown-trigger.svelte';
+  import Dropdown from '@lostgradient/dropdown/components/dropdown/dropdown.svelte';
+  import DropdownItem from '@lostgradient/dropdown/components/dropdown-item/dropdown-item.svelte';
+  import DropdownMenu from '@lostgradient/dropdown/components/dropdown-menu/dropdown-menu.svelte';
+  import DropdownTrigger from '@lostgradient/dropdown/components/dropdown-trigger/dropdown-trigger.svelte';
   import Link from '@lostgradient/link/components/link/link.svelte';
-  import Select from '@lostgradient/cinder/components/select/select.svelte';
+  import Select from '@lostgradient/select/components/select/select.svelte';
   import Toggle from '@lostgradient/toggle/components/toggle/toggle.svelte';
   import StaleRegion from '@lostgradient/stale-region/components/stale-region/stale-region.svelte';
 

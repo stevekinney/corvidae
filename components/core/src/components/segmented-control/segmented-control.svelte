@@ -15,7 +15,7 @@
   } from '@lostgradient/foundation/_internal/field-control.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import Select from '../select/select.svelte';
+  import Select from '@lostgradient/select/components/select/select.svelte';
 
   import {
     SegmentedControlController,

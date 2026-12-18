@@ -1,10 +1,10 @@
 <script lang="ts">
   /** A header's "More actions" menu beside a Button, and the same trigger outside any header. */
   import Button from '@lostgradient/button/components/button/button.svelte';
-  import Dropdown from '../../components/dropdown/dropdown.svelte';
-  import DropdownItem from '../../components/dropdown-item/dropdown-item.svelte';
-  import DropdownMenu from '../../components/dropdown-menu/dropdown-menu.svelte';
-  import DropdownTrigger from '../../components/dropdown-trigger/dropdown-trigger.svelte';
+  import Dropdown from '@lostgradient/dropdown/components/dropdown/dropdown.svelte';
+  import DropdownItem from '@lostgradient/dropdown/components/dropdown-item/dropdown-item.svelte';
+  import DropdownMenu from '@lostgradient/dropdown/components/dropdown-menu/dropdown-menu.svelte';
+  import DropdownTrigger from '@lostgradient/dropdown/components/dropdown-trigger/dropdown-trigger.svelte';
   import PageHeader from '../../components/page-header/page-header.svelte';
 </script>
 
