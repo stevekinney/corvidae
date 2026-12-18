@@ -18,8 +18,8 @@
   import Markdown from '../markdown/markdown.svelte';
   import Segment from '../segment/segment.svelte';
   import SegmentedControl from '../segmented-control/segmented-control.svelte';
-  import Toolbar from '../toolbar/toolbar.svelte';
-  import ToolbarGroup from '../toolbar/toolbar-group.svelte';
+  import Toolbar from '@lostgradient/toolbar/components/toolbar/toolbar.svelte';
+  import ToolbarGroup from '@lostgradient/toolbar/components/toolbar/toolbar-group.svelte';
 
   let {
     id,

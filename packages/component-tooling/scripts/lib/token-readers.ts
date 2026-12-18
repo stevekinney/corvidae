@@ -42,6 +42,8 @@ function foundationPartialsDirectory(packageRoot: string): string {
 }
 
 const FOUNDATION_PARTIAL_SPECIFIER = '@lostgradient/foundation/components/';
+/** A stylesheet of a Cinder family workspace: `@lostgradient/<family>/components/<dir>/<file>.css`. */
+const FAMILY_COMPONENT_SPECIFIER = /^@lostgradient\/([a-z][a-z0-9-]*)\/components\/(.+\.css)$/;
 const TOKEN_READ = /var\(\s*(--cinder-[A-Za-z0-9_-]+)/g;
 /** A shared class in markup or script: `cinder-_name`, up to a template hole or a quote. */
 const PARTIAL_CLASS = /\bcinder-_([a-z][a-z0-9-]*)/g;
@@ -116,17 +118,27 @@ function sharedClassesIn(styles: string): Map<string, SharedClassDefinition> {
   return classes;
 }
 
-/** The stylesheets `css` imports that this module follows: relative ones and foundation's partials. */
-function importsOf(css: string, file: string, partials: string): string[] {
+/** Where the specifiers this module follows resolve: foundation's partials and the family workspaces. */
+type StylesheetRoots = { partials: string; families: string };
+
+/**
+ * The stylesheets `css` imports that this module follows: relative ones, foundation's partials and
+ * a family workspace's stylesheets.
+ */
+function importsOf(css: string, file: string, roots: StylesheetRoots): string[] {
+  const { partials, families } = roots;
   const imports: string[] = [];
   parse(css, { from: file }).walkAtRules('import', (rule) => {
     const specifier = /^\s*(?:url\()?\s*['"]([^'"]+)['"]/.exec(rule.params)?.[1];
     if (specifier === undefined) return;
+    const family = FAMILY_COMPONENT_SPECIFIER.exec(specifier);
     const target = specifier.startsWith(FOUNDATION_PARTIAL_SPECIFIER)
       ? join(partials, specifier.slice(FOUNDATION_PARTIAL_SPECIFIER.length))
       : specifier.startsWith('.')
         ? resolve(dirname(file), specifier)
-        : undefined;
+        : family === null
+          ? undefined
+          : join(families, family[1]!, 'src', 'components', family[2]!);
     if (target !== undefined && existsSync(target)) imports.push(target);
   });
   return imports;
@@ -136,15 +148,15 @@ function importsOf(css: string, file: string, partials: string): string[] {
 function readsOfStylesheet(
   file: string,
   text: string,
-  partials: string,
+  roots: StylesheetRoots,
   seen: Set<string>,
   into: Set<string>,
 ): void {
   if (seen.has(file)) return;
   seen.add(file);
   for (const token of readsOf(text, file)) into.add(token);
-  for (const imported of importsOf(text, file, partials)) {
-    readsOfStylesheet(imported, readFileSync(imported, 'utf8'), partials, seen, into);
+  for (const imported of importsOf(text, file, roots)) {
+    readsOfStylesheet(imported, readFileSync(imported, 'utf8'), roots, seen, into);
   }
 }
 
@@ -163,7 +175,7 @@ function resolveClass(name: string, known: ReadonlyMap<string, SharedClassDefini
 function tokensReadBy(
   name: string,
   directory: string,
-  partials: string,
+  roots: StylesheetRoots,
   shared: ReadonlyMap<string, SharedClassDefinition>,
 ): string[] {
   const reads = new Set<string>();
@@ -173,14 +185,14 @@ function tokensReadBy(
   for (const file of sourceFiles(directory, /\.(?:css|svelte|ts)$/)) {
     const text = readFileSync(file, 'utf8');
     if (file.endsWith('.css')) {
-      readsOfStylesheet(file, text, partials, seen, reads);
+      readsOfStylesheet(file, text, roots, seen, reads);
       for (const owned of classesDefinedIn(text, file)) classesOwned.add(owned);
       continue;
     }
     for (const match of text.matchAll(PARTIAL_CLASS)) classesUsed.add(match[1]!);
     if (file.endsWith('.svelte')) {
       for (const block of text.matchAll(STYLE_BLOCK)) {
-        readsOfStylesheet(`${file}#style${block.index}`, block[1]!, partials, seen, reads);
+        readsOfStylesheet(`${file}#style${block.index}`, block[1]!, roots, seen, reads);
         for (const owned of classesDefinedIn(block[1]!, file)) classesOwned.add(owned);
       }
     }
@@ -196,7 +208,7 @@ function tokensReadBy(
       const definition = shared.get(className)!;
       for (const token of definition.reads) reads.add(token);
       for (const partial of definition.partials) {
-        readsOfStylesheet(partial, readFileSync(partial, 'utf8'), partials, seen, reads);
+        readsOfStylesheet(partial, readFileSync(partial, 'utf8'), roots, seen, reads);
       }
     }
   }
@@ -205,16 +217,38 @@ function tokensReadBy(
 
 /**
  * The token readers of every component of the package at `packageRoot`, by component id. `partials`
- * is foundation's `styles/components` directory, whose parent holds every shared stylesheet.
+ * is foundation's `styles/components` directory, whose parent holds every shared stylesheet, and
+ * `families` the directory holding the family workspaces a stylesheet may import by package name.
  */
 export async function buildTokenReaders(
   packageRoot: string,
   partials: string = foundationPartialsDirectory(packageRoot),
+  families: string = resolve(packageRoot, '..'),
 ): Promise<TokenReaders> {
   const shared = sharedClassesIn(dirname(partials));
+  const roots = { partials, families };
   const components: Record<string, string[]> = {};
   for (const { directory, name } of await discoverComponentDirectories(packageRoot)) {
-    components[name] = tokensReadBy(name, directory, partials, shared);
+    components[name] = tokensReadBy(name, directory, roots, shared);
   }
   return { components };
+}
+
+/**
+ * The token readers of every component Cinder answers for: core's and each family workspace's,
+ * by component id and in id order, as one package listed them before the families were extracted.
+ */
+export async function buildCinderTokenReaders(coreRoot: string): Promise<TokenReaders> {
+  const { familyPackageRoots } = await import('./component-families.ts');
+  const core = await buildTokenReaders(coreRoot);
+  const merged = new Map(Object.entries(core.components));
+  for (const familyRoot of familyPackageRoots(coreRoot)) {
+    const family = await buildTokenReaders(familyRoot);
+    for (const [name, tokens] of Object.entries(family.components)) merged.set(name, tokens);
+  }
+  return {
+    components: Object.fromEntries(
+      [...merged].toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)),
+    ),
+  };
 }

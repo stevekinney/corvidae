@@ -1,9 +1,9 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '../input/input.css';
-@import '../textarea/textarea.css';
+@import '@lostgradient/textarea/components/textarea/textarea.css';
 @import '../duration-field/duration-field.css';
 @import '../setting-row/setting-row.css';
-@import '../tag-input/tag-input.css';
+@import '@lostgradient/tag-input/components/tag-input/tag-input.css';
 /* A secret's key is drawn with Text (truncate="middle"). */
 @import '../text/text.css';
 /* A secret field whose keys failed to load is ErrorState's one row. */

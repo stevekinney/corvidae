@@ -6,7 +6,8 @@
  * halves, which the package claim in `components/foundation/rules.meta.json` cites. The media
  * query cannot be evaluated here, so they read the parsed stylesheet.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'bun:test';
@@ -33,21 +34,34 @@ function floorDeclarations(): Map<string, string[]> {
   return found;
 }
 
-const componentsDirectory = new URL('../components/', import.meta.url);
+/** Every component workspace's `src/components`: core's and each extracted family's. */
+const workspacesDirectory = fileURLToPath(new URL('../../../', import.meta.url));
+const componentsDirectories = readdirSync(workspacesDirectory)
+  // The examples workspace holds each component's examples and tests, not its stylesheet.
+  .filter((workspace) => workspace !== 'examples')
+  .map((workspace) => join(workspacesDirectory, workspace, 'src', 'components'))
+  .filter((directory) => existsSync(directory));
+
+/** The component directories of every package, as `[directory, name]`. */
+function componentDirectories(): Array<readonly [string, string]> {
+  return componentsDirectories.flatMap((directory) =>
+    readdirSync(directory, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => [directory, entry.name] as const),
+  );
+}
 
 /** The component stylesheets that read the floor, by component id. */
 function readers(): Map<string, string> {
   const found = new Map<string, string>();
-  for (const entry of readdirSync(componentsDirectory, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const path = new URL(`${entry.name}/${entry.name}.css`, componentsDirectory);
+  for (const [directory, name] of componentDirectories()) {
     let css: string;
     try {
-      css = readFileSync(path, 'utf8');
+      css = readFileSync(join(directory, name, `${name}.css`), 'utf8');
     } catch {
       continue;
     }
-    if (css.includes(FLOOR)) found.set(entry.name, css);
+    if (css.includes(FLOOR)) found.set(name, css);
   }
   return found;
 }
@@ -72,9 +86,9 @@ describe('the field text floor (UI-125)', () => {
         .split('-')
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
         .join('');
-    const named = readdirSync(componentsDirectory, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('_'))
-      .map((entry) => entry.name)
+    const named = componentDirectories()
+      .map(([, name]) => name)
+      .filter((name) => !name.startsWith('_'))
       .filter((id) => new RegExp(`\\b${pascal(id)}\\b`).test(claim.note));
     expect(named.toSorted()).toEqual([...PINNED_CONTROLS].toSorted());
   });

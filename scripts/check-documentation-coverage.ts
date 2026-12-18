@@ -14,7 +14,8 @@
  *
  * A workspace that republishes another's exports names it with `--also-own <directory>` (relative
  * to the workspace, repeatable): that directory's declarations are judged under the republishing
- * workspace's own keys and allowlists.
+ * workspace's own keys and allowlists. `--also-own-families` owns every Cinder family workspace the
+ * workspace depends on (`familyPackageRoots`), so Cinder's check reaches each family it publishes.
  *
  * An application has no `exports` map, so `--entries <glob>…` names the entry points instead:
  * every file under the workspace directory that matches a glob is judged as an entry point, and a
@@ -37,7 +38,12 @@ import { existsSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 
-import { exportSourceTarget, isMetadataExport } from './workspace-exports.ts';
+import { familyPackageRoots } from '../packages/component-tooling/scripts/lib/component-families.ts';
+import {
+  exportSourceTarget,
+  isMetadataExport,
+  isSourcePatternExport,
+} from './workspace-exports.ts';
 
 export const ALLOWLIST_FILE = 'documentation-coverage-allowlist.json';
 export const MEMBER_ALLOWLIST_FILE = 'documentation-member-allowlist.json';
@@ -91,6 +97,8 @@ export interface Arguments {
   entries: string[] | undefined;
   /** The `--also-own` directories, relative to the workspace, whose declarations this workspace documents. */
   alsoOwn: string[];
+  /** `--also-own-families`: also own every Cinder family workspace the workspace depends on. */
+  alsoOwnFamilies: boolean;
 }
 
 /** Parses the command line; a string result is the error to print. */
@@ -98,10 +106,14 @@ export function parseArguments(argv: readonly string[]): Arguments | string {
   let mode: Arguments['mode'];
   let entries: string[] | undefined;
   const alsoOwn: string[] = [];
+  let alsoOwnFamilies = false;
   let collecting = false;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index] as string;
-    if (argument === '--also-own') {
+    if (argument === '--also-own-families') {
+      alsoOwnFamilies = true;
+      collecting = false;
+    } else if (argument === '--also-own') {
       const directory = argv[index + 1];
       if (directory === undefined || directory.startsWith('--')) {
         return '--also-own needs a directory';
@@ -124,7 +136,7 @@ export function parseArguments(argv: readonly string[]): Arguments | string {
     }
   }
   if (entries?.length === 0) return '--entries needs at least one glob';
-  return { mode, entries, alsoOwn };
+  return { mode, entries, alsoOwn, alsoOwnFamilies };
 }
 
 /** Reads the TypeScript entries in the workspace’s exports map. */
@@ -134,6 +146,7 @@ export function readEntryPoints(directory: string, exports: unknown): EntryPoint
   const sourceEntries = Object.entries(map).filter(
     ([subpath, entry]) =>
       !isMetadataExport(subpath, entry) &&
+      !isSourcePatternExport(subpath, entry) &&
       !(
         subpath.endsWith('.css') &&
         typeof entry === 'string' &&
@@ -436,8 +449,10 @@ async function main(argv: readonly string[]): Promise<number> {
     process.stderr.write(`check-documentation-coverage — ${parsed}\n`);
     return 2;
   }
-  const { mode, entries, alsoOwn } = parsed;
+  const { mode, entries, alsoOwnFamilies } = parsed;
   const directory = process.cwd();
+  // Cinder republishes each family workspace's components, so it documents their declarations.
+  const alsoOwn = [...parsed.alsoOwn, ...(alsoOwnFamilies ? familyPackageRoots(directory) : [])];
   const name = relative(join(import.meta.dir, '..'), directory);
   const manifest: { exports?: unknown } = await Bun.file(join(directory, 'package.json')).json();
   const configuration = readConfiguration(directory);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -13,7 +13,7 @@ import {
   withCardHeight,
 } from './archetypes.ts';
 import { buildBundleCss } from './css.ts';
-import { archetypesRoot, assetsRoot, cinderRoot } from './paths.ts';
+import { archetypesRoot, assetsRoot, cinderRoot, repositoryRoot, sourcePaths } from './paths.ts';
 
 /**
  * The pages the design system must publish: the six the issue names at minimum, and the brand
@@ -36,13 +36,23 @@ const REQUIRED_ARCHETYPES = [
 
 /**
  * Classes a component renders as structural hooks with no rule of their own, so `bundle.css` has no
- * selector for them. Each maps to the component source that renders it, which the test reads.
+ * selector for them. Each maps to the component source that renders it, which the test reads from
+ * whichever Cinder package holds that component.
  */
 const UNSTYLED_HOOKS: Record<string, string> = {
-  'cinder-map-legend__label': 'src/components/map-legend/map-legend.svelte',
-  'cinder-map-marker__label': 'src/components/map-marker/map-marker.svelte',
-  'cinder-search-field__input': 'src/components/search-field/search-field.svelte',
+  'cinder-map-legend__label': 'map-legend/map-legend.svelte',
+  'cinder-map-marker__label': 'map-marker/map-marker.svelte',
+  'cinder-search-field__input': 'search-field/search-field.svelte',
 };
+
+/** A component's source file, found under core's components or the family workspace holding it. */
+function componentSource(relativePath: string): string {
+  const found = sourcePaths.components
+    .map((root) => join(repositoryRoot, root, relativePath))
+    .find((candidate) => existsSync(candidate));
+  if (found === undefined) throw new Error(`No Cinder package holds ${relativePath}`);
+  return found;
+}
 
 const CARD_MARKER = `<!-- @dsCard group="${ARCHETYPES_GROUP}" height=100 subtitle="A page." -->`;
 const PAGE = `${CARD_MARKER}\n<!doctype html>\n<html>\n<head>\n${ARCHETYPE_STYLES_MARKER}\n</head>\n<body></body>\n</html>\n`;
@@ -220,7 +230,7 @@ describe('the recipe and the archetype pages are built from real components', ()
 
   test('the classes with no rule are ones the component itself renders', () => {
     for (const [token, source] of Object.entries(UNSTYLED_HOOKS)) {
-      expect({ token, rendered: read(join(cinderRoot, source)).includes(token) }).toEqual({
+      expect({ token, rendered: read(componentSource(source)).includes(token) }).toEqual({
         token,
         rendered: true,
       });

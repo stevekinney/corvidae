@@ -51,12 +51,12 @@ import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
+import { cinderSourceRoots } from './lib/component-families.ts';
+
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(scriptDirectory, '../../../components/core');
-const srcRoot = resolve(packageRoot, 'src');
-/** The foundation workspace's tests run under the same preload (COR-2084). */
-const foundationSrcRoot = resolve(packageRoot, '..', 'foundation', 'src');
-const repoRoot = resolve(srcRoot, '..', '..', '..');
+// The foundation workspace's tests (COR-2084) and each Cinder family's run under the same preload.
+const repoRoot = resolve(packageRoot, '..', '..');
 
 const preloadPath = resolve(packageRoot, '../../packages/component-tooling/scripts/preload.ts');
 const globalCleanupPath = resolve(
@@ -256,7 +256,7 @@ async function scan(): Promise<Violation[]> {
   const violations: Violation[] = [];
   const glob = new Glob('**/*.test.ts');
 
-  for (const root of [srcRoot, foundationSrcRoot]) {
+  for (const root of cinderSourceRoots(packageRoot).map((workspace) => resolve(workspace, 'src'))) {
     for await (const relativePath of glob.scan({ cwd: root })) {
       const absolutePath = resolve(root, relativePath);
       const source = await Bun.file(absolutePath).text();

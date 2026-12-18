@@ -23,16 +23,19 @@ import {
   translucentContrastOn,
 } from '@lostgradient/tokens/test/contrast-values';
 
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
 const { default: Input } = await import('../components/input/input.svelte');
-const { default: Textarea } = await import('../components/textarea/textarea.svelte');
+const { default: Textarea } =
+  await import('@lostgradient/textarea/components/textarea/textarea.svelte');
 const { default: Select } = await import('../components/select/select.svelte');
 
 /** A stylesheet on one line per whitespace run, so a selector the formatter wrapped still matches. */
 function flatten(path: string): string {
-  return readFileSync(new URL(path, import.meta.url), 'utf8')
+  return readFileSync(cinderPath(path, import.meta.url), 'utf8')
     .replace(/\s+/g, ' ')
     .replace(/\(\s+/g, '(')
     .replace(/\s+\)/g, ')');

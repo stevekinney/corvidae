@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
+import { expectSharedGroupLabelTypography } from '@lostgradient/component-tooling/test/group-label-typography.test-support.ts';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { expectSharedGroupLabelTypography } from '../../test/group-label-typography.test-support';
 
 import { setupHappyDom } from '@lostgradient/testing';
 

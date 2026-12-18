@@ -1,9 +1,15 @@
 import { parse } from 'postcss';
 import selectorParser from 'postcss-selector-parser';
 
+import { cinderFamilyDirectories } from '../packages/component-tooling/scripts/lib/component-families.ts';
 import { runCountGuard, shorten } from './owner-rule-guard-support';
 
-export const SCANNED_DIRECTORIES = ['components/core/src', 'components/foundation/src'];
+export const SCANNED_DIRECTORIES = [
+  'components/core/src',
+  // Each Cinder family workspace, which holds components that were core's.
+  ...cinderFamilyDirectories().map((directory) => `${directory}/src`),
+  'components/foundation/src',
+];
 const ALLOWLIST_PATH = 'scripts/group-label-fill-allowlist.json';
 const LABEL_SUFFIX =
   /(?:group__(?:header|label|heading)|group-(?:header|label|heading)|__section-title)$/;

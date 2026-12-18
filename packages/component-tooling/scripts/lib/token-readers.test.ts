@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 
 import { rejectionOf } from '@lostgradient/testing';
 
-import { buildTokenReaders } from './token-readers.ts';
+import { buildCinderTokenReaders, buildTokenReaders } from './token-readers.ts';
 
 const CINDER_ROOT = join(import.meta.dir, '../../../../components/core');
 const roots: string[] = [];
@@ -14,7 +14,11 @@ afterEach(() => {
 });
 
 /** A component package of `files` (paths from its root), with foundation's partials beside it. */
-function packageOf(files: Record<string, string>): { root: string; partials: string } {
+function packageOf(files: Record<string, string>): {
+  root: string;
+  partials: string;
+  families: string;
+} {
   const base = mkdtempSync(join(tmpdir(), 'cinder-token-readers-'));
   roots.push(base);
   const root = join(base, 'package');
@@ -24,13 +28,13 @@ function packageOf(files: Record<string, string>): { root: string; partials: str
     // `partials/_x.css` is foundation's `styles/components/_x.css`; `styles/x.css` is its own.
     const target = path.startsWith('partials/')
       ? join(partials, path.slice('partials/'.length))
-      : path.startsWith('styles/')
+      : path.startsWith('styles/') || path.startsWith('families/')
         ? join(base, path)
         : join(root, path);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, text);
   }
-  return { root, partials };
+  return { root, partials, families: join(base, 'families') };
 }
 
 /** The two files that make a directory a component. */
@@ -81,6 +85,19 @@ describe('the tokens a component reads', () => {
       '--cinder-space-9',
       '--cinder-text-default',
     ]);
+  });
+
+  test('follows an @import of a family workspace stylesheet by its package name', async () => {
+    const { root, partials, families } = packageOf({
+      ...component('input', {
+        'src/components/input/input.css': `@import '@lostgradient/form-field/components/form-field/form-field.css';
+          .input { color: var(--cinder-text-default); }`,
+      }),
+      'families/form-field/src/components/form-field/form-field.css':
+        '.form-field { gap: var(--cinder-space-2); }',
+    });
+    const { components } = await buildTokenReaders(root, partials, families);
+    expect(components['input']).toEqual(['--cinder-space-2', '--cinder-text-default']);
   });
 
   test('follows a shared partial the markup names by its class, and not one it only mentions in a test', async () => {
@@ -187,7 +204,7 @@ describe('the tokens a component reads', () => {
 
 describe('the token readers of Cinder', () => {
   test('carry --cinder-control-background-disabled to every field component, shared partial included', async () => {
-    const { components } = await buildTokenReaders(CINDER_ROOT);
+    const { components } = await buildCinderTokenReaders(CINDER_ROOT);
     const readers = Object.entries(components)
       .filter(([, tokens]) => tokens.includes('--cinder-control-background-disabled'))
       .map(([id]) => id);
@@ -211,7 +228,7 @@ describe('the token readers of Cinder', () => {
   });
 
   test('reach CapabilityGate through _label-value.css, whose classes are named for no file', async () => {
-    const { components } = await buildTokenReaders(CINDER_ROOT);
+    const { components } = await buildCinderTokenReaders(CINDER_ROOT);
     expect(components['capability-gate']).toEqual(
       expect.arrayContaining(['--cinder-font-semibold', '--cinder-text-muted']),
     );
@@ -225,12 +242,12 @@ describe('the token readers of Cinder', () => {
 
   test('resolve every shared class a Cinder component names, or the build fails', async () => {
     // buildTokenReaders throws for a cinder-_* class no foundation stylesheet defines.
-    const { components } = await buildTokenReaders(CINDER_ROOT);
+    const { components } = await buildCinderTokenReaders(CINDER_ROOT);
     expect(Object.keys(components).length).toBeGreaterThan(200);
   });
 
   test('reach MarkdownField only through the shared input frame', async () => {
-    const { components } = await buildTokenReaders(CINDER_ROOT);
+    const { components } = await buildCinderTokenReaders(CINDER_ROOT);
     // MarkdownField's own stylesheet never names the token: `_input-frame.css` brings it.
     const own = await Bun.file(
       join(CINDER_ROOT, 'src/components/markdown-field/markdown-field.css'),

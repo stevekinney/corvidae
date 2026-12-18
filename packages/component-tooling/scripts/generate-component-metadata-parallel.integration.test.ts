@@ -66,6 +66,42 @@ async function successfulGeneration() {
   }
 }
 const success = await successfulGeneration();
+/** Two real workers each return well over a megabyte, which a piped stdout lost in CI. */
+async function largeGeneration() {
+  const root = await mkdtemp(join(tmpdir(), 'metadata-workers-large-'));
+  try {
+    const properties = Array.from(
+      { length: 400 },
+      (_, index) =>
+        `  /** Property ${index} with a Café description. ${'long '.repeat(20)} */\n  p${index}?: string;`,
+    ).join('\n');
+    const components = Array.from({ length: 40 }, (_, index) => ({
+      directory: root,
+      name: `c${index}`,
+    }));
+    for (const { name } of components) {
+      await writeFile(
+        join(root, `${name}.types.ts`),
+        `export interface ${name.toUpperCase()}Props {\n${properties}\n}`,
+      );
+    }
+    const modulePath = join(import.meta.dir, 'generate-component-metadata-parallel.ts');
+    const source = `import { generateComponentMetadataInWorkers } from ${JSON.stringify(modulePath)}; const results = await generateComponentMetadataInWorkers(${JSON.stringify(components)}); console.log(results.length, JSON.stringify(results).length);`;
+    const child = spawnWithHangGuard([process.execPath, '-e', source], {
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    const [exit, stdout, stderr] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    return { exit, stdout, stderr };
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+const large = await largeGeneration();
 async function interruptedGeneration() {
   const root = await mkdtemp(join(tmpdir(), 'metadata-workers-interruption-'));
   let child: ReturnType<typeof spawnWithHangGuard<'ignore', 'pipe', 'pipe'>> | undefined;
@@ -134,6 +170,13 @@ test('two real workers return the complete component set in order', () => {
     'alpha',
     'beta',
   ]);
+});
+test('two real workers return a multi-megabyte payload intact', () => {
+  expect(large.stderr).toBe('');
+  expect(large.exit).toBe(0);
+  const [count, size] = large.stdout.trim().split(' ').map(Number);
+  expect(count).toBe(40);
+  expect(size).toBeGreaterThan(1_000_000);
 });
 test('interrupting the generator stops both owned workers', () => {
   expect(interruption.workers).toHaveLength(2);

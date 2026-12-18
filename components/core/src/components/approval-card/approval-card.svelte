@@ -33,14 +33,14 @@
     formatTimeOfDay,
   } from '@lostgradient/foundation/utilities/format-date.ts';
   import Badge from '../badge/badge.svelte';
-  import Card from '../card/card.svelte';
+  import Card from '@lostgradient/card/components/card/card.svelte';
   import CodeBlock from '../code-block/code-block.svelte';
   import CopyButton from '../copy-button/copy-button.svelte';
-  import Link from '../link/link.svelte';
+  import Link from '@lostgradient/link/components/link/link.svelte';
   import PayloadInspector from '../payload-inspector/payload-inspector.svelte';
   import SourceDiffViewer from '../source-diff-viewer/source-diff-viewer.svelte';
   import { parseUnifiedPatch } from '../source-diff-viewer/source-diff-viewer.utilities.ts';
-  import StatusDot from '../status-dot/status-dot.svelte';
+  import StatusDot from '@lostgradient/status-dot/components/status-dot/status-dot.svelte';
   import Tooltip from '../tooltip/tooltip.svelte';
   import ApprovalCardActions from './approval-card-actions.svelte';
   import ApprovalCardDecision from './approval-card-decision.svelte';

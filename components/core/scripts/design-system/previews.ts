@@ -43,12 +43,19 @@ export function orderExamples(files: string[], metadata: ExampleMetadata[]): Pla
 
 /**
  * Plans a component's preview from its playground examples, or returns nothing without any. The
- * examples' titles and order come from `<componentsDirectory>/<id>/<id>.examples.json`, the
- * component's folder in its own workspace.
+ * examples are `<root>/<id>/examples/` under the first of `exampleRoots` that has them (Cinder's
+ * sit in the examples workspace, the editor's beside its components); their titles and order come
+ * from `<componentsDirectory>/<id>/<id>.examples.json`, the component's folder in its own workspace.
  */
-export function planPreview(id: string, componentsDirectory: string): PreviewPlan | undefined {
-  const examplesDirectory = join(componentsDirectory, id, 'examples');
-  if (!existsSync(examplesDirectory)) return undefined;
+export function planPreview(
+  id: string,
+  componentsDirectory: string,
+  exampleRoots: readonly string[] = [componentsDirectory],
+): PreviewPlan | undefined {
+  const examplesDirectory = [...exampleRoots, componentsDirectory]
+    .map((root) => join(root, id, 'examples'))
+    .find((directory) => existsSync(directory));
+  if (examplesDirectory === undefined) return undefined;
   const suffix = '.example.svelte';
   const files = readdirSync(examplesDirectory)
     .filter((file) => file.endsWith(suffix))

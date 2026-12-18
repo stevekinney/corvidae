@@ -2,6 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 import { parse } from 'postcss';
 
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 /**
  * COR-2449 (AC10): a placeholder takes the same space as the shape it stands in for, so nothing
  * moves when the data arrives. happy-dom does no layout, so each test holds the declarations that
@@ -10,7 +12,7 @@ import { parse } from 'postcss';
  * specs.
  */
 async function sheet(path: string): Promise<string> {
-  return Bun.file(new URL(path, import.meta.url)).text();
+  return Bun.file(cinderPath(path, import.meta.url)).text();
 }
 
 const skeleton = await sheet('./skeleton.css');

@@ -61,7 +61,19 @@
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
         "!src/lib/components/chat/host-question-dock-harness.test.svelte!"
-      ]
+      ],
+      "ignoreDependencies": ["@lostgradient/component-tooling"]
+    },
+    "components/examples": {
+      "entry": [
+        "src/components/*/examples/*.example.svelte!",
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "**/*.slow.test.ts",
+        "**/*.fixture.svelte",
+        "src/components/*/*-fixtures.ts"
+      ],
+      "project": ["src/**/*.{ts,svelte}!", "!src/**/*.test.ts!", "!src/**/*.fixture.svelte!"]
     },
     "components/tokens": {
       "entry": [
@@ -777,7 +789,8 @@
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
         "!src/**/*.test-support.ts!"
-      ]
+      ],
+      "ignoreDependencies": ["@lostgradient/examples"]
     }
   }
 }

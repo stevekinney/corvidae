@@ -23,6 +23,8 @@
 import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+import { cinderFamilyDirectories } from '../packages/component-tooling/scripts/lib/component-families.ts';
+
 const root = join(import.meta.dir, '..');
 
 /** Directories whose children are workspaces that consume Cinder. */
@@ -30,9 +32,14 @@ const WORKSPACE_PARENTS = ['applications', 'components', 'plugins'];
 
 /**
  * Cinder defines the tokens and the hit-area rule, so its own styles are not scanned: its
- * components, and the foundation workspace that holds its shared stylesheets (COR-2084).
+ * components, its family workspaces (COR-2087), and the foundation workspace that holds its shared
+ * stylesheets (COR-2084).
  */
-const TOKEN_OWNERS = new Set(['components/core', 'components/foundation']);
+const TOKEN_OWNERS = new Set([
+  'components/core',
+  ...cinderFamilyDirectories(),
+  'components/foundation',
+]);
 
 const SKIPPED_DIRECTORIES = new Set([
   'node_modules',

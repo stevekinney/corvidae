@@ -8,7 +8,7 @@
  * authored `<name>.examples.json` and `<name>.constraints.json` on disk.
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 import Ajv from 'ajv/dist/2020.js';
@@ -16,7 +16,11 @@ import Ajv from 'ajv/dist/2020.js';
 import type { CategoryId, StatusLevel } from '../src/manifest.meta.ts';
 import { categories, overlapFamilies, statusLevels } from '../src/manifest.meta.ts';
 import { discoverComponentEnhancements } from './lib/component-enhancements.ts';
-import { resolvePackageComponents, type ResolvedComponent } from './lib/component-families.ts';
+import {
+  familyPackageRoots,
+  resolvePackageComponents,
+  type ResolvedComponent,
+} from './lib/component-families.ts';
 import type { A11yMetadata, AvoidWhenEntry, ComponentMetadata } from './lib/component-meta.ts';
 import { extractAllComponentMetadata } from './lib/component-meta.ts';
 import {
@@ -268,8 +272,9 @@ export type DanglingAlternative = { componentId: string; alternative: string };
  */
 export function findDanglingAlternatives(
   components: ReadonlyArray<Pick<ManifestComponent, 'id' | 'avoidWhen'>>,
+  knownIds: Iterable<string> = [],
 ): DanglingAlternative[] {
-  const componentIds = new Set(components.map((entry) => entry.id));
+  const componentIds = new Set([...components.map((entry) => entry.id), ...knownIds]);
   const dangling: DanglingAlternative[] = [];
   for (const entry of components) {
     for (const guidance of entry.avoidWhen) {
@@ -279,6 +284,21 @@ export function findDanglingAlternatives(
     }
   }
   return dangling;
+}
+
+/**
+ * Every Cinder component id when `packageRoot` is a Cinder family (a workspace core depends on,
+ * `familyPackageRoots`), so the family's guidance can name a component in core or another family;
+ * nothing for core, which lists them all itself, or for any other package.
+ */
+function cinderComponentIds(packageRoot: string, repositoryRoot: string): string[] {
+  const coreRoot = join(dirname(packageRoot), 'core');
+  if (!existsSync(join(coreRoot, 'package.json'))) return [];
+  const root = realpathSync(packageRoot);
+  if (root === realpathSync(coreRoot) || !familyPackageRoots(coreRoot).includes(root)) return [];
+  return resolvePackageComponents(coreRoot, repositoryRoot, { includeFamilies: true }).map(
+    (component) => component.id,
+  );
 }
 
 /** Format the dangling-alternative failure message thrown by `buildManifest`. */
@@ -365,7 +385,7 @@ export async function buildManifest(
       return {
         name: exportName,
         id: meta.id,
-        import: pkg.name,
+        import: pkg.publicImport,
         exportName,
         category: meta.category,
         status: meta.status,
@@ -393,7 +413,11 @@ export async function buildManifest(
   // 4a. Cross-check every `avoidWhen.alternative` resolves to a real component
   //     id. The page renders the alternative as a `/c/<id>` link, so a dangling
   //     id would ship a dead link — fail generation instead.
-  const danglingAlternatives = findDanglingAlternatives(componentEntries);
+  //     A Cinder family's guidance may point at any Cinder component, wherever it lives.
+  const danglingAlternatives = findDanglingAlternatives(
+    componentEntries,
+    cinderComponentIds(pkg.root, options.repositoryRoot ?? REPOSITORY_ROOT),
+  );
   if (danglingAlternatives.length > 0) {
     throw new Error(formatDanglingAlternativeMessage(danglingAlternatives));
   }

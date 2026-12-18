@@ -2,12 +2,14 @@ import { describe, expect, test } from 'bun:test';
 
 import { parse, type Rule } from 'postcss';
 
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 // Table, DataTable and DataGrid share one fill rule: a table takes the same fill as a card body on
 // the same page, the header row is no darker band, and a hovered row is a faint tint of that fill.
 // The tables once painted a darker inset band under the DataGrid header and the DataTable group
 // rows, and hovered a row with the surface hover, a full step below the fill.
 
-const read = (path: string) => Bun.file(new URL(path, import.meta.url)).text();
+const read = (path: string) => Bun.file(cinderPath(path, import.meta.url)).text();
 
 type Declaration = { selector: string; property: string; value: string };
 

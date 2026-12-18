@@ -53,6 +53,17 @@ const assetTarget = /^\.\/src(?:\/[A-Za-z0-9._*-]+)*\/[A-Za-z0-9._*-]+\.(?:css|j
 const sourcePatternKey = /^\.(?:\/[a-z0-9_-]+)*\/\*(?:\.(?:ts|svelte))?$/;
 const sourcePatternTarget = /^\.\/src(?:\/[A-Za-z0-9._-]+)*\/\*(?:\.(?:ts|svelte))?$/;
 
+/**
+ * Whether `key` and `target` export a whole source directory (`./components/*` to
+ * `./src/components/*`): a deep-import path for workspace consumers, never a published entry
+ * point (a release's exports come from `scripts/published-exports.json`).
+ */
+export function isSourcePatternExport(key: string, target: unknown): boolean {
+  return (
+    typeof target === 'string' && sourcePatternKey.test(key) && sourcePatternTarget.test(target)
+  );
+}
+
 /** The `.types/` declaration file the `types` script emits for a source target under `./src`. */
 function declarationTarget(source: string): string {
   return `./.types/${source.slice(2).replace(/\.ts$/, '.d.ts')}`;
