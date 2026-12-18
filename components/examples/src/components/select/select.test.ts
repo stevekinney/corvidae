@@ -897,7 +897,9 @@ describe('Select round-three layout pins', () => {
   // A prefix or mark taller than the value's line, at a large text size, made the row spill past
   // its own box (UI-223). The row is at least as tall as its tallest part.
   test('the trigger text row is at least as tall as its content', async () => {
-    const css = await Bun.file(new URL('../../../../select/src/components/select/select.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../select/src/components/select/select.css', import.meta.url),
+    ).text();
     expect(css).toMatch(/\.cinder-select__text\s*\{[^}]*min-block-size:\s*max-content;/);
   });
 });

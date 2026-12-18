@@ -900,7 +900,9 @@ describe('Toggle — controlHeight', () => {
 
 describe('Toggle disabled thumb', () => {
   test('the thumb is dimmed with the track, not left pure white', async () => {
-    const css = await Bun.file(new URL('../../../../toggle/src/components/toggle/toggle.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../toggle/src/components/toggle/toggle.css', import.meta.url),
+    ).text();
     expect(css).toMatch(
       /\.cinder-toggle\[aria-disabled='true'\]:not\(\[data-cinder-pending\]\) \{\s*\/\* @runtime-state \*\/\s*--cinder-toggle-thumb-color: color-mix\([^;]*--cinder-control-background-disabled/,
     );
@@ -909,7 +911,9 @@ describe('Toggle disabled thumb', () => {
 
 describe('Toggle disabled track edge', () => {
   test('a disabled track draws an inset edge so it never reads as the page', async () => {
-    const css = await Bun.file(new URL('../../../../toggle/src/components/toggle/toggle.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../toggle/src/components/toggle/toggle.css', import.meta.url),
+    ).text();
     expect(css).toMatch(
       /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\),\s*\.cinder-toggle\[aria-disabled='true'\]:not\(\[data-cinder-pending\]\):not\(:focus-visible\) \{\s*box-shadow: inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-control-border-disabled\);/,
     );

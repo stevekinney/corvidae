@@ -1983,7 +1983,8 @@
         "json-viewer",
         "segmented-control",
         "source-diff-viewer",
-        "table"
+        "table",
+        "tooltip"
       ],
       "modules": []
     },

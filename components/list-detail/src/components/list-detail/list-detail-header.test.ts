@@ -12,8 +12,8 @@ import { setupHappyDom } from '@lostgradient/testing';
 
 const sectionHeadingCss = await Bun.file(
   new URL(
-    '@lostgradient/section-heading/components/section-heading/section-heading.css',
-    import.meta.url,
+    import.meta
+      .resolve('@lostgradient/section-heading/components/section-heading/section-heading.css'),
   ),
 ).text();
 

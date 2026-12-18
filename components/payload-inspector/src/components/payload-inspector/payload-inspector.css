@@ -7,6 +7,7 @@
 @import '@lostgradient/segmented-control/components/segmented-control/segmented-control.css';
 @import '@lostgradient/source-diff-viewer/components/source-diff-viewer/source-diff-viewer.css';
 @import '@lostgradient/table/components/table/table.css';
+@import '@lostgradient/tooltip/components/tooltip/tooltip.css';
 @import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
 
 @layer cinder.components {

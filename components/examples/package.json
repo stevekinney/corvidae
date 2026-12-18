@@ -79,6 +79,7 @@
     "@lostgradient/progress": "workspace:*",
     "@lostgradient/radio-group": "workspace:*",
     "@lostgradient/run-step-timeline": "workspace:*",
+    "@lostgradient/schedule-builder": "workspace:*",
     "@lostgradient/search-field": "workspace:*",
     "@lostgradient/select": "workspace:*",
     "@lostgradient/skeleton": "workspace:*",

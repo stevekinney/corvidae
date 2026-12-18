@@ -1186,7 +1186,9 @@ describe('CodeBlock — stale-async cancellation (no trusted-HTML leak)', () => 
 describe('CodeBlock — long lines and notes stay readable', () => {
   // Layout cannot run here, so the stylesheet contract is pinned.
   test('a note is as wide as the viewport and sticks to its start edge, never as wide as the code', async () => {
-    const css = await Bun.file(new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url),
+    ).text();
     const start = css.indexOf('.cinder-code-block__annotation {');
     const note = css.slice(start, css.indexOf('}', start));
     expect(note).toContain('position: sticky');
@@ -1196,14 +1198,18 @@ describe('CodeBlock — long lines and notes stay readable', () => {
   });
 
   test('the viewport is the size container the note measures against', async () => {
-    const css = await Bun.file(new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url),
+    ).text();
     const start = css.indexOf('.cinder-code-block__viewport {');
     const viewport = css.slice(start, css.indexOf('}', start));
     expect(viewport).toContain('container-type: inline-size');
   });
 
   test('the block may shrink below its longest line inside a flex or grid parent', async () => {
-    const css = await Bun.file(new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url),
+    ).text();
     const start = css.indexOf('.cinder-code-block {');
     const root = css.slice(start, css.indexOf('}', start));
     expect(root).toContain('min-inline-size: 0');
@@ -1212,7 +1218,9 @@ describe('CodeBlock — long lines and notes stay readable', () => {
 
 describe('CodeBlock stylesheet: header spacing', () => {
   test('code sits one small step under a header row, except when the row floats over it', async () => {
-    const css = await Bun.file(new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url),
+    ).text();
     expect(css).toMatch(
       /\.cinder-code-block:not\(\.cinder-code-block--floating-meta\)\s*> \.cinder-code-block__meta\s*\+ \.cinder-code-block__viewport\s*:where\(\.cinder-code-block__pre, pre\.shiki\) \{\s*padding-block-start: var\(--cinder-space-2\) !important;/,
     );

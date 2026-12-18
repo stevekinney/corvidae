@@ -7,4 +7,5 @@ The Cinder `spotlight` family: `spotlight`. `@lostgradient/cinder` depends on th
 ```bash
 bun run lint
 bun run typecheck
+bun run test
 ```

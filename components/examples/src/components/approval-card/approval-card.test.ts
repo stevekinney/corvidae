@@ -1423,7 +1423,13 @@ describe('ApprovalCard card layout anatomy', () => {
   });
 
   test('keeps the read-only summary flat: no border, radius, padding or fill of its own', () => {
-    const css = readFileSync(new URL('../../../../approval-card/src/components/approval-card/approval-card.css', import.meta.url), 'utf8');
+    const css = readFileSync(
+      new URL(
+        '../../../../approval-card/src/components/approval-card/approval-card.css',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     const rules = [...css.matchAll(/\.cinder-approval-card__readonly-summary[^{]*\{([^}]*)\}/g)];
 
     expect(rules.length).toBeGreaterThan(0);
@@ -3375,7 +3381,13 @@ describe('ApprovalCard receipt details', () => {
 
 describe('ApprovalCard sizing', () => {
   test('the action buttons share one height floor, and the file copy glyph is a full icon', () => {
-    const css = readFileSync(new URL('../../../../approval-card/src/components/approval-card/approval-card.css', import.meta.url), 'utf8');
+    const css = readFileSync(
+      new URL(
+        '../../../../approval-card/src/components/approval-card/approval-card.css',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(css).toMatch(
       /\.cinder-approval-card__action-buttons \.cinder-button \{\s*min-block-size: var\(--cinder-control-height-md\);/,
     );
@@ -3409,14 +3421,26 @@ describe('ApprovalCard round three', () => {
   });
 
   test('the edit panel draws no box of its own around the JSON editor', () => {
-    const css = readFileSync(new URL('../../../../approval-card/src/components/approval-card/approval-card.css', import.meta.url), 'utf8');
+    const css = readFileSync(
+      new URL(
+        '../../../../approval-card/src/components/approval-card/approval-card.css',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     const rule = css.match(/\n {2}\.cinder-approval-card__editor \{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toContain('display: flex');
     expect(rule).not.toMatch(/border:|background:|padding:/);
   });
 
   test('the note toggle draws its focus ring inside the button, clear of the clipping surface', () => {
-    const css = readFileSync(new URL('../../../../approval-card/src/components/approval-card/approval-card.css', import.meta.url), 'utf8');
+    const css = readFileSync(
+      new URL(
+        '../../../../approval-card/src/components/approval-card/approval-card.css',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(css).toMatch(
       /\.cinder-button\.cinder-approval-card__note-toggle:focus-visible \{[^}]*outline-offset: calc\(-1 \* var\(--cinder-ring-width\)\);[^}]*box-shadow: inset 0 0 0 var\(--cinder-ring-width\)/s,
     );

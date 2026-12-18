@@ -682,7 +682,10 @@ describe('RadioGroup — row-direction cascade (COR-452)', () => {
 });
 
 describe('RadioGroup legend outranks its options', () => {
-  const stylesheet = readFileSync(new URL('../../../../radio-group/src/components/radio-group/radio-group.css', import.meta.url), 'utf8');
+  const stylesheet = readFileSync(
+    new URL('../../../../radio-group/src/components/radio-group/radio-group.css', import.meta.url),
+    'utf8',
+  );
 
   test('the legend is small-body size and semibold; the option label is regular weight', () => {
     expect(stylesheet).toMatch(
@@ -695,7 +698,10 @@ describe('RadioGroup legend outranks its options', () => {
 });
 
 describe('radio row target size', () => {
-  const stylesheet = readFileSync(new URL('../../../../radio-group/src/components/radio-group/radio-group.css', import.meta.url), 'utf8');
+  const stylesheet = readFileSync(
+    new URL('../../../../radio-group/src/components/radio-group/radio-group.css', import.meta.url),
+    'utf8',
+  );
 
   test('the row is at least a small control tall and its label pads to fill it', () => {
     expect(stylesheet).toMatch(
@@ -709,7 +715,13 @@ describe('radio row target size', () => {
 
 describe('disabled radio ring', () => {
   test('an unselected disabled radio keeps the 3:1 ring, not the pale disabled edge or the dark-faint structural tier', () => {
-    const stylesheet = readFileSync(new URL('../../../../radio-group/src/components/radio-group/radio-group.css', import.meta.url), 'utf8');
+    const stylesheet = readFileSync(
+      new URL(
+        '../../../../radio-group/src/components/radio-group/radio-group.css',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     const rule = /\.cinder-radio:disabled \{([^}]*)\}/s.exec(stylesheet)?.[1] ?? '';
     expect(rule).toContain('border-color: var(--cinder-border-contrast);');
   });

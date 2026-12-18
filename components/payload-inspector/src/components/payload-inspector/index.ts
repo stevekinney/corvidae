@@ -1,3 +1,4 @@
+import '@lostgradient/tooltip/components/tooltip/tooltip.css';
 import './payload-inspector.css';
 import PayloadInspector from './payload-inspector.svelte';
 

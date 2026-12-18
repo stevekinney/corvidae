@@ -33,6 +33,7 @@
     "@lostgradient/json-viewer": "workspace:*",
     "@lostgradient/segmented-control": "workspace:*",
     "@lostgradient/source-diff-viewer": "workspace:*",
+    "@lostgradient/tooltip": "workspace:*",
     "@lostgradient/table": "workspace:*",
     "@lucide/svelte": "catalog:",
     "svelte": "catalog:"

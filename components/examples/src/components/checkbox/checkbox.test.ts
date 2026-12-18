@@ -562,7 +562,10 @@ describe('Checkbox — required marker', () => {
 });
 
 describe('Checkbox supporting text alignment', () => {
-  const css = readFileSync(new URL('../../../../checkbox/src/components/checkbox/checkbox.css', import.meta.url), 'utf8');
+  const css = readFileSync(
+    new URL('../../../../checkbox/src/components/checkbox/checkbox.css', import.meta.url),
+    'utf8',
+  );
 
   test('the description and error start where the label does: the box plus the field gap', () => {
     const gap = /\.cinder-checkbox-field\.cinder-form-field \{[^}]*gap: ([^;]+);/.exec(css)?.[1];

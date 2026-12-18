@@ -143,7 +143,7 @@ describe('NavigationBar with a MegaMenu at desktop width', () => {
 
 describe('MegaMenu overlay CSS', () => {
   const css = readFileSync(
-    new URL('@lostgradient/mega-menu/components/mega-menu/mega-menu.css', import.meta.url),
+    new URL(import.meta.resolve('@lostgradient/mega-menu/components/mega-menu/mega-menu.css')),
     'utf8',
   );
 

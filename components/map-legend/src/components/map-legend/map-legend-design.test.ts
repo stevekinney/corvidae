@@ -31,7 +31,7 @@ describe('MapLegend rows and swatches', () => {
   test('the selected swatch copies the marker: the same edge, no focus-ring colour', () => {
     const legendCss = readFileSync(new URL('./map-legend.css', import.meta.url), 'utf8');
     const markerCss = readFileSync(
-      new URL('@lostgradient/map-marker/components/map-marker/map-marker.css', import.meta.url),
+      new URL(import.meta.resolve('@lostgradient/map-marker/components/map-marker/map-marker.css')),
       'utf8',
     );
     const swatch = legendCss.match(/\[data-state='selected'\] \{[^}]*\}/)?.[0] ?? '';
