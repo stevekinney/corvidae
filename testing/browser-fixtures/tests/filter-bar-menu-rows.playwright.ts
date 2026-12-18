@@ -111,18 +111,21 @@ test.describe('FilterBar menu rows on a phone', () => {
             page: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
             pastViewport: [...document.querySelectorAll('body *')]
               .map((candidate) => {
-                // The element's own box and its ::before, which a hit area stretches past it.
+                // The element's own box, and the ::before and ::after a hit area stretches past it.
                 const box = candidate.getBoundingClientRect();
-                const before = getComputedStyle(candidate, '::before');
-                const reach =
-                  before.position === 'absolute' && before.content !== 'none'
-                    ? Math.max(0, (Number.parseFloat(before.width) - box.width) / 2)
-                    : 0;
-                return {
-                  candidate,
-                  right: box.right,
-                  hitRight: box.right + (Number.isFinite(reach) ? reach : 0),
-                };
+                const own = getComputedStyle(candidate);
+                let hitRight = box.right;
+                for (const pseudo of ['::before', '::after']) {
+                  const style = getComputedStyle(candidate, pseudo);
+                  if (style.position !== 'absolute' || style.content === 'none') continue;
+                  const right =
+                    box.left +
+                    Number.parseFloat(own.borderLeftWidth) +
+                    Number.parseFloat(style.left) +
+                    Number.parseFloat(style.width);
+                  if (Number.isFinite(right)) hitRight = Math.max(hitRight, right);
+                }
+                return { candidate, right: box.right, hitRight };
               })
               .filter(({ right, hitRight }) => Math.max(right, hitRight) > window.innerWidth + 0.5)
               .slice(0, 6)

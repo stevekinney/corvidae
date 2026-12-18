@@ -461,16 +461,9 @@
   .cinder-list-detail:is([data-cinder-layout='stacked'], [data-cinder-layout='below']) {
     block-size: auto;
     min-block-size: 0;
-    /* Growing with the content is the default, but a parent that gives the list a height (a box 24rem
-     * tall on a phone) bounds it: the cap resolves only against a definite parent height, and the
-     * panes then scroll inside the box instead of spilling over whatever follows it. Without a
-     * definite parent height the cap is none and the page scrolls as before. */
-    max-block-size: 100%;
-    /* The box scrolls the panes up and down, never sideways: a scrolling axis turns the other one
-     * from visible to auto, and a pane's wide content would then scroll the whole stacked list. */
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior-block: contain;
+    /* No box of its own, so no scroller of its own: a scroll box on the list turns the sideways
+     * axis from visible to auto too, and every pane laid out beside the open one, or hit area that
+     * overhangs a row, would then scroll or be cut off inside it (the chats page at 375px). */
   }
 
   .cinder-list-detail:is([data-cinder-layout='stacked'], [data-cinder-layout='below'])
