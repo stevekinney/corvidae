@@ -450,8 +450,15 @@ const REPOSITORY_PATH = /components\/core\/(?:src|scripts)\/[\w.@/-]*[\w@-]/g;
 
 /** Rewrites each repository-relative mention of a moved path in a text file. */
 function rewriteMentions(plan: Plan, file: string): void {
-  // A criteria ledger records the paths as they were when its evidence was gathered.
-  if (UNREWRITTEN.has(file) || file.startsWith('documentation/criteria-ledger/')) return;
+  // A criteria ledger records the paths as they were when its evidence was gathered, and the
+  // coordinator's tests and fixtures name paths as the examples of a simulated diff, not as files.
+  if (
+    UNREWRITTEN.has(file) ||
+    file.startsWith('documentation/criteria-ledger/') ||
+    file.startsWith('scripts/chef/')
+  ) {
+    return;
+  }
   const source = readFileSync(join(plan.root, file), 'utf8');
   if (!source.includes('components/core/')) return;
   const text = source.replace(REPOSITORY_PATH, (path) => {
