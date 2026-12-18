@@ -47,13 +47,24 @@
  */
 
 import { Glob } from 'bun';
+import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parse } from 'postcss';
 
 const repository = resolve(import.meta.dir, '../../..');
 const baselinePath = join(import.meta.dir, 'component-fixed-text-height-baseline.json');
+// Every component workspace holds its stylesheets under its own `src/components`, and core keeps
+// the shared utilities.
 const roots = [
-  { directory: 'components/core/src/components', pattern: '**/*.css' },
+  ...readdirSync(join(repository, 'components'))
+    .toSorted()
+    .filter((workspace) =>
+      existsSync(join(repository, 'components', workspace, 'src', 'components')),
+    )
+    .map((workspace) => ({
+      directory: `components/${workspace}/src/components`,
+      pattern: '**/*.css',
+    })),
   { directory: 'components/core/src/styles', pattern: 'utilities.css' },
   { directory: 'components/core/src/styles', pattern: 'components/*.css' },
 ];
@@ -67,7 +78,7 @@ const FLEXIBLE_UNIT = /%|\b[\d.]*(?:d|s|l)?v[hw]\b|\b[\d.]*(?:cqb|cqh|lh)\b/i;
 
 /** Class or element name fragments that mark a box which cannot hold text. */
 const NON_TEXT_BOX =
-  /icon|glyph|svg|chevron|caret|spinner|dot\b|__dot|marker|swatch|thumb|track|ramp|rail|handle|grabber|pill|connector|rule\b|__rule|tick|arrow|progress|indicator|image|\bimg\b|avatar|__art|media|skeleton|sr-only|live|announcer|sentinel|proxy|anchor|viewport|drag-preview|\bspan\b|plot|star|fold|tail|check\b|__check|monogram|leading-tile|logo|photo|line\b|__line|stamp|\bpicture\b|\bvideo\b|placeholder|backdrop|resizer|switch|playhead|disclosure|mark\b|__mark|pending|unknown|cursor|checkbox|radio\b|__radio|toggle\b|__remove|__clear|__dismiss|__close|__copy|__toggle|__control|__cell-token|:only-child/i;
+  /icon|glyph|svg|chevron|caret|spinner|dot\b|__dot|marker|swatch|thumb|track|ramp|rail|handle|grabber|pill|connector|rule\b|__rule|tick|arrow|progress|indicator|image|\bimg\b|avatar|__art|media|skeleton|sr-only|live|announcer|sentinel|proxy|anchor|viewport|drag-preview|\bspan\b|plot|star|fold|tail|check\b|__check|monogram|leading-tile|logo|photo|line\b|__line|stamp|\bpicture\b|\bvideo\b|placeholder|backdrop|resizer|switch|playhead|disclosure|mark\b|__mark|pending|unknown|cursor|checkbox|radio\b|__radio|toggle\b|__remove|__clear|__dismiss|__close|__copy|__toggle|__control|__cell-token|__social-link|:only-child/i;
 
 const SELECTOR_TAIL_PSEUDO_ELEMENT = /::?(?:before|after|-webkit-[\w-]+)\s*$/;
 

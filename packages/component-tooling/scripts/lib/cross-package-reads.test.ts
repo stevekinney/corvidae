@@ -74,7 +74,7 @@ describe('relativePathReads', () => {
     const file = 'components/core/src/components/chip/chip.test.ts';
     expect(relativePathReads(source, file)).toHaveLength(4);
     expect(relativePathReads(source, file, { skipImports: true })).toEqual([
-      'components/skeleton/src/components/skeleton/skeleton.css',
+      'components/core/src/components/skeleton/skeleton.css',
     ]);
   });
 

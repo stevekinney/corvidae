@@ -6,6 +6,9 @@
   "components/command-menu/src/components/command-item/command-item.css": [
     ".cinder-command-item__leading | block-size"
   ],
+  "components/data-list/src/components/stacked-list-item/stacked-list-item.css": [
+    ".cinder-stacked-list-item .cinder-stacked-list-item__actions-trigger.cinder-dropdown-trigger | block-size"
+  ],
   "components/drawer/src/components/drawer/drawer.css": [
     ".cinder-drawer__panel[data-cinder-detent='peek'] | height"
   ],
@@ -15,10 +18,10 @@
   "components/person-card/src/components/person-card/person-card.css": [
     ".cinder-person-card__link | block-size"
   ],
-  "components/data-list/src/components/stacked-list-item/stacked-list-item.css": [
-    ".cinder-stacked-list-item .cinder-stacked-list-item__actions-trigger.cinder-dropdown-trigger | block-size"
-  ],
   "components/statistic/src/components/statistic/statistic.css": [
     ".cinder-statistic__trend | block-size"
+  ],
+  "components/steps/src/components/steps/steps.css": [
+    ".cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item | block-size"
   ]
 }
