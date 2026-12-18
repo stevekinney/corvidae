@@ -452,12 +452,14 @@ async function vendorFoundationClosure(stage: string): Promise<void> {
 }
 
 await ensureCinderGenerated({ stdout: 2 });
-await $`bun run types 1>&2`.cwd(cinderWorkspace);
 if (isCinder) {
   // One process per share of the vendored workspaces, never one per workspace: each family is a
-  // workspace, and a process each cost more than the release's deadline.
+  // workspace, and a process each cost more than the release's deadline. The workspaces go in
+  // dependency order, and Cinder's own declarations come after them, since it depends on every
+  // family: a cold tree has no `.types` for a package to read until its dependency has emitted.
   await emitDeclarationsForPackages(vendoredSources.map(({ directory }) => directory));
 }
+await $`bun run types 1>&2`.cwd(cinderWorkspace);
 if (!isCinder) {
   // The foundation modules a package imports are vendored with their declarations.
   await $`bun run types 1>&2`.cwd(foundationWorkspace);

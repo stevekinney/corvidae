@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { copyFile, mkdir, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
@@ -94,33 +95,80 @@ export async function emitDeclarations(packageRoot: string): Promise<void> {
  * packages in turn. A release of Cinder emits every vendored workspace's declarations, and a
  * process each costs more than the release's whole deadline once the split gives it two hundred
  * packages.
+ *
+ * A package's declarations resolve each package it depends on through that package's own
+ * `.types`, so a package is emitted only after every package it depends on is complete: the
+ * packages go in levels of the dependency graph (what `turbo run types` orders by `^types`), the
+ * processes of a level emit packages none of which reads another's output, and the next level
+ * starts when they all exit. No process reads a `.types` another is still writing, on a cold tree
+ * or a warm one.
  */
 export async function emitDeclarationsForPackages(
   packageRoots: readonly string[],
   processes: number = Math.min(4, availableParallelism()),
 ): Promise<void> {
-  const shares = Array.from(
-    { length: Math.max(1, Math.min(processes, packageRoots.length)) },
-    () => new Array<string>(),
-  );
-  // Round-robin, so each share holds a mix of large and small packages.
-  for (const [index, packageRoot] of packageRoots.entries()) {
-    shares[index % shares.length]?.push(packageRoot);
+  for (const level of dependencyLevels(packageRoots)) {
+    const shares = Array.from(
+      { length: Math.max(1, Math.min(processes, level.length)) },
+      () => new Array<string>(),
+    );
+    // Round-robin, so each share holds a mix of large and small packages.
+    for (const [index, packageRoot] of level.entries()) {
+      shares[index % shares.length]?.push(packageRoot);
+    }
+    const failures: string[] = [];
+    await Promise.all(
+      shares.map(async (share) => {
+        if (share.length === 0) return;
+        const child = Bun.spawn([process.execPath, import.meta.path, ...share], {
+          stdout: 'inherit',
+          stderr: 'inherit',
+        });
+        const code = await child.exited;
+        if (code !== 0)
+          failures.push(`${share.length} package(s) starting at ${share[0]}: exit ${code}`);
+      }),
+    );
+    if (failures.length > 0) throw new Error(`Declaration emit failed: ${failures.join('; ')}`);
   }
-  const failures: string[] = [];
-  await Promise.all(
-    shares.map(async (share) => {
-      if (share.length === 0) return;
-      const child = Bun.spawn([process.execPath, import.meta.path, ...share], {
-        stdout: 'inherit',
-        stderr: 'inherit',
-      });
-      const code = await child.exited;
-      if (code !== 0)
-        failures.push(`${share.length} package(s) starting at ${share[0]}: exit ${code}`);
-    }),
-  );
-  if (failures.length > 0) throw new Error(`Declaration emit failed: ${failures.join('; ')}`);
+}
+
+/**
+ * The packages grouped by depth in the graph of the dependencies they declare among themselves:
+ * level 0 depends on none of the others, level n on a package of level n - 1 at most. A package
+ * that depends on one of the set through a cycle is placed as if the edge back were absent.
+ */
+export function dependencyLevels(packageRoots: readonly string[]): string[][] {
+  const packages = packageRoots.map((packageRoot) => {
+    const manifest = JSON.parse(
+      readFileSync(join(resolve(packageRoot), 'package.json'), 'utf8'),
+    ) as Record<string, Record<string, string> | string | undefined>;
+    const declared = ['dependencies', 'peerDependencies', 'optionalDependencies'].flatMap((field) =>
+      Object.keys((manifest[field] as Record<string, string> | undefined) ?? {}),
+    );
+    return { root: packageRoot, name: manifest['name'] as string, declared };
+  });
+  const byName = new Map(packages.map((entry) => [entry.name, entry]));
+  const levels = new Map<string, number>();
+  const levelOf = (name: string, path: ReadonlySet<string>): number => {
+    const known = levels.get(name);
+    if (known !== undefined) return known;
+    const entry = byName.get(name);
+    if (entry === undefined || path.has(name)) return -1;
+    const next = new Set(path).add(name);
+    const below = entry.declared
+      .filter((dependency) => byName.has(dependency))
+      .map((dependency) => levelOf(dependency, next));
+    const level = Math.max(-1, ...below) + 1;
+    levels.set(name, level);
+    return level;
+  };
+  const grouped: string[][] = [];
+  for (const entry of packages) {
+    const level = levelOf(entry.name, new Set());
+    (grouped[level] ??= []).push(entry.root);
+  }
+  return grouped.filter((group) => group.length > 0);
 }
 
 if (import.meta.main) {
