@@ -13,6 +13,7 @@ import editorManifest from '../components/editor/package.json';
 import foundationManifest from '../components/foundation/package.json';
 import tokensManifest from '../components/tokens/package.json';
 import repositoryManifest from '../package.json';
+import { emitDeclarationsForPackages } from '../packages/component-tooling/scripts/emit-declarations.ts';
 import { familyPackageRoots } from '../packages/component-tooling/scripts/lib/component-families.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import {
@@ -453,7 +454,9 @@ async function vendorFoundationClosure(stage: string): Promise<void> {
 await ensureCinderGenerated({ stdout: 2 });
 await $`bun run types 1>&2`.cwd(cinderWorkspace);
 if (isCinder) {
-  for (const { directory } of vendoredSources) await $`bun run types 1>&2`.cwd(directory);
+  // One process per share of the vendored workspaces, never one per workspace: each family is a
+  // workspace, and a process each cost more than the release's deadline.
+  await emitDeclarationsForPackages(vendoredSources.map(({ directory }) => directory));
 }
 if (!isCinder) {
   // The foundation modules a package imports are vendored with their declarations.

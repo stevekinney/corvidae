@@ -5,7 +5,16 @@
  */
 
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 
@@ -46,6 +55,13 @@ function writeComponent(componentsRoot: string, id: string, examples = false): v
   write(join(componentsRoot, id, `${id}.types.ts`), 'export type Props = Record<string, never>;\n');
   write(join(componentsRoot, id, `${id}.meta.json`), META);
   if (examples) write(join(componentsRoot, id, `${id}.examples.json`), '{}\n');
+  // A package declares its components; no generator finds one by reading a directory.
+  const manifestPath = join(dirname(dirname(componentsRoot)), 'package.json');
+  if (existsSync(manifestPath)) {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { components?: string[] };
+    manifest.components = [...(manifest.components ?? []), id];
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+  }
 }
 
 /** A package a workspace dependency resolves to: a barrel at `src/index.ts` and a manifest. */

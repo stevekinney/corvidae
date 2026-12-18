@@ -2,6 +2,14 @@
   "name": "@lostgradient/chat",
   "private": true,
   "type": "module",
+  "components": [
+    "chat",
+    "chat-composer-popover",
+    "chat-conversation-header",
+    "chat-conversation-list",
+    "chat-navigation-rail",
+    "chat-sub-session"
+  ],
   "imports": {
     "#default-code-highlighter": {
       "explicit-code-highlighter": "./src/lib/components/chat/explicit-code-highlighter.ts",

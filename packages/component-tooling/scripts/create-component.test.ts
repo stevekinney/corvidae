@@ -24,6 +24,7 @@ import {
   buildContext,
   createOne,
   planFiles,
+  registerComponent,
   renderAccessibilityReview,
   renderIndex,
   renderMeta,
@@ -44,6 +45,34 @@ describe('buildContext', () => {
     // The printed scaffold location and root-barrel path use relativeDirectory;
     // for a stable component it is just the bare name.
     expect(context.relativeDirectory).toBe('my-widget');
+  });
+
+  it('puts a component with no family in a new workspace named after it', () => {
+    const context = buildContext('my-widget');
+    expect(context.newFamily).toBe(true);
+    expect(context.family).toBe('my-widget');
+    expect(context.familyRoot).toBe(resolve(import.meta.dir, '../../../components/my-widget'));
+    expect(context.directory).toBe(join(context.familyRoot, 'src', 'components', 'my-widget'));
+  });
+
+  it('puts a component in the existing family workspace the option names', () => {
+    const context = buildContext('my-widget', { family: 'button' });
+    expect(context.newFamily).toBe(false);
+    expect(context.directory).toBe(
+      resolve(import.meta.dir, '../../../components/button/src/components/my-widget'),
+    );
+  });
+
+  it('refuses a family that is not a workspace, and a new family that already is one', () => {
+    expect(() => buildContext('my-widget', { family: 'no-such-family' })).toThrow(
+      /is not a workspace/,
+    );
+    expect(() => buildContext('button')).toThrow(/already exists; pass --family button/);
+  });
+
+  it('never writes below core, which holds no component', () => {
+    const { directory } = buildContext('my-widget', { family: 'button' });
+    expect(directory).not.toContain(join('components', 'core'));
   });
 
   it('rejects a nested path', () => {
@@ -155,7 +184,7 @@ describe('renderReadme', () => {
     const readme = renderReadme(buildContext('my-widget'));
 
     expect(readme).toContain(
-      '[component authoring pre-flight](../../../README.md#component-authoring-checklist)',
+      '[component authoring pre-flight](../../../../core/README.md#component-authoring-checklist)',
     );
     expect(readme).toContain("import { MyWidget } from '@lostgradient/cinder';");
     expect(readme).not.toContain(renderComponentAuthoringChecklist());
@@ -165,10 +194,10 @@ describe('renderReadme', () => {
     const stable = buildContext('my-widget');
     const checklistHeading = '### Component authoring checklist';
 
-    expect(resolve(stable.directory, '../../../README.md')).toBe(
+    expect(resolve(stable.directory, '../../../../core/README.md')).toBe(
       resolve(import.meta.dir, '../../../components/core/README.md'),
     );
-    expect(existsSync(resolve(stable.directory, '../../../README.md'))).toBe(true);
+    expect(existsSync(resolve(stable.directory, '../../../../core/README.md'))).toBe(true);
     expect(
       readFileSync(join(import.meta.dir, '../../../components/core/README.md'), 'utf8'),
     ).toContain(checklistHeading);
@@ -251,15 +280,81 @@ describe('planFiles', () => {
       expect(paths.some((path) => path.endsWith(suffix))).toBe(true);
     }
   });
+
+  it('writes the workspace of a new family and only the component for an existing one', () => {
+    const fresh = planFiles(buildContext('my-widget')).map((file) => file.path);
+    for (const file of ['package.json', 'tsconfig.json', 'src/index.ts', 'src/styles/index.css']) {
+      expect(fresh.some((path) => path.endsWith(`components/my-widget/${file}`))).toBe(true);
+    }
+    const existing = planFiles(buildContext('my-widget', { family: 'button' })).map(
+      (file) => file.path,
+    );
+    expect(existing.some((path) => path.endsWith('package.json'))).toBe(false);
+  });
+
+  it('gives a new family the manifest of every family, with its own name and a lint script', () => {
+    const manifest = JSON.parse(
+      planFiles(buildContext('my-widget')).find((file) => file.path.endsWith('package.json'))!
+        .content,
+    ) as { name: string; scripts: Record<string, string> };
+    expect(manifest.name).toBe('@lostgradient/my-widget');
+    expect(Object.keys(manifest.scripts)).toEqual(
+      expect.arrayContaining(['metadata', 'lint', 'typecheck', 'test']),
+    );
+  });
 });
 
 function temporaryContext(root: string, inputName: string): CreationContext {
-  const base = buildContext(inputName);
-  return {
-    ...base,
-    directory: join(root, 'components', base.relativeDirectory),
-  };
+  return buildContext(inputName, { componentsRoot: join(root, 'components') });
 }
+
+describe('registerComponent', () => {
+  it('adds a new family to core as a workspace dependency, sorted', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'create-component-register-'));
+    try {
+      await mkdir(join(root, 'components', 'core'), { recursive: true });
+      await writeFile(
+        join(root, 'components', 'core', 'package.json'),
+        JSON.stringify({
+          dependencies: { '@lostgradient/zebra': 'workspace:*', svelte: 'catalog:' },
+        }),
+      );
+      registerComponent(temporaryContext(root, 'my-widget'), root);
+      const { dependencies } = JSON.parse(
+        readFileSync(join(root, 'components', 'core', 'package.json'), 'utf8'),
+      ) as { dependencies: Record<string, string> };
+      expect(Object.keys(dependencies)).toEqual([
+        '@lostgradient/my-widget',
+        '@lostgradient/zebra',
+        'svelte',
+      ]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("exports a component of an existing family from the family's barrel", async () => {
+    const root = await mkdtemp(join(tmpdir(), 'create-component-register-'));
+    try {
+      const family = join(root, 'components', 'button');
+      await mkdir(join(family, 'src'), { recursive: true });
+      await writeFile(join(family, 'package.json'), '{}');
+      await writeFile(
+        join(family, 'src', 'index.ts'),
+        "export { default as Button } from './a.ts';\n",
+      );
+      registerComponent(
+        buildContext('my-widget', { family: 'button', componentsRoot: join(root, 'components') }),
+        root,
+      );
+      expect(readFileSync(join(family, 'src', 'index.ts'), 'utf8')).toBe(
+        "export { default as Button } from './a.ts';\nexport { default as MyWidget } from './components/my-widget/index.ts';\n",
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('createOne', () => {
   it('scaffolds every planned file when nothing collides', async () => {

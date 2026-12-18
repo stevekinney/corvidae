@@ -642,7 +642,7 @@ export async function scan(
 
 /**
  * Whether a directory is a real, directory-shaped component: the predicate of
- * `discoverMetaComponents` in `lib/component-meta.ts` (which
+ * `declaredComponents` in `lib/component-meta.ts` (which
  * `check-component-inventory.ts` and the artifact/schema/manifest generators
  * all rely on) plus one more condition. A directory qualifies only when it
  * contains BOTH `<name>.svelte` and `<name>.types.ts` — the marker that the
@@ -664,7 +664,7 @@ function isComponentDirectory(directory: string, name: string): boolean {
 /**
  * Existing component directory names (kebab-case), e.g. `avatar`,
  * `avatar-group`, `statistic`, `statistic-group`. Only directories that pass `isComponentDirectory` count,
- * matching what `discoverComponentDirectories()` would enumerate. Used to
+ * matching the components a package declares (`declaredComponents`). Used to
  * catch a NEW component name that is a bare plural of an existing singular
  * component instead of `<Singular>Group`. With no argument it reads every
  * Cinder family's components directory.

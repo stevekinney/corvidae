@@ -3,6 +3,9 @@
   "private": true,
   "description": "Browser terminal component and controller for Corvidae, rendered with the selected terminal engine.",
   "type": "module",
+  "components": [
+    "terminal"
+  ],
   "exports": {
     ".": {
       "types": "./.types/src/index.d.ts",

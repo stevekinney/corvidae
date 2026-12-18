@@ -24,7 +24,7 @@ describe('component artifact import boundaries', () => {
     const source = await readScript('generate-component-artifacts.ts');
 
     expect(source).not.toMatch(
-      /export\s+(?:\*\s+from\s+['"].*component-meta|(?:type\s+)?\{[^}]*discoverComponentDirectories)/s,
+      /export\s+(?:\*\s+from\s+['"].*component-meta|(?:type\s+)?\{[^}]*declaredComponentDirectories)/s,
     );
     expect(source).not.toMatch(
       /export\s+(?:\*\s+from\s+['"].*component-artifact-operations|(?:async\s+function|(?:type\s+)?\{[^}]*checkComponentArtifacts))/s,

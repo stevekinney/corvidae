@@ -16,7 +16,7 @@ import { assertPrettierResolvesToRoot } from './lib/prettier-resolution.ts';
 
 import { generateSchemaForComponent, type GenerateResult } from './generate-component-schema.ts';
 import { generateVariablesForComponent } from './generate-component-variables.ts';
-import { discoverComponentDirectories, type DiscoveredComponent } from './lib/component-meta.ts';
+import { declaredComponentDirectories, type DiscoveredComponent } from './lib/component-meta.ts';
 import { CINDER_PACKAGE_ROOT } from './lib/component-package.ts';
 import { readComponentMetadata } from './lib/metadata-files.ts';
 import { renderComponentReadme } from './render-component-readme.ts';
@@ -146,7 +146,7 @@ export interface DriftIssue {
 export async function checkComponentArtifacts(
   packageRoot: string = CINDER_PACKAGE_ROOT,
 ): Promise<DriftIssue[]> {
-  const components = discoverComponentDirectories(packageRoot);
+  const components = declaredComponentDirectories(packageRoot);
   const issues: DriftIssue[] = [];
   for (const component of components) {
     if (!existsSync(join(component.directory, 'README.md'))) {

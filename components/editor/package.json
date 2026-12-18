@@ -2,6 +2,13 @@
   "name": "@lostgradient/editor",
   "private": true,
   "type": "module",
+  "components": [
+    "diff-review",
+    "diff-review-comments",
+    "diff-viewer",
+    "markdown-editor",
+    "review-editor"
+  ],
   "exports": {
     ".": {
       "types": "./.types/src/index.d.ts",

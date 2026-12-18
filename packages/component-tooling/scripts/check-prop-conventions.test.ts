@@ -496,7 +496,7 @@ describe('check-prop-conventions component-name directory scan', () => {
     // inventory changes. The adjacent "grandfathers tabs/tab" test below is
     // what still exercises the real package tree.
     //
-    // Mirrors discoverMetaComponents()'s canonical predicate: a
+    // Mirrors the canonical predicate of a declared component (`declaredComponents`): a
     // directory only counts once it has BOTH `<name>.svelte` and
     // `<name>.types.ts` siblings, so a bare directory (`incomplete-widget`,
     // no files yet) and a support directory (`_internal`, `icons`) must not

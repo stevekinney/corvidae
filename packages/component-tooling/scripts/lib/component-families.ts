@@ -16,10 +16,13 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 import {
-  discoverComponentDirectories,
-  discoverMetaComponents,
+  declaredComponentDirectories,
+  declaredComponents,
   type DiscoveredComponent,
 } from './component-meta.ts';
+
+/** The dependencies of core that hold no family: the shared partials and the tokens. */
+const SHARED_WORKSPACES = new Set(['foundation', 'tokens']);
 
 /** One component and where it lives. */
 export type ResolvedComponent = {
@@ -55,7 +58,15 @@ export function familyPackageRoots(coreRoot: string): string[] {
       readFileSync(join(packageRoot, 'package.json'), 'utf8'),
     ) as { name?: string };
     if (packageName !== name) continue;
-    if (discoverMetaComponents(packageRoot).length === 0) continue;
+    // Foundation and tokens are dependencies of the same kind that own no component of their own.
+    // Judged by name and directory, never by the family map, which `derive-families.ts` derives
+    // from the families this finds.
+    if (
+      SHARED_WORKSPACES.has(name.slice('@lostgradient/'.length)) ||
+      !existsSync(join(packageRoot, 'src', 'components'))
+    ) {
+      continue;
+    }
     roots.push(packageRoot);
   }
   return roots;
@@ -144,7 +155,7 @@ export function discoverCinderComponentDirectories(
   coreRoot: string = CORE_ROOT,
 ): DiscoveredComponent[] {
   return cinderPackageRoots(coreRoot)
-    .flatMap((root) => discoverComponentDirectories(root))
+    .flatMap((root) => declaredComponentDirectories(root))
     .toSorted((left, right) => left.name.localeCompare(right.name));
 }
 
@@ -168,7 +179,7 @@ export function resolvePackageComponents(
   const roots = [root, ...(options.includeFamilies === true ? familyPackageRoots(root) : [])];
   const byId = new Map<string, ResolvedComponent>();
   for (const ownerRoot of roots) {
-    for (const component of discoverMetaComponents(ownerRoot)) {
+    for (const component of declaredComponents(ownerRoot)) {
       const resolved: ResolvedComponent = {
         id: component.id,
         directory: component.directory,

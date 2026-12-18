@@ -10,8 +10,8 @@
  * from `compound.parts`.
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 
 import type { CategoryId, StatusLevel } from '../../src/manifest.meta.ts';
 import { categories, statusLevels } from '../../src/manifest.meta.ts';
@@ -154,34 +154,59 @@ export function componentsRootOf(packageRoot: string): string {
 /** One component directory: its absolute path and its kebab-case name. */
 export type DiscoveredComponent = { directory: string; name: string };
 
+/** `families.json`: the committed map of Cinder's families and the components each holds. */
+const FAMILY_MAP_PATH = join(cinderRoot, '../../packages/component-tooling/families.json');
+const COMPONENTS_DIRECTORY = join(cinderRoot, '..');
+let familyMap: { packages: Record<string, { kind: string; components: string[] }> } | undefined;
+
 /**
- * Every component directory of a package, as {@link discoverMetaComponents} finds them, by name
- * for the generators that name a component by its directory.
+ * The component ids a package declares, none of them read from its directories. A Cinder family
+ * (a workspace beside core that `families.json` lists) holds the components the map gives it;
+ * `derive-families.ts --check` fails when the map and the tree disagree. Any other component
+ * package (chat, editor, terminal) lists its components in its own `package.json` `components`
+ * field. Core, the aggregator, declares none: its components are its families'.
  */
-export function discoverComponentDirectories(packageRoot: string): DiscoveredComponent[] {
-  return discoverMetaComponents(packageRoot).map(({ id, directory }) => ({
-    directory,
-    name: id,
-  }));
+function declaredComponentIds(packageRoot: string): string[] {
+  const manifestPath = join(packageRoot, 'package.json');
+  if (!existsSync(manifestPath)) return [];
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+    name?: string;
+    components?: string[];
+  };
+  if (Array.isArray(manifest.components)) return manifest.components;
+  const beside = resolve(packageRoot, '..') === resolve(COMPONENTS_DIRECTORY);
+  const name = manifest.name?.startsWith('@lostgradient/')
+    ? manifest.name.slice('@lostgradient/'.length)
+    : undefined;
+  if (!beside || name === undefined) return [];
+  familyMap ??= JSON.parse(readFileSync(FAMILY_MAP_PATH, 'utf8')) as NonNullable<typeof familyMap>;
+  const entry = Object.hasOwn(familyMap.packages, name) ? familyMap.packages[name] : undefined;
+  return entry?.kind === 'family' ? entry.components : [];
 }
 
 /**
- * Every component directory of a package: a directory under its components root, not `icons/`
- * and not underscore-prefixed, that holds `<name>.svelte`. Sorted by id.
+ * Every component a package declares (`declaredComponentIds`) that has metadata: not `icons` and
+ * not underscore-prefixed, which are parts and internals. Sorted by id. A declared component with
+ * no `<id>/<id>.svelte` is a stale declaration, and throws.
  */
-export function discoverMetaComponents(packageRoot: string): MetaComponent[] {
+export function declaredComponents(packageRoot: string): MetaComponent[] {
   const root = componentsRootOf(packageRoot);
-  if (!existsSync(root)) return [];
-  return readdirSync(root, { withFileTypes: true })
-    .filter(
-      (entry) =>
-        entry.isDirectory() &&
-        !entry.name.startsWith('_') &&
-        entry.name !== 'icons' &&
-        existsSync(join(root, entry.name, `${entry.name}.svelte`)),
-    )
-    .map((entry) => ({ id: entry.name, directory: join(root, entry.name), packageRoot }))
-    .toSorted((left, right) => (left.id < right.id ? -1 : 1));
+  return declaredComponentIds(packageRoot)
+    .filter((id) => !id.startsWith('_') && id !== 'icons')
+    .toSorted((left, right) => (left < right ? -1 : 1))
+    .map((id) => {
+      if (!existsSync(join(root, id, `${id}.svelte`))) {
+        throw new Error(
+          `${packageRoot} declares the component "${id}", but ${join(root, id, `${id}.svelte`)} does not exist.`,
+        );
+      }
+      return { id, directory: join(root, id), packageRoot };
+    });
+}
+
+/** The directories of a package's declared components, by name, for the generators that name a component by its directory. */
+export function declaredComponentDirectories(packageRoot: string): DiscoveredComponent[] {
+  return declaredComponents(packageRoot).map(({ id, directory }) => ({ directory, name: id }));
 }
 
 /** The `$schema` value a `<name>.meta.json` in `directory` carries. */
@@ -586,7 +611,7 @@ export function readPackageMeta(
 } {
   const metadata: ComponentMeta[] = [];
   const errors: ExtractError[] = [];
-  for (const component of discoverMetaComponents(packageRoot)) {
+  for (const component of declaredComponents(packageRoot)) {
     const result = readComponentMeta(component.directory, component.id, repositoryRoot);
     if (result.ok) metadata.push(result.metadata);
     else errors.push(result.error);

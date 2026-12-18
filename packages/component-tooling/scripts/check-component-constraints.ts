@@ -25,7 +25,7 @@ import type {
   Predicate,
 } from '../../../components/foundation/src/_internal/constraints.ts';
 import { discoverCinderComponentDirectories } from './lib/component-families.ts';
-import { discoverComponentDirectories } from './lib/component-meta.ts';
+import { declaredComponentDirectories } from './lib/component-meta.ts';
 import { isObjectRecord } from './validation-utilities.ts';
 
 // ---------------------------------------------------------------------------
@@ -329,7 +329,7 @@ export async function checkComponentConstraints(packageRoot?: string): Promise<C
   const components =
     packageRoot === undefined
       ? discoverCinderComponentDirectories()
-      : discoverComponentDirectories(packageRoot);
+      : declaredComponentDirectories(packageRoot);
   for (const component of components) {
     const file = `${component.name}.constraints.json`;
     const path = join(component.directory, file);

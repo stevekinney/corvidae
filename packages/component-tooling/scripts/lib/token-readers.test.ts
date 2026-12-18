@@ -24,6 +24,12 @@ function packageOf(files: Record<string, string>): {
   const root = join(base, 'package');
   const partials = join(base, 'styles', 'components');
   mkdirSync(partials, { recursive: true });
+  // A package declares its components; no generator finds one by reading a directory.
+  const declared = Object.keys(files)
+    .map((path) => /^src\/components\/([^/]+)\/\1\.svelte$/.exec(path)?.[1])
+    .filter((name): name is string => name !== undefined && !name.startsWith('_'));
+  mkdirSync(root, { recursive: true });
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ components: declared }));
   for (const [path, text] of Object.entries(files)) {
     // `partials/_x.css` is foundation's `styles/components/_x.css`; `styles/x.css` is its own.
     const target = path.startsWith('partials/')

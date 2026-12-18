@@ -982,6 +982,46 @@ function syncTestScripts(plan: Plan, workspace: Workspace): void {
   }
 }
 
+/**
+ * The files of a new family workspace, as `[path below the workspace, content]`: what the
+ * `families` stage writes, for `create-component.ts` to write for a component with no family yet.
+ * The family's entries name the component's barrel; its stylesheet entry starts empty, since a
+ * new component has no stylesheet until it is written.
+ */
+export function familyScaffoldFiles(
+  name: string,
+  components: readonly string[],
+): { path: string; content: string }[] {
+  const lanes = { fast: true, slow: false };
+  const workspace: Workspace = {
+    name,
+    directory: `components/${name}`,
+    packageName: `${SCOPE}${name}`,
+  };
+  return [
+    { path: 'package.json', content: `${JSON.stringify(familyManifest(name, lanes), null, 2)}\n` },
+    { path: 'tsconfig.json', content: TSCONFIG },
+    { path: 'tsconfig.browser.json', content: TSCONFIG_BROWSER },
+    { path: 'bunfig.toml', content: BUNFIG },
+    { path: 'src/ambient.d.ts', content: AMBIENT },
+    { path: 'README.md', content: familyReadme(workspace, components, lanes) },
+    {
+      path: 'src/index.ts',
+      content: `/** The components of \`${workspace.packageName}\`, which \`${CORE_PACKAGE}\` re-exports from its root. */\n${components
+        .toSorted()
+        .map(
+          (component) =>
+            `export { default as ${pascalName(component)} } from './components/${component}/index.ts';`,
+        )
+        .join('\n')}\n`,
+    },
+    {
+      path: 'src/styles/index.css',
+      content: `/* The stylesheets of \`${workspace.packageName}\`, in Cinder's cascade order. */\n`,
+    },
+  ];
+}
+
 function scaffold(plan: Plan, workspace: Workspace): void {
   const { directory } = workspace;
   if (!existsSync(join(plan.root, directory, 'package.json'))) {

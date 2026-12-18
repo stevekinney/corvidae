@@ -67,7 +67,7 @@ function writeJson(path: string, value: unknown): void {
  * runs each family's task itself (core's `metadata` depends on `^metadata`), so it never passes it.
  */
 async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Promise<void> {
-  const { discoverComponentDirectories } = await import('./lib/component-meta.ts');
+  const { declaredComponentDirectories } = await import('./lib/component-meta.ts');
   const { generateComponentMetadataInWorkers } =
     await import('./generate-component-metadata-parallel.ts');
   const { familyPackageRoots } = await import('./lib/component-families.ts');
@@ -75,7 +75,7 @@ async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Pro
     withFamilies && pkg.isCinder
       ? [...familyPackageRoots(pkg.root).map((root) => componentPackage(root)), pkg]
       : [pkg];
-  const discovered = packages.map((entry) => discoverComponentDirectories(entry.root));
+  const discovered = packages.map((entry) => declaredComponentDirectories(entry.root));
   // Core is the aggregator and holds no component: its `.metadata/` is its families' copied in.
   for (const [index, entry] of packages.entries()) {
     if (!entry.isCinder && discovered[index]!.length === 0)
@@ -232,10 +232,10 @@ async function runCheckMode(pkg: ComponentPackage): Promise<void> {
 }
 
 async function runFixMode(pkg: ComponentPackage, targetName: string | undefined): Promise<void> {
-  const { discoverComponentDirectories } = await import('./lib/component-meta.ts');
+  const { declaredComponentDirectories } = await import('./lib/component-meta.ts');
   const { generateArtifactsForComponent, writeReadme } =
     await import('./component-artifact-operations.ts');
-  const components = discoverComponentDirectories(pkg.root);
+  const components = declaredComponentDirectories(pkg.root);
   const filtered = targetName
     ? components.filter((component) => component.name === targetName)
     : components;
