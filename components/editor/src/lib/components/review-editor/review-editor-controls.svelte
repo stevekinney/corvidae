@@ -489,10 +489,14 @@
     }
   }
 
-  /* The word "Changes" goes below 56rem, as the "Copy as" word does: the formatting actions keep
-     * the room at 848px. */
+  /* The word "Changes" goes below 56rem, as the "Copy as" word does, and so do the view tabs'
+     * glyphs (their words stay): the formatting actions keep the room at 848px. */
   @container (max-width: 56rem) {
     .controls-diff-statistics-label {
+      display: none;
+    }
+
+    .controls-leading :global([role='tablist'] .cinder-icon-xs) {
       display: none;
     }
   }
@@ -502,9 +506,11 @@
       flex: 0 0 auto;
     }
 
+    /* The toolbar pads by the ring width on each side (the rule above), so its slot is the control
+     * plus both paddings: the one button it holds then sits inside its edge. */
     .controls-formatting :global(.editor-toolbar) {
-      inline-size: var(--cinder-control-height-sm);
-      max-inline-size: var(--cinder-control-height-sm);
+      inline-size: calc(var(--cinder-control-height-sm) + 2 * var(--cinder-ring-width));
+      max-inline-size: calc(var(--cinder-control-height-sm) + 2 * var(--cinder-ring-width));
       flex: 0 0 auto;
     }
 

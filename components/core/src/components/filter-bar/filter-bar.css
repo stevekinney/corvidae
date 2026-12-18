@@ -190,6 +190,9 @@
     flex-flow: row-reverse wrap;
     justify-content: flex-end;
     align-content: flex-start;
+    /* Select keeps its text row as tall as its content; this row is one line whatever it holds,
+     * and a minimum over the maximum would show the wrapped prefix on a second line. */
+    min-block-size: 0;
     max-block-size: 1lh;
     overflow: hidden;
   }

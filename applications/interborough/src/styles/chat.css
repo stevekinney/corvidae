@@ -366,14 +366,6 @@
   overflow: hidden;
 }
 
-/* Stacked on a phone ListDetail grows with its content, and the open chat has none of its own: the
- * Chat surface fills the box it is given. Bounded by the page's region (the stacked list's cap),
- * a list as tall as its content turns the region into a scroller around a chat that scrolls
- * itself. The page gives the stacked list the region's height, so the chat fills it. */
-.ib-chats__list-detail:is([data-cinder-layout='stacked'], [data-cinder-layout='below']) {
-  block-size: 100%;
-}
-
 /* A new chat that cannot work yet: why, and the missing step, centred where the composer would be. */
 .weft-chat-not-ready {
   display: grid;

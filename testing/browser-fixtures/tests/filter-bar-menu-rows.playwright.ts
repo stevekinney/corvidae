@@ -130,6 +130,13 @@ test.describe('FilterBar menu rows on a phone', () => {
                 ({ candidate, right, hitRight }) =>
                   `${candidate.tagName.toLowerCase()}.${String(candidate.getAttribute('class')).slice(0, 60)} ${Math.round(right)} hit ${Math.round(hitRight)}`,
               ),
+            scrollers: [...document.querySelectorAll('body, body *')]
+              .filter((candidate) => candidate.scrollWidth > candidate.clientWidth + 0.5)
+              .slice(0, 6)
+              .map(
+                (candidate) =>
+                  `${candidate.tagName.toLowerCase()}.${String(candidate.getAttribute('class')).slice(0, 50)} ${candidate.scrollWidth}/${candidate.clientWidth}`,
+              ),
             removes: removes.map((button) => {
               const target = button.getBoundingClientRect();
               return [target.left, target.right, target.top, target.bottom];

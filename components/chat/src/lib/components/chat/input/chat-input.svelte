@@ -2559,6 +2559,13 @@
     :global(.chat-input-attachment-reason .chat-input-attachment-reason-action) {
       pointer-events: auto;
     }
+
+    /* A chip's remove control reaches 44px by a hit area that overhangs its row, over the editor
+     * under the strip: the chip paints above the editor, so the whole area answers the tap. */
+    .chat-input-attachment-wrapper {
+      position: relative;
+      z-index: 1;
+    }
   }
 
   .chat-input-attachment-wrapper {

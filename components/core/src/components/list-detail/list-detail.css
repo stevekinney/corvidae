@@ -466,6 +466,9 @@
      * panes then scroll inside the box instead of spilling over whatever follows it. Without a
      * definite parent height the cap is none and the page scrolls as before. */
     max-block-size: 100%;
+    /* The box scrolls the panes up and down, never sideways: a scrolling axis turns the other one
+     * from visible to auto, and a pane's wide content would then scroll the whole stacked list. */
+    overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior-block: contain;
   }

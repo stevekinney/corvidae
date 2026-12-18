@@ -665,7 +665,6 @@
 {:else}
   <div class="ib-chats" data-shortcut-region="list-detail" bind:this={listPane}>
     <ListDetail
-      class="ib-chats__list-detail"
       {items}
       key={(row: SessionRow) => row.id}
       label={CHAT_COPY.sessionsTitle}

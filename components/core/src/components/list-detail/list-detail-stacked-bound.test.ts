@@ -26,5 +26,8 @@ describe('stacked ListDetail honours a height its parent gives it', () => {
     expect(declarations?.['block-size']).toBe('auto');
     expect(declarations?.['max-block-size']).toBe('100%');
     expect(declarations?.['overflow-y']).toBe('auto');
+    // A scrolling axis turns the other from visible to auto: left alone, a pane's wide content
+    // scrolled the whole stacked list sideways (the chats page at 375px).
+    expect(declarations?.['overflow-x']).toBe('hidden');
   });
 });
