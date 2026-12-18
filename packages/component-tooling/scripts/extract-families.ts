@@ -1095,6 +1095,14 @@ function writeCoreManifest(plan: Plan): void {
   manifest.dependencies = sortRecord(dependencies);
   if (manifest.devDependencies !== undefined) manifest.devDependencies = devDependencies;
   addExportPatterns(plan, plan.workspaces.get('core') as Workspace, manifest);
+  // The last layer empties core's `src/components`: an export that points into it names nothing.
+  if (!existsSync(join(plan.root, CORE, 'src/components'))) {
+    manifest.exports = Object.fromEntries(
+      Object.entries(manifest.exports ?? {}).filter(
+        ([, target]) => typeof target !== 'string' || !target.startsWith('./src/components/'),
+      ),
+    );
+  }
   writeText(plan, path, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 

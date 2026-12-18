@@ -26,7 +26,6 @@
     "./utilities.css": "./src/styles/token-utilities-entry.css",
     "./styles/index.css": "./src/styles/index.css",
     "./styles/json-highlight.css": "./src/styles/json-highlight.css",
-    "./components/*.css": "./src/components/*.css",
     "./manifest": "./.metadata/components.json",
     "./guidance": "./.metadata/guidance.json",
     "./decisions": "./.metadata/decisions.json",
@@ -35,7 +34,6 @@
     "./*/variables": "./.metadata/*/variables.json",
     "./*/examples": "./.metadata/*/examples.json",
     "./*/constraints": "./.metadata/*/constraints.json",
-    "./components/*": "./src/components/*",
     "./test/*": "./src/test/*",
     "./_internal/*": "./src/_internal/*",
     "./panel/*": "./src/panel/*"
