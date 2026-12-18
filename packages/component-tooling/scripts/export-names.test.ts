@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, expect, test } from 'bun:test';
 
 import { exportNames, formatExportNames } from './export-names.ts';
-import { cinderSourceRoots } from './lib/component-families.ts';
+import { cinderSourceRoots, componentsDirectoriesOf } from './lib/component-families.ts';
 
 const roots: string[] = [];
 
@@ -137,9 +137,7 @@ test('the package root still exports every recorded name, each of the same kind'
   const componentNames = new Set<string>();
   // The foundation workspace owns the `icons` barrel, which the root re-exports, and each family
   // workspace owns the components that moved out of core.
-  for (const componentsRoot of cinderSourceRoots(packageRoot).map((root) =>
-    join(root, 'src', 'components'),
-  )) {
+  for (const componentsRoot of componentsDirectoriesOf(cinderSourceRoots(packageRoot))) {
     for (const directory of readdirSync(componentsRoot)) {
       const barrel = join(componentsRoot, directory, 'index.ts');
       if (!existsSync(barrel)) continue;
