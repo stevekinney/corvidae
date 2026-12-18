@@ -20,10 +20,12 @@ const PORTAL_MARKER_ATTRIBUTE = 'data-theme-preview-portal';
 const MOTION_CONTEXT_ATTRIBUTE = 'data-cinder-motion';
 
 const PUBLIC_PREFIX = '--cinder-';
+const STILL_ID = 'theme-preview-still';
 
 export class ThemePreviewApplier {
   readonly #document: Document;
   #applied = new Set<string>();
+  #colorMode: string | null = null;
 
   constructor(document: Document) {
     this.#document = document;
@@ -49,12 +51,39 @@ export class ThemePreviewApplier {
 
   /** Replace the whole variable map and switch to `context`. */
   apply(context: ThemePreviewContext, properties: readonly ThemePreviewProperty[]): void {
+    // A switch between light and dark lands at once, as it does in a product. Left to their
+    // transitions, controls faded between the modes for a few frames while the surfaces had
+    // already switched, and the page showed colors neither mode has (UX audit C10).
+    const still = this.#colorMode !== context.colorMode ? this.#holdTransitions() : null;
     this.#applyContext(context);
     for (const target of this.targets()) {
       this.#clear(target);
       for (const { name, value } of properties) target.style.setProperty(name, value);
     }
     this.#applied = new Set(properties.map((property) => property.name));
+    this.#colorMode = context.colorMode;
+    if (still !== null) this.#release(still);
+  }
+
+  #holdTransitions(): HTMLStyleElement | null {
+    const head = this.#document.head;
+    if (head === null) return null;
+    const style = this.#document.createElement('style');
+    style.id = STILL_ID;
+    style.textContent = '*, *::before, *::after { transition: none !important; }';
+    head.append(style);
+    return style;
+  }
+
+  /** Settle the new values without transitions, then give the page its transitions back. */
+  #release(style: HTMLStyleElement): void {
+    const view = this.#document.defaultView;
+    if (view === null) {
+      style.remove();
+      return;
+    }
+    void view.getComputedStyle(this.#document.documentElement).colorScheme;
+    view.requestAnimationFrame(() => view.requestAnimationFrame(() => style.remove()));
   }
 
   /** Remove every applied variable, keeping `context`. */

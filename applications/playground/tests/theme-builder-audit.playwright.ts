@@ -682,3 +682,64 @@ test('B12 on a phone: Find a token sits under the strip, and a pick opens the ed
   await expect(page.getByTestId('color-token-editor')).toBeVisible();
   await expect.poll(() => valueFieldClear(page, 'accent.contrast')).toBe(true);
 });
+
+// UX audit C10: a switch between light and dark lands at once. Left to Cinder's transitions,
+// buttons faded between the modes for a few frames while surfaces had already switched.
+test('C10: switching light and dark starts no transition, and gives the page its transitions back', async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  const frame = await previewFrame(page);
+  for (const mode of ['Dark', 'Light']) {
+    // Counted in frames, from the click until 24 frames after the new mode is on the page:
+    // longer than Cinder's slowest control transition at any frame rate a browser keeps.
+    await frame.evaluate((next) => {
+      const record = window as unknown as { transitions: number; framesLeft: number };
+      record.transitions = 0;
+      record.framesLeft = 24;
+      const tick = () => {
+        record.transitions += document
+          .getAnimations()
+          .filter((animation) => animation instanceof CSSTransition).length;
+        if (document.documentElement.dataset['theme'] === next) record.framesLeft -= 1;
+        if (record.framesLeft > 0) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }, mode.toLowerCase());
+    await page.getByRole('radio', { name: mode, exact: true }).click();
+    await waitForPreviewApplied(page);
+    const record = () =>
+      frame.evaluate(() => {
+        const { transitions, framesLeft } = window as unknown as {
+          transitions: number;
+          framesLeft: number;
+        };
+        return { transitions, framesLeft };
+      });
+    await expect.poll(async () => (await record()).framesLeft).toBe(0);
+    expect((await record()).transitions, `transitions while switching to ${mode}`).toBe(0);
+    await expect(frame.locator('#theme-preview-still')).toHaveCount(0);
+  }
+});
+
+// UX audit C9: Everything names each section once, with no label inside it saying the same, and
+// fills the column beside the callouts instead of leaving a block of nothing.
+test('C9: Everything’s headings say something no label repeats, and the callouts have company', async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  const frame = await previewFrame(page);
+  const everything = frame.getByTestId('everything');
+  const headings = (await everything.locator('h2').allInnerTexts()).map((text) => text.trim());
+  expect(new Set(headings).size).toBe(headings.length);
+  const labels = await everything
+    .locator('[data-example] label, [data-example] [class*="label"]')
+    .allTextContents();
+  for (const label of labels) expect(headings).not.toContain(label.trim());
+
+  const box = async (id: string) => (await frame.locator(`[data-example="${id}"]`).boundingBox())!;
+  const callouts = await box('callout/variants');
+  const steps = await box('steps/status');
+  expect(steps.x).toBeGreaterThan(callouts.x + callouts.width);
+  expect(steps.y).toBeLessThan(callouts.y + callouts.height);
+});

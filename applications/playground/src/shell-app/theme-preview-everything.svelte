@@ -150,9 +150,18 @@
   </section>
 
   <section class="everything__section" aria-labelledby="everything-feedback">
-    <h2 id="everything-feedback">Status</h2>
+    <!-- Not "Status": the segmented control above already carries that word as its label. -->
+    <h2 id="everything-feedback">Messages and progress</h2>
+    <!--
+      The callouts are as tall as the progress bar and the steps together, so those two share the
+      column beside them; a grid cell each left an empty block beside the callouts (UX audit C9).
+    -->
     <div class="everything__grid">
-      {@render examples(EVERYTHING_EXAMPLES.feedback)}
+      {@render examples(EVERYTHING_EXAMPLES.feedback.slice(0, 1))}
+      <div class="everything__stack">
+        {@render examples(EVERYTHING_EXAMPLES.feedback.slice(1, 3))}
+      </div>
+      {@render examples(EVERYTHING_EXAMPLES.feedback.slice(3))}
     </div>
   </section>
 
@@ -239,6 +248,12 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-5);
     align-items: start;
+  }
+  .everything__stack {
+    display: grid;
+    gap: var(--cinder-space-5);
+    align-content: start;
+    min-width: 0;
   }
   .everything__prose {
     margin: 0;
