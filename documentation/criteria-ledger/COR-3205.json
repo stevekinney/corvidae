@@ -1,7 +1,7 @@
 {
   "issue": "COR-3205",
-  "branch": "cor-3205-rich-composer-fix-escape",
-  "checkedAt": "726301c97d949656b243d17c13e6b73e08170b4d",
+  "branch": "cor-3205-correction",
+  "checkedAt": "6cb7a450bbb79b8c5c7441e5d3351e59eb335b01",
   "briefVersion": "328f27a64ca7",
   "status": "READY",
   "criteria": [
