@@ -10,6 +10,7 @@ import {
   condition,
   defineQuery,
   defineUpdate,
+  getExternalWorkflowHandle,
   isCancellation,
   ParentClosePolicy,
   patched,
@@ -20,11 +21,17 @@ import {
   workflowInfo,
 } from '@temporalio/workflow';
 
+import type { JSONValue } from 'armorer';
 import type { ConversationHistory } from 'conversationalist';
 
 import type { GoalState } from '../goal-state';
 import {
   APPROVAL_SETTLEMENT_FAILED,
+  childSessionWorkflowName,
+  type ChildCallRequest,
+  type ChildRecord,
+  type DeferredChildCall,
+  type SessionIdentity,
   type ApprovalSettlement,
   approvalReviewId,
   type HeldApproval,
@@ -137,6 +144,15 @@ const validatorTimeoutPatch = 'bureau-goal-validator-timeout-v1';
  * still ends an attempt whose Worker stopped. Only such an attempt reaches this patch.
  */
 const unboundedValidatorPatch = 'bureau-goal-validator-unbounded-v1';
+/**
+ * COR-3187 correction 1: a goal's cancel that lands after its attempt's start command and before
+ * the attempt has started is lost by Temporal, which asks to cancel an attempt that does not exist
+ * yet, and that request fails; the start then succeeds and the goal waits on an attempt nothing
+ * stops. A controller that reaches this patch asks the started attempt to stop itself. Only a
+ * controller whose cancel landed during a start reaches it, and no such Run recorded before it
+ * ever ended.
+ */
+const goalStartCancelPatch = 'bureau-goal-cancel-after-start-v1';
 const supersedeInput = defineUpdate<InputUpdateOutcome, [InputCommand]>(
   sessionInputSupersedeUpdate,
 );
@@ -169,6 +185,445 @@ const heldApproval = defineQuery<HeldApprovalQuery | undefined, [string]>(sessio
  * decision, as it did. No history recorded before the patch was released holds it.
  */
 const approvalExpiryPatch = 'bureau-approval-expiry-v1';
+/**
+ * COR-3187: a Run started after this change can dispatch child agents, as a Weft run does through
+ * Bureau's child-run tools. Its steps run as `bureauDelegatingAgentStep`, an Activity type a Worker
+ * from before it does not register, whose child-run calls run nothing: the Run answers each between
+ * steps. A dispatch is checked and reserved by `bureauPrepareChildAgent` and started by this
+ * Workflow as a `bureauChildAgentSession` child, under a Workflow ID derived from the step and the
+ * call, so it starts once whatever retries, replays or restarts. A wait holds the Run between steps
+ * until the child ends, and `bureauSettleChildCalls` writes the answers over the calls' rows,
+ * scanned by the parent's guardrails. A cancel of the Run cancels its `cascade` children. A Run
+ * recorded before it runs its steps as it did.
+ *
+ * Correction 1, while the patch is unreleased: a held call is offered as soon as its step commits,
+ * and a decision on it is settled while the Run waits on a child, by
+ * `bureauSettleDelegatingToolApproval`, which answers an approved child-run call for this Workflow
+ * to dispatch or cancel as it does an unheld one. Each child's start and end are audited by
+ * `bureauRecordChildAudit`, and the Run gives an ended child's slot back, as well as the child from
+ * its own end. The Run issues both only from its own flow, at a step, dispatch, cancel, the end of
+ * a wait and its own end, never from a child's end, so their commands keep one order on replay.
+ */
+const childAgentsPatch = 'bureau-child-agents-v1';
+const { bureauDelegatingAgentStep, bureauSettleDelegatingToolApproval } =
+  proxyActivities<SessionActivities>({
+    ...activityOptions,
+    scheduleToCloseTimeout: RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS,
+    retry: { maximumAttempts: 3 },
+  });
+/**
+ * They start, wait on and cancel nothing, and a retry answers what the first attempt did, so each
+ * may run again until it answers, waiting meanwhile for a Worker that registers it.
+ */
+const {
+  bureauPrepareChildAgent,
+  bureauReleaseChildAgent,
+  bureauSettleChildCalls,
+  bureauRecordChildAudit,
+} = proxyActivities<SessionActivities>({
+  ...activityOptions,
+  retry: { initialInterval: '1 second', maximumInterval: '1 minute' },
+});
+
+/** A child agent a Run started, as its child-run tools read it (COR-3187). */
+interface ChildEntry {
+  record: ChildRecord;
+  readonly workflowId: string;
+  readonly runId: string;
+  /** Whether the child's Workflow has ended, which a cancel's cascade waits for. */
+  ended: boolean;
+  /** Why the Run asked the child to stop, which its record keeps once it ends canceled. */
+  cancelReason?: string | undefined;
+  /** Whether a delegation ledger holds a `concurrentChildren` slot for the child. */
+  readonly reserved: boolean;
+  /** Whether the Run has audited the child's end and given its slot back. */
+  observed: boolean;
+  /** Whether the child's `child.started` entry is written, before which its end is not audited. */
+  announced: boolean;
+}
+
+/** How a child ended, as Weft's child record says it (`settlementFromRunResult`). */
+function childSettlement(
+  result: StoredRunResult | undefined,
+): Pick<ChildRecord, 'status' | 'outcome'> {
+  if (result === undefined) return { status: 'completed', outcome: {} };
+  const status =
+    result.finishReason === 'aborted'
+      ? 'aborted'
+      : result.finishReason === 'stop-condition'
+        ? 'completed'
+        : 'failed';
+  return {
+    status,
+    outcome: {
+      finishReason: result.finishReason,
+      content: result.content,
+      ...(result.parts === undefined ? {} : { parts: result.parts }),
+      ...(result.error === undefined ? {} : { reason: result.error }),
+    },
+  };
+}
+
+/**
+ * A Run's child agents (COR-3187): the children it started, kept in its own state, and the answers
+ * to a step's child-run calls, as Weft's child-run tools answer them. A dispatch is prepared and
+ * started in a non-cancellable scope, so a cancel that lands meanwhile finds the child started and
+ * cascades to it. `root` is the Run's root scope, whose cancel this reads.
+ */
+function createChildAgents(context: {
+  readonly start: SessionStart;
+  readonly executionId: string;
+  readonly sessionId: string;
+  readonly root: CancellationScope;
+}) {
+  const { start, executionId, sessionId, root } = context;
+  const { scope, principal } = start.identity;
+  const delegation = start.delegation;
+  const tree = delegation?.tree ?? executionId;
+  const level = delegation?.level ?? 0;
+  const ancestors = [executionId, ...(delegation?.ancestors ?? [])];
+  // The root's context, as Weft stamps a chain's chat on each of its records (COR-1955): a Run
+  // that continues a context names its incarnation, and a context's first Run is its incarnation.
+  const chat = delegation?.chat ?? {
+    contextId: sessionId,
+    incarnation: start.identity.incarnation ?? workflowInfo().runId,
+  };
+  const children = new Map<string, ChildEntry>();
+  /** The Run's child audit writes and slot releases, which run one at a time, whatever cancel lands. */
+  let serial: Promise<unknown> = Promise.resolve();
+  /**
+   * Runs `work` once every audit write and release asked before it has finished, so a caller that
+   * finds nothing left to observe never runs ahead of another caller still writing, and a child's
+   * `child.<status>` always follows its `child.started`.
+   */
+  const inOrder = (work: () => Promise<void>): Promise<void> => {
+    const run = serial.then(() => CancellationScope.nonCancellable(work));
+    serial = run.catch(() => undefined);
+    return run;
+  };
+  /** Moves a running record to how it ended, once, as Weft's `settle` does. */
+  const settle = (entry: ChildEntry, ended: Pick<ChildRecord, 'status' | 'outcome'>) => {
+    if (entry.record.status !== 'running') return;
+    const now = Date.now();
+    entry.record = {
+      ...entry.record,
+      ...ended,
+      revision: entry.record.revision + 1,
+      updatedAt: now,
+      settledAt: now,
+    };
+  };
+  /**
+   * Records Weft's `child.<status>` entry for each child the Run has seen end and not yet audited,
+   * in the order the Run started them, and gives each one's slot back, as Weft's `afterSettled`
+   * does, so a child that ends however it ends, terminated included, frees its slot once its parent
+   * sees it; the child's own end gives it back too, and a second release writes nothing. The Run
+   * calls it only from its own flow, one command at a time, and never from a child's end: whatever
+   * Workflow Tasks the child's end and the Run's own Activities land in, the commands come in one
+   * order.
+   */
+  const observe = (): Promise<void> =>
+    inOrder(async () => {
+      // The children as they stand now: one that starts during the walk, or whose `child.started`
+      // is not yet written, is left to the Run's next flow point, so its end follows its start
+      // (correction 2).
+      const present = Array.from(children.values());
+      for (const entry of present) {
+        if (entry.record.status === 'running' || entry.observed || !entry.announced) continue;
+        entry.observed = true;
+        const record = entry.record;
+        await bureauRecordChildAudit({ scope, principal, event: 'settled', record });
+        if (entry.reserved) {
+          await bureauReleaseChildAgent({
+            scope,
+            principal,
+            tree,
+            childWorkflowId: entry.workflowId,
+          });
+        }
+      }
+    });
+  const watch = (
+    entry: ChildEntry,
+    handle: ChildWorkflowHandle<typeof bureauChildAgentSession>,
+  ) => {
+    const ended = async (): Promise<Pick<ChildRecord, 'status' | 'outcome'>> => {
+      try {
+        return childSettlement(await handle.result());
+      } catch (error) {
+        if (isCancellation(error)) {
+          // A child its owner cancelled directly reads as Weft's own cancel does (correction 1).
+          return {
+            status: 'aborted',
+            outcome: { reason: entry.cancelReason ?? 'Canceled via Bureau' },
+          };
+        }
+        const cause = error instanceof ChildWorkflowFailure ? error.cause : undefined;
+        return {
+          status: 'failed',
+          outcome: {
+            reason: cause?.message ?? (error instanceof Error ? error.message : String(error)),
+          },
+        };
+      }
+    };
+    void ended().then((settlement) => {
+      entry.ended = true;
+      settle(entry, settlement);
+      return settlement;
+    });
+  };
+  const requestCancel = async (entry: ChildEntry) => {
+    await CancellationScope.nonCancellable(() =>
+      getExternalWorkflowHandle(entry.workflowId, entry.runId).cancel(),
+    );
+  };
+  const dispatch = (
+    request: Extract<ChildCallRequest, { kind: 'dispatch' }>,
+    callId: string,
+    step: number,
+    ordinal: number,
+  ): Promise<JSONValue> => {
+    // A Run asked to stop admits no new child, as Weft's `parent-terminal` refusal.
+    if (root.consideredCancelled) {
+      return Promise.resolve({
+        outcome: 'rejected',
+        code: 'parent-terminal',
+        reason: `Run "${executionId}" is being cancelled`,
+      });
+    }
+    return CancellationScope.nonCancellable(async (): Promise<JSONValue> => {
+      // A slot an ended child gives back is free before the next child is counted.
+      await observe();
+      const prepared = await bureauPrepareChildAgent({
+        scope,
+        principal,
+        parentRunId: executionId,
+        parentAgentName: start.agentName,
+        agentName: request.agent,
+        step,
+        ordinal,
+        tree,
+        level,
+        ancestors,
+      });
+      if (prepared.status === 'rejected') {
+        return { outcome: 'rejected', code: prepared.code, reason: prepared.reason };
+      }
+      const { childWorkflowId } = prepared;
+      const identity: SessionIdentity = {
+        version: 1,
+        scope,
+        principal,
+        sessionId: childWorkflowId,
+        commandId: `child/${executionId}/${callId}`,
+        digest: prepared.digest,
+        agentName: request.agent,
+        delegatedBy: {
+          runId: executionId,
+          contextId: sessionId,
+          agentName: start.agentName,
+          toolCallId: callId,
+        },
+      };
+      const childStart: SessionStart = {
+        identity,
+        agentName: request.agent,
+        definition: prepared.definition,
+        input: request.input,
+        // A child starts with no taint of its parent's, as a catalog dispatch does on Weft.
+        delegation: { tree, level: level + 1, ancestors, reserved: prepared.reserved, chat },
+      };
+      let handle: ChildWorkflowHandle<typeof bureauChildAgentSession>;
+      try {
+        handle = await startChild(bureauChildAgentSession, {
+          workflowId: childWorkflowId,
+          args: [childStart],
+          memo: { [sessionMemoKey]: identity },
+          workflowIdReusePolicy: WorkflowIdReusePolicy.REJECT_DUPLICATE,
+          // Only a cancel of the parent reaches a child, as on Weft: a parent that completes or
+          // fails leaves it running.
+          parentClosePolicy: ParentClosePolicy.ABANDON,
+          cancellationType: ChildWorkflowCancellationType.ABANDON,
+        });
+      } catch (error) {
+        // A start that failed gives its slot back, so no reservation outlives it.
+        if (prepared.reserved) {
+          await bureauReleaseChildAgent({ scope, principal, tree, childWorkflowId });
+        }
+        return {
+          outcome: 'rejected',
+          code: 'start-failed',
+          reason: error instanceof Error ? error.message : String(error),
+        };
+      }
+      const now = Date.now();
+      const childRunId = `${childWorkflowId}@${handle.firstExecutionRunId}`;
+      const entry: ChildEntry = {
+        workflowId: childWorkflowId,
+        runId: handle.firstExecutionRunId,
+        ended: false,
+        reserved: prepared.reserved,
+        observed: false,
+        announced: false,
+        record: {
+          schemaVersion: 2,
+          parentRunId: executionId,
+          childRunId,
+          parentAgentName: start.agentName,
+          childAgentName: request.agent,
+          status: 'running',
+          revision: 1,
+          createdAt: now,
+          updatedAt: now,
+          recoveries: 0,
+          workflow: {
+            kind: 'durable',
+            workflowType: childSessionWorkflowName,
+            workflowId: childWorkflowId,
+          },
+          parentCancellation: request.parentCancellation,
+          principal,
+          // Under Weft's delegation limits, the child's own grant and the one it counts against.
+          ...(prepared.parentGrantId === undefined
+            ? {}
+            : { grantId: `delegation:${childRunId}`, parentGrantId: prepared.parentGrantId }),
+          chat,
+        },
+      };
+      children.set(entry.record.childRunId, entry);
+      const started = entry.record;
+      watch(entry, handle);
+      // Weft's `child.started`, once the start has committed, under the dispatching principal.
+      await inOrder(async () => {
+        await bureauRecordChildAudit({ scope, principal, event: 'started', record: started });
+        entry.announced = true;
+      });
+      return { outcome: 'started', child: started as unknown as JSONValue };
+    });
+  };
+  /** Weft's `children.cancel`: a running child is asked to stop, and its record reads aborted. */
+  const cancel = async (childRunId: string): Promise<JSONValue> => {
+    const entry = children.get(childRunId);
+    if (entry === undefined) return { status: 'not-found' };
+    const record = () => entry.record as unknown as JSONValue;
+    if (entry.record.status !== 'running') return { status: 'already-terminal', child: record() };
+    const reason = 'Canceled via Bureau';
+    entry.cancelReason = reason;
+    try {
+      await requestCancel(entry);
+    } catch {
+      // The child ended before the request reached it, and its own end settles its record.
+      await CancellationScope.nonCancellable(() => condition(() => entry.ended));
+      return { status: 'already-terminal', child: record() };
+    }
+    settle(entry, { status: 'aborted', outcome: { reason } });
+    const requested = record();
+    await observe();
+    return { status: 'requested', child: requested };
+  };
+  return {
+    /**
+     * Answers a step's child-run calls in the order the step asked them, then writes the answers
+     * over their rows. A wait on a running child holds the Run here until the child ends; a second
+     * wait in the step is refused, as Weft parks one wait at a time. An `approved` call, which its
+     * owner approved after the step, never holds the Run: a wait on a running child is refused, as
+     * Weft's resolve answers it with no durable wait to park on.
+     */
+    async answer(
+      calls: readonly DeferredChildCall[],
+      step: StoredRunResult['steps'][number],
+      stepNumber: number,
+      approved = false,
+    ): Promise<{
+      readonly answers: { callId: string; toolName: string; answer: JSONValue }[];
+      readonly parked: boolean;
+    }> {
+      const answers: { callId: string; toolName: string; answer: JSONValue }[] = [];
+      let parked: { readonly entry: ChildEntry; readonly index: number } | undefined;
+      for (const { callId, request } of calls) {
+        const toolName = step.results.find((row) => row.callId === callId)?.toolName ?? '';
+        let answer: JSONValue;
+        if (request.kind === 'dispatch') {
+          // The call's place among the step's calls names its child, so a dispatch approved
+          // later never shares a Workflow ID with one the step answered at once.
+          const index = step.toolCalls.findIndex((call) => call.id === callId);
+          answer = await dispatch(
+            request,
+            callId,
+            stepNumber,
+            index === -1 ? step.toolCalls.length + answers.length : index,
+          );
+        } else if (request.kind === 'list') {
+          answer = {
+            status: 'ok',
+            children: [...children.values()].map(({ record }) => record) as unknown as JSONValue,
+          };
+        } else if (request.kind === 'cancel') {
+          answer = await cancel(request.childRunId);
+        } else {
+          const entry = children.get(request.childRunId);
+          const record = entry?.record as unknown as JSONValue;
+          if (entry === undefined) answer = { status: 'not-found' };
+          else if (request.kind === 'get') answer = { status: 'ok', child: record };
+          else if (entry.record.status !== 'running') answer = { status: 'settled', child: record };
+          else if (approved) {
+            answer = {
+              status: 'refused',
+              reason: 'Durable child wait is unavailable for this tool call.',
+            };
+          } else if (parked !== undefined) answer = { status: 'refused', reason: 'already-parked' };
+          else {
+            parked = { entry, index: answers.length };
+            answer = { status: 'pending' };
+          }
+        }
+        answers.push({ callId, toolName, answer });
+      }
+      if (parked !== undefined) {
+        const { entry, index } = parked;
+        await condition(() => entry.record.status !== 'running');
+        await observe();
+        const waited = answers[index];
+        if (waited !== undefined) {
+          answers[index] = {
+            callId: waited.callId,
+            // A wait that held the Run is answered under the name the step called it by, as
+            // Weft answers a parked wait (`durable-child-wait` when the call is gone).
+            toolName:
+              step.toolCalls.find((call) => call.id === waited.callId)?.name ??
+              'durable-child-wait',
+            answer: { status: 'settled', child: entry.record as unknown as JSONValue },
+          };
+        }
+      }
+      return { answers, parked: parked !== undefined };
+    },
+    /** Audits each child the Run has seen end, and gives its slot back. */
+    observe,
+    /**
+     * A cancel of the Run cancels each running `cascade` child, as Weft's parent-cancellation
+     * policy does, and waits until each has ended; a `detach` child keeps running.
+     */
+    async cascade(): Promise<void> {
+      await CancellationScope.nonCancellable(async () => {
+        const cascading = [...children.values()].filter(
+          (entry) => !entry.ended && entry.record.parentCancellation === 'cascade',
+        );
+        for (const entry of cascading) {
+          entry.cancelReason ??= `parent ${executionId} cancelled: Canceled via Bureau`;
+          try {
+            await requestCancel(entry);
+          } catch {
+            // The child ended before the request reached it.
+          }
+        }
+        await condition(() => cascading.every((entry) => entry.ended));
+      });
+      await observe();
+    },
+  };
+}
 
 /** When a held call's approval lapses, in epoch milliseconds, or `undefined` if it never does. */
 function lapsesAt(approval: HeldApproval): number | undefined {
@@ -227,6 +682,19 @@ interface HeldCall {
   approval: HeldApproval;
   wait: ReviewWait;
   settling?: Settling | undefined;
+  /** The step that asked, for a Run that holds calls across a child's wait (COR-3187). */
+  readonly step?: number;
+}
+
+/** How a Run that dispatches children waits on its held calls (COR-3187 correction 1). */
+interface HeldWait {
+  /**
+   * Settles decisions as they land until `until` ends, then lets the calls still undecided stay
+   * held, with no wait for them.
+   */
+  readonly until?: Promise<unknown>;
+  /** Waits until no held call `waitFor` names remains; every held call when unset. */
+  readonly waitFor?: (entry: HeldCall) => boolean;
 }
 
 /**
@@ -307,6 +775,42 @@ function createApprovalHold(
     expired.set(entry.wait.reviewId, { wait: entry.wait, at: now });
     close(entry, 'expired', now);
     lastFinished = 'lapsed';
+  };
+  /**
+   * Holds each call `step` asked approval for, as its own review, offered from now on. `stepNumber`
+   * names the step for a Run that holds calls across a child's wait (COR-3187).
+   */
+  const hold = (
+    step: StoredRunResult['steps'][number] | undefined,
+    executionId: string,
+    stepNumber?: number,
+  ) => {
+    for (const asked of step?.results ?? []) {
+      const approval = asked.pendingApproval;
+      if (
+        asked.outcome !== 'action_required' ||
+        approval?.approvalToken === undefined ||
+        approval.approvalBinding === undefined
+      ) {
+        continue;
+      }
+      const expiresAt = expiring ? lapsesAt(approval as HeldApproval) : undefined;
+      held.push({
+        callId: asked.callId,
+        requestedAt: Date.now(),
+        approval: approval as HeldApproval,
+        wait: {
+          reviewId: approvalReviewId(executionId, asked.callId),
+          revision: 1,
+          callId: asked.callId,
+          toolName: approval.toolName,
+          arguments: approval.arguments,
+          action: approval.action,
+          ...(expiresAt === undefined ? {} : { expiresAt }),
+        },
+        ...(stepNumber === undefined ? {} : { step: stepNumber }),
+      });
+    }
   };
   const answered = async (settling: Settling): Promise<ReviewOutcome> => {
     // A Run canceled while it settles a decision still answers that decision.
@@ -413,37 +917,15 @@ function createApprovalHold(
      * starts nothing when that review expires, and `false` when the last one was settled by a
      * decision, as Weft continues once the last pending review is decided (COR-3183).
      */
+    hold,
     async settle(
       step: StoredRunResult['steps'][number] | undefined,
       settle: (entry: HeldCall, decision: Settling['command']) => Promise<ApprovalSettlement>,
       executionId: string,
+      waiting?: HeldWait,
     ): Promise<boolean> {
       lastFinished = undefined;
-      for (const asked of step?.results ?? []) {
-        const approval = asked.pendingApproval;
-        if (
-          asked.outcome !== 'action_required' ||
-          approval?.approvalToken === undefined ||
-          approval.approvalBinding === undefined
-        ) {
-          continue;
-        }
-        const expiresAt = expiring ? lapsesAt(approval as HeldApproval) : undefined;
-        held.push({
-          callId: asked.callId,
-          requestedAt: Date.now(),
-          approval: approval as HeldApproval,
-          wait: {
-            reviewId: approvalReviewId(executionId, asked.callId),
-            revision: 1,
-            callId: asked.callId,
-            toolName: approval.toolName,
-            arguments: approval.arguments,
-            action: approval.action,
-            ...(expiresAt === undefined ? {} : { expiresAt }),
-          },
-        });
-      }
+      hold(step, executionId);
       const unsettled = (entry: HeldCall) =>
         entry.settling !== undefined && entry.settling.answer === undefined;
       /**
@@ -562,6 +1044,38 @@ function createApprovalHold(
           ...(expiresAt === undefined ? {} : { expiresAt }),
         };
       };
+      /**
+       * A Run that dispatches children (COR-3187 correction 1): settles each decision as it lands,
+       * first any accepted while the Run did something else, until `until` ends, and otherwise
+       * until no call `waitFor` names is held. Calls it no longer waits for stay held and offered.
+       */
+      const settleWhile = async ({ until, waitFor = () => true }: HeldWait) => {
+        const progress = { ended: false };
+        void until?.then(
+          () => (progress.ended = true),
+          () => (progress.ended = true),
+        );
+        const waited = () => (until === undefined ? held.some(waitFor) : !progress.ended);
+        await settleAccepted();
+        while (waited()) {
+          const woken = () => held.some(unsettled) || !waited();
+          const lapse = expiring ? nextLapse() : undefined;
+          try {
+            if (lapse === undefined) await condition(woken);
+            else if (!(await condition(woken, Math.max(lapse - Date.now(), 1)))) {
+              expireDue(lapse);
+            }
+          } catch (error) {
+            if (!isCancellation(error)) throw error;
+            await settleAccepted();
+            throw error;
+          }
+          await settleAccepted();
+          if (root.consideredCancelled) await root.cancelRequested;
+        }
+        return lastFinished === 'lapsed';
+      };
+      if (waiting !== undefined) return settleWhile(waiting);
       while (held.length > 0) {
         const woken = () => held.some(unsettled);
         // A wait for a decision ends, too, when the earliest held call's approval lapses. The
@@ -820,6 +1334,14 @@ export async function bureauGoalController(start: GoalControllerStart): Promise<
         runId: `${next.workflowId}@${child.firstExecutionRunId}`,
         sessionId: next.workflowId,
       });
+      // A cancel taken while the start was in flight may never have reached the attempt.
+      if (cancel !== undefined && patched(goalStartCancelPatch)) {
+        try {
+          await getExternalWorkflowHandle(next.workflowId, child.firstExecutionRunId).cancel();
+        } catch {
+          // The attempt already ended, which its result below reads.
+        }
+      }
       await advanceGoal({ kind: 'started', attemptIndex: next.attemptIndex });
       try {
         event = { kind: 'ended', attemptIndex: next.attemptIndex, outcome: await child.result() };
@@ -839,6 +1361,18 @@ export async function bureauGoalController(start: GoalControllerStart): Promise<
     done = true;
   }
   return shown();
+}
+
+/**
+ * Runs a child agent another Run dispatched (COR-3187): a session of its own, owned by its
+ * parent's principal, whose own dispatches count from its level in the parent's tree. It gives its
+ * `concurrentChildren` slot back when it ends, however it ends.
+ */
+export async function bureauChildAgentSession(
+  start: SessionStart,
+): Promise<StoredRunResult | undefined> {
+  const { result } = await runSession(start, false);
+  return result;
 }
 
 /**
@@ -875,14 +1409,25 @@ async function runSession(
   const supersedes = patched(inputSupersedePatch);
   const holdsApprovals = patched(toolApprovalPatch);
   const expiresApprovals = holdsApprovals && patched(approvalExpiryPatch);
-  const agentStep = holdsApprovals
-    ? bureauApprovalAgentStep
-    : contextual
-      ? bureauContextAgentStep
-      : retries
-        ? bureauRetryingAgentStep
-        : bureauAgentStep;
+  const delegates = expiresApprovals && patched(childAgentsPatch);
+  const agentStep = delegates
+    ? bureauDelegatingAgentStep
+    : holdsApprovals
+      ? bureauApprovalAgentStep
+      : contextual
+        ? bureauContextAgentStep
+        : retries
+          ? bureauRetryingAgentStep
+          : bureauAgentStep;
   const approvals = createApprovalHold(reviews, CancellationScope.current(), expiresApprovals);
+  const children = delegates
+    ? createChildAgents({
+        start,
+        executionId,
+        sessionId,
+        root: CancellationScope.current(),
+      })
+    : undefined;
 
   const admit = (command: InputCommand): InputUpdateOutcome => {
     const prior = admissions.get(command.id);
@@ -1007,6 +1552,89 @@ async function runSession(
     return waits;
   };
 
+  const stepRequestAt = (step: number, seed: StepRequest['seed']): StepRequest => ({
+    scope: identity.scope,
+    principal: identity.principal,
+    agentName: start.agentName,
+    revision: definition.revision,
+    executionId,
+    step,
+    seed,
+    pending: [],
+    ...(carriesTaint && taint !== undefined ? { taint } : {}),
+    ...(contextual ? { sessionId } : {}),
+    ...(contextual && start.requestContext !== undefined
+      ? { requestContext: start.requestContext }
+      : {}),
+  });
+  /** The step the Run last took, which a held call's settlement is requested at. */
+  let lastStep = 1;
+  /** Each step that held a call, by its number, for an approved child-run call to answer. */
+  const askedSteps = new Map<number, StoredRunResult['steps'][number]>();
+  /**
+   * Runs one write of the conversation at a time (COR-3187 correction 1): a decision settled while
+   * the Run waits on a child and the child's answers each read the conversation and write it back,
+   * so neither may overwrite the other's row.
+   */
+  let writes: Promise<unknown> = Promise.resolve();
+  const writing = <T>(work: () => Promise<T>): Promise<T> => {
+    const run = writes.then(work, work);
+    writes = run.catch(() => undefined);
+    return run;
+  };
+  /**
+   * Settles a decision on a call a Run that dispatches children holds (COR-3187 correction 1), as
+   * the Run settles any other: an approved child-run call ran nothing, so the Run answers it here,
+   * as it answers one the step made, through the same prepare and start, and writes the answer.
+   */
+  const settleHeld = (
+    { callId, approval, step: heldAt }: HeldCall,
+    decided: Settling['command'],
+  ): Promise<ApprovalSettlement> =>
+    writing(async () => {
+      const current = result;
+      if (current === undefined) throw new Error('A held call was settled before any step.');
+      // At the step that asked, as a call settled before its next step always was.
+      const settlement = await bureauSettleDelegatingToolApproval({
+        ...stepRequestAt(heldAt ?? lastStep, { conversation: current.conversation }),
+        seed: { conversation: current.conversation },
+        callId,
+        approval,
+        decision: {
+          decision: decided.decision,
+          decidedBy: decided.principal ?? identity.principal,
+          decidedAt: decided.decidedAt,
+          ...(decided.reason === undefined ? {} : { reason: decided.reason }),
+          ...(decided.arguments === undefined ? {} : { arguments: decided.arguments }),
+          ...(decided.decisionSurface === undefined
+            ? {}
+            : { decisionSurface: decided.decisionSurface }),
+        },
+      });
+      if (settlement.status !== 'settled') return settlement;
+      result = { ...(result ?? current), conversation: settlement.conversation };
+      if (carriesTaint) taint ??= settlement.taint;
+      const asked = heldAt === undefined ? undefined : askedSteps.get(heldAt);
+      if (settlement.childCall !== undefined && children !== undefined && asked !== undefined) {
+        const { answers } = await children.answer(
+          [settlement.childCall],
+          asked,
+          heldAt ?? lastStep,
+          true,
+        );
+        const now = result;
+        const written = await bureauSettleChildCalls({
+          ...stepRequestAt(heldAt ?? lastStep, { conversation: now.conversation }),
+          seed: { conversation: now.conversation },
+          answers,
+          approved: true,
+        });
+        result = { ...now, conversation: written.conversation };
+        if (carriesTaint) taint ??= written.taint;
+      }
+      return settlement;
+    });
+
   let pendingState: 'rejected' | 'canceled' = 'rejected';
   try {
     if (openReview !== undefined) await condition(() => decision !== undefined);
@@ -1021,21 +1649,10 @@ async function runSession(
         settleReceipt(admission, 'expired');
         return false;
       });
-      const stepRequest = (seed: StepRequest['seed']): StepRequest => ({
-        scope: identity.scope,
-        principal: identity.principal,
-        agentName: start.agentName,
-        revision: definition.revision,
-        executionId,
-        step,
-        seed,
-        pending: [],
-        ...(carriesTaint && taint !== undefined ? { taint } : {}),
-        ...(contextual ? { sessionId } : {}),
-        ...(contextual && start.requestContext !== undefined
-          ? { requestContext: start.requestContext }
-          : {}),
-      });
+      const stepRequest = (seed: StepRequest['seed']): StepRequest => stepRequestAt(step, seed);
+      lastStep = step;
+      // A child the Run has seen end since its last step is audited and gives its slot back.
+      await children?.observe();
       const outcome = await agentStep({
         ...stepRequest(result === undefined ? start.input : { conversation: result.conversation }),
         pending: eligible.map(({ command }) => command.payload),
@@ -1051,8 +1668,75 @@ async function runSession(
         steps: outcome.result.steps.map((record) => ({ ...record, final })),
       };
       result = appendStep(result, committed);
+      const childCalls = outcome.childCalls ?? [];
+      const asked = committed.steps.at(-1);
+      let parked = false;
+      if (children !== undefined && asked !== undefined && result.error === undefined) {
+        // The calls the step held are offered as soon as it commits, before its child-run calls
+        // are answered, so a call held in the step that waits on a child is decided while the
+        // child runs, as Weft lists it then (COR-3187 correction 1). Only a step that would reach
+        // the decisions holds them, as before.
+        const holding = !finished;
+        if (holding) {
+          askedSteps.set(step, asked);
+          approvals.hold(asked, executionId, step);
+        }
+        if (childCalls.length > 0) {
+          // The step's child-run calls are answered between steps (COR-3187), as Weft's tools
+          // answer them within the step that asked, and a decision that lands meanwhile is settled
+          // as it lands. Their answers and a settlement write the conversation one at a time.
+          const answering = (async () => {
+            const answered = await children.answer(childCalls, asked, step);
+            parked = answered.parked;
+            await writing(async () => {
+              const current = result ?? committed;
+              const settled = await bureauSettleChildCalls({
+                ...stepRequest({ conversation: current.conversation }),
+                seed: { conversation: current.conversation },
+                answers: answered.answers,
+              });
+              const written = new Map(settled.results.map((entry) => [entry.callId, entry.result]));
+              const latest = result ?? committed;
+              // A settlement meanwhile writes the conversation only, so the step is still last.
+              const last = latest.steps.at(-1);
+              result = {
+                ...latest,
+                conversation: settled.conversation,
+                steps: latest.steps.map((record) =>
+                  record === last
+                    ? {
+                        ...record,
+                        results: record.results.map((row) => written.get(row.callId) ?? row),
+                      }
+                    : record,
+                ),
+              };
+              if (carriesTaint) taint ??= settled.taint;
+            });
+          })();
+          const [answeredChildren, decided] = await Promise.allSettled([
+            answering,
+            holding
+              ? approvals.settle(undefined, settleHeld, executionId, { until: answering })
+              : 0,
+          ]);
+          if (answeredChildren.status === 'rejected') throw answeredChildren.reason;
+          if (decided.status === 'rejected') throw decided.reason;
+        }
+      }
       if (finished || result.error !== undefined) break;
-      if (holdsApprovals) {
+      if (delegates) {
+        // Weft starts the next step once a parked wait's child ends, with a call the step held
+        // still pending (`run-workflow-park.ts`), so a step that waited on a child waits for no
+        // decision; any other step waits for the calls it held, as before (correction 1).
+        const lapsedLast = await approvals.settle(
+          undefined,
+          settleHeld,
+          executionId,
+          parked ? { until: Promise.resolve() } : { waitFor: (entry) => entry.step === step },
+        );
+        if (lapsedLast && !inputWaits()) break;
+      } else if (holdsApprovals) {
         // A decision takes no step of `maximumSteps`, as Weft's `resumeApproval` starts no run.
         // When the last call the step held to finish lapsed, the decisions start no step: with
         // no input pending, the Run ends with the step's result, as a Weft run that stopped on an
@@ -1093,6 +1777,12 @@ async function runSession(
       }
       if (atLimit) result = { ...result, finishReason: 'maximum-steps' };
     }
+    // A Run that dispatches children ends once every call it still holds from a step that waited
+    // on a child is decided or lapses, as Weft keeps that review pending after its run stops and
+    // writes its outcome once it is decided (correction 1). A Run that failed holds none.
+    if (delegates && result?.error === undefined && approvals.waits().length > 0) {
+      await approvals.settle(undefined, settleHeld, executionId, {});
+    }
     accepting = false;
     if (start.goalAttempt !== undefined && result?.finishReason === 'stop-condition') {
       const unbounded =
@@ -1128,7 +1818,11 @@ async function runSession(
     }
     return { result, verdict };
   } catch (error) {
-    if (isCancellation(error)) pendingState = 'canceled';
+    if (isCancellation(error)) {
+      pendingState = 'canceled';
+      // A canceled Run cancels its `cascade` children first, as on Weft (COR-3187).
+      await children?.cascade();
+    }
     throw error;
   } finally {
     accepting = false;
@@ -1137,6 +1831,20 @@ async function runSession(
     approvals.clear();
     for (const admission of admissions.values()) {
       if (pendingAdmission(admission)) settleReceipt(admission, pendingState);
+    }
+    // Every child the Run has seen end is audited and gives its slot back before the Run ends.
+    await children?.observe();
+    // A child gives its `concurrentChildren` slot back however it ends (COR-3187).
+    const delegation = start.delegation;
+    if (delegates && delegation?.reserved === true) {
+      await CancellationScope.nonCancellable(() =>
+        bureauReleaseChildAgent({
+          scope: identity.scope,
+          principal: identity.principal,
+          tree: delegation.tree,
+          childWorkflowId: workflowId,
+        }),
+      );
     }
     // A decision answers before the Run ends, so a settlement that ends it still answers.
     if (holdsApprovals)

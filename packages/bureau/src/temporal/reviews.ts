@@ -24,6 +24,7 @@ import type {
 } from '../weft-execution-driver';
 import { sessionIdentityOf } from './contexts';
 import {
+  childSessionWorkflowName,
   contextSessionWorkflowName,
   goalAttemptWorkflowName,
   type HeldApprovalQuery,
@@ -91,7 +92,12 @@ export interface TemporalReviewsDependencies {
 const LIST_TIMEOUT_MILLISECONDS = 5_000;
 
 /** The session Workflow types, whose Runs hold reviews. */
-const SESSION_TYPES = [sessionWorkflowName, contextSessionWorkflowName, goalAttemptWorkflowName]
+const SESSION_TYPES = [
+  sessionWorkflowName,
+  contextSessionWorkflowName,
+  goalAttemptWorkflowName,
+  childSessionWorkflowName,
+]
   .map((name) => `'${name}'`)
   .join(', ');
 
