@@ -344,8 +344,16 @@ export async function prepareChildAgent(
       canonicalJson(['bureau-temporal/child', 1, childWorkflowId, request.agentName]),
     ),
   };
+  const ledger = options?.ledger;
+  // A Worker that applies no budget still answers a slot an earlier attempt for the same child
+  // reserved before its result was lost, so the Run's release gives it back (correction 2).
+  const holds = async (): Promise<boolean> => {
+    if (ledger === undefined) return false;
+    const reservations = decodeLedger(await ledger.get(ledgerKey(request.scope, request.tree)));
+    return reservations.some((entry) => entry.child === childWorkflowId && !entry.released);
+  };
   const limits = options?.rootAuthority;
-  if (limits === undefined) return { status: 'prepared', reserved: false, ...named };
+  if (limits === undefined) return { status: 'prepared', reserved: await holds(), ...named };
   const delegated = { ...named, parentGrantId: grantOf(request.tree, request.parentRunId) };
   if (request.level >= limits.levels) {
     return refuse(
@@ -353,9 +361,8 @@ export async function prepareChildAgent(
       `grant ${grantOf(request.tree, request.parentRunId)} authorizes no further delegation`,
     );
   }
-  const ledger = options?.ledger;
   if (!budgeted(limits) || ledger === undefined) {
-    return { status: 'prepared', reserved: false, ...delegated };
+    return { status: 'prepared', reserved: await holds(), ...delegated };
   }
   const { concurrentChildren, totalDescendants } = limits.budget ?? {};
   const exhausted = await changeLedger(

@@ -17,6 +17,7 @@ import {
   createTemporalBureauExecution,
   createTemporalSessionActivities,
   type TemporalChildAgentOptions,
+  type TemporalDelegationLedger,
 } from '@lostgradient/bureau/temporal';
 import type { GuardrailsOptions } from '@lostgradient/operative';
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
@@ -67,6 +68,8 @@ const HELD_WHILE_WAITING = 'offers a held call while a Temporal parent waits on 
 const QUEUE = 'corvidae-children';
 const LIMITED_QUEUE = 'corvidae-children-limits';
 const KILL_QUEUE = 'corvidae-children-kill';
+/** Two concurrent children under a budget, whose audit writes and slot releases the case watches. */
+const ORDER_QUEUE = 'corvidae-children-order';
 
 /** Asks the test for a Worker process, or to kill the last one, and waits until it is done. */
 async function askTest(line: string): Promise<void> {
@@ -201,6 +204,15 @@ const PARENTS: Record<
     script: [
       (turn) => [{ name: 'charge', arguments: { id: turn.id } }, dispatch('helper', 'child')(turn)],
       (turn) => [waitFor(0)(turn)],
+    ],
+  },
+  // A held dispatch approved while the Run waits on its first child, whose end is audited slowly.
+  orderer: {
+    children: ['gated', 'helper'],
+    gated: true,
+    script: [
+      (turn) => [dispatch('gated', 'slow')(turn)],
+      (turn) => [dispatch('helper', 'quick')(turn), waitFor(0)(turn)],
     ],
   },
   // Its second step holds until the scenario has seen its child end, so the child ends during it.
@@ -453,6 +465,64 @@ function holdingPreparation(real: SessionActivities): SessionActivities {
   };
 }
 
+/** Holds the `orderer` parent's second child after its preparation, until the scenario opens it. */
+function holdingOrderedPreparation(real: SessionActivities): SessionActivities {
+  return {
+    ...real,
+    bureauPrepareChildAgent: async (request) => {
+      const prepared = await real.bureauPrepareChildAgent(request);
+      if (request.parentAgentName === 'orderer' && request.agentName === 'helper') {
+        record('order-prepare-held');
+        await gate('order-prepare').promise;
+      }
+      return prepared;
+    },
+  };
+}
+
+/** Audit writes the scenario holds, by `<type>:<child run ID>`, until it opens them. */
+const auditHolds = new Map<string, Promise<void>>();
+/** Writes each child audit entry through `write`, held while the scenario holds its key. */
+function holdingAudit(
+  write: TemporalChildAgentOptions['audit'],
+): TemporalChildAgentOptions['audit'] {
+  return async (entry) => {
+    const key = `${entry.type}:${entry.runId}`;
+    const held = auditHolds.get(key);
+    if (held !== undefined) {
+      record(`audit-held:${key}`);
+      await held;
+    }
+    await write(entry);
+    record(`audit:${key}`);
+  };
+}
+
+/** A ledger that records each write giving a child's slot back, as `slot-released:<child>`. */
+function releaseCounting(ledger: TemporalDelegationLedger): TemporalDelegationLedger {
+  const held = (text: string | null | undefined) =>
+    new Set(
+      text === null || text === undefined
+        ? []
+        : (
+            JSON.parse(text) as { reservations: { child: string; released: boolean }[] }
+          ).reservations.flatMap((entry) => (entry.released ? [] : [entry.child])),
+    );
+  return {
+    get: (key) => ledger.get(key),
+    conditionalBatch: async (conditions, operations) => {
+      const written = await ledger.conditionalBatch(conditions, operations);
+      if (written) {
+        const before = held(conditions[0]?.expectedValue);
+        const operation = operations[0];
+        const after = held(operation?.type === 'set' ? operation.value : null);
+        for (const child of before) if (!after.has(child)) record(`slot-released:${child}`);
+      }
+      return written;
+    },
+  };
+}
+
 /** An error and each cause under it, as a Workflow failure nests the one that ended it. */
 function causes(error: unknown): string {
   const lines: string[] = [];
@@ -585,6 +655,7 @@ try {
   const bureau = await host(QUEUE);
   const limited = await host(LIMITED_QUEUE);
   const killing = await host(KILL_QUEUE);
+  const ordered = await host(ORDER_QUEUE);
   const start = async (on: Bureau, agentName: string, id: string) => {
     const started = await on.execution.start({
       principal: ALICE,
@@ -628,6 +699,19 @@ try {
       connection: environment.nativeConnection,
       taskQueue: KILL_QUEUE,
       activities: holdingPreparation(activities({ resolveAgent: pin, audit: auditOf(killing) })),
+    }),
+    Worker.create({
+      connection: environment.nativeConnection,
+      taskQueue: ORDER_QUEUE,
+      workflowBundle,
+      activities: holdingOrderedPreparation(
+        activities({
+          resolveAgent: pin,
+          rootAuthority: { levels: 2, budget: { concurrentChildren: 2 } },
+          ledger: releaseCounting(textValueStore(new MemoryStorage())),
+          audit: holdingAudit(auditOf(ordered)),
+        }),
+      ),
     }),
   ]);
   /**
@@ -1199,6 +1283,63 @@ try {
           JSON.stringify(answers[2]),
         );
         replays.add(await childRun('terminated', 'next'));
+      }),
+
+      // Correction 2: a child that starts and ends while the Run is still auditing another child's
+      // end is audited `child.started` first, and its slot is given back once.
+      check(AUDITS, "a child's end is audited after its start", async () => {
+        const parent = await start(ordered, 'orderer', 'ordered');
+        const first = await decideHeld(parent, 'child-runs-dispatch', 'approve');
+        assert.equal(first.decision, 'approve');
+        const slow = await childRun('ordered', 'slow');
+        replays.add(slow);
+        // The second dispatch is approved while the Run waits on the first child; its
+        // preparation is held, so the first child's end is audited while it starts.
+        const deciding = decideHeld(parent, 'child-runs-dispatch', 'approve');
+        await waitUntil(() => count('order-prepare-held') === 1, {
+          message: 'the second dispatch to be prepared',
+        });
+        const slowEnd = Promise.withResolvers<void>();
+        auditHolds.set(`child.completed:${slow}`, slowEnd.promise);
+        gate('ordered:slow').resolve();
+        await waitUntil(() => count(`audit-held:child.completed:${slow}`) === 1, {
+          message: "the first child's end to be audited",
+        });
+        gate('order-prepare').resolve();
+        const quick = await childRun('ordered', 'quick');
+        replays.add(quick);
+        const [quickWorkflow] = quick.split('@');
+        // The Run has seen the second child end before the first child's audit goes on.
+        await waitUntil(
+          async () => {
+            const history = await handle(parent).fetchHistory();
+            const events = history.events ?? [];
+            const ended = events.findIndex(
+              (event) =>
+                event.childWorkflowExecutionCompletedEventAttributes?.workflowExecution
+                  ?.workflowId === quickWorkflow,
+            );
+            return (
+              ended >= 0 &&
+              events
+                .slice(ended)
+                .some((event) => event.workflowTaskCompletedEventAttributes != null)
+            );
+          },
+          { message: `${parent} to see ${quick} end` },
+        );
+        slowEnd.resolve();
+        const decided = await deciding;
+        assert.equal(decided.decision, 'approve');
+        await finalAnswers(parent);
+        const audited = journal.filter(
+          (entry) => entry.startsWith('audit:') && entry.endsWith(`:${quick}`),
+        );
+        assert.deepEqual(audited, [
+          `audit:child.started:${quick}`,
+          `audit:child.completed:${quick}`,
+        ]);
+        assert.equal(count(`slot-released:${quickWorkflow}`), 1);
       }),
 
       check(AUDITS, 'a started, a completed, a failed and a canceled child', async () => {

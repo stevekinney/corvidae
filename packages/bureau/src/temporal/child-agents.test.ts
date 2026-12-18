@@ -191,6 +191,29 @@ describe('prepareChildAgent', () => {
     });
   });
 
+  it("answers an earlier attempt's slot when a retry runs where no budget applies", async () => {
+    const ledger = textValueStore(new MemoryStorage());
+    const budgeted = options({ levels: 3, budget: { concurrentChildren: 1 } }, ledger);
+    // The first attempt reserves the child's slot, and its result is lost.
+    const first = await prepareChildAgent(request(0), budgeted, signal);
+    expect(first).toMatchObject({ status: 'prepared', reserved: true });
+    // Each retry runs on a Worker that applies no budget, over the same ledger: it answers the
+    // slot the child holds, so the Run's release gives it back.
+    for (const unlimited of [options(undefined, ledger), options({ levels: 3 }, ledger)]) {
+      expect(await prepareChildAgent(request(0), unlimited, signal)).toMatchObject({
+        status: 'prepared',
+        reserved: true,
+        childWorkflowId: childOf(first),
+      });
+    }
+    await release(ledger, childOf(first));
+    // Released, the slot admits the parent's next child.
+    expect(await prepareChildAgent(request(1), budgeted, signal)).toMatchObject({
+      status: 'prepared',
+      reserved: true,
+    });
+  });
+
   it('applies no limit when the Worker sets none, as a Weft Bureau without delegation', async () => {
     expect(
       await prepareChildAgent(request(0, { level: 9 }), options(undefined), signal),

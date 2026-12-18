@@ -238,6 +238,8 @@ interface ChildEntry {
   readonly reserved: boolean;
   /** Whether the Run has audited the child's end and given its slot back. */
   observed: boolean;
+  /** Whether the child's `child.started` entry is written, before which its end is not audited. */
+  announced: boolean;
 }
 
 /** How a child ended, as Weft's child record says it (`settlementFromRunResult`). */
@@ -322,8 +324,12 @@ function createChildAgents(context: {
    */
   const observe = (): Promise<void> =>
     inOrder(async () => {
-      for (const entry of children.values()) {
-        if (entry.record.status === 'running' || entry.observed) continue;
+      // The children as they stand now: one that starts during the walk, or whose `child.started`
+      // is not yet written, is left to the Run's next flow point, so its end follows its start
+      // (correction 2).
+      const present = Array.from(children.values());
+      for (const entry of present) {
+        if (entry.record.status === 'running' || entry.observed || !entry.announced) continue;
         entry.observed = true;
         const record = entry.record;
         await bureauRecordChildAudit({ scope, principal, event: 'settled', record });
@@ -459,6 +465,7 @@ function createChildAgents(context: {
         ended: false,
         reserved: prepared.reserved,
         observed: false,
+        announced: false,
         record: {
           schemaVersion: 2,
           parentRunId: executionId,
@@ -488,9 +495,10 @@ function createChildAgents(context: {
       const started = entry.record;
       watch(entry, handle);
       // Weft's `child.started`, once the start has committed, under the dispatching principal.
-      await inOrder(() =>
-        bureauRecordChildAudit({ scope, principal, event: 'started', record: started }),
-      );
+      await inOrder(async () => {
+        await bureauRecordChildAudit({ scope, principal, event: 'started', record: started });
+        entry.announced = true;
+      });
       return { outcome: 'started', child: started as unknown as JSONValue };
     });
   };
