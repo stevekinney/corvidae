@@ -33,13 +33,17 @@ export type {
   TypingParticipant,
 } from './chat.types.ts';
 export {
+  APPROVAL_PLACEMENT_RELEASE_INPUTS,
   approvalArrivalBox,
   approvalArrivalShift,
+  approvalPlacementReleased,
+  approvalPlacementRested,
   approvalPlacementShift,
   approvalTallerThanTranscript,
   approvalUnitBox,
   CHAT_OVERLAY_INSET_START_PROPERTY,
   holdApprovalPlacement,
+  releaseApprovalPlacement,
 } from './container/chat-approval-review.ts';
 export { default as ChatNote } from './message/parts/note-part.svelte';
 export type {
@@ -216,7 +220,6 @@ export type {
 
 // Input
 export {
-  applyComposerFormat,
   ChatAttachmentPreview,
   ChatAttachmentUploadError,
   ChatComposerSettings,
@@ -224,7 +227,6 @@ export {
   COMPOSER_FOLD_WIDTH,
   composerStatusText,
   deriveAttachmentKind,
-  highlightComposerMarkdown,
   serializeChatAttachment,
   serializeChatAttachments,
 } from './input/index.ts';
@@ -241,9 +243,6 @@ export type {
   ChatComposerFormat,
   ChatComposerStatus,
   ChatComposerToolbarContext,
-  ComposerFormatEdit,
-  ComposerMarkdownSegment,
-  ComposerMarkdownSegmentKind,
   SerializedChatAttachment,
 } from './input/index.ts';
 

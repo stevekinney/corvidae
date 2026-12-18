@@ -13,7 +13,7 @@
   import TableHeader from '../table-header/table-header.svelte';
   import TableRow from '../table-row/table-row.svelte';
   import Table from '../table/table.svelte';
-  import VisuallyHidden from '../visually-hidden/visually-hidden.svelte';
+  import VisuallyHidden from '@lostgradient/visually-hidden/components/visually-hidden/visually-hidden.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   let {

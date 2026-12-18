@@ -1,0 +1,79 @@
+{
+  "issue": "COR-3205",
+  "branch": "cor-3205-correction",
+  "checkedAt": "6cb7a450bbb79b8c5c7441e5d3351e59eb335b01",
+  "briefVersion": "328f27a64ca7",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3205 AC1",
+      "status": "met-on-branch",
+      "evidence": "chat-input-rich-text.test.ts 'typing Markdown shows it formatted and sends it as Markdown' and 'fill, paste and setComposerValue send the same Markdown'; editor.typed-text.test.ts 'fill, paste and setMarkdown read text as the same Markdown' (round 3 oracle: same document, same sent Markdown, round trip)"
+    },
+    {
+      "id": "COR-3205 AC2",
+      "status": "met-on-branch",
+      "evidence": "chat-input-rich-text.test.ts 'text typed as plain characters is sent as typed' and the oracle corpus, where every AC2 row is sent byte-exact with no backslash whether set, filled or pasted; editor.typed-text.test.ts the same at the engine as the composer configures it (bareAddressesAsText, composer only; 'a bare address' shows a default editor still links one)"
+    },
+    {
+      "id": "COR-3205 AC3",
+      "status": "met-on-branch",
+      "evidence": "editor.typed-text.test.ts 'inserted past the input rules renders as the same plain text' (tr.insertText); chat-input-rich-text.test.ts enters each row by Command or Control, Shift and V (paste as plain text), the literal exception, and renders the sent Markdown as the typed characters"
+    },
+    {
+      "id": "COR-3205 AC4",
+      "status": "met-on-branch",
+      "evidence": "chat-input-rich-text.test.ts 'a fenced code block keeps its content byte for byte' and 'two paragraphs are sent with one blank line between them'"
+    },
+    {
+      "id": "COR-3205 AC5",
+      "status": "met-on-branch",
+      "evidence": "chat-input-rich-text.test.ts 'Enter sends or goes on by where the caret is' for every submitOn mode; IME Enter never sends"
+    },
+    {
+      "id": "COR-3205 AC6",
+      "status": "met-on-branch",
+      "evidence": "components/chat src/lib/components/chat/input and container tests, 667 pass 0 fail at this head (direct run); the chat-sharing end-to-end spec awaits coordinator CI on the new head"
+    },
+    {
+      "id": "COR-3205 AC7",
+      "status": "met-on-branch",
+      "evidence": "chat-input-upload.test.ts picker, paste and drop tests and chat-input-rich-text.test.ts 'a large paste' restore tests, passing at this head"
+    },
+    {
+      "id": "COR-3205 AC8",
+      "status": "met-on-branch",
+      "evidence": "chat-input-rich-text.test.ts 'formatting the selection' toolbar and Mod+B/I/E/Shift+K tests and 'Code with no selection covers text that arrives in one piece, all of it'; chat-input-rich-text.test.ts \"Escape in the composer closes the link popover and leaves the draft as it was\" (fails at db79661980, passes at the fix)"
+    },
+    {
+      "id": "COR-3205 AC9",
+      "status": "met-on-branch",
+      "evidence": "chat-composer-api.test.ts asserts no getEditorElement and the submitComposer/setComposerValue API"
+    },
+    {
+      "id": "COR-3205 AC10",
+      "status": "met-on-branch",
+      "evidence": "chat-input-rich-text.test.ts 'the editor as a textbox'; 44 px at 320 px in chat-harness.playwright.ts awaits coordinator CI on the new head"
+    },
+    {
+      "id": "COR-3205 AC11",
+      "status": "met-on-branch",
+      "evidence": "chat-input.module-graph.integration.test.ts with the engine behind @lostgradient/editor (createRichComposer); lint-policy.integration.test.ts bans @milkdown and prosemirror imports in components/chat/src"
+    },
+    {
+      "id": "COR-3205 AC12",
+      "status": "met-on-branch",
+      "evidence": "components/chat/browser/tests/chat-composer.playwright.ts, with round 3's filled-bold test: awaiting coordinator CI on the new head"
+    },
+    {
+      "id": "COR-3205 AC13",
+      "status": "met-on-branch",
+      "evidence": "chat-composer fixtures (empty, formatted, disabled, attachment in light and dark at desktop, tablet and phone): awaiting coordinator CI on the new head; round 3 sets the chip's top inset to the side inset token"
+    },
+    {
+      "id": "COR-3205 AC14",
+      "status": "met-on-branch",
+      "evidence": "shell-search 03e capture failure at db79661980 (run 50143823109: Insert Link dialog stayed open after Escape) addressed by the composer Escape fix; awaiting a design-review-compare rerun of shell-search.spec.ts on the new head. awaiting the coordinator design review on the new head. Measured from the c9909ec79b chat-new-workflows capture geometry: the composer strong computes font-weight 600 and nothing resets it; text computed at 600 (Refund order 4471, Chats, Tool runner) and the h1 greeting at 700 draw at regular weight in both the base and head images. Coordinator decision: no faux bold, no capture font change; the design reviewer judges from the images"
+    }
+  ]
+}

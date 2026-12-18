@@ -1,7 +1,7 @@
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { expect, test } from 'bun:test';
 
-import { expectSharedGroupLabelTypography } from '../test/group-label-typography.test-support';
+import { expectSharedGroupLabelTypography } from '@lostgradient/component-tooling/test/group-label-typography.test-support.ts';
 
 test('group labels share muted extra-small semibold text and get a hairline through the modifier', async () => {
   const css = await Bun.file(

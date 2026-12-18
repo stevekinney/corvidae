@@ -88,6 +88,11 @@
   .cinder-tab-list[data-cinder-orientation='horizontal'] {
     /* Leave room beyond the last trigger when the scroll offset rounds to a CSS pixel. */
     padding-inline-end: var(--cinder-border-width);
+    /* The active indicator reaches 1px past the padding box onto the bar's rule, where the
+     * sideways scroll already clips it. Left at the auto that overflow-x forces, that pixel made
+     * the bar scroll vertically: a wheel over it nudged the tabs and showed a scrollbar. Hidden
+     * clips the same pixel and paints the same, without the scroll. */
+    overflow-y: hidden;
   }
 
   .cinder-tab-list[data-cinder-orientation='vertical'] {

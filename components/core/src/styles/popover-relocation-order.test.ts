@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 import { parse, type Rule } from 'postcss';
+
+import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 
 /**
  * The popover's base rules used to load from an aggregator imported between `feed/feed.css` and
@@ -11,25 +13,28 @@ import { parse, type Rule } from 'postcss';
  * cascade order against every competing rule, and the single import keeps the rules from being
  * served again by the sidecars that import `popover/popover.css`.
  */
-const stylesDirectory = import.meta.dir;
-const componentsDirectory = resolve(stylesDirectory, '../components');
-const componentsStylesheet = resolve(stylesDirectory, 'components.css');
-const surface = resolve(componentsDirectory, 'popover/popover-surface.css');
+const componentsStylesheet = resolve(import.meta.dir, 'components.css');
+const surface = cinderSource('components', 'popover', 'popover-surface.css');
 const IMPORT = /@import\s+(?:url\(\s*)?["']?([^"')\s]+\.css)["']?/g;
 
+/**
+ * Each stylesheet `file` imports, by its path below a Cinder `components` directory
+ * (`feed/feed.css`): core imports its own by relative path and a family workspace's by package
+ * (`@lostgradient/feed/components/feed/feed.css`), and each names the same stylesheet.
+ */
 function importsOf(file: string): string[] {
   const source = readFileSync(file, 'utf8');
-  return [...source.matchAll(IMPORT)].map((match) => resolve(dirname(file), match[1]!));
+  return [...source.matchAll(IMPORT)].map((match) => match[1]!.replace(/^.*?components\//, ''));
 }
 
 describe('popover surface stylesheet', () => {
   const entries = importsOf(componentsStylesheet);
-  const at = entries.indexOf(surface);
+  const at = entries.indexOf('popover/popover-surface.css');
 
   test('sits where the experimental aggregator sat: after feed.css, before file-upload.css', () => {
     expect(at).toBeGreaterThan(0);
-    expect(entries[at - 1]).toBe(resolve(componentsDirectory, 'feed/feed.css'));
-    expect(entries[at + 1]).toBe(resolve(componentsDirectory, 'file-upload/file-upload.css'));
+    expect(entries[at - 1]).toBe('feed/feed.css');
+    expect(entries[at + 1]).toBe('file-upload/file-upload.css');
   });
 
   test('the popover surface is a single cinder.components block', () => {

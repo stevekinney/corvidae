@@ -52,6 +52,7 @@ afterAll(() => {
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor } = await import('./input/rich-composer-test-support.ts');
 
 afterEach(() => {
   window.getSelection()?.removeAllRanges();
@@ -135,9 +136,8 @@ describe('Chat quote chips', () => {
 
     await fireEvent.click(last);
     await tick();
-    expect(document.activeElement).toBe(
-      container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor'),
-    );
+    const editor = await composerEditor(container);
+    expect(document.activeElement).toBe(editor);
     expect(quoteChips(container)).toHaveLength(0);
   });
 

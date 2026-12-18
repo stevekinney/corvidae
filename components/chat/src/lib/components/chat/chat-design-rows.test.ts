@@ -23,6 +23,7 @@ import {
   appendUserMessage,
   createConversationHistory,
 } from './builders.ts';
+import { APPROVAL_DRAWER_TEXT } from './container/chat-approval-review.ts';
 import type { ConversationHistory, ToolResult } from './conversation-model.ts';
 import type { ToolCallHost } from './message/tool-call-host.ts';
 
@@ -61,6 +62,8 @@ afterAll(() => {
 const { render, fireEvent, cleanup, getByRole, queryByRole } =
   await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor } = await import('./input/rich-composer-test-support.ts');
+const { typeInto } = await import('@lostgradient/testing/content-editable');
 
 afterEach(() => {
   cleanup();
@@ -284,13 +287,13 @@ describe('Main.dc.html M7: a waiting approval holds the composer', () => {
     const drawer = container.querySelector<HTMLElement>('[data-chat-approval-drawer]');
     // The drawer is drawn once the card has settled; with no layout here it is present or the card fits.
     if (drawer !== null) {
-      expect(textOf(drawer)).toContain('Waiting for your approval.');
+      expect(textOf(drawer)).toContain(APPROVAL_DRAWER_TEXT);
       expect(queryByRole(drawer, 'button', { name: /Review approval|Review/ })).not.toBeNull();
     }
-    const editor = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+    const editor = await composerEditor(container);
     const send = () => container.querySelector<HTMLButtonElement>('button[data-chat-send]')!;
     expect(send().getAttribute('aria-label')).toBe('Send message');
-    await fireEvent.input(editor, { target: { value: 'and then email the customer' } });
+    await typeInto(editor, 'and then email the customer');
     await tick();
     expect(send().getAttribute('aria-label')).toMatch(/^Queue/);
     expect(send().querySelector('svg')).not.toBeNull();

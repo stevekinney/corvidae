@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { replaceTextIn } from '@lostgradient/testing/content-editable';
 import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
@@ -81,7 +82,7 @@ function mount(title = 'Plan the week') {
 
 async function askForApproval(container: HTMLElement): Promise<void> {
   const box = await loadedComposer(container);
-  await fireEvent.input(box, { target: { value: 'Refund it' } });
+  await replaceTextIn(box, 'Refund it');
   await fireEvent.keyDown(box, { key: 'Enter' });
   await waitFor(() => expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull());
 }
@@ -369,11 +370,11 @@ describe('an approval raised after the person answered a question', () => {
     landAt('/chats/session-1');
     const { container } = mount();
     const box = await loadedComposer(container);
-    await fireEvent.input(box, { target: { value: 'Ship it' } });
+    await replaceTextIn(box, 'Ship it');
     await fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(bodies).toHaveLength(1));
     await waitFor(() => expect(container.textContent).toContain('Which environment?'));
-    await fireEvent.input(box, { target: { value: 'staging' } });
+    await replaceTextIn(box, 'staging');
     await fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() =>
       expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),

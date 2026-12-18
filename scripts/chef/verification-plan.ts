@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import ts from 'typescript';
+import { sweepRendersComponent } from '../../testing/browser-fixtures/src/screenshot-sweep-scope.ts';
 import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
 import { captureProducer, registeredCaptures, type CaptureData } from './capture-inventory.ts';
 import {
@@ -388,13 +389,21 @@ export interface VisualEvidencePlan {
   missing_captures: MissingCapture[];
 }
 
+/**
+ * Cinder's source: core's, the examples workspace's, and each family workspace's extracted from
+ * core (COR-2087), which is every `components/*` workspace but those named here.
+ */
+const CINDER_WORKSPACE = String.raw`components\/(?!(?:chat|editor|terminal|tokens|foundation)\/)[\w-]+\/src\/`;
+
 const COMPONENT_DIRECTORIES = [
-  /^components\/core\/src\/components\/([\w-]+)\//,
+  new RegExp(String.raw`^${CINDER_WORKSPACE}components\/([\w-]+)\/`),
   /^components\/chat\/src\/lib\/components\/([\w-]+)\//,
   /^testing\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
+  // The application fixtures the chat, editor and terminal packages own (COR-2080).
+  /^components\/(?:chat|editor|terminal)\/browser\/fixtures\/([\w-]+)\.svelte$/,
 ];
 
-const CINDER_SOURCE = 'components/core/src/';
+const CINDER_SOURCE = new RegExp(`^${CINDER_WORKSPACE}`);
 const TOKENS_SOURCE = 'components/tokens/src/';
 const FOUNDATION_SOURCE = 'components/foundation/src/';
 const FIXTURE_TESTS = 'testing/browser-fixtures/tests/';
@@ -741,7 +750,7 @@ export function wholeSuiteMatches(changed: readonly string[]): FullRunRule[] {
   const matches: FullRunRule[] = [];
   const shared = changed.find(
     (path) =>
-      (path.startsWith(CINDER_SOURCE) ||
+      (CINDER_SOURCE.test(path) ||
         path.startsWith(TOKENS_SOURCE) ||
         path.startsWith(FOUNDATION_SOURCE)) &&
       !TEST_FILE.test(path) &&
@@ -1475,13 +1484,30 @@ export function concreteFixtureSlugs(
  * its paths name. The one derivation behind the evidence plan and the fixture selection, so a
  * caller that drops identical moves from `changed` plans from the same paths the gate checks.
  */
-export function plannedFixtureSlugs(
+function plannedFixtureSlugs(
   changed: readonly string[],
   knownSlugs: ReadonlySet<string>,
 ): string[] {
   return changed.some((path) => TOKEN_PATH.test(path))
     ? [...knownSlugs].toSorted()
     : concreteFixtureSlugs(changed, knownSlugs);
+}
+
+/**
+ * The fixture slugs a fixture comparison of a diff must select: those it plans (only those its
+ * paths name, under a wildcard plan) that the component screenshot sweep renders. Terminal and Chat
+ * stress capture their own cases outside the sweep, so a comparison renders no image for either;
+ * the fixture suite still runs them from the plan.
+ */
+export function comparedFixtureSlugs(
+  changed: readonly string[],
+  knownSlugs: ReadonlySet<string>,
+  wildcard: boolean,
+): string[] {
+  const planned = wildcard
+    ? concreteFixtureSlugs(changed, knownSlugs)
+    : plannedFixtureSlugs(changed, knownSlugs);
+  return planned.filter(sweepRendersComponent);
 }
 
 /** The evidence a diff requires, computed from its changed files. Pure. */

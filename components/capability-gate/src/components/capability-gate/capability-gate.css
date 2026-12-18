@@ -1,0 +1,146 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '@lostgradient/spinner/components/spinner/spinner.css';
+@layer cinder.components {
+  .cinder-capability-gate {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-2);
+    padding: var(--cinder-space-3);
+    border-radius: var(--cinder-radius-md);
+    border: var(--cinder-border-width) solid var(--cinder-border);
+    background-color: var(--cinder-surface);
+    color: var(--cinder-text-default);
+  }
+
+  /* Variant-based color theming */
+  .cinder-capability-gate[data-cinder-variant='error'] {
+    border-color: var(--cinder-status-danger-border);
+    background-color: var(--cinder-status-danger-background);
+  }
+
+  .cinder-capability-gate[data-cinder-variant='warning'] {
+    border-color: var(--cinder-status-warning-border);
+    background-color: var(--cinder-status-warning-background);
+  }
+
+  .cinder-capability-gate[data-cinder-variant='success'] {
+    border-color: var(--cinder-status-success-border);
+    background-color: var(--cinder-status-success-background);
+  }
+
+  /* Banner presentation — full width, less rounding. One arrangement whatever the gate holds: the
+   * status row first, the body (when there is one) under it at the full width, and the actions
+   * always at the trailing edge, on the status row when there is no body and under it when there
+   * is, so three banners in a stack never put their words and buttons in three different places. */
+  .cinder-capability-gate[data-cinder-presentation='banner'] {
+    border-radius: var(--cinder-radius-sm);
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  /* The state's glyph: a shape beside the word, so a denied or limited gate is not told apart by
+   * its tint alone. */
+  .cinder-capability-gate__glyph {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-self: center;
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  /* The loading cue: the spinner's own ring, drawn beside the words in place of a state glyph. */
+  .cinder-capability-gate__progress {
+    align-self: center;
+  }
+
+  .cinder-capability-gate__glyph > svg {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .cinder-capability-gate[data-cinder-variant='error'] .cinder-capability-gate__glyph {
+    color: var(--cinder-status-danger-text);
+  }
+
+  .cinder-capability-gate[data-cinder-variant='warning'] .cinder-capability-gate__glyph {
+    color: var(--cinder-status-warning-text);
+  }
+
+  .cinder-capability-gate[data-cinder-variant='success'] .cinder-capability-gate__glyph {
+    color: var(--cinder-status-success-text);
+  }
+
+  .cinder-capability-gate__status {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--cinder-space-2);
+    flex: 1;
+  }
+
+  /*
+   * CIN-109: the three text tiers are feature (label), status text (annotation),
+   * and this content block (body copy). They are differentiated as:
+   *
+   *   feature      base / semibold / --cinder-text-default   via .cinder-_label-text
+   *   status text  sm   / normal   / --cinder-text-muted     via .cinder-_value-text
+   *   content      sm   / normal   / --cinder-text-default   here
+   *
+   * Status text and content differ by colour alone, which is deliberate: they sit in
+   * structurally separate regions (the __status row versus this block), so type is not
+   * the only thing telling them apart.
+   *
+   * Do not "fix" that by adding font-weight: var(--cinder-font-medium) here. That was
+   * tried and reverted — system-ui has no distinct 500 face in the canonical Ubuntu
+   * Jammy Playwright environment, so 500 renders identically to the inherited 400 and
+   * the regenerated baselines came back byte-for-byte unchanged. It looks like a
+   * hierarchy fix in the diff and is a no-op on screen.
+   */
+  .cinder-capability-gate__content {
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+    color: var(--cinder-text-default);
+  }
+
+  /* The actions are Cinder Buttons (and Links) the page passes in: the gate lays them out and
+   * never restyles them, so the grant action is a real primary Button and cannot drift from it. */
+  .cinder-capability-gate__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2);
+    align-items: center;
+  }
+
+  .cinder-capability-gate[data-cinder-presentation='banner'] > .cinder-capability-gate__content {
+    flex: 1 1 100%;
+    order: 1;
+  }
+
+  .cinder-capability-gate[data-cinder-presentation='banner'] > .cinder-capability-gate__actions {
+    margin-inline-start: auto;
+    justify-content: flex-end;
+  }
+
+  .cinder-capability-gate[data-cinder-presentation='banner']:has(> .cinder-capability-gate__content)
+    > .cinder-capability-gate__actions {
+    order: 2;
+  }
+
+  /* An action label is words the page wrote: at a large text size it wraps inside its button
+   * instead of running out of it. */
+  .cinder-capability-gate__actions .cinder-button {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: var(--cinder-leading-tight);
+  }
+
+  .cinder-capability-gate__actions .cinder-button__label {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+}

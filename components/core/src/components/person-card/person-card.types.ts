@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from 'svelte/elements';
 
-import type { FooterSocialLink } from '../footer/footer.types.ts';
-import type { SectionLevel } from '../section/section.types.ts';
+import type { FooterSocialLink } from '@lostgradient/footer/components/footer/footer.types.ts';
+import type { SectionLevel } from '@lostgradient/section/components/section/section.types.ts';
 
 /** How the person is pictured: a large circular avatar, or a rectangular portrait photo. */
 export type PersonCardMedia = 'avatar' | 'portrait';

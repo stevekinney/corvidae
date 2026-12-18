@@ -15,8 +15,8 @@
   import { formatDate } from '@lostgradient/foundation/utilities/format-date.ts';
   import Avatar from '../avatar/avatar.svelte';
   import Badge from '../badge/badge.svelte';
-  import Image from '../image/image.svelte';
-  import Link from '../link/link.svelte';
+  import Image from '@lostgradient/image/components/image/image.svelte';
+  import Link from '@lostgradient/link/components/link/link.svelte';
 
   import type { ArticleHeaderProps } from './article-header.types.ts';
 

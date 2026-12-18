@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, expect, jest, test } from 'bun:test';
 
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
-import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { bureau, CONTEXT, landAt, typeInComposer } from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
 
 let restore: (() => void) | undefined;
@@ -21,9 +21,7 @@ const sse = (events: readonly unknown[]) =>
   });
 
 async function sendMessage(container: HTMLElement, text: string): Promise<void> {
-  const box = container.querySelector('textarea');
-  if (box === null) throw new Error('The composer did not render.');
-  await fireEvent.input(box, { target: { value: text } });
+  const box = await typeInComposer(container, text);
   await fireEvent.keyDown(box, { key: 'Enter' });
 }
 

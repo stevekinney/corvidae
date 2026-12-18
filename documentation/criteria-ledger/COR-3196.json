@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3196",
+  "branch": "cor-3196",
+  "checkedAt": "c2a7003125e09f3ac02e45c2cb6362ceb1fe8b70",
+  "briefVersion": "3e722909bc4c",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Owner is neither Popover nor the chat page: a docked sheet drops its inline position and takes bottom: var(--_cinder-sheet-bottom) from _floating-surface.css, which reads --_cinder-docked-action-bar-height published by components/foundation/src/_internal/docked-bar-height.ts. It republished only on window/visualViewport resize, a root ResizeObserver and each bar's ResizeObserver, so a bar that moved without changing size kept the last value. At 320x640 the offset is about 640-530=110, the composer area's own height (the Math.max(tallest) fallback), not tab bar plus composer (about 175): the last measurement ran before the composer sat on the tab bar, and the bars then moved into place at the same sizes. The 100dvh-16rem clamp is not binding at 640 (384px). The exact Chromium event order is inferred, not observed on this host."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "docked-bar-height.ts watches each tracked bar with an IntersectionObserver whose root is the bar's own box and re-measures when the bar's freshly read box differs; no timer. Unit-proven; the browser proof at 320x640 needs CI (chat-page.spec.ts COR-3196 test, design-review compare)."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "docked-bar-height.test.ts 'bars that move into place after a resize, keeping their sizes, are measured again (COR-3196)' fails on origin/main source (2 fail, scratch old-code-test.log) and passes on the branch; chat-page.spec.ts adds 'keeps the details sheet docked on the composer after a resize to 320 by 640 (COR-3196)', whose old-code failure is unproven (no touch emulation)."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "needs CI: not run on this host (browser suites barred). Coordinator runs main.yml heavy_suites=true and design-review-compare.yml for chat-page.spec.ts at c2a7003125."
+    }
+  ]
+}

@@ -4,8 +4,8 @@ import {
   chooseThemeMenuItem,
   openBuilder,
   previewFrame,
+  showInPreview,
   trackConsoleProblems,
-  waitForPreviewApplied,
 } from './support/theme-builder.ts';
 
 /**
@@ -111,9 +111,7 @@ test('every tab stop, forward and backward, has visible unobscured focus and no 
 }) => {
   // The default scene has a chart whose points draw their own ring; this pass is about the
   // builder's chrome, so it walks the button scene.
-  await page.getByLabel('Preview category').selectOption('Components');
-  await page.getByLabel('Example').selectOption('components/button-variants');
-  await waitForPreviewApplied(page);
+  await showInPreview(page, 'Button variants');
   await page.locator('body').click({ position: { x: 1, y: 1 } });
   await page.keyboard.press('Shift');
   expect(await pass(page, 'Tab', 60), 'forward').toEqual([]);
@@ -140,13 +138,9 @@ test('a keyboard-only edit: filter, select, type, Apply, Undo', async ({ page })
   await page.locator('body').click({ position: { x: 1, y: 1 } });
   await tabTo(page, '#theme-builder-token-filter');
   await page.keyboard.type('radius.medium');
-  // The builder opens on Colors; the empty search offers the category that has the match, and
-  // choosing it selects the match.
-  await tabTo(page, 'text=Show Foundations');
-  // The empty state's two small buttons are the same height: the column once stretched this one.
-  const show = await page.getByRole('button', { name: 'Show Foundations' }).boundingBox();
-  const clear = await page.getByRole('button', { name: 'Clear filters' }).boundingBox();
-  expect(show?.height).toBe(clear?.height);
+  // The builder opens on Colors; the search lists the match from Foundations under it, and
+  // choosing it opens Foundations on the match (UX audit B11).
+  await tabTo(page, '[data-token-path="radius.medium"]');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('selected-token-path')).toHaveText('radius.medium');
   await tabTo(page, '#theme-builder-foundation-radius-medium-amount');

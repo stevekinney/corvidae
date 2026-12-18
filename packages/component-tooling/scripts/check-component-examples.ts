@@ -15,7 +15,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 
 import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
 
@@ -41,14 +41,14 @@ let active: ComponentPackage = componentPackage();
 let PACKAGE_ROOT = active.root;
 let COMPONENTS_ROOT = active.componentsRoot;
 let MANIFEST_PATH = manifestMetadataPath(PACKAGE_ROOT);
-let PUBLIC_ROOT_IMPORT = active.name;
+let PUBLIC_ROOT_IMPORT = active.publicImport;
 
 function activate(pkg: ComponentPackage): void {
   active = pkg;
   PACKAGE_ROOT = pkg.root;
   COMPONENTS_ROOT = pkg.componentsRoot;
   MANIFEST_PATH = manifestMetadataPath(PACKAGE_ROOT);
-  PUBLIC_ROOT_IMPORT = pkg.name;
+  PUBLIC_ROOT_IMPORT = pkg.publicImport;
 }
 
 export type ExampleArtifact = {
@@ -312,7 +312,13 @@ export async function checkCommittedExamples(packageRoot?: string): Promise<stri
     for (const path of result.paths) discoveredArtifacts.add(path);
   }
 
+  // Core's manifest also lists each family's components; a family's own lint checks their
+  // sidecars, so this package checks only the components it holds.
+  const packageDirectory = relative(dirname(dirname(PACKAGE_ROOT)), PACKAGE_ROOT)
+    .split('\\')
+    .join('/');
   for (const component of manifest.components) {
+    if (!component.sourceDirectory.startsWith(`${packageDirectory}/`)) continue;
     const expected = component.artifacts.examples;
     if (component.hasExamples && expected !== undefined && !discoveredArtifacts.has(expected)) {
       issues.push(

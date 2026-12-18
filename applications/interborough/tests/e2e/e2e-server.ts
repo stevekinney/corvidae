@@ -871,6 +871,13 @@ const barrierControl = Bun.serve({
         return Response.json({ released: true });
       },
     },
+    '/codex-chat/steers': {
+      GET: async () => {
+        const fixture = await codexChatHost;
+        if (fixture === undefined) return new Response('Start the fixture first', { status: 409 });
+        return Response.json({ steers: fixture.steersReceived() });
+      },
+    },
     '/codex-chat/restartable': {
       GET: async () => {
         codexRestartHost ??= startCodexChatHost(buildDirectory, true);

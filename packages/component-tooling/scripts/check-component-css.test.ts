@@ -311,6 +311,18 @@ describe('checkComponentCssSource', () => {
     }
   });
 
+  it('allows a leaf @import from the family workspace that owns it', () => {
+    const source = `${LAYER_ORDER_PRELUDE}\n@import '@lostgradient/form-field/components/form-field/form-field.css';\n@layer cinder.components { .cinder-input { display: flex; } }`;
+    expect(checkComponentCssSource(source, fakePath)).toEqual([]);
+    expect(isSingleComponentLayer(parse(source))).toBe(true);
+  });
+
+  it('rejects a family workspace @import that is not a leaf stylesheet', () => {
+    const source = `${LAYER_ORDER_PRELUDE}\n@import '@lostgradient/form-field/components/form-field/other.css';\n@layer cinder.components { .cinder-input {} }`;
+    const violations = checkComponentCssSource(source, fakePath);
+    expect(violations.some((v) => v.message.includes('@import'))).toBe(true);
+  });
+
   it('rejects a non-sibling-leaf @import (mismatched dir/basename)', () => {
     const source = `${LAYER_ORDER_PRELUDE}\n@import '../tab/other.css';\n@layer cinder.components { .cinder-tabs { display: flex; } }`;
     const violations = checkComponentCssSource(source, fakePath);

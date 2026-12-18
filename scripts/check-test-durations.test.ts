@@ -395,6 +395,14 @@ describe('integrationLaneProblems', () => {
     ).toEqual([]);
   });
 
+  test('needs no ignore pattern from a workspace with no test script', () => {
+    expect(
+      integrationLaneProblems('w', '', { 'test:slow': lane }, 'test:slow', [
+        'src/a.integration.test.ts',
+      ]),
+    ).toEqual([]);
+  });
+
   test('requires every root integration file to match a test:self:slow pattern', () => {
     const scripts = {
       'test:self:slow': 'bun scripts/bun-test-selected.ts ./scripts/*.integration.test.ts',

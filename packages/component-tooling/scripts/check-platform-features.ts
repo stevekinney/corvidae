@@ -34,13 +34,13 @@
 import { Glob } from 'bun';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cinderSourceRoots } from './lib/component-families.ts';
 import { DEFAULT_FILE_SCAN_CONCURRENCY, mapWithConcurrencyLimit } from './validation-utilities.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
+// Scanned with the foundation workspace (the shared modules and stylesheets moved there, COR-2084)
+// and each Cinder family.
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
-const componentsSource = join(componentsRoot, 'src');
-/** The foundation workspace's source: the shared modules and stylesheets moved there (COR-2084). */
-const foundationSource = join(resolve(componentsRoot, '..', 'foundation'), 'src');
 const defaultBaselinePath = join(
   scriptDirectory,
   '../../../components/core/scripts/platform-viewport-baseline.json',
@@ -200,7 +200,9 @@ export function findViewportMediaQueries(
 }
 
 export async function scan(
-  sourceRoots: readonly string[] = [componentsSource, foundationSource],
+  sourceRoots: readonly string[] = cinderSourceRoots(componentsRoot).map((root) =>
+    join(root, 'src'),
+  ),
 ): Promise<{ counts: FeatureCount[]; viewportFlags: Flag[] }> {
   const counts: FeatureCount[] = FEATURE_PROBES.map((probe) => ({
     feature: probe.feature,

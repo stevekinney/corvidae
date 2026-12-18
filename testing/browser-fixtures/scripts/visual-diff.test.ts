@@ -15,6 +15,10 @@ import { dirname, join } from 'node:path';
 import { PNG } from 'pngjs';
 
 import { diffReport } from '../../../scripts/chef/design-verdict.ts';
+import {
+  FIXTURE_RASTERIZATION_FLAG,
+  FIXTURE_RASTERIZATION_SWITCHES,
+} from './historical-capture.ts';
 import { planFixtureComparison } from './visual-diff-selection.ts';
 import { runVisualDiff } from './visual-diff.ts';
 
@@ -166,7 +170,7 @@ function focusedComparison(armComponentSlugs = { before: ['button'], after: ['bu
         shards: 6,
         requestedScope: scope,
         componentScope: scope,
-        chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+        chromiumRasterizationFlag: FIXTURE_RASTERIZATION_FLAG,
         imageCount: images.length,
       }),
     );
@@ -250,6 +254,7 @@ test.each([
   'inventory',
   'dimensions',
   'incomplete',
+  'single-switch',
 ] as const)('refuses %s repeat evidence before producing output', async (failure) => {
   const { args, out, beforeRepeat } = focusedComparison();
   const receipt = join(beforeRepeat, 'run.json');
@@ -262,6 +267,11 @@ test.each([
   if (failure === 'shards') writeFileSync(receipt, JSON.stringify({ ...record, shards: 5 }));
   if (failure === 'scope')
     writeFileSync(receipt, JSON.stringify({ ...record, componentScope: 'accordion' }));
+  if (failure === 'single-switch')
+    writeFileSync(
+      receipt,
+      JSON.stringify({ ...record, chromiumRasterizationFlag: FIXTURE_RASTERIZATION_SWITCHES[0] }),
+    );
   if (failure === 'inventory') {
     cpSync(image, join(dirname(image), 'other.png'));
     rmSync(image);
@@ -278,12 +288,33 @@ test.each([
   expect(existsSync(out)).toBe(false);
 });
 
+test.each(['before', 'after'] as const)(
+  'refuses a %s render made with only the first Chromium switch, so it is never compared against a new one',
+  async (arm) => {
+    const { args, out } = focusedComparison();
+    const receipt = join(dirname(out), arm, 'run.json');
+    const record = JSON.parse(readFileSync(receipt, 'utf8'));
+    expect(record.chromiumRasterizationFlag).toBe(FIXTURE_RASTERIZATION_FLAG);
+    writeFileSync(
+      receipt,
+      JSON.stringify({ ...record, chromiumRasterizationFlag: FIXTURE_RASTERIZATION_SWITCHES[0] }),
+    );
+    const errors: string[] = [];
+    expect(await runVisualDiff(args, (error) => errors.push(error))).toBe(1);
+    expect(errors.join('')).toContain('chromiumRasterizationFlag');
+    expect(existsSync(out)).toBe(false);
+  },
+);
+
 const changing = 'segmented-control';
-const componentPath = (name: string) => `components/core/src/components/${name}/${name}.svelte`;
+// The workspace a changed component lives in: core, or the family workspace it moved to.
+let componentWorkspace = 'core';
+const componentPath = (name: string) =>
+  `components/${componentWorkspace}/src/components/${name}/${name}.svelte`;
 const declarations = 'testing/browser-fixtures/src/app-fixture-declarations.ts';
 const packageDeclarations = 'components/chat/browser/fixture-declarations.ts';
 
-const fixturePath = componentPath(changing).replace('.svelte', '-fixtures.ts');
+const fixturePath = (): string => componentPath(changing).replace('.svelte', '-fixtures.ts');
 const validFixture = "export default [{ name: 'primary', props: { label: 'Café' } }];";
 
 function planStructuralChange(
@@ -297,7 +328,7 @@ function planStructuralChange(
   edited = true,
 ) {
   const changed = [
-    ...(edited ? [absentSource === undefined ? componentPath(changing) : fixturePath] : []),
+    ...(edited ? [absentSource === undefined ? componentPath(changing) : fixturePath()] : []),
     ...(mixed ? [componentPath('button')] : []),
     ...moves.flat(),
   ];
@@ -317,7 +348,7 @@ function planStructuralChange(
           stdout = [
             declarations,
             packageDeclarations,
-            ...(absentSource === undefined ? [] : [fixturePath]),
+            ...(absentSource === undefined ? [] : [fixturePath()]),
             ...['button', 'accordion', 'unregistered', changing].map(
               (slug) => `testing/browser-fixtures/src/fixtures/${slug}.svelte`,
             ),
@@ -327,7 +358,9 @@ function planStructuralChange(
           const request = options?.input;
           if (request === undefined) throw new Error('Missing Git batch input');
           expect(args).toEqual(['--batch']);
-          expect([beforeSha, afterSha].map((sha) => `${sha}:${fixturePath}\n`)).toContain(request);
+          expect([beforeSha, afterSha].map((sha) => `${sha}:${fixturePath()}\n`)).toContain(
+            request,
+          );
           const source = request.startsWith(added ? afterSha : beforeSha)
             ? validFixture
             : (absentSource ?? '');
@@ -384,7 +417,7 @@ test.each([
       before: added ? common : withFixture,
       after: added ? withFixture : common,
     });
-    if (absentSource !== undefined) expect(planned.changedInterfacePaths).toContain(fixturePath);
+    if (absentSource !== undefined) expect(planned.changedInterfacePaths).toContain(fixturePath());
     const { args, out, selection } = focusedComparison(planned.armComponentSlugs);
     writeFileSync(selection, JSON.stringify(planned));
     expect(await runVisualDiff(args)).toBe(0);
@@ -412,6 +445,19 @@ test.each([
     }
   },
 );
+
+test('selects a fixture declaration changed inside a family workspace', () => {
+  componentWorkspace = changing;
+  try {
+    const planned = planStructuralChange(false, false, changing, "export const helper = 'Café';");
+    expect(planned.armComponentSlugs).toEqual({ before: [changing], after: [] });
+    expect(planned.changedInterfacePaths).toContain(
+      `components/${changing}/src/components/${changing}/${changing}-fixtures.ts`,
+    );
+  } finally {
+    componentWorkspace = 'core';
+  }
+});
 
 test('refuses a malformed default fixture instead of treating it as absent', () => {
   expect(() => planStructuralChange(false, false, changing, 'export default 42;')).toThrow(

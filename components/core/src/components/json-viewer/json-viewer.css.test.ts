@@ -10,7 +10,7 @@ import { parse, type AtRule } from 'postcss';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
-import { declarationsFor } from '../../test/css-declarations.test-support.ts';
+import { declarationsFor } from '@lostgradient/component-tooling/test/css-declarations.test-support.ts';
 
 setupHappyDom();
 

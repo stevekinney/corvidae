@@ -23,7 +23,7 @@ import {
 const COMPONENTS_DIR = CINDER_COMPONENT_SOURCE.componentsRoot;
 
 function componentPath(name: string): string {
-  return join(COMPONENTS_DIR, name, `${name}.svelte`);
+  return join(CINDER_COMPONENT_SOURCE.componentDirectory(name), `${name}.svelte`);
 }
 
 describe('shared ts-morph project over the full inventory', () => {

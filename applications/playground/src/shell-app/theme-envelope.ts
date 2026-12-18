@@ -133,7 +133,7 @@ export function envelopeDownload(envelope: ThemeEnvelope): {
   text: string;
 } {
   return {
-    filename: `${themeFileSlug(envelope.name)}-${envelope.id.slice(0, 8)}.cinder-theme.json`,
+    filename: `${themeFileSlug(envelope.name)}.cinder-theme.json`,
     mime: 'application/json',
     text: `${JSON.stringify(envelope, null, 2)}\n`,
   };

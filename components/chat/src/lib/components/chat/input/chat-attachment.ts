@@ -89,10 +89,11 @@ export interface ChatAttachment {
   previewUrl: string;
   kind: AttachmentKind;
   textContent?: string;
-  /** Original pasted text restored to the composer when this promoted attachment is removed. */
+  /**
+   * Original pasted text, put back in the composer where it was pasted when this promoted
+   * attachment is removed, and sent inline in its place.
+   */
   restoreText?: string;
-  /** Original selection replaced when a promoted paste is restored. */
-  restoreRange?: { start: number; end: number };
   status: FileUploadStatus;
   error?: string;
   /**

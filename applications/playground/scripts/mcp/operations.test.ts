@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
 import { ComponentKnowledge } from './component-knowledge.ts';
+import { DecisionKnowledge } from './decision-knowledge.ts';
 import { createKnowledgeHandler } from './mcp-endpoint.ts';
 import type { KnowledgeHost } from './operations.ts';
+import { TokenKnowledge } from './token-knowledge.ts';
 
 const component = (id: string, overrides: Record<string, unknown> = {}) => ({
   id,
@@ -27,9 +29,53 @@ const knowledge = new ComponentKnowledge([
     name: '@example/one',
     manifest: {
       overlapFamilies: { surface: ['first-card', 'tile'] },
+      rules: [
+        {
+          subject: 'formatThing',
+          id: 'UI-206',
+          handling: 'default',
+          note: 'Joined.',
+          test: 'a.test.ts',
+        },
+      ],
       components: [
-        component('first-card', { name: 'Card', exportName: 'FirstCard' }),
-        component('tile', { name: 'Tile', exportName: 'Tile' }),
+        component('first-card', {
+          name: 'Card',
+          exportName: 'FirstCard',
+          rules: [
+            {
+              id: 'UI-125',
+              handling: 'default',
+              note: 'Floors the text at 16px.',
+              test: 'c.test.ts',
+              conditions: ['pointer: coarse'],
+            },
+            {
+              id: 'UI-264',
+              handling: 'departs',
+              note: 'A quiet edge.',
+              decision: 'dark-control-edges-3to1-structural-quiet',
+            },
+          ],
+        }),
+        component('data-list', {
+          name: 'DataList',
+          exportName: 'DataList',
+          settableVariables: [
+            {
+              name: '--cinder-data-list-inline-inset',
+              description: 'How far rows keep their content from the list edges.',
+            },
+          ],
+        }),
+        component('tile', {
+          name: 'Tile',
+          exportName: 'Tile',
+          rules: [
+            { id: 'UI-206', handling: 'option', option: 'wrap', note: 'Wraps.', test: 'b.test.ts' },
+            { id: 'UI-002', handling: 'caller', note: 'The page must.' },
+          ],
+        }),
       ],
     },
   },
@@ -48,13 +94,115 @@ const knowledge = new ComponentKnowledge([
   },
 ]);
 
+const guidanceTopics = [
+  {
+    topic: 'composition',
+    summary: 'How a page is laid out.',
+    sections: ['Composing a page'],
+    text: '## Composing a page\n\nUse a `Tile`.',
+    components: ['tile', 'not-in-the-manifest'],
+  },
+  {
+    topic: 'page-archetypes',
+    summary: 'The kinds of page.',
+    sections: ['Page archetypes'],
+    text: '## Page archetypes\n\nA page is one of these.',
+    components: ['first-card'],
+    archetypes: [
+      {
+        name: 'Browse',
+        purpose: 'Find records.',
+        focalElement: 'The record.',
+        components: ['tile'],
+      },
+    ],
+  },
+];
+
+const tokenDocument = {
+  namespaces: ['accent', 'space', 'surface'],
+  tokens: [
+    {
+      name: '--cinder-accent-text',
+      namespace: 'accent',
+      category: 'color',
+      component: null,
+      description: 'Accent used as text.',
+      light: 'oklch(45% 0.22 270)',
+      dark: 'oklch(72% 0.14 270)',
+      resolved: { light: 'oklch(45% 0.22 270)', dark: 'oklch(72% 0.14 270)' },
+      readBy: ['first-card', 'tile'],
+    },
+    {
+      name: '--cinder-space-4',
+      namespace: 'space',
+      category: 'spacing',
+      component: null,
+      description: 'Spacing scale step (16px).',
+      light: '1rem',
+      dark: '1rem',
+      resolved: { light: '16px', dark: '16px' },
+      readBy: [],
+    },
+    {
+      name: '--cinder-surface-raised',
+      namespace: 'surface',
+      category: 'color',
+      component: null,
+      description: 'A lifted surface.',
+      light: 'white',
+      dark: null,
+      resolved: { light: 'white', dark: null },
+      readBy: ['tile'],
+    },
+  ],
+};
+
+/** No entry of the real ledger carries `rules` yet, so the rule lookup is tested on a fixture. */
+const decisions = new DecisionKnowledge(
+  {
+    version: 1,
+    decisions: [
+      {
+        id: 'text-floor-on-touch',
+        decision: 'Fields floor their text at 16px on a touch screen.',
+        kind: 'owner',
+        source: 'COR-2559',
+        decidedAt: '2026-12-01',
+        subject: 'field text',
+        rules: ['UI-125'],
+        conditions: ['pointer: coarse'],
+        meta: { rows: [4] },
+      },
+      {
+        id: 'quiet-card-edge',
+        decision: 'A card edge is quiet.',
+        kind: 'design',
+        source: 'COR-1',
+        decidedAt: '2026-11-01',
+        subject: 'Card',
+      },
+    ],
+  },
+  { 'text-floor-on-touch': ['first-card'], 'quiet-card-edge': [] },
+);
+
 const host: KnowledgeHost = {
   knowledge,
-  readAsset: async () => ({ props: {}, variables: [] }),
+  decisions,
+  readAsset: async () => ({
+    props: {},
+    variables: [],
+    tokensRead: ['--cinder-accent-text', '--cinder-space-4'],
+  }),
+  guidanceIndex: async () => guidanceTopics.map(({ topic, summary }) => ({ topic, summary })),
+  guidanceTopic: async (topic) => guidanceTopics.find((entry) => entry.topic === topic)!,
+  tokens: async () => new TokenKnowledge(tokenDocument),
   publishedVersions: async () =>
     new Map<string, string | null>([
       ['@example/one', '4.5.6'],
       ['@example/two', null],
+      ['@lostgradient/cinder', '9.8.7'],
     ]),
 };
 
@@ -92,6 +240,33 @@ describe('get_component', () => {
     }
   });
 
+  test('lists the tokens the component reads, beside the variables it declares', async () => {
+    const result = await call('get_component', { id: 'tile' });
+    expect(result.structuredContent.tokensRead).toEqual([
+      '--cinder-accent-text',
+      '--cinder-space-4',
+    ]);
+    expect(result.structuredContent.variables).toEqual([]);
+  });
+
+  test('lists the variables a page is meant to set, each with what it does, beside the declared ones', async () => {
+    const result = await call('get_component', { id: 'data-list' });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.settableVariables).toEqual([
+      {
+        name: '--cinder-data-list-inline-inset',
+        description: 'How far rows keep their content from the list edges.',
+      },
+    ]);
+    // `variables` is the unchanged artifact of what a stylesheet declares.
+    expect(result.structuredContent.variables).toEqual([]);
+  });
+
+  test('answers an empty list of settable variables for a component that lists none', async () => {
+    const result = await call('get_component', { id: 'tile' });
+    expect(result.structuredContent.settableVariables).toEqual([]);
+  });
+
   test('answers an id, and a name or export name that only one component has', async () => {
     for (const id of ['first-card', 'FirstCard', 'tile', 'Tile']) {
       const result = await call('get_component', { id });
@@ -100,6 +275,109 @@ describe('get_component', () => {
         id.toLowerCase() === 'firstcard' ? 'first-card' : id.toLowerCase(),
       );
     }
+  });
+});
+
+describe('get_rule_guidance', () => {
+  test('lists the component claims, then the package claims, and never the test that shows one', async () => {
+    const result = await call('get_rule_guidance', { id: 'ui-206' });
+    expect(result.isError).toBeFalsy();
+    const answer = result.structuredContent;
+    expect(answer).toMatchObject({ id: 'UI-206', claimed: true });
+    expect(answer.claims).toEqual([
+      expect.objectContaining({
+        kind: 'component',
+        component: expect.objectContaining({ id: 'tile', package: '@example/one' }),
+        package: '@example/one',
+        publishedVersion: '4.5.6',
+        handling: 'option',
+        option: 'wrap',
+        note: 'Wraps.',
+      }),
+      expect.objectContaining({
+        kind: 'package',
+        subject: 'formatThing',
+        package: '@example/one',
+        handling: 'default',
+        note: 'Joined.',
+      }),
+    ]);
+    expect(JSON.stringify(answer)).not.toContain('.test.ts');
+  });
+
+  test('says Cinder makes no claim on a rule in the index that nothing claims', async () => {
+    const result = await call('get_rule_guidance', { id: 'UI-001' });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ claimed: false, claims: [] });
+    expect(result.structuredContent.message).toContain('Cinder makes no claim');
+  });
+
+  test('is a not-found tool error for a rule the pinned index lacks, keeping the identifier', async () => {
+    const result = await call('get_rule_guidance', { id: 'UI-999' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('NotFound');
+    expect(result.structuredContent.data).toMatchObject({
+      identifier: 'UI-999',
+      identifiers: ['UI-999'],
+    });
+  });
+
+  test('serves a claim with its conditions, and a departure with its decision, and never their test', async () => {
+    const result = await call('get_rule_guidance', { id: 'UI-125' });
+    expect(result.structuredContent.claims).toEqual([
+      expect.objectContaining({
+        kind: 'component',
+        handling: 'default',
+        conditions: ['pointer: coarse'],
+      }),
+    ]);
+    const departure = await call('get_rule_guidance', { id: 'UI-264' });
+    expect(departure.structuredContent.claims).toEqual([
+      expect.objectContaining({
+        handling: 'departs',
+        decision: 'dark-control-edges-3to1-structural-quiet',
+      }),
+    ]);
+    expect(JSON.stringify([result.structuredContent, departure.structuredContent])).not.toContain(
+      '.test.ts',
+    );
+    // A claim with no condition holds always, so it carries no `conditions` field at all.
+    const unconditional = await call('get_rule_guidance', { id: 'UI-002' });
+    expect(unconditional.structuredContent.claims[0]).not.toHaveProperty('conditions');
+    const component = await call('get_component', { id: 'first-card' });
+    expect(component.structuredContent.rules).toEqual([
+      expect.objectContaining({ id: 'UI-125', conditions: ['pointer: coarse'] }),
+      expect.objectContaining({ id: 'UI-264', decision: expect.any(String) }),
+    ]);
+  });
+
+  test('returns the decisions whose rules include the rule, beside its claims, and none for another rule', async () => {
+    const result = await call('get_rule_guidance', { id: 'ui-125' });
+    expect(result.structuredContent.claims).toHaveLength(1);
+    expect(result.structuredContent.decisions).toEqual([
+      {
+        id: 'text-floor-on-touch',
+        decision: 'Fields floor their text at 16px on a touch screen.',
+        kind: 'owner',
+        source: 'COR-2559',
+        decidedAt: '2026-12-01',
+        subject: 'field text',
+        rules: ['UI-125'],
+        conditions: ['pointer: coarse'],
+        meta: { rows: [4] },
+      },
+    ]);
+    const other = await call('get_rule_guidance', { id: 'UI-002' });
+    expect(other.structuredContent.decisions).toEqual([]);
+  });
+
+  test('get_component carries the same claims, without their test', async () => {
+    const result = await call('get_component', { id: 'tile' });
+    expect(result.structuredContent.rules.map((claim: { id: string }) => claim.id)).toEqual([
+      'UI-206',
+      'UI-002',
+    ]);
+    expect(JSON.stringify(result.structuredContent.rules)).not.toContain('.test.ts');
   });
 });
 
@@ -172,6 +450,148 @@ describe('search_components', () => {
   });
 });
 
+describe('get_guidance', () => {
+  test('lists the topics, each with its summary, and the version of the package that ships them', async () => {
+    const result = await call('get_guidance', {});
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.topics).toEqual([
+      { topic: 'composition', summary: 'How a page is laid out.' },
+      { topic: 'page-archetypes', summary: 'The kinds of page.' },
+    ]);
+    expect(result.structuredContent.package).toBe('@lostgradient/cinder');
+    expect(result.structuredContent.publishedVersion).toBe('9.8.7');
+  });
+
+  test('names the components a topic mentions by identifier, and skips one the manifests lack', async () => {
+    const result = await call('get_guidance', { topic: 'Composition' });
+    expect(result.structuredContent.text).toContain('Use a `Tile`.');
+    expect(result.structuredContent.components).toEqual([
+      {
+        id: 'tile',
+        name: 'Tile',
+        exportName: 'Tile',
+        package: '@example/one',
+        importSpecifier: '@example/one',
+      },
+    ]);
+  });
+
+  test('gives each archetype its purpose, its focal element and the components it composes', async () => {
+    const result = await call('get_guidance', { topic: 'page-archetypes' });
+    expect(result.structuredContent.archetypes).toEqual([
+      {
+        name: 'Browse',
+        purpose: 'Find records.',
+        focalElement: 'The record.',
+        components: [
+          {
+            id: 'tile',
+            name: 'Tile',
+            exportName: 'Tile',
+            package: '@example/one',
+            importSpecifier: '@example/one',
+          },
+        ],
+      },
+    ]);
+  });
+
+  test('is a tool error naming the valid topics when the topic is unknown', async () => {
+    const result = await call('get_guidance', { topic: 'colour' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('NotFound');
+    expect(result.structuredContent.message).toContain('"composition", "page-archetypes"');
+    expect(result.structuredContent.data).toEqual({
+      resource: 'guidance topic',
+      identifier: 'colour',
+      identifiers: ['colour'],
+      validTopics: ['composition', 'page-archetypes'],
+    });
+  });
+});
+
+describe('find_tokens', () => {
+  test('answers a token with its variable, both values and its description', async () => {
+    const result = await call('find_tokens', { query: 'accent text' });
+    expect(result.structuredContent.tokens).toEqual([tokenDocument.tokens[0]!]);
+    expect(result.structuredContent.total).toBe(1);
+    expect(result.structuredContent.publishedVersion).toBe('9.8.7');
+  });
+
+  test('answers a plain-language question by its words, though no token holds every one', async () => {
+    const result = await call('find_tokens', {
+      query: 'spacing between page sections',
+      namespace: 'space',
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.tokens.map((token: { name: string }) => token.name)).toEqual([
+      '--cinder-space-4',
+    ]);
+    expect(result.structuredContent.total).toBe(1);
+  });
+
+  test('answers a one-word query, and an exact token name, as before', async () => {
+    const word = await call('find_tokens', { query: 'spacing' });
+    expect(word.structuredContent.tokens.map((token: { name: string }) => token.name)).toEqual([
+      '--cinder-space-4',
+    ]);
+    const exact = await call('find_tokens', { query: '--cinder-space-4' });
+    expect(exact.structuredContent.tokens.map((token: { name: string }) => token.name)).toEqual([
+      '--cinder-space-4',
+    ]);
+    expect(exact.structuredContent.total).toBe(1);
+  });
+
+  test('finds a token by the custom property it names, and keeps a value a theme lacks null', async () => {
+    const result = await call('find_tokens', { query: '--cinder-surface-raised' });
+    expect(result.structuredContent.tokens[0]).toMatchObject({
+      name: '--cinder-surface-raised',
+      light: 'white',
+      dark: null,
+    });
+  });
+
+  test('adds the components that read a token and its resolved values, beside every field it had', async () => {
+    const result = await call('find_tokens', { query: '--cinder-space-4' });
+    expect(result.structuredContent.tokens[0]).toEqual({
+      ...tokenDocument.tokens[1]!,
+      resolved: { light: '16px', dark: '16px' },
+      readBy: [],
+    });
+    const read = await call('find_tokens', { query: '--cinder-accent-text' });
+    expect(read.structuredContent.tokens[0]).toMatchObject({ readBy: ['first-card', 'tile'] });
+  });
+
+  test('is an empty, successful result when nothing matches', async () => {
+    const result = await call('find_tokens', { query: 'zebra' });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.tokens).toEqual([]);
+    expect(result.structuredContent.total).toBe(0);
+  });
+
+  test('keeps to the namespace asked for, and counts every match before the limit', async () => {
+    const result = await call('find_tokens', { query: 'color', namespace: 'surface', limit: 1 });
+    expect(result.structuredContent.tokens.map((token: { name: string }) => token.name)).toEqual([
+      '--cinder-surface-raised',
+    ]);
+    expect(result.structuredContent.total).toBe(1);
+  });
+
+  test('is a tool error naming the valid namespaces when the namespace is unknown', async () => {
+    const result = await call('find_tokens', { query: 'text', namespace: 'colour' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('NotFound');
+    expect(result.structuredContent.message).toContain('"accent", "space", "surface"');
+    expect(result.structuredContent.data.validNamespaces).toEqual(['accent', 'space', 'surface']);
+  });
+
+  test('is a tool error when the query holds no word', async () => {
+    const result = await call('find_tokens', { query: '--' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('Unprocessable');
+  });
+});
+
 describe('the output schemas the server lists', () => {
   /** Every `additionalProperties` value in a JSON Schema document, wherever it sits. */
   function additionalPropertiesIn(node: unknown): unknown[] {
@@ -185,7 +605,7 @@ describe('the output schemas the server lists', () => {
 
   test('close no object, so a field can be added later', async () => {
     const { tools } = await rpc('tools/list', {});
-    expect(tools).toHaveLength(3);
+    expect(tools).toHaveLength(7);
     for (const tool of tools) {
       expect(additionalPropertiesIn(tool.outputSchema)).not.toContain(false);
       expect(tool.outputSchema.type).toBe('object');

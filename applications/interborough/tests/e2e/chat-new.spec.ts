@@ -92,7 +92,7 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     const pill = page.getByRole('combobox', { name: 'Agent' });
     await expect(pill).toContainText('Assistant');
     await expect(composerBox(page)).toBeEnabled();
-    await expect(composerBox(page)).toHaveAttribute('placeholder', 'Message Assistant…');
+    await expect(composerBox(page)).toHaveAttribute('aria-placeholder', 'Message Assistant…');
     // A scripted agent has nothing to pick: only Permissions is offered, and nothing is blocked.
     await expect(page.getByRole('combobox', { name: 'Model' })).toHaveCount(0);
     await expect(page.getByRole('combobox', { name: 'Effort' })).toHaveCount(0);
@@ -166,7 +166,7 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     expect(agentsBox.y).toBeGreaterThan(tryBox.y + tryBox.height - 1);
     // A pill fills the composer and sends nothing.
     await prompts(page).getByRole('button', { name: 'Say hello' }).click();
-    await expect(composerBox(page)).toHaveValue('Say hello');
+    await expect(composerBox(page)).toHaveText('Say hello');
     await expect(page).toHaveURL(/\/chats\/new$/);
     await captureForDesignReview(page, {
       route: '/chats/new',

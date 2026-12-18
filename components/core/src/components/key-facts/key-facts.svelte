@@ -4,8 +4,8 @@
 
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import Link from '@lostgradient/link/components/link/link.svelte';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
-  import Link from '../link/link.svelte';
   import type { KeyFactsProps } from './key-facts.types.ts';
 
   let { items, label, labelsVisible = false, class: className, ...rest }: KeyFactsProps = $props();

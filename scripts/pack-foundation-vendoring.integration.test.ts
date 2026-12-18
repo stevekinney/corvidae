@@ -10,7 +10,12 @@ const fixtureVersion = '0.0.0';
 const foundationSpecifier = /['"]@lostgradient\/foundation(?:\/[^'"]*)?['"]/;
 
 async function run(command: string[], cwd: string): Promise<void> {
-  const result = await runWithHangGuard(command, { cwd });
+  const result = await runWithHangGuard(command, {
+    cwd,
+    // Packing works through every package and announces each step: the guard bounds the
+    // silence between steps, not their sum, which a loaded runner can stretch past it.
+    outputIsProgress: true,
+  });
   if (!result.success) {
     throw new Error(
       `${command.join(' ')} failed (${result.exitCode}):\n${result.stderr.toString()}\n${result.stdout.toString()}`,
@@ -35,6 +40,8 @@ async function packedFiles(name: 'chat' | 'editor'): Promise<Map<string, string>
         '--cinder-version',
         fixtureVersion,
         '--conversationalist-version',
+        fixtureVersion,
+        '--editor-version',
         fixtureVersion,
         '--outdir',
         scratch,

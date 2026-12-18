@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./loupe-rules.index.json": "./src/loupe-rules.index.json",
     "./manifest.meta": "./src/manifest.meta.ts",
     "./schema-types": "./src/schema-types.ts",
     "./scripts/check-component-css.ts": "./scripts/check-component-css.ts",
@@ -23,9 +24,12 @@
     "./scripts/lib/strip-example-harness.ts": "./scripts/lib/strip-example-harness.ts",
     "./scripts/preload.ts": "./scripts/preload.ts",
     "./scripts/validation-utilities.ts": "./scripts/validation-utilities.ts",
+    "./test/cinder-source.test-support.ts": "./src/test/cinder-source.test-support.ts",
     "./test/css.ts": "./src/test/css.ts",
     "./test/example-mounts.ts": "./src/test/example-mounts.ts",
     "./test/focus-ring-helpers.ts": "./src/test/focus-ring-helpers.ts",
+    "./test/css-declarations.test-support.ts": "./src/test/css-declarations.test-support.ts",
+    "./test/group-label-typography.test-support.ts": "./src/test/group-label-typography.test-support.ts",
     "./test/hydration-safety.ts": "./src/test/hydration-safety.ts",
     "./test/overflow-fade-test-helpers.ts": "./src/test/overflow-fade-test-helpers.ts",
     "./test/token-introspection.ts": "./src/test/token-introspection.ts",
@@ -41,6 +45,7 @@
     "tokens:audit": "bun scripts/check-component-css-token-usage.ts",
     "families:generate": "bun scripts/derive-families.ts",
     "families:check": "bun scripts/derive-families.ts --check",
+    "families:extract": "bun scripts/extract-families.ts",
     "create-package": "bun scripts/create-package.ts",
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json scripts src"
   },

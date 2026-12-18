@@ -16,6 +16,10 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
+import {
+  discoverComponentDirectories,
+  type DiscoveredComponent,
+} from '../discover-component-directories.ts';
 import { discoverMetaComponents } from './component-meta.ts';
 
 /** One component and where it lives. */
@@ -42,16 +46,96 @@ export function familyPackageRoots(coreRoot: string): string[] {
   };
   const roots: string[] = [];
   for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
-    if (!range.startsWith('workspace:')) continue;
-    // The package barrel is `<root>/src/index.ts`, so the root is two directories above it.
-    const entry = Bun.resolveSync(name, root);
-    const packageRoot = realpathSync(dirname(dirname(entry)));
-    if (dirname(packageRoot) !== dirname(root) || packageRoot === root) continue;
-    if (!existsSync(join(packageRoot, 'package.json'))) continue;
+    if (!range.startsWith('workspace:') || !name.startsWith('@lostgradient/')) continue;
+    // A family workspace sits beside core under its own name (`@lostgradient/card` in
+    // `components/card`). Found by name, never through `node_modules`, whose workspace links may
+    // lead to another checkout (a worktree that borrows this one's install).
+    const packageRoot = join(dirname(root), name.slice('@lostgradient/'.length));
+    if (packageRoot === root || !existsSync(join(packageRoot, 'package.json'))) continue;
+    const { name: packageName } = JSON.parse(
+      readFileSync(join(packageRoot, 'package.json'), 'utf8'),
+    ) as { name?: string };
+    if (packageName !== name) continue;
     if (discoverMetaComponents(packageRoot).length === 0) continue;
     roots.push(packageRoot);
   }
   return roots;
+}
+
+/**
+ * The examples workspace (`components/examples`, `@lostgradient/examples`) beside the core at
+ * `coreRoot`: it holds every Cinder component's `examples/` directory, under the same
+ * `src/components/<component>/examples/` path the component had in core, and the tests and fixtures
+ * that mount components of more than one family. It depends on core and the families; nothing
+ * depends on it. Undefined when the tree has no such workspace.
+ */
+export function examplesPackageRoot(coreRoot: string): string | undefined {
+  const root = join(dirname(realpathSync(coreRoot)), 'examples');
+  return existsSync(join(root, 'package.json')) ? root : undefined;
+}
+
+/**
+ * The directories holding Cinder's `<component>/examples/` folders: the examples workspace's
+ * `src/components` when it exists, else core's own components root.
+ */
+export function cinderExampleRoots(coreRoot: string): string[] {
+  const examples = examplesPackageRoot(coreRoot);
+  return [join(examples ?? realpathSync(coreRoot), 'src', 'components')];
+}
+
+/** This repository's core, the default `coreRoot` of the helpers below. */
+export const CORE_ROOT = join(import.meta.dir, '../../../../components/core');
+
+/**
+ * The packages holding Cinder's component source: core and each family it depends on
+ * (`familyPackageRoots`). A check over Cinder's components reads every one, and a family's
+ * component keeps the `src/components/<name>` path it had in core.
+ */
+export function cinderPackageRoots(coreRoot: string = CORE_ROOT): string[] {
+  const root = realpathSync(coreRoot);
+  return [root, ...familyPackageRoots(root)];
+}
+
+/**
+ * The workspaces holding Cinder's source: {@link cinderPackageRoots} and the foundation workspace
+ * beside core, which owns the shared partials, `_internal` and `utilities` (COR-2084).
+ */
+export function cinderSourceRoots(coreRoot: string = CORE_ROOT): string[] {
+  const [core, ...families] = cinderPackageRoots(coreRoot);
+  return [core as string, join(dirname(core as string), 'foundation'), ...families];
+}
+
+/**
+ * The file `src/components/<path>` (`alert/alert.css`) of whichever Cinder package holds it, core
+ * first, else core's path: a component keeps that path when it moves to a family workspace.
+ */
+export function cinderComponentFile(path: string, coreRoot: string = CORE_ROOT): string {
+  const candidates = cinderPackageRoots(coreRoot).map((root) =>
+    join(root, 'src', 'components', path),
+  );
+  return candidates.find((candidate) => existsSync(candidate)) ?? (candidates[0] as string);
+}
+
+/**
+ * Each Cinder family workspace as a repository path (`components/<family>`), sorted: what a
+ * repository guard that scans Cinder's source adds to its `components/core` entry.
+ */
+export function cinderFamilyDirectories(coreRoot: string = CORE_ROOT): string[] {
+  const repositoryRoot = dirname(dirname(realpathSync(coreRoot)));
+  return familyPackageRoots(coreRoot)
+    .map((root) => relative(repositoryRoot, root).split('\\').join('/'))
+    .toSorted();
+}
+
+/**
+ * Every Cinder component directory (`discoverComponentDirectories` over {@link cinderPackageRoots}),
+ * sorted by name, so a check over Cinder's components sees each family's too.
+ */
+export async function discoverCinderComponentDirectories(
+  coreRoot: string = CORE_ROOT,
+): Promise<DiscoveredComponent[]> {
+  const found = await Promise.all(cinderPackageRoots(coreRoot).map(discoverComponentDirectories));
+  return found.flat().toSorted((left, right) => left.name.localeCompare(right.name));
 }
 
 function posixRelative(from: string, to: string): string {

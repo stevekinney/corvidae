@@ -47,6 +47,7 @@ import { mergeManifests } from './manifest.ts';
 import {
   archetypesRoot,
   assetsRoot,
+  cinderExampleDirectories,
   cinderRoot,
   defaultOutputRoot,
   playgroundRoot,
@@ -217,7 +218,11 @@ async function main(): Promise<number> {
 
   const plans = new Map<string, PreviewPlan>();
   for (const component of manifest.components) {
-    const plan = planPreview(component.id, dirname(componentFolder(component)));
+    const plan = planPreview(
+      component.id,
+      dirname(componentFolder(component)),
+      cinderExampleDirectories,
+    );
     if (plan) plans.set(component.id, plan);
   }
   step(`previews: bundling ${plans.size} in ${SHARD_COUNT} shards`);

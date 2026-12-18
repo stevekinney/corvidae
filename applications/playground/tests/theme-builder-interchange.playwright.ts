@@ -66,7 +66,8 @@ async function downloadSource(page: Page): Promise<string> {
   const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: /^Download .*\.cinder-theme\.json$/ }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(/-[0-9a-f-]{8}\.cinder-theme\.json$/);
+  // Named after the theme alone (UX audit C6).
+  expect(file.suggestedFilename()).toMatch(/^[a-z0-9-]+\.cinder-theme\.json$/);
   const saved = await file.path();
   const text = await readFile(saved, 'utf8');
   await dialog
@@ -144,8 +145,17 @@ test.describe('export and re-import', () => {
     // The shipped theme carries advisories only: they are reported but hold no export.
     await expect(dialog.getByLabel(/I have read the \d+ items?/)).toHaveCount(0);
     await expect(dialog.getByTestId('export-css-blocked')).toHaveCount(0);
+    // Deployment CSS and the source lead; the other formats fold under "Other formats".
+    await dialog.getByRole('button', { name: 'Other formats' }).click();
+    await expect(dialog.getByTestId('export-tailwind')).toBeVisible();
     await expect(dialog.getByTestId('export-tailwind-blocked')).toHaveCount(0);
-    await expect(dialog.getByTestId('export-source')).toContainText('Cinder Theme v1');
+    await expect(dialog.getByTestId('export-source')).toContainText('Source file');
+    // The CSS and source cards say what each file is for; the format's particulars are in Details.
+    await dialog
+      .getByTestId('export-source-details')
+      .getByRole('button', { name: 'Details' })
+      .click();
+    await dialog.getByTestId('export-css-details').getByRole('button', { name: 'Details' }).click();
     await expect(dialog.getByTestId('export-source')).toContainText('not a standard DTCG');
     await expect(dialog.getByTestId('export-portable-blocked')).toContainText(
       '4 tokens have no faithful DTCG representation',
@@ -315,6 +325,7 @@ test.describe('clipboard', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await openReady(page);
     const dialog = await openExport(page);
+    await dialog.getByRole('button', { name: 'Other formats' }).click();
     await dialog.getByRole('button', { name: /^Copy .*\.validation-report\.json$/ }).click();
     await expect(dialog.getByTestId('export-status')).toContainText('Copied');
     // The report is far down the list; its confirmation is still where the person is looking.

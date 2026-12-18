@@ -1106,7 +1106,7 @@ test.describe('chat harness — submit and reply', () => {
   test('a composer submit appends a user message and an auto-reply lands', async ({ browser }) => {
     const { harness, dispose } = await openHarness(browser);
     try {
-      const composer = harness.locator('textarea.chat-input-editor').first();
+      const composer = harness.locator('.chat-input-editor .ProseMirror').first();
       await composer.fill('What is alpha?');
       await harness.locator('.chat-input-send').click();
 
@@ -4684,12 +4684,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
     try {
       const coarsePointer = await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches);
       expect(coarsePointer).toBe(true);
-      const field = harness.locator('textarea.chat-input-editor');
+      const field = harness.locator('.chat-input-editor .ProseMirror');
       await expect(field).toBeVisible();
       await expect(field).toBeEditable();
-      await expect(field).toHaveValue('');
-      await expect(field).toHaveAttribute('rows', '1');
-      const { height } = await renderedBox(field, 'Chat composer textarea');
+      await expect(field).toHaveText('');
+      await expect(field).toHaveRole('textbox');
+      await expect(field).toHaveAttribute('aria-multiline', 'true');
+      const { height } = await renderedBox(field, 'Chat composer editor');
       await testInfo.attach('composer field size', {
         body: JSON.stringify({ colorScheme, viewport: page.viewportSize(), coarsePointer, height }),
         contentType: 'application/json',

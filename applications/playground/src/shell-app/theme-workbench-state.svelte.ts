@@ -12,12 +12,11 @@
  * selected token is not in the category being shown.
  */
 
-import type { ToastApi } from '@lostgradient/cinder';
 import type { PaletteFamily } from '@lostgradient/cinder/tokens/runtime';
 import {
   catalogueRowByPath,
+  groupStartPath,
   NO_FILTERS,
-  rowsInGroup,
   startingSelection,
   type CatalogueFilters,
   type CatalogueGroupId,
@@ -25,7 +24,7 @@ import {
 
 import type { ExportReadiness } from './theme-check-types.ts';
 import type { ThemePreviewContext, ThemePreviewProperty } from './theme-preview-message.ts';
-import { DEFAULT_THEME_PREVIEW_SCENE_ID, themePreviewSceneById } from './theme-preview-scenes.ts';
+import { EVERYTHING_PREVIEW_ID, resolvePreviewSelection } from './theme-preview-selection.ts';
 import type { SaveIndicator } from './theme-save-status.ts';
 
 type PreviewPhase = 'loading' | 'ready' | 'error';
@@ -41,14 +40,6 @@ export type PreviewStatus = {
 export type SaveStatus = 'saved' | 'unsaved';
 
 export class ThemeWorkbenchState {
-  /** The page's toast region, once it mounts; null where no region is (component tests). */
-  toaster: ToastApi | null = null;
-  /**
-   * The toast whose Undo is bound to one transaction, while it shows. `isCurrent` is false once
-   * the theme or the latest transaction changed; the toast region then withdraws it, so its Undo
-   * can never revert another theme's edit or a later one.
-   */
-  undoOffer = $state.raw<{ toast: string; isCurrent: () => boolean } | null>(null);
   themeName = $state('Cinder default');
   selectedTokenPath = $state<string | null>(startingSelection().path);
   /** The context the preview shows: the last one whose map has landed. */
@@ -59,7 +50,17 @@ export class ThemeWorkbenchState {
    * requested context so a second change builds on the first instead of undoing it.
    */
   pendingContext = $state.raw<ThemePreviewContext | null>(null);
-  sceneId = $state(DEFAULT_THEME_PREVIEW_SCENE_ID);
+  /** What the preview shows: Everything, a scene or one component (`theme-preview-selection.ts`). */
+  sceneId = $state(EVERYTHING_PREVIEW_ID);
+  /** How many places in the preview the latest edit changed, as the frame measured it. */
+  changeReport = $state.raw<{ revision: number; places: number } | null>(null);
+  /** The revision whose change report has had its moment: its note goes with its outlines. */
+  changeReportFaded = $state.raw<number | null>(null);
+  /**
+   * The revision the builder opened on, once the stored draft has rendered. Loading is not an
+   * edit, so only revisions after it are reported as changes.
+   */
+  openedRevision = $state<number | null>(null);
   /** The latest revision requested of the preview; it only ever grows. */
   revision = $state(0);
   /** The committed variable map the preview renders. */
@@ -73,10 +74,26 @@ export class ThemeWorkbenchState {
    * strip above it stays in view, and folds to its title bar when the preview is brought forward.
    */
   editorSheetDetent = $state<'peek' | 'medium' | 'large'>('medium');
+  /**
+   * Whether the sheet takes keyboard focus as it opens: yes when a button opened it to edit
+   * (Edit the brand color), no when a token row did, so browsing the list carries on.
+   */
+  editorSheetTakesFocus = $state(false);
   /** Whether the phone layout shows the preview at full height instead of as a strip. */
   previewExpanded = $state(false);
+  /** Pick mode (UX audit B12): a click in the preview names the tokens under it. */
+  picking = $state(false);
+  /** What the last pick named: the part, and the token paths its rules read. */
+  picked = $state.raw<{ description: string; paths: readonly string[] } | null>(null);
   /** Whether the editor shows the palette generator (COR-263) in place of the selected token. */
   paletteOpen = $state(false);
+  /** Whether an editor's Advanced section is open; it stays as chosen from token to token. */
+  advancedOpen = $state(false);
+  /**
+   * Whether a scale preset lists every value before applying; off, it applies at once (UX audit
+   * B7). It stays as chosen from token to token and from spacing to radius.
+   */
+  reviewPresets = $state(false);
   /** The family and seed the palette generator starts from when a color editor opens it. */
   paletteStart = $state.raw<{ family: PaletteFamily; seed: string } | null>(null);
 
@@ -145,10 +162,18 @@ export class ThemeWorkbenchState {
     return origin;
   }
 
-  /** A scene change asks the preview for a new revision and leaves the selected token alone. */
+  /**
+   * A preview change (Everything, a scene, a component) asks the preview for a new revision and
+   * leaves the selected token alone.
+   */
   selectScene(sceneId: string): void {
-    if (themePreviewSceneById(sceneId) === undefined || sceneId === this.sceneId) return;
+    if (resolvePreviewSelection(sceneId) === undefined || sceneId === this.sceneId) return;
     this.sceneId = sceneId;
+    this.revision += 1;
+  }
+
+  /** Send the preview the same state again, as a new revision: something outside it changed. */
+  refreshPreview(): void {
     this.revision += 1;
   }
 
@@ -216,8 +241,42 @@ export class ThemeWorkbenchState {
     if (this.editorSheetOpen) this.editorSheetDetent = 'peek';
   }
 
+  /** What the latest edit changed in the view, once the frame has drawn that very revision. */
+  get shownChangeReport(): { revision: number; places: number } | null {
+    const report = this.changeReport;
+    return report !== null &&
+      report.revision === this.revision &&
+      report.revision !== this.changeReportFaded &&
+      this.openedRevision !== null &&
+      report.revision > this.openedRevision
+      ? report
+      : null;
+  }
+
+  /**
+   * Whether the preview has a note: a proposal or a value previewed, a value not applied yet, or
+   * what a change did.
+   */
+  get hasPreviewNote(): boolean {
+    return (
+      this.proposalPreview ||
+      this.livePreview ||
+      this.previewIsLastValid ||
+      this.shownChangeReport !== null
+    );
+  }
+
+  /**
+   * On a phone the note goes in the open editor sheet, under Apply: from the top of the page the
+   * half-height sheet covers the line under the preview strip.
+   */
+  get previewNoteInSheet(): boolean {
+    return this.editorSheetOpen && this.editorSheetDetent !== 'peek';
+  }
+
   /** Open the phone's editor sheet at half height, under the preview strip. */
-  openEditorSheet(): void {
+  openEditorSheet({ takeFocus = false }: { takeFocus?: boolean } = {}): void {
+    this.editorSheetTakesFocus = takeFocus;
     this.editorSheetDetent = 'medium';
     this.editorSheetOpen = true;
   }
@@ -229,8 +288,8 @@ export class ThemeWorkbenchState {
   selectGroup(groupId: CatalogueGroupId): void {
     this.groupId = groupId;
     if (catalogueRowByPath(this.selectedTokenPath)?.group === groupId) return;
-    const first = rowsInGroup(groupId)[0];
-    if (first !== undefined) this.selectToken(first.path);
+    const first = groupStartPath(groupId);
+    if (first !== null) this.selectToken(first);
   }
 
   setFilter(filter: string): void {
@@ -245,8 +304,11 @@ export class ThemeWorkbenchState {
     this.preview = { phase: 'loading', appliedRevision: null, error: null };
   }
 
-  noteApplied(revision: number): void {
+  noteApplied(revision: number, changedPlaces: number | null = null): void {
     this.preview = { phase: 'ready', appliedRevision: revision, error: null };
+    // A measured edit replaces the last report; an unmeasured revision (a new view, a light and
+    // dark switch) clears it, since the count it gave was for another view.
+    this.changeReport = changedPlaces === null ? null : { revision, places: changedPlaces };
   }
 
   /** A rejection keeps the last-valid preview and names the error. */

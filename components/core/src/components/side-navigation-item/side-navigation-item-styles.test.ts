@@ -4,15 +4,19 @@
  * forced-colors fallbacks cannot be evaluated here, so these pin the declarations.
  */
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'bun:test';
 import { parse, type Rule } from 'postcss';
 
 import { isUnderForcedColors } from '@lostgradient/component-tooling/test/focus-ring-helpers.ts';
 
+import {
+  cinderPath,
+  componentStylesheetImportIndex,
+} from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 function loadCss(relativePath: string): string {
-  return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8');
+  return readFileSync(cinderPath(relativePath, import.meta.url), 'utf8');
 }
 
 const navigationItemCss = loadCss('../navigation-item/navigation-item.css');
@@ -47,6 +51,31 @@ describe('vertical navigation item: one 30px control (rows 02m, 02n)', () => {
     expect(declaration(row, 'min-block-size')).toBe(
       'max(1.875rem, var(--cinder-list-row-min-height))',
     );
+  });
+
+  // UI-223: the row and the text in it grow with the text. The only fixed block sizes in the row's
+  // stylesheets are the icon box, the count dot, and the label a collapsed rail hides visually.
+  test('sets no fixed height on the row or the text in it, so the row grows with its text', () => {
+    const sideItem = '.cinder-side-navigation-item';
+    const rules = [
+      ...rulesFor(navigationItemCss, VERTICAL),
+      ...rulesFor(navigationItemCss, '.cinder-navigation-item'),
+      ...rulesFor(sideNavigationItemCss, sideItem),
+      ...rulesFor(
+        sideNavigationItemCss,
+        `${sideItem}[data-cinder-reason]:not([data-cinder-collapsed])`,
+      ),
+      ...rulesFor(sideNavigationItemCss, `${sideItem}__label`),
+      ...rulesFor(sideNavigationItemCss, `${sideItem}__text`),
+      ...rulesFor(sideNavigationItemCss, `${sideItem}__reason`),
+    ];
+    // Each selector above is a rule the stylesheets hold, so a rename cannot empty the check.
+    expect(rules.length).toBeGreaterThanOrEqual(7);
+    for (const rule of rules) {
+      for (const property of ['block-size', 'height', 'max-block-size', 'max-height']) {
+        expect(declaration(rule, property)).toBeUndefined();
+      }
+    }
   });
 
   test('has the row radius, padding, gap, weight and a real line height', () => {
@@ -213,8 +242,10 @@ describe('side navigation item: indicators and the collapsed rail (rows 02q, 03b
   });
 
   test('carries the StatusDot, Badge and Tooltip styles it renders', () => {
-    for (const sheet of ['status-dot/status-dot', 'badge/badge', 'tooltip/tooltip']) {
-      expect(sideNavigationItemCss).toContain(`@import '../${sheet}.css';`);
+    for (const sheet of ['status-dot', 'badge', 'tooltip']) {
+      expect(componentStylesheetImportIndex(sideNavigationItemCss, sheet), sheet).toBeGreaterThan(
+        -1,
+      );
     }
   });
 });

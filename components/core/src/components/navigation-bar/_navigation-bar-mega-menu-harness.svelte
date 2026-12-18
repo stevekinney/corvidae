@@ -1,6 +1,6 @@
 <script lang="ts">
-  import MegaMenu from '../mega-menu/mega-menu.svelte';
-  import type { MegaMenuItem } from '../mega-menu/mega-menu.types.ts';
+  import MegaMenu from '@lostgradient/mega-menu/components/mega-menu/mega-menu.svelte';
+  import type { MegaMenuItem } from '@lostgradient/mega-menu/components/mega-menu/mega-menu.types.ts';
   import NavigationBar from './navigation-bar.svelte';
 
   const productItems: MegaMenuItem[] = [

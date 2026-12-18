@@ -1448,6 +1448,7 @@ export function buildBureauHandlerHost(
     reviews: {
       mayRemember: (review) => bureau.reviews.mayRemember(review),
       list: () => bureau.reviews.list(),
+      listPending: () => bureau.reviews.listPending(),
       listResolved: (filter) => bureau.reviews.listResolved(filter),
       get: (id) => bureau.reviews.get(id),
       resolve: (input) => bureau.reviews.resolve(input),

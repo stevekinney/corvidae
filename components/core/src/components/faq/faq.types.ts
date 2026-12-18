@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from 'svelte/elements';
 
-import type { SectionLevel } from '../section/section.types.ts';
+import type { SectionLevel } from '@lostgradient/section/components/section/section.types.ts';
 
 /** One question and its answer. */
 export type FaqItem = {

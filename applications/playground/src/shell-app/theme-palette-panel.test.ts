@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
-import type { ToastApi, ToastOptions } from '@lostgradient/cinder';
 import { buildThemeSources, evaluateThemeProperties } from '@lostgradient/cinder/tokens/runtime';
 import { setupHappyDom } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -62,8 +61,12 @@ const settle = async () => {
   await tick();
 };
 
-async function open(start: ThemeWorkbenchState['paletteStart'] = null) {
+async function open(
+  start: ThemeWorkbenchState['paletteStart'] = null,
+  selected: string | null = null,
+) {
   const workbench = new ThemeWorkbenchState();
+  if (selected !== null) workbench.selectedTokenPath = selected;
   if (start !== null) workbench.openPalette(start);
   const controller = new ThemeBuilderController({ workbench, evaluator, persistence: null });
   await controller.start();
@@ -100,6 +103,12 @@ async function seedWith(value: string): Promise<void> {
   await fitted();
 }
 
+/** Open Review each color, where every color of the proposal is listed with its controls. */
+async function review(): Promise<void> {
+  if (target.querySelector('[data-testid="palette-roles-light"]') !== null) return;
+  await press('Review each color');
+}
+
 async function toggle(id: string): Promise<void> {
   target.querySelector<HTMLInputElement>(`[id="${id}"]`)!.click();
   await settle();
@@ -128,6 +137,7 @@ describe('the Create palette panel', () => {
   test("opened from a family's main color, it starts from that family and the typed color", async () => {
     await open({ family: 'success', seed: '#0ea5e9' });
     expect(target.querySelector<HTMLInputElement>('[id="palette-seed"]')!.value).toBe('#0ea5e9');
+    await review();
     expect(target.querySelector('[data-testid="palette-roles-light"]')).not.toBeNull();
     expect(target.textContent).toContain('success.solid');
   });
@@ -138,10 +148,42 @@ describe('the Create palette panel', () => {
     expect(anchoredFamily('space.0')).toBeUndefined();
   });
 
-  test('shows nothing until a seed is given, then both modes separately, labeled OKLCH', async () => {
-    await open();
-    expect(target.querySelector('[data-testid="palette-roles-light"]')).toBeNull();
+  test('opens on the selected family and the color it has now, so there is somewhere to start', async () => {
+    await open(null, 'status.success.text');
+    expect(target.querySelector<HTMLSelectElement>('[id="palette-family"]')!.value).toBe('success');
+    const seed = target.querySelector<HTMLInputElement>('[id="palette-seed"]')!;
+    expect(seed.value).toMatch(/^(#|oklch\()/);
+    expect(target.querySelector('[data-testid="palette-picker"]')).not.toBeNull();
+    // Another family, before anything is typed, starts from that family's color instead.
+    const before = seed.value;
+    const family = target.querySelector<HTMLSelectElement>('[id="palette-family"]')!;
+    family.value = 'danger';
+    family.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(seed.value).not.toBe(before);
+    // Once typed, the seed stays when the family changes.
     await type('palette-seed', '#0ea5e9');
+    family.value = 'accent';
+    family.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(seed.value).toBe('#0ea5e9');
+  });
+
+  test('Apply comes before the per-color list, which is folded away', async () => {
+    await open();
+    await fitted();
+    const order = [...target.querySelectorAll('button')].map((node) => node.textContent?.trim());
+    expect(order.indexOf('Apply palette')).toBeLessThan(order.indexOf('Review each color'));
+    expect(target.querySelector('[data-testid="palette-roles-light"]')).toBeNull();
+    expect(button('Preview Application')).toBeUndefined();
+  });
+
+  test('shows nothing without a seed, then both modes separately, labeled OKLCH', async () => {
+    await open();
+    await type('palette-seed', '');
+    expect(button('Review each color')).toBeUndefined();
+    await type('palette-seed', '#0ea5e9');
+    await review();
     expect(proposed('light')).toEqual([
       'oklch(0.68469 0.14787 237.322)',
       'oklch(0.61469 0.13419 237.322)',
@@ -160,7 +202,7 @@ describe('the Create palette panel', () => {
     await open();
     await type('palette-seed', 'not a color');
     expect(target.querySelector('[id="palette-seed"]')!.getAttribute('aria-invalid')).toBe('true');
-    expect(target.querySelector('[data-testid="palette-roles-light"]')).toBeNull();
+    expect(button('Review each color')).toBeUndefined();
   });
 
   test('Apply commits the selected modes as one undoable transaction, and undo restores it', async () => {
@@ -169,7 +211,7 @@ describe('the Create palette panel', () => {
     await toggle('palette-apply-dark');
     expect(
       target.querySelector('[data-testid="palette-count"]')!.textContent?.replaceAll(/\s+/g, ' '),
-    ).toContain('2 roles will change');
+    ).toContain('2 colors will change');
     const before = controller.draft!.envelope.overrides;
     await press('Apply palette');
     expect(controller.history!.entries).toHaveLength(1);
@@ -184,70 +226,19 @@ describe('the Create palette panel', () => {
     expect(controller.draft!.envelope.overrides).toEqual(before);
   });
 
-  /*
-   * The toast's Undo once called the controller's undo, which acts on whatever theme is active
-   * and whatever transaction is latest when it is pressed: switching theme or editing before the
-   * toast closed made it revert the wrong change, and that history was saved.
-   */
-  describe("the toast's Undo belongs to the palette's transaction", () => {
-    async function applyWithToast() {
-      const opened = await open();
-      const actions: Array<() => void> = [];
-      opened.workbench.toaster = {
-        show: (_message: string, options?: ToastOptions) => {
-          if (options?.undo !== undefined) actions.push(options.undo);
-          return `toast-${actions.length}`;
-        },
-        dismiss: () => undefined,
-        dismissAll: () => undefined,
-        dismissUndo: () => undefined,
-      } as unknown as ToastApi;
-      await seedWith('#0ea5e9');
-      await press('Apply palette');
-      expect(actions).toHaveLength(1);
-      const palette = opened.controller.history!.entries[0]!.state;
-      return { ...opened, undoFromToast: actions[0]!, palette };
-    }
-
-    test('pressed at once, it undoes the palette', async () => {
-      const { controller, workbench, undoFromToast } = await applyWithToast();
-      expect(workbench.undoOffer?.isCurrent()).toBe(true);
-      undoFromToast();
-      await settle();
-      expect(controller.history!.cursor).toBe(0);
-    });
-
-    test('after a switch to another theme, it leaves that theme alone', async () => {
-      const { controller, workbench, undoFromToast, palette } = await applyWithToast();
-      const first = controller.draft!.envelope.id;
-      const created = await controller.createTheme('Other');
-      expect(created.ok).toBe(true);
-      await controller.commit({ kind: 'edit', label: 'Edit the other theme', state: palette });
-      const other = controller.draft!.envelope.overrides;
-      expect(workbench.undoOffer?.isCurrent()).toBe(false);
-      undoFromToast();
-      await settle();
-      expect(controller.history!.cursor).toBe(1);
-      expect(controller.draft!.envelope.overrides).toEqual(other);
-      await controller.switchTheme(first);
-      expect(controller.history!.cursor).toBe(1);
-    });
-
-    test('after a later edit, it undoes nothing', async () => {
-      const { controller, workbench, undoFromToast } = await applyWithToast();
-      const baseline = controller.history!.baseline;
-      await controller.commit({ kind: 'edit', label: 'A later edit', state: baseline });
-      expect(controller.history!.cursor).toBe(2);
-      expect(workbench.undoOffer?.isCurrent()).toBe(false);
-      undoFromToast();
-      await settle();
-      expect(controller.history!.cursor).toBe(2);
-    });
+  test('applying a palette says so in the app bar, where its Undo is', async () => {
+    const { controller } = await open();
+    await seedWith('#0ea5e9');
+    await press('Apply palette');
+    expect(controller.historyNotice?.text).toBe('Applied the Accent palette. Undo brings it back.');
+    await controller.undo();
+    expect(controller.history!.cursor).toBe(0);
   });
 
   test('locked roles are preserved and not written', async () => {
     const { controller } = await open();
     await seedWith('#0ea5e9');
+    await review();
     await toggle('palette-lock-light:accent.solid');
     // The lock is a committed, undoable transaction; the proposal rebuilds from its revision.
     await fitted();
@@ -274,12 +265,42 @@ describe('the Create palette panel', () => {
     });
     await seedWith('#0ea5e9');
     expect(target.textContent).toContain('Existing overrides');
+    await review();
     expect(target.textContent).toContain('Replace the existing override of accent.text');
     await press('Apply palette');
     const light = controller.draft!.envelope.overrides.light as {
       accent: { text: { $root: { $value: unknown } } };
     };
     expect(light.accent.text.$root.$value).toEqual({ colorSpace: 'srgb', components: [1, 0, 0] });
+  });
+
+  test('Replace all includes every existing override, so a second palette can replace the first', async () => {
+    const { controller } = await open();
+    await controller.commit({
+      kind: 'edit',
+      label: 'existing',
+      edit: {
+        kind: 'set-override',
+        scope: 'light',
+        path: 'accent.text.$root',
+        node: { $type: 'color', $value: { colorSpace: 'srgb', components: [1, 0, 0] } },
+      },
+    });
+    await seedWith('#0ea5e9');
+    await press('Replace all 1');
+    // Including a role fits the palette again before it can be applied.
+    await fitted();
+    expect(target.textContent.replace(/\s+/g, ' ')).toContain(
+      'Untick one under Review each color to keep it',
+    );
+    await press('Apply palette');
+    const light = controller.draft!.envelope.overrides.light as {
+      accent: { text: { $root: { $value: unknown } } };
+    };
+    expect(light.accent.text.$root.$value).not.toEqual({
+      colorSpace: 'srgb',
+      components: [1, 0, 0],
+    });
   });
 
   test('Cancel discards the proposal without touching the draft', async () => {
@@ -299,14 +320,5 @@ describe('the Create palette panel', () => {
     await press('Cancel');
     await settle();
     expect(workbench.proposalPreview).toBe(false);
-  });
-
-  test('offers Components and Application previews', async () => {
-    const { workbench } = await open();
-    await seedWith('#0ea5e9');
-    await press('Preview Application');
-    expect(workbench.sceneId.startsWith('application/')).toBe(true);
-    await press('Preview Components');
-    expect(workbench.sceneId.startsWith('components/')).toBe(true);
   });
 });

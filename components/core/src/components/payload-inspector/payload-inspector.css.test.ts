@@ -9,7 +9,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
-import { declarationsFor } from '../../test/css-declarations.test-support.ts';
+import { declarationsFor } from '@lostgradient/component-tooling/test/css-declarations.test-support.ts';
 
 setupHappyDom();
 

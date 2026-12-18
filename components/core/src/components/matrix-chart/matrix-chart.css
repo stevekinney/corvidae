@@ -1,7 +1,7 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '../table/table.css';
 @import '../_internal/chart-data-table.css';
-@import '../spinner/spinner.css';
+@import '@lostgradient/spinner/components/spinner/spinner.css';
 @import '../_chart-state/chart-state.css';
 @layer cinder.components {
   .cinder-matrix-chart {

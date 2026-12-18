@@ -10,9 +10,11 @@
 // `scripts/markup-reference.integration.test.ts` runs the same check, so a component whose rendered
 // classes drift from the published markup fails a test.
 
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
+import { familyPackageRoots } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 import { prepareSvelteServerSources, renderSvelteOnServer } from '@lostgradient/testing';
 import * as htmlPlugin from 'prettier/plugins/html';
 import { format } from 'prettier/standalone';
@@ -178,7 +180,12 @@ async function renderExample(component: string, id: string): Promise<string> {
 }
 
 async function exampleEntries(component: string): Promise<Map<string, ExampleEntry>> {
-  const path = resolve(packageDirectory, `src/components/${component}/${component}.examples.json`);
+  // A component in a family workspace keeps the path it had in core.
+  const relativePath = `src/components/${component}/${component}.examples.json`;
+  const path =
+    [packageDirectory, ...familyPackageRoots(packageDirectory)]
+      .map((root) => resolve(root, relativePath))
+      .find((candidate) => existsSync(candidate)) ?? resolve(packageDirectory, relativePath);
   const parsed = JSON.parse(await readFile(path, 'utf8')) as { examples: ExampleEntry[] };
   return new Map(parsed.examples.map((entry) => [entry.id, entry]));
 }

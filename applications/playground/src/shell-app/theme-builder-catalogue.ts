@@ -217,6 +217,20 @@ function firstFoundationPath(): string | null {
 /** The token the builder opens on: the accent, the color most themes change first. */
 const STARTING_TOKEN_PATH = 'accent.solid';
 
+/**
+ * The token a category opens on when the selection is elsewhere: one whose change shows, not
+ * Space 0, which is always 0 (UX audit C4). Otherwise the first row the list shows.
+ */
+const GROUP_STARTS: Readonly<Partial<Record<CatalogueGroupId, string>>> = {
+  semantic: STARTING_TOKEN_PATH,
+  foundations: 'radius.medium',
+};
+export function groupStartPath(group: CatalogueGroupId): string | null {
+  const named = GROUP_STARTS[group];
+  if (named !== undefined && catalogueRowByPath(named)?.group === group) return named;
+  return sectionsOf(rowsInGroup(group))[0]?.rows[0]?.row.path ?? null;
+}
+
 /** The starting token's group and path, falling back to the first color, then the first token. */
 export function startingSelection(): { group: CatalogueGroupId; path: string | null } {
   const start = catalogueRowByPath(STARTING_TOKEN_PATH) ?? rowsInGroup('semantic')[0];
@@ -237,10 +251,88 @@ export type CatalogueSection = {
 };
 
 /**
+ * The order a category's sections appear in, the ones people change first at the top (UX audit
+ * C4). Colors open on the brand color, then the surfaces, text and borders it sits among; sets
+ * only a few products touch (terminal ANSI colors, the transparency checkerboard, scroll shadows,
+ * skeletons) come last. Foundations open on corners, spacing and type; layering, toast padding
+ * and tab size come last. A section not named here follows the named ones in catalogue order.
+ */
+const SECTION_ORDER: Readonly<Partial<Record<CatalogueGroupId, readonly string[]>>> = {
+  semantic: [
+    'accent',
+    'surface',
+    'text',
+    'border',
+    'control',
+    'fill',
+    'ring',
+    'status',
+    'severity',
+    'chart',
+    'selected',
+    'polarity',
+    'overlay',
+    'scrollbar',
+    'scroll-shadow',
+    'skeleton',
+    'terminal',
+    'checker',
+  ],
+  foundations: [
+    'radius',
+    'space',
+    'font',
+    'leading',
+    'tracking',
+    'type',
+    'type-role',
+    'shadow',
+    'border',
+    'ring',
+    'opacity',
+    'ease',
+    'motion',
+    'density',
+    'gap',
+    'pad',
+    'content',
+    'list',
+    'control',
+    'overlay',
+    'scrollbar',
+    'shell',
+    'touch',
+    'toast',
+    'z',
+  ],
+};
+
+/** A step named in words (space.one) sorts with the numbers: one sits between 0.5 and 1.5. */
+const NUMBER_WORDS: Readonly<Record<string, number>> = {
+  zero: 0,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+};
+const stepNumber = (label: string): number | undefined =>
+  /^\d+(\.\d+)?$/.test(label)
+    ? Number(label)
+    : Object.hasOwn(NUMBER_WORDS, label)
+      ? NUMBER_WORDS[label]
+      : undefined;
+
+/**
  * Split rows into the sections the token list shows: by component for component tokens, by
- * first path segment otherwise. Sections keep catalogue order. Inside a section, steps whose
- * label is a number come first in numeric order (so `0.5` sits between `0` and `1`), then the
- * rest in catalogue order.
+ * first path segment otherwise, in each category's section order. Inside a section, numbered
+ * steps come first in numeric order (so `0.5` sits between `0` and `1`), then the rest in
+ * catalogue order.
  */
 export function sectionsOf(rows: readonly CatalogueRow[]): readonly CatalogueSection[] {
   const sections = new Map<string, CatalogueSectionRow[]>();
@@ -252,10 +344,19 @@ export function sectionsOf(rows: readonly CatalogueRow[]): readonly CatalogueSec
     list.push({ row, label });
     sections.set(id, list);
   }
-  return [...sections].map(([id, list]) => {
+  // The section of the token the builder opens on comes first (the accent leads Colors): a list
+  // that opens on it at the top has nothing to scroll once the page is ready. Further down, the
+  // list jumped to it a frame after the page appeared.
+  const order = SECTION_ORDER[rows[0]?.group ?? 'semantic'] ?? [];
+  const rank = (id: string): number => {
+    const index = order.indexOf(id);
+    return index === -1 ? order.length : index;
+  };
+  const ordered = [...sections].toSorted(([first], [second]) => rank(first) - rank(second));
+  return ordered.map(([id, list]) => {
     const numeric = list
-      .filter((entry) => /^\d+(\.\d+)?$/.test(entry.label))
-      .toSorted((a, b) => Number(a.label) - Number(b.label));
+      .filter((entry) => stepNumber(entry.label) !== undefined)
+      .toSorted((a, b) => stepNumber(a.label)! - stepNumber(b.label)!);
     const other = list.filter((entry) => !numeric.includes(entry));
     const words = readable(id);
     return {
@@ -272,12 +373,18 @@ export function catalogueRowByPath(path: string | null): CatalogueRow | undefine
 
 const ROW_BY_PROPERTY = new Map(catalogueRows.map((row) => [row.cssProperty, row]));
 
+/** The row a public `--cinder-*` property belongs to, or undefined for one it does not list. */
+export function catalogueRowByProperty(property: string): CatalogueRow | undefined {
+  return ROW_BY_PROPERTY.get(property);
+}
+
 /**
- * The list's short form of a color that reads other properties, which the list cannot draw
- * (it would resolve against this page's tokens, not the theme's): the tokens it is made from,
- * named as the list names them. A literal color is returned as it is.
+ * The list's short form of a value that reads other properties: the tokens it is made from,
+ * named as the list names them ("same as radius.medium", "from accent.solid"), never a CSS
+ * name such as var(--cinder-radius-md), which does not match the path (UX audit C3). A literal
+ * value is returned as it is.
  */
-export function describeColorValue(value: string): string {
+export function describeValue(value: string): string {
   const properties = [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1]!);
   if (properties.length === 0) return value;
   const names = [...new Set(properties)].map(

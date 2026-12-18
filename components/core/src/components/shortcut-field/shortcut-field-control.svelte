@@ -7,12 +7,11 @@
    * earlier, not a self-computed guess. See shortcut-field.svelte and COR-443.
    */
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
+  import Kbd from '@lostgradient/kbd/components/kbd/kbd.svelte';
   import Lock from '@lucide/svelte/icons/lock';
 
   import { isApplePlatform } from '../../utilities/shortcut-keys.ts';
-
   import Button from '../button/button.svelte';
-  import Kbd from '../kbd/kbd.svelte';
 
   let {
     value = $bindable<string[]>([]),

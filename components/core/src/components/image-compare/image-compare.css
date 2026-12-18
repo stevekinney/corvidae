@@ -1,5 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../slider/slider.css';
+@import '@lostgradient/slider/components/slider/slider.css';
 @layer cinder.components {
   .cinder-image-compare {
     display: flex;

@@ -16,6 +16,7 @@
     "./browser/prepare-manifest": "./src/browser/prepare-manifest.ts",
     "./browser/server": "./src/browser/server.ts",
     "./browser-smoke-gate": "./src/browser-smoke-gate.ts",
+    "./content-editable": "./src/content-editable.ts",
     "./design-review-geometry": "./src/design-review-geometry.ts",
     "./design-review-geometry-probe": "./src/design-review-geometry-probe.ts",
     "./environment-configuration": "./src/environment-configuration.ts",

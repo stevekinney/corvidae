@@ -11,7 +11,7 @@ import {
 import { sameList } from './comparison-capture-scope.ts';
 import { comparisonDigest, diffReport } from './design-verdict.ts';
 import type { Runner } from './process-runner.ts';
-import { concreteFixtureSlugs } from './verification-plan.ts';
+import { comparedFixtureSlugs, concreteFixtureSlugs } from './verification-plan.ts';
 
 const reportSchema = diffReport.extend({
   scope: focusedFixtureScope,
@@ -140,7 +140,7 @@ export function fixtureComparisonProblem(
   )
     return 'fixture repeat evidence does not match the rendered images';
 
-  const required = new Set(concreteFixtureSlugs(allChanged, knownSlugs));
+  const required = new Set(comparedFixtureSlugs(allChanged, knownSlugs, true));
   // A shared path (no single fixture owns it) needs the review to name its fixture witnesses. Any
   // other changed component interface path may be named too, in place of a capture witness (owner
   // decision, 2026-12-16, COR-3158): every named path is bound to this verified fixture report.

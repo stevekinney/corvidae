@@ -66,6 +66,9 @@ export const appFixtureDeclarations = {
   'checkbox-group': ['assertion'],
   combobox: ['assertion'],
   'command-menu': ['assertion'],
+  // The two `menu-open` states capture the menu open at the caret, and at the caret's inline end;
+  // the host reads the name from `?fixture=` (`command-menu-caret-source.svelte`).
+  'command-menu-caret-source': ['assertion', 'menu-open', 'menu-open-inline-end'],
   'date-picker': ['assertion'],
   'date-range-field': ['assertion'],
   'data-grid': ['assertion'],

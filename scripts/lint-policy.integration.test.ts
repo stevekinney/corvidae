@@ -570,3 +570,37 @@ const scenario26 = await outcomeOf(async () => {
   expect(elsewhere.exitCode, elsewhere.output).toBe(0);
 });
 test('Bureau source cannot import combineToolboxes from armorer', () => rethrow(scenario26));
+
+const scenario27 = await outcomeOf(async () => {
+  // COR-3205: Chat reaches the editor engine only through `@lostgradient/editor`, in its tests too,
+  // and its production source still may not import Node or Bun modules.
+  const engineImports = [
+    "import { Plugin } from '@milkdown/kit/prose/state';\nexport const plugin = Plugin;\n",
+    "import { EditorState } from 'prosemirror-state';\nexport const state = EditorState;\n",
+  ];
+  for (const path of ['components/chat/src/consumer.ts', 'components/chat/src/consumer.test.ts']) {
+    for (const source of engineImports) {
+      const banned = await lintImport(source, path);
+      expect(banned.exitCode, `${path}\n${banned.output}`).toBe(1);
+      // CI's output format leaves out the rule's message, so read the rule and the import.
+      expect(banned.output).toContain('no-restricted-imports');
+      expect(banned.output).toMatch(/'(?:@milkdown\/kit\/prose\/state|prosemirror-state)'/);
+    }
+  }
+  const server = await lintImport(
+    "export { readFile } from 'node:fs/promises';",
+    'components/chat/src/consumer.ts',
+  );
+  expect(server.exitCode, server.output).toBe(1);
+  expect(server.output).toContain('no-restricted-imports');
+  expect(server.output).toContain("'node:fs/promises'");
+  const throughEditor = await lintImport(
+    "export { createRichComposer } from '@lostgradient/editor';",
+    'components/chat/src/consumer.ts',
+  );
+  expect(throughEditor.exitCode, throughEditor.output).toBe(0);
+  const editor = await lintImport(engineImports[0]!, 'components/editor/src/consumer.ts');
+  expect(editor.exitCode, editor.output).toBe(0);
+});
+test('Chat source imports the editor engine only through @lostgradient/editor', () =>
+  rethrow(scenario27));

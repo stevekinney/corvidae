@@ -59,6 +59,8 @@ import { join, relative } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
+import { cinderFamilyDirectories } from '../../scripts/lib/component-families.ts';
+
 type Category = 'hairline' | 'area' | 'mix' | 'occlusion' | 'alias';
 
 /**
@@ -152,11 +154,13 @@ export const REPOSITORY_ROOT = join(import.meta.dirname, '..', '..', '..', '..')
 /**
  * Every place cinder styles are authored. `components/core/src/styles`
  * carries the shared partials; the sibling workspaces render with the same
- * tokens, so a tier used as a fill there changed rendering just as much.
+ * tokens, so a tier used as a fill there changed rendering just as much. Each
+ * family workspace (COR-2087) holds components that were core's.
  */
-const SCAN_ROOTS = [
+const SCAN_ROOTS: ReadonlyArray<readonly [string, string]> = [
   ['components/core/src/components', 'components/core/src/components'],
   ['components/core/src/styles', 'components/core/src/styles'],
+  ...cinderFamilyDirectories().map((family) => [`${family}/src`, `${family}/src`] as const),
   ['components/foundation/src/components', 'components/foundation/src/components'],
   ['components/foundation/src/styles', 'components/foundation/src/styles'],
   ['components/chat/src', 'components/chat/src'],
@@ -165,7 +169,7 @@ const SCAN_ROOTS = [
   ['packages/components/src/styles', 'components/core/src/styles'],
   ['packages/chat/src', 'components/chat/src'],
   ['packages/editor/src', 'components/editor/src'],
-] as const;
+];
 
 /** `tokens-base.css` is generated from the corpus, where the aliases are already gated. */
 const GENERATED = 'tokens-base.css';
@@ -186,7 +190,7 @@ const BORDER_PROPERTY = /^(?:border|outline)(?:-[a-z-]+)?$/;
  * unlisted site is an unlisted site, whatever it is spelled like.
  */
 export const CLASSIFIED: Record<string, readonly Classification[]> = {
-  'components/core/src/components/calendar/calendar.css': [
+  'components/calendar/src/components/calendar/calendar.css': [
     { declaration: '--_calendar-face-border: var(--cinder-border);', category: 'alias' },
   ],
   'components/chat/src/lib/components/chat/message/chat-date-separator.svelte': [
@@ -254,7 +258,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/color-swatch-picker/color-swatch-picker.css': [
+  'components/color-swatch-picker/src/components/color-swatch-picker/color-swatch-picker.css': [
     // The ring drawn over each swatch colour, one border-width wide.
     {
       declaration:
@@ -279,7 +283,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/card/card.css': [
+  'components/card/src/components/card/card.css': [
     // The card's edge drawn as a ring one border-width wide, so a shadowed card keeps an edge in dark.
     {
       declaration:
@@ -287,7 +291,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/map-marker/map-marker.css': [
+  'components/map-marker/src/components/map-marker/map-marker.css': [
     // The ring around a marker and around a cluster, each one border-width wide.
     {
       declaration: '0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),',
@@ -302,7 +306,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'multi-select sheet grabber',
     },
   ],
-  'components/core/src/components/scroll-area/scroll-area.css': [
+  'components/scroll-area/src/components/scroll-area/scroll-area.css': [
     // The viewport's inner edge, one border-width wide.
     {
       declaration: 'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-muted);',
@@ -329,7 +333,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     // `border-color` on the row, a 1px edge, so it is no fill (COR-2534).
     { declaration: '--_cinder-error-state-edge: var(--cinder-border-muted);', category: 'alias' },
   ],
-  'components/core/src/components/divider/divider.css': [
+  'components/divider/src/components/divider/divider.css': [
     // The plain divider and each line segment beside a divider's content are both a
     // border-width-tall rule, so both occurrences of each tone are hairlines.
     {
@@ -384,14 +388,14 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/qr-code/qr-code.css': [
+  'components/qr-code/src/components/qr-code/qr-code.css': [
     // The tile's outer edge: a ring one border-width wide outside the box.
     {
       declaration: 'box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-strong);',
       category: 'hairline',
     },
   ],
-  'components/core/src/components/theme-switch/theme-switch.css': [
+  'components/theme-switch/src/components/theme-switch/theme-switch.css': [
     // The selected system thumb's inner ring, one border-width wide.
     {
       declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
@@ -429,7 +433,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     },
   ],
   // The 2px track a mega menu's accent indicator runs along.
-  'components/core/src/components/mega-menu/mega-menu.css': [
+  'components/mega-menu/src/components/mega-menu/mega-menu.css': [
     {
       declaration: 'background: var(--cinder-border-muted);',
       category: 'area',
@@ -448,7 +452,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     { declaration: 'background: var(--cinder-border);', category: 'occlusion' },
   ],
   // The track's edge and the legend swatch's edge, each one border-width wide.
-  'components/core/src/components/meter/meter.css': [
+  'components/meter/src/components/meter/meter.css': [
     {
       declaration:
         'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);',
@@ -460,7 +464,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/kbd/kbd.css': [
+  'components/kbd/src/components/kbd/kbd.css': [
     {
       declaration:
         'box-shadow: inset 0 calc(var(--cinder-border-width) * -1) 0 var(--cinder-border-muted);',
@@ -482,14 +486,14 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'parameter-field',
     },
   ],
-  'components/core/src/components/rating/rating.css': [
+  'components/rating/src/components/rating/rating.css': [
     {
       declaration: '--_cinder-rating-empty: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'rating',
     },
   ],
-  'components/core/src/components/resizable-panels/resizable-panels.css': [
+  'components/resizable-panels/src/components/resizable-panels/resizable-panels.css': [
     // The divider line the whole length of the handle, one border-width thick.
     { declaration: 'background: var(--cinder-border);', category: 'hairline' },
     {
@@ -511,7 +515,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'run-step-timeline',
     },
   ],
-  'components/core/src/components/attempts-indicator/attempts-indicator.css': [
+  'components/attempts-indicator/src/components/attempts-indicator/attempts-indicator.css': [
     // The inner edge of an empty segment, one border-width wide.
     {
       declaration:
@@ -539,7 +543,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/slider/slider.css': [
+  'components/slider/src/components/slider/slider.css': [
     {
       declaration: 'background: var(--cinder-border-control);',
       category: 'area',
@@ -551,14 +555,14 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'slider',
     },
   ],
-  'components/core/src/components/status-dot/status-dot.css': [
+  'components/status-dot/src/components/status-dot/status-dot.css': [
     {
       declaration: '--cinder-status-dot-color: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'status-dot',
     },
   ],
-  'components/core/src/components/steps/steps.css': [
+  'components/steps/src/components/steps/steps.css': [
     // The connector line between steps, in the control tier because a pending line is state.
     { declaration: 'background: var(--cinder-border-control);', category: 'hairline' },
     // The 1px inset edge of a checklist's upcoming step marker, a circle's own border (COR-2489),

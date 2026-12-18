@@ -56,6 +56,13 @@ describe('AreaChart', () => {
     expect(container.querySelector('.cinder-sr-only table')).not.toBeNull();
   });
 
+  test('a hidden data table leaves no tab stop and no scroll box', () => {
+    const { container } = render(AreaChart, { label: 'Usage trend', series });
+
+    expect(container.querySelector('.cinder-sr-only [tabindex]')).toBeNull();
+    expect(container.querySelector('.cinder-sr-only .cinder-table-scroll')).toBeNull();
+  });
+
   test('stacked mode marks the chart mode', () => {
     const xAxis: ChartXAxisConfiguration = { tickLabelRotation: -30 };
     const { container } = render(AreaChart, {

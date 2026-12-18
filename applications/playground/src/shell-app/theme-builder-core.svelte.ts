@@ -13,6 +13,7 @@ import {
   type ThemeEvaluation,
   type ThemeEvaluator,
 } from './theme-draft-evaluation.ts';
+import { withoutStaleInput } from './theme-draft-stale-input.ts';
 import {
   contextId,
   editableState,
@@ -57,6 +58,7 @@ import { emptyLibrary } from './theme-library.ts';
 import { overriddenPaths } from './theme-override-tree.ts';
 import type { ThemePreviewContext } from './theme-preview-message.ts';
 import { saveIndicator } from './theme-save-status.ts';
+import { shippedSeed } from './theme-shipped-seed.ts';
 import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
 export type Rejection = { message: string; path: string | null };
@@ -85,8 +87,8 @@ export class ThemeBuilderCore {
   /** The text for the builder's polite live region. */
   announcement = $state('');
   /**
-   * The last undo, redo or reset, for the app bar to show for a moment: those change values the
-   * author may not be looking at. `serial` tells two identical messages apart.
+   * The last undo, redo, reset or palette, for the app bar to show for a moment: those change
+   * values the author may not be looking at. `serial` tells two identical messages apart.
    */
   historyNotice = $state.raw<{ text: string; serial: number } | null>(null);
   /** The last rejected commit's reason, shown at the field that caused it. */
@@ -120,6 +122,8 @@ export class ThemeBuilderCore {
     this.workbench = deps.workbench;
     this.evaluator = deps.evaluator;
     this.persistence = deps.persistence;
+    // Cinder's values are built into the page; the evaluator's own answer replaces them.
+    this.shippedValues = shippedSeed(deps.workbench.context);
   }
 
   /** The evaluator this builder renders and checks with, for work that measures a candidate. */
@@ -258,14 +262,15 @@ export class ThemeBuilderCore {
   }
 
   /** Render the committed revision of `entry` for the active context. */
-  protected async render(entry: ThemeEntry | null = this.active): Promise<void> {
-    if (entry === null || this.stopped) return;
+  /** Paint a draft; returns the preview revision it painted, or null when nothing was painted. */
+  protected async render(entry: ThemeEntry | null = this.active): Promise<number | null> {
+    if (entry === null || this.stopped) return null;
     const { envelope, revision } = entry.draft;
     // The shipped values do not depend on this render's request, which a quick first edit can
     // supersede; started here, the inspector's Shipped line never waits on it.
     void this.#renderShipped(envelope);
     const values = await this.#valuesFor(envelope, revision, this.workbench.context);
-    if (this.active !== entry && this.active?.draft.envelope.id !== envelope.id) return;
+    if (this.active !== entry && this.active?.draft.envelope.id !== envelope.id) return null;
     if (!values.ok) {
       if (values.path !== null || values.message !== SUPERSEDED) {
         this.evaluationError = values.message;
@@ -274,14 +279,16 @@ export class ThemeBuilderCore {
         // catalogue and the inspector still need the committed revision's values.
         void this.#loadDraftValues(entry);
       }
-      return;
+      return null;
     }
     this.evaluationError = null;
     this.draftValues = values.map;
     this.workbench.setProperties(values.list);
     this.workbench.proposalPreview = false;
     this.workbench.livePreview = false;
+    const painted = this.workbench.revision;
     this.syncStatus();
+    return painted;
   }
 
   /**
@@ -485,7 +492,13 @@ export class ThemeBuilderCore {
     }
     this.rejection = null;
     this.evaluationError = null;
-    this.setEntry({ ...entry, draft, history });
+    // A draft typed against a value this transaction changed would resurface with Apply lit
+    // and overwrite the new value, so it goes with the change.
+    this.setEntry({
+      ...entry,
+      draft: withoutStaleInput(entry.draft.envelope, draft),
+      history,
+    });
     this.draftValues = values.map;
     // Landing the context with the map completes a switch whose own request this one superseded.
     const switched = contextId(context) !== contextId(this.workbench.context);
@@ -549,12 +562,13 @@ export class ThemeBuilderCore {
       const verb = direction === 'undo' ? 'Undid' : 'Redid';
       const text = `${verb} ${before ?? 'edit'}`;
       const outcome = await this.#install(entry, draft, history, text);
-      if (outcome.ok) this.#noteHistory(text);
+      if (outcome.ok) this.noteAction(text);
       return outcome;
     });
   }
 
-  #noteHistory(text: string): void {
+  /** Say in the app bar, for a moment, what an action changed. */
+  noteAction(text: string): void {
     this.historyNotice = { text, serial: (this.historyNotice?.serial ?? 0) + 1 };
   }
 
@@ -576,7 +590,7 @@ export class ThemeBuilderCore {
       label,
       state: resetState(editableState(draft.envelope), scope),
     }).then((outcome) => {
-      if (outcome.ok && outcome.changed) this.#noteHistory(`${label}. Undo brings it back.`);
+      if (outcome.ok && outcome.changed) this.noteAction(`${label}. Undo brings it back.`);
       return outcome;
     });
   }

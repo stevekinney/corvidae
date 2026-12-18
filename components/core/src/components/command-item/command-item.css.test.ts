@@ -11,14 +11,15 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'bun:test';
 
 import { parse, type AtRule, type Rule } from 'postcss';
 
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 function loadCss(relativePath: string): string {
-  const fullPath = fileURLToPath(new URL(relativePath, import.meta.url));
+  const fullPath = cinderPath(relativePath, import.meta.url);
   return readFileSync(fullPath, 'utf8');
 }
 

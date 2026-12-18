@@ -56,21 +56,17 @@ afterAll(() => {
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor, composerText, sendFromComposer } =
+  await import('./input/rich-composer-test-support.ts');
+const { pressKey, typeInto } = await import('@lostgradient/testing/content-editable');
 
 afterEach(() => {
   cleanup();
   document.body.replaceChildren();
 });
 
-function composerOf(container: HTMLElement): HTMLTextAreaElement {
-  return container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-}
-
 async function submit(container: HTMLElement, text: string): Promise<void> {
-  const composer = composerOf(container);
-  await fireEvent.input(composer, { target: { value: text } });
-  await fireEvent.keyDown(composer, { key: 'Enter' });
-  await tick();
+  await sendFromComposer(container, text);
 }
 
 async function settle(): Promise<void> {
@@ -254,7 +250,7 @@ describe('Chat queued follow-ups (COR-2284, row C3)', () => {
     expect(ghostTexts(rendered.container)).toEqual([]);
     await fireEvent.click(buttonNamed(rendered.container, 'Restore')!);
     await tick();
-    expect(composerOf(rendered.container).value).toBe('keep offline');
+    expect(await composerText(rendered.container)).toBe('keep offline');
   });
 
   test('keeps the phone queue rows compact without shrinking action hit regions', async () => {
@@ -282,14 +278,15 @@ describe('Chat queued follow-ups (COR-2284, row C3)', () => {
       adapter,
     });
 
-    await fireEvent.input(composerOf(container), { target: { value: 'then check the logs' } });
+    const editor = await composerEditor(container);
+    await typeInto(editor, 'then check the logs');
     await tick();
     const send = container.querySelector<HTMLButtonElement>('[data-chat-send]')!;
     expect(send.getAttribute('aria-label')).toBe('Queue message');
     expect(send.hasAttribute('data-cinder-icon-only')).toBe(true);
     expect(send.textContent?.trim()).toBe('');
 
-    await fireEvent.keyDown(composerOf(container), { key: 'Enter' });
+    await pressKey(editor, 'Enter');
     await tick();
 
     expect(sent).toEqual([]);
@@ -310,7 +307,7 @@ describe('Chat queued follow-ups (COR-2284, row C3)', () => {
     expect(buttonNamed(container, 'Remove queued follow-up 1')).toBeDefined();
     const sendNow = buttonNamed(container, 'Send now instead');
     expect(sendNow?.closest('.chat-follow-up-drawer-header')).not.toBeNull();
-    expect(composerOf(container).value).toBe('');
+    expect(await composerText(container)).toBe('');
   });
 
   test('when the run finishes the follow-ups go as turns of their own, one at a time, in order', async () => {
@@ -373,7 +370,7 @@ describe('Chat queued follow-ups (COR-2284, row C3)', () => {
 
     await fireEvent.click(buttonNamed(rendered.container, 'Restore')!);
     await tick();
-    expect(composerOf(rendered.container).value).toBe('keep this\n\nand this');
+    expect(await composerText(rendered.container)).toBe('keep this\n\nand this');
   });
 
   test('Send now instead hands the follow-ups to the running run, in order', async () => {
@@ -414,7 +411,7 @@ describe('Chat queued follow-ups (COR-2284, row C3)', () => {
     await tick();
 
     expect(drawerOf(rendered.container)).toBeNull();
-    expect(composerOf(rendered.container).value).toBe('fix this');
+    expect(await composerText(rendered.container)).toBe('fix this');
 
     await rendered.rerender({ streaming: false });
     await settle();
@@ -460,7 +457,7 @@ describe('Chat queued follow-ups (COR-2284, row C3)', () => {
     await fireEvent.click(buttonNamed(rendered.container, 'Restore')!);
     await tick();
 
-    expect(composerOf(rendered.container).value).toBe('first thought\n\nsecond thought');
+    expect(await composerText(rendered.container)).toBe('first thought\n\nsecond thought');
     expect(rendered.container.querySelector('[data-chat-follow-up-discard]')).toBeNull();
   });
 

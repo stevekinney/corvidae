@@ -21,6 +21,7 @@ import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { trailingEdgesShared } from './list-edges.ts';
+import { expectReplyLineOnOneRowAtPhoneWidths } from './reply-line.ts';
 import { bureauCall } from './task-support.ts';
 
 const SOURCE = 'chat-archive.spec.ts';
@@ -119,6 +120,7 @@ for (const viewport of VIEWPORTS) {
       ).toBeVisible();
       expect(typeof (await archivedAtOf(request, threadId))).toBe('string');
       await checkA11y(`an archived chat at ${viewport.width}px`);
+      if (viewport.width === 375) await expectReplyLineOnOneRowAtPhoneWidths(page);
       await captureForDesignReview(page, {
         route: '/chats/:chat',
         state: 'archived',

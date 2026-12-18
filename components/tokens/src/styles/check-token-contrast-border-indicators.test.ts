@@ -49,10 +49,8 @@ describe('CIN-603: previously diluted border-tier indicators now clear the funct
   // `border.muted` reference (parsed out of the fill declaration), and the
   // effective alpha computed from that real text fails the assertion below
   // exactly as it did before the fix.
-  const componentsDirectory = cinderSource('components');
-
   function readComponentCss(...segments: readonly string[]): string {
-    return readFileSync(join(componentsDirectory, ...segments), 'utf8');
+    return readFileSync(cinderSource('components', ...segments), 'utf8');
   }
 
   /** Which border tier this rule body's fill/border actually references. */
@@ -195,7 +193,6 @@ describe('the warning indicator clears 3:1 on every surface a lone dot sits on',
     }
   }
 
-  const componentsDirectory = cinderSource('components');
   const dotSites: ReadonlyArray<readonly [name: string, file: string, selector: string]> = [
     ['StatusDot', 'status-dot/status-dot.css', "[data-cinder-status='warning'] {"],
     ['Statistic attention dot', 'statistic/statistic.css', '.cinder-statistic__attention {'],
@@ -209,7 +206,7 @@ describe('the warning indicator clears 3:1 on every surface a lone dot sits on',
   ];
   for (const [name, file, selector] of dotSites) {
     it(`${name} fills with the warning indicator, not the bright solid`, () => {
-      const body = ruleBody(readFileSync(join(componentsDirectory, file), 'utf8'), selector);
+      const body = ruleBody(readFileSync(cinderSource('components', file), 'utf8'), selector);
       expect(body).toContain('var(--cinder-status-warning-indicator)');
       expect(body).not.toContain('var(--cinder-status-warning-solid)');
     });
@@ -231,12 +228,11 @@ describe('the warning indicator clears 3:1 on every surface a lone dot sits on',
 });
 
 describe('warning fills use the same indicator token', () => {
-  const cinderDirectory = cinderSource('components');
   const appDirectory = join(
     dirname(fileURLToPath(import.meta.url)),
     '../../../../applications/interborough/src',
   );
-  const meterCss = readFileSync(join(cinderDirectory, 'meter/meter.css'), 'utf8');
+  const meterCss = readFileSync(cinderSource('components', 'meter/meter.css'), 'utf8');
   const lowBand = ruleBody(meterCss, '.cinder-meter__segment--state-low {');
   const fills = [
     [
@@ -254,7 +250,7 @@ describe('warning fills use the same indicator token', () => {
     [
       'Sparkbar warning fill',
       ruleBody(
-        readFileSync(join(cinderDirectory, 'sparkbar/sparkbar.css'), 'utf8'),
+        readFileSync(cinderSource('components', 'sparkbar/sparkbar.css'), 'utf8'),
         ".cinder-sparkbar[data-cinder-variant='warning'] .cinder-sparkbar__fill {",
       ),
     ],

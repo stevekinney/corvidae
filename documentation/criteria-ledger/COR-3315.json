@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3315",
+  "branch": "cor-3314-3316",
+  "checkedAt": "509f92cff3c412341c0cbe9df4d5d9773d4c9192",
+  "briefVersion": "6196af4ac186",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "reminder text is the badge words"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Callout variant warning"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "README updated"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "chat-approval-review.test.ts against toolCallStatusText; compare 50133116376"
+    }
+  ]
+}

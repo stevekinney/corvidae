@@ -15,5 +15,13 @@
     }
   ],
   "related": ["side-navigation", "side-navigation-group", "navigation-item"],
-  "composeOnly": true
+  "composeOnly": true,
+  "rules": [
+    {
+      "id": "UI-223",
+      "handling": "default",
+      "note": "A vertical item row sets a minimum block size and no fixed height, so it grows with its text. The group trigger beside it is not claimed.",
+      "test": "components/core/src/components/side-navigation-item/side-navigation-item-styles.test.ts"
+    }
+  ]
 }

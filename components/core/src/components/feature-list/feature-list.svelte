@@ -13,8 +13,8 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import FeaturedIcon from '../featured-icon/featured-icon.svelte';
-  import Link from '../link/link.svelte';
-  import VisuallyHidden from '../visually-hidden/visually-hidden.svelte';
+  import Link from '@lostgradient/link/components/link/link.svelte';
+  import VisuallyHidden from '@lostgradient/visually-hidden/components/visually-hidden/visually-hidden.svelte';
 
   import type { FeatureListItem, FeatureListProps } from './feature-list.types.ts';
 

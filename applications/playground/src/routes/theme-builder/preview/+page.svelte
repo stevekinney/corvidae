@@ -7,17 +7,29 @@
   import { ThemePreviewSceneState } from '../../../shell-app/theme-preview-scene-state.svelte.ts';
 
   let scene = $state<ThemePreviewSceneState>();
+  /*
+   * The page appears once, whole and in the theme's colors. In the builder the first message
+   * carries the theme, so the page waits for it as well as for its examples: drawn earlier, it
+   * showed Cinder's own colors and then the theme's, and its examples one at a time. Opened on
+   * its own there is no builder and no theme to wait for.
+   */
+  let themed = $state(false);
+  let examplesShown = $state(false);
+  const revealed = $derived(themed && examplesShown);
 
   onMount(() => {
     const current = new ThemePreviewSceneState(
       new URLSearchParams(window.location.search).get('scene'),
     );
     scene = current;
+    themed = window.parent === window;
     const frame = startThemePreviewFrame({
       window,
       allowedProperties: PUBLIC_THEME_PROPERTIES,
       onScene: (sceneId) => {
         current.id = sceneId;
+        // Reported after the message's values were applied.
+        themed = true;
       },
     });
     return frame.dispose;
@@ -29,14 +41,34 @@
   <title>Theme preview — Cinder</title>
 </svelte:head>
 
-<div id="theme-preview-root">
+<div id="theme-preview-root" aria-busy={!revealed}>
   {#if scene !== undefined}
-    <ThemePreviewDocument sceneId={scene.id} />
+    <ThemePreviewDocument sceneId={scene.id} onShown={() => (examplesShown = true)} />
+  {/if}
+  {#if !revealed}
+    <!-- Over the page rather than in place of it, so the page lays out at its real width (a
+         chart measures its own) while it waits. -->
+    <div class="preview-cover" data-testid="preview-cover">
+      <p role="status">Loading the preview</p>
+    </div>
   {/if}
 </div>
 
 <style>
   #theme-preview-root {
     padding: 16px;
+  }
+  .preview-cover {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    background-color: var(--cinder-surface-canvas);
+  }
+  .preview-cover p {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
   }
 </style>

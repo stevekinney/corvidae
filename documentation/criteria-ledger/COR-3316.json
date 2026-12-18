@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3316",
+  "branch": "cor-3314-3316",
+  "checkedAt": "509f92cff3c412341c0cbe9df4d5d9773d4c9192",
+  "briefVersion": "bcd431b4a597",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "fitLineLabels drops Reply details words then Branch words only where the line would wrap, with Tooltip and accessible names; compare 50156758031 archived 320 and 375"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "375 rows that fit keep their words in 50156758031 and 50156766536"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "probe branch from main with the geometry helper failed run 50144146310 at 320 (Branch center 341 vs 309); probe branch deleted"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "compares 50156758031, 50156766536, 50156752715"
+    }
+  ]
+}

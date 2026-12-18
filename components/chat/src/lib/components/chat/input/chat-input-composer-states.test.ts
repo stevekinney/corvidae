@@ -9,11 +9,13 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { tick } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
+import { typeInto } from '@lostgradient/testing/content-editable';
 
 setupHappyDom();
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: ChatInput } = await import('./chat-input.svelte');
+const { composerEditor } = await import('./rich-composer-test-support.ts');
 
 afterEach(() => {
   cleanup();
@@ -24,8 +26,13 @@ function sendOf(container: HTMLElement): HTMLButtonElement {
   return container.querySelector<HTMLButtonElement>('[data-chat-send]')!;
 }
 
-function editorOf(container: HTMLElement): HTMLTextAreaElement {
-  return container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+function editorOf(container: HTMLElement): Promise<HTMLElement> {
+  return composerEditor(container);
+}
+
+/** The placeholder an empty composer shows. */
+function placeholderOf(container: HTMLElement): string | undefined {
+  return container.querySelector('.chat-input-placeholder')?.textContent?.trim();
 }
 
 describe('empty and ready (C1, C2)', () => {
@@ -41,7 +48,7 @@ describe('empty and ready (C1, C2)', () => {
   test('a draft marks the box ready and fills Send with the accent', async () => {
     const { container } = render(ChatInput, { id: 'state-ready' });
 
-    await fireEvent.input(editorOf(container), { target: { value: 'Refund order 4471.' } });
+    await typeInto(await editorOf(container), 'Refund order 4471.');
     await tick();
 
     expect(container.querySelector('form.chat-input')?.hasAttribute('data-ready')).toBe(true);
@@ -82,8 +89,9 @@ describe('empty and ready (C1, C2)', () => {
     );
     // Offline Send is the same disabled icon button as an empty one: no warning-coloured variant.
     expect(source).not.toContain('data-offline');
-    expect(source).toMatch(/\.chat-input-editor\s*\{[^}]*font-size: var\(--cinder-text-base\);/s);
-    expect(source).toMatch(/\.chat-input-markdown\s*\{[^}]*font-size: var\(--cinder-text-base\);/s);
+    expect(source).toMatch(
+      /\.chat-input-editor :global\(\.ProseMirror\),\s*\.chat-input-placeholder\s*\{[^}]*font-size: var\(--cinder-text-base\);/s,
+    );
     // The fade over a cut chip is Cinder's edge mask, not an overlay of Chat's own.
     expect(source).not.toContain('attachmentScrollFade');
     expect(source).not.toContain('.chat-input-attachments::after');
@@ -122,7 +130,7 @@ describe('the run toolbar (C4)', () => {
     expect(stop.getAttribute('data-cinder-variant')).not.toBe('danger');
     expect(stop.querySelector('svg')).not.toBeNull();
 
-    expect(editorOf(container).placeholder).toBe('Add another follow-up…');
+    expect(placeholderOf(container)).toBe('Add another follow-up…');
   });
 
   test('a running single-row or compact composer draws its clock where the layout draws something (C4, COR-2728)', async () => {
@@ -241,7 +249,7 @@ describe('the run toolbar (C4)', () => {
     });
 
     expect(container.querySelector('[data-chat-running]')).toBeNull();
-    expect(editorOf(container).placeholder).toBe('Message the agent');
+    expect(placeholderOf(container)).toBe('Message the agent');
   });
 });
 
@@ -264,7 +272,8 @@ describe('the offline drawer (C5)', () => {
     // It is a drawer, not the line under the box.
     expect(container.querySelector('.chat-input-status')).toBeNull();
 
-    expect(editorOf(container).value).toBe('Draft about order 4471');
+    const editor = await editorOf(container);
+    expect(editor.textContent).toBe('Draft about order 4471');
     const send = sendOf(container);
     expect(send.disabled).toBe(true);
     expect(send.hasAttribute('data-cinder-icon-only')).toBe(true);
@@ -296,9 +305,7 @@ describe('generic drawer notices', () => {
       id: 'state-notice-enabled',
       status: { kind: 'drawer-notice', text: 'History is ready.', tone: 'info' },
     });
-    await fireEvent.input(editorOf(nonblocking.container), {
-      target: { value: 'Keep this draft.' },
-    });
+    await typeInto(await editorOf(nonblocking.container), 'Keep this draft.');
     await tick();
     expect(sendOf(nonblocking.container).disabled).toBe(false);
 
@@ -311,7 +318,7 @@ describe('generic drawer notices', () => {
         sendDisabledReason: 'Retry before sending.',
       },
     });
-    await fireEvent.input(editorOf(blocking.container), { target: { value: 'Keep this draft.' } });
+    await typeInto(await editorOf(blocking.container), 'Keep this draft.');
     await tick();
     expect(blocking.container.querySelector('.chat-input-drawer-reason')?.textContent).toBe(
       'Retry before sending.',
@@ -327,11 +334,11 @@ describe('generic drawer notices', () => {
       id: 'state-send-disabled',
       sendDisabledReason: 'Retry to send messages.',
     });
-    const editor = editorOf(container);
-    expect(editor.readOnly).toBe(false);
-    await fireEvent.input(editor, { target: { value: 'Keep this draft.' } });
+    const editor = await editorOf(container);
+    expect(editor.getAttribute('contenteditable')).toBe('true');
+    await typeInto(editor, 'Keep this draft.');
     await tick();
-    expect(editor.value).toBe('Keep this draft.');
+    expect(editor.textContent).toBe('Keep this draft.');
 
     const send = sendOf(container);
     expect(send.disabled).toBe(true);
@@ -370,11 +377,12 @@ describe('generic drawer notices', () => {
       },
       onsubmit: () => (submitted += 1),
     });
-    await fireEvent.input(editorOf(view.container), { target: { value: 'Keep this draft.' } });
+    await typeInto(await editorOf(view.container), 'Keep this draft.');
     await tick();
     await view.rerender({ status: undefined });
     await tick();
-    expect(editorOf(view.container).value).toBe('Keep this draft.');
+    const editor = await editorOf(view.container);
+    expect(editor.textContent).toBe('Keep this draft.');
     expect(sendOf(view.container).disabled).toBe(false);
     expect(submitted).toBe(0);
   });
@@ -409,17 +417,18 @@ describe('the draft-restored drawer (C7)', () => {
     await fireEvent.click(discard);
     await tick();
 
-    expect(editorOf(container).value).toBe('');
+    const editor = await editorOf(container);
+    expect(editor.textContent).toBe('');
     expect(discarded).toBe(1);
   });
 });
 
 describe('a phone-width composer never types below 16px (round three)', () => {
-  test('a container query raises the editor and its markdown overlay to 1rem on a narrow composer', async () => {
+  test('a container query raises the editor and its placeholder to 1rem on a narrow composer', async () => {
     const source = await Bun.file(new URL('./chat-input.svelte', import.meta.url)).text();
     const block = /@container \(max-width: 30rem\) \{([^@]*?)\n  \}/s.exec(source)?.[1] ?? '';
-    expect(block).toContain('.chat-input-editor');
-    expect(block).toContain('.chat-input-markdown');
+    expect(block).toContain('.chat-input-editor :global(.ProseMirror)');
+    expect(block).toContain('.chat-input-placeholder');
     expect(block).toContain('font-size: max(1rem, var(--cinder-text-base));');
   });
 });

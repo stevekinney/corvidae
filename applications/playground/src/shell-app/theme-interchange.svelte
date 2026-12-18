@@ -11,15 +11,17 @@
   import ThemeImportDialog from './theme-import-dialog.svelte';
 
   type Props = {
-    controller: ThemeBuilderController;
+    /** Undefined before the page starts: both buttons stand disabled, so the bar keeps its shape. */
+    controller?: ThemeBuilderController | undefined;
     /** Show the checks, for the export dialog's "Read them in Checks" and "Fix them in Checks". */
     onReviewChecks?: (() => void) | undefined;
+    /** Whether the import dialog is open; the phone's More menu opens it too. */
+    importing?: boolean;
   };
-  let { controller, onReviewChecks }: Props = $props();
+  let { controller, onReviewChecks, importing = $bindable(false) }: Props = $props();
 
   let exporting = $state(false);
-  let importing = $state(false);
-  const hasTheme = $derived(controller.draft !== null);
+  const hasTheme = $derived((controller?.draft ?? null) !== null);
 </script>
 
 <div class="interchange" role="group" aria-label="Import and export">
@@ -29,6 +31,7 @@
     size="sm"
     disabled={!hasTheme}
     onclick={() => (importing = true)}
+    class="interchange__import"
     data-testid="open-import"
   />
   <Button
@@ -41,7 +44,7 @@
   />
 </div>
 
-{#if exporting}
+{#if exporting && controller !== undefined}
   <ThemeExportDialog
     {controller}
     open={exporting}
@@ -54,7 +57,7 @@
         }}
   />
 {/if}
-{#if importing}
+{#if importing && controller !== undefined}
   <ThemeImportDialog {controller} open={importing} onClose={() => (importing = false)} />
 {/if}
 
@@ -62,5 +65,11 @@
   .interchange {
     display: flex;
     gap: 8px;
+  }
+  /* A phone's app bar keeps one row: Import moves into its More menu. */
+  @media (max-width: 767.98px) {
+    .interchange :global(.interchange__import) {
+      display: none;
+    }
   }
 </style>

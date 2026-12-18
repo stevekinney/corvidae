@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3307",
+  "branch": "cor-3307",
+  "checkedAt": "a46eba382411d41626267616cc1a2aea2caf4a00",
+  "briefVersion": "1ca720438b94",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Regression test 'a rule file in $workspace that changes or appears after generation is stale' (core, foundation, tokens) failed 3/3 before the fix and passes after."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Same test: absent file is fresh, created file is stale, edited file is stale; roots from ruleClaimRoots(cinder, true)."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Pin re-fingerprinted, inputs list rule files via ruleClaimRoots; turbo.json three browser tasks hash the three files; test:self:slow passes."
+    }
+  ]
+}

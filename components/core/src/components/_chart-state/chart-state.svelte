@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Spinner from '../spinner/spinner.svelte';
+  import Spinner from '@lostgradient/spinner/components/spinner/spinner.svelte';
 
   let {
     kind,

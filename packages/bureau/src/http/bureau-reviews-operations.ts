@@ -94,7 +94,12 @@ export type BureauReviewsOperationHost = {
      * COR-1579: what the list reads to add the parks of runs another process holds. A host that
      * provides neither lists this process's reviews alone.
      */
-    Partial<Pick<BureauReviews, 'pendingOf' | 'listResolved'> & Pick<Bureau, 'durableEngine'>>;
+    Partial<Pick<BureauReviews, 'pendingOf' | 'listResolved'> & Pick<Bureau, 'durableEngine'>> &
+    /**
+     * COR-3184: what the list reads to add the reviews of the runs the Bureau's execution engine
+     * holds, such as Temporal's. A host that provides none lists the Bureau's own reviews alone.
+     */
+    Partial<Pick<BureauReviews, 'listPending'>>;
 } & BureauOwnershipHost;
 
 /** How many running agent runs one `engine.list` page reads. */
@@ -106,6 +111,23 @@ const RUNNING_RUNS_PAGE_SIZE = 100;
  * stays `running`. This process's own entry wins over a derived one with the same id.
  */
 async function pendingReviewsOfEveryProcess(
+  reviews: BureauReviewsOperationHost['reviews'],
+): Promise<PendingReview[]> {
+  const merged = await pendingWeftReviews(reviews);
+  if (reviews.listPending === undefined) return merged;
+  // COR-3184: then the reviews of the runs the execution engine holds. A review `list` returned is
+  // the Bureau's own, which the merge above already kept or, once no longer pending, left out.
+  const seen = new Set([...merged, ...reviews.list()].map((review) => review.id));
+  for (const review of await reviews.listPending()) {
+    if (seen.has(review.id)) continue;
+    seen.add(review.id);
+    merged.push(review);
+  }
+  return merged;
+}
+
+/** The Bureau's own pending reviews, this process's and those derived from the durable store. */
+async function pendingWeftReviews(
   reviews: BureauReviewsOperationHost['reviews'],
 ): Promise<PendingReview[]> {
   const listed = reviews.list();
@@ -1400,7 +1422,8 @@ export const reviewsResolveOperation = defineOperation<
         id: result.id,
         kind: result.kind,
         decision: result.decision,
-        receipt: reviewReceiptOf(result.result),
+        // A decision an engine's Run superseded carries no tool result, only the flag (COR-3184).
+        receipt: result.superseded === true ? 'superseded' : reviewReceiptOf(result.result),
         ...(result.feedback === undefined ? {} : { feedback: result.feedback }),
         ...(result.remembered === undefined ? {} : { remembered: result.remembered }),
         ...(continuation?.status === 'started' || continuation?.status === 'not-started'

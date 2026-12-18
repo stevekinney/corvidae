@@ -8,7 +8,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { stripExampleHarness } from './strip-example-harness.ts';
 
@@ -20,9 +20,22 @@ export function exampleCodeFromSource(source: string, scenarioKey: string): stri
   return stripExampleHarness(source.replace(MODULE_SCRIPT_BLOCK, ''), scenarioKey);
 }
 
+/**
+ * Where a component's example files live: its own `examples/` directory when it has one, else the
+ * examples workspace beside its package (`components/examples`, which holds every Cinder
+ * component's examples under the same `src/components/<id>/examples/` path).
+ */
+export function examplesDirectory(componentDirectory: string): string {
+  const own = join(componentDirectory, 'examples');
+  if (existsSync(own)) return own;
+  const workspaceRoot = join(componentDirectory, '..', '..', '..', '..');
+  const shared = join(workspaceRoot, 'examples', 'src', 'components', basename(componentDirectory));
+  return existsSync(join(shared, 'examples')) ? join(shared, 'examples') : own;
+}
+
 /** The ids of a component directory's example files, sorted. */
 export function exampleFileIds(componentDirectory: string): string[] {
-  const directory = join(componentDirectory, 'examples');
+  const directory = examplesDirectory(componentDirectory);
   if (!existsSync(directory)) return [];
   return readdirSync(directory)
     .filter((name) => name.endsWith('.example.svelte'))
@@ -53,7 +66,7 @@ export function syncExampleCode(
   if (!existsSync(path)) return { drifted, failures };
   const document = JSON.parse(readFileSync(path, 'utf8')) as ExamplesDocument;
   for (const entry of document.examples) {
-    const file = join(componentDirectory, 'examples', `${entry.id}.example.svelte`);
+    const file = join(examplesDirectory(componentDirectory), `${entry.id}.example.svelte`);
     if (!existsSync(file)) continue;
     let code: string;
     try {

@@ -24,9 +24,6 @@ import {
 } from './discover.ts';
 import { listExampleFiles } from './example-files.test-support.ts';
 
-// The Cinder components root — the same root discoverComponents() scans.
-const COMPONENTS_DIR = CINDER_COMPONENT_SOURCE.componentsRoot;
-
 describe('discoverAll over the real packages', () => {
   // The move of the examples beside their components dropped nothing: discovery counts every
   // `*.example.svelte` file the packages hold, so a file left outside a component's `examples/`
@@ -76,7 +73,7 @@ describe('COMPOSE_ONLY_COMPONENTS — drift guard', () => {
 
   it('every entry is a real component directory with a <slug>.svelte file', async () => {
     for (const slug of COMPOSE_ONLY_COMPONENTS) {
-      const svelte = join(COMPONENTS_DIR, slug, `${slug}.svelte`);
+      const svelte = join(CINDER_COMPONENT_SOURCE.componentDirectory(slug), `${slug}.svelte`);
       const exists = await Bun.file(svelte).exists();
       expect(
         exists,

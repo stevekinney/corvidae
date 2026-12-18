@@ -6,7 +6,8 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
-const { default: StatusDot } = await import('./status-dot/status-dot.svelte');
+const { default: StatusDot } =
+  await import('@lostgradient/status-dot/components/status-dot/status-dot.svelte');
 
 /**
  * No comma between metadata pieces (COR-2445 AC12). Pieces are told apart by a space and a step in

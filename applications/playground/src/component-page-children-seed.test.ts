@@ -54,7 +54,7 @@ describe('allowsPlainTextChildren', () => {
 describe('NO_TEXT_CHILDREN drift guards', () => {
   test('every entry names a real component', () => {
     for (const slug of NO_TEXT_CHILDREN) {
-      const path = join(CINDER_COMPONENT_SOURCE.componentsRoot, slug, `${slug}.svelte`);
+      const path = join(CINDER_COMPONENT_SOURCE.componentDirectory(slug), `${slug}.svelte`);
       expect({ slug, exists: existsSync(path) }).toEqual({ slug, exists: true });
     }
   });

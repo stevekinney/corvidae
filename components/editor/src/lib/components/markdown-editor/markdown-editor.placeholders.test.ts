@@ -247,13 +247,14 @@ describe('MarkdownEditor placeholder round trip', () => {
       placeholderDefinitions: { candidates: [{ path: 'user_name' }] },
     });
     try {
-      // The rich editor serializes `_` as `\\_`; feed that value back the way
-      // a bound parent does and diagnose it.
+      // The rich editor leaves an underscore bare where it starts nothing.
       const component = editor.result.component as unknown as { getMarkdown(): string };
-      const serialized = component.getMarkdown();
-      expect(serialized).toContain('{{user\\_name}}');
+      expect(component.getMarkdown()).toContain('{{user_name}}');
 
-      await editor.update({ value: serialized });
+      // A bound parent may still hold the escaped form another tool wrote; feed that value back
+      // and diagnose it.
+      const escaped = 'Hi {{user\\_name}} and {{missing}}';
+      await editor.update({ value: escaped });
 
       const latest = editor.reports.at(-1) ?? [];
       expect(latest.map((diagnostic) => diagnostic.code)).toEqual(['unknown_placeholder']);
@@ -261,7 +262,7 @@ describe('MarkdownEditor placeholder round trip', () => {
       const location = latest[0]?.location;
       expect(location?.kind).toBe('token');
       if (location?.kind === 'token') {
-        expect(serialized.slice(location.startOffset, location.endOffset)).toBe('{{missing}}');
+        expect(escaped.slice(location.startOffset, location.endOffset)).toBe('{{missing}}');
         expect(location.startOffset).toBe('Hi {{user\\_name}} and '.length);
       }
     } finally {

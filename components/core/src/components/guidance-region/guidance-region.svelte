@@ -15,7 +15,7 @@
   import { useModal } from '@lostgradient/foundation/utilities/use-modal.ts';
   import { default as Button } from '../button/index.ts';
   import { default as Popover } from '../popover/index.ts';
-  import { default as Stack } from '../stack/index.ts';
+  import { default as Stack } from '@lostgradient/stack/components/stack/index.ts';
   const regionId = $props.id();
   let {
     claims: initialClaims = [],

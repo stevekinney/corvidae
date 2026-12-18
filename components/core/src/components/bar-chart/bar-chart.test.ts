@@ -2,6 +2,8 @@
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
+
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import type {
   BarChartPlacedBar,
   BarChartSeries,
@@ -89,7 +91,7 @@ describe('BarChart', () => {
 
     expect(container.querySelectorAll('.cinder-bar-chart__bar').length).toBe(4);
     expect(container.querySelector('[data-cinder-orientation="vertical"]')).not.toBeNull();
-    expect(container.querySelector('table')?.className).not.toContain('cinder-sr-only');
+    expect(container.querySelector('.cinder-sr-only table')).toBeNull();
   });
 
   test('data table supports distinct categories with the same formatted label', () => {
@@ -632,7 +634,7 @@ describe('BarChart', () => {
   test('chart legend buttons keep full-strength borders and local chart surfaces', async () => {
     const chartStylesheets = await Promise.all(
       ['../area-chart/area-chart.css', './bar-chart.css', '../line-chart/line-chart.css'].map(
-        (path) => Bun.file(new URL(path, import.meta.url)).text(),
+        (path) => Bun.file(cinderPath(path, import.meta.url)).text(),
       ),
     );
 

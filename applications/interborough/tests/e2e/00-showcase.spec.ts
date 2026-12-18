@@ -616,7 +616,7 @@ for (const width of [320, 375, 1280] as const) {
     expect(drawerBox!.y + drawerBox!.height).toBeLessThanOrEqual(
       await page.evaluate(() => window.innerHeight),
     );
-    await expect(composer).toHaveValue('What did I approve yesterday?');
+    await expect(composer).toHaveText('What did I approve yesterday?');
     const send = page.getByRole('button', { name: 'Send message' });
     await expect(send).toBeDisabled();
     if (width === 320) {
@@ -651,7 +651,7 @@ for (const width of [320, 375, 1280] as const) {
 
     await context.setOffline(false);
     await expect(banner, `new chat at ${width}px back online`).toHaveCount(0);
-    await expect(composer).toHaveValue('What did I approve yesterday?');
+    await expect(composer).toHaveText('What did I approve yesterday?');
     await expect(offlineDrawer).toHaveCount(0);
     await expect(page.getByText('Off until it’s back')).toHaveCount(0);
   });

@@ -17,7 +17,7 @@
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import Badge from '../badge/badge.svelte';
   import Button from '../button/button.svelte';
-  import VisuallyHidden from '../visually-hidden/visually-hidden.svelte';
+  import VisuallyHidden from '@lostgradient/visually-hidden/components/visually-hidden/visually-hidden.svelte';
 
   import type {
     PricingComparisonFeature,

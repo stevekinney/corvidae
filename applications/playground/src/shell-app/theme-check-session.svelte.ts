@@ -10,12 +10,11 @@ import { untrack } from 'svelte';
 
 import {
   buildAccessibilityReport,
-  countReport,
   exportReadiness,
   isReportCurrent,
   reportFindings,
 } from './theme-check-engine.ts';
-import { distinctOutstanding } from './theme-check-grouping.ts';
+import { distinctOfSeverity, distinctOutstanding } from './theme-check-grouping.ts';
 import type { AccessibilityReport, ExportReadiness } from './theme-check-types.ts';
 import {
   EvaluationGate,
@@ -37,13 +36,18 @@ export function aggregateAnnouncement(report: AccessibilityReport): string {
   if (report.sourceValidity.status === 'invalid') {
     return `Checks for revision ${report.stamp.sourceRevision}: the theme source is invalid, so no contrast checks ran.`;
   }
-  const counts = countReport(report);
+  // The same numbers the badge and the summary show: each finding once, in the summary's words,
+  // never once per context (UX audit C5: "12 accessibility errors" beside a badge of 4).
+  const findings = reportFindings(report);
+  const faint = distinctOfSeverity(findings, 'accessibility-error');
+  const review = distinctOfSeverity(findings, 'needs-review');
+  const suggestions = distinctOfSeverity(findings, 'advisory');
   const parts = [
-    `${counts['accessibility-error']} accessibility ${counts['accessibility-error'] === 1 ? 'error' : 'errors'}`,
-    `${counts['needs-review']} to review`,
-    `${counts.advisory} advisory`,
+    `${faint} too faint to read`,
+    `${review} to review`,
+    `${suggestions} ${suggestions === 1 ? 'suggestion' : 'suggestions'}`,
   ];
-  return `Checks for revision ${report.stamp.sourceRevision}: ${parts.join(', ')} across six contexts.`;
+  return `Checks for revision ${report.stamp.sourceRevision}: ${parts.join(', ')}.`;
 }
 
 export class ThemeChecksSession {

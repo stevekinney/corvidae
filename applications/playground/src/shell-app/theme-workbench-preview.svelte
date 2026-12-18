@@ -10,23 +10,30 @@
    * revision and nothing else; it never touches the selected token. The section carries the
    * latest revision and whether the frame has applied it, for anything that waits on the frame.
    */
-  import { Button, Callout, Segment, SegmentedControl, Select } from '@lostgradient/cinder';
+  import {
+    Button,
+    Callout,
+    Combobox,
+    Segment,
+    SegmentedControl,
+    Select,
+  } from '@lostgradient/cinder';
+  import Crosshair from '@lucide/svelte/icons/crosshair';
   import Maximize2 from '@lucide/svelte/icons/maximize-2';
   import Minimize2 from '@lucide/svelte/icons/minimize-2';
   import { onMount, untrack } from 'svelte';
 
+  import { catalogueRowByPath, catalogueRowByProperty } from './theme-builder-catalogue.ts';
+  import { MARK_MILLISECONDS } from './theme-preview-change-marks.ts';
   import { ThemePreviewHost } from './theme-preview-host.ts';
+  import { useWebFonts } from './theme-web-fonts-store.svelte.ts';
+  import ThemePreviewNote from './theme-preview-note.svelte';
   import {
     THEME_PREVIEW_MOTIONS,
     type ThemePreviewColorMode,
     type ThemePreviewMotion,
   } from './theme-preview-message.ts';
-  import {
-    THEME_PREVIEW_CATEGORIES,
-    themePreviewSceneById,
-    themePreviewScenesInCategory,
-    type ThemePreviewCategory,
-  } from './theme-preview-scenes.ts';
+  import { previewOptions } from './theme-preview-selection.ts';
   import type { WorkbenchLayout } from './theme-workbench-layout.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
@@ -44,6 +51,9 @@
    * has the bar, and nothing shifts when the script reads the width.
    */
   let mounted = $state(false);
+  /** A pick shows its first few tokens until this asks for the rest. */
+  const FIRST_PICKED = 8;
+  let showAllPicked = $state(false);
   onMount(() => {
     mounted = true;
   });
@@ -59,11 +69,9 @@
     label: MOTION_LABELS[value],
   }));
 
-  const scene = $derived(themePreviewSceneById(workbench.sceneId));
-  const category = $derived(scene?.category ?? 'Components');
-  const scenes = $derived(themePreviewScenesInCategory(category));
-  const categoryOptions = THEME_PREVIEW_CATEGORIES.map((value) => ({ value, label: value }));
-  const sceneOptions = $derived(scenes.map((entry) => ({ value: entry.id, label: entry.title })));
+  // Everything, then the scenes the checks use, then every component that has examples.
+  const showOptions = previewOptions();
+
   // The initial scene is part of the frame URL; later changes arrive as messages, so the
   // frame is never reloaded by a scene change.
   const initialSrc = untrack(
@@ -71,24 +79,54 @@
       `${previewPath ?? '/theme-builder/preview'}?scene=${encodeURIComponent(workbench.sceneId)}`,
   );
 
+  const webFonts = useWebFonts();
+
   const host = new ThemePreviewHost({
     frameWindow: () => frame?.contentWindow ?? null,
     origin: typeof window === 'undefined' ? '' : window.location.origin,
     onReady: () => {
       workbench.noteFrameLoading();
       sendCurrentState();
+      // A reloaded frame starts with pick mode off.
+      if (workbench.picking) host.pick(true);
     },
-    onApplied: (message) => workbench.noteApplied(message.revision),
+    onPicked: (message) => {
+      if (message.cancelled) {
+        workbench.picking = false;
+        return;
+      }
+      // Only names the catalogue lists are offered, whatever the frame sent. Colors come first:
+      // they are what someone pointing at a part most often means to change.
+      const rows = message.properties.flatMap((property) => {
+        const row = catalogueRowByProperty(property);
+        return row === undefined ? [] : [row];
+      });
+      const paths = rows
+        .map((row, index) => ({ row, index }))
+        .toSorted(
+          (a, b) =>
+            Number(b.row.type === 'color') - Number(a.row.type === 'color') || a.index - b.index,
+        )
+        .map(({ row }) => row.path);
+      showAllPicked = false;
+      workbench.picked = { description: message.description, paths: [...new Set(paths)] };
+    },
+    onApplied: (message) => workbench.noteApplied(message.revision, message.changedPlaces),
     onRejected: (message) =>
       workbench.noteRejected({ code: message.code, message: message.detail }),
   });
 
   function sendCurrentState(): void {
+    // Nothing until the stored theme has opened (evaluated, or failed and fallen back): the
+    // frame's first message is then the theme itself, and the frame waits for it rather than
+    // showing Cinder's own colors first and the theme's a moment later.
+    if (workbench.openedRevision === null) return;
     host.send({
       revision: workbench.revision,
       context: workbench.context,
       sceneId: workbench.sceneId,
       properties: workbench.properties,
+      fonts: webFonts?.ready ?? [],
     });
   }
 
@@ -97,17 +135,58 @@
     return () => window.removeEventListener('message', host.handleEvent);
   });
 
-  // Send on every revision. The context, scene, and properties are read untracked: the
-  // revision is the single signal that they changed.
+  // Send on every revision, and once when the theme opens. The context, scene, and properties
+  // are read untracked: the revision is the single signal that they changed.
   $effect(() => {
     void workbench.revision;
+    void workbench.openedRevision;
     void frame;
     untrack(sendCurrentState);
   });
 
-  function selectCategory(next: ThemePreviewCategory): void {
-    const first = themePreviewScenesInCategory(next)[0];
-    if (first !== undefined) workbench.selectScene(first.id);
+  // Loading or dropping a Google font is not an edit: it asks for a new revision of its own, so
+  // the frame, which ignores a revision it has seen, takes the new list.
+  let fontsSent: string | null = null;
+  $effect(() => {
+    const families = (webFonts?.ready ?? []).join('\n');
+    untrack(() => {
+      if (fontsSent !== null && families !== fontsSent) workbench.refreshPreview();
+      fontsSent = families;
+    });
+  });
+
+  /*
+   * What an edit changed is said under the preview while its outlines show, then goes (UX audit
+   * A6). A change that shows nothing here stays twice as long: it says where to look instead.
+   */
+  $effect(() => {
+    const report = workbench.shownChangeReport;
+    if (report === null) return;
+    const timer = setTimeout(
+      () => (workbench.changeReportFaded = report.revision),
+      report.places > 0 ? MARK_MILLISECONDS : MARK_MILLISECONDS * 2,
+    );
+    return () => clearTimeout(timer);
+  });
+
+  // Pick mode follows the workbench; turning it off forgets the last pick.
+  $effect(() => {
+    const active = workbench.picking;
+    void frame;
+    untrack(() => {
+      host.pick(active);
+      if (!active) workbench.picked = null;
+    });
+  });
+
+  /** Open a picked token in the editor, as the token list would, and stop picking. */
+  function choosePicked(path: string): void {
+    const row = catalogueRowByPath(path);
+    if (row === undefined) return;
+    workbench.groupId = row.group;
+    workbench.selectToken(path);
+    workbench.picking = false;
+    if (layout === 'mobile') workbench.openEditorSheet({ takeFocus: true });
   }
 
   function setColorMode(colorMode: ThemePreviewColorMode): void {
@@ -117,19 +196,10 @@
 
 <!--
   On a phone the note shares one line with Full preview, and a second line went under the
-  editor sheet, so it says only what the preview shows; Apply sits in view in the sheet.
+  editor sheet, so it says only what the preview shows. While the sheet is open the note moves
+  into it, under Apply (theme-workbench.svelte): from the top of the page the half-height sheet
+  covers this line.
 -->
-{#snippet pendingNote(short: boolean)}
-  {#if workbench.livePreview}
-    <p class="preview__stale" data-testid="live-preview" role="status">
-      {short ? 'Previewing your value' : 'Previewing your value. Press Enter or Apply to keep it.'}
-    </p>
-  {:else if workbench.previewIsLastValid}
-    <p class="preview__stale" data-testid="stale-preview" role="status">
-      {short ? 'Not applied yet' : 'Not applied yet. Press Enter or Apply to see your value here.'}
-    </p>
-  {/if}
-{/snippet}
 
 <section
   class="preview"
@@ -142,24 +212,20 @@
 >
   <div class="preview__bar">
     <h2 id="preview-heading" class="sr-only">Preview</h2>
-    <div class="preview__field">
-      <Select
-        id="theme-builder-preview-category"
-        label="Preview category"
-        size="sm"
-        options={categoryOptions}
-        value={category}
-        onchange={(event) => selectCategory(event.currentTarget.value as ThemePreviewCategory)}
-      />
-    </div>
     <div class="preview__field preview__field--wide">
-      <Select
-        id="theme-builder-preview-scene"
-        label="Example"
+      <Combobox
+        id="theme-builder-preview-show"
+        label="Show"
+        presentation="picker"
         size="sm"
-        options={sceneOptions}
+        placeholder="Everything"
+        searchPlaceholder="Search components"
+        options={showOptions}
+        maxVisibleOptions={showOptions.length}
+        groupCountVisible={false}
+        noMatchLabel={(query) => `No component matches “${query}”.`}
         value={workbench.sceneId}
-        onchange={(event) => workbench.selectScene(event.currentTarget.value)}
+        onValueChange={(next) => workbench.selectScene(next)}
       />
     </div>
     <div class="preview__context" role="group" aria-label="Preview context">
@@ -191,20 +257,64 @@
         />
       </div>
     </div>
+    <!--
+      Its own item in the bar, so it wraps to a row of its own rather than squeeze Motion. On a
+      phone it sits beside Full preview, under the strip it picks from. The server renders both
+      places, as it does the size bar, and the stylesheet shows the one for the width, so nothing
+      moves once the script knows the layout.
+    -->
+    {#if layout !== 'mobile' || !mounted}
+      <div class="preview__find">{@render findToggle()}</div>
+    {/if}
   </div>
-  {#if workbench.proposalPreview || workbench.preview.error !== null}
+  {#snippet findToggle()}
+    <Button
+      variant="secondary"
+      size="sm"
+      aria-pressed={workbench.picking}
+      onclick={() => (workbench.picking = !workbench.picking)}
+      data-testid="find-token"
+    >
+      <Crosshair size={16} strokeWidth={1.75} aria-hidden="true" />
+      Find a token
+    </Button>
+  {/snippet}
+  {#if workbench.picking}
+    <div class="preview__pick" data-testid="pick-bar">
+      <div class="preview__pick-text" role="status">
+        {#if workbench.picked === null}
+          Click part of the preview, or Tab to it and press Enter, to see which tokens it uses.
+        {:else if workbench.picked.paths.length === 0}
+          {workbench.picked.description} uses no token of its own. Try the part around it.
+        {:else}
+          {workbench.picked.description} uses:
+        {/if}
+      </div>
+      {#if workbench.picked !== null && workbench.picked.paths.length > 0}
+        <ul class="preview__picked" aria-label="Tokens it uses">
+          {#each showAllPicked ? workbench.picked.paths : workbench.picked.paths.slice(0, FIRST_PICKED) as path (path)}
+            <li>
+              <Button variant="ghost" size="sm" onclick={() => choosePicked(path)}>{path}</Button>
+            </li>
+          {/each}
+          {#if !showAllPicked && workbench.picked.paths.length > FIRST_PICKED}
+            <li>
+              <Button variant="link" size="sm" onclick={() => (showAllPicked = true)}>
+                Show all {workbench.picked.paths.length}
+              </Button>
+            </li>
+          {/if}
+        </ul>
+      {/if}
+      <Button variant="secondary" size="sm" onclick={() => (workbench.picking = false)}>Done</Button
+      >
+    </div>
+  {/if}
+  {#if workbench.preview.error !== null}
     <div class="preview__notes">
-      {#if workbench.proposalPreview}
-        <Callout variant="info" title="Previewing a proposal" data-testid="proposal-preview-note">
-          This preview shows the proposal in the {workbench.context.colorMode} color mode. Nothing is
-          applied until you choose Apply.
-        </Callout>
-      {/if}
-      {#if workbench.preview.error !== null}
-        <Callout variant="danger" title="Preview kept at the last valid revision">
-          {workbench.preview.error.code}: {workbench.preview.error.message}
-        </Callout>
-      {/if}
+      <Callout variant="danger" title="Preview kept at the last valid revision">
+        {workbench.preview.error.code}: {workbench.preview.error.message}
+      </Callout>
     </div>
   {/if}
   <div class="preview__stage">
@@ -223,15 +333,16 @@
       data-testid="theme-preview-frame"
     ></iframe>
     {#if layout !== 'mobile'}
-      {@render pendingNote(false)}
+      <ThemePreviewNote {workbench} short={false} />
     {/if}
   </div>
   <!-- Under the strip it grows, where the eye already is, and with room for a word. -->
   {#if sizeBar}
     <div class="preview__size">
-      {#if layout === 'mobile'}
-        {@render pendingNote(true)}
+      {#if layout === 'mobile' && !workbench.previewNoteInSheet}
+        <ThemePreviewNote {workbench} short />
       {/if}
+      {@render findToggle()}
       <Button
         variant="secondary"
         size="sm"
@@ -251,11 +362,13 @@
 </section>
 
 <style>
+  /* The pane fills its column, and grows past it when its bars and the frame's minimum need more
+     (enlarged text): the column then scrolls the whole pane, with nothing left outside it. */
   .preview {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    min-height: 0;
+    min-height: min-content;
     height: 100%;
   }
   .preview__bar {
@@ -285,6 +398,28 @@
     gap: 8px;
     padding: 8px 12px 0;
   }
+  /* One flat row under the bar: what to do, then the tokens a pick named, then Done. */
+  .preview__pick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--cinder-border);
+    font-size: var(--cinder-text-sm);
+  }
+  .preview__pick-text {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+  .preview__picked {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
   .preview__stage {
     position: relative;
     display: flex;
@@ -295,7 +430,7 @@
     padding: 12px;
     background: var(--cinder-surface-inset);
   }
-  .preview__stale {
+  .preview :global(.preview__stale) {
     flex: none;
     margin: 0;
     padding: 6px 10px;
@@ -348,6 +483,9 @@
       flex-wrap: wrap;
       max-width: 100%;
     }
+    .preview__find {
+      display: none;
+    }
     .preview__frame {
       /* The strip sets the frame's size, and the scaled frame below relies on it exactly. */
       flex: none;
@@ -361,7 +499,7 @@
       padding: 8px;
     }
     /* In the bar under the strip: a line of text beside Full preview, not a floating card. */
-    .preview__stale {
+    .preview :global(.preview__stale) {
       position: static;
       flex: 1 1 auto;
       min-width: 0;

@@ -91,7 +91,7 @@ describe('rebinding an alias', () => {
     const { controller } = await mountPanel(aliasRow());
     const before = controller.draft!.envelope.overrides;
     const entries = controller.history!.entries.length;
-    await click('Rebind alias');
+    await click('Link to another token');
     await typeInto('-search', 'fx.oth');
     await click('Alias fx.b to fx.other');
     await click('Apply');
@@ -105,7 +105,7 @@ describe('rebinding an alias', () => {
 
   test('a proposal left open goes stale when the draft moves on, and cannot be applied', async () => {
     const { controller } = await mountPanel(aliasRow());
-    await click('Rebind alias');
+    await click('Link to another token');
     await typeInto('-search', 'fx.oth');
     await click('Alias fx.b to fx.other');
     await controller.commit({

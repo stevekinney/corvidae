@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3321",
+  "branch": "cor-3321",
+  "checkedAt": "70432f607e5542e2abe54e9ffa348092b1098af9",
+  "briefVersion": "5ef251066b28",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "CAPTURE_PLAYWRIGHT_CONFIGURATION spreads FIXTURE_RASTERIZATION_SWITCHES (JSON array) into args; docker-baseline-runner.integration.test.ts evaluates the generated config and asserts ['--archived', ...switches] with no whitespace in any element; it failed (joined single element) before the template fix"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Receipt value FIXTURE_RASTERIZATION_FLAG is derived from the shared list and written single-quoted; merge, verify-run, visual-nightly-release and the visual-diff schema all compare it; tests added refusing a first-switch-only receipt in merge, verify-run, nightly gate and visual-diff (both arms and repeat); hard-coded strings replaced by the constant in landing-evidence tests, release-nightly-gate.test.ts, render-fixtures-ci.test.ts, visual-diff.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "visual-diff.yml run 50194759523 at 70432f607e5542e2abe54e9ffa348092b1098af9, slugs button,chat,filter-bar,side-navigation, require_identical=true: success; 138 unchanged, 0 changed, 0 added, 0 removed, 0 resized; repeatEvidence stable, affected []; both arms record the two-switch receipt"
+    }
+  ]
+}

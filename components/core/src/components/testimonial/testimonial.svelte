@@ -11,7 +11,7 @@
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Avatar from '../avatar/avatar.svelte';
-  import Rating from '../rating/rating.svelte';
+  import Rating from '@lostgradient/rating/components/rating/rating.svelte';
 
   import type { TestimonialProps } from './testimonial.types.ts';
 

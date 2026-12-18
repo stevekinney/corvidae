@@ -16,6 +16,7 @@ import {
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { typeInComposer } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
 
@@ -214,9 +215,7 @@ type View = ReturnType<typeof mount>;
 
 /** Starts a chat from the Try it panel beside the form (desktop width). */
 async function startChat(view: View): Promise<void> {
-  await fireEvent.input(await view.findByRole('textbox', { name: 'Message' }), {
-    target: { value: 'Refund it' },
-  });
+  await typeInComposer(view.container, 'Refund it');
   await fireEvent.click(view.getByRole('button', { name: /^Send/ }));
 }
 
@@ -316,9 +315,7 @@ describe('Try it, on an agent with references', () => {
     const note = await view.findByTestId('agent-try-left-out');
     expect(note.textContent?.trim()).toBe(copy.try.leftOut(['notes.md', 'style.md']));
 
-    await fireEvent.input(await view.findByRole('textbox', { name: 'Message' }), {
-      target: { value: 'Hi' },
-    });
+    await typeInComposer(view.container, 'Hi');
     await fireEvent.click(view.getByRole('button', { name: /^Send/ }));
     await view.findByRole('region', { name: copy.try.chatLabel });
     const sent = calls.callsTo('bureau.agents.try')[0]?.params['definition'];

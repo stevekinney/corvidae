@@ -14,17 +14,17 @@
   import { normalizeDateValue } from '@lostgradient/foundation/_internal/date-value.ts';
   import Button from '../button/button.svelte';
   import Checkbox from '../checkbox/checkbox.svelte';
-  import Collapsible from '../collapsible/collapsible.svelte';
+  import Collapsible from '@lostgradient/collapsible/components/collapsible/collapsible.svelte';
   import Input from '../input/input.svelte';
   import JsonEditor from '../json-editor/json-editor.svelte';
   import NumberInput from '../number-input/number-input.svelte';
   import Segment from '../segment/segment.svelte';
   import SchemaFormNamedControl from './schema-form-named-control.svelte';
   import SettingRow from '../setting-row/setting-row.svelte';
-  import TagInput from '../tag-input/tag-input.svelte';
+  import TagInput from '@lostgradient/tag-input/components/tag-input/tag-input.svelte';
   import SegmentedControl from '../segmented-control/segmented-control.svelte';
   import Select from '../select/select.svelte';
-  import Toggle from '../toggle/toggle.svelte';
+  import Toggle from '@lostgradient/toggle/components/toggle/toggle.svelte';
 
   import {
     choiceBranchForValue,
@@ -50,7 +50,7 @@
   import SchemaFormReadOnly from './schema-form-read-only.svelte';
   import SchemaFormSecret from './schema-form-secret.svelte';
   import DurationField from '../duration-field/duration-field.svelte';
-  import { focusFirstProblem } from '../form/focus-first-problem.ts';
+  import { focusFirstProblem } from '@lostgradient/form/components/form/focus-first-problem.ts';
   import SchemaFormJsonPanel from './schema-form-json-panel.svelte';
   import SchemaFormRecord from './schema-form-record.svelte';
   import { createSchemaFormState } from './schema-form-state.svelte.ts';

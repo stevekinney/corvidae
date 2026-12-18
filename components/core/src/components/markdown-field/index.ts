@@ -1,8 +1,8 @@
+import '@lostgradient/textarea/components/textarea/textarea.css';
+import '@lostgradient/toolbar/components/toolbar/toolbar.css';
 import '../button/button.css';
 import '../markdown/markdown.css';
 import '../segmented-control/segmented-control.css';
-import '../textarea/textarea.css';
-import '../toolbar/toolbar.css';
 import './markdown-field.css';
 import MarkdownField from './markdown-field.svelte';
 

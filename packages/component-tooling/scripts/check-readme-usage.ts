@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { extractUsageFence, matchesComponentTag } from './extract-readme-usage-example.ts';
+import { cinderPackageRoots } from './lib/component-families.ts';
 import {
   COMPOSE_ONLY_LEAF_EXEMPTIONS,
   discoverReadmeComponents,
@@ -46,7 +47,10 @@ const FAILURE_REASONS: Record<ReadmeUsageFailure['reason'], string> = {
 };
 
 function main(): void {
-  const failures = findReadmeUsageFailures();
+  // Cinder's components and each Cinder family's.
+  const failures = cinderPackageRoots().flatMap((root) =>
+    findReadmeUsageFailures(join(root, 'src', 'components')),
+  );
   if (failures.length === 0) {
     process.stdout.write('check-readme-usage — OK (every component README has a usage example).\n');
     return;

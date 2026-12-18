@@ -199,8 +199,9 @@ try {
       },
     });
     // Loses a step's result after it ran, the way a Worker that stops reporting does.
-    const step: SessionActivities['bureauRetryingAgentStep'] = async (request) => {
-      const outcome = await local.bureauRetryingAgentStep(request);
+    // A Run started since child agents runs its steps as `bureauDelegatingAgentStep` (COR-3187).
+    const step: SessionActivities['bureauDelegatingAgentStep'] = async (request) => {
+      const outcome = await local.bureauDelegatingAgentStep(request);
       // Every attempt of the flaky step runs, through its admission, and then loses its result.
       if (request.agentName === 'flaky') {
         flakyAttempts += 1;
@@ -215,6 +216,17 @@ try {
       bureauValidateGoalAttempt: (request) => local.bureauValidateGoalAttempt(request),
       bureauAgentStep: step,
       bureauRetryingAgentStep: step,
+      bureauContextAgentStep: (request) => local.bureauContextAgentStep(request),
+      bureauApprovalAgentStep: step,
+      bureauDelegatingAgentStep: step,
+      bureauSettleToolApproval: (request) => local.bureauSettleToolApproval(request),
+      bureauSettleDelegatingToolApproval: (request) =>
+        local.bureauSettleDelegatingToolApproval(request),
+      bureauPrepareChildAgent: (request) => local.bureauPrepareChildAgent(request),
+      bureauReleaseChildAgent: (request) => local.bureauReleaseChildAgent(request),
+      bureauRecordChildAudit: (request) => local.bureauRecordChildAudit(request),
+      bureauSettleChildCalls: (request) => local.bureauSettleChildCalls(request),
+      bureauAdvanceGoal: (request) => local.bureauAdvanceGoal(request),
     };
     // The replacement's memory reads the same files after the crashed Worker's recall quarantined
     // the flagged record, and counts each record its detector flags.
@@ -359,7 +371,7 @@ try {
               attributes.retryPolicy?.maximumAttempts,
             ]),
             [
-              ['bureauRetryingAgentStep', 3],
+              ['bureauDelegatingAgentStep', 3],
               ['bureauValidateGoalAttempt', 1],
             ],
           );

@@ -85,6 +85,12 @@ function mergeConversationMetadata(
   return merged;
 }
 
+/**
+ * How a session commits a run's conversation: `candidate`, the conversation the run ended with,
+ * appended to `current`, the session's conversation as it stands now, given `base`, the session's
+ * conversation when the run started. The rows the run added follow every row `current` holds, so a
+ * run that ended after another run on the session started keeps that run's rows too.
+ */
 export function appendConversationMessages(
   current: ConversationHistory,
   candidate: ConversationHistory,

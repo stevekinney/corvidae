@@ -1,4 +1,4 @@
-import { addDays, parseIsoDate, toIsoDate } from '../../_internal/calendar-date.ts';
+import { addDays, parseIsoDate, toIsoDate } from '@lostgradient/foundation/utilities/calendar-date.ts';
 import type { EventCalendarEvent } from './event-calendar.types.ts';
 
 /** One event as it appears on one day of the grid. */

@@ -29,22 +29,10 @@
     disabled: boolean;
     onchange: (next: Member) => void;
     onreplace: () => void;
-    announce: (message: string) => void;
     onenter: () => void;
   };
-  let {
-    spec,
-    member,
-    at,
-    errors,
-    idBase,
-    subject,
-    disabled,
-    onchange,
-    onreplace,
-    announce,
-    onenter,
-  }: Props = $props();
+  let { spec, member, at, errors, idBase, subject, disabled, onchange, onreplace, onenter }: Props =
+    $props();
 
   // The numeric field reads only the usage limit and kind of a row; a member supplies both.
   const shim = $derived({ type: spec.kind, profile: spec.profile } as unknown as CatalogueRow);
@@ -109,7 +97,6 @@
       {label}
       {disabled}
       onchange={(next) => onchange({ kind: 'family', fields: next })}
-      {announce}
       {onenter}
     />
   {:else if member.kind === 'bezier' && member.fields.kind === 'cubicBezier'}

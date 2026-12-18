@@ -75,7 +75,9 @@
   }
 
   function handleSelect(selection: ChatComposerPopoverSelection<SlashCommand>) {
-    chat?.insertAtRange(selection.range, selection.item.insert);
+    const { start, end } = selection.range;
+    chat?.setComposerValue(`${value.slice(0, start)}${selection.item.insert}${value.slice(end)}`);
+    chat?.focusInput();
     selectedCommand = selection.item.label;
   }
 </script>

@@ -11,6 +11,7 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
+import { replaceTextIn } from '@lostgradient/testing/content-editable';
 import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
@@ -78,7 +79,7 @@ const mount = () =>
 
 async function send(container: HTMLElement, text: string): Promise<void> {
   const box = await loadedComposer(container);
-  await fireEvent.input(box, { target: { value: text } });
+  await replaceTextIn(box, text);
   await fireEvent.keyDown(box, { key: 'Enter' });
 }
 
@@ -308,7 +309,7 @@ describe('Main.dc.html M7: a waiting approval holds the composer', () => {
 
     const box = await loadedComposer(container);
     const sendButton = () => container.querySelector<HTMLButtonElement>('button[data-chat-send]')!;
-    await fireEvent.input(box, { target: { value: 'and then email the customer' } });
+    await replaceTextIn(box, 'and then email the customer');
     await waitFor(() => expect(sendButton().getAttribute('aria-label')).toMatch(/^Queue/));
     expect(sendButton().querySelector('svg')).not.toBeNull();
   });

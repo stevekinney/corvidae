@@ -1,4 +1,5 @@
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 import { coordinatedBuild, formatBuildLogs } from './build-artifacts-shared.ts';
 import {
@@ -26,15 +27,28 @@ export function resetPlaygroundStylesheetBuilds(): void {
 }
 
 /**
- * The virtual entrypoint sits in Cinder's directory and imports by package specifier: Cinder's own
- * `exports` name its stylesheets, and the specifiers inside them (`@lostgradient/tokens/tokens.css`)
- * resolve through Cinder's dependencies, the way a consumer of the package resolves them.
+ * The package that holds a Cinder component's directory: core, or the family workspace it moved
+ * to, which core depends on, so its specifier resolves from core's directory too.
+ */
+function componentPackageName(componentName: string): string {
+  const packageRoot = dirname(
+    dirname(dirname(CINDER_COMPONENT_SOURCE.componentDirectory(componentName))),
+  );
+  return (JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')) as { name: string })
+    .name;
+}
+
+/**
+ * The virtual entrypoint sits in Cinder's directory and imports by package specifier: the `exports`
+ * of Cinder and its family workspaces name their stylesheets, and the specifiers inside them
+ * (`@lostgradient/tokens/tokens.css`) resolve through Cinder's dependencies, the way a consumer of
+ * the package resolves them.
  */
 function stylesheetEntry(components: readonly string[]): string {
   const imports = components
     .map(
       (componentName) =>
-        `@import '${CINDER_COMPONENT_SOURCE.packageName}/components/${componentName}/${componentName}.css';`,
+        `@import '${componentPackageName(componentName)}/components/${componentName}/${componentName}.css';`,
     )
     .join('\n');
   return `@import '${CINDER_COMPONENT_SOURCE.packageName}/styles/index.css';
