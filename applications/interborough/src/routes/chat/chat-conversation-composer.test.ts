@@ -15,7 +15,16 @@ import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
 import { installFakePluginHost } from '~/src/lib/plugins-host.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient } from '~/src/lib/query.ts';
-import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import {
+  AGENT,
+  bureau,
+  composerEditor,
+  composerPlaceholderOf,
+  composerTextOf,
+  CONTEXT,
+  landAt,
+  typeInComposer,
+} from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import ChatConversation from './chat-conversation.svelte';
 
@@ -125,15 +134,16 @@ const row = (container: HTMLElement) =>
   container.querySelector<HTMLElement>('[data-chat-composer-status="blocked"]');
 const status = (container: HTMLElement) =>
   container.querySelector('.chat-input-status')?.textContent?.trim();
+/** The composer's editor host, there from the composer's first frame while its editor loads. */
 const composer = (container: HTMLElement) =>
-  container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor');
+  container.querySelector<HTMLElement>('.chat-input-editor');
 
 describe('the live composer', () => {
   test('is addressed to the agent by its name, with nothing under it and a quiet disabled Send', async () => {
     serve();
     const { container } = mount();
 
-    await waitFor(() => expect(composer(container)?.placeholder).toBe('Message Tool runner…'));
+    await waitFor(() => expect(composerPlaceholderOf(container)).toBe('Message Tool runner…'));
     // COR-2438: no line of help under the composer; Send's tooltip names the key.
     expect(container.querySelector('.chat-input-hint')).toBeNull();
     const send = container.querySelector<HTMLButtonElement>('[data-chat-send]')!;
@@ -174,10 +184,7 @@ describe('the draft store (COR-2284 C7)', () => {
   test('keeps what is typed, puts it back with the draft-restored drawer, and Discard draft forgets it', async () => {
     serve();
     const first = mountAs();
-    await waitFor(() => expect(composer(first.container)).not.toBeNull());
-    await fireEvent.input(composer(first.container)!, {
-      target: { value: 'Refund order 4471 in full' },
-    });
+    await typeInComposer(first.container, 'Refund order 4471 in full');
     expect(JSON.parse(window.localStorage.getItem(KEY) ?? '{}')).toMatchObject({
       text: 'Refund order 4471 in full',
     });
@@ -188,7 +195,7 @@ describe('the draft store (COR-2284 C7)', () => {
       again.container.querySelector<HTMLElement>('[data-chat-composer-drawer="draft-restored"]');
     await waitFor(() => expect(drawer()).not.toBeNull());
     expect(drawer()?.textContent).toContain('Restored your unsent draft from');
-    await waitFor(() => expect(composer(again.container)?.value).toBe('Refund order 4471 in full'));
+    await waitFor(() => expect(composerTextOf(again.container)).toBe('Refund order 4471 in full'));
 
     const discard = [...drawer()!.querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === 'Discard draft',
@@ -202,8 +209,7 @@ describe('the draft store (COR-2284 C7)', () => {
   test('is kept per person: another actor on the same chat finds no draft and no drawer (COR-2724 actor change)', async () => {
     serve();
     const first = mountAs();
-    await waitFor(() => expect(composer(first.container)).not.toBeNull());
-    await fireEvent.input(composer(first.container)!, { target: { value: 'Actor one’s draft' } });
+    await typeInComposer(first.container, 'Actor one’s draft');
     first.unmount();
 
     const other = render(QueryPage, {
@@ -214,15 +220,15 @@ describe('the draft store (COR-2284 C7)', () => {
         principal: { workspace: { workspaceId: 'workspace-1', actorId: 'actor-2' }, scopes: [] },
       },
     } as never);
-    await waitFor(() => expect(composer(other.container)).not.toBeNull());
+    await composerEditor(other.container);
     await quietFor(100);
 
-    expect(composer(other.container)?.value).toBe('');
+    expect(composerTextOf(other.container)).toBe('');
     expect(
       other.container.querySelector('[data-chat-composer-drawer="draft-restored"]'),
     ).toBeNull();
     // What actor two types is theirs, and leaves actor one's draft where it was.
-    await fireEvent.input(composer(other.container)!, { target: { value: 'Actor two’s draft' } });
+    await typeInComposer(other.container, 'Actor two’s draft');
     expect(JSON.parse(window.localStorage.getItem(KEY) ?? '{}')).toMatchObject({
       text: 'Actor one’s draft',
     });
@@ -243,29 +249,28 @@ describe('the draft store (COR-2284 C7)', () => {
         principal: { workspace: WORKSPACE, scopes: [] },
       },
     } as never);
-    await waitFor(() => expect(composer(view.container)).not.toBeNull());
+    await composerEditor(view.container);
     await quietFor(100);
 
-    expect(composer(view.container)?.value).toBe('');
+    expect(composerTextOf(view.container)).toBe('');
     expect(view.container.querySelector('[data-chat-composer-drawer="draft-restored"]')).toBeNull();
   });
 
   test('persists an edit after restoring a draft, including when it returns to the restored text', async () => {
     serve();
     const first = mountAs();
-    await waitFor(() => expect(composer(first.container)).not.toBeNull());
-    await fireEvent.input(composer(first.container)!, { target: { value: 'Draft A' } });
+    await typeInComposer(first.container, 'Draft A');
     first.unmount();
 
     const restored = mountAs();
-    await waitFor(() => expect(composer(restored.container)?.value).toBe('Draft A'));
-    await fireEvent.input(composer(restored.container)!, { target: { value: 'Draft B' } });
-    await fireEvent.input(composer(restored.container)!, { target: { value: 'Draft A' } });
+    await waitFor(() => expect(composerTextOf(restored.container)).toBe('Draft A'));
+    await typeInComposer(restored.container, 'Draft B');
+    await typeInComposer(restored.container, 'Draft A');
     expect(JSON.parse(window.localStorage.getItem(KEY) ?? '{}')).toMatchObject({ text: 'Draft A' });
     restored.unmount();
 
     const reopened = mountAs();
-    await waitFor(() => expect(composer(reopened.container)?.value).toBe('Draft A'));
+    await waitFor(() => expect(composerTextOf(reopened.container)).toBe('Draft A'));
   });
 });
 
@@ -340,7 +345,7 @@ describe('a blocked composer', () => {
     );
     const { container } = mount('assistant');
 
-    await waitFor(() => expect(composer(container)?.placeholder).toBe('Message Assistant…'));
+    await waitFor(() => expect(composerPlaceholderOf(container)).toBe('Message Assistant…'));
     // Give the provider answer time to arrive: the row never appears.
     await waitFor(() => expect(container.querySelector('#weft-chat-permission')).not.toBeNull());
     expect(row(container)).toBeNull();

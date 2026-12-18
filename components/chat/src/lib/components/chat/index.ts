@@ -220,7 +220,6 @@ export type {
 
 // Input
 export {
-  applyComposerFormat,
   ChatAttachmentPreview,
   ChatAttachmentUploadError,
   ChatComposerSettings,
@@ -228,7 +227,6 @@ export {
   COMPOSER_FOLD_WIDTH,
   composerStatusText,
   deriveAttachmentKind,
-  highlightComposerMarkdown,
   serializeChatAttachment,
   serializeChatAttachments,
 } from './input/index.ts';
@@ -245,9 +243,6 @@ export type {
   ChatComposerFormat,
   ChatComposerStatus,
   ChatComposerToolbarContext,
-  ComposerFormatEdit,
-  ComposerMarkdownSegment,
-  ComposerMarkdownSegmentKind,
   SerializedChatAttachment,
 } from './input/index.ts';
 

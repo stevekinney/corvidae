@@ -45,6 +45,8 @@ afterAll(() => {
 
 const { render, cleanup } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor } = await import('./input/rich-composer-test-support.ts');
+const { typeInto } = await import('@lostgradient/testing/content-editable');
 
 afterEach(() => {
   cleanup();
@@ -128,20 +130,16 @@ describe('Chat composerStarting', () => {
     expect(container.querySelector('.chat-input-tooltip')).not.toBeNull();
     expect(container.querySelector('form.chat-input')?.getAttribute('aria-busy')).toBe('true');
     // Even with text in the box, Send stays off while the chat starts.
-    const field = container.querySelector<HTMLTextAreaElement>('textarea')!;
-    field.value = 'Please refund order 4471';
-    field.dispatchEvent(new Event('input', { bubbles: true }));
+    await typeInto(await composerEditor(container), 'Please refund order 4471');
     await tick();
     expect(sendButton(container).disabled).toBe(true);
   });
 });
 
 describe('Chat clearComposerOnSubmit', () => {
-  async function submit(container: HTMLElement, text: string): Promise<HTMLTextAreaElement> {
-    const field = container.querySelector<HTMLTextAreaElement>('textarea')!;
-    field.value = text;
-    field.dispatchEvent(new Event('input', { bubbles: true }));
-    await tick();
+  async function submit(container: HTMLElement, text: string): Promise<HTMLElement> {
+    const field = await composerEditor(container);
+    await typeInto(field, text);
     container
       .querySelector('form.chat-input')!
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -159,7 +157,7 @@ describe('Chat clearComposerOnSubmit', () => {
     });
 
     const field = await submit(container, 'Say hello');
-    expect(field.value).toBe('');
+    expect(field.textContent).toBe('');
   });
 
   test('keeps the typed text after Send when it is false', async () => {
@@ -171,6 +169,6 @@ describe('Chat clearComposerOnSubmit', () => {
     });
 
     const field = await submit(container, 'Say hello');
-    expect(field.value).toBe('Say hello');
+    expect(field.textContent).toBe('Say hello');
   });
 });

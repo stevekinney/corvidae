@@ -6,9 +6,18 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
+import { replaceTextIn } from '@lostgradient/testing/content-editable';
 import { setAnswerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
-import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
+import {
+  bureau,
+  composerEditorOf,
+  composerPlaceholderOf,
+  CONTEXT,
+  landAt,
+  loadedComposer,
+  typeInComposer,
+} from '~/src/lib/route-component.test-support.ts';
 import { shortcuts } from '~/src/lib/shortcuts.ts';
 import ChatConversation from './chat-conversation.svelte';
 
@@ -93,7 +102,7 @@ async function open() {
   } as never);
   await view.findByText('Plan the week');
   const box = await loadedComposer(view.container);
-  await fireEvent.input(box, { target: { value: 'Ship it' } });
+  await replaceTextIn(box, 'Ship it');
   await fireEvent.keyDown(box, { key: 'Enter' });
   return view;
 }
@@ -115,8 +124,9 @@ describe('the composer while a question waits', () => {
     const { findByRole, container } = await open();
     await findByRole('radio', { name: 'production' });
 
-    const box = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    await waitFor(() => expect(box.placeholder).toBe('Choose an answer above, or type your own…'));
+    await waitFor(() =>
+      expect(composerPlaceholderOf(container)).toBe('Choose an answer above, or type your own…'),
+    );
     expect(container.querySelector('button[aria-label="Answer"]')?.textContent).toContain('Answer');
     expect(container.querySelector('button[aria-label="Send message"]')).toBeNull();
   });
@@ -126,8 +136,7 @@ describe('the composer while a question waits', () => {
     const { findByText, container } = await open();
     await findByText('Which environment should the release go to?');
 
-    const box = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    await waitFor(() => expect(box.placeholder).toBe('Answer'));
+    await waitFor(() => expect(composerPlaceholderOf(container)).toBe('Answer'));
     expect(container.querySelector('button[aria-label="Answer"]')).not.toBeNull();
   });
 });
@@ -347,8 +356,7 @@ describe('a question with no schema', () => {
 
     expect(await findByText('Answer below')).not.toBeNull();
     expect(container.querySelector('.chat-question textarea')).toBeNull();
-    const box = container.querySelector('textarea')!;
-    await fireEvent.input(box, { target: { value: 'staging' } });
+    const box = await typeInComposer(container, 'staging');
     await fireEvent.keyDown(box, { key: 'Enter' });
 
     await waitFor(() => expect(bodies).toHaveLength(2));
@@ -409,7 +417,8 @@ describe('a question in the transcript, answered with an Undo window', () => {
     expect(line?.querySelector('.chat-question-status-text')?.textContent).toBe('Answered Staging');
     expect(staging.getAttribute('aria-checked')).toBe('true');
     expect(getAllByRole('button', { name: /Undo/ })).toHaveLength(1);
-    expect(container.querySelector('textarea')?.hasAttribute('readonly')).toBe(true);
+    // The editor is read-only: it keeps its text and focus but takes no typing.
+    expect(composerEditorOf(container)?.getAttribute('contenteditable')).toBe('false');
     // The held answer owns this dock until Undo settles, so it cannot move into the transcript.
     const replyInChat = await findByRole('button', { name: 'Reply in chat' });
     expect(replyInChat).toBeDisabled();
@@ -427,7 +436,7 @@ describe('a question in the transcript, answered with an Undo window', () => {
     await elapse(20000);
     expect(bodies).toHaveLength(1);
     expect(container.querySelector('.chat-question-status')).toBeNull();
-    expect(container.querySelector('textarea')?.hasAttribute('readonly')).toBe(false);
+    expect(composerEditorOf(container)?.getAttribute('contenteditable')).toBe('true');
   });
 
   test('sends the answer when the five seconds end', async () => {

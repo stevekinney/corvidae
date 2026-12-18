@@ -39,14 +39,17 @@ afterAll(() => {
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { tick } = await import('svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor } = await import('./input/rich-composer-test-support.ts');
+const { pressKey, typeInto } = await import('@lostgradient/testing/content-editable');
 
 afterEach(() => {
   cleanup();
   document.body.replaceChildren();
 });
 
-function composerOf(container: HTMLElement): HTMLTextAreaElement {
-  return container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+/** Whether the editor takes typing: a paused one is read-only and keeps its focus. */
+function readOnly(composer: HTMLElement): boolean {
+  return composer.getAttribute('contenteditable') === 'false';
 }
 
 describe('Chat disabled', () => {
@@ -58,19 +61,18 @@ describe('Chat disabled', () => {
       conversation,
       onSubmit: (event: unknown) => sent.push(event),
     });
-    await tick();
-    expect(composerOf(container).readOnly).toBe(false);
+    const composer = await composerEditor(container);
+    expect(readOnly(composer)).toBe(false);
 
-    composerOf(container).focus();
-    await fireEvent.input(composerOf(container), { target: { value: 'draft text' } });
+    composer.focus();
+    await typeInto(composer, 'draft text');
     await rerender({ disabled: true });
     await tick();
 
-    const composer = composerOf(container);
-    expect(composer.readOnly).toBe(true);
+    expect(readOnly(composer)).toBe(true);
     expect(document.activeElement).toBe(composer);
-    expect(composer.value).toBe('draft text');
-    await fireEvent.keyDown(composer, { key: 'Enter' });
+    expect(composer.textContent).toBe('draft text');
+    await pressKey(composer, 'Enter');
     const send = container.querySelector<HTMLButtonElement>('button.chat-input-send');
     if (send !== null) {
       expect(send.disabled).toBe(true);
@@ -78,14 +80,14 @@ describe('Chat disabled', () => {
     }
     await tick();
     expect(sent).toEqual([]);
-    expect(composerOf(container).value).toBe('draft text');
-    expect(document.activeElement).toBe(composerOf(container));
+    expect(composer.textContent).toBe('draft text');
+    expect(document.activeElement).toBe(composer);
 
     await rerender({ disabled: false });
     await tick();
-    expect(composerOf(container).readOnly).toBe(false);
-    expect(document.activeElement).toBe(composerOf(container));
-    await fireEvent.keyDown(composerOf(container), { key: 'Enter' });
+    expect(readOnly(composer)).toBe(false);
+    expect(document.activeElement).toBe(composer);
+    await pressKey(composer, 'Enter');
     await tick();
     expect(sent).toHaveLength(1);
   });

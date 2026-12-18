@@ -47,8 +47,9 @@ export async function openModelOptions(
     activeField = current;
   });
   if (activeField.getAttribute('aria-expanded') !== 'true') await fireEvent.click(activeField);
+  // The model list, not another listbox on the page (the instructions editor's completion list).
   const listbox = await waitFor(() => {
-    const found = document.querySelector<HTMLElement>('[role="listbox"]');
+    const found = document.querySelector<HTMLElement>('.cinder-combobox__listbox[role="listbox"]');
     if (found === null) throw new Error('Expected the model list to be open.');
     return found;
   });

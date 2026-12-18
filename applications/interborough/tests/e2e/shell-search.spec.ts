@@ -262,7 +262,7 @@ for (const width of [320, 375, 1280, 1920] as const) {
     await goToEnd(last);
     await input.press('Enter');
     await expect(page).toHaveURL(/\/chats\/new\?about=refund$/);
-    await expect(page.locator('textarea').first()).toHaveValue('refund');
+    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveText('refund');
   });
 }
 
@@ -414,7 +414,7 @@ test.describe('the search palette on the sample world', () => {
     await palette(page).getByRole('option', { name: 'New chat about refund' }).click();
 
     await expect(page).toHaveURL(/\/chats\/new\?about=refund$/);
-    await expect(page.locator('textarea').first()).toHaveValue('refund');
+    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveText('refund');
   });
 
   for (const width of [320, 375]) {
@@ -512,24 +512,28 @@ test.describe('the keys', () => {
     page,
   }) => {
     await open(page, '/chats/new');
-    const composer = page.locator('textarea').first();
+    const composer = page.getByRole('textbox', { name: 'Message' });
     await composer.click();
     await composer.fill('a draft that stays');
     await expect(composer).toBeFocused();
 
-    // ⌘⇧K is the composer's own link shortcut: it drops a link into the draft and opens nothing.
+    // ⌘⇧K is the composer's own link shortcut: it opens the composer's link dialog, not the palette,
+    // and Escape closes it with the draft as it was.
     await page.keyboard.press('Control+Shift+K');
-    await expect(composer).toHaveValue('a draft that stays[](url)');
+    const link = page.getByRole('dialog', { name: 'Insert Link' });
+    await expect(link).toBeVisible();
     await expect(palette(page)).toHaveCount(0);
-    await expect(composer).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(link).toHaveCount(0);
+    await expect(composer).toHaveText('a draft that stays');
 
     // ⌘K opens the palette from the same field and leaves the draft as it was.
-    await composer.fill('a draft that stays');
+    await composer.click();
     await page.keyboard.press('Control+k');
     await expect(palette(page)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(palette(page)).toBeHidden();
-    await expect(composer).toHaveValue('a draft that stays');
+    await expect(composer).toHaveText('a draft that stays');
   });
 
   test('the G sequences and C can be turned off in Settings, and ignore a field (03f)', async ({
@@ -570,10 +574,10 @@ test.describe('the keys', () => {
     await back.click();
     await expect(back).toHaveAttribute('aria-checked', 'true');
     await page.goto('/chats/new');
-    const composer = page.locator('textarea').first();
+    const composer = page.getByRole('textbox', { name: 'Message' });
     await composer.click();
     await page.keyboard.type('gr');
     await expect(page).toHaveURL(/\/chats\/new$/);
-    await expect(composer).toHaveValue('gr');
+    await expect(composer).toHaveText('gr');
   });
 });

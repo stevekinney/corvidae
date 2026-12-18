@@ -122,6 +122,37 @@ function stubWebAnimationsApi(happyWindow: Window): void {
   Reflect.set(proto, 'animate', stubbedAnimate);
 }
 
+/**
+ * Lets a happy-dom event dispatched on the global scope reach the listeners added there. The chat
+ * composer's editor (Milkdown) times its startup with `dispatchEvent(new CustomEvent(…))` and a bare
+ * `addEventListener`; `CustomEvent` is happy-dom's (above) and Bun's global `dispatchEvent` refuses
+ * it, so the editor never loaded. A listener added on the global scope is kept on Bun's target as
+ * before and also on a happy-dom target of its own, which takes the happy-dom events dispatched
+ * there. That target is not the window, so the DOM's own events, which bubble to the window, still
+ * never reach a global listener (taking the window's listeners outright changed what Cinder's
+ * listboxes saw).
+ */
+function routeGlobalDomEvents(happyWindow: Window): void {
+  const target = globalThis as Global;
+  const domTarget = new happyWindow.EventTarget();
+  const addNative = globalThis.addEventListener.bind(globalThis);
+  const removeNative = globalThis.removeEventListener.bind(globalThis);
+  const dispatchNative = globalThis.dispatchEvent.bind(globalThis);
+  type Listener = Parameters<typeof globalThis.addEventListener>[1];
+  type Options = Parameters<typeof globalThis.addEventListener>[2];
+  target['addEventListener'] = (type: string, listener: Listener, options?: Options) => {
+    addNative(type, listener, options);
+    domTarget.addEventListener(type, listener as never, options as never);
+  };
+  target['removeEventListener'] = (type: string, listener: Listener, options?: Options) => {
+    removeNative(type, listener, options);
+    // happy-dom removes a listener by its type and function alone.
+    domTarget.removeEventListener(type, listener as never);
+  };
+  target['dispatchEvent'] = (event: Event) =>
+    event instanceof happyWindow.Event ? domTarget.dispatchEvent(event) : dispatchNative(event);
+}
+
 function setupHappyDom(): void {
   if (happyDomInstalled) return;
   // Start at the address the `afterEach` below returns to. happy-dom's default `about:blank` has an
@@ -139,6 +170,7 @@ function setupHappyDom(): void {
   }
   Object.defineProperty(target, 'window', { value: happyWindow, configurable: true });
 
+  routeGlobalDomEvents(happyWindow);
   stubWebAnimationsApi(happyWindow);
 
   happyDomInstalled = true;

@@ -82,6 +82,16 @@ export const test = base.extend<Fixtures>({
               ).every((editor) => editor.getAttribute('data-ready') === 'true'),
             );
           }
+          // A chat composer's rich text editor loads after the composer mounts; until then its row
+          // shows only the placeholder. Only the editor's host is a `div`: a revision whose composer
+          // was a textarea, captured as the before side of a comparison, has nothing to wait for.
+          if ((await page.locator('div.chat-input-editor').count()) > 0) {
+            await page.waitForFunction(() =>
+              Array.from(document.querySelectorAll('div.chat-input-editor')).every((editor) =>
+                editor.hasAttribute('data-ready'),
+              ),
+            );
+          }
           await page.evaluate(
             'const active = document.activeElement; if (active && typeof active.blur === "function") active.blur();',
           );

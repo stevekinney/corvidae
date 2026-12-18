@@ -41,6 +41,8 @@ async function packedFiles(name: 'chat' | 'editor'): Promise<Map<string, string>
         fixtureVersion,
         '--conversationalist-version',
         fixtureVersion,
+        '--editor-version',
+        fixtureVersion,
         '--outdir',
         scratch,
       ],

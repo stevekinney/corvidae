@@ -136,7 +136,7 @@ test.describe('New chat while its agents load (24o)', () => {
     // The composer is already there, with its placeholder "Message…" and a Send that cannot be
     // pressed, and a placeholder where each control will be.
     const composer = loading(page).getByRole('textbox');
-    await expect(composer).toHaveAttribute('placeholder', 'Message…');
+    await expect(composer).toHaveAttribute('aria-placeholder', 'Message…');
     await expect(composer).toBeDisabled();
     await expect(loading(page).locator('button[data-chat-send]')).toBeDisabled();
     // Send is an icon-only button now, named by its aria-label.
@@ -449,7 +449,7 @@ test.describe('New chat when the first message cannot be sent (24c, 24r, 24s)', 
     const composer = await boxOf(page.locator('form.chat-input'));
     const said = await boxOf(line);
     expect(said.y).toBeGreaterThanOrEqual(composer.y + composer.height - 1);
-    await expect(field(page)).toHaveValue(REFUND_ASK);
+    await expect(field(page)).toHaveText(REFUND_ASK);
     await expect(send(page)).toBeEnabled();
     await expect(send(page)).not.toHaveAccessibleName('Starting chat…');
     // No chat page opened, the greeting is still the title, and the model selects are still there.
@@ -472,7 +472,7 @@ test.describe('New chat when the first message cannot be sent (24c, 24r, 24s)', 
     await retry.click();
     await expect.poll(() => attempts).toBe(2);
     await expect(failure(page)).toBeVisible();
-    await expect(field(page)).toHaveValue(REFUND_ASK);
+    await expect(field(page)).toHaveText(REFUND_ASK);
   });
 
   test('draws the shell’s banner, and no line of its own, once Interborough cannot be reached (24s)', async ({
