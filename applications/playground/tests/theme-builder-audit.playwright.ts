@@ -947,10 +947,9 @@ test('B9: Load from Google Fonts loads a missing family, keeps it, and exports i
   // never asked for a family that did not load. Only that report is expected.
   const answered = problems.filter((problem) => problem.includes('status of 400'));
   expect(answered).toHaveLength(1);
-  problems = problems.filter((problem) => !answered.includes(problem));
-  await expect((await previewFrame(page)).locator('link[data-web-font="Nope Sans"]')).toHaveCount(
-    0,
-  );
+  problems.splice(0, problems.length, ...problems.filter((problem) => !answered.includes(problem)));
+  const frameNow = await previewFrame(page);
+  await expect(frameNow.locator('link[data-web-font="Nope Sans"]')).toHaveCount(0);
   await page
     .getByTestId('web-font')
     .filter({ hasText: 'Harbor Serif' })
