@@ -1,25 +1,16 @@
-import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-import { outcomeOf, rethrow, runWithHangGuard } from '@lostgradient/testing';
-import { bundleForNode, resolveNativeNode } from '@lostgradient/testing/node-runtime';
-import { expect, test } from 'bun:test';
+import { rethrow } from '@lostgradient/testing';
+import { test } from 'bun:test';
 
-const scenario = await outcomeOf(async () => {
-  const binary = await resolveNativeNode();
-  const workflow = fileURLToPath(import.meta.resolve('@lostgradient/bureau/temporal/workflow'));
-  const bundle = await bundleForNode([join(import.meta.dir, 'session-scenario.test-support.ts')]);
-  try {
-    const [entry] = bundle.files;
-    if (entry === undefined) throw new Error('The Node Worker fixture did not build.');
-    const result = await runWithHangGuard([binary, entry, workflow]);
-    expect(result.exitCode, result.stderr.toString()).toBe(0);
-    expect(result.stdout.toString()).toContain('Bureau Temporal session verified.');
-  } finally {
-    await rm(bundle.directory, { recursive: true, force: true });
-  }
-});
+import { scenarioOutcome } from './session-scenario-runner.test-support';
+
+// The bundled script runs from a temporary directory, so it takes the recorded history by path.
+const scenario = await scenarioOutcome(
+  'session-scenario.test-support.ts',
+  'Bureau Temporal session verified.',
+  join(import.meta.dir, 'fixtures', 'bureau-temporal-0.1.0-session-history.json'),
+);
 
 test('preserves owned Temporal sessions across whole steps, cancellation and replay', () => {
   rethrow(scenario);

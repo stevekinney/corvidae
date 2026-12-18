@@ -12,14 +12,15 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'bun:test';
 
 import { parse, type Rule } from 'postcss';
 
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 function load(relativePath: string): string {
-  return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8');
+  return readFileSync(cinderPath(relativePath, import.meta.url), 'utf8');
 }
 
 const stripeProperty = /^border-(?:inline-start|left)(?:-(?:width|color|style))?$/;
@@ -44,8 +45,10 @@ const jsonSchemaEditor = load('../components/json-schema-editor/json-schema-edit
 const navigationBar = load('../components/navigation-bar/navigation-bar.css');
 const navigationItem = load('../components/navigation-item/navigation-item.css');
 const runStepTimeline = load('../components/run-step-timeline/run-step-timeline.css');
-const statusSurface = load('./components/_status-surface.css');
-const utilities = load('./utilities.css');
+const statusSurface = load(
+  import.meta.resolve('@lostgradient/foundation/components/_status-surface.css'),
+);
+const utilities = load(import.meta.resolve('@lostgradient/foundation/utilities.css'));
 
 describe('no accent stripe remains on the listed components', () => {
   test('Callout draws no inline-start border stripe', () => {

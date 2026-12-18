@@ -1,0 +1,29 @@
+<script lang="ts" module>
+  export type { ToolbarSpacerProps } from './toolbar.types.ts';
+</script>
+
+<script lang="ts">
+  import type { ToolbarSpacerProps } from './toolbar.types.ts';
+
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+
+  let { class: className, flex = 1, ...rest }: ToolbarSpacerProps = $props();
+
+  const resolvedFlex = $derived(
+    typeof flex === 'number' && Number.isFinite(flex) && flex > 0 ? flex : 1,
+  );
+
+  $effect(() => {
+    if (typeof flex === 'number' && Number.isFinite(flex) && flex > 0) return;
+    devWarn('[cinder/Toolbar.Spacer] `flex` must be a positive finite number. Falling back to 1.');
+  });
+</script>
+
+<div
+  {...rest}
+  aria-hidden="true"
+  class={classNames('cinder-toolbar__spacer', className)}
+  data-cinder-toolbar-spacer=""
+  style={`flex-grow: ${resolvedFlex};`}
+></div>

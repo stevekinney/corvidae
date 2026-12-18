@@ -10,9 +10,9 @@
   import Skeleton from '../skeleton/skeleton.svelte';
   import { resolveChartTheme } from '../../_internal/chart/chart-utilities.ts';
   import type { StatisticProps } from './statistic.types.ts';
-  import { getLocaleContext } from '../../_internal/locale-context.ts';
-  import { classNames } from '../../utilities/class-names.ts';
-  import { formatNumber } from '../../utilities/format-number.ts';
+  import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { formatNumber } from '@lostgradient/foundation/utilities/format-number.ts';
 
   // $props.id() returns a framework-managed, SSR-stable id unique to this component
   // instance. Pass an explicit `id` prop to control the base when a specific value
@@ -24,6 +24,8 @@
     value,
     attention = false,
     loading = false,
+    loadingCaption = false,
+    loadingValueWidth = '3rem',
     change,
     icon,
     caption,
@@ -128,13 +130,18 @@
   >
   {#if loading}
     <span id={valueId} class="cinder-statistic__value cinder-statistic__value--loading">
-      <Skeleton width="3rem" height="0.8em" radius="var(--cinder-radius-md)" />
+      <Skeleton width={loadingValueWidth} height="0.8em" radius="var(--cinder-radius-md)" />
     </span>
   {:else}
     <span id={valueId} class="cinder-statistic__value">{displayValue}</span>
   {/if}
   {#if hasCaption}
     <span id={captionId} class="cinder-statistic__caption">{caption}</span>
+  {:else if loading && loadingCaption}
+    <!-- One line of the caption's own size and leading, so the loading tile is as tall as the loaded one. -->
+    <span class="cinder-statistic__caption cinder-statistic__caption--loading">
+      <Skeleton width="60%" height="0.8em" radius="var(--cinder-radius-md)" />
+    </span>
   {/if}
   {#if change}
     <span class="cinder-statistic__change" data-cinder-direction={change.direction}>

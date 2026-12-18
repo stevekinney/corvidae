@@ -41,9 +41,9 @@
   import { tick, untrack } from 'svelte';
   import type { Placement, VirtualElement } from '@floating-ui/dom';
   import { createAnchoredOverlay } from '../../../_internal/anchored-overlay.svelte.ts';
-  import { classNames } from '../../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { Button, Input, LinkIcon, Unlink, X } from '@lostgradient/cinder';
-  import { createClickOutside } from '../../../utilities/attachments.ts';
+  import { createClickOutside } from '@lostgradient/foundation/utilities/attachments.ts';
 
   let {
     id,

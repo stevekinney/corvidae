@@ -1,9 +1,9 @@
 /// <reference lib="dom" />
+import { resetEscapeStack, resetScrollLock } from '@lostgradient/foundation/_internal/overlay.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet, tick } from 'svelte';
-import { resetEscapeStack, resetScrollLock } from '../../_internal/overlay.ts';
 import { installDrawerDialogStubs, installDrawerStyleProbe } from './drawer-test-helpers.ts';
 
 setupHappyDom();

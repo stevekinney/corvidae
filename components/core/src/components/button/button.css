@@ -138,6 +138,8 @@
     padding: var(--cinder-button-padding-y-xs) var(--cinder-button-padding-x-xs);
     min-height: var(--cinder-button-height-xs);
     border-radius: var(--cinder-button-radius-xs);
+    --_cinder-button-corner: var(--cinder-button-radius-xs);
+    --_cinder-button-padding-y: var(--cinder-button-padding-y-xs);
   }
 
   .cinder-button.button-size-small {
@@ -147,6 +149,8 @@
     padding: var(--cinder-button-padding-y-sm) var(--cinder-button-padding-x-sm);
     min-height: var(--cinder-button-height-sm);
     border-radius: var(--cinder-button-radius-sm);
+    --_cinder-button-corner: var(--cinder-button-radius-sm);
+    --_cinder-button-padding-y: var(--cinder-button-padding-y-sm);
   }
 
   .cinder-button.button-size-medium {
@@ -155,6 +159,8 @@
     padding: var(--cinder-button-padding-y-md) var(--cinder-button-padding-x-md);
     min-height: var(--cinder-button-height-md);
     border-radius: var(--cinder-button-radius-md);
+    --_cinder-button-corner: var(--cinder-button-radius-md);
+    --_cinder-button-padding-y: var(--cinder-button-padding-y-md);
   }
 
   .cinder-button.button-size-large {
@@ -163,6 +169,21 @@
     padding: var(--cinder-button-padding-y-lg) var(--cinder-button-padding-x-lg);
     min-height: var(--cinder-button-height-lg);
     border-radius: var(--cinder-button-radius-lg);
+    --_cinder-button-corner: var(--cinder-button-radius-lg);
+    --_cinder-button-padding-y: var(--cinder-button-padding-y-lg);
+  }
+
+  /* A badge inside a button (a count beside the label) follows the button's corner, inset by
+     the button's block padding and border, so the two curves stay concentric under any theme's
+     button radius. A pill button gives a pill badge. */
+  .cinder-button > .cinder-badge {
+    border-radius: max(
+      0px,
+      calc(
+        var(--_cinder-button-corner, var(--cinder-button-radius)) -
+          var(--_cinder-button-padding-y, 0px) - 1px
+      )
+    );
   }
 
   /* An icon's glyph sits inside its box (Lucide's strokes start 2 units into 24), so the padding
@@ -308,14 +329,17 @@
   }
 
   /* ----------------------------------------
-   * Label — the `label` prop's words, bounded (COR-2339).
+   * Label — the `label` prop's words, bounded.
    * A button holding a label is never wider than its container and may shrink below its words
-   * inside a flex or grid row; the words truncate with an ellipsis instead of pushing the button
-   * past a card's edge. The icons and the shortcut hint keep their room (`flex-shrink: 0`).
-   * Content passed as children is laid out by the caller and is not wrapped, so the cap is not
-   * applied to it: a capped box would let the caller's words run past its own edge. The label
-   * never wraps: a multi-line button is out of scope, so a long proposal belongs beside the
-   * button (see the README's Content section).
+   * inside a flex or grid row. When the room is short of the words, the label wraps between them
+   * onto another line and the button grows taller, so every word stays on screen; at 200% text
+   * an ellipsis would hide the end of the action (WCAG 1.4.4). A label that fits keeps its one
+   * line and the button its height. A single word too long for the room breaks inside itself.
+   * The icons and the shortcut hint keep their room (`flex-shrink: 0`). Content passed as
+   * children is laid out by the caller and is not wrapped, so the cap is not applied to it.
+   * This reverses COR-2339, which kept the label on one line and cut it with an ellipsis: Loupe's
+   * UI-002 probe found labels cut short at 200% text, and WCAG 1.4.4 needs the whole action
+   * readable there, so the owner chose wrapping over a truncated label.
    * ---------------------------------------- */
 
   .cinder-button:has(> .cinder-button__label) {
@@ -326,19 +350,21 @@
   .cinder-button__label {
     display: block;
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    /* The button's `line-height: 1` would let the clip cut descenders; the block padding gives
-       them room and the negative margin hands it back, so the button keeps its height. */
-    padding-block: 0.125em;
+    white-space: normal;
+    overflow-wrap: break-word;
+    text-align: center;
+    text-wrap: balance;
+    /* The button's `line-height: 1` would set wrapped lines touching; one line of a fitting
+       label still sits in the button's own height, as the block padding hands it back. */
+    line-height: 1.25;
     margin-block: -0.125em;
   }
 
   /* While loading, the button script pins the resting width and the spinner joins the row. The
-     label keeps its words instead of absorbing the spinner's room as an ellipsis, so the content
-     overflows evenly into the padding as the spinner rule above describes. The cap at the content
-     box keeps a label that was already truncated at rest from spilling past the button. */
+     label keeps its width instead of giving the spinner's room up and rewrapping, which would
+     make the button taller for the length of the wait; the content overflows evenly into the
+     padding as the spinner rule above describes. The cap at the content box keeps a label
+     already wrapped at rest inside the button. */
   .cinder-button[data-cinder-loading] > .cinder-button__label {
     flex-shrink: 0;
     max-inline-size: 100%;
@@ -430,6 +456,12 @@
     line-height: inherit;
     text-decoration: underline;
     text-underline-offset: 0.15em;
+  }
+
+  /* A link has no block padding to hand the label's overhang back to, so the label keeps its
+     own line inside the box rather than reaching past it at large text sizes. */
+  .cinder-button.button-variant-link .cinder-button__label {
+    margin-block: 0;
   }
 
   .cinder-button.button-variant-link[data-cinder-loading] {

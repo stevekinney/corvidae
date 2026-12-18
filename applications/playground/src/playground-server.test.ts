@@ -1,19 +1,22 @@
 /**
  * Unit tests for `playground-server.ts` route handlers.
  *
- * Uses handleRequest directly (no live server) for route-level coverage,
- * including the `/events` stream and the records `triggerReload` writes to it.
+ * Uses handleRequest directly (no live server) for route-level coverage, including the `/events`
+ * stream and the records `triggerReload` writes to it.
  *
- * Tests that hit /example-src/button/primary rely on
- * Cinder's button/examples/primary.example.svelte existing. A
- * beforeAll guard asserts this up front so failures are diagnosable.
+ * The server runs over the three synthetic component sources of
+ * `synthetic-component-sources.test-support.ts` (COR-2086), so these cases observe the routing,
+ * discovery, documentation, example and fixture boundaries the same way whichever packages the
+ * playground documents. What only the real packages, their stylesheets and their inventory can
+ * show is in `playground-server-real-assets.slow.test.ts`.
  *
- * PRECONDITION: none beyond `bun install`. The route tests build the Velveteen generation from workspace sources.
+ * PRECONDITION: none beyond `bun install`. The route tests build the Velveteen generation from
+ * workspace sources.
  */
 
-import { afterEach, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, afterEach, describe, expect, it } from 'bun:test';
 import { rm, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { join } from 'node:path';
 
 import { resolveFixtureFilePath } from '@lostgradient/testing';
 import { dataMediaType } from '@lostgradient/velveteen/server';
@@ -23,8 +26,8 @@ import {
   formatBuildLogs,
 } from './build-artifacts-shared.ts';
 import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
-import { CINDER_COMPONENT_SOURCE, examplePath } from './component-sources.ts';
-import { COMPOSE_ONLY_COMPONENTS, discoverComponentDefinitions } from './discover.ts';
+import { examplePath } from './component-sources.ts';
+import { discoverComponentDefinitions } from './discover.ts';
 import { classifyPlaygroundSrcChange } from './file-watcher.ts';
 import { loadFixtureFile } from './fixture-loader.ts';
 import {
@@ -36,6 +39,11 @@ import {
   readGeneratedComponentSchema,
 } from './playground-server.ts';
 import { advertiseLiveReload, triggerReload } from './sse-broadcast.ts';
+import {
+  SYNTHETIC_COMPONENT_NAMES,
+  useSyntheticSources,
+  withSourceFiles,
+} from './synthetic-component-sources.test-support.ts';
 import type { ComponentManifest } from './types.ts';
 
 describe('createBuildGcCoordinator', () => {
@@ -82,31 +90,37 @@ describe('createSettledBuildCollector', () => {
   });
 });
 
-const FIXTURE_COMPONENT = 'button';
-const FIXTURE_SCENARIO = 'primary';
-const COMPONENTS_ROOT = CINDER_COMPONENT_SOURCE.componentsRoot;
-const COMPOSE_ONLY_FIXTURE_COMPONENT = Array.from(COMPOSE_ONLY_COMPONENTS)[0]!;
-const FIXTURE_PATH = examplePath(CINDER_COMPONENT_SOURCE, FIXTURE_COMPONENT, FIXTURE_SCENARIO);
+/** A component of each synthetic source, and an example the first of them carries. */
+const FIXTURE_COMPONENT = 'alpha';
+const FIXTURE_SCENARIO = 'basic';
+const FAMILY_COMPONENT = 'family-thing';
+const CHAT_COMPONENT = 'gamma';
+const EDITOR_COMPONENT = 'delta';
+const EDITOR_COMPONENT_WITHOUT_SIDECAR = 'epsilon';
 
-beforeAll(async () => {
-  const exists = await Bun.file(FIXTURE_PATH).exists();
-  if (!exists) {
-    throw new Error(
-      `[server.test] Required fixture missing: ${FIXTURE_PATH}\n` +
-        `Create ${FIXTURE_COMPONENT}/examples/${FIXTURE_SCENARIO}.example.svelte in Cinder before running these tests.`,
-    );
-  }
-});
+const { synthetic, restore: restoreSources } = await useSyntheticSources();
+afterAll(() => restoreSources());
+
+const fixturePath = examplePath(synthetic.cinder, FIXTURE_COMPONENT, FIXTURE_SCENARIO);
+if (!(await Bun.file(fixturePath).exists())) {
+  throw new Error(`[server.test] Required synthetic example missing: ${fixturePath}`);
+}
 
 /*
  * Component manifests come from a ts-morph analysis cached for the life of the process, and a
- * package's first page pays for its source project: about two seconds for Chat on a loaded host,
- * on top of everything else that test does. Analyze every component here, untimed, through the
- * same route the manifest tests exercise. Nothing in this file clears that cache afterwards.
+ * package's first page pays for its source project. Analyze every component here, untimed,
+ * through the same route the manifest tests exercise. Nothing in this file clears that cache
+ * afterwards.
  */
 const manifestWarmup = await handleRequest(req('/api/manifest'));
 if (!manifestWarmup.ok) {
   throw new Error(`[server.test] manifest warmup returned ${manifestWarmup.status}`);
+}
+
+/** The HTML of a page the playground serves. */
+async function pageHtml(path: string): Promise<string> {
+  const response = await handleRequest(req(path));
+  return response.text();
 }
 
 function req(path: string, options?: RequestInit): Request {
@@ -114,7 +128,9 @@ function req(path: string, options?: RequestInit): Request {
 }
 
 async function fixtureContentHash(componentName: string): Promise<string> {
-  const fixtureFile = await loadFixtureFile(resolveFixtureFilePath(componentName, COMPONENTS_ROOT));
+  const fixtureFile = await loadFixtureFile(
+    resolveFixtureFilePath(componentName, synthetic.cinder.componentsRoot),
+  );
   if (fixtureFile === null) throw new Error(`Fixture file for ${componentName} is missing`);
   return fixtureFile.contentHash;
 }
@@ -162,50 +178,13 @@ describe('/ready', () => {
   });
 });
 
-describe('/styles.css', () => {
-  /** The `@import` specifiers of a stylesheet, in order. */
-  function importSpecifiers(css: string): string[] {
-    return [...css.matchAll(/@import\s+['"]([^'"]+)['"]/gu)].map((match) => match[1]!);
-  }
-
-  it('redirects to /styles/index.css, where the entry stylesheet sits beside the files it imports', async () => {
-    const response = await handleRequest(req('/styles.css'));
-    expect(response.status).toBe(307);
-    expect(response.headers.get('Location')).toBe('/styles/index.css');
-
-    const entry = await handleRequest(req('/styles/index.css'));
-    expect(entry.status).toBe(200);
-    expect(entry.headers.get('Content-Type')).toBe('text/css');
-  });
-
-  it('leads to a stylesheet whose every relative import the server serves', async () => {
-    // A browser resolves an `@import` against the stylesheet's final URL, so follow
-    // the redirect and resolve each import the way it would.
-    const redirect = await handleRequest(req('/styles.css'));
-    const stylesheetUrl = new URL(redirect.headers.get('Location')!, 'http://localhost');
-    const entry = await handleRequest(req(stylesheetUrl.pathname));
-    const specifiers = importSpecifiers(await entry.text());
-    expect(specifiers.length).toBeGreaterThan(0);
-
-    for (const specifier of specifiers) {
-      const imported = new URL(specifier, stylesheetUrl);
-      const response = await handleRequest(req(imported.pathname));
-      expect({ path: imported.pathname, status: response.status }).toEqual({
-        path: imported.pathname,
-        status: 200,
-      });
-      expect(response.headers.get('Content-Type')).toBe('text/css');
-    }
-  });
-});
-
 describe('/ and the live-reload stream', () => {
   afterEach(() => advertiseLiveReload(false));
 
   it('points a component page at /events while the dev server watches its sources', async () => {
     advertiseLiveReload(true);
 
-    const response = await handleRequest(req('/page/button'));
+    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
     const html = await response.text();
 
     expect(html).toMatch(/<meta name="cinder-live-reload" content="\/events"/);
@@ -214,7 +193,7 @@ describe('/ and the live-reload stream', () => {
   it('leaves a component page without it when nothing is watching, as in the static export', async () => {
     advertiseLiveReload(false);
 
-    const response = await handleRequest(req('/page/button'));
+    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
     const html = await response.text();
 
     expect(html).not.toContain('cinder-live-reload');
@@ -268,20 +247,27 @@ describe('/c/:name (legacy route)', () => {
    */
 
   it('permanently redirects to the canonical documentation page', async () => {
-    const response = await handleRequest(req('/c/button'));
+    const response = await handleRequest(req(`/c/${FIXTURE_COMPONENT}`));
 
     expect(response.status).toBe(301);
-    expect(response.headers.get('Location')).toBe('/page/button');
+    expect(response.headers.get('Location')).toBe(`/page/${FIXTURE_COMPONENT}`);
+  });
+
+  it('redirects a component of every synthetic source', async () => {
+    for (const name of SYNTHETIC_COMPONENT_NAMES) {
+      const response = await handleRequest(req(`/c/${name}`));
+      expect({ name, status: response.status }).toEqual({ name, status: 301 });
+    }
   });
 
   it('preserves the query string across the redirect', async () => {
-    const response = await handleRequest(req('/c/button?theme=dark'));
+    const response = await handleRequest(req(`/c/${FIXTURE_COMPONENT}?theme=dark`));
 
-    expect(response.headers.get('Location')).toBe('/page/button?theme=dark');
+    expect(response.headers.get('Location')).toBe(`/page/${FIXTURE_COMPONENT}?theme=dark`);
   });
 
   it('does not render a second documentation surface', async () => {
-    const response = await handleRequest(req('/c/button'));
+    const response = await handleRequest(req(`/c/${FIXTURE_COMPONENT}`));
     const body = await response.text();
 
     expect(body).not.toContain('data-canonical-documentation');
@@ -294,7 +280,7 @@ describe('/c/:name (legacy route)', () => {
   });
 
   it('returns 404 for segments with uppercase (not in safe-segment pattern)', async () => {
-    const response = await handleRequest(req('/c/Button'));
+    const response = await handleRequest(req('/c/Alpha'));
     expect(response.status).toBe(404);
   });
 
@@ -306,7 +292,7 @@ describe('/c/:name (legacy route)', () => {
 
 describe('canonical page navigation', () => {
   it('renders the sidebar inside the documentation page itself', async () => {
-    const response = await handleRequest(req('/page/button'));
+    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
     const html = await response.text();
 
     /*
@@ -324,8 +310,17 @@ describe('canonical page navigation', () => {
     expect(html).toContain('velveteen-data');
   });
 
+  it('lists a component of every synthetic source in the sidebar', async () => {
+    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
+    const html = await response.text();
+
+    for (const name of [FIXTURE_COMPONENT, FAMILY_COMPONENT, CHAT_COMPONENT, EDITOR_COMPONENT]) {
+      expect(html).toContain(`href="/page/${name}"`);
+    }
+  });
+
   it('points every navigation link at the canonical route', async () => {
-    const response = await handleRequest(req('/page/button'));
+    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
     const html = await response.text();
 
     expect(html).toMatch(/href="\/page\/[a-z]/);
@@ -335,7 +330,7 @@ describe('canonical page navigation', () => {
 
   it('omits the sidebar from the snapshot and preview surfaces', async () => {
     for (const query of ['?snapshot=1', '?preview=1']) {
-      const response = await handleRequest(req(`/page/button${query}`));
+      const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}${query}`));
       const html = await response.text();
       // Assert the class the canonical page's nav ACTUALLY uses. Checking the
       // shell's old `cinder-side-navigation` would pass even if the nav leaked
@@ -343,59 +338,6 @@ describe('canonical page navigation', () => {
       expect(html).not.toMatch(/<nav[^>]+aria-label="Components"/);
       expect(html).toContain('id="app"');
     }
-  });
-});
-
-describe('/styles/* (path traversal guard)', () => {
-  it('returns 200 text/css for /styles/index.css', async () => {
-    const response = await handleRequest(req('/styles/index.css'));
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Content-Type')).toBe('text/css');
-  });
-
-  it('returns 200 text/css for /styles/foundation.css', async () => {
-    const response = await handleRequest(req('/styles/foundation.css'));
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Content-Type')).toBe('text/css');
-  });
-
-  it('returns 404 for a path-traversal attempt with `..` segments', async () => {
-    // Caught by the includes('..') pre-filter.
-    const response = await handleRequest(req('/styles/../../../etc/passwd'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 404 when the request contains URL-encoded traversal sequences', async () => {
-    // WHATWG URL parsing preserves %2E (does not decode it to '.'), so the
-    // literal filename '%2E%2E%2F%2E%2E%2Fpasswd.css' never resolves to a
-    // real file under STYLES_ROOT — the file-existence check returns 404.
-    // Combined with the .css extension filter and the platform-safe
-    // relativePath()/isAbsolute() containment guard, encoded traversal is
-    // not a viable bypass.
-    const response = await handleRequest(req('/styles/%2E%2E%2F%2E%2E%2Fpasswd.css'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 404 for null-byte injection attempts', async () => {
-    // The '.css'-extension guard rejects this before any file read happens
-    // because '%00.png' makes the relative path end in '.png', not '.css'.
-    const response = await handleRequest(req('/styles/index.css%00.png'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 404 for an empty relative path', async () => {
-    const response = await handleRequest(req('/styles/'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 404 when the requested path does not end in .css', async () => {
-    const response = await handleRequest(req('/styles/index.html'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 404 when the requested file does not exist', async () => {
-    const response = await handleRequest(req('/styles/this-file-does-not-exist.css'));
-    expect(response.status).toBe(404);
   });
 });
 
@@ -407,16 +349,23 @@ describe('/example-src/:name/:scenario', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('text/plain');
     const source = await response.text();
-    expect(source).toContain('Button');
+    expect(source).toContain('Alpha');
+  });
+
+  it('serves an example of every synthetic source from the package that owns it', async () => {
+    for (const name of [FAMILY_COMPONENT, CHAT_COMPONENT, EDITOR_COMPONENT]) {
+      const response = await handleRequest(req(`/example-src/${name}/basic`));
+      expect({ name, status: response.status }).toEqual({ name, status: 200 });
+    }
   });
 
   it('returns 404 for a nonexistent example', async () => {
-    const response = await handleRequest(req('/example-src/button/nonexistent'));
+    const response = await handleRequest(req(`/example-src/${FIXTURE_COMPONENT}/nonexistent`));
     expect(response.status).toBe(404);
   });
 
   it('returns 404 for segments with uppercase (blocked by isSafeSegment)', async () => {
-    const response = await handleRequest(req('/example-src/Button/primary'));
+    const response = await handleRequest(req(`/example-src/Alpha/${FIXTURE_SCENARIO}`));
     expect(response.status).toBe(404);
   });
 });
@@ -523,9 +472,9 @@ describe('unknown routes', () => {
 
 describe('isSafeSegment (via route behavior)', () => {
   it('rejects segments with uppercase letters', async () => {
-    const r1 = await handleRequest(req('/c/Button'));
+    const r1 = await handleRequest(req('/c/Alpha'));
     expect(r1.status).toBe(404);
-    const r2 = await handleRequest(req('/_assets/Button.js'));
+    const r2 = await handleRequest(req('/_assets/Alpha.js'));
     expect(r2.status).toBe(404);
   });
 
@@ -549,6 +498,13 @@ describe('/page/:name', () => {
     expect(html).toContain('id="app"');
   });
 
+  it('returns 200 HTML for a component of every synthetic source', async () => {
+    for (const name of SYNTHETIC_COMPONENT_NAMES) {
+      const response = await handleRequest(req(`/page/${name}?snapshot=1`));
+      expect({ name, status: response.status }).toEqual({ name, status: 200 });
+    }
+  });
+
   it('includes the initial document payload and serves page data for navigation', async () => {
     const url = `/page/${FIXTURE_COMPONENT}`;
     const html = await handleRequest(req(url));
@@ -566,7 +522,7 @@ describe('/page/:name', () => {
   });
 
   it('returns 404 for a segment that fails isSafeSegment', async () => {
-    const response = await handleRequest(req('/page/Button'));
+    const response = await handleRequest(req('/page/Alpha'));
     expect(response.status).toBe(404);
   });
 
@@ -611,79 +567,42 @@ describe('/page/:name', () => {
     expect(html).not.toContain('href="/styles/index.css"');
   });
 
-  it('loads stylesheet sidecars for Cinder primitives composed by documentation examples', async () => {
-    const response = await handleRequest(req('/page/checkbox-group'));
-    const html = await response.text();
+  it('links the sidecar of a core component and of a family component from where it lives', async () => {
+    const core = await pageHtml(`/page/${FIXTURE_COMPONENT}`);
+    expect(core).toContain('href="/components/alpha/alpha.css"');
 
-    expect(html).toContain('href="/components/checkbox/checkbox.css"');
-    expect(html).toContain('href="/components/checkbox-group/checkbox-group.css"');
+    const family = await pageHtml(`/page/${FAMILY_COMPONENT}`);
+    expect(family).toContain('href="/components/family-thing/family-thing.css"');
   });
 
-  it('serves bundled documentation CSS as one stylesheet with no import waterfall', async () => {
-    // A page render compiles the server-side Svelte graph first. The CSS build
-    // must keep resolving its own relative imports after that earlier Bun build.
-    await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
-    const stylesheet = await handleRequest(req('/playground-styles/documentation.css'));
-    expect(stylesheet.status).toBe(200);
-    expect(stylesheet.headers.get('Content-Type')).toBe('text/css');
-    expect(await stylesheet.text()).not.toContain('@import');
+  it('links a package source its own sidecar route, and only where one exists', async () => {
+    const chat = await pageHtml(`/page/${CHAT_COMPONENT}`);
+    expect(chat).toContain(
+      `href="/package-components/chat/${CHAT_COMPONENT}/${CHAT_COMPONENT}.css"`,
+    );
+
+    const editor = await pageHtml(`/page/${EDITOR_COMPONENT}`);
+    expect(editor).toContain(
+      `href="/package-components/editor/${EDITOR_COMPONENT}/${EDITOR_COMPONENT}.css"`,
+    );
+
+    const editorWithoutSidecar = await pageHtml(`/page/${EDITOR_COMPONENT_WITHOUT_SIDECAR}`);
+    expect(editorWithoutSidecar).not.toContain(
+      `/package-components/editor/${EDITOR_COMPONENT_WITHOUT_SIDECAR}/`,
+    );
   });
 
-  /*
-   * One case per test. Each page request server-renders its featured example in
-   * a fresh process, and that cold `Bun.build` compiles about 2,000 Svelte files
-   * (about 2.8 seconds on an idle host), so a body that renders two pages spends
-   * about 5.7 seconds against Bun's 5-second default and fails even at low load,
-   * while every sibling test that renders one page finishes in about 3. Keeping
-   * the cold render to one per body gives these cases the cost shape their peers
-   * have, with every assertion unchanged.
-   */
-  it.each([
-    ['chat-composer-popover', 'command-menu'],
-    ['chat-conversation-header', 'dropdown'],
-  ] as const)(
-    'links extracted Chat peer styles alongside their own CSS routes for %s',
-    async (chatComponent, cinderComponent) => {
-      const chatStylesheetUrl = `/package-components/chat/${chatComponent}/${chatComponent}.css`;
-      const peerStylesheetUrl = `/components/${cinderComponent}/${cinderComponent}.css`;
-      const page = await handleRequest(req(`/page/${chatComponent}`));
-      expect(page.status).toBe(200);
-      const html = await page.text();
-      expect(html).toContain(`href="${chatStylesheetUrl}"`);
-      expect(html).toContain(`href="${peerStylesheetUrl}"`);
-
-      const stylesheet = await handleRequest(req(chatStylesheetUrl));
-      expect(stylesheet.status).toBe(200);
-      expect(stylesheet.headers.get('Content-Type')).toBe('text/css');
-      const css = await stylesheet.text();
-      expect(css).toContain(
-        `.${chatComponent === 'chat-composer-popover' ? 'chat-composer-popover' : 'cinder-chat-conversation-header'}`,
-      );
-      expect(css).not.toContain('@lostgradient/cinder/');
-
-      const peerStylesheet = await handleRequest(req(peerStylesheetUrl));
-      expect(peerStylesheet.status).toBe(200);
-      expect(peerStylesheet.headers.get('Content-Type')).toBe('text/css');
-    },
-  );
-
-  it('links the ProseMirror baseline on editor pages and serves it from the package route', async () => {
-    // `?snapshot=1` skips the featured-example server render, which these assertions do not need.
-    const stylesheetUrl = '/package-components/editor/markdown-editor/prosemirror.css';
-    for (const pageName of ['markdown-editor', 'review-editor']) {
-      const page = await handleRequest(req(`/page/${pageName}?snapshot=1`));
-      expect(page.status).toBe(200);
-      expect(await page.text()).toContain(`href="${stylesheetUrl}"`);
-    }
-
-    const stylesheet = await handleRequest(req(stylesheetUrl));
+  it('serves a package source stylesheet from the package route', async () => {
+    const stylesheet = await handleRequest(
+      req(`/package-components/chat/${CHAT_COMPONENT}/${CHAT_COMPONENT}.css`),
+    );
     expect(stylesheet.status).toBe(200);
     expect(stylesheet.headers.get('Content-Type')).toBe('text/css');
-    expect(await stylesheet.text()).toContain('.ProseMirror');
+    expect(await stylesheet.text()).toContain(`.cinder-${CHAT_COMPONENT}`);
   });
 
   it('keeps the no-fixture route on the examples page path', async () => {
-    const response = await handleRequest(req('/page/input'));
+    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain('velveteen-data');
@@ -692,7 +611,7 @@ describe('/page/:name', () => {
   });
 
   it('server-renders highlighted README code and the featured overview example', async () => {
-    const response = await handleRequest(req('/page/banner'));
+    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
     expect(response.status).toBe(200);
     const html = await response.text();
 
@@ -700,24 +619,24 @@ describe('/page/:name', () => {
     expect(html).toContain('<pre class="shiki');
     expect(html).toContain('id="overview-mount-basic"');
     expect(html).toContain('data-overview-preview-rendered');
-    expect(html).toContain('Scheduled maintenance is planned');
+    expect(html).toContain('data-synthetic-component="alpha"');
     expect(html).not.toContain('id="overview-mount-basic"></div>');
     expect(html).not.toContain('__CINDER_OVERVIEW_EXAMPLE_HTML__');
   });
 
   it('renders a direct JSON fixture route through the fixture bundle family', async () => {
-    const hash = await fixtureContentHash('input');
+    const hash = await fixtureContentHash(FIXTURE_COMPONENT);
     const response = await handleRequest(
-      req(`/page/input?fixture=disabled&fixtureContentHash=${hash}&snapshot=1`),
+      req(`/page/${FIXTURE_COMPONENT}?fixture=disabled&fixtureContentHash=${hash}&snapshot=1`),
     );
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain('data-snapshot-mode');
     const scriptMatch = html.match(
-      /src="([^"]*\/fixture-bundle\/fixture-input-disabled-[^"]+\.js)"/,
+      /src="([^"]*\/fixture-bundle\/fixture-alpha-disabled-[^"]+\.js)"/,
     );
     expect(scriptMatch).not.toBeNull();
-    expect(scriptMatch![1]).toContain(`fixture-input-disabled-${hash}-`);
+    expect(scriptMatch![1]).toContain(`fixture-alpha-disabled-${hash}-`);
 
     const bundleResponse = await handleRequest(req(scriptMatch![1]!));
     expect(bundleResponse.status).toBe(200);
@@ -726,14 +645,14 @@ describe('/page/:name', () => {
   });
 
   it('renders a host fixture route through the fixture bundle family', async () => {
-    const hash = await fixtureContentHash('tabs');
+    const hash = await fixtureContentHash('beta');
     const response = await handleRequest(
-      req(`/page/tabs?fixture=overview&fixtureContentHash=${hash}`),
+      req(`/page/beta?fixture=overview&fixtureContentHash=${hash}`),
     );
     expect(response.status).toBe(200);
     const html = await response.text();
     const scriptMatch = html.match(
-      /src="([^"]*\/fixture-bundle\/fixture-tabs-overview-[^"]+\.js)"/,
+      /src="([^"]*\/fixture-bundle\/fixture-beta-overview-[^"]+\.js)"/,
     );
     expect(scriptMatch).not.toBeNull();
 
@@ -744,41 +663,44 @@ describe('/page/:name', () => {
   });
 
   it('returns 404 for a missing fixture name', async () => {
-    const hash = await fixtureContentHash('input');
+    const hash = await fixtureContentHash(FIXTURE_COMPONENT);
     const response = await handleRequest(
-      req(`/page/input?fixture=does-not-exist&fixtureContentHash=${hash}`),
+      req(`/page/${FIXTURE_COMPONENT}?fixture=does-not-exist&fixtureContentHash=${hash}`),
     );
     expect(response.status).toBe(404);
   });
 
   it('returns 400 when a fixture route omits fixtureContentHash', async () => {
-    const response = await handleRequest(req('/page/input?fixture=disabled'));
+    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}?fixture=disabled`));
     expect(response.status).toBe(400);
   });
 
   it('returns 400 when fixtureContentHash is malformed', async () => {
     const response = await handleRequest(
-      req('/page/input?fixture=disabled&fixtureContentHash=stale-hash'),
+      req(`/page/${FIXTURE_COMPONENT}?fixture=disabled&fixtureContentHash=stale-hash`),
     );
     expect(response.status).toBe(400);
   });
 
   it('returns 409 when fixtureContentHash does not match the fixture file', async () => {
     const response = await handleRequest(
-      req(`/page/input?fixture=disabled&fixtureContentHash=${'0'.repeat(64)}`),
+      req(`/page/${FIXTURE_COMPONENT}?fixture=disabled&fixtureContentHash=${'0'.repeat(64)}`),
     );
     expect(response.status).toBe(409);
   });
 
   it('returns 500 for a malformed fixture file', async () => {
-    const malformedFixturePath = resolve(COMPONENTS_ROOT, 'avatar', 'avatar-fixtures.ts');
+    const malformedFixturePath = join(
+      synthetic.chat.componentDirectory(CHAT_COMPONENT),
+      `${CHAT_COMPONENT}-fixtures.ts`,
+    );
     await writeFile(
       malformedFixturePath,
       "export default [{ name: 'bad', props: { onclick: () => undefined } }];\n",
     );
     try {
       const response = await handleRequest(
-        req(`/page/avatar?fixture=bad&fixtureContentHash=${'a'.repeat(64)}`),
+        req(`/page/${CHAT_COMPONENT}?fixture=bad&fixtureContentHash=${'a'.repeat(64)}`),
       );
       expect(response.status).toBe(500);
       expect(await response.text()).toContain('Invalid fixture file');
@@ -788,14 +710,14 @@ describe('/page/:name', () => {
   });
 
   it('serves all chunks referenced by concurrent fixture route requests', async () => {
-    const hash = await fixtureContentHash('dropdown');
-    const path = `/page/dropdown?fixture=opened-by-trigger&fixtureContentHash=${hash}`;
+    const hash = await fixtureContentHash('beta');
+    const path = `/page/beta?fixture=overview&fixtureContentHash=${hash}`;
     const [first, second] = await Promise.all([handleRequest(req(path)), handleRequest(req(path))]);
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
     const html = await first.text();
     const scriptMatch = html.match(
-      /src="([^"]*\/fixture-bundle\/fixture-dropdown-opened-by-trigger-[^"]+\.js)"/,
+      /src="([^"]*\/fixture-bundle\/fixture-beta-overview-[^"]+\.js)"/,
     );
     expect(scriptMatch).not.toBeNull();
 
@@ -814,19 +736,6 @@ describe('/page/:name', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// /page/:name — __CINDER_EXAMPLES__ inline-script escaping (regression for the
-// ecb46fa0 bug: renderComponentPage embedded the examples payload with a raw
-// JSON.stringify, so a `</script>` inside an example title/description closed
-// the inline <script> early and could inject markup. The fix routes the
-// payload through jsonForScriptTag, the same escaper used for the shell data
-// island. Verified at two levels: the escaping policy itself, and the live page.
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Wave 2: manifest and controls-bundle routes
-// ---------------------------------------------------------------------------
-
 describe('/api/manifest', () => {
   it('returns 200 application/json', async () => {
     const response = await handleRequest(req('/api/manifest'));
@@ -834,11 +743,10 @@ describe('/api/manifest', () => {
     expect(response.headers.get('Content-Type')).toBe('application/json');
   });
 
-  it('returns an array with at least 21 entries', async () => {
+  it('lists every component of every synthetic source, sorted', async () => {
     const response = await handleRequest(req('/api/manifest'));
-    const manifests = (await response.json()) as unknown[];
-    expect(Array.isArray(manifests)).toBe(true);
-    expect(manifests.length).toBeGreaterThanOrEqual(21);
+    const manifests = (await response.json()) as ComponentManifest[];
+    expect(manifests.map((entry) => entry.kebabName)).toEqual(SYNTHETIC_COMPONENT_NAMES);
   });
 
   it('each entry has name, kebabName, file, importPath, and props array', async () => {
@@ -853,58 +761,25 @@ describe('/api/manifest', () => {
     }
   });
 
-  it('includes button in the manifest', async () => {
-    const response = await handleRequest(req('/api/manifest'));
-    const manifests = (await response.json()) as ComponentManifest[];
-    const button = manifests.find((entry) => entry.kebabName === 'button');
-    expect(button).toBeDefined();
-  });
-
-  it('includes compose-only leaves in the canonical /api/manifest', async () => {
-    // The full manifest keeps compose-only leaves so direct /page/<name> routes
-    // and the static export (which fetch /api/manifest/<name> by name) still
-    // resolve them. The Playwright sweep uses ?standalone=1 to drop them.
-    const response = await handleRequest(req('/api/manifest'));
-    const manifests = (await response.json()) as ComponentManifest[];
-    const manifestNames = new Set(manifests.map((entry) => entry.kebabName));
-    expect(manifestNames.has(COMPOSE_ONLY_FIXTURE_COMPONENT)).toBe(true);
-  });
-
-  it('excludes compose-only leaves from /api/manifest?standalone=1', async () => {
-    // ?standalone=1 is the Playwright-sweep input: compose-only leaves are
-    // covered through their parent examples, so a standalone page for them would
-    // render "No examples found" and time out the sweep's `#app > *` wait.
+  it('keeps every component when the standalone filter has no compose-only leaf to drop', async () => {
     const response = await handleRequest(req('/api/manifest?standalone=1'));
     const manifests = (await response.json()) as ComponentManifest[];
-    const manifestNames = new Set(manifests.map((entry) => entry.kebabName));
-    for (const componentName of COMPOSE_ONLY_COMPONENTS) {
-      expect(manifestNames.has(componentName)).toBe(false);
-    }
+    expect(manifests.map((entry) => entry.kebabName)).toEqual(SYNTHETIC_COMPONENT_NAMES);
   });
 });
 
 describe('/api/manifest/:name', () => {
-  it('returns 200 for a known component (button)', async () => {
-    const response = await handleRequest(req('/api/manifest/button'));
+  it('returns 200 for a known component', async () => {
+    const response = await handleRequest(req(`/api/manifest/${FIXTURE_COMPONENT}`));
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('application/json');
   });
 
-  it('returns parsed JSON with name=Button and kebabName=button', async () => {
-    const response = await handleRequest(req('/api/manifest/button'));
+  it('returns parsed JSON with name=Alpha and kebabName=alpha', async () => {
+    const response = await handleRequest(req(`/api/manifest/${FIXTURE_COMPONENT}`));
     const result = (await response.json()) as ComponentManifest;
-    expect(result.name).toBe('Button');
-    expect(result.kebabName).toBe('button');
-  });
-
-  it('returns parsed JSON for a compose-only component by name', async () => {
-    const response = await handleRequest(req(`/api/manifest/${COMPOSE_ONLY_FIXTURE_COMPONENT}`));
-    // Assert status BEFORE consuming the body: a 404 is a text/plain response,
-    // so calling response.json() first would throw an opaque JSON parse error
-    // and mask the real "expected 200, got 404" failure.
-    expect(response.status).toBe(200);
-    const result = (await response.json()) as ComponentManifest;
-    expect(result.kebabName).toBe(COMPOSE_ONLY_FIXTURE_COMPONENT);
+    expect(result.name).toBe('Alpha');
+    expect(result.kebabName).toBe(FIXTURE_COMPONENT);
   });
 
   it('returns 404 for an unknown component', async () => {
@@ -913,15 +788,23 @@ describe('/api/manifest/:name', () => {
   });
 
   it('returns 404 for segments with uppercase (isSafeSegment blocked)', async () => {
-    const response = await handleRequest(req('/api/manifest/Button'));
+    const response = await handleRequest(req('/api/manifest/Alpha'));
     expect(response.status).toBe(404);
   });
 
-  it('uses the extracted package import path for Chat', async () => {
-    const response = await handleRequest(req('/api/manifest/chat'));
-    expect(response.status).toBe(200);
-    const result = (await response.json()) as ComponentManifest;
-    expect(result.importPath).toBe('@lostgradient/chat');
+  it("uses each package source's own import path", async () => {
+    const paths: Record<string, string> = {};
+    for (const name of [FIXTURE_COMPONENT, FAMILY_COMPONENT, CHAT_COMPONENT, EDITOR_COMPONENT]) {
+      const response = await handleRequest(req(`/api/manifest/${name}`));
+      expect({ name, status: response.status }).toEqual({ name, status: 200 });
+      paths[name] = ((await response.json()) as ComponentManifest).importPath;
+    }
+    expect(paths).toEqual({
+      alpha: synthetic.cinder.importPath('alpha'),
+      'family-thing': synthetic.cinder.importPath('family-thing'),
+      gamma: synthetic.chat.importPath('gamma'),
+      delta: synthetic.editor.importPath('delta'),
+    });
   });
 });
 
@@ -970,7 +853,7 @@ describe('generated schema metadata', () => {
       name: 'Input',
       kebabName: 'input',
       file: '/components/input/input.svelte',
-      importPath: '@lostgradient/cinder',
+      importPath: 'example-package',
       props: [
         {
           name: 'value',
@@ -1004,7 +887,7 @@ describe('generated schema metadata', () => {
       name: 'Snippet',
       kebabName: 'snippet',
       file: '/components/snippet/snippet.svelte',
-      importPath: '@lostgradient/cinder',
+      importPath: 'example-package',
       props: [],
     };
 
@@ -1022,9 +905,9 @@ describe('manifests analyzed in bulk', () => {
   // `analyzeComponentDefinitions` is the bulk path: `getManifests` hands it every
   // discovered definition, a started server warms it, every `/api/manifest` route reads
   // it, and what it returns is published into the manifest caches that later
-  // single-component reads (documentation, pages) hit first. Analyzing all 211
-  // components would take tens of seconds, so these cases hand it the real definitions
-  // of the two components whose generated schemas differ from what the analyzer sees.
+  // single-component reads (documentation, pages) hit first. These cases hand it the
+  // definitions of the two synthetic components whose generated schemas differ from what the
+  // analyzer sees.
   async function analyzeBulk(...componentNames: string[]): Promise<ComponentManifest[]> {
     const definitions = await discoverComponentDefinitions();
     return analyzeComponentDefinitions(
@@ -1037,22 +920,19 @@ describe('manifests analyzed in bulk', () => {
   }
 
   it('carries the generated schema default the analyzer cannot see', async () => {
-    // `maxVisible` has no default in the Svelte source; only the generated schema says 5.
-    const [manifest] = await analyzeBulk('avatar-group');
-    expect(manifest?.props.find((prop) => prop.name === 'maxVisible')?.defaultValue).toBe(5);
+    // `count` has no default in the Svelte source; only the generated schema says 5.
+    const [manifest] = await analyzeBulk('alpha');
+    expect(manifest?.props.find((prop) => prop.name === 'count')?.defaultValue).toBe(5);
   });
 
   it('marks a component compound when its generated schema says so', async () => {
-    const [manifest] = await analyzeBulk('accordion-item');
+    const [manifest] = await analyzeBulk('beta');
     expect(manifest?.isCompound).toBe(true);
   });
 
   it('returns manifests sorted by kebab name regardless of discovery order', async () => {
-    const manifests = await analyzeBulk('avatar-group', 'accordion-item');
-    expect(manifests.map((manifest) => manifest.kebabName)).toEqual([
-      'accordion-item',
-      'avatar-group',
-    ]);
+    const manifests = await analyzeBulk('beta', 'alpha');
+    expect(manifests.map((manifest) => manifest.kebabName)).toEqual(['alpha', 'beta']);
   });
 });
 
@@ -1066,26 +946,36 @@ describe('playground build boundaries', () => {
 
 describe('/api/documentation/:name', () => {
   it('returns 200 documentation JSON for a known component', async () => {
-    const response = await handleRequest(req('/api/documentation/button'));
+    const response = await handleRequest(req(`/api/documentation/${FIXTURE_COMPONENT}`));
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('application/json');
     const body = (await response.json()) as ComponentDocumentationPayload;
-    expect(body.component.id).toBe('button');
-    expect(body.component.purpose).toContain('Primary interactive control');
-    // The Overview README drops the leading `# Button` title (the hero shows it)
+    expect(body.component.id).toBe(FIXTURE_COMPONENT);
+    expect(body.component.purpose).toContain('synthetic alpha component');
+    // The Overview README drops the leading `# Alpha` title (the hero shows it)
     // and the generated reference sections, leaving only the hand-written prose.
-    expect(body.readme.html).not.toContain('<h1>Button</h1>');
+    expect(body.readme.html).not.toContain('<h1>Alpha</h1>');
     expect(body.readme.html).toContain('<h2 id="readme-usage">Usage</h2>');
-    expect(body.constraints).not.toBeNull();
-    expect(body.examples).not.toBeNull();
   });
 
-  it('serves documentation from the extracted Chat package manifest', async () => {
-    const response = await handleRequest(req('/api/documentation/chat'));
-    expect(response.status).toBe(200);
+  it("serves documentation from each package source's own manifest", async () => {
+    for (const [name, source] of [
+      [FAMILY_COMPONENT, synthetic.cinder],
+      [CHAT_COMPONENT, synthetic.chat],
+      [EDITOR_COMPONENT, synthetic.editor],
+    ] as const) {
+      const response = await handleRequest(req(`/api/documentation/${name}`));
+      expect({ name, status: response.status }).toEqual({ name, status: 200 });
+      const body = (await response.json()) as ComponentDocumentationPayload;
+      expect(body.component.id).toBe(name);
+      expect(body.component.importSpecifier).toBe(source.importPath(name));
+    }
+  });
+
+  it('links a README to a sibling component the playground documents', async () => {
+    const response = await handleRequest(req(`/api/documentation/${FIXTURE_COMPONENT}`));
     const body = (await response.json()) as ComponentDocumentationPayload;
-    expect(body.component.id).toBe('chat');
-    expect(body.component.importSpecifier).toBe('@lostgradient/chat');
+    expect(body.readme.html).toContain('href="/page/beta"');
   });
 
   it('returns 404 for an unknown component', async () => {
@@ -1094,25 +984,25 @@ describe('/api/documentation/:name', () => {
   });
 
   it('returns 404 for segments with uppercase (isSafeSegment blocked)', async () => {
-    const response = await handleRequest(req('/api/documentation/Button'));
+    const response = await handleRequest(req('/api/documentation/Alpha'));
     expect(response.status).toBe(404);
   });
 });
 
 describe('/page/:name server-rendering surfaces', () => {
   it('server-renders the canonical page into #app', async () => {
-    const response = await handleRequest(req('/page/button'));
+    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
     expect(response.status).toBe(200);
     const html = await response.text();
 
     expect(html).not.toContain('<div id="app"></div>');
     expect(html).toContain('data-component-page');
     // Real documentation content, not just a shell.
-    expect(html).toMatch(/<h1[^>]*>Button/);
+    expect(html).toMatch(/<h1[^>]*>Alpha/);
   });
 
   it('omits inline sourcemaps from the server-rendered head', async () => {
-    const response = await handleRequest(req('/page/button'));
+    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
     const html = await response.text();
 
     // Inline base64 sourcemaps measured 50.3% of the deployed document and sit
@@ -1121,7 +1011,7 @@ describe('/page/:name server-rendering surfaces', () => {
   });
 
   it('omits documentation chrome for ?snapshot=1 so the visual harness contract holds', async () => {
-    const response = await handleRequest(req('/page/button?snapshot=1'));
+    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}?snapshot=1`));
     expect(response.status).toBe(200);
     const html = await response.text();
 
@@ -1133,7 +1023,7 @@ describe('/page/:name server-rendering surfaces', () => {
   });
 
   it('omits documentation chrome for ?preview=1 so the preview frame shows only the example', async () => {
-    const response = await handleRequest(req('/page/button?preview=1'));
+    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}?preview=1`));
     expect(response.status).toBe(200);
     const html = await response.text();
 
@@ -1143,28 +1033,43 @@ describe('/page/:name server-rendering surfaces', () => {
 
   it('renders a substantially smaller document for the client-only surfaces', async () => {
     const [canonical, preview] = await Promise.all([
-      handleRequest(req('/page/button')).then((response) => response.text()),
-      handleRequest(req('/page/button?preview=1')).then((response) => response.text()),
+      handleRequest(req(`/page/${FIXTURE_COMPONENT}`)).then((response) => response.text()),
+      handleRequest(req(`/page/${FIXTURE_COMPONENT}?preview=1`)).then((response) =>
+        response.text(),
+      ),
     ]);
 
     // Guards against the regression direction: if `?preview=1` ever starts
-    // carrying the documentation tree again its size converges on the canonical
-    // page's.
-    expect(preview.length).toBeLessThan(canonical.length / 2);
+    // carrying the documentation tree again it is no smaller than the canonical page. A page of
+    // one small synthetic component cannot show the real pages' halving, which
+    // `playground-server-real-assets.slow.test.ts` asserts.
+    expect(preview.length).toBeLessThan(canonical.length);
   });
 });
 
 // The players' examples pointed at example.com, which the site's own Content-Security-Policy blocks.
+// The media route serves the playground's own files, so a synthetic example can point at them.
 describe('example media', () => {
   it.each([
-    ['audio-player', 'audio/mpeg'],
-    ['video-player', 'video/mp4'],
-  ])('serves the file the %s example plays, from this origin', async (name, contentType) => {
-    const source = await Bun.file(examplePath(CINDER_COMPONENT_SOURCE, name, 'basic')).text();
-    const src = /\ssrc="(\/media\/[^"]+)"/.exec(source)?.[1];
-    expect(src).toBeDefined();
-    const response = await handleRequest(req(src!));
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Content-Type')).toStartWith(contentType);
+    ['briefing.mp3', '<audio src="/media/briefing.mp3" controls></audio>', 'audio/mpeg'],
+    ['intro.mp4', '<video src="/media/intro.mp4" controls></video>', 'video/mp4'],
+  ])(
+    'serves the file the example for %s plays, from this origin',
+    async (fileName, markup, contentType) => {
+      const files = { 'alpha/examples/media.example.svelte': `${markup}\n` };
+      await withSourceFiles(synthetic.cinder, files, async () => {
+        const source = await Bun.file(examplePath(synthetic.cinder, 'alpha', 'media')).text();
+        const src = /\ssrc="(\/media\/[^"]+)"/.exec(source)?.[1];
+        expect(src).toBe(`/media/${fileName}`);
+        const response = await handleRequest(req(src!));
+        expect(response.status).toBe(200);
+        expect(response.headers.get('Content-Type')).toStartWith(contentType);
+      });
+    },
+  );
+
+  it('answers 404 for a media file that does not exist', async () => {
+    const response = await handleRequest(req('/media/missing.mp3'));
+    expect(response.status).toBe(404);
   });
 });

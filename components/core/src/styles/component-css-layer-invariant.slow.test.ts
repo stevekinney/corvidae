@@ -29,12 +29,15 @@ import {
 
 const repoRoot = join(import.meta.dir, '..', '..');
 
-async function scanGlob(pattern: string): Promise<string[]> {
+/** The foundation workspace, beside Cinder: it owns the shared partials under `src/styles/components`. */
+const FOUNDATION = '../foundation';
+
+async function scanGlob(pattern: string, directory = '.'): Promise<string[]> {
   const glob = new Bun.Glob(pattern);
   const files: string[] = [];
-  for await (const file of glob.scan(repoRoot)) {
+  for await (const file of glob.scan(join(repoRoot, directory))) {
     if (file.includes('.test.')) continue;
-    files.push(file);
+    files.push(join(directory, file));
   }
   return files;
 }
@@ -77,7 +80,7 @@ async function directlyImportedComponentCss(): Promise<string[]> {
  */
 async function wrappedCssFiles(): Promise<string[]> {
   const sidecars = await scanGlob('src/components/**/*.css');
-  const partials = await scanGlob('src/styles/components/**/*.css');
+  const partials = await scanGlob('src/styles/components/**/*.css', FOUNDATION);
   const directImports = await directlyImportedComponentCss();
   const union = new Set([...sidecars, ...partials, ...directImports]);
   return [...union].toSorted();
@@ -200,6 +203,8 @@ describe('direct-subpath layer membership regression', () => {
   });
 
   test('a directly-imported partial (json-highlight.css) is fully layered', async () => {
-    await assertEveryRuleInComponentLayer('src/styles/components/json-highlight.css');
+    await assertEveryRuleInComponentLayer(
+      join(FOUNDATION, 'src/styles/components/json-highlight.css'),
+    );
   });
 });

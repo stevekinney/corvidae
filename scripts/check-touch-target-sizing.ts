@@ -23,13 +23,23 @@
 import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+import { cinderFamilyDirectories } from '../packages/component-tooling/scripts/lib/component-families.ts';
+
 const root = join(import.meta.dir, '..');
 
 /** Directories whose children are workspaces that consume Cinder. */
 const WORKSPACE_PARENTS = ['applications', 'components', 'plugins'];
 
-/** Cinder defines the tokens and the hit-area rule, so its own styles are not scanned. */
-const TOKEN_OWNER = 'components/core';
+/**
+ * Cinder defines the tokens and the hit-area rule, so its own styles are not scanned: its
+ * components, its family workspaces (COR-2087), and the foundation workspace that holds its shared
+ * stylesheets (COR-2084).
+ */
+const TOKEN_OWNERS = new Set([
+  'components/core',
+  ...cinderFamilyDirectories(),
+  'components/foundation',
+]);
 
 const SKIPPED_DIRECTORIES = new Set([
   'node_modules',
@@ -77,7 +87,7 @@ function collectStyleFiles(directory: string, paths: string[]): void {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) {
       if (entry.name.startsWith('.') || SKIPPED_DIRECTORIES.has(entry.name)) continue;
-      if (relative(root, path) === TOKEN_OWNER) continue;
+      if (TOKEN_OWNERS.has(relative(root, path))) continue;
       collectStyleFiles(path, paths);
     } else if (entry.isFile() && (entry.name.endsWith('.svelte') || entry.name.endsWith('.css'))) {
       paths.push(path);

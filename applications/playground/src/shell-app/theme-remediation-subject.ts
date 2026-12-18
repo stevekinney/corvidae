@@ -9,6 +9,7 @@ import type { ReportRecord } from './theme-check-types.ts';
 import type { OutputGamut } from './theme-chroma-grid.ts';
 import type { ThemeEvaluator } from './theme-draft-evaluation.ts';
 import { proposeForFinding, recomputeProposal } from './theme-remediation-apply.ts';
+import { familyRepair } from './theme-remediation-family.ts';
 import {
   contrastFixFor,
   failure,
@@ -54,7 +55,11 @@ export function findingSubject(
     buttonName: `${buttonLabel}: ${title}, ${record.context}`,
     async propose() {
       const next = request();
-      return next === null ? failure('No theme is open.') : proposeForFinding(next);
+      if (next === null) return failure('No theme is open.');
+      const result = await proposeForFinding(next);
+      if (result.ok || result.restore !== null) return result;
+      const family = familyRepair(controller, record);
+      return family === undefined ? result : { ...result, family };
     },
     async recompute(proposal) {
       const next = request();

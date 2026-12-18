@@ -153,3 +153,29 @@ test('a missing output runs the generator once, and a failing generator is an er
   expect(generationScenario.failure).toBeInstanceOf(Error);
   expect((generationScenario.failure as Error).message).toContain('metadata task failed');
 });
+
+// The manifest reads package-level rule claims from `rules.meta.json` at the root of core and of
+// each workspace it vendors, so the freshness check counts those files as inputs. A workspace
+// without one is normal.
+test.each([
+  { workspace: 'core', directory: 'components/core' },
+  { workspace: 'foundation', directory: 'components/foundation' },
+  { workspace: 'tokens', directory: 'components/tokens' },
+])('a rule file in $workspace that changes or appears after generation is stale', (scenario) => {
+  const { root, cinder } = fixture();
+  const file = join(root, scenario.directory, 'rules.meta.json');
+  // No rule file at all is fresh, whichever workspace could hold one.
+  expect(cinderGeneratedStaleness(cinder)).toBeUndefined();
+  // A file created after the outputs were generated is newer than them.
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, '{}');
+  utimesSync(file, 3_000, 3_000);
+  expect(cinderGeneratedStaleness(cinder)).toContain('newer than the oldest output');
+  // A file older than the outputs was already counted when they were generated.
+  utimesSync(file, 1_500, 1_500);
+  expect(cinderGeneratedStaleness(cinder)).toBeUndefined();
+  // Editing it after generation makes the outputs stale again.
+  writeFileSync(file, '{"rules":[]}');
+  utimesSync(file, 4_000, 4_000);
+  expect(cinderGeneratedStaleness(cinder)).toContain('newer than the oldest output');
+});

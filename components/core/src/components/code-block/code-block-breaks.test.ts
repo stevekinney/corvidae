@@ -7,8 +7,8 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import type { Highlighter } from '@lostgradient/foundation/utilities/highlighter.ts';
 import { setupHappyDom } from '@lostgradient/testing';
-import type { Highlighter } from '../../utilities/highlighter.ts';
 import { splitWords } from './code-block-lines.ts';
 
 /** Every piece of `text` a wrapping block may break between, whitespace runs as pieces of their own. */
@@ -158,6 +158,49 @@ describe('CodeBlock — break opportunities in a wrapping block', () => {
     );
     expect(token?.textContent).toBe(`"${ENDPOINT}"`);
     expect(token?.querySelector('.cinder-code-block__word')?.textContent).toBe(`"${ENDPOINT}"`);
+  });
+
+  // A URL wider than the row fills its box, so a comma left in a token of its own after the box
+  // could only start the next row, alone (Loupe UI-279 on the Tools tab's JSON schema).
+  test('punctuation in the token after a URL joins its box, and leaves again when wrapping stops', async () => {
+    const code = `{\n  "url": "${ENDPOINT}",\n  "next": "b"\n}`;
+    const punctuationApart = (source: string): string =>
+      `<pre class="shiki"><code>${source
+        .split('\n')
+        .map(
+          (line) =>
+            `<span class="line">${line
+              .split(/(?<= )|(?=,)/)
+              .map(
+                (token) =>
+                  `<span style="color:${token === ',' ? '#24292e' : '#032f62'}">${token}</span>`,
+              )
+              .join('')}</span>`,
+        )
+        .join('\n')}</code></pre>`;
+    const view = render(CodeBlock, {
+      code,
+      language: 'json',
+      wrap: true,
+      highlighter: punctuationApart,
+    });
+    await waitFor(() =>
+      expect(view.container.querySelector('.cinder-code-block__highlighted wbr')).not.toBeNull(),
+    );
+    const highlighted = view.container.querySelector('.cinder-code-block__highlighted');
+    const box = highlighted?.querySelector('.cinder-code-block__word');
+    expect(box?.textContent).toBe(`"${ENDPOINT}",`);
+    // The comma keeps its own token, and so its colour, inside the box.
+    expect(box?.querySelector('span[style="color:#24292e"]')?.textContent).toBe(',');
+    expect(highlighted?.textContent).toBe(code);
+
+    await view.rerender({ code, language: 'json', wrap: false, highlighter: punctuationApart });
+    await waitFor(() => expect(view.container.querySelectorAll('wbr').length).toBe(0));
+    const original = document.createElement('div');
+    original.innerHTML = punctuationApart(code);
+    expect(view.container.querySelector('.cinder-code-block__highlighted code')?.innerHTML).toBe(
+      original.querySelector('code')?.innerHTML,
+    );
   });
 
   test('highlighted code of a block that does not wrap has no break opportunity', async () => {

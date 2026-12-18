@@ -9,16 +9,16 @@
     getActionEmphasisContext,
     resolveActionSize,
     resolveActionVariant,
-  } from '../../_internal/action-emphasis-context.ts';
+  } from '@lostgradient/foundation/_internal/action-emphasis-context.ts';
   import { getButtonGroupContext } from '../../_internal/button-group-context.ts';
-  import { CONTROL_SIZE_NAMES } from '../../_internal/control-size-names.ts';
+  import { CONTROL_SIZE_NAMES } from '@lostgradient/foundation/_internal/control-size-names.ts';
   import {
     getStaleRegionContext,
     isStaleInert,
     mergeDescribedBy,
-  } from '../../_internal/stale-region-context.ts';
-  import { classNames } from '../../utilities/class-names.ts';
-  import { devWarn } from '../../utilities/dev-warn.ts';
+  } from '@lostgradient/foundation/_internal/stale-region-context.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import ShortcutHint from '../shortcut-hint/shortcut-hint.svelte';
   import type { ButtonProps } from './button.types.ts';
 
@@ -134,8 +134,7 @@
   /**
    * The button's border-box width, fractional and in layout pixels. `offsetWidth` rounds: the
    * words of "Save changes" are 82.4px wide, `offsetWidth` says 82, and a pin 0.4px short of its
-   * words makes the label box overflow, so `text-overflow: ellipsis` cuts the label to "Save
-   * chang…". `getBoundingClientRect` is fractional but scaled by a transform or `zoom`, which
+   * words makes the label wrap, so "changes" drops to a second line. `getBoundingClientRect` is fractional but scaled by a transform or `zoom`, which
    * pins a box that is too small. The computed width is neither, though it is printed with three
    * decimals, so it is rounded up to the 1/64px a layout works in: the pin is never short of the
    * words. A browser without layout (no computed width) falls back to `offsetWidth`.

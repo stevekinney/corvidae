@@ -1,12 +1,12 @@
 # Drawer — Accessibility Notes
 
-See also: [`_internal/OVERLAY-POLICY.md`](../../_internal/OVERLAY-POLICY.md)
+See also: [`_internal/OVERLAY-POLICY.md`](../../../../foundation/src/_internal/OVERLAY-POLICY.md)
 
 ## Role and ARIA attributes
 
 The `<dialog>` element carries an implicit `role="dialog"`. Drawer sets `aria-modal="true"` explicitly because some screen readers do not infer modality from `showModal()` alone.
 
-When `modal={false}`, Drawer renders an `<aside>` instead of a native dialog. The non-modal drawer omits `aria-modal`, does not lock body scroll, does not render a backdrop, and does not attach the focus trap. It still registers with the shared Escape stack while open so Escape ordering remains deterministic with other overlays.
+When `modal={false}`, Drawer renders an `<aside>` instead of a native dialog. The non-modal drawer omits `aria-modal`, does not lock body scroll, does not render a backdrop, and does not attach the focus trap. It still registers with the shared Escape stack while open so Escape ordering remains deterministic with other overlays. A non-modal drawer leaves focus where it was by default; `focusOnOpen` moves focus to an autofocused child or the body when it opens, for a drawer a button opens as a dialog, and focus still returns to the trigger when it closes.
 
 `aria-labelledby` is always set on the dialog. Which element it points to depends on the `header` and `ariaLabelledby` props:
 
@@ -83,7 +83,7 @@ Open and close transitions are gated by `@media (prefers-reduced-motion: no-pref
 
 ## SSR — drawer is a client-only overlay
 
-Drawer renders empty markup during server-side rendering regardless of the `open` prop value. This is the [OVERLAY-POLICY](../../_internal/OVERLAY-POLICY.md)-mandated contract for all Cinder overlays. An initially-open drawer paints one frame after client hydration.
+Drawer renders empty markup during server-side rendering regardless of the `open` prop value. This is the [OVERLAY-POLICY](../../../../foundation/src/_internal/OVERLAY-POLICY.md)-mandated contract for all Cinder overlays. An initially-open drawer paints one frame after client hydration.
 
 If first-paint overlay content is required (e.g., a server-rendered page that should open a drawer immediately), render the panel content inline (outside the drawer) during SSR and migrate to the drawer component once hydrated.
 

@@ -1,0 +1,177 @@
+/**
+ * Where a component package's components live, as core's manifest enumerates them.
+ *
+ * A package's components are the directories of its own components root. Core (`@lostgradient/cinder`)
+ * additionally lists the components of its _family dependencies_: the `workspace:` dependencies in
+ * `package.json` that sit in the same `components/` directory as core and hold at least one component
+ * of their own. Foundation and tokens are dependencies of the same kind, but own no component
+ * directory, so they list nothing. Until every family is extracted (COR-2091), components still
+ * inside core and components in families are listed together, each exactly once.
+ *
+ * Every consumer that needs to find a component (the manifest generator, the playground, the
+ * source fingerprint, the browser-fixture manifest and the design-system build) reads this one
+ * enumeration, so a family added to core's dependencies reaches all of them without another edit.
+ */
+
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+
+import {
+  discoverComponentDirectories,
+  type DiscoveredComponent,
+} from '../discover-component-directories.ts';
+import { discoverMetaComponents } from './component-meta.ts';
+
+/** One component and where it lives. */
+export type ResolvedComponent = {
+  /** Kebab-case component id, the component directory's name. */
+  id: string;
+  /** Absolute directory of the component. */
+  directory: string;
+  /** Absolute root of the package that owns the component. */
+  packageRoot: string;
+  /** The component directory relative to the repository root, with forward slashes. */
+  sourceDirectory: string;
+};
+
+/**
+ * The absolute roots of core's family dependencies, in dependency order: each `workspace:`
+ * dependency of the package at `coreRoot` that sits beside it under `components/` and owns at least
+ * one component directory.
+ */
+export function familyPackageRoots(coreRoot: string): string[] {
+  const root = realpathSync(coreRoot);
+  const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>;
+  };
+  const roots: string[] = [];
+  for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
+    if (!range.startsWith('workspace:') || !name.startsWith('@lostgradient/')) continue;
+    // A family workspace sits beside core under its own name (`@lostgradient/card` in
+    // `components/card`). Found by name, never through `node_modules`, whose workspace links may
+    // lead to another checkout (a worktree that borrows this one's install).
+    const packageRoot = join(dirname(root), name.slice('@lostgradient/'.length));
+    if (packageRoot === root || !existsSync(join(packageRoot, 'package.json'))) continue;
+    const { name: packageName } = JSON.parse(
+      readFileSync(join(packageRoot, 'package.json'), 'utf8'),
+    ) as { name?: string };
+    if (packageName !== name) continue;
+    if (discoverMetaComponents(packageRoot).length === 0) continue;
+    roots.push(packageRoot);
+  }
+  return roots;
+}
+
+/**
+ * The examples workspace (`components/examples`, `@lostgradient/examples`) beside the core at
+ * `coreRoot`: it holds every Cinder component's `examples/` directory, under the same
+ * `src/components/<component>/examples/` path the component had in core, and the tests and fixtures
+ * that mount components of more than one family. It depends on core and the families; nothing
+ * depends on it. Undefined when the tree has no such workspace.
+ */
+export function examplesPackageRoot(coreRoot: string): string | undefined {
+  const root = join(dirname(realpathSync(coreRoot)), 'examples');
+  return existsSync(join(root, 'package.json')) ? root : undefined;
+}
+
+/**
+ * The directories holding Cinder's `<component>/examples/` folders: the examples workspace's
+ * `src/components` when it exists, else core's own components root.
+ */
+export function cinderExampleRoots(coreRoot: string): string[] {
+  const examples = examplesPackageRoot(coreRoot);
+  return [join(examples ?? realpathSync(coreRoot), 'src', 'components')];
+}
+
+/** This repository's core, the default `coreRoot` of the helpers below. */
+export const CORE_ROOT = join(import.meta.dir, '../../../../components/core');
+
+/**
+ * The packages holding Cinder's component source: core and each family it depends on
+ * (`familyPackageRoots`). A check over Cinder's components reads every one, and a family's
+ * component keeps the `src/components/<name>` path it had in core.
+ */
+export function cinderPackageRoots(coreRoot: string = CORE_ROOT): string[] {
+  const root = realpathSync(coreRoot);
+  return [root, ...familyPackageRoots(root)];
+}
+
+/**
+ * The workspaces holding Cinder's source: {@link cinderPackageRoots} and the foundation workspace
+ * beside core, which owns the shared partials, `_internal` and `utilities` (COR-2084).
+ */
+export function cinderSourceRoots(coreRoot: string = CORE_ROOT): string[] {
+  const [core, ...families] = cinderPackageRoots(coreRoot);
+  return [core as string, join(dirname(core as string), 'foundation'), ...families];
+}
+
+/**
+ * The file `src/components/<path>` (`alert/alert.css`) of whichever Cinder package holds it, core
+ * first, else core's path: a component keeps that path when it moves to a family workspace.
+ */
+export function cinderComponentFile(path: string, coreRoot: string = CORE_ROOT): string {
+  const candidates = cinderPackageRoots(coreRoot).map((root) =>
+    join(root, 'src', 'components', path),
+  );
+  return candidates.find((candidate) => existsSync(candidate)) ?? (candidates[0] as string);
+}
+
+/**
+ * Each Cinder family workspace as a repository path (`components/<family>`), sorted: what a
+ * repository guard that scans Cinder's source adds to its `components/core` entry.
+ */
+export function cinderFamilyDirectories(coreRoot: string = CORE_ROOT): string[] {
+  const repositoryRoot = dirname(dirname(realpathSync(coreRoot)));
+  return familyPackageRoots(coreRoot)
+    .map((root) => relative(repositoryRoot, root).split('\\').join('/'))
+    .toSorted();
+}
+
+/**
+ * Every Cinder component directory (`discoverComponentDirectories` over {@link cinderPackageRoots}),
+ * sorted by name, so a check over Cinder's components sees each family's too.
+ */
+export async function discoverCinderComponentDirectories(
+  coreRoot: string = CORE_ROOT,
+): Promise<DiscoveredComponent[]> {
+  const found = await Promise.all(cinderPackageRoots(coreRoot).map(discoverComponentDirectories));
+  return found.flat().toSorted((left, right) => left.name.localeCompare(right.name));
+}
+
+function posixRelative(from: string, to: string): string {
+  return relative(from, to).split('\\').join('/');
+}
+
+/**
+ * Every component of the package at `packageRoot`, sorted by id. With `includeFamilies`, the
+ * components of its family dependencies join them. A component id found twice throws, naming both
+ * directories.
+ */
+export function resolvePackageComponents(
+  packageRoot: string,
+  repositoryRoot: string,
+  options: { includeFamilies?: boolean } = {},
+): ResolvedComponent[] {
+  const root = realpathSync(packageRoot);
+  const repository = realpathSync(repositoryRoot);
+  const roots = [root, ...(options.includeFamilies === true ? familyPackageRoots(root) : [])];
+  const byId = new Map<string, ResolvedComponent>();
+  for (const ownerRoot of roots) {
+    for (const component of discoverMetaComponents(ownerRoot)) {
+      const resolved: ResolvedComponent = {
+        id: component.id,
+        directory: component.directory,
+        packageRoot: ownerRoot,
+        sourceDirectory: posixRelative(repository, component.directory),
+      };
+      const existing = byId.get(resolved.id);
+      if (existing !== undefined) {
+        throw new Error(
+          `Component "${resolved.id}" is listed twice: ${existing.sourceDirectory} and ${resolved.sourceDirectory}`,
+        );
+      }
+      byId.set(resolved.id, resolved);
+    }
+  }
+  return [...byId.values()].toSorted((left, right) => left.id.localeCompare(right.id));
+}

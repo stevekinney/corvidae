@@ -8,17 +8,18 @@ import { identicalMoves } from '../../../scripts/chef/identical-moves.ts';
 import { interfacePaths } from '../../../scripts/chef/landing-plan.ts';
 import { defaultRunner, type Runner } from '../../../scripts/chef/process-runner.ts';
 import {
+  comparedFixtureSlugs,
   concreteFixtureSlugs,
-  plannedFixtureSlugs,
   type EvidencePlan,
 } from '../../../scripts/chef/verification-plan.ts';
+import { sweepRendersComponent } from '../src/screenshot-sweep-scope.ts';
 import { componentSlug } from './visual-diff.ts';
 
 const applicationFixtures = 'testing/browser-fixtures/src/app-fixture-declarations.ts';
 const applicationFixturePath =
   /^(?:testing\/browser-fixtures\/src\/fixtures\/|components\/(?:chat|editor|terminal)\/browser\/fixtures\/)([\w-]+)\.svelte$/;
 const componentFixturePath =
-  /^components\/(?:core\/src\/components|chat\/src\/lib\/components)\/([\w-]+)\/\1-fixtures\.ts$/;
+  /^components\/(?:[\w-]+\/src\/components|chat\/src\/lib\/components)\/([\w-]+)\/\1-fixtures\.ts$/;
 
 function readGit(runner: Runner, args: string[], cwd?: string, input?: string): string {
   const result = runner(['git', ...args], { cwd, input });
@@ -162,14 +163,18 @@ export function planFixtureComparison(
   const available = new Set([...baseline, ...candidate]);
   for (const slug of slugs) {
     if (!available.has(slug)) throw new Error(`Unknown fixture component ${slug}`);
+    if (!sweepRendersComponent(slug))
+      throw new Error(`The fixture sweep renders no images for ${slug}; it captures its own.`);
   }
   const armComponentSlugs = {
     before: slugs.filter((slug) => baseline.has(slug)),
     after: slugs.filter((slug) => candidate.has(slug)),
   };
+  const swept = (slugsAtRevision: ReadonlySet<string>) =>
+    [...slugsAtRevision].filter(sweepRendersComponent).length;
   if (
-    (baseline.size > 0 && armComponentSlugs.before.length === baseline.size) ||
-    (candidate.size > 0 && armComponentSlugs.after.length === candidate.size)
+    (swept(baseline) > 0 && armComponentSlugs.before.length === swept(baseline)) ||
+    (swept(candidate) > 0 && armComponentSlugs.after.length === swept(candidate))
   )
     throw new Error('The full fixture suite requires the scheduled Main workflow.');
   // A file identical to one removed at the merge base asks for no fixture witness (owner decision,
@@ -181,10 +186,9 @@ export function planFixtureComparison(
     .filter((path) => path !== '' && !moves.has(path));
   const changedInterfacePaths = interfacePaths(changed).toSorted();
   const wildcard = plan.full_run_rules.some(({ rule }) => rule.includes('fixture slug'));
-  const concrete = concreteFixtureSlugs(changed, available);
   // The plan's own slugs came from every changed path, a moved one included, so plan from the
   // move-narrowed paths the gate checks instead.
-  const required = new Set(wildcard ? concrete : plannedFixtureSlugs(changed, available));
+  const required = new Set(comparedFixtureSlugs(changed, available, wildcard));
   const shared = changedInterfacePaths.some(
     (path) =>
       path.startsWith('components/') && concreteFixtureSlugs([path], available).length === 0,

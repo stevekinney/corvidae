@@ -1,12 +1,11 @@
-import { describe, expect, it } from 'bun:test';
+import { afterAll, describe, expect, it } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 
 import {
-  COMPONENT_SOURCES,
-  EDITOR_COMPONENT_SOURCE,
   componentExportNameFor,
+  componentSources,
   type ComponentSource,
 } from './component-sources.ts';
 import {
@@ -16,6 +15,15 @@ import {
   waitForPendingRebuild,
 } from './file-watcher.ts';
 import { getRebuildGeneration } from './rebuild-generation.ts';
+import { useSyntheticSources } from './synthetic-component-sources.test-support.ts';
+
+// The watcher watches the packages the playground documents, so these cases run it over the three
+// synthetic sources (COR-2086): a core with a family dependency, and a Chat- and an Editor-shaped
+// package. The sources are in force before any case below is defined, because the
+// `classifyPackageSourceChange` cases are generated from them.
+const { synthetic, restore } = await useSyntheticSources();
+afterAll(() => restore());
+const documentedSources = componentSources();
 
 describe('invalidateCachesForChange', () => {
   // A watched `components.json` edit adds a component or renames an export. If the
@@ -29,7 +37,7 @@ describe('invalidateCachesForChange', () => {
       const write = (exportName: string) =>
         writeFileSync(manifestPath, JSON.stringify({ components: [{ id: 'alpha', exportName }] }));
       const source: ComponentSource = {
-        ...EDITOR_COMPONENT_SOURCE,
+        ...synthetic.editor,
         id: 'file-watcher-export-names-fixture',
         manifestPath,
       };
@@ -49,7 +57,7 @@ describe('invalidateCachesForChange', () => {
 
 describe('classifyPackageSourceChange', () => {
   // The same relative path `startWatcher` derives for each package it watches.
-  const componentsDirectories = COMPONENT_SOURCES.map((source) =>
+  const componentsDirectories = documentedSources.map((source) =>
     relative(join(source.packageRoot, 'src'), source.componentsRoot).replaceAll('\\', '/'),
   );
 
@@ -111,6 +119,27 @@ describe('startWatcher with watch events that carry no filename', () => {
     return { callbacks };
   }
 
+  it("watches the tree that holds each source's examples, scoping an example edit to its component", async () => {
+    const watched: { path: string; callback: WatchCallback }[] = [];
+    startWatcher(((path: string, ...rest: unknown[]) => {
+      const callback = rest.find((argument) => typeof argument === 'function') as WatchCallback;
+      watched.push({ path, callback });
+      return { close() {} };
+    }) as unknown as Parameters<typeof startWatcher>[0]);
+    for (const source of componentSources()) {
+      for (const root of source.exampleRoots()) {
+        const entry = watched.find(({ path }) => !relative(path, root).startsWith('..'));
+        expect(entry, root).toBeDefined();
+        const before = await waitForPendingRebuild();
+        entry?.callback(
+          'change',
+          join(relative(entry.path, root), 'button', 'examples', 'basic.example.svelte'),
+        );
+        expect(await waitForPendingRebuild()).toBeGreaterThan(before);
+      }
+    }
+  });
+
   it('invalidates when any watched tree reports a change without naming the file', async () => {
     const { callbacks } = registerFakeWatchers();
     expect(callbacks.length).toBeGreaterThan(0);
@@ -158,7 +187,7 @@ describe('startWatcher and the metadata files that change what every page shows'
     return after > before;
   }
 
-  const metadataFiles = COMPONENT_SOURCES.flatMap((source) => [
+  const metadataFiles = documentedSources.flatMap((source) => [
     { label: `${source.id}'s package.json`, path: join(source.packageRoot, 'package.json') },
     { label: `${source.id}'s components.json`, path: source.manifestPath },
   ]);
@@ -180,7 +209,7 @@ describe('startWatcher and the metadata files that change what every page shows'
   it('watches a directory that holds several metadata files once', () => {
     const { watchedPaths } = startWithFakeWatch();
 
-    for (const source of COMPONENT_SOURCES) {
+    for (const source of documentedSources) {
       expect(watchedPaths.filter((path) => path === source.packageRoot)).toHaveLength(1);
     }
   });
@@ -188,7 +217,7 @@ describe('startWatcher and the metadata files that change what every page shows'
   it('invalidates when a component package replaces its package.json or components.json', async () => {
     const { callbackByPath } = startWithFakeWatch();
 
-    for (const source of COMPONENT_SOURCES) {
+    for (const source of documentedSources) {
       const onPackageRootChange = callbackByPath.get(source.packageRoot);
       expect(onPackageRootChange, `${source.id}'s package root is not watched`).toBeDefined();
       expect(await invalidates(onPackageRootChange!, 'rename', 'package.json')).toBe(true);
@@ -207,7 +236,7 @@ describe('startWatcher and the metadata files that change what every page shows'
   it('ignores a change to any other file in a watched metadata directory', async () => {
     const { callbackByPath } = startWithFakeWatch();
 
-    for (const source of COMPONENT_SOURCES) {
+    for (const source of documentedSources) {
       const onPackageRootChange = callbackByPath.get(source.packageRoot);
       expect(await invalidates(onPackageRootChange!, 'change', 'README.md')).toBe(false);
       expect(await invalidates(onPackageRootChange!, 'rename', '.tmp-package.json')).toBe(false);
@@ -217,7 +246,7 @@ describe('startWatcher and the metadata files that change what every page shows'
   it('ignores a file of the same name that a backend reports from a nested directory', async () => {
     const { callbackByPath } = startWithFakeWatch();
 
-    for (const source of COMPONENT_SOURCES) {
+    for (const source of documentedSources) {
       const onPackageRootChange = callbackByPath.get(source.packageRoot);
       expect(await invalidates(onPackageRootChange!, 'change', 'src/package.json')).toBe(false);
     }
@@ -225,7 +254,7 @@ describe('startWatcher and the metadata files that change what every page shows'
 
   it('matches a metadata file named with the separators a Windows watcher reports', async () => {
     const { callbackByPath } = startWithFakeWatch();
-    for (const source of COMPONENT_SOURCES) {
+    for (const source of documentedSources) {
       const onPackageRootChange = callbackByPath.get(source.packageRoot);
       expect(await invalidates(onPackageRootChange!, 'change', '.\\package.json')).toBe(true);
     }

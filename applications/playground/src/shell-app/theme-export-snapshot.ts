@@ -16,6 +16,7 @@ import {
   type ThemeDraft,
   type ThemeEnvelope,
 } from './theme-draft-types.ts';
+import { readWebFonts } from './theme-web-fonts.ts';
 
 export type ExportSnapshot = {
   envelope: ThemeEnvelope;
@@ -28,6 +29,8 @@ export type ExportSnapshot = {
   baseIsCurrent: boolean;
   /** True when every context evaluated, so the sources are valid. */
   sourceIsValid: boolean;
+  /** The Google Fonts families the theme loads in this browser (UX audit B9). */
+  webFonts?: readonly string[];
 };
 
 /** Evaluate and check one committed revision. */
@@ -61,6 +64,7 @@ export async function takeExportSnapshot(
     counts: countReport(report),
     baseIsCurrent,
     sourceIsValid: entries.every(([, evaluation]) => evaluation.ok),
+    webFonts: readWebFonts(envelope.id),
   };
 }
 

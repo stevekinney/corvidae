@@ -246,14 +246,42 @@ describe('sprite lane commands', () => {
     ).toThrow('found 2');
   });
 
-  it('mirrors the two lane steps of main.yml tests-slow', () => {
+  it('runs across the shards of main.yml tests-slow what one Sprite lane runs, each workspace once', () => {
     const workflow = readFileSync(join(repositoryRoot, '.github/workflows/main.yml'), 'utf8');
+    const job = workflow.split('\n  tests-slow:\n')[1]?.split('\n  browser:\n')[0] ?? '';
     const unquoted = (command: string) => command.replaceAll("'", '');
-    const mainArguments = /- run: bun run test:slow (.+)$/mu.exec(workflow)?.[1] ?? '';
-    const separate = /- run: bunx (turbo run test:slow .+)$/mu.exec(workflow)?.[1] ?? '';
-    expect(mainArguments).not.toBe('');
-    expect(separate).not.toBe('');
-    expect(unquoted(mainLaneCommand(rootScript, 1, false))).toEndWith(` ${mainArguments}`);
+    // The matrix is two JSON lists in one expression: every shard, then the shards of a run
+    // without `heavy_suites`.
+    const [heavy, light] = [...job.matchAll(/'(\[\{.+?\}\])'/gu)].map(
+      (match) => JSON.parse(match[1] as string) as { name: string; tasks: string }[],
+    );
+    expect(light?.map((shard) => shard.name)).toEqual(['root']);
+    expect(heavy?.find((shard) => shard.name === 'root')).toEqual(light?.[0] as never);
+
+    const lane = unquoted(mainLaneCommand(rootScript, 1, false));
+    const filters = (command: string, prefix: string) =>
+      command
+        .split(' ')
+        .filter((word) => word.startsWith(prefix))
+        .map((word) => word.slice(prefix.length))
+        .toSorted();
+    const tasks = (command: string) =>
+      command.split(' ').filter((word) => /^test(:[a-z]+)+$/u.test(word));
+    const rest = ` ${heavy?.find((shard) => shard.name === 'rest')?.tasks ?? ''} `;
+    const named = (heavy ?? []).flatMap((shard) => filters(shard.tasks, '--filter=@'));
+    // Every task of the lane runs in some shard, a workspace with a shard of its own is left out of
+    // `rest`, and `rest` leaves out nothing else but what the lane itself leaves out.
+    expect([...new Set((heavy ?? []).flatMap((shard) => tasks(shard.tasks)))].toSorted()).toEqual(
+      tasks(lane).toSorted(),
+    );
+    expect(named.length).toBeGreaterThan(0);
+    expect(new Set(named).size).toBe(named.length);
+    expect(filters(rest, '--filter=!@')).toEqual(
+      [...named, ...filters(lane, '--filter=!@')].toSorted(),
+    );
+    expect(rest).toContain(' --continue ');
+
+    const separate = /- run: bunx (turbo run test:slow .+)$/mu.exec(job)?.[1] ?? '';
     expect(unquoted(separateLaneCommand(false))).toBe(separate);
   });
 

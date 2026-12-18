@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import Ajv2020 from 'ajv/dist/2020';
 import { Project } from 'ts-morph';
 
 import { generateSchemaForComponent, parseDefaultValue } from './generate-component-schema.ts';
+import { cinderSourceRoots } from './lib/component-families.ts';
 
 describe('parseDefaultValue', () => {
   test('a single-quoted @default value resolves to the plain string, not the doubled-quote form', () => {
@@ -50,10 +51,10 @@ describe('title snippet JSON schemas', () => {
   for (const component of ['callout', 'drawer'] as const) {
     test(`${component} preserves its string title contract`, () => {
       const schema = generateSchemaForComponent({
-        typesFilePath: join(
-          import.meta.dir,
-          `../../../components/core/src/components/${component}/${component}.types.ts`,
-        ),
+        // Core or the family workspace that holds the component, under the path it had in core.
+        typesFilePath: cinderSourceRoots()
+          .map((root) => join(root, 'src', 'components', component, `${component}.types.ts`))
+          .find((path) => existsSync(path)) as string,
         componentName: component,
       }).schema;
       const validate = new Ajv2020({ strict: false }).compile(schema);

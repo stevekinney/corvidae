@@ -501,7 +501,8 @@ describe('JsonDiffViewer identical values', () => {
   });
 
   test('says it in the words DiffStatistics uses for no change', async () => {
-    const { default: DiffStatistics } = await import('../diff-statistics/diff-statistics.svelte');
+    const { default: DiffStatistics } =
+      await import('@lostgradient/diff-statistics/components/diff-statistics/diff-statistics.svelte');
     const { container } = render(DiffStatistics, {
       props: { added: 0, removed: 0, modified: 0, zeroVisible: false },
     });

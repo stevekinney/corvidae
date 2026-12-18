@@ -9,9 +9,11 @@
       "default": "./src/index.ts"
     },
     "./manifest": "./.metadata/components.json",
+    "./token-readers": "./.metadata/token-readers.json",
     "./*/schema": "./.metadata/*/schema.json",
     "./*/variables": "./.metadata/*/variables.json",
-    "./*/examples": "./.metadata/*/examples.json"
+    "./*/examples": "./.metadata/*/examples.json",
+    "./*/constraints": "./.metadata/*/constraints.json"
   },
   "scripts": {
     "types": "bun ../../packages/component-tooling/scripts/emit-declarations.ts",
@@ -27,6 +29,7 @@
   "dependencies": {
     "@floating-ui/dom": "catalog:",
     "@lostgradient/cinder": "workspace:*",
+    "@lostgradient/foundation": "workspace:*",
     "@lostgradient/markdown": "workspace:*",
     "@milkdown/ctx": "catalog:",
     "@milkdown/kit": "catalog:",

@@ -11,6 +11,12 @@ export type TableSort = {
 };
 /** Vertical padding density for all cells in the table. */
 export type TableDensity = 'comfortable' | 'condensed' | 'spacious';
+
+/**
+ * Where a body cell's content sits in the height of its row, in the words of CSS `vertical-align`:
+ * `middle` centres it, `top` puts its first line at the top of the row.
+ */
+export type TableVerticalAlign = 'top' | 'middle';
 /** Section context value — set by TableHeader and TableBody, read by TableRow. */
 export type TableSectionContext = 'header' | 'body';
 /**
@@ -154,6 +160,14 @@ export type TableProps = Omit<HTMLTableAttributes, 'class'> & {
    * @default "comfortable"
    */
   density?: TableDensity;
+  /**
+   * Where every body cell's content sits in its row. `middle` centres each cell. `top` puts each
+   * cell's first line at the top of the row, so a row whose cells differ in height (a name over its
+   * provider, a figure with a note under it) keeps one line a reader can follow across it. A
+   * `TableCell`'s own `verticalAlign` overrides it for that cell. Header cells are not affected.
+   * @default "middle"
+   */
+  verticalAlign?: TableVerticalAlign;
   /**
    * Enables the leading selection column on the entire table. When true:
    * - The single `TableRow` inside `TableHeader` renders a leading `<th>`

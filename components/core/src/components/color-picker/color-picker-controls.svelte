@@ -1,7 +1,10 @@
 <script lang="ts">
   import { default as CopyButton } from '../copy-button/index.ts';
 
-  import { isOpaqueForFormat, type ColorOutputFormat } from '../../utilities/color-format.ts';
+  import {
+    isOpaqueForFormat,
+    type ColorOutputFormat,
+  } from '@lostgradient/foundation/utilities/color-format.ts';
 
   type ColorPickerControlsProps = {
     gradientId: string;
@@ -190,7 +193,8 @@
       class="cinder-color-picker__format"
       disabled={!internalValue || disabled}
     >
-      <span class="cinder-color-picker__hex-value">{hexValue || '—'}</span>
+      <!-- Named like the RGB and HSL rows: an unlabeled hex value read as a stray string. -->
+      <span>HEX <span class="cinder-color-picker__hex-value">{hexValue || '—'}</span></span>
     </CopyButton>
     <CopyButton
       value={formatRgb}

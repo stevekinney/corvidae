@@ -7,7 +7,8 @@
  * button beside it.
  *
  * The scan is textual, in each non-test Svelte file under `applications/interborough/src`,
- * `components/chat/src`, the `examples/` folder beside each Cinder and Editor component, and
+ * `components/chat/src`, Cinder's examples in `components/examples`, the `examples/` folder beside
+ * each Editor component, and
  * `applications/playground/src`. It resolves a label when it is
  *
  * - a string literal,
@@ -41,8 +42,9 @@ import { lineOf, repositoryRoot, runCountGuard } from './owner-rule-guard-suppor
 export const SCANNED_DIRECTORIES = [
   'applications/interborough/src',
   'components/chat/src',
-  // The examples beside each Cinder and Editor component, without the components themselves.
-  'components/core/src/components/*/examples',
+  // Cinder's examples, in the examples workspace, and those beside each Editor component, without
+  // the components themselves.
+  'components/examples/src/components/*/examples',
   'components/editor/src/lib/components/*/examples',
   'applications/playground/src',
 ];

@@ -7,7 +7,7 @@
  * another space, and nothing clamps. Callers that want a different space ask for it by name.
  */
 
-import { converter, formatCss, parse, type Color } from 'culori';
+import { converter, formatCss, formatHex, parse, type Color } from 'culori';
 
 import { inOutputGamut } from './theme-chroma-grid.ts';
 import type { JsonObject, JsonValue } from './theme-draft-types.ts';
@@ -246,6 +246,49 @@ export function oklchText(value: OklchValue): string {
 /** The authored value in its own space as CSS text. */
 export function authoredText(color: DtcgColor): string {
   return formatCss(toCulori(color)) ?? '';
+}
+
+/**
+ * The value as a person reads and types it (UX audit A8): the hex they typed when there is one,
+ * otherwise the authored space with each channel rounded to what an eye can tell apart (three
+ * places, one for hue and percentages). `authoredText` stays exact for painting and comparing.
+ */
+export function displayText(color: DtcgColor): string {
+  if (typedHex(color) !== null) return color.hex!;
+  return authoredText(stepRounded(color));
+}
+
+const decimalsOf = (step: number): number => Math.max(0, Math.round(-Math.log10(step)));
+
+/**
+ * Each channel rounded to its own step, the precision its field edits (three places for
+ * lightness and chroma, one for hue and percentages), so a dragged picker, the text and the
+ * channel fields agree (UX audit A8). The authored space is kept; a typed hex is dropped.
+ */
+export function stepRounded(color: DtcgColor): DtcgColor {
+  const definition = bySpace.get(color.colorSpace);
+  if (definition === undefined) return color;
+  const components = color.components.map((part, index) =>
+    part === 'none' ? part : roundTo(part, decimalsOf(definition.channels[index]!.step)),
+  );
+  const alpha = colorAlpha(color);
+  return {
+    colorSpace: color.colorSpace,
+    components,
+    ...(alpha === 1 ? {} : { alpha: roundTo(alpha, 3) }),
+  };
+}
+
+/**
+ * The hex a person typed, when it still says what the channels say: an opaque sRGB color whose
+ * hex matches its components. A Display P3 value's sRGB fallback is not what was typed.
+ */
+function typedHex(color: DtcgColor): string | null {
+  if (color.hex === undefined || color.colorSpace !== 'srgb' || colorAlpha(color) !== 1)
+    return null;
+  if (color.components.some((part) => part === 'none')) return null;
+  const [r, g, b] = color.components as [number, number, number];
+  return formatHex({ mode: 'rgb', r, g, b }) === color.hex.toLowerCase() ? color.hex : null;
 }
 
 /** Replace one channel; the authored space and alpha are kept. */

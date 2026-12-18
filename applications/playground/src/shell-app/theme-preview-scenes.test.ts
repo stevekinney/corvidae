@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 
 import { discoverExamples } from '../discover.ts';
-import { THEME_PREVIEW_EXAMPLE_LOADERS } from './theme-preview-example-loaders.ts';
 import {
-  DEFAULT_THEME_PREVIEW_SCENE_ID,
   THEME_PREVIEW_CATEGORIES,
   THEME_PREVIEW_SCENES,
   THEME_PREVIEW_STATES,
   themePreviewExampleIds,
   themePreviewSceneById,
-  themePreviewScenesInCategory,
 } from './theme-preview-scenes.ts';
 
 describe('the preview scene manifest', () => {
@@ -67,16 +64,12 @@ describe('the preview scene manifest', () => {
 
   it('backs every category except Foundations with at least one example', () => {
     for (const category of THEME_PREVIEW_CATEGORIES) {
-      const scenes = themePreviewScenesInCategory(category);
+      const scenes = THEME_PREVIEW_SCENES.filter((scene) => scene.category === category);
       expect(scenes.length).toBeGreaterThan(0);
       for (const scene of scenes) {
         expect(scene.examples.length > 0).toBe(category !== 'Foundations');
       }
     }
-  });
-
-  it('opens on a scene that exists', () => {
-    expect(themePreviewSceneById(DEFAULT_THEME_PREVIEW_SCENE_ID)).toBeDefined();
   });
 
   it('composes the Application scene from the settings form, then the summary and overlay actions', () => {
@@ -113,11 +106,5 @@ describe('the preview scene manifest', () => {
       'forms/select-with-error',
       'forms/checkbox-with-error',
     ]);
-  });
-
-  it('has a lazy loader for exactly the examples the scenes reference', () => {
-    expect(Object.keys(THEME_PREVIEW_EXAMPLE_LOADERS).toSorted()).toEqual(
-      [...themePreviewExampleIds()].toSorted(),
-    );
   });
 });

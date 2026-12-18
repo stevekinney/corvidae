@@ -332,7 +332,7 @@ describe('DatePicker', () => {
   test('the errorless live region has no layout footprint (shared _form-field-error.css, CIN-315 follow-up)', async () => {
     const datePickerCss = await Bun.file(new URL('./date-picker.css', import.meta.url)).text();
     const sharedErrorCss = await Bun.file(
-      new URL('../../styles/components/_form-field-error.css', import.meta.url),
+      new URL(import.meta.resolve('@lostgradient/foundation/components/_form-field-error.css')),
     ).text();
     const removeStyles = injectStrippedStyles(datePickerCss, sharedErrorCss);
     try {

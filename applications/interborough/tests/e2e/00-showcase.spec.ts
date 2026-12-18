@@ -528,7 +528,7 @@ test.describe('/agents retained offline list (COR-2023 15a)', () => {
         window.dispatchEvent(new Event('visibilitychange'));
       });
       await expect(banner).toContainText('You’re offline.');
-      await expect(banner).toContainText('Showing what loaded as of 10:44 AM CST.');
+      await expect(banner).toContainText('Showing what loaded as of 10:44\u00a0AM CST.');
       await expect(banner).toContainText('Changes are off until you’re back.');
       await expect(banner).toContainText('Retrying in 1 s.');
       await expect(banner.getByRole('button', { name: 'Try again' })).toBeVisible();
@@ -616,7 +616,7 @@ for (const width of [320, 375, 1280] as const) {
     expect(drawerBox!.y + drawerBox!.height).toBeLessThanOrEqual(
       await page.evaluate(() => window.innerHeight),
     );
-    await expect(composer).toHaveValue('What did I approve yesterday?');
+    await expect(composer).toHaveText('What did I approve yesterday?');
     const send = page.getByRole('button', { name: 'Send message' });
     await expect(send).toBeDisabled();
     if (width === 320) {
@@ -651,7 +651,7 @@ for (const width of [320, 375, 1280] as const) {
 
     await context.setOffline(false);
     await expect(banner, `new chat at ${width}px back online`).toHaveCount(0);
-    await expect(composer).toHaveValue('What did I approve yesterday?');
+    await expect(composer).toHaveText('What did I approve yesterday?');
     await expect(offlineDrawer).toHaveCount(0);
     await expect(page.getByText('Off until it’s back')).toHaveCount(0);
   });

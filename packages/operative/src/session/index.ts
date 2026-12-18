@@ -25,7 +25,11 @@ export type {
   SessionHandleContext,
   SessionRunOptions,
 } from './session-handle';
-export { reconcileTerminalRunRef } from './session-handle-support';
+export {
+  appendConversationMessages,
+  historyThroughMessage,
+  reconcileTerminalRunRef,
+} from './session-handle-support';
 export { MissingRunOptionsError } from './session-handle-types';
 export {
   SESSION_FORKED_FROM_MESSAGE_METADATA_KEY,

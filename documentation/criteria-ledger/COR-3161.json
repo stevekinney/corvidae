@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3161",
+  "branch": "worktree-wf_4489f31b-c60-3",
+  "checkedAt": "ddfa16262602fcb14a42be02ef829d7309ad7363",
+  "briefVersion": "d2ff6881ceec",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "build.test.ts builds bun and workers"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "document load answers 307 and Location"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "code read only: client/index.ts follows a redirect control thrown by a universal load; no browser run on this host"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "error 418 renders boundary in test"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "browser outputs lack createApplication and node:async_hooks"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "README names /universal"
+    }
+  ]
+}

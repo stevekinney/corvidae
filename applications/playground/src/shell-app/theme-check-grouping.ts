@@ -41,6 +41,18 @@ export function acrossMotionKey(record: ReportRecord): string {
   return `${base}:${colorModeOf(record.context)}|${record.severity ?? 'advisory'}`;
 }
 
+/** Distinct passes or exemptions, counted once across motion settings as the findings are. */
+export function distinctOutcome(
+  records: readonly ReportRecord[],
+  outcome: ReportRecord['outcome'],
+): number {
+  return new Set(
+    records
+      .filter((record) => record.severity === null && record.outcome === outcome)
+      .map(acrossMotionKey),
+  ).size;
+}
+
 /** Distinct findings of one severity, counted as the checks list shows them. */
 export function distinctOfSeverity(records: readonly ReportRecord[], severity: Severity): number {
   return groupAcrossMotion(records.filter((record) => record.severity === severity)).length;
@@ -87,13 +99,29 @@ const MOTION_LABELS: Record<string, string> = {
   'forced-reduced-motion': 'forced reduced motion',
 };
 
-/** "light mode, every motion setting" or "dark mode, reduced motion". */
+/**
+ * "light mode" or "dark mode, reduced motion". A finding that holds in every motion setting, as
+ * nearly all do, names only its color mode: the checks' scope line already says every motion
+ * setting was checked, and repeating it on each finding buried the part that differs (UX audit C5).
+ */
 export function describeContexts(contexts: readonly ThemeContextId[]): string {
   const modes = [...new Set(contexts.map(colorModeOf))];
   const motions = [...new Set(contexts.map((context) => context.split('/')[1]!))];
-  const motion =
-    motions.length === Object.keys(MOTION_LABELS).length
-      ? 'every motion setting'
-      : motions.map((entry) => MOTION_LABELS[entry] ?? entry).join(', ');
-  return `${modes.join(' and ')} mode, ${motion}`;
+  const mode = `${modes.join(' and ')} mode`;
+  if (motions.length === Object.keys(MOTION_LABELS).length) return mode;
+  return `${mode}, ${motions.map((entry) => MOTION_LABELS[entry] ?? entry).join(', ')}`;
+}
+
+/**
+ * Any set of contexts in words, one color mode at a time: "light mode, every motion setting; dark
+ * mode, reduced motion". `describeContexts` names a set as modes times motions, which is exact
+ * only when every mode has the same motions; one mode at a time it always is.
+ */
+export function describeContextsByMode(contexts: readonly ThemeContextId[]): string {
+  const byMode = new Map<string, ThemeContextId[]>();
+  for (const context of contexts) {
+    const mode = colorModeOf(context);
+    byMode.set(mode, [...(byMode.get(mode) ?? []), context]);
+  }
+  return [...byMode.values()].map((group) => describeContexts(group)).join('; ');
 }

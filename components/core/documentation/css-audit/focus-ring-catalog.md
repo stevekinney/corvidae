@@ -121,7 +121,7 @@ Every Bucket A and most Bucket B sites have a sibling `@media (forced-colors: ac
 
 ## Migration plan (B.3b)
 
-1. Add `--_cinder-focus-ring-shadow` to `:root` in `src/styles/foundation.css`.
+1. Add `--_cinder-focus-ring-shadow` to `:root` in `components/foundation/src/styles/foundation.css`.
 2. In each Bucket A file, replace the two-line `box-shadow: 0 0 0 offset offset-color, 0 0 0 calc(offset + width) ring-color` declaration with `box-shadow: var(--_cinder-focus-ring-shadow);`. Leave the `outline: var(--cinder-ring-width) solid transparent;` line as-is — it is the transparent outline that forced-colors mode replaces. Leave every other bucket alone.
 3. Bucket A′ files are intentionally not migrated; they expose a per-component color override variable that requires the inline formula. Documented above.
 

@@ -84,7 +84,9 @@ describe('postgres key-value query constants (default unqualified table)', () =>
 
 describe('batch-collapse queries (#469)', () => {
   it('reads conditions with one key = ANY($1)', () => {
-    expect(defaultQueries.selectValuesByKeys).toBe('SELECT key, value FROM kv WHERE key = ANY($1)');
+    expect(defaultQueries.selectValuesByKeys).toBe(
+      'SELECT key, value FROM kv WHERE key = ANY($1) ORDER BY key FOR UPDATE',
+    );
   });
 
   it('upserts puts with one unnest-driven multi-row INSERT', () => {

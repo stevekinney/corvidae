@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   import type { CallToActionProps } from './call-to-action.types.ts';
 

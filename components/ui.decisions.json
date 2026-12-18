@@ -1,0 +1,355 @@
+{
+  "version": 1,
+  "decisions": [
+    {
+      "id": "white-light-page-quiet-hairline",
+      "decision": "In light mode the page canvas is the same white as the surfaces, and a white panel parts from it by the quiet structural hairline (about 1.4:1), not by a fill step.",
+      "kind": "owner",
+      "source": "COR-2697; components/core/documentation/tokens.md (--cinder-surface-canvas row); components/core/src/styles/white-canvas-edges.test.ts",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-25",
+      "conditions": ["theme: light"],
+      "subject": "--cinder-surface-canvas, --cinder-border, --_cinder-page-edge",
+      "meta": {
+        "rows": [3, 209, 216],
+        "pinnedBy": "components/core/src/styles/white-canvas-edges.test.ts"
+      }
+    },
+    {
+      "id": "dark-parts-by-fill-no-page-edge",
+      "decision": "In dark mode the canvas sits a fill step below the surface, so a panel parts from the page by fill and draws no page edge; a default (edge none) card has a transparent page edge.",
+      "kind": "owner",
+      "source": "COR-2697; components/core/documentation/tokens.md (--cinder-surface-canvas row); components/core/src/components/card/card-css-contract.test.ts",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-25",
+      "conditions": ["theme: dark"],
+      "subject": "--_cinder-page-edge, Card edge none",
+      "meta": {
+        "rows": [100, 206, 207, 208, 218, 306, 326, 327],
+        "pinnedBy": "components/core/src/styles/white-canvas-edges.test.ts"
+      }
+    },
+    {
+      "id": "checkbox-task-circle",
+      "decision": "The Checkbox task variant is a 20px circle that keeps the same checked accent fill and check glyph as the square 18px box.",
+      "kind": "owner",
+      "source": "COR-2316; components/core/src/components/checkbox/checkbox-task.test.ts; components/core/src/components/checkbox/checkbox.css",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-11",
+      "subject": "Checkbox variant=task",
+      "meta": {
+        "rows": [17, 34],
+        "pinnedBy": "components/core/src/components/checkbox/checkbox-task.test.ts"
+      }
+    },
+    {
+      "id": "docked-sheet-actions-wrap-reverse",
+      "decision": "In a docked phone sheet the footer actions share one row, the secondary actions at their own width and the confirmation filling the rest; when they do not fit one line the confirmation wraps above the others (flex-wrap: wrap-reverse).",
+      "kind": "owner",
+      "source": "COR-2448 AC5; components/core/src/components/modal/modal.css; components/core/src/components/modal/modal-sheet.test.ts",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-17",
+      "conditions": ["sheet: docked"],
+      "subject": "Modal footer, ConfirmDialog actions",
+      "meta": {
+        "rows": [84],
+        "pinnedBy": "components/core/src/components/modal/modal-sheet.test.ts"
+      }
+    },
+    {
+      "id": "filled-field-inset-fill-same-edge",
+      "decision": "A filled Input, Select, Textarea or SearchField is an inset fill inside the same 1px control edge, so the boundary keeps its 3:1 contrast where the fill alone is about 1.1:1.",
+      "kind": "owner",
+      "source": "COR-2313; components/core/src/styles/filled-appearance.test.ts",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-11",
+      "subject": "Input, Select, Textarea, SearchField appearance=filled",
+      "meta": {
+        "rows": [210],
+        "pinnedBy": "components/core/src/styles/filled-appearance.test.ts"
+      }
+    },
+    {
+      "id": "segmented-control-scrolls-never-wraps",
+      "decision": "A SegmentedControl is as wide as its options and no wider, never wraps, and scrolls sideways with no scrollbar when it runs out of room; the scroll box hands the options' focus-ring room back with a matching negative margin, and the selected segment draws a 1px contrast-tier ring.",
+      "kind": "owner",
+      "source": "COR-2312; components/core/src/components/segmented-control/segmented-control.css; components/core/src/components/segmented-control/segmented-control-width.test.ts",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-11",
+      "subject": "SegmentedControl",
+      "meta": {
+        "rows": [284],
+        "pinnedBy": "components/core/src/components/segmented-control/segmented-control-width.test.ts"
+      }
+    },
+    {
+      "id": "segmented-control-overflow-select-opt-in",
+      "decision": "With overflow=\"select\" a single-choice SegmentedControl draws the same options as a Select when its segments do not fit, and returns to the strip when the room is there; the default overflow is scroll.",
+      "kind": "owner",
+      "source": "COR-2181; components/core/src/components/segmented-control/segmented-control.types.ts; components/core/src/components/segmented-control/README.md",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-18",
+      "subject": "SegmentedControl overflow",
+      "meta": {
+        "rows": [284],
+        "pinnedBy": "components/core/src/components/segmented-control/segmented-control-overflow.test.ts"
+      }
+    },
+    {
+      "id": "segmented-control-stacks-when-not-fit",
+      "decision": "A horizontal SegmentedControl whose options do not fit the room it has falls back to a stacked radio list, one full-width option per row, instead of cutting the last option off; a density=\"toolbar\" control never stacks.",
+      "kind": "owner",
+      "source": "COR-2448 AC3; components/core/src/components/segmented-control/segmented-control-fit.test.ts; components/core/src/components/segmented-control/README.md",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-17",
+      "subject": "SegmentedControl stacked form",
+      "meta": {
+        "rows": [287],
+        "pinnedBy": "components/core/src/components/segmented-control/segmented-control-fit.test.ts"
+      }
+    },
+    {
+      "id": "status-dot-neutral-dot-for-running",
+      "decision": "A neutral, info or pending StatusDot is drawn in the border-contrast colour (pending as a hollow ring), so a Running dot is not a blue point of interest; the accent and status hues are kept for what needs attention.",
+      "kind": "owner",
+      "source": "COR-2314; components/core/src/components/status-dot/status-dot.css (neutral, info and pending rule); components/core/src/components/status-dot/status-dot.words.test.ts",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-11",
+      "subject": "StatusDot",
+      "meta": {
+        "rows": [396],
+        "pinnedBy": "components/core/src/components/status-dot/status-dot.words.test.ts"
+      }
+    },
+    {
+      "id": "page-header-phone-title-full-row",
+      "decision": "On a narrow PageHeader (container under 32rem) the title takes the full row; an inline status drops under it, every action but the create plus drops to its own row, and the plus stays beside the title.",
+      "kind": "owner",
+      "source": "Owner decision reversing COR-2337; components/core/src/components/page-header/page-header.css; components/core/src/components/page-header/page-header.test.ts",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-11",
+      "conditions": ["width: container under 32rem"],
+      "subject": "PageHeader",
+      "meta": {
+        "rows": [296],
+        "pinnedBy": "components/core/src/components/page-header/page-header.test.ts"
+      }
+    },
+    {
+      "id": "page-header-create-primary-plus",
+      "decision": "The PageHeader create action is a primary icon-only plus whose label is only its accessible name and hover title (secondary under a full-page error, drawn last in the actions region).",
+      "kind": "owner",
+      "source": "Owner, 2026-12-15, cited in components/core/src/components/page-header/page-header.test.ts (create action describe block)",
+      "decidedBy": "owner",
+      "decidedAt": "2026-12-15",
+      "subject": "PageHeader create action",
+      "meta": {
+        "rows": [297],
+        "pinnedBy": "components/core/src/components/page-header/page-header.test.ts"
+      }
+    },
+    {
+      "id": "banner-message-measure-and-pretty-wrap",
+      "decision": "A Banner message never runs wider than 90ch and wraps with text-wrap: pretty (chosen over balance) so its last line is never a lone word.",
+      "kind": "owner",
+      "source": "Owner, 2026-11-29 for pretty, 90ch the owner's ninety-character measure (undated); components/core/src/components/banner/banner.css; components/core/src/components/banner/banner-layout.test.ts",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-29",
+      "subject": "Banner message",
+      "meta": {
+        "rows": [269, 270],
+        "pinnedBy": "components/core/src/components/banner/banner-layout.test.ts"
+      }
+    },
+    {
+      "id": "data-list-row-hairline-inset",
+      "decision": "A DataList draws a quiet hairline between its rows, inset to the row's text, and none after the last row of a list or group: the one exception to \"no rules inside groups\".",
+      "kind": "owner",
+      "source": "Owner delegated decision, 2026-11-25; components/core/src/components/data-list/data-list.css (Row separators); components/core/src/components/data-list/data-list-separators.test.ts",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-25",
+      "subject": "DataList row separators",
+      "meta": {
+        "rows": [121, 122],
+        "pinnedBy": "components/core/src/components/data-list/data-list-separators.test.ts"
+      }
+    },
+    {
+      "id": "tool-call-rail-waiting-badge-after-name",
+      "decision": "A ToolCallRail row that waits on the user shows a warning Badge right after the tool name, never words in the result column; the badge is never cut off.",
+      "kind": "owner",
+      "source": "COR-2438; components/core/src/components/tool-call-rail/tool-call-rail.css; components/core/src/components/tool-call-rail/tool-call-rail.test.ts",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-21",
+      "subject": "ToolCallRail waiting badge",
+      "meta": {
+        "rows": [403],
+        "pinnedBy": "components/core/src/components/tool-call-rail/tool-call-rail.test.ts"
+      }
+    },
+    {
+      "id": "approval-card-metadata-gap-and-weight",
+      "decision": "ApprovalCard tells its metadata pieces apart by a gap between sibling elements and a step in weight or colour, never by a drawn comma or middle dot.",
+      "kind": "owner",
+      "source": "COR-2445 AC12; components/core/src/components/metadata-separators.test.ts",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-18",
+      "subject": "ApprovalCard metadata",
+      "meta": {
+        "rows": [405, 428],
+        "pinnedBy": "components/core/src/components/metadata-separators.test.ts"
+      }
+    },
+    {
+      "id": "dark-control-edges-3to1-structural-quiet",
+      "decision": "In dark mode the control edges (border.control, its hover, the secondary button border) clear 3:1 on the surface they are drawn over, while the structural border tiers are deliberately not held to 3:1.",
+      "kind": "owner",
+      "source": "COR-2440 AC14, owner decision of 2026-11-17 (\"which dark borders reach 3:1\": controls only); components/tokens/src/styles/check-token-contrast-borders.test.ts; components/tokens/src/tokens/retuned-theme-values.test.ts",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-17",
+      "conditions": ["theme: dark"],
+      "subject": "--cinder-border-control, --cinder-border",
+      "meta": {
+        "rows": [445],
+        "pinnedBy": "components/tokens/src/styles/check-token-contrast-borders.test.ts"
+      }
+    },
+    {
+      "id": "disabled-never-fades-with-opacity",
+      "decision": "A disabled component is repainted with colour tokens (text-disabled, surface-inset, fill-disabled, a filter for a bare graphic), never faded with a fractional opacity.",
+      "kind": "owner",
+      "source": "COR-2303; components/foundation/src/styles/disabled-opacity.test.ts (guard)",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-11",
+      "subject": "disabled states, --cinder-opacity-disabled",
+      "meta": {
+        "pinnedBy": "components/foundation/src/styles/disabled-opacity.test.ts"
+      }
+    },
+    {
+      "id": "no-accent-stripe",
+      "decision": "A status surface is a tint and an icon inside one edge and a selected row is a tint only; no accent stripe (a thicker or saturated border-inline-start) remains on Callout, vertical NavigationItem, RunStepTimeline panels and lanes, CapabilityGate's callout, NavigationBar's mobile active row or JsonSchemaEditor's invalid row.",
+      "kind": "owner",
+      "source": "COR-1821; components/core/src/styles/accent-stripe.test.ts (guard)",
+      "decidedBy": "owner",
+      "decidedAt": "2026-10-30",
+      "subject": "accent stripe, border-inline-start",
+      "meta": {
+        "pinnedBy": "components/core/src/styles/accent-stripe.test.ts"
+      }
+    },
+    {
+      "id": "container-root-no-structural-border",
+      "decision": "A container root draws no structural-tier border (border, border-muted, border-strong) unless it is a panel, floating surface, status or small chip named in the allowlist; a new card-like container chooses a tone or a shadow.",
+      "kind": "owner",
+      "source": "COR-2311; components/core/src/styles/border-tier-container-roots.slow.test.ts (guard with named exceptions)",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-10",
+      "subject": "container root borders",
+      "meta": {
+        "pinnedBy": "components/core/src/styles/border-tier-container-roots.slow.test.ts"
+      }
+    },
+    {
+      "id": "no-middle-dot-or-comma-separators",
+      "decision": "Pieces of copy are never separated by a middle dot (U+00B7) or a comma; each piece is its own element told apart by a space and a step in weight or colour, a line break, or a description list.",
+      "kind": "owner",
+      "source": "Owner standing order (COR-2335, COR-2336, COR-2449); AGENTS.md; scripts/check-middle-dot-separators.ts; documentation/repository/owner-rules.json (no-middle-dot-separators)",
+      "decidedBy": "owner",
+      "decidedAt": "2026-11-10",
+      "subject": "interface copy separators",
+      "meta": {
+        "pinnedBy": "scripts/check-middle-dot-separators.test.ts"
+      }
+    },
+    {
+      "id": "autocomplete-help-text-wraps-at-field-width",
+      "decision": "The Autocomplete help text has no max-width of its own. It uses the field's width and wraps at word boundaries, so a line that ends a little short of the field edge is normal wrapping and not a defect.",
+      "kind": "reviewed",
+      "source": "independent review, round 4, proposal autocomplete [3]:e4e99a21",
+      "decidedBy": "independent review, round 4",
+      "decidedAt": "2026-12-17",
+      "subject": "autocomplete, cinder-form-field__description",
+      "where": {
+        "pages": ["autocomplete--*"],
+        "elements": ["cinder-form-field__description"]
+      },
+      "conditions": [
+        "the help text sits under the field and spans the field width",
+        "viewport 1280 wide"
+      ],
+      "meta": {
+        "proposal": "autocomplete [3]:e4e99a21",
+        "component": "autocomplete [3]",
+        "lane": "forms-a-b",
+        "class": "judge-misread"
+      }
+    },
+    {
+      "id": "json-viewer-chevron-glyph-small-toggle-is-whole-row",
+      "decision": "The JsonViewer expand/collapse chevron glyph may stay small because the glyph is not the pointer target: the toggle button is the whole row (full width flex), and under a coarse pointer it takes the touch-target minimum in both dimensions. A finding that the chevrons are small targets is not a defect. This does not cover the grey code well nested inside the titled panel card.",
+      "kind": "reviewed",
+      "source": "independent review, round 4, proposal json-viewer:d197bf4b",
+      "decidedBy": "independent review, round 4",
+      "decidedAt": "2026-12-17",
+      "subject": "json-viewer",
+      "conditions": [
+        "the toggle is a button that spans the viewer's full inline size",
+        "under a coarse pointer the toggle has the touch-target minimum size"
+      ],
+      "meta": {
+        "proposal": "json-viewer:d197bf4b",
+        "component": "json-viewer",
+        "lane": "records",
+        "class": "pinned-by-test"
+      }
+    },
+    {
+      "id": "filter-bar-disabled-select-dashed-edge",
+      "decision": "A disabled select in the filter bar draws the library-wide dashed disabled edge, which is the cue that does not depend on tone (core/src/styles/disabled-field-edge.test.ts). It also has a grey fill, dimmed text and a rectangular shape. The facet add chip is a transparent pill with a plus sign and a dashed edge. The two are distinguishable, so the shared dashed edge is accepted. This is a reviewed decision, not an owner decision.",
+      "kind": "reviewed",
+      "source": "independent review, round 4, proposal filter-bar [33]:33ee0f9f",
+      "decidedBy": "independent review, round 4",
+      "decidedAt": "2026-12-17",
+      "subject": "filter-bar",
+      "where": {
+        "pages": ["filter-bar*"],
+        "elements": ["select"]
+      },
+      "conditions": [
+        "the dashed edge on the select comes from the shared disabled-field rule in foundation _input-frame.css",
+        "the disabled select keeps its dimmed fill and text and its rectangular shape, distinct from the pill-shaped add chip",
+        "the add chip keeps its plus icon"
+      ],
+      "meta": {
+        "proposal": "filter-bar [33]:33ee0f9f",
+        "component": "filter-bar [33]",
+        "lane": "forms-a-b",
+        "class": "pinned-by-test"
+      }
+    },
+    {
+      "id": "tool-call-rail-disclosure-chevron-present-at-375",
+      "decision": "The tool-call-rail group summary ('Used N tools') and its 'Show N more' rows show a disclosure chevron at the 375 px touch width, pointing right when collapsed and down when expanded. Plain tool rows are not disclosures and correctly carry no chevron. A finding that the 375 px rail has no chevron is a misread when the chevron is visible on the group summary.",
+      "kind": "reviewed",
+      "source": "independent review, round 4, proposal tool-call-rail:10138b96",
+      "decidedBy": "independent review, round 4",
+      "decidedAt": "2026-12-17",
+      "subject": "tool-call-rail",
+      "where": {
+        "pages": ["tool-call-rail*"],
+        "elements": ["Used 30 tools", "Show 10 more"]
+      },
+      "conditions": [
+        "capture width is 375 px",
+        "the capture shows a chevron on the group summary and on the Show N more rows"
+      ],
+      "meta": {
+        "proposal": "tool-call-rail:10138b96",
+        "component": "tool-call-rail",
+        "lane": "timelines",
+        "class": "judge-misread"
+      }
+    }
+  ]
+}

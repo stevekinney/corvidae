@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3177_COR-3178",
+  "branch": "bureau-temporal/b1-replay-and-capabilities",
+  "checkedAt": "7d1e5e7707",
+  "briefVersion": "31937238d428",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3177 AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/temporal/fixtures/bureau-temporal-0.1.0-session-history.json, recorded by the session test at tag bureau-temporal-v0.1.0 (c21a500f10be2fa4b9bf9aec144dc90438aecaa6); provenance note in its recordedAt field and in the guide"
+    },
+    {
+      "id": "COR-3177 AC2",
+      "status": "met-on-branch",
+      "evidence": "session-scenario.test-support.ts replays the fixture with Worker.runReplayHistory; bun scripts/bun-test.ts packages/bureau/src/temporal/session.integration.test.ts passes on the unchanged Workflow"
+    },
+    {
+      "id": "COR-3177 AC3",
+      "status": "met-on-branch",
+      "evidence": "Local uncommitted timer inserted before the first activity command made the checked-in history fail with DeterminismViolationError (Timer machine does not handle ActivityTaskScheduled, event 20); workflow.ts diff against base is empty. It inserted a command before an existing one rather than swapping two existing commands."
+    },
+    {
+      "id": "COR-3177 AC4",
+      "status": "met-on-branch",
+      "evidence": "The fresh record and replay in session-scenario.test-support.ts is unchanged and still passes"
+    },
+    {
+      "id": "COR-3177 AC5",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/documentation/temporal-execution.md section Keep recorded histories replaying"
+    },
+    {
+      "id": "COR-3178 AC1",
+      "status": "met-on-branch",
+      "evidence": "AgentExecutionDriver.capabilities has seventeen keys in weft-execution-driver.ts; the nine operation keys and values are unchanged on both drivers"
+    },
+    {
+      "id": "COR-3178 AC2",
+      "status": "met-on-branch",
+      "evidence": "driver.test.ts (Temporal) and weft-execution-driver.test.ts (Weft) assert both tables; both fail when a feature key is removed"
+    },
+    {
+      "id": "COR-3178 AC3",
+      "status": "met-on-branch",
+      "evidence": "session-scenario.test-support.ts deepEqual asserts seventeen keys; session test passes"
+    },
+    {
+      "id": "COR-3178 AC4",
+      "status": "met-on-branch",
+      "evidence": "Only two implementations of the driver type exist (Weft, Temporal); focused-checks type-check of bureau and evaluation passes"
+    },
+    {
+      "id": "COR-3178 AC5",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/README.md, packages/bureau/documentation/temporal-execution.md and documentation/repository/agent-product-boundaries.md edited"
+    },
+    {
+      "id": "COR-3178 AC6",
+      "status": "met-on-branch",
+      "evidence": "testing/evaluation/README.md names bureau.execution.capabilities and tells the reader to compare the keys before starting sessions on another engine"
+    }
+  ]
+}

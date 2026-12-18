@@ -73,6 +73,26 @@ describe('DiffReview component toolbar: copy', () => {
     );
   });
 
+  test.each([
+    ['succeeds', true],
+    ['fails', false],
+  ] as const)('focus stays on the Copy review button when the copy %s', async (_outcome, ok) => {
+    stubClipboard(ok);
+    const { getByRole } = render(DiffReviewToolbar, {
+      filterQuery: '',
+      onfilterchange: () => {},
+      gate: { blocked: false, pendingCount: 0 },
+      ongetcontent: () => ({ ok: true, value: '# Review feedback\n' }),
+      onopendrafts: () => {},
+    });
+    const button = getByRole('button', { name: 'Copy review' });
+    button.focus();
+    await fireEvent.click(button);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(button);
+  });
+
   test('an export-content error (e.g. drafts-pending) surfaces the same visible error path', async () => {
     stubClipboard(true);
     const { getByText, container } = render(DiffReviewToolbar, {

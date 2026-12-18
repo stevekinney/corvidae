@@ -1,9 +1,9 @@
 import { existsSync, watch, type FSWatcher } from 'node:fs';
-import { dirname, join, posix, relative } from 'node:path';
+import { basename, dirname, join, posix, relative } from 'node:path';
 
 import { resetProject } from './analyze.ts';
 import { fixtureBuildPromiseByKey } from './build-artifacts-shared.ts';
-import { COMPONENT_SOURCES, resetComponentExportNames } from './component-sources.ts';
+import { componentSources, resetComponentExportNames } from './component-sources.ts';
 import { invalidateDiscoveryCache } from './discover.ts';
 import { resetPlaygroundStylesheetBuilds } from './documentation-styles.ts';
 import { clearFixtureBundleCaches } from './fixture-bundle.ts';
@@ -302,15 +302,29 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
     //
     // A component's examples sit in that tree (`<component>/examples/`), so an edit to one
     // classifies as the precise `examples` scope instead (see `classifyPackageSourceChange`).
-    for (const componentSource of COMPONENT_SOURCES) {
-      const srcPath = join(componentSource.packageRoot, 'src');
-      const componentsDirectory = relative(srcPath, componentSource.componentsRoot);
-      created.push(
-        watchPath(srcPath, { recursive: true }, (_event, filename) => {
-          const scope = classifyPackageSourceChange(filename, componentsDirectory);
-          if (scope) scheduleRebuild(scope);
-        }),
-      );
+    // A source's components sit in its own package's `src` and, for Cinder, in the `src` of each
+    // family dependency core's manifest lists a component from: watch each of those trees. Its
+    // examples sit beside the components or, for Cinder, in the examples workspace's `src`.
+    for (const componentSource of componentSources()) {
+      const ownSource = join(componentSource.packageRoot, 'src');
+      const watched = new Map<string, string>();
+      const roots = new Set([
+        ...componentSource.componentRoots(),
+        ...componentSource.exampleRoots(),
+      ]);
+      for (const root of roots) {
+        const insideOwn = !relative(ownSource, root).startsWith('..');
+        const srcPath = insideOwn ? ownSource : dirname(root);
+        watched.set(srcPath, insideOwn ? relative(ownSource, root) : basename(root));
+      }
+      for (const [srcPath, componentsDirectory] of watched) {
+        created.push(
+          watchPath(srcPath, { recursive: true }, (_event, filename) => {
+            const scope = classifyPackageSourceChange(filename, componentsDirectory);
+            if (scope) scheduleRebuild(scope);
+          }),
+        );
+      }
     }
 
     // Markdown is a transitive dependency of the shell and page bundles, but
@@ -334,7 +348,7 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
     created.push(
       ...watchMetadataFiles(
         watchPath,
-        COMPONENT_SOURCES.flatMap((componentSource) => [
+        componentSources().flatMap((componentSource) => [
           join(componentSource.packageRoot, 'package.json'),
           componentSource.manifestPath,
         ]),

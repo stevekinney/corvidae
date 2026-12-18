@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { lstat, mkdtemp, readdir, readlink, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
@@ -17,9 +17,44 @@ import {
 import { isMetadataExport, sourceExportViolations } from './workspace-exports';
 
 const root = join(import.meta.dir, '..');
-const componentLibraries = ['core', 'chat', 'editor', 'terminal'];
-/** `tokens` lives in `components/` but holds no Svelte, so it keeps the plain library export contract. */
-const componentDirectoryLibraries = [...componentLibraries, 'tokens'];
+/**
+ * Cinder's family workspaces (COR-2087): core's `workspace:` dependencies beside it in
+ * `components/` that hold components. The extraction script writes them, so the test reads them
+ * from core's manifest rather than keeping a list.
+ */
+const cinderFamilies = Object.keys(
+  (
+    JSON.parse(readFileSync(join(root, 'components/core/package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>;
+    }
+  ).dependencies ?? {},
+)
+  .filter((name) => name.startsWith('@lostgradient/'))
+  .map((name) => name.slice('@lostgradient/'.length))
+  .filter(
+    (name) =>
+      !['foundation', 'tokens'].includes(name) &&
+      existsSync(join(root, 'components', name, 'src/components')),
+  );
+const componentLibraries = ['core', 'chat', 'editor', 'terminal', ...cinderFamilies];
+
+/**
+ * A Cinder family with no fast-lane test file, which therefore has no `test` script: `bun test`
+ * fails when it finds no test, so the extraction writes only the lanes a family has tests for.
+ */
+function isFamilyWithoutFastTests(directory: string): boolean {
+  const [parent, name] = directory.split('/');
+  if (parent !== 'components' || !cinderFamilies.includes(name ?? '')) return false;
+  for (const path of new Bun.Glob('src/**/*.test.ts').scanSync({ cwd: join(root, directory) })) {
+    if (!/\.(?:slow|integration)\.test\.ts$/.test(path)) return false;
+  }
+  return true;
+}
+/**
+ * `tokens` and `foundation` live in `components/` but are source workspaces rather than component
+ * libraries, so they keep the plain library export contract.
+ */
+const componentDirectoryLibraries = [...componentLibraries, 'tokens', 'foundation', 'examples'];
 const verificationLibraries = ['testing', 'evaluation', 'workerd'];
 /**
  * The private host of the root browser fixtures. It has no README or `scripts` field of its own:
@@ -49,7 +84,6 @@ const interboroughSourceConfigurations = [
 const libraries = [
   'backchannel',
   'backchannel-mcp',
-  'cinder-mcp',
   'bureau',
   'interborough-plugin',
   'operative',
@@ -68,6 +102,8 @@ const libraries = [
   'weft',
   'core',
   'tokens',
+  'foundation',
+  'examples',
   'chat',
   'editor',
   'markdown',
@@ -75,6 +111,7 @@ const libraries = [
   'workerd',
   'terminal',
   'ventriloquist',
+  ...cinderFamilies,
 ];
 
 /**
@@ -104,8 +141,9 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/weft',
   '@lostgradient/velveteen',
   '@lostgradient/cinder',
-  '@lostgradient/cinder-mcp',
   '@lostgradient/tokens',
+  '@lostgradient/foundation',
+  '@lostgradient/examples',
   '@lostgradient/chat',
   '@lostgradient/editor',
   '@lostgradient/markdown',
@@ -169,6 +207,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/ventriloquist',
   'armorer',
   'conversationalist',
+  ...cinderFamilies.map((name) => `@lostgradient/${name}`),
 ]);
 
 type Manifest = {
@@ -393,12 +432,16 @@ describe('internal workspace architecture', () => {
       const manifest = await readManifest(directory);
       const scripts = manifest.scripts ?? {};
 
+      const hasNoFastTests = isFamilyWithoutFastTests(directory);
       for (const script of ['lint', 'lint:fix', 'test', 'typecheck']) {
+        if (script === 'test' && hasNoFastTests) continue;
         expect(scripts[script], `${directory}: ${script}`).toBeString();
       }
       expect(scripts['lint'], directory).toContain('oxlint --deny-warnings');
       expect(scripts['lint:fix'], directory).toContain('oxlint --deny-warnings --fix');
-      if (directory === 'applications/playground') {
+      if (hasNoFastTests) {
+        expect(scripts['test'], directory).toBeUndefined();
+      } else if (directory === 'applications/playground') {
         // The playground isolates build-driving test files in fresh Bun processes, so its runner
         // is what must start `bun test`, through `scripts/run-bun-test.ts` like every wrapper.
         expect(
@@ -670,7 +713,11 @@ describe('internal workspace architecture', () => {
           // A generated stylesheet or JSON file can be absent in a fresh checkout.
           (path) =>
             existsSync(join(root, directory, path)) || TOKENS_GENERATED_OUTPUTS.includes(path),
-          { declarations: isComponentLibrary, assets: library === 'tokens' || library === 'core' },
+          {
+            declarations: isComponentLibrary,
+            assets: ['tokens', 'core', 'foundation', ...cinderFamilies].includes(library),
+            patterns: ['foundation', 'core', 'examples', ...cinderFamilies].includes(library),
+          },
         ),
         `${library} exports`,
       ).toEqual([]);
@@ -680,12 +727,25 @@ describe('internal workspace architecture', () => {
           if (isMetadataExport(subpath, target)) continue;
           // A stylesheet a component library republishes is an asset, not a typed source module.
           if (subpath.endsWith('.css')) continue;
+          // A source directory pattern (`./components/*`), checked above, lets the examples
+          // workspace import one file by subpath; it names source, not a declared entry.
+          // A Cinder family exposes its components the same way, to core and its sibling families,
+          // and its `./styles` entry is its own stylesheets, an asset.
+          if (
+            (library === 'core' || cinderFamilies.includes(library)) &&
+            typeof target === 'string' &&
+            (subpath.includes('*') || target.endsWith('.css'))
+          ) {
+            continue;
+          }
           expect(typeof target, `${library} ${subpath}`).toBe('object');
         }
         expect(manifest.scripts?.['types'], library).toMatch(/emit-declarations\.ts$/);
       }
       expect(await Bun.file(join(root, directory, 'src/index.ts')).exists()).toBe(true);
+      const hasNoFastTests = isFamilyWithoutFastTests(directory);
       for (const command of ['lint', 'lint:fix', 'test', 'typecheck']) {
+        if (command === 'test' && hasNoFastTests) continue;
         expect(manifest.scripts?.[command], `${library}: ${command}`).toBeString();
       }
       for (const command of Object.keys(manifest.scripts ?? {})) {

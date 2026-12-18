@@ -111,12 +111,11 @@
         labelVisible={false}
         size="sm"
         {options}
-        value={approval}
+        bind:value={() => approval, ask}
         disabled={!allowed || !form.approvalsEditable}
         mutating
         data-changes
         {...unclassifiedNever ? { description: copy.neverUnclassifiedHint } : {}}
-        onValueChange={ask}
       />
       {#if save?.kind === 'saving'}
         <span class="ib-access-row__saving" data-testid="agent-access-saving">

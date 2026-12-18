@@ -9,7 +9,7 @@ import {
   wcagLuminance,
 } from '../tokens/runtime/contrast/index.ts';
 import * as values from './check-token-contrast-test-values.ts';
-import { cinderSource } from './cinder-source.test-support.ts';
+import { cinderSource, foundationSource } from './cinder-source.test-support.ts';
 
 const {
   bg,
@@ -392,7 +392,7 @@ describe('field edges (COR-1814)', () => {
     combobox: cinderSource('components/combobox/combobox.css'),
     multiSelect: cinderSource('components/multi-select/multi-select.css'),
     textarea: cinderSource('components/textarea/textarea.css'),
-    inputFrame: cinderSource('styles/components/_input-frame.css'),
+    inputFrame: foundationSource('styles/components/_input-frame.css'),
   } as const;
 
   it('the field edge tokens alias the control border tiers', async () => {

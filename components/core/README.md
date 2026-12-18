@@ -75,6 +75,7 @@ import manifest from '@lostgradient/cinder/manifest' with { type: 'json' };
 import buttonSchema from '@lostgradient/cinder/button/schema' with { type: 'json' };
 import buttonVariables from '@lostgradient/cinder/button/variables' with { type: 'json' };
 import buttonExamples from '@lostgradient/cinder/button/examples' with { type: 'json' };
+import buttonConstraints from '@lostgradient/cinder/button/constraints' with { type: 'json' };
 ```
 
 `manifest.components` ties those files to each public component and records its identifier, category, tags, purpose, usage guidance, and related components. Its artifact paths are package-relative files.
@@ -82,7 +83,9 @@ import buttonExamples from '@lostgradient/cinder/button/examples' with { type: '
 - **Schema** (`./<component-id>/schema`): a JSON Schema document for the component's props.
 - **Variables** (`./<component-id>/variables`): the public CSS custom property names it declares.
 - **Examples** (`./<component-id>/examples`): canonical usage snippets, when it has them.
-- **Constraints**: cross-prop rules, authored as `src/components/<component-id>/<component-id>.constraints.json` when present.
+- **Constraints** (`./<component-id>/constraints`): cross-prop rules, authored as `src/components/<component-id>/<component-id>.constraints.json` when present.
+
+The package also exports `./token-readers`: for each component id, the design tokens its stylesheets read with `var()`, including through the shared stylesheets it imports.
 
 Use kebab-case component ids, such as `button` or `data-table`. Check the manifest's `hasConstraints` and `hasExamples` flags for optional artifacts.
 

@@ -2,6 +2,10 @@ import { existsSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
 import {
+  examplesPackageRoot,
+  familyPackageRoots,
+} from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
+import {
   manifestOutputPaths,
   prepareManifest,
   type ManifestLayout,
@@ -12,6 +16,21 @@ import { appFixtureDeclarations } from '../src/app-fixture-declarations.ts';
 const browserFixturesRoot = resolve(import.meta.dirname, '..');
 const repositoryRoot = resolve(browserFixturesRoot, '..', '..');
 const componentsDirectory = resolve(repositoryRoot, 'components');
+
+/**
+ * The directories holding Cinder's component folders: core's own, each family dependency's, which
+ * core's manifest lists components from, and the examples workspace's, which holds the fixtures
+ * that mount components of more than one family. A family added to core's dependencies has its
+ * fixtures scanned with no edit here.
+ */
+export function cinderComponentRoots(coreRoot: string): string[] {
+  const examples = examplesPackageRoot(coreRoot);
+  return [
+    resolve(coreRoot, 'src', 'components'),
+    ...familyPackageRoots(coreRoot).map((root) => resolve(root, 'src', 'components')),
+    ...(examples === undefined ? [] : [resolve(examples, 'src', 'components')]),
+  ];
+}
 
 /**
  * What the root suite's `prepareManifest` reads besides the fixture files: this layout, the
@@ -27,6 +46,15 @@ export const manifestCodeInputs: string[] = [
   'testing/browser-fixtures/scripts/prepare-manifest.ts',
   'testing/browser-fixtures/src/app-fixture-declarations.ts',
   'components/{chat,editor,terminal}/browser/fixture-declarations.ts',
+  'components/core/package.json',
+  'packages/component-tooling/scripts/lib/component-families.ts',
+  'packages/component-tooling/scripts/lib/component-meta.ts',
+  'packages/component-tooling/scripts/lib/decisions-ledger.ts',
+  'packages/component-tooling/scripts/lib/rule-claims.ts',
+  'packages/component-tooling/scripts/lib/settable-variables.ts',
+  'packages/component-tooling/src/loupe-rules.index.json',
+  'packages/component-tooling/scripts/discover-component-directories.ts',
+  'packages/component-tooling/src/manifest.meta.ts',
   'components/terminal/browser/fixtures/terminal/*.ts',
   'testing/testing/src/browser/prepare-manifest.ts',
   'testing/testing/src/browser/manifest.ts',
@@ -39,7 +67,7 @@ export const manifestCodeInputs: string[] = [
 export const defaultManifestLayout: ManifestLayout = {
   repositoryRoot,
   fixtureRoots: [
-    resolve(componentsDirectory, 'core', 'src', 'components'),
+    ...cinderComponentRoots(resolve(componentsDirectory, 'core')),
     resolve(componentsDirectory, 'chat', 'src', 'lib', 'components'),
   ],
   sourceRoot: resolve(browserFixturesRoot, 'src'),

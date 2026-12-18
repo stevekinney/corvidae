@@ -2,6 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 import { parse } from 'postcss';
 
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 /**
  * COR-2449 (AC10): a placeholder takes the same space as the shape it stands in for, so nothing
  * moves when the data arrives. happy-dom does no layout, so each test holds the declarations that
@@ -10,21 +12,23 @@ import { parse } from 'postcss';
  * specs.
  */
 async function sheet(path: string): Promise<string> {
-  return Bun.file(new URL(path, import.meta.url)).text();
+  return Bun.file(cinderPath(path, import.meta.url)).text();
 }
 
 const skeleton = await sheet('./skeleton.css');
 const table = await sheet('../table/table.css');
 const stackedListItem = await sheet('../stacked-list-item/stacked-list-item.css');
 const dataList = await sheet('../data-list/data-list.css');
-const groupLabel = await sheet('../../styles/components/_group-label.css');
+const groupLabel = await sheet(
+  import.meta.resolve('@lostgradient/foundation/components/_group-label.css'),
+);
 const groupedListItem = await sheet('../grouped-list-item/grouped-list-item.css');
 const formField = await sheet('../form-field/form-field.css');
 const formSection = await sheet('../form-section/form-section.css');
 const input = await sheet('../input/input.css');
 const card = await sheet('../card/card.css');
 const feed = await sheet('../feed/feed.css');
-const foundation = await sheet('../../styles/foundation.css');
+const foundation = await sheet(import.meta.resolve('@lostgradient/foundation/foundation.css'));
 
 /** A loaded status-first list draws no border of its own: not the list, and not a row. */
 function loadedHasNoFrame(): boolean {

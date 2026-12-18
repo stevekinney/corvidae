@@ -1,10 +1,10 @@
-import type { Snippet } from 'svelte';
-import type { DataAttributes, PadUnion } from '../../_internal/union-props.ts';
+import type { DataAttributes, PadUnion } from '@lostgradient/foundation/_internal/union-props.ts';
 import type {
   NavigationItemElementExtra,
   NavigationItemSharedHtmlAttributes,
-} from '../navigation-item/navigation-item.types.ts';
-import type { StatusDotStatus } from '../status-dot/status-dot.types.ts';
+} from '@lostgradient/navigation-item/components/navigation-item/navigation-item.types.ts';
+import type { StatusDotStatus } from '@lostgradient/status-dot/components/status-dot/status-dot.types.ts';
+import type { Snippet } from 'svelte';
 
 /**
  * Props for the SideNavigationItem component.

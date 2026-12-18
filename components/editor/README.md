@@ -39,6 +39,14 @@ This is intentional, not an oversight: a caller embedding a standalone diff view
 
 One sharp edge worth knowing: `toolbarActions`—documented as the way to add a button to the toolbar _without_ replacing it—is only rendered from inside the _built-in_ toolbar. Supplying both `toolbar` and `toolbarActions` silently drops `toolbarActions`, since the override branch never renders it. If you need both custom chrome and the extra action, put the action's markup directly inside your `toolbar` snippet instead of relying on `toolbarActions`.
 
+### MarkdownEditor reference schemes
+
+`MarkdownEditor`'s `referenceSchemes` prop turns `[label](scheme:id)` links of the schemes the host configures into inline, atomic reference chips that are stored as the same Markdown link, byte for byte. Links with any other scheme, and every `http`, `https`, `mailto` and `tel` link, stay ordinary links. A chip steps, deletes, copies and pastes as one unit, and its accessible name is the label (or the kind and the label). The [component README](src/lib/components/markdown-editor/README.md#reference-schemes) has the rules.
+
+### MarkdownEditor caret completion surface
+
+The editor draws no completion popup. `onCaretContextChange`, `getCaretContext()`, `getCaretRect()`, `getEditableElement()`, `onBeforeKeyDown` and `replaceBeforeCaret()` give a host the text before the caret, the caret's viewport rectangle, the editing element, a first look at every key, and an undoable replacement of the typed text with plain text or a chip. The caret rectangle and the editing element are exactly Cinder `CommandMenu`'s caret source (`{ element, getCaretRect }`), so no adapter sits between them. The [component README](src/lib/components/markdown-editor/README.md#caret-completion-surface) has the contract, and the "Mention completion that inserts a reference chip" example is a working `@` completion.
+
 ## Breaking changes
 
 ### MarkdownEditor loads Milkdown lazily (COR-1322)

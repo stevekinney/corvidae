@@ -7,6 +7,7 @@
     TableProps,
     TableSectionContext,
     TableSort,
+    TableVerticalAlign,
   } from './table.types.ts';
 </script>
 
@@ -31,11 +32,11 @@
     PHONE_VIEWPORT_BREAKPOINT,
     readViewportBreakpoint,
     useViewportBelow,
-  } from '../../_internal/viewport-below.svelte.ts';
-  import { getFramedSurfaceContext } from '../../_internal/framed-surface-context.ts';
-  import { classNames } from '../../utilities/class-names.ts';
-  import { useResizeObserver } from '../../utilities/use-resize-observer.svelte.ts';
-  import { overflowFadeEdges } from '../../utilities/attachments.ts';
+  } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
+  import { getFramedSurfaceContext } from '@lostgradient/foundation/_internal/framed-surface-context.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
+  import { overflowFadeEdges } from '@lostgradient/foundation/utilities/attachments.ts';
 
   const FIT_STACK_BREAKPOINT = '26rem';
 
@@ -44,6 +45,7 @@
     caption,
     stickyHeader = false,
     density = 'comfortable',
+    verticalAlign = 'middle',
     selectable = false,
     scrollable = true,
     frameless: framelessProp = false,
@@ -445,6 +447,7 @@
     class={classNames('cinder-table', className)}
     data-cinder-sticky-header={stickyHeader || undefined}
     data-cinder-density={density}
+    data-cinder-vertical-align={verticalAlign === 'top' ? 'top' : undefined}
     data-cinder-selectable={selectable || undefined}
     data-cinder-stacked={stacked || undefined}
     data-cinder-stack-card={stackCard || undefined}

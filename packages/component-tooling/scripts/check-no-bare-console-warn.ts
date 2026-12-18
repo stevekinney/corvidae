@@ -21,12 +21,16 @@
  */
 
 import { Glob } from 'bun';
-import { dirname, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cinderSourceRoots } from './lib/component-families.ts';
 import { DEFAULT_FILE_SCAN_CONCURRENCY, mapWithConcurrencyLimit } from './validation-utilities.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const componentsRoot = resolve(scriptDirectory, '../../../components/core/src/components');
+// Core's, the foundation workspace's and each Cinder family's components.
+const componentsRoots = cinderSourceRoots(resolve(scriptDirectory, '../../../components/core')).map(
+  (workspace) => join(workspace, 'src', 'components'),
+);
 
 /**
  * Component-relative paths permitted to call `console.warn` directly. Currently
@@ -44,24 +48,26 @@ export type BareConsoleWarnViolation = { filePath: string; lineNumber: number; l
 
 export async function scanBareConsoleWarn(): Promise<BareConsoleWarnViolation[]> {
   const glob = new Glob('**/*.{svelte,ts}');
-  const relativePaths: string[] = [];
-  for await (const relativePath of glob.scan({ cwd: componentsRoot })) {
-    if (!ALLOWED_FILES.has(relativePath)) relativePaths.push(relativePath);
+  const files: { root: string; relativePath: string }[] = [];
+  for (const root of componentsRoots) {
+    for await (const relativePath of glob.scan({ cwd: root })) {
+      if (!ALLOWED_FILES.has(relativePath)) files.push({ root, relativePath });
+    }
   }
 
   const violationGroups = await mapWithConcurrencyLimit(
-    relativePaths,
+    files,
     DEFAULT_FILE_SCAN_CONCURRENCY,
-    async (relativePath): Promise<BareConsoleWarnViolation[]> => {
+    async ({ root, relativePath }): Promise<BareConsoleWarnViolation[]> => {
       const violations: BareConsoleWarnViolation[] = [];
-      const absolutePath = resolve(componentsRoot, relativePath);
+      const absolutePath = resolve(root, relativePath);
       const source = await Bun.file(absolutePath).text();
       const lines = source.split('\n');
       for (let index = 0; index < lines.length; index++) {
         const line = lines[index]!;
         if (CONSOLE_WARN_PATTERN.test(line)) {
           violations.push({
-            filePath: relative(resolve(componentsRoot, '..', '..', '..'), absolutePath),
+            filePath: relative(resolve(root, '..', '..', '..'), absolutePath),
             lineNumber: index + 1,
             line: line.trim(),
           });

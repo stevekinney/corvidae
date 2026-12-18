@@ -2112,6 +2112,29 @@ describe('ApprovalCard row layout', () => {
     expect(queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
+  test('the decision layout spaces the asker from a context line only when one sits above it', () => {
+    const props = {
+      layout: 'decision' as const,
+      source: 'Tool runner',
+      requestedAt: '2026-11-02T10:30:00.000Z',
+    };
+    const alone = render(ApprovalCard, { props: refundRow(props) });
+    expect(
+      alone.container
+        .querySelector('.cinder-approval-card__asker')
+        ?.hasAttribute('data-cinder-after-context'),
+    ).toBe(false);
+    alone.unmount();
+
+    const context = createRawSnippet(() => ({ render: () => '<span>Test chat</span>' }));
+    const after = render(ApprovalCard, { props: refundRow({ ...props, context }) });
+    expect(
+      after.container
+        .querySelector('.cinder-approval-card__asker')
+        ?.hasAttribute('data-cinder-after-context'),
+    ).toBe(true);
+  });
+
   test('the decision layout omits a review control when its host supplies no delegate', () => {
     const { queryByRole } = render(ApprovalCard, {
       props: refundRow({ layout: 'decision' }),

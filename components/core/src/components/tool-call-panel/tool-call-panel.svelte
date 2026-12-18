@@ -20,14 +20,14 @@
   import {
     readViewportBreakpoint,
     useViewportBelow,
-  } from '../../_internal/viewport-below.svelte.ts';
-  import { phoneViewport } from '../../_internal/phone-viewport.svelte.ts';
-  import { classNames } from '../../utilities/class-names.ts';
+  } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
+  import { phoneViewport } from '@lostgradient/foundation/_internal/phone-viewport.svelte.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Button from '../button/button.svelte';
   import CopyButton from '../copy-button/copy-button.svelte';
   import Drawer from '../drawer/drawer.svelte';
-  import Spinner from '../spinner/spinner.svelte';
-  import Textarea from '../textarea/textarea.svelte';
+  import Spinner from '@lostgradient/spinner/components/spinner/spinner.svelte';
+  import Textarea from '@lostgradient/textarea/components/textarea/textarea.svelte';
   import ApprovalCardNoteToggle from '../approval-card/approval-card-note-toggle.svelte';
   import type { ToolCallPanelProps, ToolCallPanelStatus } from './tool-call-panel.types.ts';
   import { readPanelPayload, formatJsonText } from './tool-call-panel.utilities.ts';

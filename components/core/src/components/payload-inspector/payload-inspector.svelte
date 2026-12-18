@@ -19,12 +19,12 @@
   import CodeBlock from '../code-block/code-block.svelte';
   import CopyButton from '../copy-button/copy-button.svelte';
   import InlineLoading from '../inline-loading/inline-loading.svelte';
-  import JsonViewer from '../json-viewer/json-viewer.svelte';
+  import JsonViewer from '@lostgradient/json-viewer/components/json-viewer/json-viewer.svelte';
   import Segment from '../segment/segment.svelte';
 
   import SegmentedControl from '../segmented-control/segmented-control.svelte';
-  import { classNames } from '../../utilities/class-names.ts';
-  import { formatBytes } from '../../utilities/format-bytes.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { formatBytes } from '@lostgradient/foundation/utilities/format-bytes.ts';
   import {
     chooseFieldsLayout,
     headerCount,

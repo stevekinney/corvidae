@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3110_COR-3157",
+  "branch": "cor-3110-3157-r4",
+  "checkedAt": "5fc43c992f0936b72dd9079d32d41604086be7d7",
+  "briefVersion": "28989c2fc90c",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3110 AC1",
+      "status": "met-on-branch",
+      "evidence": "Unchanged: the job logs of runs 48048880804 and 48112764546 name the expired group's closed header button.chat-tool-call-toggle as the target and div.chat-message-body in the approval group rows as the interceptor."
+    },
+    {
+      "id": "COR-3110 AC2",
+      "status": "met-on-branch",
+      "evidence": "Round 11: the short delivered follow-up was a race in main pin (keep-pinned-through-resize.ts, unchanged on the branch): the browser scroll toward the end (875 to 923 as the layout grew 96 and the box shrank 16) was heard before the observers and ended the rest; 68 px from the end is under the 200 px Jump to latest threshold (probe run 50073596694). Main rests short too (49960094337 at 176c6b30f9, 375 light). Fix 667b916798 and 5fc43c992f: such a scroll keeps a rest in a transcript nobody touched since it rested. Replay tests fail without the fix (expected 987, got 923; expected 502, got 438). Compare 50083436879: delivered follow-up at 375 rests at its end in both schemes. Round 10 rule still holds: 50083446176 and 50083453525 show the reminder without Jump to latest."
+    },
+    {
+      "id": "COR-3110 AC3",
+      "status": "met-on-branch",
+      "evidence": "Heavy CI passed at 409125f241 per the coordinator. Rounds 8 and 9 change only the capture helper, Chat's jump gating and their unit tests."
+    },
+    {
+      "id": "COR-3157 AC1",
+      "status": "met-on-main",
+      "evidence": "Targeted run 49820984788 ran chat-tool-call-turn.spec.ts alone at 6e2367c930: 14 passed and 1 failed at line 763. The failure is intermittent."
+    },
+    {
+      "id": "COR-3157 AC2",
+      "status": "met-on-branch",
+      "evidence": "The fix (9d689c1b01, a5fb5302c5) is unchanged; heavy CI passed at 409125f241 per the coordinator."
+    }
+  ]
+}

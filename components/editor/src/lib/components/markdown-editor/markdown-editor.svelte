@@ -5,11 +5,13 @@
 <script lang="ts">
   import { BROWSER as browser } from 'esm-env';
   import { onDestroy, untrack } from 'svelte';
-  import { devWarn } from '../../utilities/dev-warn.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import type { Ctx } from '@milkdown/kit/ctx';
   import {
     type ActiveBlockType,
     type ActiveMarks,
+    type CaretContext,
+    type CaretReplacement,
     type EditorSelection,
     createEditorAttachment,
     setEditorReadonly,
@@ -31,7 +33,10 @@
   } from '../../editor/component-runtime.ts';
 
   import './prosemirror.css';
-  import { classNames } from '../../utilities/class-names.ts';
+  // A reference chip is Cinder's display Chip markup. The barrel import below keeps Chip's
+  // stylesheet only when a bundler keeps the Chip export, so the editor names the stylesheet.
+  import '@lostgradient/cinder/components/chip/chip.css';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { Textarea } from '@lostgradient/cinder';
   import EditorSkeleton from './editor-skeleton.svelte';
   import MarkdownEditorModeControl from './markdown-editor-mode-control.svelte';
@@ -81,6 +86,9 @@
     onSelectionChange,
     onCommentShortcut,
     plugins = [],
+    referenceSchemes,
+    onCaretContextChange,
+    onBeforeKeyDown,
     placeholderCompletion,
     placeholderDecoration,
     placeholderDefinitions,
@@ -536,6 +544,10 @@
     getAriaLabel: () => accessibleEditorLabel,
     debounceMs: DEFAULT_DEBOUNCE_MS,
     getPlugins: () => plugins,
+    getReferenceSchemes: () => referenceSchemes,
+    // Read through the prop on every call, so a host can replace either callback.
+    oncaretcontextchange: (context) => onCaretContextChange?.(context),
+    onbeforekeydown: (event) => onBeforeKeyDown?.(event),
     getPlaceholderConfiguration: () => placeholders.configuration,
     placeholderListboxId: placeholders.listboxId,
     onPlaceholderStatusChange: (message) => placeholders.setStatusMessage(message),
@@ -747,6 +759,34 @@
     if (!editorState?.view) return null;
     const { from, to } = editorState.view.state.selection;
     return { from, to, isCollapsed: from === to };
+  }
+
+  // The caret completion surface: what a host drives `/` and `@` completion from. The editor draws
+  // no popup. `getCaretRect` and `getEditableElement` are exactly what Cinder's CommandMenu takes
+  // as a caret source (`{ element, getCaretRect }`), so a host passes them straight through.
+
+  /** The text before the caret, whether it is in code, and whether the selection is a caret. */
+  export function getCaretContext(): CaretContext | null {
+    return editorState?.getCaretContext() ?? null;
+  }
+
+  /** The caret's viewport rectangle, or `null` when there is none to measure. */
+  export function getCaretRect(): DOMRect | null {
+    return editorState?.getCaretRect() ?? null;
+  }
+
+  /** The editing surface: the element that receives keys and carries the editor's role. */
+  export function getEditableElement(): HTMLElement | null {
+    return editorState?.view?.dom ?? null;
+  }
+
+  /**
+   * Replace the `length` characters of text ending at the caret with plain text or a reference
+   * chip: one undo step, with the caret left after the new content. Returns `false`, changing
+   * nothing, when it cannot.
+   */
+  export function replaceBeforeCaret(length: number, replacement: CaretReplacement): boolean {
+    return editorState?.replaceBeforeCaret(length, replacement) ?? false;
   }
 
   // Expose direct access for advanced use (DEP-39/43)

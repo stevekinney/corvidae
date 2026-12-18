@@ -7,7 +7,7 @@
    * title (the way back from a view), and the search and the segments can be left out.
    */
   import { SearchField, SectionHeading, Segment, SegmentedControl } from '@lostgradient/cinder';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { ChatConversationListHeaderProps } from './chat-conversation-list-header.types.ts';
 
   let {

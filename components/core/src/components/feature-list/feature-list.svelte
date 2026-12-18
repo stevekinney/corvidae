@@ -10,10 +10,10 @@
 </script>
 
 <script lang="ts">
-  import { classNames } from '../../utilities/class-names.ts';
-  import { devWarn } from '../../utilities/dev-warn.ts';
-  import Link from '../link/link.svelte';
-  import VisuallyHidden from '../visually-hidden/visually-hidden.svelte';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import Link from '@lostgradient/link/components/link/link.svelte';
+  import VisuallyHidden from '@lostgradient/visually-hidden/components/visually-hidden/visually-hidden.svelte';
 
   import type { FeatureListItem, FeatureListProps } from './feature-list.types.ts';
 

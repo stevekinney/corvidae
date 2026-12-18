@@ -21,11 +21,14 @@
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import type { Attachment } from 'svelte/attachments';
 
-  import { classNames } from '../../utilities/class-names.ts';
-  import { planFold, summarizeFoldedNames } from '../../utilities/fold-middle.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import {
+    planFold,
+    summarizeFoldedNames,
+  } from '@lostgradient/foundation/utilities/fold-middle.ts';
   import Badge from '../badge/badge.svelte';
   import CopyButton from '../copy-button/copy-button.svelte';
-  import Spinner from '../spinner/spinner.svelte';
+  import Spinner from '@lostgradient/spinner/components/spinner/spinner.svelte';
   import Timeline from '../timeline/timeline.svelte';
   import type { TimelineEntry } from '../timeline/timeline.types.ts';
   import Tooltip from '../tooltip/tooltip.svelte';

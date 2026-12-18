@@ -1,10 +1,13 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { matchesDirectionStyleRule } from '@lostgradient/foundation/_internal/text-direction-css.ts';
+import {
+  directionRules,
+  resetDirectionStyleSheetIndex,
+} from '@lostgradient/foundation/_internal/text-direction-sheet-index.ts';
+import { createCssRule } from '@lostgradient/foundation/_internal/text-direction-test-helpers.ts';
 import { setupHappyDom } from '@lostgradient/testing';
-import { matchesDirectionStyleRule } from './text-direction-css.ts';
-import { directionRules, resetDirectionStyleSheetIndex } from './text-direction-sheet-index.ts';
-import { createCssRule } from './text-direction-test-helpers.ts';
 
 setupHappyDom();
 
@@ -295,7 +298,7 @@ describe('invalidatePortalDirection integration', () => {
   // the library's existing public hook for CSSOM edits that emit no DOM mutation.
   test('clears the index so a same-count in-place edit is picked up', async () => {
     const { invalidatePortalDirection } =
-      await import('../components/portal/portal.utilities.svelte.ts');
+      await import('@lostgradient/portal/components/portal/portal.utilities.svelte.ts');
 
     const rules: CSSStyleRule[] = [styleRule('.a')];
     const target = sheet(rules);

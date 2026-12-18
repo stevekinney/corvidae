@@ -81,6 +81,31 @@ for (const [index, mode] of (
     expect(await page.locator("[data-layout-token]").textContent()).toBe(token);
   });
 
+  test(`${mode} follows a universal redirect on client navigation without a document load`, async () => {
+    const page = pages[index];
+    await page.evaluate(() =>
+      window.addressNavigation.goto("/address-fixture/search?tag=one"),
+    );
+    await expectText(page, "[data-page]", "Search");
+    const token = await page.locator("[data-layout-token]").textContent();
+    await page.evaluate(() =>
+      Object.assign(window, { universalRedirectMarker: true }),
+    );
+    await page.evaluate(() =>
+      window.addressNavigation.goto("/address-fixture/universal-redirect"),
+    );
+    await page.waitForFunction(
+      () =>
+        location.pathname.endsWith("/addresses/new") &&
+        location.search === "?from=universal",
+    );
+    await expectText(page, "[data-page]", "Static new");
+    expect(await page.evaluate(() => "universalRedirectMarker" in window)).toBe(
+      true,
+    );
+    expect(await page.locator("[data-layout-token]").textContent()).toBe(token);
+  });
+
   test(`${mode} preserves query duplicates, empties, and query-only replace`, async () => {
     const page = pages[index];
     await page.evaluate(() =>

@@ -18,7 +18,8 @@
  *    `applications/playground/src/shell-app/compound-families.ts` still exists;
  * 3. deletes each `<name>.constraints.ts` whose authored `<name>.constraints.json` exists, and
  *    points its `<name>.constraints.test.ts` at the JSON;
- * 4. writes `packages/component-tooling/src/schemas/component-meta.schema.json` from `src/manifest.meta.ts`.
+ * 4. writes `packages/component-tooling/src/schemas/component-meta.schema.json` from `src/manifest.meta.ts`,
+ *    and `rules-meta.schema.json` (the schema of a package's `rules.meta.json`) from `scripts/lib/rule-claims.ts`.
  *
  * `--check` reports any step with work left, which is what `lint:checks` runs.
  */
@@ -36,6 +37,7 @@ import {
   metaSchemaReference,
   parseComponentMeta,
 } from './lib/component-meta.ts';
+import { buildRulesMetaSchema, RULES_META_SCHEMA_PATH } from './lib/rule-claims.ts';
 
 /** The command that converts what `--check` reports. */
 export const CONVERT_COMPONENT_METADATA_COMMAND =
@@ -372,16 +374,16 @@ async function planConstraints(plan: Plan): Promise<void> {
       // Name the document type in the file's existing type import from the evaluator module, or
       // in its value import when it has no type import, so the module is imported once of each.
       const typeImport =
-        /^import type \{ ([^}]*) \} from '\.\.\/\.\.\/_internal\/constraints\.ts';$/m;
+        /^import type \{ ([^}]*) \} from '@lostgradient\/foundation\/_internal\/constraints\.ts';$/m;
       const withJson = typeImport.test(withImport)
         ? withImport.replace(
             typeImport,
             (_, names: string) =>
-              `import type { ${names}, ConstraintsDocument } from '../../_internal/constraints.ts';`,
+              `import type { ${names}, ConstraintsDocument } from '@lostgradient/foundation/_internal/constraints.ts';`,
           )
         : withImport.replace(
-            "import { evaluateConstraints } from '../../_internal/constraints.ts';",
-            "import { evaluateConstraints, type ConstraintsDocument } from '../../_internal/constraints.ts';",
+            "import { evaluateConstraints } from '@lostgradient/foundation/_internal/constraints.ts';",
+            "import { evaluateConstraints, type ConstraintsDocument } from '@lostgradient/foundation/_internal/constraints.ts';",
           );
       const lastImport = [...withJson.matchAll(/^import [\s\S]*?;\n/gm)].at(-1);
       const insertAt = (lastImport?.index ?? 0) + (lastImport?.[0].length ?? 0);
@@ -395,15 +397,16 @@ async function planConstraints(plan: Plan): Promise<void> {
 }
 
 async function planSchema(plan: Plan): Promise<void> {
-  const text = await formatJson(buildComponentMetaSchema(), COMPONENT_META_SCHEMA_PATH);
-  if (
-    existsSync(COMPONENT_META_SCHEMA_PATH) &&
-    readFileSync(COMPONENT_META_SCHEMA_PATH, 'utf8') === text
-  ) {
-    return;
+  const schemas: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+    [COMPONENT_META_SCHEMA_PATH, buildComponentMetaSchema()],
+    [RULES_META_SCHEMA_PATH, buildRulesMetaSchema()],
+  ];
+  for (const [path, schema] of schemas) {
+    const text = await formatJson(schema, path);
+    if (existsSync(path) && readFileSync(path, 'utf8') === text) continue;
+    plan.writes.set(path, text);
+    plan.pending.push({ file: path, reason: 'schema to regenerate' });
   }
-  plan.writes.set(COMPONENT_META_SCHEMA_PATH, text);
-  plan.pending.push({ file: COMPONENT_META_SCHEMA_PATH, reason: 'schema to regenerate' });
 }
 
 const RETIRED_PARSER = /(['"])((?:\.\.?\/)+(?:[\w-]+\/)*)generate-component-metadata\.ts\1/g;

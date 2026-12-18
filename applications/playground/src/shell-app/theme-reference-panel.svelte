@@ -122,7 +122,7 @@
       </p>
       <div class="references__actions">
         <Button
-          label={picking ? 'Close the alias picker' : 'Rebind alias'}
+          label={picking ? 'Close the token list' : 'Link to another token'}
           variant="secondary"
           aria-expanded={picking}
           disabled={locked}

@@ -968,7 +968,7 @@ test.describe('Health › Storage writes and states', () => {
     await expect(fields.getByText('Dismissed', { exact: true })).toBeVisible();
     await expect(fields.getByText('Yes', { exact: true })).toBeVisible();
     await expect(fields.getByText('Dismissed on')).toBeVisible();
-    await expect(fields.getByText('Sun Nov 1, 4:12 PM')).toBeVisible();
+    await expect(fields.getByText('Sun Nov 1, 4:12\u00a0PM')).toBeVisible();
 
     await captureForDesignReview(page, {
       route: '/health/storage',
@@ -1433,7 +1433,7 @@ test.describe('Health › Storage with the design’s own keys', () => {
     await expect(first).toHaveAttribute('aria-current', 'true');
     const pane = main.getByTestId('storage-key');
     await expect(pane.getByTestId('storage-key-summary')).toHaveText(
-      'Chat sessions, 1.2 KB, updated today, 10:44 AM',
+      'Chat sessions, 1.2 KB, updated today, 10:44\u00a0AM',
     );
     // 80k: Fields is the flat list of label and value the board draws.
     const value = pane.getByRole('group', { name: 'Value' });

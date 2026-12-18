@@ -25,6 +25,7 @@
      and the transcript keeps its room. -->
 <Callout
   class="chat-approval-drawer"
+  variant="warning"
   semantic="note"
   actionLayout="fit"
   aria-label={labels.approvalWaiting}

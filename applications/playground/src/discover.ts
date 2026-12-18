@@ -9,7 +9,7 @@
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
-import { COMPONENT_SOURCES, exampleDirectory, type ComponentSource } from './component-sources.ts';
+import { componentSources, exampleDirectory, type ComponentSource } from './component-sources.ts';
 /**
  * Compose-only leaf components (`composeOnly: true` in their `<name>.meta.json`) and the compound
  * families. Compose-only leaves are public components with no meaningful standalone usage: they
@@ -120,21 +120,22 @@ export function assertUniqueComponentSlugs(components: readonly DiscoveredCompon
   }
 }
 
-async function scanComponentDefinitions(): Promise<DiscoveredComponent[]> {
-  const definitionsBySource = await Promise.all(
-    COMPONENT_SOURCES.map(async (source) => {
-      const filePaths = await discoverComponentFilePaths(source.componentsRoot);
-      return filePaths.map((filePath): DiscoveredComponent => {
-        const name = basename(filePath, '.svelte');
-        return {
-          name,
-          filePath,
-          importPath: source.importPath(name),
-          source,
-        };
-      });
-    }),
+/**
+ * Every component of one source, found in each root the source keeps components in: for Cinder,
+ * core's own root and the root of every family dependency its manifest lists a component from.
+ */
+async function discoverSourceDefinitions(source: ComponentSource): Promise<DiscoveredComponent[]> {
+  const filePathsByRoot = await Promise.all(
+    source.componentRoots().map((root) => discoverComponentFilePaths(root)),
   );
+  return filePathsByRoot.flat().map((filePath): DiscoveredComponent => {
+    const name = basename(filePath, '.svelte');
+    return { name, filePath, importPath: source.importPath(name), source };
+  });
+}
+
+async function scanComponentDefinitions(): Promise<DiscoveredComponent[]> {
+  const definitionsBySource = await Promise.all(componentSources().map(discoverSourceDefinitions));
   const definitions = definitionsBySource.flat();
 
   assertUniqueComponentSlugs(definitions);

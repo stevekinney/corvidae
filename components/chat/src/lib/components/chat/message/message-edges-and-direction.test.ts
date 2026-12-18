@@ -18,19 +18,13 @@ describe('glyphs meet their edges, spacing and direction', () => {
     // The overhang above is the glyph's own inset inside its 24px box. A text action such as
     // Branch ends at its words, so the same overhang pushed it 7px past the bubble and the column.
     const rule = source.match(
-      /\.chat-message-wrapper\[data-role='user'\]\s+\.chat-message-line-actions:has\(([\s\S]*?)\)\s*\{\s*margin-inline-end: 0;/,
+      /\.chat-message-wrapper\[data-role='user'\]\s+\.chat-message-line:not\(\[data-compact='all'\]\)\s+\.chat-message-line-actions:has\(([\s\S]*?)\)\s*\{\s*margin-inline-end: 0;/,
     );
     expect(rule).not.toBeNull();
     const selector = rule?.[1]?.replace(/\s+/g, ' ') ?? '';
-    expect(selector).toContain('.chat-message-action-button:last-child');
-    for (const iconOnly of [
-      '.chat-message-copy',
-      '.chat-message-quote-button',
-      '.chat-message-regenerate-button',
-      '[data-cinder-icon-only]',
-    ]) {
-      expect(selector).toContain(iconOnly);
-    }
+    // Branch (the one action with words) is the last item of the line, in its tooltip's wrapper.
+    expect(selector).toContain('.cinder-tooltip-wrapper:last-child > .cinder-chat-branch-action');
+    // Only where Branch keeps its word: drawn as a glyph (`data-compact='all'`) it keeps the overhang.
   });
 
   test('a bubble that is only attachments insets its tile evenly, whatever sits around the tile', async () => {

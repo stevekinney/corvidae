@@ -11,7 +11,11 @@ import { describe, expect, test } from 'bun:test';
  * card-like container has to choose a tone or a shadow, or be added here with a reason.
  */
 describe('COR-2311: container roots draw no structural border unless allowlisted', () => {
-  const COMPONENTS_ROOT = join(import.meta.dirname, '..', 'components');
+  // Every component workspace's `src/components`: core's and each extracted family's.
+  const WORKSPACES_ROOT = join(import.meta.dirname, '..', '..', '..');
+  const COMPONENT_ROOTS = readdirSync(WORKSPACES_ROOT)
+    .map((workspace) => join(WORKSPACES_ROOT, workspace, 'src', 'components'))
+    .filter((root) => existsSync(root));
 
   const EXCEPTIONS: Record<string, string> = {
     accordion: 'a stack of panels, each a real outlined region',
@@ -45,6 +49,7 @@ describe('COR-2311: container roots draw no structural border unless allowlisted
     'statistic-group': 'the `cards` and `shared-borders` variants are bordered panels',
     surface: 'the explicit bordered surface primitive',
     'terminal-frame': 'a framed code region',
+    testimonial: 'a marketing panel; its `surface="card"` frame is a bordered quote card',
     'theme-switch': 'a control track',
     'tool-call-panel': 'a framed panel inside a conversation',
   };
@@ -61,8 +66,10 @@ describe('COR-2311: container roots draw no structural border unless allowlisted
 
   function bordered(): string[] {
     const found: string[] = [];
-    for (const name of readdirSync(COMPONENTS_ROOT)) {
-      const path = join(COMPONENTS_ROOT, name, `${name}.css`);
+    for (const [root, name] of COMPONENT_ROOTS.flatMap((directory) =>
+      readdirSync(directory).map((entry) => [directory, entry] as const),
+    )) {
+      const path = join(root, name, `${name}.css`);
       if (!existsSync(path)) continue;
       const source = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) =>
         ' '.repeat(c.length),

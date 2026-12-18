@@ -33,7 +33,8 @@
  * `src/index.ts` barrel, or `src/styles/components.css`. Run the component
  * artifact generator afterward: it writes all of them, the root barrel's
  * component exports and the CSS aggregator's imports included, so neither is
- * edited by hand.
+ * edited by hand. The aggregator's order is `src/styles/components-css-order.json`,
+ * where the new stylesheet is placed by hand first.
  *
  * Usage:
  *   bun scripts/create-component.ts <name>
@@ -134,7 +135,7 @@ export function renderMeta(context: CreationContext): string {
  */
 export function renderSvelte(context: CreationContext): string {
   const { name, pascalName } = context;
-  const utilitiesImport = '../../utilities/class-names.ts';
+  const utilitiesImport = '@lostgradient/foundation/utilities/class-names.ts';
   return `<script lang="ts" module>
   export type { ${pascalName}Props } from './${name}.types.ts';
 </script>
@@ -442,7 +443,7 @@ async function main(): Promise<void> {
     `  3. Complete ${context.name}.a11y.md with the required human review outcomes.\n`,
   );
   process.stdout.write(
-    '  4. Run: bun scripts/generate-component-artifacts.ts --fix (it writes the README regions, the src/index.ts exports and the src/styles/components.css import)\n',
+    `  4. Add ../components/${context.name}/${context.name}.css to src/styles/components-css-order.json where its rules belong in the cascade, then run: bun scripts/generate-component-artifacts.ts --fix (it writes the README regions, the src/index.ts exports and the src/styles/components.css import)\n`,
   );
   process.stdout.write('  5. Verify: bunx turbo run lint --filter=@lostgradient/cinder\n');
 }

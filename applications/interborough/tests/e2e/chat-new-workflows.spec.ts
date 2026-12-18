@@ -171,7 +171,7 @@ test.describe('Sending the first message (24b)', () => {
     await expect(send(page)).toHaveAccessibleName('Starting chat…');
     await expect(send(page)).toBeDisabled();
     await expect(send(page).locator('.chat-input-spinner')).toBeVisible();
-    await expect(field(page)).toHaveValue(REFUND_ASK);
+    await expect(field(page)).toHaveText(REFUND_ASK);
     // The chat page has not opened: the address, the greeting and the selects are still New chat's.
     expect(new URL(page.url()).pathname).toBe('/chats/new');
     await expect(greeting(page)).toHaveText('What should Tool runner do?');
@@ -188,7 +188,7 @@ test.describe('Sending the first message (24b)', () => {
     // A start that fails keeps the text and leaves New chat where it was.
     release();
     await expect(send(page)).not.toHaveAccessibleName('Starting chat…');
-    await expect(field(page)).toHaveValue(REFUND_ASK);
+    await expect(field(page)).toHaveText(REFUND_ASK);
     expect(new URL(page.url()).pathname).toBe('/chats/new');
   });
 
@@ -209,7 +209,7 @@ test.describe('Sending the first message (24b)', () => {
     await send(page).click();
 
     await expect(send(page)).toHaveAccessibleName('Starting chat…');
-    await expect(field(page)).toHaveValue('Say hello');
+    await expect(field(page)).toHaveText('Say hello');
     release();
     await expect(page).toHaveURL(/\/chats\/(?!new)[^/?]+$/);
     // The sample world is given back as it was: the chat this started is deleted.
@@ -218,7 +218,7 @@ test.describe('Sending the first message (24b)', () => {
       await expect(page.getByRole('region', { name: 'Chat conversation' })).toContainText(
         'Say hello',
       );
-      await expect(field(page)).toHaveValue('');
+      await expect(field(page)).toHaveText('');
       await expect(send(page)).not.toHaveAccessibleName('Starting chat…');
     } finally {
       await deleteChats([started], E2E_SHOWCASE_URL);
@@ -257,21 +257,26 @@ test.describe('New chat from Workflows, provider connected (24d, 24e, 24f)', () 
     await connectProviderWithModels(page);
     await open(page, '/chats/new?from=workflows');
 
-    await expect(field(page)).toHaveValue(PREFILL);
+    await expect(field(page)).toHaveText(PREFILL);
+    // The composer is a rich text editor: the caret is the document's selection, measured as the
+    // length of the text before it.
     const caret = await field(page).evaluate((element) => {
-      const box = element as HTMLTextAreaElement;
+      const selection = window.getSelection();
+      const before = document.createRange();
+      before.setStart(element, 0);
+      if (selection?.focusNode) before.setEnd(selection.focusNode, selection.focusOffset);
       return {
-        start: box.selectionStart,
-        end: box.selectionEnd,
-        focused: document.activeElement === box,
+        collapsed: selection?.isCollapsed ?? false,
+        offset: before.toString().length,
+        focused: document.activeElement === element,
       };
     });
-    expect(caret).toEqual({ start: PREFILL.length, end: PREFILL.length, focused: true });
+    expect(caret).toEqual({ collapsed: true, offset: PREFILL.length, focused: true });
     await expectComposerSelects(page, ['Model', 'Effort', /Permissions/]);
     await expect(send(page)).toBeEnabled();
     // It is editable.
     await page.keyboard.type('sends me a summary of open reviews every morning.');
-    await expect(field(page)).toHaveValue(
+    await expect(field(page)).toHaveText(
       `${PREFILL}sends me a summary of open reviews every morning.`,
     );
     await field(page).fill(PREFILL);
@@ -364,13 +369,13 @@ test.describe('New chat from Workflows when no agent can create workflows (24i)'
     await expect(blockedRow(page)).toHaveCount(0);
     await expect(greeting(page)).toHaveText('What should Tool runner do?');
     await expect(chip(page)).toHaveText('Starting from Workflows');
-    await expect(field(page)).toHaveValue(PREFILL);
+    await expect(field(page)).toHaveText(PREFILL);
     await expect(page).toHaveURL(/\?agent=tool-runner&from=workflows$/);
   });
 });
 
 test.describe('After the agent created it (24k, 24m)', () => {
-  test('shows the person’s message at 10:41 AM with Branch and Copy under the breadcrumb "Chat › Help me build a workflow…" (24k)', async ({
+  test('shows the person’s message at 10:41\u00a0AM with Branch and Copy under the breadcrumb "Chat › Help me build a workflow…" (24k)', async ({
     page,
     request,
   }) => {
@@ -390,7 +395,7 @@ test.describe('After the agent created it (24k, 24m)', () => {
       .locator('[data-role="user"], .chat-message--user')
       .first();
     await expect(message).toContainText(WORKFLOW_CREATED_ASK);
-    await expect(message).toContainText('10:41 AM');
+    await expect(message).toContainText('10:41\u00a0AM');
     await expect(message.getByRole('button', { name: /Branch/ })).toBeVisible();
     await expect(message.getByRole('button', { name: /Copy/ })).toBeVisible();
     await captureForDesignReview(page, {

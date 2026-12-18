@@ -1,7 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
-import type { ImageFit } from '../image/image.types.ts';
+import type { ImageFit } from '@lostgradient/image/components/image/image.types.ts';
 
 /**
  * Props for the VideoThumbnail component.

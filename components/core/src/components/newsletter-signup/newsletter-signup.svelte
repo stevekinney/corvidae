@@ -5,7 +5,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
 
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Button from '../button/button.svelte';
   import Input from '../input/input.svelte';
 

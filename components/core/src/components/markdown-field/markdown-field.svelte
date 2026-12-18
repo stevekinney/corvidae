@@ -10,16 +10,16 @@
   import List from '@lucide/svelte/icons/list';
   import type { MarkdownFieldProps } from './markdown-field.types.ts';
   import { applyMarkdownCommand, type MarkdownCommand } from './markdown-field-commands.ts';
-  import { resolveFieldControl } from '../../_internal/field-control.ts';
-  import { getFormFieldContext } from '../../_internal/form-field-context.ts';
-  import FormFieldFrame from '../../_internal/form-field-frame.svelte';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { resolveFieldControl } from '@lostgradient/foundation/_internal/field-control.ts';
+  import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
+  import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Button from '../button/button.svelte';
   import Markdown from '../markdown/markdown.svelte';
   import Segment from '../segment/segment.svelte';
   import SegmentedControl from '../segmented-control/segmented-control.svelte';
-  import Toolbar from '../toolbar/toolbar.svelte';
-  import ToolbarGroup from '../toolbar/toolbar-group.svelte';
+  import Toolbar from '@lostgradient/toolbar/components/toolbar/toolbar.svelte';
+  import ToolbarGroup from '@lostgradient/toolbar/components/toolbar/toolbar-group.svelte';
 
   let {
     id,

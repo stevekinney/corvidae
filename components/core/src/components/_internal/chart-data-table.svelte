@@ -5,7 +5,6 @@
   import TableHeader from '../../components/table-header/table-header.svelte';
   import TableRow from '../../components/table-row/table-row.svelte';
   import TableRoot from '../../components/table/table.svelte';
-  import { classNames } from '../../utilities/class-names.ts';
 
   type ChartDataTableRow = { id: string; header: string; cells: string[] };
 
@@ -24,22 +23,34 @@
   } = $props();
 </script>
 
-<TableRoot {caption} class={classNames(visibilityClass)} aria-describedby={describedBy}>
-  <TableHeader>
-    <TableRow>
-      {#each headers as header, index (index)}
-        <TableHeaderCell label={header}>{header}</TableHeaderCell>
-      {/each}
-    </TableRow>
-  </TableHeader>
-  <TableBody>
-    {#each rows as row (row.id)}
+{#snippet dataTable()}
+  <TableRoot {caption} scrollable={visibilityClass === undefined} aria-describedby={describedBy}>
+    <TableHeader>
       <TableRow>
-        <TableCell as="th">{row.header}</TableCell>
-        {#each row.cells as cell, index (index)}
-          <TableCell>{cell}</TableCell>
+        {#each headers as header, index (index)}
+          <TableHeaderCell label={header}>{header}</TableHeaderCell>
         {/each}
       </TableRow>
-    {/each}
-  </TableBody>
-</TableRoot>
+    </TableHeader>
+    <TableBody>
+      {#each rows as row (row.id)}
+        <TableRow>
+          <TableCell as="th">{row.header}</TableCell>
+          {#each row.cells as cell, index (index)}
+            <TableCell>{cell}</TableCell>
+          {/each}
+        </TableRow>
+      {/each}
+    </TableBody>
+  </TableRoot>
+{/snippet}
+
+<!-- A table ignores width and height, so a visually hidden class on the table itself left it full
+     size inside Table's scroll box, which drew a scrollbar under the chart. The wrapper hides the
+     whole table, and a hidden table takes no scroll box: that box is a focusable, named region,
+     an empty tab stop for a table no one sees. -->
+{#if visibilityClass}
+  <div class={visibilityClass}>{@render dataTable()}</div>
+{:else}
+  {@render dataTable()}
+{/if}

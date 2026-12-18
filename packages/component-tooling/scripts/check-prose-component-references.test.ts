@@ -288,6 +288,8 @@ describe('check-prose-component-references', () => {
     expect(files).toContain('.metadata/components.json');
     expect(files.some((filePath) => filePath.endsWith('/button.meta.json'))).toBe(true);
     expect(files.some((filePath) => filePath.endsWith('/button/README.md'))).toBe(true);
+    // The shared-component documents that moved to the foundation workspace stay checked.
+    expect(files).toContain('../foundation/src/components/_internal/row-item.md');
   });
 });
 

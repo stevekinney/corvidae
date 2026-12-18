@@ -5,13 +5,14 @@
  * in dark, where the canvas still sits a fill step below the surface. These pin the declarations.
  */
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'bun:test';
 import { parse, type Rule } from 'postcss';
 
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 function css(path: string): string {
-  return readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
+  return readFileSync(cinderPath(path, import.meta.url), 'utf8');
 }
 
 /** Every declaration of `property` in rules whose selector, without whitespace, equals `selector`. */
@@ -32,7 +33,7 @@ const HAIRLINE = 'var(--cinder-border-width) solid var(--_cinder-page-edge)';
 
 describe('surfaces that met the page by fill draw the hairline on a white page', () => {
   test('the page edge is the structural border in light and transparent in dark', () => {
-    expect(css('./foundation.css')).toContain(
+    expect(css(import.meta.resolve('@lostgradient/foundation/foundation.css'))).toContain(
       '--_cinder-page-edge: light-dark(var(--cinder-border), transparent);',
     );
   });

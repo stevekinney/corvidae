@@ -29,7 +29,6 @@ import {
   planInvocations,
   shouldRunIsolatedTests,
   sourceAnalysisCache,
-  touchesChef,
 } from './affected-tests.ts';
 import { computedPathRules } from './computed-path-tests.ts';
 
@@ -220,6 +219,33 @@ describe('import graph selection', () => {
     expect(resolveSpecifier('x.ts', 'react', paths, everyWorkspace)).toBeNull();
   });
 
+  test('resolves a wildcard exports key by its longest matching prefix and its suffix', () => {
+    const delta = workspace('@scope/delta', 'packages/delta', {
+      exports: {
+        '.': './src/index.ts',
+        './components/*.svelte': './src/components/*.svelte',
+        './components/*.css': './src/styles/components/*.css',
+        './*.css': './src/styles/*.css',
+      },
+    });
+    const paths = new Set([
+      'packages/delta/package.json',
+      'packages/delta/src/components/menu.svelte',
+      'packages/delta/src/styles/components/_menu.css',
+      'packages/delta/src/styles/base.css',
+    ]);
+    const resolve = (specifier: string) =>
+      resolveSpecifier('x.ts', specifier, paths, [rootWorkspace, delta]);
+    expect(resolve('@scope/delta/components/menu.svelte')).toBe(
+      'packages/delta/src/components/menu.svelte',
+    );
+    expect(resolve('@scope/delta/components/_menu.css')).toBe(
+      'packages/delta/src/styles/components/_menu.css',
+    );
+    expect(resolve('@scope/delta/base.css')).toBe('packages/delta/src/styles/base.css');
+    expect(resolve('@scope/delta/components/missing.svelte')).toBe('packages/delta/package.json');
+  });
+
   test('resolves the workspace-root alias against the importing file workspace', () => {
     const paths = new Set(['packages/alpha/src/a.ts', 'packages/beta/src/a.ts']);
     expect(resolveSpecifier('packages/alpha/src/x.ts', '~/src/a.ts', paths, everyWorkspace)).toBe(
@@ -282,8 +308,10 @@ describe('Svelte sources', () => {
 describe('tests no import edge reaches (COR-2645)', () => {
   // `api-contract.test.ts` reads every component's types file by a computed path, so nothing
   // connects it to one. #1214 changed DataList's props without the contract and its checks passed.
+  // The components are made up, so the family move script (which rewrites mentions of real
+  // component files as they leave core) leaves this repository-shaped fixture as it is.
   const cinder = workspace('@lostgradient/cinder', 'components/core');
-  const dataListTypes = 'components/core/src/components/data-list/data-list.types.ts';
+  const dataListTypes = 'components/core/src/components/fixture-list/fixture-list.types.ts';
   const apiContract = 'components/core/src/api-contract.test.ts';
   const files: Record<string, string> = {
     ...baseFiles,
@@ -294,10 +322,13 @@ describe('tests no import edge reaches (COR-2645)', () => {
     'components/core/src/index.test.ts': "import './index.ts';\n",
     'components/core/src/index.ts': 'export {};\n',
     [dataListTypes]: 'export interface DataListProps {}\n',
-    'components/core/src/components/data-list/data-list.ts': "import './data-list.types.ts';\n",
-    'components/core/src/components/data-list/data-list.test.ts': "import './data-list.ts';\n",
-    'components/core/src/components/badge/badge.test.ts': "import './badge.ts';\n",
-    'components/core/src/components/badge/badge.ts': 'export {};\n',
+    'components/core/src/components/fixture-list/fixture-list.ts':
+      "import './fixture-list.types.ts';\n",
+    'components/core/src/components/fixture-list/fixture-list.test.ts':
+      "import './fixture-list.ts';\n",
+    'components/core/src/components/fixture-badge/fixture-badge.test.ts':
+      "import './fixture-badge.ts';\n",
+    'components/core/src/components/fixture-badge/fixture-badge.ts': 'export {};\n',
   };
   const withCinder = [...everyWorkspace, cinder];
 
@@ -305,7 +336,7 @@ describe('tests no import edge reaches (COR-2645)', () => {
     const { selected, mode, selection } = select(files, [dataListTypes], withCinder);
     expect(selected('@lostgradient/cinder')).toContain(apiContract);
     expect(selected('@lostgradient/cinder')).toContain(
-      'components/core/src/components/data-list/data-list.test.ts',
+      'components/core/src/components/fixture-list/fixture-list.test.ts',
     );
     expect(mode('@lostgradient/cinder')).toBe('partial');
     const reason = selection.workspaces
@@ -319,7 +350,7 @@ describe('tests no import edge reaches (COR-2645)', () => {
     const { selected } = select(files, [dataListTypes], withCinder);
     expect(selected('@lostgradient/cinder')).toContain('components/core/src/index.test.ts');
     expect(selected('@lostgradient/cinder')).not.toContain(
-      'components/core/src/components/badge/badge.test.ts',
+      'components/core/src/components/fixture-badge/fixture-badge.test.ts',
     );
   });
 
@@ -767,34 +798,6 @@ describe('invocation plan and manifest', () => {
     expect(steps.some((step) => step.tasks.includes('test:self:slow'))).toBe(true);
   });
 
-  test('--isolated-chef adds only the root isolated lane, and only for a change under scripts/chef/', () => {
-    expect(touchesChef(['scripts/chef/landing-comparison.ts'])).toBe(true);
-    expect(touchesChef(['scripts/affected-tests.ts', 'packages/alpha/src/extra.ts'])).toBe(false);
-    const files = {
-      ...baseFiles,
-      'scripts/chef/rule.ts': 'export const rule = 1;\n',
-      'scripts/chef/rule.integration.test.ts': "import { rule } from './rule.ts';\nvoid rule;\n",
-      'scripts/chef/rule.test.ts': "import { rule } from './rule.ts';\nvoid rule;\n",
-    };
-    const steps = planInvocations(select(files, ['scripts/chef/rule.ts']).selection, {
-      isolatedRoot: true,
-    });
-    expect(steps.at(-1)).toEqual({
-      tasks: ['test:self:slow'],
-      filters: ['--filter=//'],
-      narrowed: true,
-      extra: ['--concurrency=1'],
-    });
-    expect(steps.flatMap((step) => step.tasks)).not.toContain('test:slow');
-    const unselected = planInvocations(
-      select(baseFiles, ['packages/alpha/src/extra.ts']).selection,
-      {
-        isolatedRoot: true,
-      },
-    );
-    expect(unselected.flatMap((step) => step.tasks)).not.toContain('test:self:slow');
-  });
-
   test('the manifest lists each non-empty workspace relative to where its lane runs', () => {
     const { selection } = select(baseFiles, ['packages/alpha/src/deep.ts']);
     const manifest = buildManifest(selection);
@@ -933,21 +936,21 @@ describe('the repository itself', () => {
         expect(
           typeof entry === 'string'
             ? existsSync(join(root, entry))
-            : [...new Bun.Glob('packages/*/src/**/*').scanSync({ cwd: root })].some((path) =>
-                entry.test(path),
+            : [...new Bun.Glob('{packages,components}/*/src/**/*').scanSync({ cwd: root })].some(
+                (path) => entry.test(path),
               ),
           String(entry),
         ).toBe(true);
       for (const test of rule.tests) {
-        // A pattern is read against the top-level test files of the rule's workspace source.
+        // A pattern is read against every test file of the rule's workspace source.
         const matched =
           typeof test === 'string'
             ? existsSync(join(root, test))
               ? [test]
               : []
-            : [...new Bun.Glob(`${rule.workspace}/src/*.test.ts`).scanSync({ cwd: root })].filter(
-                (path) => test.test(path),
-              );
+            : [
+                ...new Bun.Glob(`${rule.workspace}/src/**/*.test.ts`).scanSync({ cwd: root }),
+              ].filter((path) => test.test(path));
         expect(matched.length, `${test}`).toBeGreaterThan(0);
         for (const spec of rule.specs ?? []) expect(existsSync(join(root, spec)), spec).toBe(true);
         for (const path of matched) {

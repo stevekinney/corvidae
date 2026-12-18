@@ -91,11 +91,17 @@ const button = (label: string) =>
     (candidate) => candidate.textContent?.trim() === label,
   )!;
 
-async function typeInto(element: HTMLInputElement, text: string): Promise<void> {
+async function typeInto(
+  element: HTMLInputElement | HTMLTextAreaElement,
+  text: string,
+): Promise<void> {
   element.value = text;
   element.dispatchEvent(new Event('input', { bubbles: true }));
   await settle();
 }
+
+/** The font stack's one field (UX audit B9). */
+const families = () => target.querySelector<HTMLTextAreaElement>('textarea[id$="-families"]')!;
 
 /** The Apply inside the revision-bound impact list, not the editor's own Apply. */
 const impactApply = () =>
@@ -219,7 +225,7 @@ describe('validation', () => {
     expect(at('1.01')).toMatchObject({ ok: false });
     expect(at('-0.1')).toMatchObject({ ok: false });
     const refused = at('2');
-    expect(!refused.ok && refused.errors['amount']).toContain('Cinder limit');
+    expect(!refused.ok && refused.errors['amount']).toContain('Out of range');
   });
 
   test('z-index is a signed 32-bit integer', () => {
@@ -304,14 +310,16 @@ describe('environment-dependent fonts', () => {
 
 group('the mounted editors', () => {
   scenario(
-    'a dimension editor labels every control with the token and context and edits with units',
+    'a dimension editor labels each control for its part, not the whole address, and edits with units',
     async () => {
       const { controller, row } = await open('space.2');
       for (const element of target.querySelectorAll<HTMLElement>('input, select')) {
         const label = target.querySelector(`label[for="${element.id}"]`)?.textContent ?? '';
         if (element.id.endsWith('-scope') || element.id.endsWith('-locked')) continue;
-        expect(label).toContain(row.path);
-        expect(label).toContain('shared');
+        // UX audit C2: the editor's heading names the token and "Apply to" the scope.
+        expect(label).not.toBe('');
+        expect(label).not.toContain(row.path);
+        expect(label).not.toContain('shared');
       }
       expect(input('-amount').value).toBe('0.5');
       await typeInto(input('-amount'), '12');
@@ -387,28 +395,26 @@ group('the mounted editors', () => {
     },
   );
 
+  // UX audit B9: one comma-separated field, so a brand font goes first by typing it there.
   scenario(
-    'the font stack reorders, adds and removes with buttons and keeps the order it was given',
+    'the font stack is one field, first choice first, and keeps the order it was given',
     async () => {
       const { controller } = await open('font.mono');
-      const names = () =>
-        [...target.querySelectorAll<HTMLInputElement>('input[id*="-family-"]')].map((i) => i.value);
-      const first = names() as [string, string];
-      target
-        .querySelector<HTMLButtonElement>(`button[aria-label="Move ${first[0]} down"]`)!
-        .click();
-      await settle();
-      expect(names().slice(0, 2)).toEqual([first[1], first[0]]);
-      expect(document.activeElement?.id ?? '').toContain('-down-1');
-      await typeInto(input('-add'), 'Fira Code');
-      await click('Add family');
-      expect(names().at(-1)).toBe('Fira Code');
+      const field = families();
+      expect(target.querySelectorAll('input[id*="-family-"]')).toHaveLength(0);
+      const before = field.value.split(', ');
+      expect(before.length).toBeGreaterThan(1);
+      await typeInto(field, `"Fira Code", ${before.join(', ')},`);
+      // A trailing comma, mid-typing, stays in the field and adds no empty family.
+      expect(field.value.endsWith(',')).toBe(true);
       await click('Apply');
       const node = (shared(controller) as { font: { mono: { $value: string[] } } }).font.mono;
-      expect(node.$value.slice(0, 2)).toEqual([first[1], first[0]]);
-      expect(node.$value.at(-1)).toBe('Fira Code');
-      expect(Array.isArray(node.$value)).toBe(true);
+      expect(node.$value).toEqual(['Fira Code', ...before]);
       expect(entries(controller)).toBe(1);
+      // The preview draws the stack in its own fonts instead of printing it a third time.
+      const sample = target.querySelector<HTMLElement>('[data-testid="font-sample"]')!;
+      expect(sample.getAttribute('style')).toContain('Fira Code');
+      expect(target.querySelector('[data-testid="preview-value"]')).toBeNull();
     },
   );
 
@@ -452,10 +458,23 @@ group('the mounted editors', () => {
       await applyImpact();
       expect(entries(controller)).toBe(1);
       expect(input('-amount').value).not.toBe('');
-      await click('Reset field');
+      await click('Reset to Cinder’s value');
       expect(shared(controller)).toEqual({});
     },
   );
+
+  scenario('Apply waits for a change, and Discard draft puts the saved value back', async () => {
+    const { controller } = await open('space.2');
+    expect(button('Apply').disabled).toBe(true);
+    expect(button('Discard draft')).toBeUndefined();
+    await typeInto(input('-amount'), '12');
+    expect(button('Apply').disabled).toBe(false);
+    await click('Discard draft');
+    expect(input('-amount').value).toBe('0.5');
+    expect(button('Apply').disabled).toBe(true);
+    expect(controller.draft!.inputBuffer).toEqual({});
+    expect(entries(controller)).toBe(0);
+  });
 
   scenario('a stale detach proposal cannot be applied', async () => {
     const { controller } = await open('gap.stack');

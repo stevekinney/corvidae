@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 
+import type { IconComponent, IconProps } from '@lostgradient/foundation/components/icons/index.ts';
+import * as icons from '@lostgradient/foundation/components/icons/index.ts';
 import { setupHappyDom } from '@lostgradient/testing';
-import type { IconComponent, IconProps } from './index.ts';
-import * as icons from './index.ts';
 
 setupHappyDom();
 const { render, cleanup } = await import('@testing-library/svelte');
@@ -56,6 +56,25 @@ describe('icons/index', () => {
       );
     } finally {
       cleanup();
+    }
+  });
+
+  it('exports the sort glyphs, ArrowDownWideNarrow and ArrowUpDown, from the package root and the icon set', async () => {
+    const { ArrowDownWideNarrow, ArrowUpDown } = await import('@lostgradient/cinder');
+    const expected = [
+      [ArrowDownWideNarrow, icons.ArrowDownWideNarrow, 'lucide-arrow-down-wide-narrow'],
+      [ArrowUpDown, icons.ArrowUpDown, 'lucide-arrow-up-down'],
+    ] as const;
+    for (const [fromRoot, icon, glyph] of expected) {
+      expect(fromRoot).toBe(icon);
+      const result = render(fromRoot, { 'aria-label': 'Sort' });
+      try {
+        const svg = result.container.querySelector('svg');
+        expect(svg?.getAttribute('class')).toContain(glyph);
+        expect(svg?.getAttribute('aria-label')).toBe('Sort');
+      } finally {
+        cleanup();
+      }
     }
   });
 
@@ -147,7 +166,9 @@ describe('icons/index', () => {
   });
 
   it('sizes and strokes by the text it sits beside: 16, 20 and 24px', async () => {
-    const css = await Bun.file(new URL('../../styles/utilities.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL(import.meta.resolve('@lostgradient/foundation/utilities.css')),
+    ).text();
     expect(css).toMatch(/svg\.cinder-icon-sm\s*\{[^}]*width: 1rem;[^}]*height: 1rem;/);
     expect(css).toMatch(/svg\.cinder-icon-md\s*\{[^}]*width: 1\.25rem;[^}]*height: 1\.25rem;/);
     expect(css).toMatch(/svg\.cinder-icon-lg\s*\{[^}]*width: 1\.5rem;[^}]*height: 1\.5rem;/);

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import { injectStrippedStyles } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom, trackTimers } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -14,7 +15,7 @@ setupHappyDom();
 const { cleanup, render, fireEvent, waitFor } = await import('@testing-library/svelte');
 const { tick } = await import('svelte');
 const { default: DataTable } = await import('./data-table.svelte');
-const { stubCutLayout } = await import('../../_internal/cut-layout-stub.ts');
+const { stubCutLayout } = await import('@lostgradient/foundation/_internal/cut-layout-stub.ts');
 const { default: SnippetsFixture } = await import('./data-table-snippets.fixture.svelte');
 const { default: TableFixture } = await import('../../test/fixtures/table-fixture.svelte');
 
@@ -1569,7 +1570,7 @@ describe('DataTable — rows that open', () => {
   test('an open row takes the same background as a current Table row', async () => {
     const css = await Promise.all(
       ['../table/table.css', './data-table.css'].map((path) =>
-        Bun.file(new URL(path, import.meta.url)).text(),
+        Bun.file(cinderPath(path, import.meta.url)).text(),
       ),
     );
     // Happy DOM can resolve the cascade and variables, but drops color-mix() on background.

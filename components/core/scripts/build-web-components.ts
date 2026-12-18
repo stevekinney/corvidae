@@ -1,5 +1,6 @@
+import { cinderComponentFile } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 import { sveltePlugin } from '@lostgradient/testing';
-import { relative, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import { compile, parse } from 'svelte/compiler';
 import { inlineImports } from './design-system/css.ts';
 import { ensureCinderGenerated } from './ensure-cinder-generated.ts';
@@ -70,7 +71,8 @@ async function catalogDefinitions(): Promise<Record<string, ElementOptions>> {
 function componentFile(
   name: string,
   suffix: string,
-  directory = resolve(source, 'components', name),
+  // A family's component keeps the `src/components/<name>` path it had in core, in its own package.
+  directory = dirname(cinderComponentFile(`${name}/${name}.svelte`, root)),
 ) {
   return resolve(directory, `${name}.${suffix}`);
 }
@@ -119,7 +121,9 @@ function createCompoundSource(
     return `${property}={item.element.${read}}`;
   });
   const observed = Object.values(attributes).map(({ attribute }) => attribute);
-  const foundation = inlineImports(resolve(source, 'styles/foundation.css'));
+  const foundation = inlineImports(
+    Bun.resolveSync('@lostgradient/foundation/foundation.css', source),
+  );
   const stylesheet = `@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.foundation {
 ${foundation}

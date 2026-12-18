@@ -11,6 +11,7 @@ import {
 } from '@lostgradient/testing';
 import { basename } from 'node:path';
 import { environmentConfiguration } from '../environment-configuration.ts';
+import { sweepRendersComponent } from './screenshot-sweep-scope.ts';
 
 // These cases produce screenshots outside the sweep. Playwright tests and the renderer's
 // inventory both use the same keys, so a shard cannot silently omit one of these images.
@@ -23,22 +24,22 @@ const desktop = (slug: string, fixture: string): ArtifactKey => ({
 
 export const interactionCaptures = {
   nestedMegaMenu: {
-    spec: 'mega-menu.playwright.ts',
+    spec: 'interaction-captures.playwright.ts',
     title: 'nested submenu keyboard navigation enters, traverses, and exits',
     key: desktop('mega-menu', 'nested-open'),
   },
   megaMenuAccessibility: {
-    spec: 'mega-menu.playwright.ts',
+    spec: 'interaction-captures.playwright.ts',
     title: 'Accessibility shortcut alternatives wrap without overflowing',
     key: desktop('mega-menu', 'accessibility'),
   },
   popoverPosition: {
-    spec: 'overlay-positioning.playwright.ts',
+    spec: 'interaction-captures.playwright.ts',
     title: 'popover anchors inside transformed and scrolled preview shells',
     key: desktop('popover', 'transformed-ancestor-shell'),
   },
   tooltipPosition: {
-    spec: 'overlay-positioning.playwright.ts',
+    spec: 'interaction-captures.playwright.ts',
     title: 'tooltip anchors inside transformed and scrolled preview shells',
     key: desktop('tooltip', 'transformed-ancestor-shell'),
   },
@@ -55,10 +56,7 @@ export function screenshotSweepEntries(
   scope: string | undefined,
 ): ComponentEntry[] {
   const slugs = parseComponentFilter(scope, new Set(entries.map(({ slug }) => slug)));
-  // Terminal and Chat stress capture their own cases outside this sweep.
-  return applyComponentFilter(entries, slugs).filter(
-    ({ slug }) => slug !== 'terminal' && slug !== 'chat-stress',
-  );
+  return applyComponentFilter(entries, slugs).filter(({ slug }) => sweepRendersComponent(slug));
 }
 
 /** Compute the inventory before Playwright starts, using only archived fixture declarations. */

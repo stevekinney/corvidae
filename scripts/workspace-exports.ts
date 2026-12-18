@@ -11,15 +11,25 @@
  *
  * A component library also exports the derived metadata its `metadata` Turborepo task writes into
  * the ignored `.metadata/` directory (COR-2078): `./manifest`, and the wildcard
- * `./*\/schema`, `./*\/variables` and `./*\/examples`. Those are JSON a task generates, so they
- * neither name source nor exist in a fresh checkout.
+ * `./*\/schema`, `./*\/variables`, `./*\/examples` and `./*\/constraints`, each such library the
+ * design tokens its components read as `./token-readers`, and Cinder its authored guidance as
+ * `./guidance` and its settled decisions as `./decisions`. Those are JSON a task generates, so they neither name source nor exist
+ * in a fresh checkout.
+ *
+ * The foundation workspace (COR-2084) exports whole directories of shared source and stylesheets:
+ * a `patterns` library may map `./dir/*` to `./src/dir/*` (and `./dir/*.svelte` to
+ * `./src/dir/*.svelte`), so a consumer names one file of a directory by subpath.
  */
 const sourceRoot = './src/index.ts';
 const metadataExports: Readonly<Record<string, string>> = {
   './manifest': './.metadata/components.json',
+  './guidance': './.metadata/guidance.json',
+  './decisions': './.metadata/decisions.json',
+  './token-readers': './.metadata/token-readers.json',
   './*/schema': './.metadata/*/schema.json',
   './*/variables': './.metadata/*/variables.json',
   './*/examples': './.metadata/*/examples.json',
+  './*/constraints': './.metadata/*/constraints.json',
 };
 
 /** Whether `key` and `target` are one of a component library's `.metadata/` exports. */
@@ -35,6 +45,24 @@ const sourceTarget = /^\.\/src(?:\/[A-Za-z0-9._-]+)*\/[A-Za-z0-9._-]+\.ts$/;
  */
 const assetKey = /^\.(?:\/[a-z0-9.*]+(?:-[a-z0-9.*]+)*)+$/;
 const assetTarget = /^\.\/src(?:\/[A-Za-z0-9._*-]+)*\/[A-Za-z0-9._*-]+\.(?:css|json)$/;
+/**
+ * A directory of source files a library exports whole (the foundation workspace's
+ * `./utilities/*`). The key and the target each end in one `*`, with the same optional `.ts` or
+ * `.svelte` suffix after it, so a subpath names one file of that directory and nothing else.
+ */
+const sourcePatternKey = /^\.(?:\/[a-z0-9_-]+)*\/\*(?:\.(?:ts|svelte))?$/;
+const sourcePatternTarget = /^\.\/src(?:\/[A-Za-z0-9._-]+)*\/\*(?:\.(?:ts|svelte))?$/;
+
+/**
+ * Whether `key` and `target` export a whole source directory (`./components/*` to
+ * `./src/components/*`): a deep-import path for workspace consumers, never a published entry
+ * point (a release's exports come from `scripts/published-exports.json`).
+ */
+export function isSourcePatternExport(key: string, target: unknown): boolean {
+  return (
+    typeof target === 'string' && sourcePatternKey.test(key) && sourcePatternTarget.test(target)
+  );
+}
 
 /** The `.types/` declaration file the `types` script emits for a source target under `./src`. */
 function declarationTarget(source: string): string {
@@ -70,7 +98,7 @@ function isDeclarationTarget(target: unknown): boolean {
 export function sourceExportViolations(
   exports: unknown,
   exists: (relativePath: string) => boolean,
-  options: { declarations?: boolean; assets?: boolean } = {},
+  options: { declarations?: boolean; assets?: boolean; patterns?: boolean } = {},
 ): string[] {
   if (typeof exports !== 'object' || exports === null || Array.isArray(exports)) {
     return ['exports must be an object mapping "." to "./src/index.ts"'];
@@ -96,6 +124,21 @@ export function sourceExportViolations(
         violations.push(`${name} must point at a ./src/**/*.css or *.json file`);
       } else if (!target.includes('*') && !exists(target.slice(2))) {
         violations.push(`${name} points at a file that does not exist`);
+      }
+      continue;
+    }
+    if (
+      options.patterns === true &&
+      typeof target === 'string' &&
+      sourcePatternTarget.test(target)
+    ) {
+      const suffix = (value: string): string => value.slice(value.indexOf('*') + 1);
+      if (!sourcePatternKey.test(key) || suffix(key) !== suffix(target)) {
+        violations.push(`${name} must name its source directory with the same wildcard and suffix`);
+      } else if (target.split('/').includes('..')) {
+        violations.push(`${name} must point inside ./src`);
+      } else if (!exists(target.slice(2, target.indexOf('/*')))) {
+        violations.push(`${name} points at a directory that does not exist`);
       }
       continue;
     }

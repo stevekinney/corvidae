@@ -16,11 +16,16 @@
     "typecheck": "tsc -b tsconfig.references.json && svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings"
   },
   "dependencies": {
+    "@lostgradient/backchannel": "workspace:*",
+    "@lostgradient/backchannel-mcp": "workspace:*",
     "@lostgradient/chat": "workspace:*",
     "@lostgradient/cinder": "workspace:*",
+    "@lostgradient/component-tooling": "workspace:*",
     "@lostgradient/editor": "workspace:*",
     "@lostgradient/environmentalist": "catalog:",
+    "@lostgradient/examples": "workspace:*",
     "@lostgradient/markdown": "workspace:*",
+    "@lostgradient/terminal": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/velveteen": "workspace:*",
     "@lucide/svelte": "catalog:",
@@ -33,6 +38,8 @@
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
     "@lostgradient/typescript": "workspace:*",
+    "@lostgradient/workerd-testing": "workspace:*",
+    "@modelcontextprotocol/client": "catalog:",
     "@playwright/test": "catalog:",
     "@testing-library/svelte": "catalog:",
     "@types/bun": "catalog:",
@@ -42,7 +49,6 @@
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "svelte-check": "catalog:",
-    "typescript": "catalog:",
-    "@lostgradient/component-tooling": "workspace:*"
+    "typescript": "catalog:"
   }
 }

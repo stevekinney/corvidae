@@ -1,7 +1,7 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '../code-block/code-block.css';
-@import '../collapsible/collapsible.css';
-@import '../json-viewer/json-viewer.css';
+@import '@lostgradient/collapsible/components/collapsible/collapsible.css';
+@import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
 
 @layer cinder.components {
   /* ========================================

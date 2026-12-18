@@ -23,11 +23,19 @@
  */
 
 import { Glob } from 'bun';
+import { existsSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cinderSourceRoots } from './lib/component-families.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const srcRoot = resolve(scriptDirectory, '../../../components/core/src');
+/**
+ * Cinder's source, the foundation workspace's, which owns `_internal` and `utilities` (COR-2084),
+ * and each Cinder family's.
+ */
+const srcRoots = cinderSourceRoots(resolve(scriptDirectory, '../../../components/core')).map(
+  (workspace) => resolve(workspace, 'src'),
+);
 
 /**
  * Paths (relative to `src/`) permitted to call `matchMedia` with the
@@ -59,8 +67,14 @@ async function scan(): Promise<Violation[]> {
   const violations: Violation[] = [];
   const glob = new Glob('**/*.{svelte,ts}');
 
-  for (const subdir of ['components', 'utilities', '_internal']) {
+  for (const { srcRoot, subdir } of srcRoots.flatMap((root) =>
+    ['components', 'utilities', '_internal'].map((directory) => ({
+      srcRoot: root,
+      subdir: directory,
+    })),
+  )) {
     const root = resolve(srcRoot, subdir);
+    if (!existsSync(root)) continue;
     for await (const relativePath of glob.scan({ cwd: root })) {
       const srcRelative = `${subdir}/${relativePath}`;
       if (ALLOWED_RELATIVE_PATHS.has(srcRelative)) continue;

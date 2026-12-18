@@ -24,6 +24,8 @@ const { ChatAttachmentUploadError } = await import('./chat-attachment.ts');
 const { fireEvent, cleanup } = await import('@testing-library/svelte');
 const { waitUntil } = await import('@lostgradient/testing/wait-until');
 const { default: ChatInput } = await import('./chat-input.svelte');
+const { composerEditor } = await import('./rich-composer-test-support.ts');
+const { pasteInto } = await import('@lostgradient/testing/content-editable');
 
 afterEach(() => {
   cleanup();
@@ -59,6 +61,20 @@ const stateOf = (target: HTMLElement) =>
   [...target.querySelectorAll('.chat-attachment-preview')].map((node) =>
     node.getAttribute('data-state'),
   );
+
+describe('the composer announcement for an attachment', () => {
+  test('is empty at first and says the file was attached once the announcer has run', async () => {
+    const { target, instance } = mountInput({});
+    const region = () =>
+      target.querySelector('[aria-live="polite"][aria-atomic="true"]:last-of-type')?.textContent;
+    expect(region()?.trim()).toBe('');
+
+    instance.addFiles([png('photo.png')]);
+    await tick();
+    await waitUntil(() => region()?.trim() === 'Image attached: photo.png');
+    unmount(instance);
+  });
+});
 
 describe('an attachment with an upload hook', () => {
   test('shows uploading until the hook settles, then ready, and carries the reference', async () => {
@@ -262,6 +278,37 @@ describe('an attachment with an upload hook', () => {
     expect(calls[0]!.signal.aborted).toBe(true);
   });
 
+  test('takes a pasted file as an attachment, uploads it and sends it, leaving the text alone', async () => {
+    const { upload, calls } = heldUpload();
+    const submissions: Array<{ message: MessageInput; attachments: ChatAttachment[] }> = [];
+    const { target, instance } = mountInput({
+      uploadAttachment: upload,
+      value: 'See the photo',
+      onsubmit: (message: MessageInput, attachments: ChatAttachment[]) =>
+        submissions.push({ message, attachments }),
+    });
+    const editor = await composerEditor(target);
+    const paste = await pasteInto(editor, { files: [png('pasted.png')] });
+    await tick();
+
+    // The composer took the paste: the editor inserts nothing for it.
+    expect(paste.defaultPrevented).toBe(true);
+    expect(editor.textContent).toBe('See the photo');
+    expect(calls.map((call) => call.file.name)).toEqual(['pasted.png']);
+    expect(stateOf(target)).toEqual(['uploading']);
+
+    calls[0]!.resolve({ id: 'asset-pasted', mimeType: 'image/png' });
+    await waitUntil(() => stateOf(target)[0] === 'ready');
+    await fireEvent.submit(target.querySelector('form')!);
+
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]?.message.content).toBe('See the photo');
+    expect(
+      submissions[0]?.attachments.map((attachment) => [attachment.file.name, attachment.reference]),
+    ).toEqual([['pasted.png', { id: 'asset-pasted', mimeType: 'image/png' }]]);
+    unmount(instance);
+  });
+
   test('does not upload a pasted text promotion, which is sent inline', async () => {
     const { upload, calls } = heldUpload();
     const { target, instance } = mountInput({
@@ -269,12 +316,8 @@ describe('an attachment with an upload hook', () => {
       largePasteThreshold: 10,
       acceptedTypes: ['image/*', 'text/*'],
     });
-    const editor = target.querySelector<HTMLTextAreaElement>('textarea')!;
-    const paste = new Event('paste', { bubbles: true, cancelable: true });
-    Object.defineProperty(paste, 'clipboardData', {
-      value: { items: [], getData: () => 'a long pasted block of text' },
-    });
-    editor.dispatchEvent(paste);
+    const editor = await composerEditor(target);
+    await pasteInto(editor, { text: 'a long pasted block of text' });
     await tick();
 
     expect(calls).toHaveLength(0);
@@ -431,6 +474,7 @@ describe('the failure line under the strip', () => {
     const { target, instance } = await settleFailures([
       new ChatAttachmentUploadError('too-large', { maxFileSize: 25 * 1024 * 1024 }),
     ]);
+    const editor = await composerEditor(target);
     expect(lineText(target)).toBe('file-1.png is over the 25 MB limit.');
     expectGlyphAction(target, 'Remove file-1.png');
     expect(
@@ -442,7 +486,7 @@ describe('the failure line under the strip', () => {
     expect(stateOf(target)).toEqual([]);
     expect(target.querySelector('.chat-input-attachment-reason')).toBeNull();
     // With nothing left to remove, focus lands in the text field.
-    expect(document.activeElement).toBe(target.querySelector('textarea'));
+    expect(document.activeElement).toBe(editor);
     unmount(instance);
   });
 
@@ -642,9 +686,10 @@ describe('the failure line under the strip', () => {
     await fireEvent.click(remove('three.png'));
     await tick();
     expect(document.activeElement).toBe(remove('one.png'));
+    const editor = await composerEditor(target);
     await fireEvent.click(remove('one.png'));
     await tick();
-    expect(document.activeElement).toBe(target.querySelector('textarea'));
+    expect(document.activeElement).toBe(editor);
     unmount(instance);
   });
 });

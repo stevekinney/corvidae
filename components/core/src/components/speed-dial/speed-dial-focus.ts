@@ -2,9 +2,12 @@ import {
   composedContains,
   composedFocusScopes,
   type SequentialFocusTarget,
-} from '../../utilities/composed-tree.ts';
-import { getSequentialFocusTargets, getTabIndexValue } from '../../utilities/focus.ts';
-import { getShadowHost } from '../portal/portal.utilities.svelte.ts';
+} from '@lostgradient/foundation/utilities/composed-tree.ts';
+import {
+  getSequentialFocusTargets,
+  getTabIndexValue,
+} from '@lostgradient/foundation/utilities/focus.ts';
+import { getShadowHost } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
 
 export interface QueuedFocusRestoration {
   invalidate: () => void;

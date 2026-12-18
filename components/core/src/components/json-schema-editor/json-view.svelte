@@ -13,12 +13,12 @@
 
 <script lang="ts">
   import { tick } from 'svelte';
-  import { classNames } from '../../utilities/class-names.ts';
-  import Alert from '../alert/alert.svelte';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import Alert from '@lostgradient/alert/components/alert/alert.svelte';
   import Badge from '../badge/badge.svelte';
   import Button from '../button/button.svelte';
   import { default as CodeBlock } from '../code-block/index.ts';
-  import Textarea from '../textarea/textarea.svelte';
+  import Textarea from '@lostgradient/textarea/components/textarea/textarea.svelte';
 
   import type { JsonSchemaValidationError } from './json-schema-editor-types.ts';
   import { tryParseJson, validateMetaSchema } from './json-schema-validator.ts';

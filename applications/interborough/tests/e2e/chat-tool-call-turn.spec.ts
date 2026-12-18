@@ -30,6 +30,7 @@ import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BARRIER_URL, E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
+import { expectReplyLineOnOneRowAtPhoneWidths } from './reply-line.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -215,7 +216,7 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
       'Thursday, Oct 29',
     ]);
     const parcelly = chatRow(page, TOOL_CALL_TURN_TITLE);
-    await expect(parcelly).toContainText('9:52 AM');
+    await expect(parcelly).toContainText('9:52\u00a0AM');
     await expect(parcelly).toContainText('Waiting on you');
     await expect(parcelly).toContainText(TOOL_CALL_TURN_QUESTION);
     await expect(parcelly.getByRole('link')).toHaveAttribute('aria-current', 'true');
@@ -232,14 +233,14 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
     const others = [REFUND, 'Say hello', 'Rename the billing tables'];
     expect(await tint(parcelly)).not.toBe(await tint(chatRow(page, 'Say hello')));
     const refund = chatRow(page, REFUND);
-    await expect(refund).toContainText('10:42 AM');
+    await expect(refund).toContainText('10:42\u00a0AM');
     await expect(refund).toContainText('Waiting on you');
     const hello = chatRow(page, 'Say hello');
-    await expect(hello).toContainText('4:12 PM');
+    await expect(hello).toContainText('4:12\u00a0PM');
     await expect(hello).toContainText('Done');
     await expect(hello).toContainText('Hello! How can I help?');
     const billing = chatRow(page, 'Rename the billing tables');
-    await expect(billing).toContainText('11:05 AM');
+    await expect(billing).toContainText('11:05\u00a0AM');
     await expect(billing).toContainText('Ended');
     await expect(billing).toContainText('The server restarted before I finished.');
     for (const title of others) await expect(chatRow(page, title)).toHaveCount(1);
@@ -259,7 +260,7 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
     const conversation = openChat(page);
     const message = conversation.locator('.chat-message--user, [data-role="user"]').first();
     await expect(message).toContainText(TOOL_CALL_TURN_MESSAGE);
-    await expect(message).toContainText('9:52 AM');
+    await expect(message).toContainText('9:52\u00a0AM');
     await expect(message.getByRole('button', { name: /Branch/ })).toBeVisible();
     await expect(message.getByRole('button', { name: /Copy/ })).toBeVisible();
     await expect(
@@ -565,7 +566,7 @@ for (const width of [375, 1280]) {
       const model = page.getByLabel('Model', { exact: true });
       const sendButton = page.getByRole('button', { name: 'Send message', exact: true });
       const runClock = page.locator('[data-chat-running]');
-      await expect(composer).toHaveAttribute('placeholder', 'Message Codex Chat Proof…');
+      await expect(composer).toHaveAttribute('aria-placeholder', 'Message Codex Chat Proof…');
       await expect(sendButton).toBeVisible();
       await expect(sendButton).toBeDisabled();
       await expect(page.locator('[data-chat-composer-status="note"]')).toHaveText(
@@ -643,6 +644,7 @@ for (const width of [375, 1280]) {
     await send('Use the latest notes.');
     await expect(transcript.getByText('steered:Use the latest notes.')).toBeVisible();
     await expect(transcript.getByText('Sent while Codex Chat Proof was working')).toBeVisible();
+    if (width === 375) await expectReplyLineOnOneRowAtPhoneWidths(page);
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex delivered follow-up',
@@ -752,13 +754,54 @@ test('sends a message to Codex while a command approval is waiting', async ({ pa
   await composer.press('Enter');
   const approval = page.getByRole('alert').filter({ hasText: 'Run rm -rf build?' });
   await expect(approval).toBeVisible();
+  const steerRequest = page.waitForRequest((candidate) => {
+    if (candidate.method() !== 'POST' || !candidate.url().endsWith('/jsonrpc')) return false;
+    try {
+      return (candidate.postDataJSON() as { method?: unknown }).method === 'bureau.contexts.input';
+    } catch {
+      return false;
+    }
+  });
+  const steers = async () => {
+    const response = await request.get(`${E2E_BARRIER_URL}/codex-chat/steers`);
+    expect(response.ok()).toBe(true);
+    return ((await response.json()) as { steers: number }).steers;
+  };
+  const steersBefore = await steers();
   await composer.fill('Check the project notes first.');
   await composer.press('Enter');
   const transcript = page.getByRole('log', { name: 'Messages' });
   await expect(
     transcript.getByText('Check the project notes first.', { exact: true }),
   ).toBeVisible();
+  // The row shows before the run has the message: the Codex runner takes waiting input on its own
+  // poll, and an input its turn ends without taking is canceled, never steered. A Deny sent first
+  // ended the turn ahead of it (COR-3157, run 49820984788), so the decision waits for the Bureau's
+  // receipt to say the run took the message into the turn, read by an exact replay of the input.
+  const steer = await steerRequest;
+  const steerParams = steer.postDataJSON() as { params?: unknown };
+  await expect
+    .poll(async () => {
+      const response = await request.post(steer.url(), {
+        data: {
+          jsonrpc: '2.0',
+          id: 'steer-receipt',
+          method: 'bureau.contexts.input',
+          params: steerParams.params,
+        },
+      });
+      const body = (await response.json()) as {
+        result?: { receipt?: { state?: string } };
+        error?: unknown;
+      };
+      // A fault is returned whole, so a deadline that passes on one says which.
+      return body.result?.receipt?.state ?? JSON.stringify(body.error ?? body);
+    })
+    .toBe('promoted');
   await expect(approval).toBeVisible();
+  // The runner claims a message sent during a turn on its next poll and steers the turn with it.
+  // Denied before that, the turn ends first and the message starts a turn of its own instead.
+  await expect.poll(steers).toBeGreaterThan(steersBefore);
   await approval.getByRole('button', { name: 'Deny', exact: true }).click();
   await expect(transcript.getByText('steered:Check the project notes first.')).toBeVisible();
 });
@@ -879,5 +922,5 @@ test('reopens interrupted and idle Codex chats on the same thread', async ({ pag
   await restart(chatUrl);
   await expect(replies).toHaveCount(2);
   await expect(closed).toHaveCount(0);
-  await expect(composer).toHaveAttribute('placeholder', 'Message Codex Chat Proof…');
+  await expect(composer).toHaveAttribute('aria-placeholder', 'Message Codex Chat Proof…');
 });

@@ -9,14 +9,19 @@
  */
 
 import { ThemePreviewApplier } from './theme-preview-applier.ts';
+import { ChangeMarks, measureChange } from './theme-preview-change-marks.ts';
 import {
   createAppliedMessage,
+  createPickedMessage,
   createReadyMessage,
   createRejectedMessage,
+  sameThemePreviewContext,
   THEME_PREVIEW_MESSAGE_TYPES,
   validateParentMessage,
   type ThemePreviewContext,
 } from './theme-preview-message.ts';
+import { startPickMode } from './theme-preview-pick.ts';
+import { syncWebFontLinks } from './theme-web-fonts.ts';
 
 export type ThemePreviewFrameOptions = {
   window: Window;
@@ -45,14 +50,26 @@ function revisionOf(data: unknown): number | null {
 export function startThemePreviewFrame(options: ThemePreviewFrameOptions): ThemePreviewFrame {
   const { window: frameWindow } = options;
   const applier = new ThemePreviewApplier(frameWindow.document);
+  const marks = new ChangeMarks(frameWindow.document);
   let lastRevision = -1;
   let context: ThemePreviewContext | null = null;
+  let lastSceneId: string | null = null;
+  /** The values the frame shows, and how many places they changed when they arrived. */
+  let shownValues: string | null = null;
+  let shownChangedPlaces: number | null = null;
+  let shownChanged: Element[] = [];
   const parent = frameWindow.parent === frameWindow ? null : frameWindow.parent;
   const origin = frameWindow.location.origin;
 
   const post = (message: unknown): void => {
     parent?.postMessage(message, origin);
   };
+  const picking = startPickMode({
+    document: frameWindow.document,
+    allowed: options.allowedProperties,
+    onPicked: (picked) => post(createPickedMessage(picked)),
+    onCancel: () => post(createPickedMessage({ properties: [], description: '', cancelled: true })),
+  });
 
   const onMessage = (event: MessageEvent): void => {
     // Only the embedding builder talks to the frame; anything else is not even answered.
@@ -73,13 +90,58 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
       return;
     }
     const message = result.message;
-    if (message.type === THEME_PREVIEW_MESSAGE_TYPES.apply) {
-      applier.apply(message.context, message.properties);
-    } else {
-      applier.reset(message.context);
+    if (message.type === THEME_PREVIEW_MESSAGE_TYPES.pick) {
+      picking.set(message.active);
+      return;
     }
+    const apply = (): void => {
+      if (message.type === THEME_PREVIEW_MESSAGE_TYPES.apply) {
+        // The theme's Google fonts load beside its values (UX audit B9).
+        syncWebFontLinks(frameWindow.document, message.fonts ?? []);
+        applier.apply(message.context, message.properties);
+      } else {
+        applier.reset(message.context);
+      }
+    };
+    // Only an edit is measured: the same view in the same context, with new values. A first
+    // message, a new view or a light and dark switch changes everything, and says nothing about
+    // what one token does. Nor does the message that first brings the theme in: the builder
+    // opens the frame with no values, then sends the whole draft, which on a touch screen
+    // also replaces the coarse-pointer sizes and was outlined and scrolled to on load.
+    const stage = frameWindow.document.querySelector('main.stage');
+    const measurable =
+      stage !== null &&
+      context !== null &&
+      applier.appliedNames().length > 0 &&
+      lastSceneId === message.sceneId &&
+      sameThemePreviewContext(context, message.context);
+    // The builder previews a value as it is typed, then sends the same values again on Apply.
+    // Those change nothing now: report what they changed when they arrived, and outline those
+    // places again, since the outlines drawn while typing have faded by the time Apply is chosen.
+    const values =
+      message.type === THEME_PREVIEW_MESSAGE_TYPES.apply
+        ? JSON.stringify(message.properties.map(({ name, value }) => [name, value]))
+        : null;
+    let changedPlaces: number | null = null;
+    if (measurable && values !== null && values === shownValues) {
+      apply();
+      changedPlaces = shownChangedPlaces;
+      shownChanged = shownChanged.filter((element) => element.isConnected);
+      marks.show(shownChanged, message.context.motion !== 'default');
+    } else if (measurable) {
+      shownChanged = measureChange(stage, apply);
+      changedPlaces = shownChanged.length;
+      marks.show(shownChanged, message.context.motion !== 'default');
+    } else {
+      shownChanged = [];
+      marks.clear();
+      apply();
+    }
+    shownValues = values;
+    shownChangedPlaces = changedPlaces;
     lastRevision = message.revision;
     context = message.context;
+    lastSceneId = message.sceneId;
     options.onScene(message.sceneId);
     post(
       createAppliedMessage({
@@ -87,6 +149,7 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
         context: message.context,
         sceneId: message.sceneId,
         propertyCount: applier.appliedNames().length,
+        changedPlaces,
       }),
     );
   };
@@ -98,6 +161,10 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     applier,
     lastRevision: () => lastRevision,
     context: () => context,
-    dispose: () => frameWindow.removeEventListener('message', onMessage),
+    dispose: () => {
+      frameWindow.removeEventListener('message', onMessage);
+      marks.clear();
+      picking.dispose();
+    },
   };
 }

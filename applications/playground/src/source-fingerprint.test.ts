@@ -3,13 +3,15 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { REPOSITORY_ROOT } from './playground-paths.ts';
 import {
@@ -303,6 +305,40 @@ describe('newestSourceMtimeMs', () => {
       expect(afterUpstreamEdit).not.toBeNull();
       expect(afterUpstreamEdit! > baseline!).toBe(true);
       expect(afterUpstreamEdit).toBe(statSync(markdownFile).mtimeMs);
+    } finally {
+      rmSync(repoRoot, { recursive: true, force: true });
+    }
+  });
+
+  test('covers the source of a family dependency of core with no list kept here', () => {
+    const repoRoot = realpathSync(mkdtempSync(join(tmpdir(), 'source-fingerprint-family-')));
+    try {
+      const coreRoot = join(repoRoot, 'components/core');
+      const familyRoot = join(repoRoot, 'components/family');
+      const write = (path: string, content: string): void => {
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, content);
+      };
+      write(
+        join(coreRoot, 'package.json'),
+        JSON.stringify({
+          name: '@lostgradient/cinder',
+          dependencies: { '@lostgradient/family': 'workspace:*' },
+        }),
+      );
+      write(
+        join(familyRoot, 'package.json'),
+        JSON.stringify({ name: '@lostgradient/family', exports: { '.': './src/index.ts' } }),
+      );
+      write(join(familyRoot, 'src/index.ts'), 'export {};\n');
+      write(join(familyRoot, 'src/components/thing/thing.svelte'), '<div></div>\n');
+      mkdirSync(join(coreRoot, 'node_modules/@lostgradient'), { recursive: true });
+      symlinkSync(familyRoot, join(coreRoot, 'node_modules/@lostgradient/family'));
+
+      const edited = join(familyRoot, 'src/components/thing/thing.svelte');
+      const future = new Date(Date.now() + 60_000);
+      utimesSync(edited, future, future);
+      expect(newestSourceMtimeMs(repoRoot)).toBe(statSync(edited).mtimeMs);
     } finally {
       rmSync(repoRoot, { recursive: true, force: true });
     }

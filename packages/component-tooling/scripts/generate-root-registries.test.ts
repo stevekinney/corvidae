@@ -4,19 +4,25 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import {
   checkRootRegistries,
   ROOT_REGISTRIES_COMMAND,
   writeRootRegistries,
 } from './generate-root-registries.ts';
 
+import { familyPackageRoots } from './lib/component-families.ts';
+
 const packageRoot = join(import.meta.dir, '../../../components/core');
+/** The repository's family workspaces, which a copy of core's `src` names by package. */
+const families = familyPackageRoots(packageRoot);
 const INDEX = join('src', 'index.ts');
 const COMPONENTS_CSS = join('src', 'styles', 'components.css');
+const CSS_ORDER = join('src', 'styles', 'components-css-order.json');
 
 const copies: string[] = [];
 
-/** A copy of the package's `src` TypeScript and CSS, the inputs the generator reads. */
+/** A copy of the package's `src` TypeScript, CSS and cascade order, the inputs the generator reads. */
 function copyPackage(): string {
   const root = mkdtempSync(join(tmpdir(), 'cinder-root-registries-'));
   copies.push(root);
@@ -24,9 +30,26 @@ function copyPackage(): string {
     recursive: true,
     filter: (source) =>
       !source.endsWith('.test.ts') &&
-      (!/\.[a-z]+$/.test(source) || source.endsWith('.ts') || source.endsWith('.css')),
+      (!/\.[a-z]+$/.test(source) ||
+        source.endsWith('.ts') ||
+        source.endsWith('.css') ||
+        source.endsWith('components-css-order.json')),
   });
   return root;
+}
+
+/** Places a stylesheet in a copy's cascade order, among the component stylesheets by path. */
+function placeStylesheet(root: string, path: string): void {
+  const order = JSON.parse(read(root, CSS_ORDER)) as string[];
+  const index = order.findIndex(
+    (entry) => entry.startsWith('../components/') && compareCodeUnits(entry, path) > 0,
+  );
+  order.splice(index === -1 ? order.length : index, 0, path);
+  writeFileSync(join(root, CSS_ORDER), `${JSON.stringify(order, null, 2)}\n`);
+}
+
+function compareCodeUnits(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 /** A minimal component directory, as `create-component.ts` would scaffold its barrel. */
@@ -46,6 +69,7 @@ function addComponent(root: string, name: string, pascal: string): void {
     ].join('\n'),
   );
   writeFileSync(join(directory, `${name}.css`), `.${name} {\n  display: block;\n}\n`);
+  placeStylesheet(root, `../components/${name}/${name}.css`);
 }
 
 function read(root: string, file: string): string {
@@ -90,7 +114,7 @@ describe('root registries', () => {
 
     // A component directory the registries do not list yet is drift that `--check` reports.
     for (const root of [alpha, beta]) {
-      const issues = await checkRootRegistries(root);
+      const issues = await checkRootRegistries(root, families);
       expect(issues.map((issue) => issue.file).toSorted()).toEqual(
         [INDEX, COMPONENTS_CSS].toSorted(),
       );
@@ -101,9 +125,9 @@ describe('root registries', () => {
       [alpha, 'drift-alpha', 'DriftAlpha'],
       [beta, 'zz-drift-beta', 'ZzDriftBeta'],
     ] as const) {
-      const written = await writeRootRegistries(root);
+      const written = await writeRootRegistries(root, families);
       expect(written.toSorted()).toEqual([INDEX, COMPONENTS_CSS].toSorted());
-      expect(await checkRootRegistries(root)).toEqual([]);
+      expect(await checkRootRegistries(root, families)).toEqual([]);
       expect(addedLines(baseIndex, read(root, INDEX))).toEqual([
         `export { default as ${pascal} } from './components/${name}/index.ts';`,
         `export type { ${pascal}Props } from './components/${name}/index.ts';`,
@@ -123,18 +147,45 @@ describe('root registries', () => {
     const css = read(root, COMPONENTS_CSS);
     const tooltip = "@import '../components/tooltip/tooltip.css';\n";
     expect(css).toContain(tooltip);
-    const first = "@import '../components/access-gate/access-gate.css';\n";
+    // The region's first import, whichever package holds it.
+    const regionStart = css.indexOf('*/', css.indexOf('<generated:component-imports>')) + 3;
+    const first = css.slice(regionStart, css.indexOf('\n', regionStart) + 1);
+    expect(first).toStartWith('@import ');
     writeFileSync(
       join(root, COMPONENTS_CSS),
       css.replace(tooltip, '').replace(first, tooltip + first),
     );
 
-    const issues = await checkRootRegistries(root);
+    const issues = await checkRootRegistries(root, families);
     expect(issues.map((issue) => issue.file).toSorted()).toEqual(
       [INDEX, COMPONENTS_CSS].toSorted(),
     );
-    await writeRootRegistries(root);
+    await writeRootRegistries(root, families);
     expect(read(root, INDEX)).toBe(index);
     expect(read(root, COMPONENTS_CSS)).toBe(css);
+  });
+
+  test('a component stylesheet the cascade order does not place fails generation', async () => {
+    const root = copyPackage();
+    addComponent(root, 'unplaced', 'Unplaced');
+    const order = JSON.parse(read(root, CSS_ORDER)) as string[];
+    writeFileSync(
+      join(root, CSS_ORDER),
+      JSON.stringify(order.filter((path) => path !== '../components/unplaced/unplaced.css')),
+    );
+    expect(await throwingRejectionOf(checkRootRegistries(root, families))).toThrow(
+      'does not place ../components/unplaced/unplaced.css',
+    );
+  });
+
+  test('the dismiss-button partial follows every component stylesheet', () => {
+    const imports = [...read(packageRoot, COMPONENTS_CSS).matchAll(/^@import '([^']+)';$/gm)].map(
+      (match) => match[1] ?? '',
+    );
+    const dismiss = imports.indexOf('@lostgradient/foundation/components/_dismiss-button.css');
+    const lastComponent = imports.findLastIndex((path) =>
+      /\/components\/[^/]+\/[^/]+\.css$/.test(path),
+    );
+    expect(dismiss).toBeGreaterThan(lastComponent);
   });
 });

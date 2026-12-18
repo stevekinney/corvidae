@@ -10,8 +10,8 @@
   import {
     PHONE_VIEWPORT_BREAKPOINT,
     readViewportBreakpoint,
-  } from '../../_internal/viewport-below.svelte.ts';
-  import { classNames } from '../../utilities/class-names.ts';
+  } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Popover from '../popover/popover.svelte';
   import { phoneFormStyle } from './breadcrumbs-phone-form.ts';
   import type { BreadcrumbsProps } from './breadcrumbs.types.ts';

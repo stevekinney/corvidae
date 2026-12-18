@@ -257,7 +257,7 @@
 
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
-  import { classNames } from '../../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { isStreamingMessage, mediaDisplayUrl } from '../builders.ts';
   import {
     deriveMessageParts,
@@ -284,11 +284,12 @@
   import RetryButton from './retry-button.svelte';
   import MessageSources from './message-sources.svelte';
   import { sourceKeys } from './source-keys.ts';
+  import { keepLineFitted } from './fit-line-labels.ts';
   import { resolveTurnLabels } from './turn-labels.ts';
   import { resolveChatLabels } from '../chat-labels.ts';
   import { effectiveTurnState, presentTurnState } from './turn-state.ts';
   import { useQuestionStore } from '../question/question-store.svelte.ts';
-  import { escapeClipboardHtmlAttribute } from '../../../utilities/clipboard.ts';
+  import { escapeClipboardHtmlAttribute } from '../../../utilities/escape-clipboard-html-attribute.ts';
 
   let {
     message,
@@ -931,6 +932,7 @@
     data-state={isFailed ? 'not-sent' : isPending ? 'queued' : 'sent'}
     role="group"
     aria-label="Message details"
+    {@attach keepLineFitted}
   >
     {#if isFailed}
       <Popover
@@ -2371,15 +2373,9 @@
    * a 24px box, so it has no overhang: with it the action ran 7px past the bubble's edge, and past
    * the column the bubble and the cards under it share. An icon-only action keeps the overhang. */
   .chat-message-wrapper[data-role='user']
+    .chat-message-line:not([data-compact='all'])
     .chat-message-line-actions:has(
-      > :global(
-        .chat-message-action-button:last-child:not(
-            .chat-message-copy,
-            .chat-message-quote-button,
-            .chat-message-regenerate-button,
-            [data-cinder-icon-only]
-          )
-      )
+      > :global(.cinder-tooltip-wrapper:last-child > .cinder-chat-branch-action)
     ) {
     margin-inline-end: 0;
   }
@@ -2432,7 +2428,7 @@
   }
 
   /* A host's Branch follows Quote and Regenerate, whatever order the host renders it in. */
-  .chat-message-line-actions > :global(.cinder-chat-branch-action) {
+  .chat-message-line-actions > :global(.cinder-tooltip-wrapper:has(> .cinder-chat-branch-action)) {
     order: 1;
   }
 
@@ -2444,6 +2440,15 @@
     .chat-message-wrapper:not([data-role='user']) .chat-message-line-actions {
       display: contents;
     }
+  }
+
+  /* A line that would wrap draws glyphs alone, which carry an accessible name and a tooltip, rather
+   * than leave one control on a line of its own (COR-3316). `fitLineLabels` reads the layout and
+   * says how many words to give up: Reply details' first, then Branch's. A line that fits keeps
+   * every word. */
+  .chat-message-line[data-compact] :global(.cinder-chat-reply-details__label),
+  .chat-message-line[data-compact='all'] :global(.cinder-chat-branch-action__label) {
+    display: none;
   }
 
   @container (max-width: 480px) {

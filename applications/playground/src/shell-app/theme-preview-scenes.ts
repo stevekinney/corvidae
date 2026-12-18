@@ -2,7 +2,7 @@
  * The theme builder's preview scene manifest.
  *
  * Eight categories, each backed by real Cinder examples from
- * `components/core/src/components/<component>/examples/<scenario>.example.svelte`
+ * `components/examples/src/components/<component>/examples/<scenario>.example.svelte`
  * (`examples: ['button/variants']` names that file). Foundations is a built-in specimen
  * with no example references, and Application composes the Forms, Data, Feedback, and
  * Overlay examples. COR-259's accessibility checks consume `states`: it records, as data,
@@ -25,7 +25,7 @@ export const THEME_PREVIEW_CATEGORIES = [
   'Application',
 ] as const;
 
-export type ThemePreviewCategory = (typeof THEME_PREVIEW_CATEGORIES)[number];
+type ThemePreviewCategory = (typeof THEME_PREVIEW_CATEGORIES)[number];
 
 export const THEME_PREVIEW_STATES = [
   'default',
@@ -95,13 +95,15 @@ export const THEME_PREVIEW_SCENES: readonly ThemePreviewScene[] = [
     id: 'components/button-variants',
     category: 'Components',
     title: 'Button variants',
-    examples: ['button/variants'],
+    // Sizes, disabled and loading as well as the variants (UX audit B13): four resting buttons
+    // left most of the button's size and state tokens with nothing to change.
+    examples: ['button/variants', 'button/sizes', 'button/disabled', 'button/loading'],
     states: {
       default: rendered(),
       hover: interaction(),
       'focus-visible': interaction(),
       'active-selected': interaction('Pressed state.'),
-      disabled: NOT_DISABLED_HERE,
+      disabled: rendered('The disabled example.'),
       invalid: NO_INVALID,
       open: NO_OVERLAY_OPEN,
     },
@@ -331,17 +333,8 @@ export const THEME_PREVIEW_SCENES: readonly ThemePreviewScene[] = [
   },
 ];
 
-/** The builder opens on the richest scene, so most edits show somewhere without choosing one. */
-export const DEFAULT_THEME_PREVIEW_SCENE_ID = 'application/settings-dashboard';
-
 export function themePreviewSceneById(id: string): ThemePreviewScene | undefined {
   return THEME_PREVIEW_SCENES.find((scene) => scene.id === id);
-}
-
-export function themePreviewScenesInCategory(
-  category: ThemePreviewCategory,
-): readonly ThemePreviewScene[] {
-  return THEME_PREVIEW_SCENES.filter((scene) => scene.category === category);
 }
 
 /** Every distinct example id any scene references. */

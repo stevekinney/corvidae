@@ -8,9 +8,9 @@
  * they still gate merges. This check keeps a new walking test from landing in the fast
  * lane.
  *
- * Scope: every `components/core/{src,scripts}/**\/*.test.ts` that is not a
+ * Scope: every `components/{core,foundation}/{src,scripts}/**\/*.test.ts` that is not a
  * `*.slow.test.ts` or `*.integration.test.ts`, plus every module those files import by a
- * relative path, followed transitively and staying inside `components/core/`. A helper
+ * relative path, followed transitively and staying inside its own workspace. A helper
  * that walks the tree makes every fast test that imports it a walking test.
  *
  * The rule is structural, not a duration budget, so the check cannot itself be
@@ -27,7 +27,11 @@ import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
+import { cinderSourceRoots } from './lib/component-families.ts';
+
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
+// The foundation workspace's fast-lane tests (COR-2084) and each Cinder family's are held to the
+// same rule.
 const defaultCinderRoot = resolve(scriptDirectory, '../../../components/core');
 
 const BANNED_IDENTIFIERS = new Set(['readdirSync', 'readdir', 'globSync']);
@@ -229,7 +233,18 @@ export async function findHotPathViolations(
 }
 
 async function main(): Promise<void> {
+  // The foundation workspace and each Cinder family, reported from Cinder's root.
   const violations = await findHotPathViolations();
+  for (const root of cinderSourceRoots(defaultCinderRoot).slice(1)) {
+    const prefix = relative(defaultCinderRoot, root);
+    for (const violation of await findHotPathViolations(root)) {
+      violations.push({
+        ...violation,
+        filePath: `${prefix}/${violation.filePath}`,
+        reachedFrom: violation.reachedFrom.map((owner) => `${prefix}/${owner}`),
+      });
+    }
+  }
   if (violations.length === 0) {
     process.stdout.write(
       'check-hot-path-tests — OK (no fast-lane test walks a directory, directly or through a helper).\n',

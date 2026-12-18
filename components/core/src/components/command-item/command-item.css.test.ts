@@ -11,14 +11,15 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'bun:test';
 
 import { parse, type AtRule, type Rule } from 'postcss';
 
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 function loadCss(relativePath: string): string {
-  const fullPath = fileURLToPath(new URL(relativePath, import.meta.url));
+  const fullPath = cinderPath(relativePath, import.meta.url);
   return readFileSync(fullPath, 'utf8');
 }
 
@@ -81,7 +82,9 @@ describe('command-item active state — tint and WCAG 1.4.11 ring', () => {
     // rule declares no `box-shadow` of its own that could replace or cancel it.
     const rule = findTopLevelRule(ACTIVE_SELECTOR);
     expect(declValue(rule, 'box-shadow')).toBeUndefined();
-    const shared = loadCss('../../styles/components/_row-item.css');
+    const shared = loadCss(
+      import.meta.resolve('@lostgradient/foundation/components/_row-item.css'),
+    );
     expect(shared).toMatch(
       /\.cinder-_row-item\[data-cinder-active\][\s\S]*?box-shadow:\s*inset\s+0\s+0\s+0\s+1px\s+var\(--cinder-ring-color\)/,
     );

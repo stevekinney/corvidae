@@ -405,7 +405,7 @@ for (const width of WIDTHS) {
         );
         // What happened says when it started to the second, and the call after the start (06b).
         const happened = page.locator('[data-section="what-happened"]');
-        await expect(happened).toContainText('Started 10:45:50 AM');
+        await expect(happened).toContainText('Started 10:45:50\u00a0AM');
         await expect(happened.locator('.ib-run-happened__offset').first()).toHaveText('+4 s');
         await expect(happened).toContainText('Not run yet');
         // The bar is docked: on the screen without scrolling, above the tab bar on a phone.

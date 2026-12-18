@@ -1,6 +1,6 @@
 # CommandMenu
 
-Inline caret-anchored slash-command list for textareas and single-line text inputs.
+Inline caret-anchored slash-command list for textareas, single-line text inputs and contenteditable hosts.
 
 ## Usage
 
@@ -148,11 +148,50 @@ Inline caret-anchored slash-command list for textareas and single-line text inpu
 </CommandMenu>
 ```
 
+## Caret source anchor
+
+`anchor` is a text field by default. A `contenteditable` editor has no `value` or `selectionStart` to read, and the hidden-mirror measurement the menu uses for a text field cannot place its caret. For such a host, pass a caret source instead: an object with two members.
+
+- `element` is the editing surface. It receives the keys, carries the combobox attributes while the menu is open, and keeps focus. The menu never moves focus into the list.
+- `getCaretRect` returns the caret's viewport rectangle, read live on every reposition (a collapsed `Range`'s `getBoundingClientRect()` in a `contenteditable`). It may return `null`, and then the menu anchors to `element`'s box.
+
+The host still owns the trigger: it works out the `query` from its own text, opens the menu, and replaces the typed text when `onSelect` fires. `CommandMenu` does not read a `contenteditable`'s text. The menu reads `getCaretRect` again on every input, click, key release and selection change from `element`; hand it a new caret source object to make it read at once.
+
+```svelte
+<script lang="ts">
+  import { CommandItem, CommandMenu } from '@lostgradient/cinder';
+
+  let host: HTMLDivElement | null = $state(null);
+  let open = $state(false);
+  let query = $state('');
+
+  const anchor = $derived(
+    host
+      ? {
+          element: host,
+          getCaretRect: () => window.getSelection()?.getRangeAt(0).getBoundingClientRect() ?? null,
+        }
+      : null,
+  );
+</script>
+
+<div bind:this={host} contenteditable="true" role="textbox" aria-label="Notes"></div>
+
+<CommandMenu bind:open bind:query {anchor}>
+  {#snippet items()}
+    <CommandItem value="summary" selectionMode="parent">Summary</CommandItem>
+  {/snippet}
+</CommandMenu>
+```
+
+Arrow Up, Arrow Down, Home, End, Enter and Escape behave as they do for a text field, and keys pressed during IME composition do nothing. Tab selects the active option, exactly as Enter does: it is default-prevented and does not propagate past the host element (a text field anchor leaves Tab alone unless ghost text is visible). Shift+Tab and Tab with no active option are left to the host. Inline ghost-text completion stays a text field feature: `onComplete` and `caretIndex` together with a caret source are type errors. See `command-menu.a11y.md` for the keyboard model and `examples/slash-in-contenteditable.example.svelte` for a complete host.
+
 ## Guidance
 
 ### Use When
 
 - Showing a contextual command list at the caret while a user types in a textarea or input.
+- Showing the same list at the caret of a contenteditable editor, through a caret source the host supplies.
 - Building slash-command insertion flows where the host owns text replacement.
 
 ### Avoid When
@@ -174,7 +213,7 @@ Inline caret-anchored slash-command list for textareas and single-line text inpu
 | `open` | `boolean` | no | — | Open state. Bindable. Default `false`. |
 | `placement` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` \| `"top-start"` \| `"top-end"` \| `"bottom-start"` \| `"bottom-end"` | no | — | Caret-relative placement. Default `'bottom-start'`. |
 | `query` | `string` | no | — | Query text after the trigger character. Bindable. Default `''`. |
-| `anchor` | `(opaque)` | yes | — | Text field used as the caret-position anchor. Not expressible in JSON Schema; see the component types for the signature. |
+| `anchor` | `(opaque)` | yes | — | The caret-position anchor: a text field, or a caret source (`{ element, getCaretRect }`) for a `contenteditable` or any host that measures its own caret. `caretIndex` and `onComplete` are for text fields only. Not expressible in JSON Schema; see the component types for the signature. |
 | `empty` | `(opaque)` | no | — | Optional empty state rendered after item registration settles. Not expressible in JSON Schema; see the component types for the signature. |
 | `items` | `(opaque)` | yes | — | Render command items for the current query. Not expressible in JSON Schema; see the component types for the signature. |
 | `onComplete` | `(opaque)` | no | — | Invoked when the user accepts inline ghost-text completion. Passing this prop is what enables the feature — omit it and no ghost text ever renders. See `command-menu.a11y.md` for the full keyboard model. Not expressible in JSON Schema; see the component types for the signature. |

@@ -53,10 +53,13 @@
  * that file, and `border-tier-audit.ts` next to it, for the mechanism.
  */
 
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
+
+import { cinderFamilyDirectories } from '../../scripts/lib/component-families.ts';
 
 type Category = 'hairline' | 'area' | 'mix' | 'occlusion' | 'alias';
 
@@ -151,18 +154,22 @@ export const REPOSITORY_ROOT = join(import.meta.dirname, '..', '..', '..', '..')
 /**
  * Every place cinder styles are authored. `components/core/src/styles`
  * carries the shared partials; the sibling workspaces render with the same
- * tokens, so a tier used as a fill there changed rendering just as much.
+ * tokens, so a tier used as a fill there changed rendering just as much. Each
+ * family workspace (COR-2087) holds components that were core's.
  */
-const SCAN_ROOTS = [
+const SCAN_ROOTS: ReadonlyArray<readonly [string, string]> = [
   ['components/core/src/components', 'components/core/src/components'],
   ['components/core/src/styles', 'components/core/src/styles'],
+  ...cinderFamilyDirectories().map((family) => [`${family}/src`, `${family}/src`] as const),
+  ['components/foundation/src/components', 'components/foundation/src/components'],
+  ['components/foundation/src/styles', 'components/foundation/src/styles'],
   ['components/chat/src', 'components/chat/src'],
   ['components/editor/src', 'components/editor/src'],
   ['packages/components/src/components', 'components/core/src/components'],
   ['packages/components/src/styles', 'components/core/src/styles'],
   ['packages/chat/src', 'components/chat/src'],
   ['packages/editor/src', 'components/editor/src'],
-] as const;
+];
 
 /** `tokens-base.css` is generated from the corpus, where the aliases are already gated. */
 const GENERATED = 'tokens-base.css';
@@ -183,7 +190,7 @@ const BORDER_PROPERTY = /^(?:border|outline)(?:-[a-z-]+)?$/;
  * unlisted site is an unlisted site, whatever it is spelled like.
  */
 export const CLASSIFIED: Record<string, readonly Classification[]> = {
-  'components/core/src/components/calendar/calendar.css': [
+  'components/calendar/src/components/calendar/calendar.css': [
     { declaration: '--_calendar-face-border: var(--cinder-border);', category: 'alias' },
   ],
   'components/chat/src/lib/components/chat/message/chat-date-separator.svelte': [
@@ -222,7 +229,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     // The 1px outline of a matrix cell with no value, drawn over the page canvas.
     { declaration: 'stroke: var(--cinder-border);', category: 'hairline' },
   ],
-  'components/core/src/components/spinner/spinner.css': [
+  'components/spinner/src/components/spinner/spinner.css': [
     {
       declaration: 'stroke: var(--cinder-spinner-track, var(--cinder-border-contrast));',
       category: 'area',
@@ -245,6 +252,10 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     { declaration: 'var(--cinder-border) 45%,', category: 'area', audit: 'color-field' },
     { declaration: 'var(--cinder-border) 55%,', category: 'area', audit: 'color-field' },
   ],
+  // The hue and alpha rails' hover edge: a 1px ring outside the rail, drawn where a border would be.
+  'components/core/src/components/color-picker/color-picker.css': [
+    { declaration: 'box-shadow: 0 0 0 1px var(--cinder-border-strong);', category: 'hairline' },
+  ],
   'components/core/src/components/data-grid/data-grid.css': [
     {
       declaration:
@@ -262,7 +273,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     // `border-color` on the row, a 1px edge, so it is no fill (COR-2534).
     { declaration: '--_cinder-error-state-edge: var(--cinder-border-muted);', category: 'alias' },
   ],
-  'components/core/src/components/divider/divider.css': [
+  'components/divider/src/components/divider/divider.css': [
     { declaration: 'background-color: var(--cinder-border-muted);', category: 'hairline' },
     { declaration: 'background-color: var(--cinder-border-strong);', category: 'hairline' },
   ],
@@ -301,7 +312,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'feed-event',
     },
   ],
-  'components/core/src/components/kbd/kbd.css': [
+  'components/kbd/src/components/kbd/kbd.css': [
     { declaration: 'box-shadow: inset 0 -1px 0 var(--cinder-border-muted);', category: 'hairline' },
   ],
   'components/core/src/components/_internal/media-controls.css': [
@@ -311,7 +322,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'media-controls',
     },
   ],
-  'components/core/src/components/mega-menu/mega-menu.css': [
+  'components/mega-menu/src/components/mega-menu/mega-menu.css': [
     // CIN-603 moved this from `border.muted` to the 3:1 tier, now `border.contrast`.
     {
       declaration: 'background: var(--cinder-border-contrast);',
@@ -327,14 +338,14 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'parameter-field',
     },
   ],
-  'components/core/src/components/rating/rating.css': [
+  'components/rating/src/components/rating/rating.css': [
     {
       declaration: '--_cinder-rating-empty: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'rating',
     },
   ],
-  'components/core/src/components/resizable-panels/resizable-panels.css': [
+  'components/resizable-panels/src/components/resizable-panels/resizable-panels.css': [
     {
       declaration: 'color: var(--cinder-border-contrast);',
       category: 'area',
@@ -354,14 +365,14 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'run-step-timeline',
     },
   ],
-  'components/core/src/components/attempts-indicator/attempts-indicator.css': [
+  'components/attempts-indicator/src/components/attempts-indicator/attempts-indicator.css': [
     {
       declaration: '--_cinder-attempts-indicator-fill: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'attempts-indicator',
     },
   ],
-  'components/core/src/components/connection-indicator/connection-indicator.css': [
+  'components/connection-indicator/src/components/connection-indicator/connection-indicator.css': [
     {
       declaration: '--_cinder-connection-indicator-dot-color: var(--cinder-border-contrast);',
       category: 'area',
@@ -377,7 +388,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       occurrences: 2,
     },
   ],
-  'components/core/src/components/slider/slider.css': [
+  'components/slider/src/components/slider/slider.css': [
     {
       declaration: 'background: var(--cinder-border-contrast, currentColor);',
       category: 'area',
@@ -387,14 +398,14 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/core/src/components/statistic-group/statistic-group.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'occlusion' },
   ],
-  'components/core/src/components/status-dot/status-dot.css': [
+  'components/status-dot/src/components/status-dot/status-dot.css': [
     {
       declaration: '--cinder-status-dot-color: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'status-dot',
     },
   ],
-  'components/core/src/components/steps/steps.css': [
+  'components/steps/src/components/steps/steps.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
     {
       declaration: 'box-shadow: inset 0 0 0 1px var(--cinder-border-muted);',
@@ -409,13 +420,13 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/core/src/components/timeline/timeline.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
   ],
-  'components/core/src/styles/components/_row-item.css': [
+  'components/foundation/src/styles/components/_row-item.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
   ],
   // The page hairline (COR-2697): the structural border on the white light page, transparent in
   // dark. Every reader paints it as a border colour, on the GroupedList group, Inspector group,
   // ListDetail panel, Sidebar and Steps edges, so it inherits the border case.
-  'components/core/src/styles/foundation.css': [
+  'components/foundation/src/styles/foundation.css': [
     {
       declaration: '--_cinder-page-edge: light-dark(var(--cinder-border), transparent);',
       category: 'alias',
@@ -429,13 +440,42 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   ],
 };
 
-function styleFiles(directory: string): string[] {
+/**
+ * Whether `error` says the path is gone. Another test in a parallel task briefly writes and
+ * deletes fixture files in these trees (core's `components.test.ts`), so a file listed a moment ago
+ * can be absent by the time it is read.
+ */
+function isVanished(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+}
+
+/** The text of a file, or `undefined` when it vanished since it was listed. */
+function readIfPresent(path: string, read: typeof readFileSync = readFileSync): string | undefined {
+  try {
+    return read(path, 'utf8');
+  } catch (error) {
+    if (isVanished(error)) return undefined;
+    throw error;
+  }
+}
+
+function styleFiles(directory: string, statEntry: typeof statSync = statSync): string[] {
   const found: string[] = [];
-  for (const entry of readdirSync(directory)) {
+  let entries: string[];
+  try {
+    entries = readdirSync(directory);
+  } catch (error) {
+    if (isVanished(error)) return found;
+    throw error;
+  }
+  for (const entry of entries) {
     if (entry === 'node_modules' || entry === 'dist' || entry.startsWith('.')) continue;
     const path = join(directory, entry);
-    if (statSync(path).isDirectory()) {
-      found.push(...styleFiles(path));
+    const stats = statEntry(path, { throwIfNoEntry: false });
+    // An entry that vanished between the listing and the stat is not a site.
+    if (stats === undefined) continue;
+    if (stats.isDirectory()) {
+      found.push(...styleFiles(path, statEntry));
       continue;
     }
     // A documentation example is not the shipped component surface (translucent-border-seams.md
@@ -500,7 +540,9 @@ function scanUseSites(): Array<readonly [string, string]> {
     for (const path of styleFiles(absoluteRoot)) {
       if (path.endsWith(GENERATED)) continue;
       const relativePath = relative(REPOSITORY_ROOT, path).replace(root, canonicalRoot);
-      for (const use of tierUses(readFileSync(path, 'utf8'))) sites.push([relativePath, use]);
+      const source = readIfPresent(path);
+      if (source === undefined) continue;
+      for (const use of tierUses(source)) sites.push([relativePath, use]);
     }
   }
   return sites;
@@ -534,7 +576,8 @@ describe('CIN-245: structural border tiers used outside a border declaration', (
       if (!statSync(absoluteRoot, { throwIfNoEntry: false })) continue;
       for (const path of styleFiles(absoluteRoot)) {
         if (path.endsWith(GENERATED)) continue;
-        const source = readFileSync(path, 'utf8');
+        const source = readIfPresent(path);
+        if (source === undefined) continue;
         // Rule bodies, roughly: everything between a `{` and the next `}`.
         for (const block of source.split('}')) {
           const body = block.slice(block.lastIndexOf('{') + 1);
@@ -559,5 +602,41 @@ describe('CIN-245: structural border tiers used outside a border declaration', (
         'the scan above exempts -- record it here and give its effective contrast in the seam ' +
         'audit.',
     ).toEqual([]);
+  });
+});
+
+describe('a file that vanishes while the scan runs', () => {
+  const enoent = (path: string) =>
+    Object.assign(new Error(`ENOENT: no such file or directory, open '${path}'`), {
+      code: 'ENOENT',
+    });
+
+  test('is skipped when it is gone between the listing and the stat', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'border-tier-vanish-'));
+    try {
+      writeFileSync(join(directory, 'kept.css'), '.a {}');
+      writeFileSync(join(directory, 'gone.css'), '.b {}');
+      // The listing names both files; the second is deleted before it is statted.
+      const statAfterDeletion = ((path: string, options: { throwIfNoEntry: false }) => {
+        if (path.endsWith('gone.css')) rmSync(path);
+        return statSync(path, options);
+      }) as typeof statSync;
+
+      expect(styleFiles(directory, statAfterDeletion)).toEqual([join(directory, 'kept.css')]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('is skipped when it is gone between the stat and the read, and any other failure throws', () => {
+    const gone = ((path: string) => {
+      throw enoent(path);
+    }) as typeof readFileSync;
+    const denied = (() => {
+      throw Object.assign(new Error('EACCES'), { code: 'EACCES' });
+    }) as typeof readFileSync;
+
+    expect(readIfPresent('/never/there.css', gone)).toBeUndefined();
+    expect(() => readIfPresent('/never/there.css', denied)).toThrow('EACCES');
   });
 });

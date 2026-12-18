@@ -3,7 +3,7 @@
  * `@lostgradient/cinder` it resolves, and how it finds them. The builds here bundle small scripts;
  * the ones against the real Cinder panel kit take seconds and are in `panel-build.slow.test.ts`.
  */
-import { compileSvelteComponentForBun, compileSvelteRuneModuleForBun } from '@lostgradient/testing';
+import { createSvelteCompiler } from '@lostgradient/bun-plugin-svelte';
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm, symlink } from 'node:fs/promises';
@@ -162,19 +162,16 @@ describe('the Svelte compile of a panel', () => {
       pathToFileURL(resolveHostPanelPackage(HOST_DEPENDENCIES, 'svelte/compiler')!).href
     );
     const path = '/fixture/panel.svelte';
-    expect(compileSveltePanelComponent(compiler, component, path)).toBe(
-      compileSvelteComponentForBun(
-        component,
-        path,
-        { generate: 'client', injectCss: true },
-        {},
-        false,
-      ).contents,
+    const applicationBuild = createSvelteCompiler(
+      { generate: 'client', css: 'injected', dev: false, hmr: false },
+      { config: {} },
     );
+    const componentBuild = await applicationBuild.compileComponent({ path, source: component });
+    expect(compileSveltePanelComponent(compiler, component, path)).toBe(componentBuild.contents);
     const rune = 'export const counter = $state({ value: 0 });\n';
-    expect(compileSveltePanelModule(compiler, rune, '/fixture/counter.svelte.js')).toBe(
-      compileSvelteRuneModuleForBun(rune, '/fixture/counter.svelte.js', 'client', false).contents,
-    );
+    const runePath = '/fixture/counter.svelte.js';
+    const moduleBuild = await applicationBuild.compileModule({ path: runePath, source: rune });
+    expect(compileSveltePanelModule(compiler, rune, runePath)).toBe(moduleBuild.contents);
   });
 
   test('compiles a file once per compiler, and again when its source or its compiler changes (COR-2787)', () => {

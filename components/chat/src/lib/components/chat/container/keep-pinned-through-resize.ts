@@ -45,6 +45,13 @@ export interface PinnedThroughResize {
    * taken it away. There is nothing later to jump to then, whatever its distance from its end.
    */
   following(): boolean;
+  /**
+   * Whether the transcript was left by pressing a disclosure, no scrolling input has followed, and
+   * what its last row draws is now below the reading box: the rows the press opened carried it
+   * there, and a press is never rested away from (COR-2725). There is
+   * something later to jump to then, however near the true end is.
+   */
+  latestHidden(): boolean;
   /** Stops looking. */
   stop(): void;
 }
@@ -117,11 +124,15 @@ export function startSideRest(transcript: HTMLElement): number | null {
  * is where the pin would rest it, and `rest` is not asked. The move it made there is read as any
  * scroll that is heard is read, so whose the transcript is once the hold is over does not depend
  * on which code made the last scroll.
+ *
+ * `left` is told when the layout changed under a transcript that is not rested again, so what
+ * shows how far it is from its end (Jump to latest) is looked at again, with no scroll to say so.
  */
 export function keepPinnedThroughResize(
   transcript: HTMLElement,
   rest: () => void,
   held: () => boolean = () => false,
+  left: () => void = () => {},
 ): PinnedThroughResize {
   if (typeof ResizeObserver === 'undefined') {
     return {
@@ -129,6 +140,7 @@ export function keepPinnedThroughResize(
       takenToEnd: () => false,
       pageScrolled: () => {},
       following: () => false,
+      latestHidden: () => false,
       stop: () => {},
     };
   }
@@ -144,18 +156,38 @@ export function keepPinnedThroughResize(
     return side !== null && Math.abs(transcript.scrollTop - side) <= REST_TOLERANCE;
   };
 
+  // The transcript's box and the extent of its rows: what the browser scrolls it by as they change.
+  const layoutNow = (): string =>
+    `${transcript.scrollHeight}:${transcript.clientHeight}:${transcript.clientWidth}`;
+
   // Where the transcript was last left, and whether it rests there (nobody took it away). One that
   // is first seen at its start has not been taken.
   let restingTop = transcript.scrollTop;
   let following = restingTop <= REST_TOLERANCE || atRest();
+  // The layout the transcript was last left in, by a rest or a scroll that was heard; none while it
+  // is not laid out, which says nothing about a layout to change from.
+  let leftIn = transcript.clientHeight > 0 ? layoutNow() : undefined;
 
   // A scroll says whose the transcript is, from where it is now. One that leaves it where it was
   // left says nothing new, whatever the layout has become since: a rest's own scroll is heard a
   // frame late, often after the layout has changed again.
+  //
+  // Nor does one toward the end heard under a layout other than the one the transcript was left
+  // in, with no input from the person in the transcript since (`touched`): the browser scrolls a transcript itself as its box or
+  // its rows change (holding a row in place as the rows above it grow), and that scroll can be
+  // heard before the observers say the layout changed. Read as the person's, it ended the rest,
+  // and the rest the observers asked for next did nothing: a reply's time and Branch row that came
+  // with a smaller composer were left under it, too near the end for Jump to latest (COR-3110). A
+  // scroll toward the end is never anyone taking the transcript away from it; one toward the start
+  // (a lift of a waiting item, a scroll to the top or to an earlier message) still is. It only
+  // keeps a rest, and the rest the observers ask for next puts the transcript where it rests.
   const heard = (): void => {
     const top = transcript.scrollTop;
+    const layout = layoutNow();
+    const browsers = !touched && leftIn !== undefined && layout !== leftIn && top > restingTop;
+    leftIn = layout;
     if (fitsWhole()) following = true;
-    else if (Math.abs(top - restingTop) > REST_TOLERANCE) {
+    else if (Math.abs(top - restingTop) > REST_TOLERANCE && !(browsers && following)) {
       following = atRest();
       // A person who took the transcript to its true end has it there: a scroll that lands at the
       // end, after their input and before the page rested it again, is theirs, and one that leaves
@@ -170,15 +202,23 @@ export function keepPinnedThroughResize(
   // a control in the transcript (a button, a link) is not scrolling it, and neither is a key that
   // does not scroll.
   let input = false;
+  // Any input from the person in the transcript since the page last rested it, a press on a
+  // control or any key too: what follows it (a panel that docks, a row that opens, the scroll the
+  // browser makes as they lay out) is theirs, and a scroll heard then is never the browser's alone.
+  let touched = false;
   // Whether a person took the transcript to its true end, and it has not left it since.
   let toEnd = false;
+  // The disclosure a person pressed, until they scroll or the page rests the transcript again.
+  let opened: Element | null = null;
   const personInput = (event: Event): void => {
+    touched = true;
     if (event.type === 'pointerdown' && event.target !== transcript) return;
     if (event.type === 'keydown') {
       const key = 'key' in event ? event.key : undefined;
       if (typeof key !== 'string' || !SCROLL_KEYS.has(key)) return;
     }
     input = true;
+    opened = null;
   };
   // A person pressing a disclosure in the transcript (a row that expands, a summary that opens) is
   // reading what is there: the rows it grows are theirs, and the control they pressed stays under
@@ -186,9 +226,16 @@ export function keepPinnedThroughResize(
   // away; it is followed again once they bring it back to where it rests.
   const pressed = (event: Event): void => {
     if (!(event.target instanceof Element)) return;
-    if (event.target.closest('[aria-expanded], summary') === null) return;
+    const control = event.target.closest('[aria-expanded], summary');
+    if (control === null) return;
     following = false;
     toEnd = false;
+    opened = control;
+  };
+  // How far below the reading box what the last row draws now is.
+  const hiddenBelow = (): number => {
+    const side = startSideRest(transcript);
+    return side === null ? 0 : side - transcript.scrollTop;
   };
   // The layout changed. A transcript that rests where it was left is rested again; one that has
   // been taken back toward its start in this frame, with its scroll not heard yet, is not (the
@@ -200,7 +247,9 @@ export function keepPinnedThroughResize(
       // as a move: when its scroll event comes, the transcript is already where it was left. So
       // it is read here, as a heard scroll is. Otherwise a transcript the holder left at its own
       // position was still followed if this callback made the last move, and the person's if a
-      // pass in an animation frame or a host's observer did.
+      // pass in an animation frame or a host's observer did. The holder placed against the layout
+      // as it is now, so its scroll is not the browser's.
+      leftIn = layoutNow();
       heard();
       return;
     }
@@ -209,7 +258,9 @@ export function keepPinnedThroughResize(
       following = false;
     }
     if (following) rest();
+    else left();
     restingTop = transcript.scrollTop;
+    leftIn = layoutNow();
   };
 
   // The transcript's own box is watched by what it has room for (its content box: its size, and
@@ -248,16 +299,24 @@ export function keepPinnedThroughResize(
   return {
     rested: () => {
       restingTop = transcript.scrollTop;
+      leftIn = layoutNow();
       following = true;
       input = false;
+      touched = false;
+      opened = null;
     },
+    latestHidden: () =>
+      !following && opened !== null && opened.isConnected && hiddenBelow() > REST_TOLERANCE,
     takenToEnd: () => toEnd,
     following: () => following,
     pageScrolled: () => {
       restingTop = transcript.scrollTop;
+      leftIn = layoutNow();
       following = true;
       input = false;
+      touched = false;
       toEnd = false;
+      opened = null;
     },
     stop: () => {
       layout.disconnect();

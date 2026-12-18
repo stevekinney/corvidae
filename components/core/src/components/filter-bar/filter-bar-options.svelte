@@ -6,8 +6,8 @@
    */
   import { default as Button } from '../button/index.ts';
   import { default as Checkbox } from '../checkbox/index.ts';
-  import { default as Radio } from '../_radio/index.ts';
-  import { default as RadioGroup } from '../radio-group/index.ts';
+  import { default as Radio } from '@lostgradient/radio-group/components/_radio/index.ts';
+  import { default as RadioGroup } from '@lostgradient/radio-group/components/radio-group/index.ts';
   import type { ChoiceFacet, FacetOption } from './filter-bar.types.ts';
 
   type Props = {
@@ -77,6 +77,7 @@
         <div
           class="cinder-filter-bar__option"
           data-cinder-selected={values.includes(option.value) ? '' : undefined}
+          data-cinder-code={option.code === true ? '' : undefined}
         >
           <Checkbox
             class="cinder-filter-bar__option-control"
@@ -116,6 +117,7 @@
         <div
           class="cinder-filter-bar__option"
           data-cinder-selected={values[0] === option.value ? '' : undefined}
+          data-cinder-code={option.code === true ? '' : undefined}
         >
           <Radio
             id={`${groupName}-${option.value}`}

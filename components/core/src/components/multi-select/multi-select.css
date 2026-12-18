@@ -208,7 +208,7 @@
 
   .cinder-multi-select__filter {
     min-height: var(--cinder-control-height-sm);
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
   }
 
   .cinder-multi-select__listbox {

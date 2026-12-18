@@ -291,7 +291,7 @@ describe('direct test selection', () => {
   // and the test it broke: the focused checks now run that test.
   test.each([
     [
-      'components/core/src/components/form-section/form-section.types.ts',
+      'components/form-section/src/components/form-section/form-section.types.ts',
       'components/core/src/api-contract.test.ts',
     ],
     [
@@ -549,8 +549,14 @@ describe('fixture spec advice', () => {
   });
 
   test('scopes shared Cinder styles, tokens and code to affected fixture slugs in CI', () => {
-    for (const path of ['styles/foundation.css', 'tokens/space.ts', '_internal/frame.svelte']) {
-      const advice = fixtureSpecAdvice([`components/core/src/${path}`, cinder('citation')], specs);
+    for (const path of [
+      'components/core/src/styles/foundation.css',
+      'components/core/src/tokens/space.ts',
+      'components/core/src/_internal/frame.svelte',
+      'components/foundation/src/styles/foundation.css',
+      'components/foundation/src/_internal/frame.svelte',
+    ]) {
+      const advice = fixtureSpecAdvice([path, cinder('citation')], specs);
       expect(advice).toContain(
         'bun scripts/chef/targeted-run.ts --fixture-components <affected-slug>[,<affected-slug>...]',
       );

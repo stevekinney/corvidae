@@ -7,10 +7,13 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { render, cleanup } = await import('@testing-library/svelte');
-const { default: FormField } = await import('../../components/form-field/form-field.svelte');
+const { default: FormField } =
+  await import('@lostgradient/form-field/components/form-field/form-field.svelte');
 const { createRawSnippet } = await import('svelte');
 
-const sharedErrorCss = await Bun.file(new URL('./_form-field-error.css', import.meta.url)).text();
+const sharedErrorCss = await Bun.file(
+  new URL(import.meta.resolve('@lostgradient/foundation/components/_form-field-error.css')),
+).text();
 
 const emptySnippet = createRawSnippet(() => ({
   render: () => `<span></span>`,

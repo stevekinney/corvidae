@@ -484,7 +484,7 @@ test.describe('/runs/:run: the note says what is wrong (COR-2528)', () => {
         }
         if (run.stalls) {
           // When it was seen to stall, 10:49 AM, and that it last made progress before then.
-          await expect(notes.first()).toContainText('It was seen stalled at 10:49 AM');
+          await expect(notes.first()).toContainText('It was seen stalled at 10:49\u00a0AM');
           await expect(notes.first()).toContainText('last made progress before then');
         } else {
           await expect(notes.last()).toContainText('It has cost $12.35');

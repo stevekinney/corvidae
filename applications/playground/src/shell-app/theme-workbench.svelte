@@ -19,12 +19,14 @@
   import { catalogueRowByPath } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import ThemeChecksDrawer from './theme-checks-drawer.svelte';
+  import ThemePreviewNote from './theme-preview-note.svelte';
   import ThemeWorkbenchCatalogue from './theme-workbench-catalogue.svelte';
   import ThemeWorkbenchDraftBar from './theme-workbench-draft-bar.svelte';
   import ThemeWorkbenchEditor from './theme-workbench-editor.svelte';
   import { observeLayout, type WorkbenchLayout } from './theme-workbench-layout.ts';
   import ThemeWorkbenchPreview from './theme-workbench-preview.svelte';
   import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
+  import { provideWebFonts, ThemeWebFonts } from './theme-web-fonts-store.svelte.ts';
   import ThemeWorkbenchToolbar from './theme-workbench-toolbar.svelte';
 
   type Props = {
@@ -37,6 +39,13 @@
     controller?: ThemeBuilderController;
   };
   let { workbench = new ThemeWorkbenchState(), editor, previewPath, controller }: Props = $props();
+
+  // The open theme's Google fonts (UX audit B9), for the font field and the preview.
+  const webFonts = new ThemeWebFonts();
+  provideWebFonts(webFonts);
+  $effect(() => {
+    webFonts.open(controller?.library.activeId ?? null);
+  });
 
   let layout = $state<WorkbenchLayout>('desktop');
   let announcement = $state('');
@@ -72,6 +81,11 @@
   </div>
 
   <ThemeWorkbenchToolbar {workbench} {controller} />
+  <!-- What the page is for and the order to work in, for someone who has never seen it. -->
+  <p class="lede" data-testid="theme-builder-lede">
+    Every Cinder component is drawn from tokens: named colors, type and spacing. Pick one, change
+    it, and watch the preview. Export gives you a CSS file.
+  </p>
   {#if controller !== undefined}
     <ThemeWorkbenchDraftBar {controller} {workbench} />
   {/if}
@@ -100,23 +114,35 @@
         (next) => (workbench.editorSheetDetent = next ?? 'medium')
       }
       detents={['peek', 'medium', 'large']}
-      title={workbench.paletteOpen ? 'Palette' : (selected?.name ?? 'Edit token')}
+      title={workbench.paletteOpen ? 'Create palette' : (selected?.name ?? 'Edit token')}
       placement="bottom"
       modal={false}
+      focusOnOpen={workbench.editorSheetTakesFocus}
+      {...workbench.hasPreviewNote && workbench.previewNoteInSheet ? { footer: sheetNote } : {}}
     >
       <ThemeWorkbenchEditor {workbench} {editor} {controller} inSheet />
     </Drawer>
   {/if}
 
   {#if controller !== undefined}
-    <ThemeChecksDrawer {workbench} {controller} />
+    <ThemeChecksDrawer {workbench} {controller} {layout} />
   {/if}
 </div>
 
+{#snippet sheetNote()}
+  <div class="sheet-note"><ThemePreviewNote {workbench} short={false} /></div>
+{/snippet}
+
 <style>
+  /* Under Apply in the phone's editor sheet: a line of text, not a card inside the sheet. */
+  .sheet-note :global(.preview__stale) {
+    margin: 0;
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-sm);
+  }
   .workbench {
     display: grid;
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
     box-sizing: border-box;
     width: 100%;
     max-width: 100%;
@@ -164,6 +190,14 @@
      */
     overflow-anchor: none;
   }
+  .lede {
+    margin: 0;
+    padding: 8px 16px;
+    border-block-end: 1px solid var(--cinder-border);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-relaxed);
+  }
   .skip-link {
     position: absolute;
     inset-inline-start: 8px;
@@ -205,12 +239,20 @@
     .column--preview {
       order: 0;
       position: static;
+      /* With enlarged text the frame's minimum and the bars outgrow the column; it scrolls then,
+         as the other columns do, rather than losing the frame's bottom to the clipped page. */
+      overflow: auto;
     }
     .stack {
       display: grid;
       grid-template-rows: minmax(18rem, 48%) minmax(0, 1fr);
     }
     .column--editor {
+      /*
+       * A containing block for the editor's visually hidden captions and table heads: without
+       * one they are placed against the page, below the screen, and the whole page scrolls.
+       */
+      position: relative;
       overflow: auto;
       border-block-start: 1px solid var(--cinder-border);
     }

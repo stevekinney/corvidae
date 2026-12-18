@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import { analyzeAll, analyzeComponent, getProjectCreationCount } from './analyze.ts';
 import { validateComponentDocumentationPayload } from './component-documentation-reference.ts';
@@ -15,11 +15,12 @@ import { CHAT_COMPONENT_SOURCE, CINDER_COMPONENT_SOURCE } from './component-sour
 import { discoverComponentDefinitions } from './discover.ts';
 import type { ComponentManifest } from './types.ts';
 
-const COMPONENTS_ROOT = CINDER_COMPONENT_SOURCE.componentsRoot;
 const BULK_VALIDATION_CHUNK_SIZE = 20;
 
 function componentManifest(componentName: string): Promise<ComponentManifest> {
-  return analyzeComponent(join(COMPONENTS_ROOT, componentName, `${componentName}.svelte`));
+  return analyzeComponent(
+    join(CINDER_COMPONENT_SOURCE.componentDirectory(componentName), `${componentName}.svelte`),
+  );
 }
 
 function chunkManifests(
@@ -41,7 +42,11 @@ function chunkManifests(
  * Module scope is untimed, so every package these tests document is analyzed here, one
  * component after another, and the tests read the results.
  */
-const bulkValidationManifests = await analyzeAll(COMPONENTS_ROOT);
+// Core and each family workspace, so a component that moved out of core is still documented.
+const bulkValidationManifests: ComponentManifest[] = [];
+for (const componentsRoot of CINDER_COMPONENT_SOURCE.componentRoots()) {
+  bulkValidationManifests.push(...(await analyzeAll(componentsRoot)));
+}
 const bulkValidationPackageManifest = await loadPackageManifestForDocumentation();
 
 const allDefinitions = await discoverComponentDefinitions();
@@ -181,14 +186,14 @@ describe('buildComponentDocumentation', () => {
   // keeps its fragment but whose heading has no id is no better than the dropped fragment was.
   it('links every README section reference to a heading that exists on the target page', async () => {
     const packageManifest = await loadPackageManifestForDocumentation();
-    const readmePaths = Array.from(
-      new Bun.Glob('*/README.md').scanSync({ cwd: COMPONENTS_ROOT, absolute: false }),
+    const readmePaths = CINDER_COMPONENT_SOURCE.componentRoots().flatMap((componentsRoot) =>
+      Array.from(new Bun.Glob('*/README.md').scanSync({ cwd: componentsRoot, absolute: true })),
     );
     const linkTargets = new Map<string, Set<string>>();
     const referencedFrom = new Map<string, string>();
     for (const readmePath of readmePaths) {
-      const componentName = readmePath.split('/')[0] ?? '';
-      const markdown = await Bun.file(join(COMPONENTS_ROOT, readmePath)).text();
+      const componentName = basename(dirname(readmePath));
+      const markdown = await Bun.file(readmePath).text();
       if (!/\]\(\.\.\/[a-z0-9-]+\/README\.md#/.test(markdown)) continue;
       const payload = await buildComponentDocumentation(
         componentName,
@@ -231,7 +236,7 @@ describe('buildComponentDocumentation', () => {
     );
 
     expect(payload.readme.html).toContain(
-      'href="https://github.com/stevekinney/cinder/blob/main/packages/components/src/components/collapsible/collapsible.a11y.md" target="_blank" rel="noopener noreferrer"',
+      'href="https://github.com/stevekinney/cinder/blob/main/components/collapsible/src/components/collapsible/collapsible.a11y.md" target="_blank" rel="noopener noreferrer"',
     );
     expect(payload.readme.html).not.toContain('href="./collapsible.a11y.md"');
   });
@@ -283,7 +288,7 @@ describe('buildComponentDocumentation', () => {
         new Set(['chat']),
         CHAT_COMPONENT_SOURCE,
       ),
-    ).toContain('github.com/stevekinney/cinder/blob/main/packages/chat/src/lib/components/chat/');
+    ).toContain('github.com/stevekinney/cinder/blob/main/components/chat/src/lib/components/chat/');
   });
 
   describe('README links across component packages', () => {

@@ -113,6 +113,29 @@ describe('reset scopes', () => {
     expect(getNode(reset.envelope.overrides.light, 'palette.ink')).toEqual(richNode);
   });
 
+  it('resets a field in one color mode only, leaving the other mode and shared values', () => {
+    const reset = must(
+      resetDraft(populated(), { kind: 'field', path: 'palette.ink', scopes: ['light'] }),
+    );
+    expect(getNode(reset.envelope.overrides.light, 'palette.ink')).toBeUndefined();
+    expect(getNode(reset.envelope.overrides.dark, 'palette.ink')).toEqual(richNode);
+
+    const css = must(
+      resetDraft(populated(), { kind: 'field', path: 'space.md', scopes: ['dark'] }),
+    );
+    expect(css.envelope.cssOverrides).toEqual({ 'space.md': { 'light/default': '2rem' } });
+    expect(getNode(css.envelope.overrides.dark, 'space.md')).toBeUndefined();
+  });
+
+  it('resets several fields in every scope at once', () => {
+    const reset = must(
+      resetDraft(populated(), { kind: 'fields', paths: ['palette.ink', 'palette.accent'] }),
+    );
+    expect(reset.envelope.overrides.shared).toEqual({});
+    expect(reset.envelope.overrides.light).toEqual({});
+    expect(reset.envelope.overrides.dark).toEqual({ space: { md: richNode } });
+  });
+
   it('resets a category by path prefix only', () => {
     const reset = must(resetDraft(populated(), { kind: 'category', prefix: 'palette' }));
     expect(reset.envelope.overrides.shared).toEqual({});

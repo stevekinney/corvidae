@@ -65,6 +65,8 @@
     type ApprovalResolution,
   } from '@lostgradient/cinder';
   import {
+    approvalPlacementReleased,
+    approvalPlacementRested,
     approvalPlacementShift,
     Chat,
     CHAT_OVERLAY_INSET_START_PROPERTY,
@@ -1088,6 +1090,15 @@
   /** The frames to wait for the approval's row to be drawn before giving up on bringing the person to it. */
   const ARRIVAL_FRAMES = 20;
   /**
+   * The row of an approval that still waits. An expired card stays open (`data-chat-approval-open`)
+   * with its settled row, but nothing waits on it: after a reload that holds an expired approval
+   * above a new one, the arrival is for the new one. Brought to the expired card, this page's
+   * placement rested the transcript on it while Chat's rested it on the waiting card, and the two
+   * pulled the transcript between them on every layout change (COR-3110). The first waiting card
+   * is the one Chat places when the host draws the calls (`pendingApprovalCard`).
+   */
+  const WAITING_APPROVAL_ROW = '[data-chat-approval-open][data-cinder-state="pending"]';
+  /**
    * Whether the chat has opened on a run it joined and the page has not yet seen whether that run is
    * waiting on an approval. The approvals arrive with the run's own events, after the join.
    */
@@ -1117,6 +1128,9 @@
   function bringApprovalIntoView(row: HTMLElement): void {
     const transcript = row.closest<HTMLElement>('.chat-timeline');
     if (transcript !== null) {
+      // The person took the transcript (here, or from Chat's own arrival placement, which shares
+      // this release): it is theirs, and nothing carries it back to the card (COR-3110).
+      if (approvalPlacementReleased(transcript)) return;
       // Chat's own rule (the card and the row that labels it as one unit, in the box under the
       // header, resting at the end only where that clears the header), so this and Chat's arrival
       // placement agree and the reminder cannot move the card (COR-2327).
@@ -1124,6 +1138,8 @@
       // A layout not yet measured says nothing about fit: centre the card.
       if (shift !== null) {
         transcript.scrollTop += shift;
+        // Where this placement left it, so Chat does not hear this scroll as the person's.
+        approvalPlacementRested(transcript);
         approvalPlacement.placed(transcript);
         placedApprovalRow = row;
         return;
@@ -1137,8 +1153,12 @@
   // scrolling input; never the placement's own scroll, nor where focus is), a change in the header's
   // height places the approval again (`approval-placement.ts`).
   let placedApprovalRow: HTMLElement | undefined;
+  // Only while the row still waits: one decided (here or somewhere else) is no target, and placing
+  // it against Chat's placement of the next waiting card would pull the transcript two ways again.
   const approvalPlacement = createApprovalPlacement(() => {
-    if (placedApprovalRow?.isConnected) bringApprovalIntoView(placedApprovalRow);
+    if (placedApprovalRow?.isConnected && placedApprovalRow.matches(WAITING_APPROVAL_ROW)) {
+      bringApprovalIntoView(placedApprovalRow);
+    }
   }, holdApprovalPlacement);
   onDestroy(() => approvalPlacement.release());
 
@@ -1152,12 +1172,12 @@
     if (!left) showToast(text, { variant: 'warning', duration: 0 });
   }
 
-  /** Scrolls the first approval's row into view and focuses it, once it is drawn. */
+  /** Scrolls the first waiting approval's row into view and focuses it, once it is drawn. */
   async function focusApproval(): Promise<void> {
     let approvalOwnedFocus = false;
     for (let frame = 0; frame < ARRIVAL_FRAMES; frame += 1) {
       await tick();
-      const row = route?.querySelector<HTMLElement>('[data-chat-approval-open]');
+      const row = route?.querySelector<HTMLElement>(WAITING_APPROVAL_ROW);
       if (row !== null && row !== undefined) {
         // The row is drawn again when its state or deadline arrives with the joined run, which
         // drops the focus it held. Chat then parks the focus on the transcript (its scroller holds
@@ -1186,7 +1206,15 @@
 
   /** Sends the first message again: the box kept it, so this submits the composer as it stands. */
   function retryStart(): void {
-    chat?.getEditorElement()?.form?.requestSubmit();
+    chat?.submitComposer();
+  }
+
+  /**
+   * Whether the composer's box is drawn, so text put in it can be sent from it: a blocked row or a
+   * notice bar stands in its place without one.
+   */
+  function composerDrawn(): boolean {
+    return route?.querySelector('form.chat-input') != null;
   }
 
   /**
@@ -1200,11 +1228,10 @@
   async function sendFirstFromComposer(text: string): Promise<void> {
     for (let frame = 0; frame < ARRIVAL_FRAMES; frame += 1) {
       await tick();
-      const box = chat?.getEditorElement();
-      if (box !== null && box !== undefined) {
+      if (composerDrawn()) {
         fillComposer(text);
         await tick();
-        box.form?.requestSubmit();
+        chat?.submitComposer();
         return;
       }
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -1250,10 +1277,9 @@
     for (let frame = 0; frame < ARRIVAL_FRAMES; frame += 1) {
       await tick();
       if (prefill === undefined) return;
-      const box = chat?.getEditorElement();
-      if (box !== null && box !== undefined) {
+      if (composerDrawn()) {
         prefill = undefined;
-        if (box.value === '') fillComposer(text);
+        if (chat?.getComposerValue() === '') fillComposer(text);
         return;
       }
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -1262,12 +1288,11 @@
 
   /**
    * Puts a suggested prompt in the composer for the person to send or change; it sends nothing.
-   * The prompt replaces whatever was typed, in one operation on the textarea's own range, because
-   * the composer's value only catches up with a cleared textarea after the next render.
+   * The prompt replaces whatever was typed. Put there while the composer's editor loads, it shows,
+   * and takes the focus, once the editor is ready.
    */
   function fillComposer(prompt: string): void {
-    const typed = chat?.getEditorElement()?.value ?? chat?.getComposerValue() ?? '';
-    chat?.insertAtRange({ start: 0, end: typed.length }, prompt);
+    chat?.setComposerValue(prompt);
     chat?.focusInput();
   }
 

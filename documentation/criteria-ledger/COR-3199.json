@@ -1,0 +1,74 @@
+{
+  "issue": "COR-3199",
+  "branch": "cor-3199-round3",
+  "checkedAt": "a780dd4c63",
+  "briefVersion": "bf26e8ef50aa",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts, 79 pass under miniflare 5.20261210.1"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts, unchanged and passing under miniflare 5"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts and latest-published-version.test.ts pass"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts and operations.test.ts pass"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts and operations.test.ts pass"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts output-schema validation passes on both lanes"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts GET and DELETE answer 405"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "origin-policy.test.ts and the Origin matrix pass"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "malformed-input matrix passes"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "the clamp, clampToInstalledWorkerd and the tripwire test are deleted; the test starts the Worker on exactly the date (2026-12-08) and flags (none) read from wrangler.jsonc, under miniflare 5.20261210.1 / workerd 1.20261210.1; 79 pass"
+    },
+    {
+      "id": "AC11",
+      "status": "not-met",
+      "evidence": "verified by the coordinator, not run on this host; the six test:production failures are pre-existing (COR-3210)"
+    },
+    {
+      "id": "AC12",
+      "status": "not-met",
+      "evidence": "after deploy, by the coordinator: one tools/list request against https://cinder.website/mcp"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts server card test and the unchanged 405 on GET /mcp"
+    }
+  ]
+}

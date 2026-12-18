@@ -259,6 +259,23 @@ describe('committing', () => {
     controller.clearInputBuffer('radius.medium@source');
     expect(workbench.previewIsLastValid).toBe(false);
   });
+
+  test('a commit or an undo that changes a token drops the unapplied draft typed against it', async () => {
+    const { controller } = tab(memoryThemeStore());
+    await controller.start();
+    const typed = { text: '9px', error: null };
+    const dark = 'radius.medium@dark/default';
+    const light = 'radius.medium@light/default';
+    controller.setInputBuffer(dark, typed);
+    controller.setInputBuffer(light, typed);
+    // A dark-mode change leaves the light-mode draft standing.
+    await controller.commit(setRadius(4, 'dark'));
+    expect(controller.draft!.inputBuffer).toEqual({ [light]: typed });
+
+    controller.setInputBuffer(dark, typed);
+    await controller.undo();
+    expect(controller.draft!.inputBuffer).toEqual({ [light]: typed });
+  });
 });
 
 describe('history and reset', () => {
@@ -384,6 +401,78 @@ describe('context changes made before the previous one has landed', () => {
     expect(workbench.context).toEqual({ colorMode: 'dark', motion: 'default' });
     expect(workbench.requestedContext).toEqual(workbench.context);
     expect(workbench.properties[0]?.value).toBe('6px');
+  });
+
+  // A value typed the moment the builder became ready previewed through the gate and superseded
+  // the first render, the only path that set the draft's values: the catalogue showed no values
+  // and the inspector said "Draft: Not evaluated yet" until the next commit.
+  test("a typed preview that supersedes the first render still loads the draft's values", async () => {
+    const workbench = new ThemeWorkbenchState();
+    let holding = true;
+    const began = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const held: ThemeEvaluator = {
+      async evaluate(source, revision, context) {
+        if (holding && source.id !== 'shipped') {
+          holding = false;
+          began.resolve();
+          await release.promise;
+        }
+        return evaluator.evaluate(source, revision, context);
+      },
+    };
+    const controller = new ThemeBuilderController({
+      workbench,
+      evaluator: held,
+      persistence: null,
+      newId: () => 'theme-early',
+      now: () => '2026-10-14T00:00:00.000Z',
+    });
+    const starting = controller.start();
+    await began.promise;
+    const previewing = controller.previewEdit(setRadius(9).edit);
+    release.resolve();
+    await starting;
+    expect(await previewing).toBe(true);
+    await waitUntil(() => controller.draftValues.size > 0, { message: "the draft's values" });
+    expect(controller.draftValues.has('--cinder-radius-md')).toBe(true);
+    // The typed value is still what the preview shows; the draft's values do not repaint it.
+    expect(workbench.livePreview).toBe(true);
+  });
+
+  // An edit made while the stored draft was first evaluating superseded that render, and the
+  // builder took the revision after the edit as the one it opened on: the edit did not count as
+  // a change, so the phone's "Start with your brand color" line stayed up after it.
+  test('an edit that supersedes the first render counts as a change after opening', async () => {
+    const workbench = new ThemeWorkbenchState();
+    let holding = true;
+    const began = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const held: ThemeEvaluator = {
+      async evaluate(source, revision, context) {
+        if (holding && source.id !== 'shipped') {
+          holding = false;
+          began.resolve();
+          await release.promise;
+        }
+        return evaluator.evaluate(source, revision, context);
+      },
+    };
+    const controller = new ThemeBuilderController({
+      workbench,
+      evaluator: held,
+      persistence: null,
+      newId: () => 'theme-opening',
+      now: () => '2026-10-14T00:00:00.000Z',
+    });
+    const starting = controller.start();
+    await began.promise;
+    const committing = controller.commit(setRadius(9));
+    release.resolve();
+    await starting;
+    expect(await committing).toEqual({ ok: true, changed: true });
+    expect(workbench.openedRevision).not.toBeNull();
+    expect(workbench.revision).toBeGreaterThan(workbench.openedRevision!);
   });
 
   // An edit made the moment the builder became ready superseded the first render, which was the

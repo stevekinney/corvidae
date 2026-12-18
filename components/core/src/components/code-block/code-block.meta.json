@@ -14,5 +14,13 @@
       "reason": "Rendering rich prose that happens to include code — embed it in markdown instead."
     }
   ],
-  "related": ["kbd", "copy-button"]
+  "related": ["kbd", "copy-button"],
+  "rules": [
+    {
+      "id": "UI-279",
+      "handling": "default",
+      "note": "With wrap on, punctuation after a long URL joins the URL's box instead of starting a row of its own.",
+      "test": "components/core/src/components/code-block/code-block-breaks.test.ts"
+    }
+  ]
 }

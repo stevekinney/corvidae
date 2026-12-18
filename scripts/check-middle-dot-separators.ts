@@ -26,6 +26,7 @@
 import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+import { cinderFamilyDirectories } from '../packages/component-tooling/scripts/lib/component-families.ts';
 import { expandScannedDirectories } from './owner-rule-guard-support';
 
 const root = join(import.meta.dir, '..');
@@ -33,6 +34,10 @@ const root = join(import.meta.dir, '..');
 /** Directories scanned, relative to the repository root. */
 export const SCANNED_DIRECTORIES = [
   'components/core',
+  // Each Cinder family workspace, which holds components that were core's.
+  ...cinderFamilyDirectories(),
+  'components/foundation',
+  'components/examples',
   'components/chat',
   // The examples beside each Editor component, without the components themselves.
   'components/editor/src/lib/components/*/examples',

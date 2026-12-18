@@ -1,6 +1,8 @@
 import type { Snippet } from 'svelte';
 import type { HTMLTdAttributes } from 'svelte/elements';
 
+import type { TableVerticalAlign } from '../table/table.types.ts';
+
 export type TableCellProps = Omit<HTMLTdAttributes, 'class' | 'align' | 'scope'> & {
   /**
    * Keeps the cell's text on one line and ends it with an ellipsis. The full
@@ -57,6 +59,11 @@ export type TableCellProps = Omit<HTMLTdAttributes, 'class' | 'align' | 'scope'>
   clamp?: boolean;
   /** Visual alignment for numeric columns. @default "left" */
   align?: 'left' | 'center' | 'right';
+  /**
+   * Where this cell's content sits in its row: `top` puts its first line at the top of the row,
+   * `middle` centres it. Omit it to follow the table's `verticalAlign`, which defaults to `middle`.
+   */
+  verticalAlign?: TableVerticalAlign;
   /**
    * When `'th'`, renders a `<th scope="row">` instead of `<td>`, marking this
    * cell as the row-header identifier for assistive technology. The component

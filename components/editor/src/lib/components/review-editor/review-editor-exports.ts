@@ -1,3 +1,4 @@
+import { stringifyOrNull } from '@lostgradient/foundation/utilities/stringify.ts';
 import type { ReviewState, Thread } from '../../comments/index.ts';
 import { toPersistedThreads } from '../../comments/index.ts';
 import {
@@ -9,7 +10,6 @@ import {
   type UnifiedDiffOptions,
   type UnifiedDiffResult,
 } from '../../export/index.ts';
-import { stringifyOrNull } from '../../utilities/stringify.ts';
 import type { ReviewFormData } from './review-editor.types.ts';
 
 export type { ReviewFormData };

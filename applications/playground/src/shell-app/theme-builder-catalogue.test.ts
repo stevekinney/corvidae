@@ -6,6 +6,7 @@ import {
   CATALOGUE_GROUPS,
   catalogueRowByPath,
   catalogueRows,
+  describeValue,
   filterRows,
   filterRowsBy,
   NO_FILTERS,
@@ -84,6 +85,17 @@ describe('the token catalogue', () => {
     expect(spacing.at(-1)).toBe('space.32');
   });
 
+  // UX audit C4: the brand color leads Colors, and sets few products touch come after the rest.
+  it('orders Colors from the brand color to the specialist sets', () => {
+    const ids = sectionsOf(rowsInGroup('semantic')).map((section) => section.id);
+    expect(ids[0]).toBe('accent');
+    for (const specialist of ['terminal', 'checker', 'skeleton', 'scroll-shadow']) {
+      expect(ids.indexOf(specialist)).toBeGreaterThan(ids.indexOf('status'));
+    }
+    const foundations = sectionsOf(rowsInGroup('foundations')).map((section) => section.id);
+    expect(foundations.indexOf('z')).toBeGreaterThan(foundations.indexOf('font'));
+  });
+
   it('names a half step with a decimal point, as the scale writes it', () => {
     expect(catalogueRowByPath('space.0-5')?.name).toBe('Space 0.5');
     expect(catalogueRowByPath('space.2-5')?.name).toBe('Space 2.5');
@@ -94,8 +106,8 @@ describe('the token catalogue', () => {
     const space = sections.find((section) => section.id === 'space');
     expect(space?.label).toBe('Space');
     const labels = space!.rows.map((entry) => entry.label);
-    expect(labels.slice(0, 5)).toEqual(['0', '0.5', '1.5', '2', '2.5']);
-    expect(labels.at(-1)).toBe('one');
+    // A step named in words sorts with the numbers (UX audit C4): it once came after 32.
+    expect(labels.slice(0, 5)).toEqual(['0', '0.5', 'one', '1.5', '2']);
     expect(sections.flatMap((section) => section.rows).length).toBe(
       rowsInGroup('foundations').length,
     );
@@ -119,5 +131,27 @@ describe('the token catalogue', () => {
 
   it('opens on the accent color', () => {
     expect(startingSelection()).toEqual({ group: 'semantic', path: 'accent.solid' });
+  });
+});
+
+describe('describeValue', () => {
+  it('names the tokens a derived color is made from, by their paths', () => {
+    expect(describeValue('var(--cinder-surface-raised)')).toBe('same as surface.raised');
+    expect(describeValue('oklch(from var(--cinder-accent-solid) calc(l - 0.08) c h)')).toBe(
+      'from accent.solid',
+    );
+    expect(
+      describeValue('color-mix(in oklch, var(--cinder-accent-solid) 12%, var(--cinder-surface))'),
+    ).toBe('accent.solid + surface.base');
+    // A mix with one token is still derived from it, not the token itself.
+    expect(describeValue('color-mix(in oklch, var(--cinder-accent-solid) 30%, transparent)')).toBe(
+      'from accent.solid',
+    );
+  });
+
+  it('keeps a literal color as it is', () => {
+    expect(describeValue('oklch(45% 0.22 272)')).toBe('oklch(45% 0.22 272)');
+    // Any type: a radius alias reads as the path the list shows, not its CSS name.
+    expect(describeValue('var(--cinder-radius-md)')).toBe('same as radius.medium');
   });
 });

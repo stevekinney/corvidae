@@ -8,7 +8,7 @@
   import { setCodeHighlighterContext } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
   import { defaultCodeHighlighter } from '#default-code-highlighter';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import ChatImplementation from './container/chat.svelte';
   import type { ChatAnnounceLevel, ChatProps } from './chat.types.ts';
   import { CURRENT_SCHEMA_VERSION } from './schema-version.ts';
@@ -127,7 +127,10 @@
     impl?.scrollToMessage(messageId);
   }
 
-  /** Focus the composer input. No-op until mounted. */
+  /**
+   * Focus the composer. A request made while its editor loads is applied once it is ready. No-op
+   * until mounted.
+   */
   export function focusInput(): void {
     impl?.focusInput();
   }
@@ -137,19 +140,22 @@
     impl?.clearInput();
   }
 
-  /** Read the composer's current plain-text value. Returns '' until mounted. */
+  /** Read the composer's current Markdown. Returns '' until mounted. */
   export function getComposerValue(): string {
     return impl?.getComposerValue() ?? '';
   }
 
-  /** Read the composer textarea element. Returns null until mounted. */
-  export function getEditorElement(): HTMLTextAreaElement | null {
-    return impl?.getEditorElement() ?? null;
+  /**
+   * Replace the composer's content with `markdown`. A value set while its editor loads shows once
+   * it is ready. No-op until mounted.
+   */
+  export function setComposerValue(markdown: string): void {
+    impl?.setComposerValue(markdown);
   }
 
-  /** Replace a composer range and place focus after the inserted text. */
-  export function insertAtRange(range: { start: number; end: number }, text: string): void {
-    impl?.insertAtRange(range, text);
+  /** Send what the composer holds, as Send would. No-op until mounted or while it cannot send. */
+  export function submitComposer(): void {
+    impl?.submitComposer();
   }
 </script>
 

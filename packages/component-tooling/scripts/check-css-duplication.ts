@@ -13,7 +13,7 @@ import {
 } from 'postcss';
 import selectorParser from 'postcss-selector-parser';
 
-import { discoverComponentDirectories } from './discover-component-directories.ts';
+import { discoverCinderComponentDirectories } from './lib/component-families.ts';
 
 /**
  * CSS near-duplicate admission guard (decision 8 — the behavior-first
@@ -61,7 +61,9 @@ export const SIMILARITY_THRESHOLD = 0.8;
  */
 export const MINIMUM_DECLARATIONS = 12;
 
-const SIBLING_LEAF_IMPORT = /^import\s+\w+\s+from\s+['"]\.\.\/([a-z0-9-]+)\/\1\.svelte['"]/;
+// A sibling in a Cinder family is imported by package: `@lostgradient/<family>/components/<leaf>/`.
+const SIBLING_LEAF_IMPORT =
+  /^import\s+\w+\s+from\s+['"](?:\.\.|@lostgradient\/[a-z0-9-]+\/components)\/([a-z0-9-]+)\/\1\.svelte['"]/;
 
 /** Multiset of normalized `context|prop:value` declaration keys. */
 export type DeclarationMultiset = Map<string, number>;
@@ -291,7 +293,7 @@ type ComponentCss = {
 };
 
 async function collectComponentCss(): Promise<ComponentCss[]> {
-  const components = await discoverComponentDirectories();
+  const components = await discoverCinderComponentDirectories();
   const sources = new Map<string, Root[]>();
   for (const component of components) {
     const componentSources: Root[] = [];

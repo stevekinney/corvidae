@@ -181,6 +181,30 @@ test.describe('an open chat on the sample world', () => {
     });
   });
 
+  test('keeps the details sheet docked on the composer after a resize to 320 by 640 (COR-3196)', async ({
+    page,
+  }) => {
+    await openRefundChat(page, { width: 375, height: 812 });
+    await trail(page).getByRole('button', { name: TITLE }).click();
+    const sheet = page.getByRole('dialog', { name: TITLE });
+    await expect(sheet).toHaveAttribute('data-cinder-sheet', 'docked');
+    await resizeAndSettle(page, { width: 320, height: 640 });
+    // The sheet's bottom is the docked distance Cinder publishes on the root; reading both says
+    // which of the two was wrong when the sheet covers the composer.
+    await expect
+      .poll(async () => {
+        const boxes = await readBoxes(page, { sheet, composer: page.locator('.chat-input-area') });
+        const published = await page.evaluate(() =>
+          document.documentElement.style.getPropertyValue('--_cinder-docked-action-bar-height'),
+        );
+        return {
+          gap: Math.round(boxes.sheet.y + boxes.sheet.height - boxes.composer.y),
+          published,
+        };
+      })
+      .toMatchObject({ gap: 0 });
+  });
+
   test('opens the details as a bottom sheet with Copy session ID inside it at 375 pixels (COR-2438 16g)', async ({
     page,
   }) => {
@@ -205,6 +229,16 @@ test.describe('an open chat on the sample world', () => {
       state: 'details sheet at 375',
       source: SOURCE,
     });
+    // At the smallest phone the approval that waits is placed again in view, so no reminder of it
+    // is drawn. The browser's own scroll as the layout changed (a coarse pointer, a narrower
+    // window) was once taken for the person taking the transcript, and the card was left out of
+    // view at 320 behind a reminder. The card counts as in the viewport even under the sheet, so
+    // the reminder is what tells a placed card from a released one.
+    await resizeAndSettle(page, { width: 320, height: 640 });
+    await expect(
+      page.locator('[data-chat-approval-open][data-cinder-state="pending"]'),
+    ).toBeInViewport();
+    await expect(page.locator('[data-chat-approval-drawer]')).toHaveCount(0);
   });
 
   test('opens the Permissions select with a help line under each option (17g)', async ({
@@ -371,7 +405,7 @@ test.describe('an open chat while it loads (17j, 17y)', () => {
     await expect(state).toContainText('Loading this chat…');
     // The editor stays, with the agent's placeholder, and Send waits for the history.
     const composer = loading.getByRole('textbox', { name: 'Message' });
-    await expect(composer).toHaveAttribute('placeholder', 'Message Tool runner…');
+    await expect(composer).toHaveAttribute('aria-placeholder', 'Message Tool runner…');
     await expect(composer).toBeEditable();
     await expect(loading.getByRole('button', { name: 'Loading…' })).toBeDisabled();
     // The breadcrumb does not show the chat's identifier while the read is out.
@@ -392,9 +426,7 @@ test.describe('an open chat while it loads (17j, 17y)', () => {
     release();
     await expect(page.getByTestId('chat-unavailable')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue(
-      'Typed while it loads',
-    );
+    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveText('Typed while it loads');
   });
 
   test('holds the transcript loading, with no empty state, no Connect state and no prompt, until the chat’s history arrives (COR-2327 B3)', async ({
@@ -422,7 +454,7 @@ test.describe('an open chat while it loads (17j, 17y)', () => {
     // The agents are read: the composer names Tool runner.
     const open = page.getByRole('region', { name: 'Open chat' });
     await expect(open.getByRole('textbox', { name: 'Message' })).toHaveAttribute(
-      'placeholder',
+      'aria-placeholder',
       'Message Tool runner…',
     );
 
@@ -622,7 +654,7 @@ test.describe('an open chat while the server does not answer (16y, 18e)', () => 
     await page.clock.runFor(1_000);
     await expect(banner).toContainText('Retrying in 2 s (attempt 2 of 8)');
     await page.clock.runFor(2_000);
-    await expect(banner).toContainText('10:44 AM');
+    await expect(banner).toContainText('10:44\u00a0AM');
     await expect(banner).toContainText('Retrying in 4 s (attempt 3 of 8)');
     // The banner is the one account of it: the chat draws none of its own for a dropped stream.
     await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
@@ -1046,7 +1078,9 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText(
       'Approved by you in Reviews',
     );
-    await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText('10:46 AM');
+    await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText(
+      '10:46\u00a0AM',
+    );
     await expect(decided.getByRole('link', { name: 'Reviews' })).toHaveAttribute(
       'href',
       /\/reviews\?tab=done&review=/,
@@ -1140,7 +1174,9 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText(
       'Approved by you in Reviews',
     );
-    await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText('10:46 AM');
+    await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText(
+      '10:46\u00a0AM',
+    );
     await expect(
       page.locator('[data-cinder-layout="decision"][data-cinder-state="approved"]'),
     ).toHaveCount(1);
@@ -1192,7 +1228,7 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     await expect(decided).toHaveCount(1);
     await expect(decided).toBeVisible();
     await expect(decided.locator('.cinder-approval-card__settled-note')).toHaveText(
-      'Approved by you in Reviews, 10:46 AM',
+      'Approved by you in Reviews, 10:46\u00a0AM',
     );
     await expect(decided.getByRole('link', { name: 'Reviews' })).toHaveAttribute(
       'href',
@@ -1351,7 +1387,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
       .filter({ hasText: '4398' });
     await expect(denied).toBeVisible();
     await expect(denied.locator('.cinder-approval-card__settled-note')).toContainText(
-      'Denied by you, 10:40 AM',
+      'Denied by you, 10:40\u00a0AM',
     );
     await expect(
       denied.locator('xpath=following-sibling::*[1][contains(@class, "chat-approval-time")]'),
@@ -1379,7 +1415,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     await expect(deniedToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(deniedRail).toBeVisible();
     await expect(deniedRail).toContainText('Asked to use Issue refund 4398');
-    await expect(deniedRail).toContainText('Denied by you 10:40 AM');
+    await expect(deniedRail).toContainText('Denied by you 10:40\u00a0AM');
     await expect(deniedRail).toContainText('nothing refunded');
     const deniedDuration = deniedToggle.locator('.chat-tool-call-summary-duration');
     await expect(deniedDuration).toBeVisible();

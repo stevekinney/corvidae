@@ -61,6 +61,8 @@ afterAll(() => {
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor, sendFromComposer } = await import('./input/rich-composer-test-support.ts');
+const { pressKey } = await import('@lostgradient/testing/content-editable');
 
 afterEach(() => {
   window.getSelection()?.removeAllRanges();
@@ -80,10 +82,7 @@ async function quote(container: HTMLElement, index: number): Promise<void> {
 }
 
 async function send(container: HTMLElement, text: string): Promise<void> {
-  const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-  await fireEvent.input(composer, { target: { value: text } });
-  await fireEvent.keyDown(composer, { key: 'Enter' });
-  await tick();
+  await sendFromComposer(container, text);
 }
 
 /**
@@ -549,8 +548,7 @@ describe('Chat sending quoted excerpts', () => {
     await fireEvent.change(picker, { target: { files: [file] } });
     await settle();
 
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    await fireEvent.keyDown(composer, { key: 'Enter' });
+    await pressKey(await composerEditor(container), 'Enter');
     await settle();
 
     expect(sent).toEqual(['> Quoted with a file.']);

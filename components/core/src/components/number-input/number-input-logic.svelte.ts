@@ -1,5 +1,5 @@
+import { parseLocaleNumber } from '@lostgradient/foundation/utilities/parse-locale-number.ts';
 import { ownEntry } from '@lostgradient/tokens/own-entry';
-import { parseLocaleNumber } from '../../utilities/parse-locale-number.ts';
 
 export type CommitSource = 'typed' | 'delta' | 'reset';
 export type ParseStatus = 'valid' | 'empty' | 'malformed';

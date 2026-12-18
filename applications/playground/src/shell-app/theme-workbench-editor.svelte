@@ -7,17 +7,20 @@
    * specimen for a type token, and a reset for the whole family. References and the source
    * disclosure come last. When the palette generator is open, it takes the editor's place.
    */
-  import { Button, CopyableValue } from '@lostgradient/cinder';
+  import { Button } from '@lostgradient/cinder';
   import { tick, type Snippet } from 'svelte';
 
-  import { catalogueRowByPath, type CatalogueRow } from './theme-builder-catalogue.ts';
+  import {
+    catalogueRowByPath,
+    startingSelection,
+    type CatalogueRow,
+  } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import { editableState } from './theme-draft-types.ts';
   import { resetState } from './theme-draft.ts';
   import ThemePalettePanel from './theme-palette-panel.svelte';
   import ThemeReferencePanel from './theme-reference-panel.svelte';
   import ThemeScalePresets from './theme-scale-presets.svelte';
-  import ThemeSourceDisclosure from './theme-source-disclosure.svelte';
   import { editorForToken } from './theme-token-editors.ts';
   import ThemeTypographySpecimen from './theme-typography-specimen.svelte';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
@@ -32,6 +35,8 @@
   let { workbench, editor, controller, inSheet = false }: Props = $props();
 
   const row = $derived(catalogueRowByPath(workbench.selectedTokenPath));
+  /** The token the builder opens on, the brand color: the first change most people make. */
+  const STARTING_PATH = startingSelection().path;
 
   /**
    * The foundation families: each resets every override under its path prefixes as one
@@ -97,34 +102,45 @@
 >
   {#if controller !== undefined && workbench.paletteOpen}
     <h2 id="editor-heading" class="sr-only">Palette generator</h2>
-    <ThemePalettePanel {controller} {workbench} onClose={() => (workbench.paletteOpen = false)} />
+    <ThemePalettePanel
+      {controller}
+      {workbench}
+      {inSheet}
+      onClose={() => (workbench.paletteOpen = false)}
+    />
   {:else if row === undefined}
     <h2 id="editor-heading" class="sr-only">Selected token</h2>
     <p class="muted">Choose a token to edit it.</p>
   {:else}
     <header class="editor__header">
-      <h2 id="editor-heading" class:sr-only={inSheet} data-testid="selected-token-name">
+      <h2
+        id="editor-heading"
+        class:sr-only={inSheet}
+        data-testid="selected-token-name"
+        tabindex="-1"
+      >
         {row.name}
       </h2>
-      <dl class="editor__facts">
+      {#snippet pathFact()}
         <div>
           <dt>Path</dt>
           <dd><code data-testid="selected-token-path">{row.path}</code></dd>
         </div>
-        <div>
-          <dt>CSS property</dt>
-          <dd><CopyableValue value={row.cssProperty} label={`Copy ${row.cssProperty}`} /></dd>
-        </div>
-        <div>
-          <dt>Type</dt>
-          <dd>
-            {row.type}, {row.themeAware ? 'set per color mode' : 'shared by both color modes'}
-          </dd>
-        </div>
-      </dl>
+      {/snippet}
+      {#if row.path === STARTING_PATH}
+        <p class="editor__start" data-testid="start-here">
+          Start here: this is your brand color, on primary buttons, checked boxes and selected tabs.
+        </p>
+      {/if}
+      <!-- What the token is for comes first, then its path, which is how the list names it. The
+           CSS property and type are for someone wiring the theme into code: they are in the
+           editor's Advanced section, last, so the value editor starts higher (UX audit B4). -->
       {#if row.description !== ''}
         <p class="muted">{row.description}</p>
       {/if}
+      <!-- The phone's half-height sheet has room for the value only without the path, which its
+           Advanced section shows instead; the list row and the sheet's title name the token. -->
+      <dl class="editor__facts" class:sr-only={inSheet}>{@render pathFact()}</dl>
       {#if family?.scale !== undefined && controller !== undefined && editor === undefined}
         <!-- The presets that change the whole scale sit below this token's own editor, where a
              person looking to make every corner rounder did not find them. -->
@@ -156,7 +172,7 @@
     {:else if controller !== undefined}
       {#key row.path}
         {@const Editor = editorForToken(row)}
-        <Editor {controller} {workbench} {row} />
+        <Editor {controller} {workbench} {row} compact={inSheet} />
       {/key}
       {#if family !== undefined}
         <div class="editor__family" data-testid="family-tools">
@@ -166,6 +182,7 @@
               {workbench}
               scale={family.scale}
               label={family.label === 'spacing' ? 'Spacing' : 'Radius'}
+              {inSheet}
             />
           {/if}
           {#if family.label === 'typography'}
@@ -183,7 +200,6 @@
       {/if}
       {#key row.path}
         <ThemeReferencePanel {controller} {workbench} {row} />
-        <ThemeSourceDisclosure {controller} {workbench} {row} />
       {/key}
     {:else}
       <p class="muted">Value editors appear once the theme has loaded.</p>
@@ -204,7 +220,12 @@
     --_theme-editor-surface: var(--cinder-surface-raised);
   }
   .editor--sheet {
+    /* The drawer body already insets its content to the title's edge; the editor's own padding
+       doubled it to 36px a side, which wrapped Apply and Reset onto two rows at 320px. */
+    padding: 0;
     --_theme-editor-surface: var(--cinder-surface-inset);
+    /* The drawer body's end padding, which a pinned row covers to sit on the sheet's edge. */
+    --_theme-editor-end-inset: var(--cinder-space-4);
   }
   .editor__header {
     display: grid;
@@ -221,6 +242,10 @@
   .muted {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
+  }
+  .editor__start {
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
   }
   .editor__facts {
     display: grid;

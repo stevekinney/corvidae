@@ -3,20 +3,20 @@
  * internally, so `cinder/approval-card/styles` must include their styling when
  * consumers import the component-specific style sidecar. Sibling paths mirror
  * between `src/` and generated `dist/`. */
-@import '../alert/alert.css';
+@import '@lostgradient/alert/components/alert/alert.css';
 @import '../badge/badge.css';
 @import '../button/button.css';
-@import '../card/card.css';
+@import '@lostgradient/card/components/card/card.css';
 @import '../checkbox/checkbox.css';
 @import '../code-block/code-block.css';
 @import '../copy-button/copy-button.css';
 @import '../description-list/description-list.css';
 @import '../json-editor/json-editor.css';
-@import '../json-viewer/json-viewer.css';
-@import '../link/link.css';
+@import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
+@import '@lostgradient/link/components/link/link.css';
 @import '../payload-inspector/payload-inspector.css';
-@import '../status-dot/status-dot.css';
-@import '../textarea/textarea.css';
+@import '@lostgradient/status-dot/components/status-dot/status-dot.css';
+@import '@lostgradient/textarea/components/textarea/textarea.css';
 @import '../tooltip/tooltip.css';
 
 @layer cinder.components {
@@ -329,10 +329,17 @@
     line-height: var(--cinder-leading-normal);
   }
 
+  /* The asker is the first line of the card unless a context line sits above it, and only then does
+   * it need room from that line; otherwise the margin stacks on the card's padding and the content
+   * sits lower than the room below it. */
   .cinder-approval-card__asker {
     display: flex;
     gap: var(--cinder-space-1);
-    margin: var(--cinder-space-1) 0 0;
+    margin: 0;
+  }
+
+  .cinder-approval-card__asker[data-cinder-after-context] {
+    margin-block-start: var(--cinder-space-1);
   }
 
   .cinder-approval-card__asker-time {

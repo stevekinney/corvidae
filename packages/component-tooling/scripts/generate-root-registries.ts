@@ -19,7 +19,12 @@
  *   evaluates the stylesheets in.
  * - `src/styles/components.css`: the region between the `<generated:component-imports>` markers
  *   imports every stylesheet directly inside a component directory that no other component
- *   stylesheet imports, in path order, with the cascade-order pins of {@link CSS_IMPORT_ORDER_PINS}.
+ *   stylesheet imports, in the order `src/styles/components-css-order.json` records (see
+ *   {@link componentsCssOrderPath}).
+ *
+ * A component directory a family workspace holds (`components/<family>/src/components/<name>`, see
+ * `lib/component-families.ts`) is named by package, `@lostgradient/<family>/components/<name>/…`,
+ * and keeps the place its directory name gives it in both regions.
  *
  * Adding a component therefore edits neither file by hand: run the generator and commit its output.
  */
@@ -31,6 +36,7 @@ import ts from 'typescript';
 import { prettier } from './lib/node-prettier.ts';
 
 import { exportNames } from './export-names.ts';
+import { familyPackageRoots } from './lib/component-families.ts';
 
 const DEFAULT_PACKAGE_ROOT = join(import.meta.dir, '../../../components/core');
 
@@ -64,56 +70,17 @@ export const ROOT_EXPORT_WITHHELD: Readonly<Record<string, readonly string[]>> =
 };
 
 /**
- * Stylesheets whose cascade position predates path order. Each moves to just after `after`;
- * pins apply in this order, so a pin may anchor on an earlier one. An `import` that is not a
- * component stylesheet (`./components/json-highlight.css`) is inserted. Keep a pin while its
- * rules could tie with a neighbor's; the CSS fingerprint (`bun scripts/css-fingerprint.ts`)
- * changes when one is dropped.
+ * The cascade order of the generated `components.css` region: `src/styles/components-css-order.json`
+ * beside it, one entry per import. A component stylesheet is named by its path from
+ * `src/styles` as it was in core (`../components/<directory>/<file>.css`), wherever its family
+ * keeps it now; any other entry (`@lostgradient/foundation/components/json-highlight.css`) is
+ * imported as written. The order predates the family split, and the CSS fingerprint
+ * (`bun scripts/css-fingerprint.ts`) changes when it does, so generation fails for a stylesheet
+ * the list lacks (its author places it) and for a listed component stylesheet that is gone.
  */
-export const CSS_IMPORT_ORDER_PINS: readonly { import: string; after: string }[] = [
-  {
-    import: '../components/docked-action-bar/docked-action-bar.css',
-    after: '../components/donut-chart/donut-chart.css',
-  },
-  { import: '../components/popover/popover-surface.css', after: '../components/feed/feed.css' },
-  {
-    import: '../components/grouped-list-item/grouped-list-item.css',
-    after: '../components/grouped-list/grouped-list.css',
-  },
-  {
-    import: '../components/grid/grid.css',
-    after: '../components/grouped-list-item/grouped-list-item.css',
-  },
-  {
-    import: '../components/inspector-row/inspector-row.css',
-    after: '../components/inspector/inspector.css',
-  },
-  {
-    import: './components/json-highlight.css',
-    after: '../components/invocation-rule-builder/invocation-rule-builder.css',
-  },
-  {
-    import: '../components/week-schedule/week-schedule.css',
-    after: '../components/key-facts/key-facts.css',
-  },
-  {
-    import: '../components/map-marker/map-marker.css',
-    after: '../components/week-schedule/week-schedule.css',
-  },
-  {
-    import: '../components/map-legend/map-legend.css',
-    after: '../components/map-marker/map-marker.css',
-  },
-  { import: '../components/_radio/radio.css', after: '../components/qr-code/qr-code.css' },
-  {
-    import: '../components/section-heading/section-heading.css',
-    after: '../components/section/section.css',
-  },
-  {
-    import: '../components/theme-switch/theme-switch.css',
-    after: '../components/toast-region/toast-region.css',
-  },
-];
+function componentsCssOrderPath(packageRoot: string): string {
+  return join(packageRoot, 'src', 'styles', 'components-css-order.json');
+}
 
 /**
  * Component stylesheets the aggregate reaches only through another component's stylesheet
@@ -162,18 +129,22 @@ export const ROOT_EXPORT_ORDER_PATH = join(import.meta.dir, 'root-export-order.j
  * that each add a component change no shared file: the position is derived, not stored.
  */
 export function barrelDirectories(
-  componentsRoot: string,
+  componentsRoots: string | readonly string[],
   recorded: readonly string[] = JSON.parse(readFileSync(ROOT_EXPORT_ORDER_PATH, 'utf8')),
 ): string[] {
-  const present = readdirSync(componentsRoot, { withFileTypes: true })
-    .filter(
-      (entry) =>
-        entry.isDirectory() &&
-        !entry.name.startsWith('_') &&
-        entry.name !== 'icons' &&
-        existsSync(join(componentsRoot, entry.name, 'index.ts')),
-    )
-    .map((entry) => entry.name);
+  const present = (
+    typeof componentsRoots === 'string' ? [componentsRoots] : componentsRoots
+  ).flatMap((componentsRoot) =>
+    readdirSync(componentsRoot, { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isDirectory() &&
+          !entry.name.startsWith('_') &&
+          entry.name !== 'icons' &&
+          existsSync(join(componentsRoot, entry.name, 'index.ts')),
+      )
+      .map((entry) => entry.name),
+  );
   const alphabetical = present.toSorted((left, right) =>
     compareCodeUnits(`${left}/index.ts`, `${right}/index.ts`),
   );
@@ -257,7 +228,7 @@ function componentClaims(componentsRoot: string, directory: string): Claim[] {
 }
 
 /** Of several barrels exporting one name, the one whose component the name names. */
-function owner(claims: Claim[]): Claim {
+function claimOwner(claims: Claim[]): Claim {
   const byDefault = claims.find((claim) => claim.sourceName === 'default');
   if (byDefault !== undefined) return byDefault;
   let best = claims[0] as Claim;
@@ -282,11 +253,71 @@ function sortKey(claim: Claim): string {
   return claim.sourceName === 'default' ? 'default' : claim.sourceName;
 }
 
-function renderIndexRegion(packageRoot: string, handAuthored: Set<string>): string {
-  const componentsRoot = join(packageRoot, 'src', 'components');
-  const directories = barrelDirectories(componentsRoot);
+/** The family roots of the package at `packageRoot`: none when it has no manifest. */
+function defaultFamilyRoots(packageRoot: string): string[] {
+  return existsSync(join(packageRoot, 'package.json')) ? familyPackageRoots(packageRoot) : [];
+}
+
+/** A component directory and the package that holds it: core, or a family core depends on. */
+type DirectoryOwner = { componentsRoot: string; packageName: string | undefined };
+
+/** Core's components root and each family dependency's, with the package name a family has. */
+function packageOwners(packageRoot: string, families: readonly string[]): DirectoryOwner[] {
+  return [packageRoot, ...families].map((root) => ({
+    componentsRoot: join(root, 'src', 'components'),
+    packageName:
+      root === packageRoot
+        ? undefined
+        : (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { name: string }).name,
+  }));
+}
+
+/**
+ * Where each component directory lives: core's `src/components` and each family dependency's (see
+ * `familyPackageRoots`), keyed by directory name. A family's directory keeps the name it had in
+ * core, so the regions name it the same way wherever it lives. `packageName` is undefined for
+ * core's own. A directory in two packages throws. `families` defaults to the family dependencies
+ * of the package at `packageRoot`; a test's copy of core passes the repository's.
+ */
+export function componentDirectoryOwners(
+  packageRoot: string,
+  families: readonly string[] = defaultFamilyRoots(packageRoot),
+): Map<string, DirectoryOwner> {
+  const owners = new Map<string, DirectoryOwner>();
+  for (const { componentsRoot, packageName } of packageOwners(packageRoot, families)) {
+    if (!existsSync(componentsRoot)) continue;
+    for (const entry of readdirSync(componentsRoot, { withFileTypes: true })) {
+      // A private directory (`_internal`) is no component: several packages may each keep one.
+      if (!entry.isDirectory() || entry.name.startsWith('_')) continue;
+      const existing = owners.get(entry.name);
+      if (existing !== undefined) {
+        throw new Error(
+          `src/components/${entry.name} is in ${existing.packageName ?? 'core'} and ${packageName ?? 'core'}.`,
+        );
+      }
+      owners.set(entry.name, { componentsRoot, packageName });
+    }
+  }
+  return owners;
+}
+
+/** How core names a file of a component directory: relative for its own, by package for a family's. */
+function directorySpecifier(owner: DirectoryOwner, fromStyles: boolean, path: string): string {
+  if (owner.packageName !== undefined) return `${owner.packageName}/components/${path}`;
+  return fromStyles ? `../components/${path}` : `./components/${path}`;
+}
+
+function renderIndexRegion(
+  packageRoot: string,
+  handAuthored: Set<string>,
+  families: readonly string[],
+): string {
+  const owners = componentDirectoryOwners(packageRoot, families);
+  const roots = [...new Set([...owners.values()].map((owner) => owner.componentsRoot))];
+  const directories = barrelDirectories(roots);
   const claimsByName = new Map<string, Claim[]>();
   for (const directory of directories) {
+    const { componentsRoot } = owners.get(directory) as DirectoryOwner;
     for (const claim of componentClaims(componentsRoot, directory)) {
       if (handAuthored.has(claim.rootName)) continue;
       const existing = claimsByName.get(claim.rootName) ?? [];
@@ -296,7 +327,7 @@ function renderIndexRegion(packageRoot: string, handAuthored: Set<string>): stri
   }
   const owned = new Map<string, Claim[]>();
   for (const claims of claimsByName.values()) {
-    const winner = owner(claims);
+    const winner = claimOwner(claims);
     owned.set(winner.directory, [...(owned.get(winner.directory) ?? []), winner]);
   }
   const blocks: string[] = [];
@@ -304,7 +335,8 @@ function renderIndexRegion(packageRoot: string, handAuthored: Set<string>): stri
     const claims = (owned.get(directory) ?? []).toSorted((left, right) =>
       compareCodeUnits(sortKey(left), sortKey(right)),
     );
-    const specifier = `'./components/${directory}/index.ts'`;
+    const owner = owners.get(directory) as DirectoryOwner;
+    const specifier = `'${directorySpecifier(owner, false, `${directory}/index.ts`)}'`;
     const runtime = claims.filter((claim) => !claim.type).map(specifierElement);
     const types = claims.filter((claim) => claim.type).map(specifierElement);
     const lines: string[] = [];
@@ -315,37 +347,58 @@ function renderIndexRegion(packageRoot: string, handAuthored: Set<string>): stri
   return blocks.join('\n\n') + '\n';
 }
 
-function renderCssRegion(packageRoot: string): string {
-  const componentsRoot = join(packageRoot, 'src', 'components');
-  const stylesRoot = join(packageRoot, 'src', 'styles');
+/**
+ * Every stylesheet directly inside a component directory that no other component stylesheet
+ * imports, by its path from core's `src/styles` as it was in core (`../components/<dir>/<file>`),
+ * with the specifier core imports it by.
+ */
+export function componentStylesheets(
+  packageRoot: string,
+  families: readonly string[] = defaultFamilyRoots(packageRoot),
+): Map<string, string> {
   const skipped = new Set(CSS_REACHED_THROUGH_IMPORTS);
-  const order = readdirSync(componentsRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== 'icons' && entry.name !== '_internal')
-    .flatMap((entry) =>
-      readdirSync(join(componentsRoot, entry.name))
-        .filter((name) => name.endsWith('.css'))
-        .map((name) => relative(stylesRoot, join(componentsRoot, entry.name, name))),
-    )
-    .filter((specifier) => !skipped.has(specifier))
-    .toSorted(compareCodeUnits);
-  for (const pin of CSS_IMPORT_ORDER_PINS) {
-    const current = order.indexOf(pin.import);
-    const isComponentStylesheet = pin.import.startsWith('../components/');
-    if (current === -1 && isComponentStylesheet) {
-      throw new Error(
-        `CSS_IMPORT_ORDER_PINS names ${pin.import}, which no longer exists; remove its pin.`,
-      );
+  const stylesheets = new Map<string, string>();
+  // Component directories by their one owner, and private ones (`_radio`) in every package that
+  // keeps one, since several may: a stylesheet path two packages hold throws.
+  const owners = [...componentDirectoryOwners(packageRoot, families)];
+  for (const owner of packageOwners(packageRoot, families)) {
+    if (!existsSync(owner.componentsRoot)) continue;
+    for (const entry of readdirSync(owner.componentsRoot, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name.startsWith('_')) owners.push([entry.name, owner]);
     }
-    if (current !== -1) order.splice(current, 1);
-    const anchor = order.indexOf(pin.after);
-    if (anchor === -1) {
-      throw new Error(
-        `CSS_IMPORT_ORDER_PINS anchors ${pin.import} after ${pin.after}, which is not imported.`,
-      );
-    }
-    order.splice(anchor + 1, 0, pin.import);
   }
-  return order.map((specifier) => `@import '${specifier}';`).join('\n') + '\n';
+  for (const [directory, owner] of owners) {
+    if (directory === 'icons' || directory === '_internal') continue;
+    for (const name of readdirSync(join(owner.componentsRoot, directory))) {
+      if (!name.endsWith('.css')) continue;
+      const path = `../components/${directory}/${name}`;
+      if (skipped.has(path)) continue;
+      if (stylesheets.has(path)) {
+        throw new Error(`${path} is in more than one package: ${owner.packageName ?? 'core'}.`);
+      }
+      stylesheets.set(path, directorySpecifier(owner, true, `${directory}/${name}`));
+    }
+  }
+  return stylesheets;
+}
+
+function renderCssRegion(packageRoot: string, families: readonly string[]): string {
+  const stylesheets = componentStylesheets(packageRoot, families);
+  const order = JSON.parse(readFileSync(componentsCssOrderPath(packageRoot), 'utf8')) as string[];
+  const listed = new Set(order);
+  const unlisted = [...stylesheets.keys()].filter((path) => !listed.has(path)).toSorted();
+  if (unlisted.length > 0) {
+    throw new Error(
+      `src/styles/components-css-order.json does not place ${unlisted.join(', ')}; add each where its rules belong in the cascade.`,
+    );
+  }
+  const gone = order.filter((path) => path.startsWith('../components/') && !stylesheets.has(path));
+  if (gone.length > 0) {
+    throw new Error(
+      `src/styles/components-css-order.json lists ${gone.join(', ')}, which no component directory holds; remove each.`,
+    );
+  }
+  return order.map((path) => `@import '${stylesheets.get(path) ?? path}';`).join('\n') + '\n';
 }
 
 async function format(text: string, filepath: string): Promise<string> {
@@ -355,9 +408,13 @@ async function format(text: string, filepath: string): Promise<string> {
   return prettier.format(text, { ...options, filepath });
 }
 
-/** Both registry files as the generator writes them for the package at `packageRoot`. */
+/**
+ * Both registry files as the generator writes them for the package at `packageRoot`, whose family
+ * workspaces are `families` (see {@link componentDirectoryOwners}).
+ */
 export async function buildRootRegistries(
   packageRoot: string = DEFAULT_PACKAGE_ROOT,
+  families: readonly string[] = defaultFamilyRoots(packageRoot),
 ): Promise<RootRegistries> {
   const indexPath = join(packageRoot, 'src', 'index.ts');
   const cssPath = join(packageRoot, 'src', 'styles', 'components.css');
@@ -367,13 +424,14 @@ export async function buildRootRegistries(
   const index =
     indexParts.before +
     indexParts.header +
-    renderIndexRegion(packageRoot, handAuthored) +
+    renderIndexRegion(packageRoot, handAuthored, families) +
     indexParts.after;
   const cssText = readFileSync(cssPath, 'utf8');
   const cssParts = splitRegion(cssText, CSS_START, CSS_END, 'src/styles/components.css');
   const commentEnd = cssText.indexOf('*/', cssText.indexOf(CSS_START)) + 2;
   const cssHeader = cssText.slice(cssText.indexOf(CSS_START), commentEnd) + '\n';
-  const componentsCss = cssParts.before + cssHeader + renderCssRegion(packageRoot) + cssParts.after;
+  const componentsCss =
+    cssParts.before + cssHeader + renderCssRegion(packageRoot, families) + cssParts.after;
   return {
     index: await format(index, indexPath),
     componentsCss: await format(componentsCss, cssPath),
@@ -390,8 +448,9 @@ function registryPaths(packageRoot: string) {
 /** The stale registries of the package at `packageRoot`; empty when both are current. */
 export async function checkRootRegistries(
   packageRoot: string = DEFAULT_PACKAGE_ROOT,
+  families: readonly string[] = defaultFamilyRoots(packageRoot),
 ): Promise<RootRegistryIssue[]> {
-  const generated = await buildRootRegistries(packageRoot);
+  const generated = await buildRootRegistries(packageRoot, families);
   const paths = registryPaths(packageRoot);
   const issues: RootRegistryIssue[] = [];
   for (const key of ['index', 'componentsCss'] as const) {
@@ -408,8 +467,9 @@ export async function checkRootRegistries(
 /** Rewrite both registries of the package at `packageRoot`; returns the files that changed. */
 export async function writeRootRegistries(
   packageRoot: string = DEFAULT_PACKAGE_ROOT,
+  families: readonly string[] = defaultFamilyRoots(packageRoot),
 ): Promise<string[]> {
-  const generated = await buildRootRegistries(packageRoot);
+  const generated = await buildRootRegistries(packageRoot, families);
   const paths = registryPaths(packageRoot);
   const changed: string[] = [];
   for (const key of ['index', 'componentsCss'] as const) {

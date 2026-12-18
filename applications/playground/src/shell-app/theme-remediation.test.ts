@@ -293,11 +293,11 @@ describe('every affected pairing', () => {
 });
 
 describe('what a finding offers', () => {
-  test('a literal foreground gets "Replace value with OKLCH" with every changed path shown', () => {
+  test('a literal foreground gets "Adjust the color" with every changed path shown', () => {
     if (!proposed.ok) throw new Error(proposed.message);
     const { proposal } = proposed;
     expect(proposal.action).toBe('replace-oklch');
-    expect(proposal.label).toBe('Replace value with OKLCH');
+    expect(proposal.label).toBe('Adjust the color');
     expect(proposal.gamut).toBe('srgb');
     expect(proposal.algorithmVersion).toBe(REMEDIATION_ALGORITHM_VERSION);
     expect(proposal.binding).toMatchObject({

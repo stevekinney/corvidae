@@ -93,36 +93,41 @@ export interface RunOutcomeDetailsOptions {
   readonly onRetrying?: ((runId: string, retrying: TaskRetrying | null) => void) | undefined;
 }
 
+/** What a run's `RunErrorEvent` said, as the details keep it. */
+function failureObservationOf(event: RunErrorObservation): RunFailureObservation {
+  // Shape-checked where the entry is made, so free text set as a code or a kind never reaches
+  // an event (COR-2095, Revision 2026-11-16).
+  const errorKind = publishableErrorKind(event.error.kind);
+  const toolCall =
+    event.toolCall === undefined
+      ? undefined
+      : {
+          name: truncateFailureText(event.toolCall.name),
+          callId: truncateFailureText(event.toolCall.callId),
+        };
+  // A reconstructed step is a guess (the count of recorded steps), so it and its label are left out.
+  const reconstructed = event.reconstructed === true;
+  const stepLabel = reconstructed
+    ? undefined
+    : (toolCall?.name ??
+      (errorKind !== undefined && MODEL_STEP_ERROR_KINDS.has(errorKind)
+        ? MODEL_STEP_LABEL
+        : undefined));
+  return {
+    ...(reconstructed ? {} : { step: event.step }),
+    errorCode: publishableErrorCode(event.error.code, FALLBACK_ERROR_CODE),
+    ...(errorKind === undefined ? {} : { errorKind }),
+    ...(stepLabel === undefined ? {} : { stepLabel }),
+    ...(toolCall === undefined ? {} : { toolCall }),
+  };
+}
+
 /** An empty set of details. */
 export function createRunOutcomeDetails(options: RunOutcomeDetailsOptions = {}): RunOutcomeDetails {
   const entries = new Map<string, RunFailureObservation>();
   return {
     record(runId, event) {
-      // Shape-checked where the entry is made, so free text set as a code or a kind never reaches
-      // an event (COR-2095, Revision 2026-11-16).
-      const errorKind = publishableErrorKind(event.error.kind);
-      const toolCall =
-        event.toolCall === undefined
-          ? undefined
-          : {
-              name: truncateFailureText(event.toolCall.name),
-              callId: truncateFailureText(event.toolCall.callId),
-            };
-      // A reconstructed step is a guess (the count of recorded steps), so it and its label are left out.
-      const reconstructed = event.reconstructed === true;
-      const stepLabel = reconstructed
-        ? undefined
-        : (toolCall?.name ??
-          (errorKind !== undefined && MODEL_STEP_ERROR_KINDS.has(errorKind)
-            ? MODEL_STEP_LABEL
-            : undefined));
-      entries.set(runId, {
-        ...(reconstructed ? {} : { step: event.step }),
-        errorCode: publishableErrorCode(event.error.code, FALLBACK_ERROR_CODE),
-        ...(errorKind === undefined ? {} : { errorKind }),
-        ...(stepLabel === undefined ? {} : { stepLabel }),
-        ...(toolCall === undefined ? {} : { toolCall }),
-      });
+      entries.set(runId, failureObservationOf(event));
     },
     recordRetrying(runId, retrying) {
       options.onRetrying?.(runId, retrying);
@@ -162,6 +167,14 @@ function taskFailureOf(observation: RunFailureObservation): TaskFailure {
 }
 
 /**
+ * The failure a task records for a run whose `RunErrorEvent` said `event` (COR-3188): what
+ * {@link peekTaskFailure} reads for the same event, for a run whose events another process saw.
+ */
+export function taskFailureOfRunError(event: RunErrorObservation): TaskFailure {
+  return taskFailureOf(failureObservationOf(event));
+}
+
+/**
  * The failure `runId`'s own events left, as a task records it, or `undefined` when none did. The
  * entry is left in place: the settlement's announcement takes it afterwards.
  */
@@ -198,6 +211,65 @@ type ObservedEventType =
 /** The run, as far as {@link observeRunOutcome} reads it. */
 export type ObservedRun = Pick<ActiveRun, 'addEventListener' | 'removeEventListener'>;
 
+/** What {@link trackRunFailure} reads from a run's events, as each one arrives. */
+export interface RunFailureTracker {
+  /** Takes a `tool.settled` event. */
+  readonly toolSettled: (event: Record<string, unknown>) => void;
+  /** Takes a `run.error` event, which it records with the call that failed in its step. */
+  readonly runError: (event: Record<string, unknown>) => void;
+}
+
+/**
+ * Reads what a run's failure will need from its `tool.settled` and `run.error` events, in the order
+ * the run raised them, and records the failure with `recorder` (COR-2531). {@link observeRunOutcome}
+ * feeds it a live run's events, and a Temporal step the events of the run it ran (COR-3188).
+ */
+export function trackRunFailure(
+  runId: string,
+  recorder: Pick<RunOutcomeDetailRecorder, 'record'>,
+): RunFailureTracker {
+  // The calls that settled in error in the latest step that had one, each with the error it settled
+  // with. A call that fails recoverably does not end the run (the default `collect` mode hands its
+  // error back to the model), so a terminal error of the same step can come from another cause
+  // altogether, such as a guardrail on a later call's result. The run's own error names a call only
+  // by carrying that call's error, as the cause the toolbox rejected with, so a call is attached to
+  // the failure only when its error is the run error or one of its causes, never by step alone.
+  let failedCalls: {
+    readonly step: unknown;
+    readonly calls: Array<{ readonly call: TaskFailureToolCall; readonly error: object }>;
+  } = { step: undefined, calls: [] };
+  return {
+    toolSettled(event) {
+      if (event['status'] !== 'error') return;
+      // Another run's call can reach this run's emitter (a delegation's child announces on it):
+      // only this run's own are its failure's.
+      if (typeof event['runId'] === 'string' && event['runId'] !== runId) return;
+      const { toolName, toolCallId, step, error } = event;
+      if (typeof toolName !== 'string' || typeof toolCallId !== 'string') return;
+      // An error that is not an object cannot be told from another call's, so it names no call.
+      if (typeof error !== 'object' || error === null) return;
+      if (failedCalls.step !== step) failedCalls = { step, calls: [] };
+      failedCalls.calls.push({ call: { name: toolName, callId: toolCallId }, error });
+    },
+    runError(event) {
+      const error = event['error'] as { code: string; kind: string };
+      const step = event['step'] as number;
+      const failedCall =
+        failedCalls.step === step
+          ? failedCalls.calls.find(({ error: callError }) =>
+              causeChainOf(error).includes(callError),
+            )
+          : undefined;
+      recorder.record(runId, {
+        step,
+        error,
+        ...(event['reconstructed'] === true ? { reconstructed: true as const } : {}),
+        ...(failedCall === undefined ? {} : { toolCall: failedCall.call }),
+      });
+    },
+  };
+}
+
 /**
  * Listens to a run for what its failure and its retries will need (COR-2095, COR-2531): the
  * `tool.settled` events that name a failed call, the `run.error` that ends the run (recorded with
@@ -230,42 +302,9 @@ export function observeRunOutcome(
     disposers.push(() => activeRun.removeEventListener(type, listener));
   };
 
-  // The calls that settled in error in the latest step that had one, each with the error it settled
-  // with. A call that fails recoverably does not end the run (the default `collect` mode hands its
-  // error back to the model), so a terminal error of the same step can come from another cause
-  // altogether, such as a guardrail on a later call's result. The run's own error names a call only
-  // by carrying that call's error, as the cause the toolbox rejected with, so a call is attached to
-  // the failure only when its error is the run error or one of its causes, never by step alone.
-  let failedCalls: {
-    readonly step: unknown;
-    readonly calls: Array<{ readonly call: TaskFailureToolCall; readonly error: object }>;
-  } = { step: undefined, calls: [] };
-  listen('tool.settled', (event) => {
-    if (event['status'] !== 'error') return;
-    // Another run's call can reach this run's emitter (a delegation's child announces on it): only
-    // this run's own are its failure's.
-    if (typeof event['runId'] === 'string' && event['runId'] !== runId) return;
-    const { toolName, toolCallId, step, error } = event;
-    if (typeof toolName !== 'string' || typeof toolCallId !== 'string') return;
-    // An error that is not an object cannot be told from another call's, so it names no call.
-    if (typeof error !== 'object' || error === null) return;
-    if (failedCalls.step !== step) failedCalls = { step, calls: [] };
-    failedCalls.calls.push({ call: { name: toolName, callId: toolCallId }, error });
-  });
-  listen('run.error', (event) => {
-    const error = event['error'] as { code: string; kind: string };
-    const step = event['step'] as number;
-    const failedCall =
-      failedCalls.step === step
-        ? failedCalls.calls.find(({ error: callError }) => causeChainOf(error).includes(callError))
-        : undefined;
-    recorder.record(runId, {
-      step,
-      error,
-      ...(event['reconstructed'] === true ? { reconstructed: true as const } : {}),
-      ...(failedCall === undefined ? {} : { toolCall: failedCall.call }),
-    });
-  });
+  const failure = trackRunFailure(runId, recorder);
+  listen('tool.settled', failure.toolSettled);
+  listen('run.error', failure.runError);
 
   // A model step's tries add up from two sources: the provider retries inside one `generate`
   // (`generate.retry` names the attempt that failed, so the one now starting is the next), and the

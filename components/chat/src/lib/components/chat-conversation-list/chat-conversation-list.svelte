@@ -10,7 +10,7 @@
 
 <script lang="ts">
   import { LoadMore, StatusDot } from '@lostgradient/cinder';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import ChatConversationListStacked from './chat-conversation-list-stacked.svelte';
   import type { ChatConversationListProps } from './chat-conversation-list.types.ts';
   import { conversationSummaryTimestamp } from './conversation-summary.ts';

@@ -13,26 +13,26 @@
   import { onDestroy, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import type { Placement } from '@floating-ui/dom';
-  import { createAnchoredOverlay } from '../../_internal/anchored-overlay.svelte.ts';
-  import { createAnchoredOverlayExitState } from '../../_internal/anchored-overlay-exit.svelte.ts';
-  import { captureFocus, pushEscapeHandler } from '../../_internal/overlay.ts';
+  import { createAnchoredOverlay } from '@lostgradient/foundation/_internal/anchored-overlay.svelte.ts';
+  import { createAnchoredOverlayExitState } from '@lostgradient/foundation/_internal/anchored-overlay-exit.svelte.ts';
+  import { captureFocus, pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import {
     PHONE_VIEWPORT_BREAKPOINT,
     readViewportBreakpoint,
     useViewportBelow,
-  } from '../../_internal/viewport-below.svelte.ts';
-  import { devWarn } from '../../utilities/dev-warn.ts';
-  import { classNames } from '../../utilities/class-names.ts';
-  import { restoreFocusTo } from '../../utilities/focus.ts';
-  import { createClickOutside } from '../../utilities/attachments.ts';
-  import { useReducedMotion } from '../../utilities/use-reduced-motion.svelte.ts';
+  } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { restoreFocusTo } from '@lostgradient/foundation/utilities/focus.ts';
+  import { createClickOutside } from '@lostgradient/foundation/utilities/attachments.ts';
+  import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import Drawer from '../drawer/drawer.svelte';
-  import { createPortalAttachment } from '../portal/index.ts';
-  import { anchorIsInModalDialog } from '../portal/portal.utilities-top-layer.svelte.ts';
+  import { createPortalAttachment } from '@lostgradient/portal/components/portal/index.ts';
+  import { anchorIsInModalDialog } from '@lostgradient/portal/components/portal/portal.utilities-top-layer.svelte.ts';
   import {
     createInheritedPortalStyle,
     findNearestOpenTopLayer,
-  } from '../portal/portal.utilities.svelte.ts';
+  } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
 
   let {
     id: panelIdProp,
@@ -149,7 +149,7 @@
   // that same render, one tick before `exitState` ever gets a chance to
   // start closing. Falling back whenever `anchorElement` is null (open,
   // closing, or otherwise) is what actually closes that race.
-  let lastAnchorElement: HTMLElement | null = null;
+  let lastAnchorElement = $state<HTMLElement | null>(null);
   $effect(() => {
     // Read `open` explicitly so this effect re-runs on every new open
     // session, not only when `anchorElement`'s VALUE actually changes.
@@ -199,7 +199,11 @@
   let capturedFocus: HTMLElement | null = null;
   let resolvedAnchorAtOpen: HTMLElement | null = null;
   let pendingInitialFocus = $state(false);
-  let openSessionFocusManagement = $state<'panel' | 'preserve'>('panel');
+  // Not `$state`: the open effect writes it and reads it back in its own teardown and in the
+  // initial-focus effect, which `pendingInitialFocus` already re-runs. Under Svelte 5.61 the
+  // teardown read the default `'panel'` instead of the `'preserve'` the effect had just written to
+  // this `$state`, and pulled focus back to the anchor after a `'preserve'` session (the Combobox).
+  let openSessionFocusManagement: 'panel' | 'preserve' = 'panel';
 
   let isDestroyed = false;
   onDestroy(() => {
@@ -214,7 +218,7 @@
   // now-absent) anchor to find that boundary — without this snapshot the
   // portal scope would fall through to `document.body`, and the enclosing
   // top-layer surface would then paint above the still-exiting Popover.
-  let lastResolvedPortalTarget: HTMLElement | null = null;
+  let lastResolvedPortalTarget = $state<HTMLElement | null>(null);
   $effect(() => {
     // Same re-arming reason as `lastAnchorElement`'s effect above: read
     // `open` explicitly so a reopen with the SAME anchor (whose value
@@ -398,7 +402,7 @@
   // covers this: a genuine fresh recompute (open, resize, anchor change)
   // overwrites it again within the same reactive flush, so there's no
   // meaningful staleness window outside this transient invalidation gap.
-  let lastPositionStyle = '';
+  let lastPositionStyle = $state('');
   $effect(() => {
     if (anchoredOverlay.positionStyle) {
       lastPositionStyle = anchoredOverlay.positionStyle;

@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
-import { createBureau, type AgentExecutionReference } from '@lostgradient/bureau';
+import {
+  AssetNotFoundError,
+  createAssetService,
+  createBureau,
+  createMemoryAssetStorage,
+  type AgentExecutionReference,
+} from '@lostgradient/bureau';
 import {
   createTemporalBureauExecution,
   createTemporalSessionActivities,
@@ -14,6 +22,8 @@ import { z } from 'zod';
 
 const workflowsPath = process.argv[2];
 assert(workflowsPath);
+const recordedHistoryPath = process.argv[3];
+assert(recordedHistoryPath);
 Runtime.install({ logger: new DefaultLogger('ERROR') });
 const environment = await TestWorkflowEnvironment.createLocal();
 const taskQueue = 'corvidae-bureau-sessions';
@@ -27,8 +37,15 @@ const config = {
   resolveAgent: (name: string) =>
     name === 'fixture'
       ? { revision: 'fixture-r1', maximumSteps: 3, reviewBeforeStart: true }
-      : undefined,
+      : name === 'artifact'
+        ? { revision: 'artifact-r1', maximumSteps: 2 }
+        : undefined,
 };
+// COR-3190: the host's `bureau.assets` and the Worker's asset service share one storage.
+const assetStorage = createMemoryAssetStorage();
+const workerAssets = await createAssetService({ storage: assetStorage });
+/** The bytes the artifact agent publishes, which only the asset storage may hold. */
+const artifactText = 'Artifact bytes published from a Temporal step.';
 const execution = createTemporalBureauExecution(config);
 const scope = 'corvidae-main';
 const host = () => createBureau({ id: scope, execution });
@@ -36,11 +53,112 @@ const principal = 'operator';
 const effects: string[] = [];
 const cleanup = Promise.withResolvers<void>();
 const workStarted = Promise.withResolvers<void>();
+/**
+ * Releases the tool the `cancel` Run's second step runs, once the Run has taken its cancel. The
+ * tool waits on this rather than on its abort signal, so how the Run ends never depends on the
+ * cancel reaching the Activity, through a heartbeat, before the heartbeat times out.
+ */
+const cancelRelease = Promise.withResolvers<void>();
 
 function handle(reference: AgentExecutionReference) {
   const [workflowId, runId] = reference.run.id.split('@');
   assert(workflowId && runId);
   return environment.client.workflow.getHandle(workflowId, runId, { followRuns: false });
+}
+
+/** Every payload a value holds, decoded as text, so a history can be searched as it is stored. */
+function payloadTexts(value: unknown): string[] {
+  if (value instanceof Uint8Array) return [new TextDecoder().decode(value)];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.values(value).flatMap(payloadTexts);
+}
+
+/**
+ * Every tool result row a value holds: a conversation's `tool-result` messages and each step's
+ * tool execution results, which name their tool and outcome.
+ */
+function toolResultRows(value: unknown): unknown[] {
+  if (typeof value !== 'object' || value === null) return [];
+  const record = value as Record<string, unknown>;
+  const row =
+    record['role'] === 'tool-result' ||
+    (typeof record['toolName'] === 'string' && typeof record['outcome'] === 'string');
+  return [...(row ? [value] : []), ...Object.values(record).flatMap(toolResultRows)];
+}
+
+/** The tool result rows of every JSON payload a Workflow history holds. */
+function historyToolResultRows(texts: readonly string[]): unknown[] {
+  return texts.flatMap((text) => {
+    try {
+      return toolResultRows(JSON.parse(text));
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * COR-3190: a step's tool publishes an artifact through the Worker's asset service, and the owner
+ * reads the same bytes and digest through the host's `bureau.assets`; another principal cannot,
+ * and neither the committed result nor the Workflow history holds the bytes, only the reference.
+ */
+async function publishesArtifact() {
+  const assetHost = await createBureau({
+    id: scope,
+    execution,
+    assets: { storage: assetStorage },
+  });
+  try {
+    const started = await assetHost.execution.start({
+      principal,
+      agentName: 'artifact',
+      commandId: 'artifact',
+      input: 'Publish the artifact.',
+    });
+    assert.equal(started.status, 'admitted');
+    await handle(started.reference).result();
+    const reading = await assetHost.execution.result(started.reference, principal);
+    assert.equal(reading.status, 'completed');
+    const [published] = reading.result.steps.flatMap((step) => step.results);
+    assert.equal(published?.toolName, 'bureau:assets-publish');
+    assert.equal(published.outcome, 'success');
+    const answer = published.result as { status: string; assetId: string };
+    // The tool's result is exactly the reference.
+    assert.deepEqual(published.result, { status: 'ok', assetId: answer.assetId });
+    const { assets } = assetHost;
+    assert(assets);
+    const digest = `sha256:${createHash('sha256').update(artifactText).digest('hex')}`;
+    const resolved = await assets.resolve({ assetId: answer.assetId }, { id: principal });
+    assert(resolved.content.kind === 'bytes');
+    assert.equal(new TextDecoder().decode(resolved.content.bytes), artifactText);
+    assert.equal(resolved.descriptor.digest, digest);
+    const inspected = await assets.inspect(answer.assetId, { id: principal });
+    assert.equal(inspected.digest, digest);
+    await assert.rejects(
+      assets.inspect(answer.assetId, { id: 'another-owner' }),
+      AssetNotFoundError,
+    );
+    await assert.rejects(
+      assets.resolve({ assetId: answer.assetId }, { id: 'another-owner' }),
+      AssetNotFoundError,
+    );
+    // The model's call arguments keep the body in the encoding it sent, base64, as they do on
+    // Weft, so the history holds it; no tool result row of the committed conversation, the
+    // step results or the history holds it, in that encoding or decoded.
+    const body = Buffer.from(artifactText).toString('base64');
+    const texts = payloadTexts(await handle(started.reference).fetchHistory());
+    assert(texts.some((text) => text.includes(body)));
+    const committedRows = toolResultRows(reading.result);
+    const historyRows = historyToolResultRows(texts);
+    for (const rows of [committedRows, historyRows]) {
+      const stored = JSON.stringify(rows);
+      assert(stored.includes(answer.assetId));
+      assert(!stored.includes(body));
+      assert(!stored.includes(artifactText));
+    }
+  } finally {
+    await assetHost.dispose();
+  }
 }
 
 try {
@@ -65,7 +183,27 @@ try {
           },
         };
       },
-      resolveAgent(request, signal) {
+      assets: workerAssets,
+      resolveAgent(request) {
+        if (request.agentName === 'artifact' && request.revision === 'artifact-r1') {
+          return {
+            generate: async ({ step }) =>
+              step === 0
+                ? {
+                    content: '',
+                    toolCalls: [
+                      {
+                        name: 'bureau__assets-publish',
+                        arguments: {
+                          base64: Buffer.from(artifactText).toString('base64'),
+                          mediaType: 'text/plain',
+                        },
+                      },
+                    ],
+                  }
+                : { content: 'Published.', toolCalls: [] },
+          };
+        }
         if (request.agentName !== 'fixture' || request.revision !== 'fixture-r1') return undefined;
         assert.equal(request.scope, scope);
         assert.equal(request.principal, principal);
@@ -77,9 +215,7 @@ try {
             if (value === 'cancel') {
               workStarted.resolve();
               try {
-                await new Promise<never>((_resolve, reject) => {
-                  signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-                });
+                await cancelRelease.promise;
               } finally {
                 cleanup.resolve();
               }
@@ -126,7 +262,15 @@ try {
         review: 'supported',
         schedule: 'supported',
         goalAttempt: 'supported',
-        goal: 'unverified',
+        goal: 'supported',
+        memory: 'supported',
+        guardrails: 'supported',
+        toolApproval: 'supported',
+        expiringWait: 'supported',
+        recurringSchedule: 'unsupported',
+        childAgents: 'supported',
+        tasks: 'supported',
+        existingContext: 'supported',
       });
       const request = { principal, agentName: 'fixture', commandId: 'start', input: 'start' };
       const [started, retry] = await Promise.all([
@@ -269,6 +413,26 @@ try {
         receipt: { receipt: 'cancel-requested' },
       });
       const canceled = handle(cancel.reference);
+      // Once the Run has taken the cancel, a Workflow Task completed after its request, the
+      // step's tool is released, so the Run ends canceled whether or not the cancel reached the
+      // step's Activity first.
+      await waitUntil(
+        async () => {
+          const history = await canceled.fetchHistory();
+          const events = history.events ?? [];
+          const requested = events.findIndex(
+            (event) => event.workflowExecutionCancelRequestedEventAttributes != null,
+          );
+          return (
+            requested !== -1 &&
+            events
+              .slice(requested)
+              .some((event) => event.workflowTaskCompletedEventAttributes != null)
+          );
+        },
+        { message: 'the canceled Run to take its cancel' },
+      );
+      cancelRelease.resolve();
       await assert.rejects(
         canceled.result(),
         (error: unknown) =>
@@ -282,13 +446,23 @@ try {
       const canceledReading = await resumed.execution.result(cancel.reference, principal);
       assert.equal(canceledReading.status, 'ended');
       assert.equal(canceledReading.workflowStatus, 'cancelled');
-      assert.equal(canceledReading.result.steps.length, 1);
-      assert.equal(canceledReading.result.steps[0]?.final, false);
-      const committedTool = canceledReading.result.conversation
+      // The step the cancel interrupted commits only when its Activity finished before the
+      // cancel reached it; either way the step before it is committed as it was.
+      const canceledSteps = canceledReading.result.steps;
+      assert(
+        canceledSteps.length === 1 || canceledSteps.length === 2,
+        String(canceledSteps.length),
+      );
+      assert(canceledSteps.every((committed) => !committed.final));
+      const committedTools = canceledReading.result.conversation
         .getMessages()
-        .find((message) => message.role === 'tool-result');
-      assert.equal(committedTool?.toolResult?.content, 'stored:checkpoint-before-cancel');
-      assert.deepEqual(effects, ['queued', 'checkpoint-before-cancel']);
+        .filter((message) => message.role === 'tool-result')
+        .map((message) => message.toolResult?.content);
+      assert.deepEqual(
+        committedTools,
+        ['stored:checkpoint-before-cancel', 'stored:cancel'].slice(0, canceledSteps.length),
+      );
+      assert.deepEqual(effects, ['queued', 'checkpoint-before-cancel', 'cancel']);
       const schedule = driver.schedule;
       assert(schedule && driver.scheduleOccurrence);
       const scheduleRequest = {
@@ -395,14 +569,22 @@ try {
         recorded.events?.filter((event) => event.activityTaskCompletedEventAttributes).length,
         2,
       );
+      await publishesArtifact();
       return { history: recorded, workflowId: native.workflowId };
     } finally {
       await Promise.all([bureau.dispose(), other.dispose(), resumed.dispose()]);
     }
   });
   await Worker.runReplayHistory({ workflowsPath }, replayable.history, replayable.workflowId);
-  assert.deepEqual(effects, ['queued', 'checkpoint-before-cancel', 'scheduled', 'goal']);
+  // A history recorded by the released Bureau Temporal 0.1.0 must still replay on this Workflow.
+  const released: unknown = JSON.parse(await readFile(recordedHistoryPath, 'utf8'));
+  assert(typeof released === 'object' && released !== null);
+  assert('workflowId' in released && typeof released.workflowId === 'string');
+  assert('history' in released);
+  await Worker.runReplayHistory({ workflowsPath }, released.history, released.workflowId);
+  assert.deepEqual(effects, ['queued', 'checkpoint-before-cancel', 'cancel', 'scheduled', 'goal']);
   process.stdout.write('Bureau Temporal session verified.\n');
 } finally {
+  await workerAssets.shutdown();
   await environment.teardown();
 }

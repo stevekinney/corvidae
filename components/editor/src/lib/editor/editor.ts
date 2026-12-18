@@ -1,9 +1,20 @@
-import { getMarkdown, replaceAll } from '@milkdown/kit/utils';
+import { $inputRule, $remark, getMarkdown, replaceAll } from '@milkdown/kit/utils';
 import { EditorState as ProseMirrorState, Selection } from 'prosemirror-state';
+import {
+  createCaretContextPlugin,
+  readCaretContext,
+  readCaretRect,
+  replaceBeforeCaret,
+} from './caret-completion.ts';
 import { preloadCommandRuntime } from './commands.ts';
 import { notifySelection } from './editor-selection.ts';
+import { createFlankingMarkInputRules } from './flanking-input-rules.ts';
 import { createEditorKeymap } from './keymap-plugin.ts';
+import { markdownTextSlice, type MarkdownParser } from './markdown-text.ts';
 import { preloadLazyPluginRuntime } from './milkdown-plugin-runtime.js';
+import { isLiteralAutolink, minimizeEscapes, type MinimalEscapeNode } from './minimal-escapes.ts';
+import { createReferenceKeysPlugin, createReferenceSchemaPlugins } from './reference-plugin.ts';
+import { resolveReferenceSchemes, type ResolvedReferenceSchemes } from './reference-schemes.ts';
 import { createTemplateCompletionPlugin } from './template-completion-plugin.ts';
 import { createTemplateInvalidDecorationPlugin } from './template-invalid-decoration-plugin.ts';
 import {
@@ -38,8 +49,8 @@ function configureEditor(
   listenerCtx: typeof import('@milkdown/kit/plugin/listener').listenerCtx,
   editorViewCtx: typeof import('@milkdown/kit/core').editorViewCtx,
   listener: typeof import('@milkdown/kit/plugin/listener').listener,
-  commonmark: typeof import('@milkdown/kit/preset/commonmark').commonmark,
-  gfm: typeof import('@milkdown/kit/preset/gfm').gfm,
+  commonmark: MilkdownPluginList,
+  gfm: MilkdownPluginList,
   linkInputRulePlugin: import('@milkdown/ctx').MilkdownPlugin,
   clipboardPlugin: import('@milkdown/ctx').MilkdownPlugin,
   history: MilkdownPluginList,
@@ -94,6 +105,65 @@ function configureEditor(
     .use(placeholderPlugin);
 }
 
+/** The node types `mdast-util-to-markdown` writes as phrasing when a root holds them. */
+const PHRASING_TYPES = new Set([
+  'break',
+  'delete',
+  'emphasis',
+  'footnoteReference',
+  'image',
+  'imageReference',
+  'inlineCode',
+  'link',
+  'linkReference',
+  'strong',
+  'text',
+]);
+
+/**
+ * Write the document as `mdast-util-to-markdown`'s own root handler does, then drop every escape
+ * the document parses the same without (`minimal-escapes.ts`). Every serialization goes through the
+ * root, so `getMarkdown()`, the change callback and a copy all leave typed text as it was typed.
+ */
+function installMinimalEscapes(
+  ctx: import('@milkdown/ctx').Ctx,
+  remarkCtx: typeof import('@milkdown/kit/core').remarkCtx,
+  remarkStringifyOptionsCtx: typeof import('@milkdown/kit/core').remarkStringifyOptionsCtx,
+): void {
+  const parse = (markdown: string): MinimalEscapeNode => ctx.get(remarkCtx).parse(markdown);
+  ctx.update(remarkStringifyOptionsCtx, (options) => {
+    const handlers: NonNullable<typeof options.handlers> = {
+      ...options.handlers,
+      root: (node, _parent, state, info) => {
+        const children: readonly { type: string }[] = node.children;
+        const phrasing = children.some((child) => PHRASING_TYPES.has(child.type));
+        const markdown = phrasing
+          ? state.containerPhrasing(node, info)
+          : state.containerFlow(node, info);
+        return minimizeEscapes(markdown, parse);
+      },
+    };
+    return { ...options, handlers };
+  });
+}
+
+/** The parts of a Markdown syntax tree node `literalAutolinksAsText` reads and changes. */
+type MarkdownTreeNode = Omit<MinimalEscapeNode, 'children'> & { children?: MarkdownTreeNode[] };
+
+/**
+ * Read a bare address as the text it is, as typing it leaves it: GFM's literal autolinks become
+ * their text. A bare address read as a link would be written back in angle brackets, so a document
+ * set to `https://example.com/a_b` would not send what it was given. An address written in angle
+ * brackets or as a link stays a link. Installed only with `bareAddressesAsText`.
+ */
+function literalAutolinksAsText(node: MarkdownTreeNode, markdown: string): void {
+  if (node.children === undefined) return;
+  node.children = node.children.flatMap((child) =>
+    isLiteralAutolink(child, markdown) ? (child.children ?? []) : [child],
+  );
+  for (const child of node.children) literalAutolinksAsText(child, markdown);
+}
+
 function withAriaLabel(
   attributes:
     | Record<string, string>
@@ -114,9 +184,20 @@ function withAriaLabel(
 function addOptionalPlugins(
   builder: EditorBuilder,
   initialPlaceholders: ResolvedPlaceholderConfiguration,
-  config: Pick<EditorConfig, 'placeholderListboxId' | 'onPlaceholderStatusChange'>,
+  config: Pick<
+    EditorConfig,
+    'placeholderListboxId' | 'onPlaceholderStatusChange' | 'oncaretcontextchange'
+  >,
+  referenceSchemes: ResolvedReferenceSchemes,
   plugins: NonNullable<EditorConfig['plugins']>,
 ): EditorBuilder {
+  const { oncaretcontextchange } = config;
+  for (const plugin of createReferenceSchemaPlugins(referenceSchemes))
+    builder = builder.use(plugin);
+  for (const plugin of createReferenceKeysPlugin(referenceSchemes)) builder = builder.use(plugin);
+  if (oncaretcontextchange) {
+    builder = builder.use(createCaretContextPlugin((context) => oncaretcontextchange(context)));
+  }
   builder = builder
     .use(createTemplatePlaceholderConfigurationPlugin(initialPlaceholders))
     .use(
@@ -191,6 +272,69 @@ function createEditorKeymapWithCallbacks(
   });
 }
 
+/**
+ * Offer every keydown to the host before the editor's own handling. A direct view prop is
+ * consulted before any plugin's, so the host's hook runs ahead of the keymaps and of the
+ * placeholder completion's keys. A key the hook takes has its default action prevented here,
+ * because the browser would otherwise act on it (Enter inserts a line break, Tab leaves the
+ * editor) with nothing left in the editor to prevent it.
+ */
+function installKeyHook(
+  view: EditorState['view'],
+  onbeforekeydown: NonNullable<EditorConfig['onbeforekeydown']>,
+  isDestroyed: () => boolean,
+): void {
+  view.setProps({
+    handleDOMEvents: {
+      ...view.props.handleDOMEvents,
+      keydown: (_editorView, event) => {
+        if (isDestroyed() || onbeforekeydown(event) !== true) return false;
+        event.preventDefault();
+        return true;
+      },
+    },
+  });
+}
+
+/**
+ * Text that arrives in one piece (an input method's commit, dictation, autocorrect, a browser
+ * test's fill) is Markdown source, read whole through the editor's own parser as a plain-text paste
+ * and `setMarkdown` read it (`markdown-text.ts`), so the three give the same document.
+ *
+ * It never reaches the input rules, which take a rule matching the end of such a piece as if it
+ * matched all of it and throw (`a [b](c)`), dropping what arrived; a direct view prop runs before
+ * every plugin's. Text arriving into a block of code, or while an input method composes, is left to
+ * the editor; text arriving into inline code, or that the parser cannot read, goes in as it is.
+ */
+function installOnePieceTextInput(view: EditorState['view'], parse: MarkdownParser): void {
+  view.setProps({
+    handleTextInput: (editorView, from, to, text) => {
+      // One character as a person sees it (an emoji too) is typing, which the input rules take.
+      const first = [...new Intl.Segmenter().segment(text)].at(0)?.segment;
+      if (first === undefined || first.length === text.length || editorView.composing) return false;
+      const { state } = editorView;
+      const $from = state.doc.resolve(from);
+      if ($from.parent.type.spec.code === true) return false;
+      const { storedMarks } = state;
+      const marks =
+        storedMarks ??
+        (from === to ? $from.marks() : ($from.marksAcross(state.doc.resolve(to)) ?? []));
+      const slice = markdownTextSlice(state.schema, parse, text, marks, $from.parentOffset > 0);
+      if (slice === null) {
+        // As it is, the marks waiting at the caret (Code pressed with nothing selected) waiting on.
+        const transaction = state.tr.insertText(text, from, to);
+        if (storedMarks !== null) transaction.setStoredMarks(storedMarks);
+        editorView.dispatch(transaction);
+        return true;
+      }
+      const transaction = state.tr.replaceRange(from, to, slice);
+      const end = transaction.doc.resolve(transaction.mapping.map(to));
+      editorView.dispatch(transaction.setSelection(Selection.near(end, -1)).scrollIntoView());
+      return true;
+    },
+  });
+}
+
 function configureView(
   view: EditorState['view'],
   isDestroyed: () => boolean,
@@ -226,14 +370,15 @@ export async function createEditor(
   }
 
   const [
-    { Editor, rootCtx, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, parserCtx },
-    { commonmark, headingIdGenerator, listItemKeymap },
-    { gfm, tableKeymap },
+    core,
+    commonmarkPreset,
+    gfmPreset,
     { history },
     { listener, listenerCtx },
     { placeholderPlugin },
     { clipboardPlugin },
     { linkInputRulePlugin },
+    { markRule },
   ] = await Promise.all([
     import('@milkdown/kit/core'),
     import('@milkdown/kit/preset/commonmark'),
@@ -243,7 +388,30 @@ export async function createEditor(
     import('./placeholder.js'),
     import('./clipboard.js'),
     import('./link-input-rule.js'),
+    import('@milkdown/kit/prose'),
   ]);
+  const { Editor, rootCtx, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, parserCtx } = core;
+  const { headingIdGenerator, listItemKeymap } = commonmarkPreset;
+  const { tableKeymap } = gfmPreset;
+  // The presets' star emphasis, strong and strikethrough rules are replaced by ones that open and
+  // close where CommonMark would (`flanking-input-rules.ts`).
+  const [emphasisStarRule, strongRule, strikethroughRule] = createFlankingMarkInputRules({
+    $inputRule,
+    markRule,
+    emphasisSchema: commonmarkPreset.emphasisSchema,
+    strongSchema: commonmarkPreset.strongSchema,
+    strikethroughSchema: gfmPreset.strikethroughSchema,
+  });
+  const commonmark = commonmarkPreset.commonmark.map((plugin) =>
+    plugin === commonmarkPreset.emphasisStarInputRule
+      ? emphasisStarRule!
+      : plugin === commonmarkPreset.strongInputRule
+        ? strongRule!
+        : plugin,
+  );
+  const gfm = gfmPreset.gfm.map((plugin) =>
+    plugin === gfmPreset.strikethroughInputRule ? strikethroughRule! : plugin,
+  );
   await preloadCommandRuntime();
   await preloadLazyPluginRuntime();
 
@@ -306,6 +474,16 @@ export async function createEditor(
   // Milkdown handles repeated headings within a document. Keep its slugs in this
   // editor's namespace and reserve its "-#" duplicate suffix.
   const headingPrefix = `editor-heading-${crypto.getRandomValues(new Uint32Array(4)).join('-')}`;
+  builder.config((ctx) =>
+    installMinimalEscapes(ctx, core.remarkCtx, core.remarkStringifyOptionsCtx),
+  );
+  if (config.bareAddressesAsText === true) {
+    builder.use(
+      $remark('literalAutolinksAsText', () => () => (tree, file) => {
+        literalAutolinksAsText(tree, String(file.value));
+      }),
+    );
+  }
   builder.config((ctx) => {
     ctx.update(headingIdGenerator.key, (slugOf) => (heading) => {
       const slug = slugOf(heading);
@@ -315,14 +493,28 @@ export async function createEditor(
     });
   });
   let installedPlaceholders: PlaceholderEditorConfiguration | undefined = placeholders;
+  const referenceSchemes = resolveReferenceSchemes(config.referenceSchemes);
+  const { oncaretcontextchange, onbeforekeydown } = config;
   const editor = await addOptionalPlugins(
     builder,
     resolvePlaceholderConfiguration(placeholders),
-    config,
+    {
+      ...config,
+      ...(oncaretcontextchange
+        ? {
+            oncaretcontextchange: (context) => {
+              if (!isDestroyed) oncaretcontextchange(context);
+            },
+          }
+        : {}),
+    },
+    referenceSchemes,
     plugins,
   ).create();
 
   const view = editor.ctx.get(editorViewCtx);
+  installOnePieceTextInput(view, (markdown) => editor.ctx.get(parserCtx)(markdown));
+  if (onbeforekeydown) installKeyHook(view, onbeforekeydown, () => isDestroyed);
 
   configureView(
     view,
@@ -358,6 +550,19 @@ export async function createEditor(
 
     hasPendingInternalChange() {
       return hasPendingInternalChange;
+    },
+
+    getCaretContext() {
+      return readCaretContext(view.state);
+    },
+
+    getCaretRect() {
+      return isDestroyed ? null : readCaretRect(view);
+    },
+
+    replaceBeforeCaret(length, replacement) {
+      if (isDestroyed) return false;
+      return replaceBeforeCaret(view, length, replacement, referenceSchemes);
     },
 
     setMarkdown(content: string) {

@@ -183,15 +183,16 @@ describe('selection', () => {
     expect(workbench.selectedTokenPath).toBe(second.path);
     expect(byTestId('selected-token-name')?.textContent).toBe(second.name);
 
-    const scene = target.querySelector<HTMLSelectElement>('#theme-builder-preview-scene')!;
-    const category = target.querySelector<HTMLSelectElement>('#theme-builder-preview-category')!;
     const revisionBefore = workbench.revision;
-    category.value = 'Forms';
-    category.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(workbench.sceneId).toBe('everything');
+    target.querySelector<HTMLButtonElement>('#theme-builder-preview-show')!.click();
     flushSync();
-    expect(workbench.sceneId).toBe('forms/input-basic');
-    scene.value = 'forms/select-with-error';
-    scene.dispatchEvent(new Event('change', { bubbles: true }));
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (candidate) => candidate.textContent?.trim() === 'Select with an error',
+    );
+    expect(option).toBeDefined();
+    // Combobox chooses on mousedown, before the search field's blur closes the list.
+    option!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     flushSync();
     expect(workbench.sceneId).toBe('forms/select-with-error');
     expect(workbench.revision).toBeGreaterThan(revisionBefore);
@@ -219,15 +220,15 @@ describe('selection', () => {
     expect(workbench.selectedTokenPath).toBe(token);
   });
 
-  test('a category switch keeps a selection the category lists, and otherwise selects its first token', () => {
+  test('a category switch keeps a selection the category lists, and otherwise selects its starting token', () => {
     const workbench = new ThemeWorkbenchState();
     workbench.selectGroup('foundations');
-    expect(workbench.selectedTokenPath).toBe(rowsInGroup('foundations')[0]!.path);
-    const second = rowsInGroup('foundations')[1]!;
+    expect(workbench.selectedTokenPath).toBe('radius.medium');
+    const second = rowsInGroup('foundations').find((row) => row.path !== 'radius.medium')!;
     workbench.selectToken(second.path);
     workbench.selectGroup('semantic');
     workbench.selectGroup('foundations');
-    expect(workbench.selectedTokenPath).toBe(rowsInGroup('foundations')[0]!.path);
+    expect(workbench.selectedTokenPath).toBe('radius.medium');
     workbench.selectToken(second.path);
     workbench.selectGroup('foundations');
     expect(workbench.selectedTokenPath).toBe(second.path);
@@ -266,7 +267,13 @@ describe('the token list', () => {
     filter.value = 'radius';
     filter.dispatchEvent(new Event('input', { bubbles: true }));
     flushSync();
-    expect(byTestId('catalogue-count')?.textContent?.trim()).toBe(`${radius.length} tokens`);
+    // This category's matches come first; the count covers every row listed, the other
+    // categories' matches below them included.
+    const listed = [...target.querySelectorAll<HTMLElement>('[data-token-row-button]')].map(
+      (node) => node.dataset['tokenPath'],
+    );
+    expect(new Set(listed.slice(0, radius.length))).toEqual(new Set(radius.map((row) => row.path)));
+    expect(byTestId('catalogue-count')?.textContent?.trim()).toBe(`${listed.length} tokens`);
     filter.value = '';
     filter.dispatchEvent(new Event('input', { bubbles: true }));
     radio('theme-builder-token-categories', 'Components').click();
@@ -284,7 +291,7 @@ describe('the token list', () => {
     const headings = [...target.querySelectorAll('.tokens h3')].map((node) =>
       node.textContent?.trim(),
     );
-    expect(headings[0]).toBe('Space');
+    expect(headings[0]).toBe('Radius');
     const halfStep = target.querySelector('[data-token-path="space.0-5"]');
     expect(halfStep?.textContent).toContain('0.5');
   });
@@ -304,22 +311,56 @@ describe('the token list', () => {
     expect(byTestId('selected-token-path')?.textContent).toBe(second.path);
   });
 
-  test('a search with no match here offers the category that has matches, and selects the first', async () => {
+  // UX audit B11: a search covers every category, the open one first.
+  test('a search with no match here lists the matches in the other categories', async () => {
     const workbench = await render();
     const filter = target.querySelector<HTMLInputElement>('#theme-builder-token-filter')!;
     filter.value = 'corner';
     filter.dispatchEvent(new Event('input', { bubbles: true }));
     flushSync();
-    expect(target.querySelector('[data-token-row-button]')).toBeNull();
-    const show = [...target.querySelectorAll('button')].find(
-      (button) => button.textContent?.trim() === 'Show Foundations',
-    );
-    expect(show).toBeDefined();
-    show!.click();
+    expect(target.textContent).toContain('Nothing in Colors matches');
+    expect(target.textContent).toContain('Foundations: Radius');
+    tokenButton('radius.medium').click();
     flushSync();
     expect(workbench.groupId).toBe('foundations');
-    expect(workbench.selectedTokenPath).toContain('radius');
-    expect(tokenButton(workbench.selectedTokenPath!).getAttribute('aria-current')).toBe('true');
+    expect(workbench.selectedTokenPath).toBe('radius.medium');
+    expect(tokenButton('radius.medium').getAttribute('aria-current')).toBe('true');
+  });
+
+  test('a search with matches here lists the other categories’ matches after them', async () => {
+    const workbench = await render();
+    workbench.selectGroup('foundations');
+    flushSync();
+    const filter = target.querySelector<HTMLInputElement>('#theme-builder-token-filter')!;
+    filter.value = 'radius';
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    const headings = [...target.querySelectorAll('.family > h3')].map((node) => node.textContent);
+    expect(headings[0]).toBe('Radius');
+    expect(headings.some((heading) => heading?.startsWith('Components: '))).toBe(true);
+    expect(target.textContent).toContain('Also in other categories');
+  });
+
+  // UX audit B14: the focused row and the selected row never disagree.
+  test('the arrow keys select the row they move to', async () => {
+    const workbench = await render();
+    const first = tokenButton(START);
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    flushSync();
+    const focused = document.activeElement as HTMLElement;
+    expect(focused.dataset['tokenPath']).not.toBe(START);
+    expect(workbench.selectedTokenPath).toBe(focused.dataset['tokenPath']!);
+    expect(focused.getAttribute('aria-current')).toBe('true');
+  });
+
+  // UX audit C4: Foundations opens on a token whose change shows, not Space 0.
+  test('Foundations opens on radius.medium, at the top of its list', async () => {
+    const workbench = await render();
+    workbench.selectGroup('foundations');
+    flushSync();
+    expect(workbench.selectedTokenPath).toBe('radius.medium');
+    expect(target.querySelector('.family > h3')?.textContent).toBe('Radius');
   });
 
   test('marks the selected row for assistive technology, not by color alone', async () => {

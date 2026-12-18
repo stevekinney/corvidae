@@ -26,6 +26,9 @@ import {
   runStaticExport,
 } from './static-export.ts';
 
+/** The export asks no registry: the MCP knowledge assets record no published version. */
+const noRegistryVersion = async () => null;
+
 test('content-addresses static assets and rewrites HTML, JS, and CSS references', async () => {
   const outputDirectory = await mkdtemp(join(tmpdir(), 'cinder-static-assets-'));
   try {
@@ -396,6 +399,7 @@ describe('static export', () => {
         outputDirectory,
         sidebarComponents: ['button'],
         allComponents: [],
+        publishedVersion: noRegistryVersion,
       });
       const indexHtml = await readFile(join(outputDirectory, 'index.html'), 'utf8');
 
@@ -418,6 +422,18 @@ describe('static export', () => {
       expect([...rendered].some((url) => url.endsWith('/social.png'))).toBe(true);
       expect(rendered.has('/sitemap.xml')).toBe(true);
       expect(rendered.has('/robots.txt')).toBe(true);
+      // The MCP server's per-component detail, for a package with no documentation page too.
+      expect(rendered.has('/mcp-knowledge/terminal/terminal.json')).toBe(true);
+      const terminalDetail: unknown = JSON.parse(
+        await readFile(join(outputDirectory, 'mcp-knowledge', 'terminal', 'terminal.json'), 'utf8'),
+      );
+      expect(terminalDetail).toHaveProperty('props');
+      expect(rendered.has('/mcp-knowledge/packages.json')).toBe(true);
+      // The host serves 404.html for an address no file matches; its assets are fingerprinted too.
+      const notFoundHtml = await readFile(join(outputDirectory, '404.html'), 'utf8');
+      expect(notFoundHtml).toContain('Page not found');
+      expect(notFoundHtml).toContain('role="search"');
+      expect(notFoundHtml).toMatch(/href="\/assets\/[a-f0-9]{64}\/styles\/all\.css"/);
       const socialImageUrl = [...rendered].find((url) => url.endsWith('/social.png'));
       if (socialImageUrl === undefined) throw new Error('missing fingerprinted social image');
       const socialImage = new Uint8Array(
@@ -526,6 +542,7 @@ describe('static export', () => {
         outputDirectory,
         sidebarComponents: ['chat'],
         allComponents: ['chat', 'chat-composer-popover', 'chat-conversation-header'],
+        publishedVersion: noRegistryVersion,
       });
       const pageHtml = await readFile(join(outputDirectory, 'page', 'chat', 'index.html'), 'utf8');
       const composerPageHtml = await readFile(
@@ -759,6 +776,7 @@ test('clears a legacy /c/ tree left by a previous export', async () => {
       outputDirectory,
       sidebarComponents: ['button'],
       allComponents: ['button'],
+      publishedVersion: noRegistryVersion,
     });
 
     // A stale second documentation surface must not survive into build/.

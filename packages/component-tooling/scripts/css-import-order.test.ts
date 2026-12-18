@@ -1,10 +1,10 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { cssImportOrder } from './css-import-order.ts';
+import { cssImportOrder, familyPackages, packageRelativePath } from './css-import-order.ts';
 import { barrelDirectories, ROOT_EXPORT_ORDER_PATH } from './generate-root-registries.ts';
 
 const packageRoot = join(import.meta.dir, '../../../components/core');
@@ -25,8 +25,10 @@ describe('the root barrel’s CSS evaluation order', () => {
   // a stylesheet added since may appear anywhere, but the recorded ones never move.
   test('keeps every recorded stylesheet, in the recorded order', () => {
     const recorded = lines(join(import.meta.dir, 'fixtures', 'root-css-order.txt'));
-    const current = cssImportOrder(join(packageRoot, 'src', 'index.ts')).map((path) =>
-      relative(packageRoot, path),
+    // A family's stylesheet keeps the path it had in core, below its own package root.
+    const packages = familyPackages(packageRoot);
+    const current = cssImportOrder(join(packageRoot, 'src', 'index.ts'), packages).map((path) =>
+      packageRelativePath(path, [packageRoot, ...packages.values()]),
     );
     const recordedSet = new Set(recorded);
     expect(current.filter((path) => recordedSet.has(path))).toEqual(recorded);
@@ -37,9 +39,11 @@ describe('the root barrel’s CSS evaluation order', () => {
     const index = readFileSync(join(packageRoot, 'src', 'index.ts'), 'utf8');
     const evaluated = [
       ...new Set(
-        [...index.matchAll(/^export \{[^}]*\} from '\.\/components\/([^/]+)\/index\.ts';$/gm)].map(
-          (match) => match[1] ?? '',
-        ),
+        [
+          ...index.matchAll(
+            /^export \{[^}]*\} from '(?:\.|@lostgradient\/[^/]+)\/components\/([^/]+)\/index\.ts';$/gm,
+          ),
+        ].map((match) => match[1] ?? ''),
       ),
     ];
     const recordedSet = new Set(recorded);

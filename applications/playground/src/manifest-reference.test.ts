@@ -23,15 +23,15 @@ import {
 } from './manifest-reference.ts';
 import type { ComponentManifest, PropManifest } from './types.ts';
 
-const COMPONENTS_ROOT = CINDER_COMPONENT_SOURCE.componentsRoot;
-
 function buttonManifest(): Promise<ComponentManifest> {
   return manifestFor('button');
 }
 
 /** Analyze any component by its kebab id, from the real component source. */
 function manifestFor(kebabName: string): Promise<ComponentManifest> {
-  return analyzeComponent(join(COMPONENTS_ROOT, kebabName, `${kebabName}.svelte`));
+  return analyzeComponent(
+    join(CINDER_COMPONENT_SOURCE.componentDirectory(kebabName), `${kebabName}.svelte`),
+  );
 }
 
 describe('describeControlType', () => {
@@ -320,7 +320,11 @@ describe('isComponentManifest — every real manifest survives the round trip', 
     // ApprovalCard, Breadcrumbs — while every unit test stayed green, because
     // nothing exercised a real manifest against the real guard.
     const { analyzeAll } = await import('./analyze.ts');
-    const manifests = await analyzeAll(COMPONENTS_ROOT);
+    // Core's components and each family workspace's.
+    const perRoot = await Promise.all(
+      CINDER_COMPONENT_SOURCE.componentRoots().map((root) => analyzeAll(root)),
+    );
+    const manifests = perRoot.flat();
     expect(manifests.length).toBeGreaterThan(100);
 
     // Round-trip through JSON: the payload reaches the page as a data island, so

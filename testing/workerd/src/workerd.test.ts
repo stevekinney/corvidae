@@ -52,6 +52,14 @@ test('an auxiliary Worker named __proto__ is bundled under that name', async () 
   expect(Object.getOwnPropertyDescriptor(scripts, '__proto__')?.value).toContain('from-auxiliary');
 });
 
+test('a wrangler file whose date equals the compatibilityDate option resolves', async () => {
+  const resolved = await resolveWranglerOptions<Partial<WorkerOptions>>({
+    wrangler: fixture('wrangler/other-date.jsonc'),
+    compatibilityDate: '2025-01-01',
+  });
+  expect(resolved.compatibilityDate).toBe('2025-01-01');
+});
+
 test('startWorker fails on a compatibility date other than the shared one, naming both', async () => {
   const failure = await rejectionOf(
     startWorker({ entry, wrangler: fixture('wrangler/other-date.jsonc') }),

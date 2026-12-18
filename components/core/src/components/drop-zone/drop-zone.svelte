@@ -12,7 +12,7 @@
 <script lang="ts">
   import { on } from 'svelte/events';
 
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { acceptsFile, dataTransferHasFiles } from '../file-upload/file-upload-utilities.ts';
   import type { RejectedFile } from '../file-upload/file-upload.types.ts';
   import type { DropZoneProps } from './drop-zone.types.ts';

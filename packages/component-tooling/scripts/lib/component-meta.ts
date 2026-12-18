@@ -16,14 +16,52 @@ import { dirname, join, relative } from 'node:path';
 import type { CategoryId, StatusLevel } from '../../src/manifest.meta.ts';
 import { categories, statusLevels } from '../../src/manifest.meta.ts';
 import { componentsRootOf } from '../discover-component-directories.ts';
+import {
+  claimsWithMissingTest,
+  claimsWithUnknownDecision,
+  parseRuleClaims,
+  ruleClaimsSchema,
+  type RuleClaim,
+} from './rule-claims.ts';
+import {
+  parseSettableVariables,
+  settableVariablesSchema,
+  unreadSettableVariables,
+  type SettableVariable,
+} from './settable-variables.ts';
 
-export type { CategoryId, StatusLevel };
+export type { CategoryId, SettableVariable, StatusLevel };
 
 const cinderRoot = join(import.meta.dir, '../../../../components/core');
 
-/** The four packages whose components carry a `<name>.meta.json`. */
+/**
+ * Cinder's family workspaces, by directory name: core's `workspace:` dependencies under
+ * `components/` that hold components. (`component-families.ts` finds the same set through the
+ * resolver; it imports this module, so this one reads the manifest itself.)
+ */
+function cinderFamilyNames(): string[] {
+  const manifest = JSON.parse(readFileSync(join(cinderRoot, 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>;
+  };
+  return Object.entries(manifest.dependencies ?? {})
+    .filter(([name, range]) => range.startsWith('workspace:') && name.startsWith('@lostgradient/'))
+    .map(([name]) => name.slice('@lostgradient/'.length))
+    .filter(
+      (name) =>
+        name !== 'foundation' &&
+        name !== 'tokens' &&
+        existsSync(join(cinderRoot, '..', name, 'src', 'components')),
+    )
+    .toSorted();
+}
+
+/** The repository the tests a claim cites are found in. */
+const REPOSITORY_ROOT = join(cinderRoot, '..', '..');
+
+/** The packages whose components carry a `<name>.meta.json`: core first, then its families. */
 export const COMPONENT_PACKAGE_ROOTS: readonly string[] = [
   'core',
+  ...cinderFamilyNames(),
   'chat',
   'editor',
   'terminal',
@@ -78,6 +116,10 @@ export type ComponentMetadata = {
   avoidWhen: AvoidWhenEntry[];
   related: string[];
   a11y?: A11yMetadata;
+  /** Which Loupe rules the component satisfies, and how. Absent when it makes no claim. */
+  rules?: RuleClaim[];
+  /** The CSS variables a page is meant to set on the component. Absent when there are none. */
+  settableVariables?: SettableVariable[];
 };
 
 /** Everything a `<name>.meta.json` holds: the manifest fields plus authoring-only ones. */
@@ -210,6 +252,16 @@ export function buildComponentMetaSchema(): Record<string, unknown> {
         description:
           'A compound part with no standalone use: only ever rendered inside its root, so the playground lists it under the root.',
       },
+      rules: {
+        ...ruleClaimsSchema(false),
+        description:
+          'Which Loupe rules the component satisfies, and how: by default, through a named option, or by leaving it to the page.',
+      },
+      settableVariables: {
+        ...settableVariablesSchema(),
+        description:
+          'The CSS variables a page is meant to set on the component, each with what it does. List only a variable the component stylesheet reads; never internal or script-set state.',
+      },
     },
   };
 }
@@ -255,6 +307,8 @@ const KNOWN_FIELDS = new Set([
   'a11y',
   'compound',
   'composeOnly',
+  'rules',
+  'settableVariables',
 ]);
 
 function parseAvoidWhen(value: unknown): AvoidWhenEntry[] | string {
@@ -408,6 +462,19 @@ export function parseComponentMeta(
     if (value['composeOnly'] !== true) return fail('composeOnly is either true or absent');
     metadata.composeOnly = true;
   }
+  if (value['rules'] !== undefined) {
+    const rules = parseRuleClaims(value['rules'], 'rules');
+    if (typeof rules === 'string') return fail(rules);
+    metadata.rules = rules;
+  }
+  if (value['settableVariables'] !== undefined) {
+    const settableVariables = parseSettableVariables(
+      value['settableVariables'],
+      'settableVariables',
+    );
+    if (typeof settableVariables === 'string') return fail(settableVariables);
+    metadata.settableVariables = settableVariables;
+  }
   return { ok: true, metadata };
 }
 
@@ -417,7 +484,11 @@ export function metaPath(directory: string, id: string): string {
 }
 
 /** Read and validate one component's `<name>.meta.json`. Never throws. */
-export function readComponentMeta(directory: string, id: string): ExtractResult {
+export function readComponentMeta(
+  directory: string,
+  id: string,
+  repositoryRoot: string = REPOSITORY_ROOT,
+): ExtractResult {
   const file = metaPath(directory, id);
   if (!existsSync(file)) {
     return {
@@ -438,7 +509,24 @@ export function readComponentMeta(directory: string, id: string): ExtractResult 
       error: { componentId: id, file, reason: `invalid JSON: ${(error as Error).message}` },
     };
   }
-  return parseComponentMeta(value, id, file);
+  const parsed = parseComponentMeta(value, id, file);
+  if (!parsed.ok) return parsed;
+  // A claim that the component handles a rule is a promise: the test it cites must exist.
+  const missing = [
+    ...(parsed.metadata.rules === undefined
+      ? []
+      : [
+          ...claimsWithMissingTest(parsed.metadata.rules, repositoryRoot),
+          ...claimsWithUnknownDecision(parsed.metadata.rules, repositoryRoot),
+        ]),
+    // So is a listed variable: the component's own stylesheet must read it.
+    ...(parsed.metadata.settableVariables === undefined
+      ? []
+      : unreadSettableVariables(parsed.metadata.settableVariables, directory)),
+  ];
+  return missing.length === 0
+    ? parsed
+    : { ok: false, error: { componentId: id, file, reason: missing.join('; ') } };
 }
 
 /** The manifest fields of a component's metadata, without the authoring-only ones. */
@@ -451,11 +539,14 @@ export function manifestFields(meta: ComponentMeta): ComponentMetadata {
  * The manifest fields of every component of a package (cinder by default) and the components
  * whose metadata does not read, each in the manifest's id order.
  */
-export async function extractAllComponentMetadata(packageRoot: string = cinderRoot): Promise<{
+export async function extractAllComponentMetadata(
+  packageRoot: string = cinderRoot,
+  repositoryRoot: string = REPOSITORY_ROOT,
+): Promise<{
   metadata: ComponentMetadata[];
   errors: ExtractError[];
 }> {
-  const { metadata, errors } = readPackageMeta(packageRoot);
+  const { metadata, errors } = readPackageMeta(packageRoot, repositoryRoot);
   return {
     metadata: metadata
       .map(manifestFields)
@@ -465,14 +556,17 @@ export async function extractAllComponentMetadata(packageRoot: string = cinderRo
 }
 
 /** Read every component of a package; successes and failures separately, each sorted by id. */
-export function readPackageMeta(packageRoot: string): {
+export function readPackageMeta(
+  packageRoot: string,
+  repositoryRoot: string = REPOSITORY_ROOT,
+): {
   metadata: ComponentMeta[];
   errors: ExtractError[];
 } {
   const metadata: ComponentMeta[] = [];
   const errors: ExtractError[] = [];
   for (const component of discoverMetaComponents(packageRoot)) {
-    const result = readComponentMeta(component.directory, component.id);
+    const result = readComponentMeta(component.directory, component.id, repositoryRoot);
     if (result.ok) metadata.push(result.metadata);
     else errors.push(result.error);
   }

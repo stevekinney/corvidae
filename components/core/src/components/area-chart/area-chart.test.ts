@@ -47,7 +47,14 @@ describe('AreaChart', () => {
     const { container } = render(AreaChart, { label: 'Usage trend', series });
 
     expect(container.querySelector('.cinder-area-chart__area')).not.toBeNull();
-    expect(container.querySelector('table')?.className).toContain('cinder-sr-only');
+    expect(container.querySelector('.cinder-sr-only table')).not.toBeNull();
+  });
+
+  test('a hidden data table leaves no tab stop and no scroll box', () => {
+    const { container } = render(AreaChart, { label: 'Usage trend', series });
+
+    expect(container.querySelector('.cinder-sr-only [tabindex]')).toBeNull();
+    expect(container.querySelector('.cinder-sr-only .cinder-table-scroll')).toBeNull();
   });
 
   test('stacked mode marks the chart mode', () => {

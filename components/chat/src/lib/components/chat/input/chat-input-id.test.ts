@@ -19,7 +19,7 @@
 
 import { beforeEach, describe, expect, test } from 'bun:test';
 
-import { createIdFactory, useStableId } from '../../../utilities/id-factory.ts';
+import { createIdFactory, useStableId } from '@lostgradient/foundation/utilities/id-factory.ts';
 
 /** Replicates the seed string computed by ChatInput's `addAttachment` function. */
 function attachmentSeed(file: { name: string; size: number; lastModified: number }): string {

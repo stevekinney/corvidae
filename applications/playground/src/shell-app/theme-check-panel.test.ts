@@ -116,8 +116,8 @@ describe('the checks panel', () => {
   test('uses scoped wording and never claims the theme is accessible or certified', async () => {
     const { panel, workbench } = await open();
     const text = panel().textContent ?? '';
-    expect(text).toContain('scoped check');
-    expect(text).toContain('Revision');
+    expect(text).toContain('not every page you might build');
+    expect(text).toContain('Checked revision');
     expect(text).not.toMatch(/\bWCAG[- ]certified\b/i);
     expect(text).not.toMatch(/\baccessible\b/i);
     expect(workbench.exportReadiness).toBe('ready');
@@ -151,7 +151,21 @@ describe('the checks panel', () => {
     expect(announcer()).toBe('');
     await controller.commit(edit);
     await until(() => announcer() !== '');
-    expect(announcer()).toMatch(/^Checks for revision \d+: \d+ accessibility errors?, /);
+    // The announcement says the summary's numbers, each finding once (UX audit C5).
+    const said =
+      /^Checks for revision \d+: (\d+) too faint to read, (\d+) to review, (\d+) suggestions?\.$/.exec(
+        announcer(),
+      );
+    expect(said).not.toBeNull();
+    const shown = (severity: string) =>
+      /: (\d+)$/.exec(
+        target.querySelector(`[data-testid="count-${severity}"]`)?.textContent?.trim() ?? '',
+      )?.[1];
+    expect([said![1], said![2], said![3]]).toEqual([
+      shown('accessibility-error'),
+      shown('needs-review'),
+      shown('advisory'),
+    ]);
     expect(document.activeElement).toBe(outside);
     outside.remove();
   });

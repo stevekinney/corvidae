@@ -44,60 +44,60 @@
     <span class="finding__context">{contextLabel}</span>
   </p>
   <p class="finding__message">{record.message}</p>
-  <dl class="finding__details">
-    <div>
-      <dt>Measured</dt>
-      <dd>{format(record.measured)}{record.unit === 'ratio' ? ':1' : ''}</dd>
-    </div>
-    <div>
-      <dt>Required</dt>
-      <dd>
-        {record.required === null ? 'no threshold' : format(record.required)}{record.unit ===
-          'ratio' && record.required !== null
-          ? ':1'
-          : ''}
-      </dd>
-    </div>
-    <div>
-      <dt>Tokens</dt>
-      <dd>{record.tokenPaths.length === 0 ? 'none' : record.tokenPaths.join(', ')}</dd>
-    </div>
-    <div>
-      <dt>Scene</dt>
-      <dd>
-        {#if scene}
-          {scene.sceneId}, {scene.state} state, on {scene.background}
-        {:else}
-          no reference scene
-        {/if}
-      </dd>
-    </div>
-    <div>
-      <dt>Source revision</dt>
-      <dd>{record.sourceRevision}</dd>
-    </div>
-  </dl>
-  {#if record.exceptions.length > 0 || record.untested.length > 0}
-    <details class="finding__notes">
-      <summary>Scope of this check</summary>
-      {#if record.exceptions.length > 0}
-        <p>Exceptions</p>
-        <ul>
-          {#each record.exceptions as exception (exception)}
-            <li>{exception}</li>
-          {/each}
-        </ul>
-      {/if}
-      {#if record.untested.length > 0}
-        <p>Not tested</p>
-        <ul>
-          {#each record.untested as area (area)}
-            <li>{area}</li>
-          {/each}
-        </ul>
-      {/if}
-    </details>
-  {/if}
+  <!-- The sentence above says what is wrong in plain words; the exact numbers, tokens and scope
+       are a tap away for whoever wants them (owner decision, 2026-12-15). -->
+  <details class="finding__notes" data-testid="finding-details">
+    <summary>Details</summary>
+    <dl class="finding__details">
+      <div>
+        <dt>Measured</dt>
+        <dd>{format(record.measured)}{record.unit === 'ratio' ? ':1' : ''}</dd>
+      </div>
+      <div>
+        <dt>Required</dt>
+        <dd>
+          {record.required === null ? 'no threshold' : format(record.required)}{record.unit ===
+            'ratio' && record.required !== null
+            ? ':1'
+            : ''}
+        </dd>
+      </div>
+      <div>
+        <dt>Tokens</dt>
+        <dd>{record.tokenPaths.length === 0 ? 'none' : record.tokenPaths.join(', ')}</dd>
+      </div>
+      <div>
+        <dt>Scene</dt>
+        <dd>
+          {#if scene}
+            {scene.sceneId}, {scene.state} state, on {scene.background}
+          {:else}
+            no reference scene
+          {/if}
+        </dd>
+      </div>
+      <div>
+        <dt>Source revision</dt>
+        <dd>{record.sourceRevision}</dd>
+      </div>
+    </dl>
+    {#if record.exceptions.length > 0}
+      <p>Exceptions</p>
+      <ul>
+        {#each record.exceptions as exception (exception)}
+          <li>{exception}</li>
+        {/each}
+      </ul>
+    {/if}
+    {#if record.untested.length > 0}
+      <p>Not tested</p>
+      <ul>
+        {#each record.untested as area (area)}
+          <li>{area}</li>
+        {/each}
+      </ul>
+    {/if}
+  </details>
   <div class="finding__actions" role="group" aria-label={`Actions for ${heading}`}>
     <Button
       label="Show in editor"

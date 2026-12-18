@@ -67,15 +67,21 @@
     cursor: pointer;
   }
 
-  /* Expand the interactive hit area to 44×44 px (WCAG 2.5.5) without affecting layout.
- * Mirrors the pattern used by .cinder-alert__dismiss and .cinder-chip__remove. */
+  /* Expand the interactive hit area to 44×44 px (WCAG 2.5.5) without affecting layout. The area
+ * ends at the field's inner edge (the trailing slot's padding past the button) and reaches
+ * back over the field: centred on the button, it ran past the field's edge and made the field
+ * and any narrow scrolling column around it wider than its box. */
   .cinder-search-field__clear::after {
     content: '';
     position: absolute;
-    inset: 50% auto auto 50%;
-    inline-size: 44px;
-    block-size: 44px;
-    transform: translate(-50%, -50%);
+    inset-block-start: 50%;
+    /* The button's own width, then a margin that reaches back over the field to make the target
+       44px across. Nothing passes the button's end edge, so neither the button nor the field
+       reads as wider than its box. */
+    inset-inline: 0;
+    margin-inline-start: calc(var(--cinder-space-5) - var(--cinder-touch-target-min));
+    block-size: var(--cinder-touch-target-min);
+    transform: translateY(-50%);
   }
 
   .cinder-search-field__clear[hidden] {

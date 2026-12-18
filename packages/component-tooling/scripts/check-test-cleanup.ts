@@ -51,10 +51,12 @@ import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
+import { cinderSourceRoots } from './lib/component-families.ts';
+
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(scriptDirectory, '../../../components/core');
-const srcRoot = resolve(packageRoot, 'src');
-const repoRoot = resolve(srcRoot, '..', '..', '..');
+// The foundation workspace's tests (COR-2084) and each Cinder family's run under the same preload.
+const repoRoot = resolve(packageRoot, '..', '..');
 
 const preloadPath = resolve(packageRoot, '../../packages/component-tooling/scripts/preload.ts');
 const globalCleanupPath = resolve(
@@ -254,14 +256,16 @@ async function scan(): Promise<Violation[]> {
   const violations: Violation[] = [];
   const glob = new Glob('**/*.test.ts');
 
-  for await (const relativePath of glob.scan({ cwd: srcRoot })) {
-    const absolutePath = resolve(srcRoot, relativePath);
-    const source = await Bun.file(absolutePath).text();
-    const sourceFile = parse(source, absolutePath);
-    const filePath = relative(repoRoot, absolutePath);
+  for (const root of cinderSourceRoots(packageRoot).map((workspace) => resolve(workspace, 'src'))) {
+    for await (const relativePath of glob.scan({ cwd: root })) {
+      const absolutePath = resolve(root, relativePath);
+      const source = await Bun.file(absolutePath).text();
+      const sourceFile = parse(source, absolutePath);
+      const filePath = relative(repoRoot, absolutePath);
 
-    const overrideReason = findGlobalOverrideViolation(sourceFile);
-    if (overrideReason) violations.push({ filePath, reason: overrideReason });
+      const overrideReason = findGlobalOverrideViolation(sourceFile);
+      if (overrideReason) violations.push({ filePath, reason: overrideReason });
+    }
   }
 
   const globalCleanupReason = await findGlobalCleanupRegistrationViolation();

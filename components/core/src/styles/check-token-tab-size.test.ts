@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { css, readTokenValue } from '@lostgradient/tokens/test/contrast-values';
+
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 
 describe('--cinder-type-tab-size (declaration, value, usage)', () => {
   it('is declared in tokens-base.css', () => {
@@ -23,10 +23,7 @@ describe('--cinder-type-tab-size (declaration, value, usage)', () => {
       '../components/code-block/code-block.css',
     ];
     for (const relativePath of consumers) {
-      const consumerCss = readFileSync(
-        join(dirname(fileURLToPath(import.meta.url)), relativePath),
-        'utf8',
-      );
+      const consumerCss = readFileSync(cinderPath(relativePath, import.meta.url), 'utf8');
       expect(consumerCss).toContain('var(--cinder-type-tab-size)');
     }
   });

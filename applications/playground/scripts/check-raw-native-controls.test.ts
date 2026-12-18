@@ -19,7 +19,7 @@ import {
 } from './check-raw-native-controls.ts';
 
 // Every package that owns playground examples keeps them beside each component.
-const componentsRoots = COMPONENT_SOURCES.map((source) => source.componentsRoot);
+const componentsRoots = COMPONENT_SOURCES.flatMap((source) => source.exampleRoots());
 
 // ── stripCommentsAndStrings ───────────────────────────────────────────────────
 

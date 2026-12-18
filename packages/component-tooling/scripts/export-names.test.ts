@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, expect, test } from 'bun:test';
 
 import { exportNames, formatExportNames } from './export-names.ts';
+import { cinderSourceRoots } from './lib/component-families.ts';
 
 const roots: string[] = [];
 
@@ -134,15 +135,20 @@ test('the package root still exports every recorded name, each of the same kind'
   expect(recordedTypes.filter((name) => !types.has(name))).toEqual([]);
   // A name the snapshot lacks must come from a component added since, through its barrel.
   const componentNames = new Set<string>();
-  const componentsRoot = join(packageRoot, 'src', 'components');
-  for (const directory of readdirSync(componentsRoot)) {
-    const barrel = join(componentsRoot, directory, 'index.ts');
-    if (!existsSync(barrel)) continue;
-    const names = exportNames(barrel);
-    componentNames.add(
-      directory.replaceAll(/(?:^|-)(\w)/g, (_, letter: string) => letter.toUpperCase()),
-    );
-    for (const name of [...names.runtime, ...names.types]) componentNames.add(name);
+  // The foundation workspace owns the `icons` barrel, which the root re-exports, and each family
+  // workspace owns the components that moved out of core.
+  for (const componentsRoot of cinderSourceRoots(packageRoot).map((root) =>
+    join(root, 'src', 'components'),
+  )) {
+    for (const directory of readdirSync(componentsRoot)) {
+      const barrel = join(componentsRoot, directory, 'index.ts');
+      if (!existsSync(barrel)) continue;
+      const names = exportNames(barrel);
+      componentNames.add(
+        directory.replaceAll(/(?:^|-)(\w)/g, (_, letter: string) => letter.toUpperCase()),
+      );
+      for (const name of [...names.runtime, ...names.types]) componentNames.add(name);
+    }
   }
   const recordedNames = new Set([...recordedRuntime, ...recordedTypes]);
   const added = [...current.runtime, ...current.types].filter(
