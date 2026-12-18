@@ -284,11 +284,24 @@ async function overflowOf(page: Page): Promise<Overflow> {
                   widest = inner;
                 }
               }
+              // A box can hold more than its own rectangle shows (a pseudo-element, a clipped
+              // child), so name the box that holds the most as well.
+              let holder: Element | undefined;
+              let holds = 0;
+              for (const inner of element.querySelectorAll('*')) {
+                if (inner.scrollWidth > holds) {
+                  holds = inner.scrollWidth;
+                  holder = inner;
+                }
+              }
               add(
                 `scrolls: ${held}` +
                   (widest === undefined
                     ? ''
-                    : ` (widest inside: ${name(widest)} ends at ${Math.round(reach)}px)`),
+                    : ` (widest inside: ${name(widest)} ends at ${Math.round(reach)}px)`) +
+                  (holder === undefined
+                    ? ''
+                    : ` (holds most: ${name(holder)} holds ${holds}px at ${holder.clientWidth}px)`),
               );
             }
           } else if (style.textOverflow !== 'ellipsis') {
