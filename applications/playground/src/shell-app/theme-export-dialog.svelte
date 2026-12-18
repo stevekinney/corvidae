@@ -95,6 +95,18 @@
     }
   });
 
+  /*
+   * A commit that lands after Export opened (an Apply still settling when Export was chosen) is
+   * checked too: the opening check took the revision before it. A rename takes its own quiet
+   * snapshot, so nothing is checked again while one is in flight.
+   */
+  $effect(() => {
+    if (!open || snapshot === null || checking || renaming !== null) return;
+    const draft = controller.draft;
+    if (draft === null || snapshotIsCurrent(snapshot, draft)) return;
+    untrack(() => void refresh());
+  });
+
   async function copy(kind: ExportArtifact['kind'], index: number): Promise<void> {
     const file = await settled(kind, index);
     if (file === undefined) return;

@@ -256,11 +256,16 @@
             })}
         />
       </div>
-      <!-- On a phone it sits beside Full preview, under the strip it picks from. -->
-      {#if layout !== 'mobile'}
-        {@render findToggle()}
-      {/if}
     </div>
+    <!--
+      Its own item in the bar, so it wraps to a row of its own rather than squeeze Motion. On a
+      phone it sits beside Full preview, under the strip it picks from. The server renders both
+      places, as it does the size bar, and the stylesheet shows the one for the width, so nothing
+      moves once the script knows the layout.
+    -->
+    {#if layout !== 'mobile' || !mounted}
+      <div class="preview__find">{@render findToggle()}</div>
+    {/if}
   </div>
   {#snippet findToggle()}
     <Button
@@ -337,9 +342,7 @@
       {#if layout === 'mobile' && !workbench.previewNoteInSheet}
         <ThemePreviewNote {workbench} short />
       {/if}
-      {#if layout === 'mobile'}
-        {@render findToggle()}
-      {/if}
+      {@render findToggle()}
       <Button
         variant="secondary"
         size="sm"
@@ -479,6 +482,9 @@
     .preview__context {
       flex-wrap: wrap;
       max-width: 100%;
+    }
+    .preview__find {
+      display: none;
     }
     .preview__frame {
       /* The strip sets the frame's size, and the scaled frame below relies on it exactly. */
