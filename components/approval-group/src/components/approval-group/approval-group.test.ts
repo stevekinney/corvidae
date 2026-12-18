@@ -71,13 +71,13 @@ describe('ApprovalGroup', () => {
   test('draws one border around the rows, and the rows give up their own (no box in a box)', () => {
     const css = readFileSync(join(import.meta.dir, 'approval-group.css'), 'utf8');
     expect(css).toMatch(
-      /\.cinder-approval-group__surface \{[^}]*border: 1px solid var\(--cinder-border\);/,
+      /\.cinder-approval-group__surface \{[^}]*border: var\(--cinder-border-width\) solid var\(--cinder-border\);/,
     );
     expect(css).toMatch(
       /\.cinder-approval-group \.cinder-approval-card--row \{[^}]*border: 0;[^}]*border-radius: 0;/,
     );
     expect(css).toMatch(
-      /\.cinder-approval-group__rows > \* \+ \* \{[^}]*border-block-start: 1px solid/,
+      /\.cinder-approval-group__rows > \* \+ \* \{[^}]*border-block-start: var\(--cinder-border-width\) solid/,
     );
   });
 });

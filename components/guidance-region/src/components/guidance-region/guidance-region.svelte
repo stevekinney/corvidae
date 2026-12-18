@@ -15,6 +15,7 @@
   import { useModal } from '@lostgradient/foundation/utilities/use-modal.ts';
   import { default as Button } from '@lostgradient/button/components/button/index.ts';
   import { default as Popover } from '@lostgradient/popover/components/popover/index.ts';
+  import { default as Stack } from '@lostgradient/stack/components/stack/index.ts';
   const regionId = $props.id();
   let {
     claims: initialClaims = [],
@@ -168,10 +169,17 @@
     bind:open={anchoredOpen}
     triggerRef={api.resolveAnchor(activeClaim)}
     label="Guidance"
+    titleVisible={false}
     focusManagement="preserve"
     wireTriggerAria
   >
-    <p>{activeClaim.content}</p>
-    <Button size="sm" onclick={() => api.dismiss(activeClaim?.id ?? '')}>Got it</Button>
+    <!-- The guidance and its action are laid out here, so a consumer's claim never lands as a bare
+         paragraph with a button hard under it: a step apart, the action at the end. -->
+    <Stack gap="var(--cinder-space-3)">
+      <p>{activeClaim.content}</p>
+      <Stack direction="row" justify="end">
+        <Button onclick={() => api.dismiss(activeClaim?.id ?? '')}>Got it</Button>
+      </Stack>
+    </Stack>
   </Popover>
 {/if}

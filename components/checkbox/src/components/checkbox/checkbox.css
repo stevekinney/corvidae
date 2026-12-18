@@ -97,7 +97,7 @@
     margin: 0;
     /* An unchecked box is only its edge, so it is the 3:1 contrast tier, not the quiet control edge
      a text field draws (owner decision, 2026-11-11). */
-    border: 1px solid var(--cinder-border-contrast);
+    border: var(--cinder-border-width) solid var(--cinder-border-contrast);
     /* No rounder than a third of the box, which is the shipped radius at the shipped size: a theme
        that scales every radius up made the square box a circle, the shape that means a radio or
        the task variant below. A smaller radius still follows the theme. */
@@ -237,6 +237,19 @@
     border-color: var(--cinder-control-border-disabled);
   }
 
+  /* An empty disabled box is dashed. A dark theme's disabled fill and edge are close to an enabled
+     box's, so tone alone left the two hard to tell apart (a disabled row checkbox read as live
+     until a click failed); a dashed edge is a cue that does not depend on the theme. A filled box
+     keeps its solid edge, since its fill already says it is off. */
+  .cinder-checkbox:disabled:not(:checked):not(:indeterminate),
+  .cinder-checkbox[aria-disabled='true']:not(:checked):not(:indeterminate),
+  .cinder-checkbox--indicator[data-cinder-disabled]:not([data-cinder-checked]) {
+    border-style: dashed;
+    /* The dashes take the enabled control edge: the disabled edge tier is faint enough on a dark
+       surface that a 1px dash vanished and the box read as empty space. */
+    border-color: var(--cinder-border-control);
+  }
+
   .cinder-checkbox:disabled:checked,
   .cinder-checkbox:disabled:indeterminate,
   .cinder-checkbox[aria-disabled='true']:checked,
@@ -282,6 +295,9 @@
     align-items: center;
     gap: var(--cinder-space-1);
     font-size: var(--cinder-text-sm);
+    /* An option is the answer, in regular weight, as a radio row's label is; the question above a
+       group is the semibold one. */
+    font-weight: var(--cinder-font-normal);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
     cursor: pointer;
@@ -307,7 +323,8 @@
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
     margin: 0;
-    padding-inline-start: calc(1.125rem + var(--cinder-space-2));
+    /* The box, then the field's own gap (space-1-5): the description starts where the label does. */
+    padding-inline-start: calc(1.125rem + var(--cinder-space-1-5));
   }
 
   .cinder-checkbox-field__error,
@@ -316,7 +333,7 @@
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-status-danger-text);
     margin: 0;
-    padding-inline-start: calc(1.125rem + var(--cinder-space-2));
+    padding-inline-start: calc(1.125rem + var(--cinder-space-1-5));
   }
 
   /* The task variant's box is 20px, so supporting text indents by that. */
@@ -324,6 +341,6 @@
   .cinder-checkbox-field--task .cinder-form-field__description,
   .cinder-checkbox-field--task .cinder-checkbox-field__error,
   .cinder-checkbox-field--task .cinder-form-field__error {
-    padding-inline-start: calc(1.25rem + var(--cinder-space-2));
+    padding-inline-start: calc(1.25rem + var(--cinder-space-1-5));
   }
 }

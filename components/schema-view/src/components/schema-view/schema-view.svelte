@@ -110,10 +110,11 @@
 {#snippet about(field: SchemaViewField, textId: string)}
   {@const open = expanded.has(field.path)}
   {#if field.summary}
-    <span id={textId} class="cinder-schema-view__description"
-      >{open && field.detail ? `${field.summary} ${field.detail}` : field.summary}</span
-    >
+    <span class="cinder-schema-view__description">{field.summary}</span>
     {#if field.detail}
+      <!-- The text More reveals is its own element, hidden while collapsed, so the button's
+           aria-expanded and aria-controls always describe something that is really shown or hidden. -->
+      <span id={textId} class="cinder-schema-view__detail" hidden={!open}>{' '}{field.detail}</span>
       {' '}<button
         type="button"
         class="cinder-schema-view__toggle"
@@ -179,6 +180,14 @@
   {/if}
 {/snippet}
 
+{#snippet rawDisclosure()}
+  <Collapsible variant="flat" animated={false} trigger={rawLabel} class="cinder-schema-view__raw">
+    <div class="cinder-schema-view__document">
+      <JsonViewer value={schema} initialDepth={2} />
+    </div>
+  </Collapsible>
+{/snippet}
+
 {#snippet fields()}
   {#if rows.length > 0 && layout === 'rows'}
     {@render fieldRows()}
@@ -210,11 +219,15 @@
                 {#if row.ancestors.length > 0}
                   <span class="cinder-sr-only">{`${row.ancestors.join(' › ')} › `}</span>
                 {/if}
-                <span class="cinder-schema-view__label" title={field.label}>{field.label}</span>
-                {#if field.required}
-                  <span class="cinder-schema-view__required" role="img" aria-label="Required"
-                  ></span>
-                {/if}
+                <!-- The dot is inside the label's own text flow, so a name that wraps keeps it after
+                     its last word instead of stranding it at the end of the first line. -->
+                <span class="cinder-schema-view__label" title={field.label}
+                  >{field.label}{#if field.required}<span
+                      class="cinder-schema-view__required"
+                      role="img"
+                      aria-label="Required"
+                    ></span>{/if}</span
+                >
               </div>
               <div class="cinder-schema-view__cell cinder-schema-view__kind" role="cell">
                 <span class="cinder-schema-view__type" data-cinder-kind={field.kind}
@@ -228,8 +241,20 @@
           {/each}
         </div>
       </div>
+      {#if rows.some((row) => row.field.required)}
+        <!-- The key to the dot. Each dot already says Required to a screen reader. -->
+        <p class="cinder-schema-view__legend" aria-hidden="true">
+          <span class="cinder-schema-view__legend-dot"></span>
+          Required
+        </p>
+      {/if}
       {#if caption}
         <p class="cinder-schema-view__caption">{caption}</p>
+      {/if}
+      {#if raw === 'collapsed'}
+        <!-- Inside the table's frame, as its footer row, so the toggle reads as part of the table
+             it governs and never as the heading of the next one. -->
+        {@render rawDisclosure()}
       {/if}
     </div>
   {:else}
@@ -266,17 +291,8 @@
     </div>
   {:else}
     {@render fields()}
-    {#if raw === 'collapsed'}
-      <Collapsible
-        variant="flat"
-        animated={false}
-        trigger={rawLabel}
-        class="cinder-schema-view__raw"
-      >
-        <div class="cinder-schema-view__document">
-          <JsonViewer value={schema} initialDepth={2} />
-        </div>
-      </Collapsible>
+    {#if raw === 'collapsed' && !(rows.length > 0 && layout !== 'rows')}
+      {@render rawDisclosure()}
     {/if}
   {/if}
 </section>

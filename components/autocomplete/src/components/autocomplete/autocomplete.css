@@ -8,6 +8,9 @@
 
   .cinder-autocomplete__panel {
     padding: var(--cinder-space-1);
+    /* The gutter is kept so rows do not shift as a filter changes how many there are, and mirrored
+       on both edges so a list that does not scroll still centres its active row. */
+    scrollbar-gutter: stable both-edges;
   }
 
   /* Geometry, padding, active fill, keyboard cursor ring, and disabled state
@@ -25,6 +28,29 @@
    * the one frame left. */
   .cinder-autocomplete__option.cinder-_option-row[data-cinder-active] {
     box-shadow: none;
+  }
+
+  /* The raised fill alone sits about 1.1:1 from the panel in a dark theme, too faint to show which
+     row Enter will pick. An accent bar on the row's inline start is the cue that survives both
+     themes; it takes no layout space and it mirrors in a right-to-left page. */
+  .cinder-autocomplete__option.cinder-_option-row[data-cinder-active]:not(
+      .cinder-autocomplete__status
+    )::before {
+    content: '';
+    position: absolute;
+    inset-block: var(--cinder-space-1);
+    inset-inline: 0;
+    margin-inline-end: auto;
+    inline-size: var(--cinder-space-0-5);
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-accent-solid);
+    pointer-events: none;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-autocomplete__option.cinder-_option-row[data-cinder-active]::before {
+      background: Highlight;
+    }
   }
 
   /*

@@ -19,6 +19,12 @@
     width: 100%;
   }
 
+  /* A meter with a legend reads as one block no wider than a readable table: the bar and the
+     legend share that width, so the legend's values end where the bar ends. */
+  .cinder-meter:has(> .cinder-meter__legend) {
+    max-inline-size: 28rem;
+  }
+
   .cinder-meter__label {
     align-self: flex-start;
   }
@@ -26,7 +32,16 @@
   .cinder-meter__track {
     position: relative;
     width: 100%;
-    background: var(--cinder-surface-inset);
+    /* In dark the track fill is a mid grey the accent fill reads only 2.8:1 against, under the 3:1
+       a graphic needs, so the track there is that grey taken part way to the page surface. */
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of a track token, not a colour literal */
+    background: light-dark(
+      var(--cinder-fill-track),
+      color-mix(in oklch, var(--cinder-fill-track) 70%, var(--cinder-surface))
+    );
+    /* The dark track fill sits close to the surface it is on, so the track keeps an edge of its
+       own, painted under the fill. */
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);
     border-radius: var(--cinder-radius-full);
     overflow: hidden;
     isolation: isolate;
@@ -55,19 +70,37 @@
     inline-size: 0;
   }
 
+  /* The zones are tints of their status colour laid on the track. In light a third of the colour
+     reads against the pale track; in dark the track is nearly as dark as the tint, so the
+     recommended range sank into it. Dark takes about twice the share, and a hairline of the page
+     separates neighbouring zones so the band edges show in both themes (Loupe round three). */
   .cinder-meter__segment--state-low {
-    background: var(--cinder-status-warning-indicator);
-    opacity: 0.32;
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of a status token, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-status-warning-indicator) 32%, transparent),
+      color-mix(in oklch, var(--cinder-status-warning-indicator) 60%, transparent)
+    );
   }
 
   .cinder-meter__segment--state-optimum {
-    background: var(--cinder-status-success-solid);
-    opacity: 0.28;
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of a status token, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-status-success-solid) 28%, transparent),
+      color-mix(in oklch, var(--cinder-status-success-solid) 55%, transparent)
+    );
   }
 
   .cinder-meter__segment--state-high {
-    background: var(--cinder-status-danger-solid);
-    opacity: 0.34;
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of a status token, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-status-danger-solid) 34%, transparent),
+      color-mix(in oklch, var(--cinder-status-danger-solid) 60%, transparent)
+    );
+  }
+
+  .cinder-meter__segment + .cinder-meter__segment {
+    box-sizing: border-box;
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-surface);
   }
 
   /* Stacked shares: the accent at full strength, then lighter tones of it, so a share's place in
@@ -88,35 +121,49 @@
     background: var(--cinder-accent-solid);
   }
 
+  /* The steps are wide and near even in both themes (light 100, 68, 40, 16 percent of the accent;
+     dark 100, 74, 46, 18): three neighbouring tones that differ by under a quarter of the accent
+     (62, 36, 20 in light; 76, 52, 28 in dark) read as one band. */
   .cinder-meter__share[data-cinder-tier='1'],
   .cinder-meter__swatch[data-cinder-tier='1'] {
-    background: color-mix(
-      in oklch,
-      var(--cinder-accent-solid) 62%,
-      var(--_cinder-meter-tint-ground)
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of the accent, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-accent-solid) 68%, var(--_cinder-meter-tint-ground)),
+      color-mix(in oklch, var(--cinder-accent-solid) 74%, var(--_cinder-meter-tint-ground))
     );
   }
 
   .cinder-meter__share[data-cinder-tier='2'],
   .cinder-meter__swatch[data-cinder-tier='2'] {
-    background: color-mix(
-      in oklch,
-      var(--cinder-accent-solid) 36%,
-      var(--_cinder-meter-tint-ground)
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of the accent, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-accent-solid) 40%, var(--_cinder-meter-tint-ground)),
+      color-mix(in oklch, var(--cinder-accent-solid) 46%, var(--_cinder-meter-tint-ground))
     );
   }
 
   .cinder-meter__share[data-cinder-tier='3'],
   .cinder-meter__swatch[data-cinder-tier='3'] {
-    background: color-mix(
-      in oklch,
-      var(--cinder-accent-solid) 20%,
-      var(--_cinder-meter-tint-ground)
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of the accent, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-accent-solid) 16%, var(--_cinder-meter-tint-ground)),
+      color-mix(in oklch, var(--cinder-accent-solid) 18%, var(--_cinder-meter-tint-ground))
     );
   }
 
+  /* A hairline of the page between neighbouring shares, so two tones that are close in one theme
+     still read as two shares. */
+  .cinder-meter__share + .cinder-meter__share {
+    box-sizing: border-box;
+    border-inline-start: var(--cinder-space-0-5) solid var(--cinder-surface);
+  }
+
   .cinder-meter__legend {
+    /* The legend is as wide as the bar above it, so a value ends where the bar ends. A meter that
+       has a legend is capped as a whole (see the rule above), so a value is never 1200px from its
+       label. */
     align-self: stretch;
+    inline-size: 100%;
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-0-5);
@@ -135,10 +182,13 @@
 
   .cinder-meter__swatch {
     flex: none;
-    inline-size: 0.5rem;
-    block-size: 0.5rem;
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
     border-radius: var(--cinder-space-0-5);
-    background: var(--cinder-surface-inset);
+    background: var(--cinder-fill-track);
+    /* An edge keeps the lightest tiers and the free (track) swatch on a dark page, where the tones
+       sit close to the surface (Loupe audit round two, 2026-12-16). */
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-strong);
   }
 
   .cinder-meter__legend-label {

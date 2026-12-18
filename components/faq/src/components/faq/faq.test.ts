@@ -148,3 +148,16 @@ describe('Faq items', () => {
     expect(root.classList.contains('mine')).toBe(true);
   });
 });
+
+describe('Faq side-by-side baseline', () => {
+  test('the question takes the answer line height in the two-column layout', async () => {
+    const css = await Bun.file(new URL('./faq.css', import.meta.url)).text();
+    const start = css.indexOf(
+      ".cinder-faq[data-cinder-layout='side-by-side'] .cinder-faq__question {",
+    );
+    expect(start).toBeGreaterThan(-1);
+    expect(css.slice(start, css.indexOf('}', start))).toContain(
+      'line-height: var(--cinder-leading-relaxed);',
+    );
+  });
+});

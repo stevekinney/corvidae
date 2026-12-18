@@ -126,7 +126,10 @@
     block-size: 0.875rem;
   }
 
-  .cinder-tool-call-panel__status[data-cinder-status='approved'] .cinder-tool-call-panel__dot {
+  /* A finished call reads green, as an approved one does: a grey dot told a call that finished from
+     one that was skipped or had not started by nothing but its word. */
+  .cinder-tool-call-panel__status[data-cinder-status='approved'] .cinder-tool-call-panel__dot,
+  .cinder-tool-call-panel__status[data-cinder-status='done'] .cinder-tool-call-panel__dot {
     background: var(--cinder-status-success-solid);
   }
 
@@ -231,17 +234,16 @@
     line-height: 1.1875rem;
   }
 
-  /* The block that holds fields or JSON: inset from the panel, and tinted red for an error. */
+  /* The block that holds fields or JSON sits flat on the panel: the panel is already the frame, so
+     a second bordered box inside it read as nested tables. Only an error is set apart, by a tint
+     with no frame. */
   .cinder-tool-call-panel__block {
-    padding: var(--cinder-space-2-5) var(--cinder-space-3);
-    border: var(--cinder-border-width) solid var(--cinder-border-muted);
-    border-radius: var(--cinder-radius-md);
-    background: var(--cinder-surface);
     min-inline-size: 0;
   }
 
   .cinder-tool-call-panel__block[data-cinder-tone='danger'] {
-    border-color: var(--cinder-status-danger-border);
+    padding: var(--cinder-space-2-5) var(--cinder-space-3);
+    border-radius: var(--cinder-radius-md);
     background: var(--cinder-status-danger-background);
   }
 
@@ -314,6 +316,23 @@
   .cinder-tool-call-panel-drawer .cinder-tool-call-panel__copy {
     padding-block: var(--cinder-space-1-5);
     font-size: var(--cinder-text-sm);
+  }
+
+  /* The copy buttons and the retry are one family: the same corner as the Buttons around them,
+   * and a retry label longer than the panel (a translation, or 200% text) wraps instead of
+   * running out of its button. */
+  .cinder-tool-call-panel .cinder-tool-call-panel__copy,
+  .cinder-tool-call-panel-drawer .cinder-tool-call-panel__copy,
+  .cinder-tool-call-panel .cinder-tool-call-panel__retry,
+  .cinder-tool-call-panel-drawer .cinder-tool-call-panel__retry {
+    border-radius: var(--cinder-button-radius-md);
+  }
+
+  .cinder-tool-call-panel .cinder-tool-call-panel__retry,
+  .cinder-tool-call-panel-drawer .cinder-tool-call-panel__retry {
+    min-inline-size: 0;
+    white-space: normal;
+    block-size: auto;
   }
 
   .cinder-tool-call-panel__decision {

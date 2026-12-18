@@ -580,7 +580,7 @@ for (const width of WIDTHS) {
           params['workflowType'] === id ? asRefundOutsideSchedule(answer) : answer,
         );
         await openWorkflow(page, `/workflows/${encodeURIComponent(id)}`, width);
-        await expect(detail(page).getByTestId('workflow-state')).toHaveText("Can't load");
+        await expect(detail(page).getByTestId('workflow-state')).toHaveText('Can’t load');
         await expect(
           detail(page).getByRole('button', { name: WORKFLOW_COPY.page.startAction }),
         ).toBeDisabled();

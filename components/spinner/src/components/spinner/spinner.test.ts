@@ -57,6 +57,12 @@ describe('Spinner', () => {
     ).toHaveLength(2);
   });
 
+  test('the track is under a third of the indicator colour, so the arc always reads against it', async () => {
+    const css = await Bun.file(spinnerCssPath).text();
+    expect(css).not.toContain('--cinder-border-contrast');
+    expect(css.match(/color-mix\(in oklch, currentColor 30%, transparent\)/g)).toHaveLength(2);
+  });
+
   test('applies class prop alongside cinder-spinner', () => {
     const { container } = render(Spinner, { props: { class: 'my-extra-class' } });
     const classAttr = container.querySelector('.cinder-spinner')?.getAttribute('class') ?? '';
@@ -116,23 +122,43 @@ describe('Spinner', () => {
     expect(spinner?.getAttribute('aria-label')).toBe('Loading data');
   });
 
-  test('reduced motion still dims the indicator to the track colour, without fading the element', async () => {
+  test('reduced motion stops the turn but never paints the indicator as the track, so the ring is not closed', async () => {
     const source = await Bun.file(new URL('./spinner.css', import.meta.url)).text();
     const css = source.replace(/\s+/g, ' ');
-    const dimmed =
-      /\.cinder-spinner \{ animation: none; --cinder-spinner-indicator: var\(--cinder-spinner-track, var\(--cinder-border-contrast\)\); \}/g;
+    const still = /\.cinder-spinner \{ animation: none; \}/g;
     // Once for the media query, once for the explicit data attribute.
-    expect(css.match(dimmed)?.length).toBe(2);
+    expect(css.match(still)?.length).toBe(2);
+    expect(css).not.toMatch(
+      /--cinder-spinner-indicator: var\(--cinder-spinner-track, var\(--cinder-border-contrast\)\)/,
+    );
   });
 
-  test('the track is the contrast-tier border (3:1 against the page) and the arc never shrinks below a quarter turn', async () => {
+  test('the ring is never thinner than 2px, and thickens with size, so its arc reads in a still frame', async () => {
     const css = await Bun.file(new URL('./spinner.css', import.meta.url)).text();
-    expect(css).not.toContain('currentColor 25%');
-    expect(css).toContain('var(--cinder-spinner-track, var(--cinder-border-contrast))');
+    const width = (size: string) =>
+      Number(
+        new RegExp(`data-cinder-size='${size}'\\] \\{[^}]*border-width: ([\\d.]+)px`, 'u').exec(
+          css,
+        )?.[1],
+      );
+    expect(width('sm')).toBeGreaterThanOrEqual(2);
+    expect(width('md')).toBeGreaterThan(width('sm'));
+    expect(width('lg')).toBeGreaterThan(width('md'));
+  });
+
+  test('the arc never shrinks below a quarter turn', async () => {
+    const css = await Bun.file(new URL('./spinner.css', import.meta.url)).text();
     const circumference = 56.55;
     const from = Number(
       /@keyframes cinder-spinner-arc \{[^}]*from \{\s*stroke-dashoffset: (\d+)/su.exec(css)?.[1],
     );
     expect((circumference - from) / circumference).toBeGreaterThanOrEqual(0.25);
+  });
+});
+
+describe('Spinner size floor', () => {
+  test('the ring never draws smaller than 1rem, whatever the size token says', async () => {
+    const css = await Bun.file(spinnerCssPath).text();
+    expect(css).toMatch(/\.cinder-spinner \{[^}]*min-inline-size: 1rem;[^}]*min-block-size: 1rem;/);
   });
 });

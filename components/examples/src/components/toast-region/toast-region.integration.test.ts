@@ -149,6 +149,22 @@ describe('ToastRegion structure', () => {
 });
 
 describe('useToast api', () => {
+  test('show and dismiss are safe to call inside an effect', async () => {
+    const { default: EffectFixture } =
+      await import('@lostgradient/toast-region/test/fixtures/toast-effect-fixture.svelte');
+    let done = 0;
+    const { container, getByTestId } = render(EffectFixture, {
+      onDone: () => {
+        done += 1;
+      },
+    });
+    await waitFor(() => expect(container.querySelector('[role="status"]')).not.toBeNull());
+    // Before the fix this threw effect_update_depth_exceeded: the effect read the stacks it wrote.
+    await fireEvent.click(getByTestId('open'));
+    await waitFor(() => expect(container.textContent).toContain('Still open'));
+    expect(done).toBe(1);
+  });
+
   test('stamps the selected viewport position', async () => {
     const { container } = render(Wrapper, { position: 'top-center' });
     await waitFor(() => {
@@ -343,7 +359,7 @@ describe('useToast api', () => {
     });
   });
 
-  test('maxStack overflow is scoped to the overflowing live-region channel', async () => {
+  test('maxStack caps both channels together and drops a polite toast before a danger one', async () => {
     let api: ToastApi | null = null;
     const { container } = render(Wrapper, {
       maxStack: 2,
@@ -360,7 +376,7 @@ describe('useToast api', () => {
       const politeText = container.querySelector('[role="status"]')?.textContent ?? '';
       const assertiveText = container.querySelector('[role="alert"]')?.textContent ?? '';
       expect(politeText).not.toContain('Info A');
-      expect(politeText).toContain('Info B');
+      expect(politeText).not.toContain('Info B');
       expect(politeText).toContain('Info C');
       expect(assertiveText).toContain('Danger A');
     });
@@ -423,7 +439,7 @@ describe('useToast api', () => {
       },
     });
     await waitFor(() => expect(api).not.toBeNull());
-    api!.show('No icon', { duration: 0 });
+    api!.show('No icon', { duration: 0, showIcon: false });
     await waitFor(() => {
       expect(container.querySelector('[role="status"]')?.textContent).toContain('No icon');
     });
@@ -1123,6 +1139,23 @@ describe('toast variant icons', () => {
       const toastIcon = container.querySelector('.cinder-toast__icon');
       expect(toastIcon).not.toBeNull();
     });
+  });
+
+  test('every variant draws its glyph by default, so tint is never the only cue', async () => {
+    let api: ToastApi | null = null;
+    const { container } = render(Wrapper, {
+      props: {
+        onReady: (a: ToastApi) => {
+          api = a;
+        },
+      },
+    });
+    await waitFor(() => expect(api).not.toBeNull());
+
+    api!.show('Saved', { variant: 'success', duration: 0 });
+    api!.show('Heads up', { variant: 'info', duration: 0 });
+    flushSync();
+    expect(container.querySelectorAll('.cinder-toast__icon svg').length).toBe(2);
   });
 
   test('showIcon=false suppresses the default icon', async () => {

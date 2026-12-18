@@ -14,7 +14,7 @@
   import FullTextTooltip from '@lostgradient/tooltip/_internal/full-text-tooltip.svelte';
 
   let {
-    align = 'left',
+    align,
     verticalAlign,
     as = 'td',
     weight,
@@ -72,6 +72,14 @@
     void rowColumns?.version;
     columnPosition = columnOf(cell);
   };
+  // The column's header reads this alignment when it declares none of its own.
+  const alignOwner = {};
+  $effect(() => {
+    const position = columnPosition;
+    if (spansColumns || align === undefined) return;
+    tableContext?.setColumnAlign?.(position, align, alignOwner);
+    return () => tableContext?.setColumnAlign?.(position, undefined, alignOwner);
+  });
   $effect(() => {
     if (!controls) return;
     return tableContext?.registerControls?.(controls !== 'fit');
@@ -132,7 +140,7 @@
   title={truncate || cutsAtCap ? undefined : title}
   scope={as === 'th' ? 'row' : undefined}
   class={classNames('cinder-table__cell', className)}
-  data-cinder-align={align}
+  data-cinder-align={align ?? 'left'}
   data-cinder-vertical-align={verticalAlign}
   data-cinder-weight={weight}
   data-cinder-truncate={truncate || undefined}

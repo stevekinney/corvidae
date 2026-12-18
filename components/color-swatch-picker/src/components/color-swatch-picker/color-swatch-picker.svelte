@@ -15,6 +15,8 @@
   import { handleRovingKeydown } from '@lostgradient/foundation/utilities/roving-tabindex.ts';
   import Check from '@lucide/svelte/icons/check';
 
+  const labelId = $props.id();
+
   let {
     value = $bindable(''),
     colors,
@@ -23,6 +25,7 @@
     layout = 'grid',
     disabled = false,
     label,
+    labelVisible = false,
     class: className,
     onValueChange,
     indicator,
@@ -146,52 +149,69 @@
   }
 </script>
 
-<ul
-  role="listbox"
-  aria-label={label}
-  aria-disabled={disabled ? 'true' : undefined}
-  aria-orientation={layout === 'stack' ? 'vertical' : undefined}
-  class={classNames('cinder-color-swatch-picker', className)}
-  data-cinder-size={size}
-  data-cinder-shape={shape}
-  data-cinder-layout={layout}
-  onkeydown={handleKeydown}
->
-  {#each renderableColors as swatch, index (swatch.color)}
-    {@const isSelected = index === selectedIndex}
-    {@const isDisabled = swatch.disabled === true}
-    {@const contrastColor = pickContrastColor(swatch.color)}
-    {@const alpha = hasAlpha(swatch.color)}
-    <!--
+{#snippet swatchList()}
+  <ul
+    role="listbox"
+    aria-label={labelVisible ? undefined : label}
+    aria-labelledby={labelVisible ? `${labelId}-label` : undefined}
+    aria-disabled={disabled ? 'true' : undefined}
+    aria-orientation={layout === 'stack' ? 'vertical' : undefined}
+    class={classNames('cinder-color-swatch-picker', className)}
+    data-cinder-size={size}
+    data-cinder-shape={shape}
+    data-cinder-layout={layout}
+    onkeydown={handleKeydown}
+  >
+    {#each renderableColors as swatch, index (swatch.color)}
+      {@const isSelected = index === selectedIndex}
+      {@const isDisabled = swatch.disabled === true}
+      {@const contrastColor = pickContrastColor(swatch.color)}
+      {@const alpha = hasAlpha(swatch.color)}
+      <!--
       Listbox pattern: keyboard activation (Enter/Space) and roving navigation
       are handled once on the role="listbox" container above, where the focused
       role="option" delegates its keydown by bubbling. Per-option click is a
       pointer convenience, so the colocated-keydown lint rule is a false positive.
     -->
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <li
-      role="option"
-      aria-selected={isSelected}
-      aria-label={swatch.name ? `${swatch.name}, ${swatch.color}` : swatch.color}
-      aria-disabled={disabled || isDisabled ? 'true' : undefined}
-      tabindex={index === effectiveFocusIndex ? 0 : -1}
-      class="cinder-color-swatch-picker__swatch"
-      data-cinder-selected={isSelected ? '' : undefined}
-      data-cinder-disabled={isDisabled ? '' : undefined}
-      data-cinder-alpha={alpha ? '' : undefined}
-      style="--swatch-color: {swatch.color}"
-      bind:this={liRefs[index]}
-      onclick={() => handleClick(index)}
-    >
-      {#if isSelected}
-        <span class="cinder-color-swatch-picker__indicator" style="color: {contrastColor}">
-          {#if indicator}
-            {@render indicator({ swatch, contrastColor })}
-          {:else}
-            <Check aria-hidden="true" />
-          {/if}
-        </span>
-      {/if}
-    </li>
-  {/each}
-</ul>
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <li
+        role="option"
+        aria-selected={isSelected}
+        aria-label={swatch.name ? `${swatch.name}, ${swatch.color}` : swatch.color}
+        aria-disabled={disabled || isDisabled ? 'true' : undefined}
+        tabindex={index === effectiveFocusIndex ? 0 : -1}
+        class="cinder-color-swatch-picker__swatch"
+        data-cinder-selected={isSelected ? '' : undefined}
+        data-cinder-disabled={isDisabled ? '' : undefined}
+        data-cinder-alpha={alpha ? '' : undefined}
+        style="--swatch-color: {swatch.color}"
+        bind:this={liRefs[index]}
+        onclick={() => handleClick(index)}
+      >
+        {#if isSelected}
+          <span
+            class="cinder-color-swatch-picker__indicator"
+            style="color: {contrastColor}; --_cinder-swatch-halo: {contrastColor === 'black'
+              ? 'white'
+              : 'black'}"
+          >
+            {#if indicator}
+              {@render indicator({ swatch, contrastColor })}
+            {:else}
+              <Check aria-hidden="true" />
+            {/if}
+          </span>
+        {/if}
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+{#if labelVisible}
+  <div class="cinder-color-swatch-picker-field">
+    <span id={`${labelId}-label`} class="cinder-color-swatch-picker__label">{label}</span>
+    {@render swatchList()}
+  </div>
+{:else}
+  {@render swatchList()}
+{/if}

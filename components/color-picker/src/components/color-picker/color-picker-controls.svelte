@@ -24,6 +24,8 @@
     hexValue: string;
     formatRgb: string;
     formatHsl: string;
+    /** The HSL readout, rounded to whole degrees and percents so it fits on one line. */
+    displayHsl: string;
     handlePosition: { x: number; y: number };
     hueAriaValue: number;
     alphaAriaValue: number;
@@ -65,6 +67,7 @@
     hexValue,
     formatRgb,
     formatHsl,
+    displayHsl,
     handlePosition,
     hueAriaValue,
     alphaAriaValue,
@@ -122,6 +125,7 @@
   aria-valuemin={0}
   aria-valuemax={359}
   aria-valuenow={hueAriaValue}
+  aria-valuetext="{hueAriaValue} degrees"
   aria-disabled={disabled ? 'true' : undefined}
   tabindex={disabled ? -1 : 0}
   class="cinder-color-picker__hue"
@@ -193,8 +197,12 @@
       class="cinder-color-picker__format"
       disabled={!internalValue || disabled}
     >
-      <!-- Named like the RGB and HSL rows: an unlabeled hex value read as a stray string. -->
-      <span>HEX <span class="cinder-color-picker__hex-value">{hexValue || '—'}</span></span>
+      <span class="cinder-color-picker__format-label">HEX</span>
+      <span class="cinder-color-picker__hex-value">{hexValue || '—'}</span>
+      {#snippet confirmation()}
+        <span class="cinder-color-picker__format-label">HEX</span>
+        <span class="cinder-color-picker__format-copied">Copied</span>
+      {/snippet}
     </CopyButton>
     <CopyButton
       value={formatRgb}
@@ -203,7 +211,12 @@
       class="cinder-color-picker__format"
       disabled={!internalValue || disabled}
     >
-      <span>RGB {formatRgb}</span>
+      <span class="cinder-color-picker__format-label">RGB</span>
+      <span class="cinder-color-picker__format-value">{formatRgb}</span>
+      {#snippet confirmation()}
+        <span class="cinder-color-picker__format-label">RGB</span>
+        <span class="cinder-color-picker__format-copied">Copied</span>
+      {/snippet}
     </CopyButton>
     <CopyButton
       value={formatHsl}
@@ -212,7 +225,12 @@
       class="cinder-color-picker__format"
       disabled={!internalValue || disabled}
     >
-      <span>HSL {formatHsl}</span>
+      <span class="cinder-color-picker__format-label">HSL</span>
+      <span class="cinder-color-picker__format-value">{displayHsl}</span>
+      {#snippet confirmation()}
+        <span class="cinder-color-picker__format-label">HSL</span>
+        <span class="cinder-color-picker__format-copied">Copied</span>
+      {/snippet}
     </CopyButton>
   </div>
 </div>

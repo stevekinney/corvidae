@@ -13,7 +13,6 @@
 
 <script lang="ts">
   import type { BannerProps, BannerVariant } from './banner.types.ts';
-  import CircleCheck from '@lucide/svelte/icons/circle-check';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import Unplug from '@lucide/svelte/icons/unplug';
   import WifiOff from '@lucide/svelte/icons/wifi-off';
@@ -22,6 +21,7 @@
   import { bannerPresetCopy, type BannerPreset } from './banner-presets.ts';
   import RelativeTime from '@lostgradient/relative-time/components/relative-time/relative-time.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { statusGlyph } from '@lostgradient/foundation/utilities/status-glyph.ts';
 
   const FOCUSABLE_SELECTOR =
     'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -160,6 +160,9 @@
   const presetConfiguration = $derived(preset ? PRESETS[preset] : undefined);
   const resolvedVariant = $derived(presetConfiguration?.variant ?? variant);
   const isFeature = $derived(resolvedVariant === 'feature');
+  // A status banner draws its variant's glyph unless the page passes `icon={false}`, so severity
+  // never rests on the tint alone; a neutral or feature banner has none of its own.
+  const StatusGlyph = $derived(statusGlyph(resolvedVariant));
   // A feature banner is named by its own title, unless the page names it another way.
   const namedByTitle = $derived(isFeature && Boolean(title) && !rest['aria-label']);
   const ariaLabelledBy = $derived(rest['aria-labelledby'] ?? (namedByTitle ? titleId : undefined));
@@ -211,16 +214,16 @@
 {#snippet message()}
   {#if isFeature && art}
     <span class="cinder-banner__art" aria-hidden="true">{@render art()}</span>
-  {:else if icon || presetConfiguration?.glyph || resolvedVariant === 'success'}
+  {:else if typeof icon === 'function' || (icon !== false && !isFeature && (presetConfiguration?.glyph || StatusGlyph))}
     <span class="cinder-banner__icon" aria-hidden="true">
-      {#if icon}
+      {#if typeof icon === 'function'}
         {@render icon()}
       {:else if presetConfiguration?.glyph === 'offline'}
         <WifiOff size={16} aria-hidden="true" />
       {:else if presetConfiguration?.glyph === 'connection'}
         <Unplug size={16} aria-hidden="true" />
-      {:else}
-        <CircleCheck size={16} aria-hidden="true" />
+      {:else if StatusGlyph}
+        <StatusGlyph size={16} aria-hidden="true" />
       {/if}
     </span>
   {/if}
@@ -301,25 +304,32 @@
       </div>
     {/if}
 
-    {#if resolvedDismissible}
-      <button
-        type="button"
-        class="cinder-_dismiss-button cinder-banner__dismiss"
-        onclick={handleDismiss}
-        aria-label="Dismiss banner"
-      >
-        <svg
-          class="cinder-banner__dismiss-icon"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          <path
-            d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"
-          />
-        </svg>
-      </button>
-    {/if}
+    <!-- The dismiss button is last in the document at every width and every variant, and the
+         layout keeps it last on screen too (the trailing end of the row, or of the actions' row
+         when a feature banner stacks), so focus never jumps backwards. -->
+    {@render dismissButton()}
   </div>
 {/if}
+
+{#snippet dismissButton()}
+  {#if resolvedDismissible}
+    <button
+      type="button"
+      class="cinder-_dismiss-button cinder-banner__dismiss"
+      onclick={handleDismiss}
+      aria-label="Dismiss banner"
+    >
+      <svg
+        class="cinder-banner__dismiss-icon"
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 20 20"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path
+          d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"
+        />
+      </svg>
+    </button>
+  {/if}
+{/snippet}

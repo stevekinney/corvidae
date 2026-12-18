@@ -57,6 +57,20 @@ describe('text on every surface it is drawn on, in both themes', () => {
   }
 });
 
+// A display StatisticGroup on a faint accent tint draws its accent-text values on the accent
+// background (the tinted-band example).
+describe('accent text on the accent background, in both themes', () => {
+  for (const theme of THEMES) {
+    test(`${theme}: --cinder-accent-text on --cinder-accent-background holds 4.5:1`, () => {
+      const ratio = translucentContrastOn(
+        paint('--cinder-accent-text', theme),
+        readOklchToken('--cinder-accent-background')[theme],
+      );
+      expect(ratio).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
+
 describe('the edges that must read at a glance, in both themes', () => {
   for (const theme of THEMES) {
     for (const edge of EDGES) {

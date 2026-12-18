@@ -152,6 +152,7 @@
         {...hook.declaredBy === null ? {} : { badge: pluginBadge }}
         {...delivered === undefined ? {} : { time: delivered }}
         compactTimeBeforeTitle
+        metaLines={1}
         metaTooltip={whole.line}
         wrapMeta
         data-hook={hook.id}

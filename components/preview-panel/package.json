@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@lostgradient/foundation": "workspace:*",
+    "@lostgradient/status-dot": "workspace:*",
     "svelte": "catalog:"
   },
   "devDependencies": {

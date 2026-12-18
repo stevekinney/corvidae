@@ -7,7 +7,7 @@ setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
 const { default: Wrapper } =
-  await import('@lostgradient/cinder/test/fixtures/table-fixture.svelte');
+  await import('@lostgradient/table/test/fixtures/table-fixture.svelte');
 const { default: InvalidSelectionFixture } =
   await import('@lostgradient/table/test/fixtures/table-row-invalid-selection-fixture.svelte');
 
@@ -34,6 +34,18 @@ describe('TableRow', () => {
     const checkbox = bodyRow?.querySelector<HTMLInputElement>('input[type="checkbox"]');
     expect(checkbox).not.toBeNull();
     expect(checkbox?.getAttribute('aria-label')).toBe('Select Alice');
+  });
+
+  test('selection boxes are Cinder Checkboxes, never the browser default, in the header and the rows', () => {
+    const { container } = render(Wrapper, { columns, rows, selectable: true });
+    const boxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect(boxes.length).toBeGreaterThan(1);
+    for (const box of boxes) {
+      expect(box.classList.contains('cinder-checkbox')).toBe(true);
+      expect(box.classList.contains('cinder-table__selection-checkbox')).toBe(true);
+    }
+    // The Checkbox forwards a press on its own hit area, so a wrapping label would toggle twice.
+    expect(container.querySelector('label.cinder-table__selection-hit')).toBeNull();
   });
 
   test('a selection-disabled row renders a disabled checkbox cell instead of an active control', () => {
@@ -95,5 +107,33 @@ describe('TableRow', () => {
     } finally {
       warnSpy.mockRestore();
     }
+  });
+});
+
+describe('TableRow selected state (round 4)', () => {
+  test('a selected row is marked, so its tint and bar draw, and an unselected row is not', () => {
+    const { container } = render(Wrapper, {
+      columns,
+      rows: [
+        { id: '1', cells: ['Alice'] },
+        { id: '2', cells: ['Bob'] },
+      ],
+      selectable: true,
+      selectedIds: new Set(['1']),
+    });
+    const [first, second] = container.querySelectorAll('tbody tr');
+    expect(first?.hasAttribute('data-cinder-selected')).toBe(true);
+    expect(second?.hasAttribute('data-cinder-selected')).toBe(false);
+  });
+
+  test('the stylesheet tints and bars a selected row like the current one, and keeps a disabled box a box', async () => {
+    const css = await Bun.file(new URL('../table/table.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-table__row:is\(\[data-cinder-open\], \[data-cinder-current\], \[data-cinder-selected\]\)\s+> :first-child \{[^}]*box-shadow: inset/s,
+    );
+    const disabled = css.indexOf('.cinder-checkbox:disabled:not(:checked):not(:indeterminate) {');
+    const body = css.slice(disabled, css.indexOf('}', disabled));
+    expect(body).toContain('background: var(--cinder-fill-disabled);');
+    expect(body).toContain('border-style: solid;');
   });
 });

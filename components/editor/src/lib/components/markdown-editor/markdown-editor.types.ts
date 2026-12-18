@@ -108,6 +108,11 @@ export type MarkdownEditorProps = Omit<
   id: string;
   /** Accessible label for the editor (required for screen readers) */
   label?: string;
+  /**
+   * Draw `label` as a visible caption above the editor, so an empty editor says what it is for
+   * instead of leaving its placeholder as the only cue. The accessible name is the same either way.
+   */
+  labelVisible?: boolean;
   /** Current markdown content (two-way bindable) */
   value?: string;
   /**

@@ -22,6 +22,11 @@
   colors={palette}
   value={selected}
   label="Accent color"
+  labelVisible
   onValueChange={(color) => (selected = color)}
 />
-<p style="margin-top: 0.5rem; color: var(--cinder-text-muted);">Selected: {selected}</p>
+<p
+  style="margin-block-start: var(--cinder-space-2); font-size: var(--cinder-text-sm); color: var(--cinder-text-muted);"
+>
+  Selected: {selected}
+</p>

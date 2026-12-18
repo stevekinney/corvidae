@@ -1,3 +1,4 @@
+import '@lostgradient/spinner/components/spinner/spinner.css';
 import './capability-gate.css';
 import CapabilityGate from './capability-gate.svelte';
 

@@ -16,7 +16,7 @@
     font-weight: var(--cinder-font-medium);
     line-height: 1.25;
     border-radius: var(--cinder-radius-sm);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     white-space: nowrap;
 
     background: var(--cinder-surface-inset);
@@ -63,23 +63,35 @@
  * ---------------------------------------- */
 
   .cinder-badge[data-cinder-size='xs'] {
-    /* 11px, the type floor: an extra-small badge carries a word ("Plugin") as well as a count. It
-       stays tighter than `sm` through its line height. */
-    font-size: var(--cinder-text-2xs);
+    /* 12px: an extra-small badge carries a word ("Plugin"), and a word at 11px bold was reported as
+       hard to read (Loupe audit decisions, 2026-12-15). It stays tighter than `sm` through its line
+       height. A badge that holds only a number opts back into 11px with `data-cinder-count`. */
+    font-size: var(--cinder-text-xs);
     padding: 0 var(--cinder-space-1);
-    line-height: 0.875rem;
+    /* The line height follows the type, so a count never clips when the text grows (Loupe audit
+       round two, 2026-12-16). The rem floor keeps the resting height at 14px plus the border. */
+    line-height: 1.1667;
+    min-block-size: calc(0.875rem + 2 * var(--cinder-border-width));
     /* A one-digit count is at least as wide as the badge is tall, so it reads as a round count
        and not a sliver: the line and both borders. */
-    min-inline-size: calc(0.875rem + 2px);
+    min-inline-size: calc(0.875rem + 2 * var(--cinder-border-width));
     justify-content: center;
   }
 
   .cinder-badge[data-cinder-size='sm'] {
-    font-size: var(--cinder-text-2xs, 0.625rem);
-    padding: 0 var(--cinder-space-1);
-    line-height: 1rem;
-    min-inline-size: calc(1rem + 2px);
+    font-size: var(--cinder-text-xs);
+    /* Inline padding steps 4, 6, 8px across xs, sm and md, so the three sizes read as three steps
+       and a small label does not sit tight against the pill edge (round four). */
+    padding: 0 var(--cinder-space-1-5);
+    line-height: 1.3333;
+    min-block-size: calc(1rem + 2 * var(--cinder-border-width));
+    min-inline-size: calc(1rem + 2 * var(--cinder-border-width));
     justify-content: center;
+  }
+
+  .cinder-badge[data-cinder-count][data-cinder-size='xs'],
+  .cinder-badge[data-cinder-count][data-cinder-size='sm'] {
+    font-size: var(--cinder-text-2xs);
   }
 
   .cinder-badge[data-cinder-size='md'] {

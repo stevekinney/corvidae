@@ -830,7 +830,7 @@
 
 {#snippet headingStatus()}
   {#if invalidFile}
-    <StatusDot word="Can't load" data-testid="workflow-state" />
+    <StatusDot word="Can’t load" data-testid="workflow-state" />
   {:else if file?.paused === true}
     <StatusDot word="Paused" data-testid="workflow-state" />
   {/if}

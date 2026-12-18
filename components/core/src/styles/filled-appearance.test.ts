@@ -124,7 +124,7 @@ describe('Input appearance', () => {
     expect(inputCss).toContain(".cinder-input[data-cinder-appearance='filled'],");
     // The edge is still the 1px control border on the base rule, which is the 3:1 boundary.
     expect(ruleBody(inputCss, '.cinder-input')).toContain(
-      'border: 1px solid var(--cinder-control-border);',
+      'border: var(--cinder-border-width) solid var(--cinder-control-border);',
     );
   });
 
@@ -182,9 +182,9 @@ describe('Input appearance', () => {
     );
   });
 
-  test('the bare title keeps its own radius so a hover tint is not drawn at 12px', () => {
+  test('the bare title keeps its own square corner so a hover tint is not drawn at 12px and its underline is straight', () => {
     expect(ruleBody(inputCss, ".cinder-input[data-cinder-variant='bare']")).toContain(
-      'border-radius: var(--cinder-control-radius);',
+      'border-radius: 0;',
     );
   });
 });
@@ -233,7 +233,7 @@ describe('Textarea appearance', () => {
     expect(body).toContain('background: var(--cinder-surface-inset);');
     expect(body).toContain('border-radius: var(--cinder-radius-lg);');
     expect(ruleBody(textareaCss, '.cinder-textarea')).toContain(
-      'border: 1px solid var(--cinder-control-border);',
+      'border: var(--cinder-border-width) solid var(--cinder-control-border);',
     );
   });
 
@@ -319,7 +319,7 @@ describe('Select appearance', () => {
     const height = ruleBody(selectCss, `${densityDefault('cinder-select')}.select-size-medium`);
     expect(height).toContain('min-height: var(--_cinder-painted-height-lg);');
     expect(ruleBody(selectCss, '.cinder-select')).toContain(
-      'border: 1px solid var(--cinder-control-border);',
+      'border: var(--cinder-border-width) solid var(--cinder-control-border);',
     );
   });
 
@@ -378,7 +378,7 @@ describe('Select chevron and inline variant', () => {
     ).toBe(true);
 
     const body = ruleBody(selectCss, '.cinder-select.select-variant-inline');
-    expect(body).toContain('font-size: inherit;');
+    expect(body).toContain('font-size: max(1em, var(--_cinder-field-text-floor));');
     expect(body).toContain('font-weight: inherit;');
     expect(body).toContain('font-family: inherit;');
     expect(body).toContain('min-height: var(--_cinder-painted-height-sm);');
@@ -421,7 +421,8 @@ describe('Filled edge contrast (WCAG 1.4.11)', () => {
       'utf8',
     );
     expect(foundation).toContain(
-      '--cinder-surface-inset: light-dark(oklch(92.5% 0.005 265), oklch(21% 0.026 265));',
+      // The dark arm follows the shipped inset (Loupe audit round four, 2026-12-17: 21% to 19.5%).
+      '--cinder-surface-inset: light-dark(oklch(92.5% 0.005 265), oklch(19.5% 0.026 265));',
     );
   });
 });

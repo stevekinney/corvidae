@@ -194,6 +194,17 @@ describe('ResizablePanels', () => {
     expect(styleSheet).toContain('overflow: hidden');
   });
 
+  test('every pane clips its content, and every handle draws a full-length divider', async () => {
+    const styleSheet = await Bun.file(new URL('./resizable-panels.css', import.meta.url)).text();
+    expect(styleSheet).toMatch(/\.cinder-resizable-panels__pane \{[^}]*overflow: clip;/);
+    expect(styleSheet).toMatch(
+      /\.cinder-resizable-panels__handle\[data-cinder-orientation='horizontal'\]::before \{[^}]*inset-block: 0;[^}]*margin-inline: auto;[^}]*inline-size: var\(--cinder-border-width\)/,
+    );
+    expect(styleSheet).toMatch(
+      /\.cinder-resizable-panels__handle\[data-cinder-orientation='vertical'\]::before \{[^}]*inset-inline: 0;[^}]*margin-block: auto;[^}]*block-size: var\(--cinder-border-width\)/,
+    );
+  });
+
   test('pointer release does not commit without a size change', async () => {
     const onLayoutCommit = mock(() => {});
     const { container } = render(ResizablePanels, { panes, children: textSnippet, onLayoutCommit });
@@ -390,6 +401,41 @@ describe('ResizablePanels', () => {
     }
   });
 
+  test('Enter collapses and restores a collapsible pane when collapsing is enabled', async () => {
+    const { container } = render(ResizablePanels, {
+      panes,
+      children: textSnippet,
+      collapseOnDoubleClick: true,
+    });
+    mockMeasurements(container, { rootWidth: 812, handleThickness: 12 });
+    await tick();
+
+    const handle = container.querySelector<HTMLElement>('[role="separator"]')!;
+    const firstPane = container.querySelector<HTMLElement>('.cinder-resizable-panels__pane')!;
+    await fireEvent.keyDown(handle, { key: 'Enter' });
+
+    expect(firstPane.getAttribute('data-cinder-collapsed')).toBe('true');
+
+    await fireEvent.keyDown(handle, { key: 'Enter' });
+
+    expect(firstPane.getAttribute('data-cinder-collapsed')).toBeNull();
+  });
+
+  test('Enter does nothing unless collapsing is enabled', async () => {
+    const { container } = render(ResizablePanels, { panes, children: textSnippet });
+    mockMeasurements(container, { rootWidth: 812, handleThickness: 12 });
+    await tick();
+
+    const handle = container.querySelector<HTMLElement>('[role="separator"]')!;
+    await fireEvent.keyDown(handle, { key: 'Enter' });
+
+    expect(
+      container
+        .querySelector<HTMLElement>('.cinder-resizable-panels__pane')!
+        .getAttribute('data-cinder-collapsed'),
+    ).toBeNull();
+  });
+
   test('orientation changes remeasure on the new axis immediately', async () => {
     const rendered = render(ResizablePanels, {
       panes,
@@ -414,5 +460,29 @@ describe('ResizablePanels', () => {
     await tick();
 
     expect(firstPane.getAttribute('style')).toContain('120px');
+  });
+});
+
+describe('ResizablePanels collapsed handle', () => {
+  test('a handle beside a collapsed pane names it and points at it', async () => {
+    const collapsedPanes = [
+      { ...panes[0]!, defaultCollapsed: true, collapsible: true },
+      panes[1]!,
+    ] satisfies import('./resizable-panels.types.ts').ResizablePanelDefinition[];
+    const { container } = render(ResizablePanels, { panes: collapsedPanes, children: textSnippet });
+    mockMeasurements(container);
+    await tick();
+    const handle = container.querySelector<HTMLElement>('[role="separator"]');
+    expect(handle?.getAttribute('aria-label')).toBe(
+      'Resize Sidebar and Editor (Sidebar collapsed)',
+    );
+    expect(handle?.getAttribute('data-cinder-collapsed-side')).toBe('leading');
+  });
+
+  test('a handle between expanded panes carries no collapsed marker', () => {
+    const { container } = render(ResizablePanels, { panes, children: textSnippet });
+    mockMeasurements(container);
+    const handle = container.querySelector<HTMLElement>('[role="separator"]');
+    expect(handle?.hasAttribute('data-cinder-collapsed-side')).toBe(false);
   });
 });

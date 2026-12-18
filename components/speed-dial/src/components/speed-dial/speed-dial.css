@@ -16,6 +16,8 @@
     position: absolute;
     display: flex;
     gap: var(--cinder-space-3);
+    /* The circles and the longest label chip stay a step inside the surface's edge. */
+    padding: var(--cinder-space-2);
     pointer-events: none;
     z-index: var(--cinder-z-popover);
     /* `_floating-surface.css` only enables scrolling for `role="listbox"` and
@@ -37,6 +39,14 @@
     border-color: transparent;
     box-shadow: none;
     overflow-y: hidden;
+  }
+
+  /* A closed dial takes no layout at all. The surface is absolutely positioned and its actions
+     are laid out even while invisible, so a dial near an edge widened the page and every phone
+     scrolled sideways. It stays displayed while it is open and while its actions play their exit
+     (`data-cinder-closing`), so the position can be measured and the exit transition can run. */
+  .cinder-speed-dial__actions:not([data-cinder-open]):not([data-cinder-closing]) {
+    display: none;
   }
 
   .cinder-speed-dial__actions[data-cinder-direction='up'] {
@@ -92,24 +102,77 @@
     flex-direction: row;
   }
 
-  .cinder-speed-dial-action[data-cinder-label-placement='start'] {
+  /* An explicit placement wins over the direction's default order. These selectors repeat the
+     direction rules' own, plus the placement attribute, so they outrank them (the plain
+     `.cinder-speed-dial-action[...]` form lost, and `start` had no visible effect). */
+  .cinder-speed-dial__actions[data-cinder-direction]
+    .cinder-speed-dial-action[data-cinder-label-placement='start'] {
     flex-direction: row-reverse;
   }
 
-  .cinder-speed-dial-action[data-cinder-label-placement='end'] {
+  .cinder-speed-dial__actions[data-cinder-direction]
+    .cinder-speed-dial-action[data-cinder-label-placement='end'] {
     flex-direction: row;
+  }
+
+  /* In a vertical dial the circles share one column on the trigger's axis whatever side each label
+     hangs on: the row is three columns (start label, circle, end label) and the label takes the
+     side it asks for, so a mixed `start` and `end` cluster never makes the targets jump left and
+     right. The surface centres on the trigger, so the middle column is that axis. */
+  .cinder-speed-dial__actions[data-cinder-direction='up'],
+  .cinder-speed-dial__actions[data-cinder-direction='down'] {
+    align-items: center;
+  }
+
+  .cinder-speed-dial__actions[data-cinder-direction='up'] .cinder-speed-dial-action,
+  .cinder-speed-dial__actions[data-cinder-direction='down'] .cinder-speed-dial-action {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .cinder-speed-dial__actions[data-cinder-direction='up'] .cinder-speed-dial-action > button,
+  .cinder-speed-dial__actions[data-cinder-direction='down'] .cinder-speed-dial-action > button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .cinder-speed-dial__actions[data-cinder-direction='up'] .cinder-speed-dial-action__label,
+  .cinder-speed-dial__actions[data-cinder-direction='down'] .cinder-speed-dial-action__label {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .cinder-speed-dial__actions[data-cinder-direction='up']
+    .cinder-speed-dial-action[data-cinder-label-placement='start']
+    .cinder-speed-dial-action__label,
+  .cinder-speed-dial__actions[data-cinder-direction='down']
+    .cinder-speed-dial-action[data-cinder-label-placement='start']
+    .cinder-speed-dial-action__label {
+    grid-column: 1;
+    justify-self: end;
+    text-align: end;
   }
 
   .cinder-speed-dial-action__label {
     max-inline-size: 12rem;
     padding: var(--cinder-space-1) var(--cinder-space-2);
     border-radius: var(--cinder-radius-sm);
-    background: var(--cinder-surface-raised);
+    /* No chip of its own: the open actions already sit on a floating surface, and a raised chip
+       on it is a box inside a box. */
     color: var(--cinder-text-default);
-    box-shadow: var(--cinder-shadow-sm);
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-tight);
-    white-space: nowrap;
+    /* A long or unbroken label wraps inside its cap instead of running out of the surface. */
+    overflow-wrap: anywhere;
+  }
+
+  /* A disabled action dims its whole row, the label chip with the circle, so the row never reads as
+     available beside its own greyed button. */
+  .cinder-speed-dial-action[data-cinder-disabled] .cinder-speed-dial-action__label {
+    /* The chip keeps its raised face and dims only its text, so the row stays discoverable. */
+    color: var(--cinder-text-muted);
+    box-shadow: none;
+    cursor: not-allowed;
   }
 
   .cinder-speed-dial__actions:not([data-cinder-open]) .cinder-speed-dial-action {
@@ -127,7 +190,8 @@
     position: absolute;
     visibility: hidden;
     pointer-events: none;
-    inline-size: var(--cinder-space-3);
+    /* The offset between the trigger and the surface; the surface's own padding adds to it. */
+    inline-size: var(--cinder-space-1);
     block-size: 0;
   }
 }

@@ -10,6 +10,12 @@
   import { rovingTabIndex } from '@lostgradient/foundation/_internal/collection.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
 
+  // The word a graded tile adds for assistive technology, beside the glyph it draws.
+  const FEEDBACK_LABELS = {
+    correct: 'Correct',
+    incorrect: 'Incorrect',
+    pending: 'Pending',
+  } as const;
   const ITEM_STATES = ['neutral', 'correct', 'incorrect', 'pending'] as const;
 
   let {
@@ -144,5 +150,10 @@
     <span class="cinder-choice-grid-item__content">
       {@render children()}
     </span>
+  {/if}
+  {#if feedbackState !== 'neutral'}
+    <span class="cinder-sr-only"
+      >{FEEDBACK_LABELS[feedbackState as keyof typeof FEEDBACK_LABELS]}</span
+    >
   {/if}
 </div>

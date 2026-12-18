@@ -7,6 +7,7 @@
   import { trackKeyboardInset } from '@lostgradient/foundation/_internal/keyboard-inset.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
+  import { reserveScrollRoom } from './reserve-scroll-room.ts';
   import type { FormActionsProps } from './form-actions.types.ts';
 
   let {
@@ -39,6 +40,11 @@
     if (!sticky || !barElement) return;
     return trackDockedBar(barElement);
   });
+  // The scroller leaves room for the bar, so a field focused from the keyboard is never under it.
+  $effect(() => {
+    if (!sticky || !barElement) return;
+    return reserveScrollRoom(barElement);
+  });
 </script>
 
 <div
@@ -59,7 +65,7 @@
     <div class="cinder-form-actions__summary" role="status">
       {#if changeCount > 0}<span class="cinder-form-actions__changes">{changeText}</span
         >{/if}{#if summary}
-        {#if changeCount > 0}<span aria-hidden="true">, </span>{/if}
+        {#if changeCount > 0}<span>. </span>{/if}
         {@render summary()}
       {/if}
     </div>

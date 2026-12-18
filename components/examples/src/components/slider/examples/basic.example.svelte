@@ -17,5 +17,4 @@
       value = next;
     }}
   />
-  <p>Value: {value}</p>
 </div>

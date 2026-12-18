@@ -15,6 +15,12 @@
     line-height: inherit;
     text-decoration: underline;
     text-underline-offset: 0.15em;
+    /* Room inside the focus ring, so the ring does not touch the first and last letters. The
+       negative margin hands the room back: the words sit where they would without it, and the
+       underline still spans only the words. */
+    padding-inline: var(--cinder-space-1);
+    margin-inline: calc(-1 * var(--cinder-space-1));
+    border-radius: var(--cinder-radius-sm);
 
     transition: color var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
@@ -57,10 +63,19 @@
     white-space: nowrap;
   }
 
+  /* Inline code inside a link takes the link's own size, so a number or identifier in the label is
+     not set smaller than the words beside it. */
+  .cinder-link code {
+    font-size: inherit;
+  }
+
   .cinder-link__chevron {
     flex: none;
     inline-size: 1em;
     block-size: 1em;
+    /* The 1em box centres on the line box, but a lowercase word's visual centre sits a tenth of
+       an em above it (measured: 1.4px at 14px), so the chevron looked dropped. */
+    translate: 0 -0.1em;
   }
 
   /* The hit area takes no layout: at least 24px under a mouse and 44px under a coarse pointer
@@ -141,6 +156,24 @@
     }
   }
 
+  /* A link in running text is never told apart by colour alone (WCAG 1.4.1, axe link-in-text-block).
+   * Whatever `underline` a page asks for, a link inside a paragraph, quotation, caption or
+   * definition keeps its underline at rest and on hover. The hover and none treatments stay for a
+   * link that stands on its own, in a list or a toolbar. The more form has its chevron and sits
+   * outside prose. */
+  :where(p, blockquote, figcaption, dd)
+    .cinder-link:is([data-underline='hover'], [data-underline='none']):not(
+      [data-disabled],
+      [data-variant='more']
+    ),
+  :where(p, blockquote, figcaption, dd)
+    .cinder-link:is([data-underline='hover'], [data-underline='none']):not(
+      [data-disabled],
+      [data-variant='more']
+    ):hover {
+    text-decoration: underline;
+  }
+
   /* ----------------------------------------
  * Focus visible — transparent outline + box-shadow ring
  * Matches the pattern from button.css and navigation-item.css.
@@ -149,7 +182,10 @@
   .cinder-link:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
-    border-radius: 2px;
+    /* Air between the ring and the words, so a descender and the underline never touch it. The
+       negative margin hands the room back, so focusing a link shifts nothing. */
+    padding-inline: var(--cinder-space-0-5);
+    margin-inline: calc(-1 * var(--cinder-space-0-5));
   }
 
   /* For underline='hover' and underline='none', keyboard focus must restore the

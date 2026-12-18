@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Marked lines and a field error';
   export const description =
-    'A page marks lines the parser cannot judge (valid JSON that names an unavailable agent), replaces the status text, and reports a field error that turns the frame red. Save focuses the problem.';
+    'A page marks lines the parser cannot judge (valid JSON that names an unavailable agent), replaces the status text, and reports a field error that turns the frame red, marked at the line to fix when the caller knows it. Save focuses the problem.';
 </script>
 
 <script lang="ts">
@@ -43,6 +43,7 @@
     label="Value"
     value={bannerValue}
     onValueChange={(next) => (bannerValue = next)}
-    error="Unexpected token } at line 4. Fix the JSON to save."
+    error="The trailing comma after dismissedOn makes the closing brace unexpected. Fix the JSON to save."
+    diagnostics={[{ line: 3, message: 'Remove the comma at the end of this line.' }]}
   />
 </div>

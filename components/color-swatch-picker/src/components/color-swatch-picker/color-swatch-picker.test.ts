@@ -468,6 +468,29 @@ describe('ColorSwatchPicker alpha detection', () => {
   });
 });
 
+describe('ColorSwatchPicker translucent selected indicator', () => {
+  test('the tick carries a halo of the opposite colour', () => {
+    const colors = [{ color: 'rgba(255, 255, 255, 0.4)' }, { color: 'rgba(0, 0, 0, 0.4)' }];
+    const light = render(ColorSwatchPicker, { colors, value: colors[0]!.color, label: 'Colors' });
+    const lightIndicator = light.container.querySelector('.cinder-color-swatch-picker__indicator');
+    expect(lightIndicator?.getAttribute('style')).toContain('--_cinder-swatch-halo: white');
+    cleanup();
+    const dark = render(ColorSwatchPicker, { colors, value: colors[1]!.color, label: 'Colors' });
+    const darkIndicator = dark.container.querySelector('.cinder-color-swatch-picker__indicator');
+    expect(darkIndicator?.getAttribute('style')).toContain('--_cinder-swatch-halo: black');
+  });
+
+  test('the stylesheet draws the halo on translucent swatches only', async () => {
+    const css = await Bun.file(new URL('./color-swatch-picker.css', import.meta.url)).text();
+    expect(css).toContain(
+      '.cinder-color-swatch-picker__swatch[data-cinder-alpha] .cinder-color-swatch-picker__indicator',
+    );
+    expect(css).toContain('drop-shadow(0 0 1px var(--_cinder-swatch-halo');
+    // A wide soft halo beside the two tight ones, so the tick stays legible on a dark checker.
+    expect(css).toContain('drop-shadow(0 0 2px var(--_cinder-swatch-halo');
+  });
+});
+
 describe('ColorSwatchPicker empty palette', () => {
   test('renders an empty listbox without crashing', () => {
     const { container } = render(ColorSwatchPicker, { colors: [], label: 'Colors' });
@@ -736,5 +759,55 @@ describe('ColorSwatchPicker initial focus index', () => {
     const options = toArray(container.querySelectorAll('[role="option"]'));
     expect(options[0].getAttribute('tabindex')).toBe('-1');
     expect(options[1].getAttribute('tabindex')).toBe('0');
+  });
+});
+
+const swatchCss = await Bun.file(new URL('./color-swatch-picker.css', import.meta.url)).text();
+
+describe('ColorSwatchPicker CSS contract (layout cannot run here)', () => {
+  test('every swatch has a hairline ring, so a colour near the page still has an edge', () => {
+    const rule = /__swatch \{([^}]*)\}/.exec(swatchCss)?.[1] ?? '';
+    expect(rule).toMatch(/box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\)/);
+  });
+
+  test('the focus ring leaves a gap, since the ring offset is 0 and a ring on a solid swatch would touch it', () => {
+    const rule = /__swatch:focus-visible \{([^}]*)\}/.exec(swatchCss)?.[1] ?? '';
+    expect(rule).toContain('box-shadow: var(--_cinder-focus-ring-filled-shadow)');
+  });
+
+  test('hover draws a ring that does not depend on motion', () => {
+    expect(swatchCss).toMatch(
+      /__swatch:hover:not\(\[data-cinder-disabled\]\):not\(:focus-visible\) \{[^}]*outline:/,
+    );
+  });
+
+  test('on a touch screen the hit area reaches the touch minimum without growing the swatch', () => {
+    const coarse = /@media \(any-pointer: coarse\) \{([\s\S]*?)\n  \}/.exec(swatchCss)?.[1] ?? '';
+    expect(coarse).toContain('--cinder-touch-target-min');
+  });
+});
+
+describe('ColorSwatchPicker visible label', () => {
+  test('is named by its label as aria-label when the label is not drawn', () => {
+    const { container } = render(ColorSwatchPicker, { colors: palette, label: 'Accent' });
+    const listbox = requiredInstance(container.querySelector('[role="listbox"]'), HTMLElement);
+    expect(listbox.getAttribute('aria-label')).toBe('Accent');
+    expect(container.querySelector('.cinder-color-swatch-picker__label')).toBeNull();
+  });
+
+  test('draws the label as text and names the listbox by it when labelVisible is set', () => {
+    const { container } = render(ColorSwatchPicker, {
+      colors: palette,
+      label: 'Accent',
+      labelVisible: true,
+    });
+    const text = requiredInstance(
+      container.querySelector('.cinder-color-swatch-picker__label'),
+      HTMLElement,
+    );
+    expect(text.textContent).toBe('Accent');
+    const listbox = requiredInstance(container.querySelector('[role="listbox"]'), HTMLElement);
+    expect(listbox.getAttribute('aria-labelledby')).toBe(text.id);
+    expect(listbox.hasAttribute('aria-label')).toBe(false);
   });
 });

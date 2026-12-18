@@ -24,15 +24,19 @@
 </script>
 
 <!-- Compose with FormField so the file input has an associated <label>. -->
-<FormField id={fieldId} label="Attachment" description="Images or PDF, up to 5 MB.">
-  <FileUpload
-    id={fieldId}
-    accept="image/*,.pdf"
-    multiple
-    maxSize={5 * 1024 * 1024}
-    onFilesChange={handleFilesChange}
-  />
-</FormField>
+<!-- The constraint is said once, in the dropzone's own line, so no second hint repeats it. -->
+<div style="max-inline-size: 36rem;">
+  <FormField id={fieldId} label="Attachment">
+    <FileUpload
+      id={fieldId}
+      accept="image/*,.pdf"
+      multiple
+      maxSize={5 * 1024 * 1024}
+      description="Images or PDF, up to 5 MB each"
+      onFilesChange={handleFilesChange}
+    />
+  </FormField>
+</div>
 
 {#if acceptedNames.length > 0}
   <p style="margin-top: 0.5rem; color: var(--cinder-status-success-text);">

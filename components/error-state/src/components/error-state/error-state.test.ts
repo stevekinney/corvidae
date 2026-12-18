@@ -108,6 +108,19 @@ describe('ErrorState alert semantics', () => {
   });
 });
 
+describe('ErrorState text defaults', () => {
+  test('a centred sentence is balanced and the fault text is a centred inset block', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    expect(declarationsFor(css, '.cinder-error-state-description').get('text-wrap')).toBe(
+      'balance',
+    );
+    expect(declarationsFor(css, '.cinder-error-state-title').get('text-wrap')).toBe('balance');
+    const detail = declarationsFor(css, '.cinder-error-state-detail');
+    expect(detail.get('background')).toBe('var(--cinder-surface-inset)');
+    expect(detail.get('margin-inline')).toBe('auto');
+  });
+});
+
 describe('ErrorState retry', () => {
   test('renders no button without onRetry', () => {
     const { container } = render(ErrorState, { props: { title: 'Failed', description: 'Nope.' } });
@@ -725,6 +738,41 @@ describe('ErrorState row variant', () => {
   });
 });
 
+describe('family with the empty state', () => {
+  test('the default state has the empty state’s block padding, so stacked states do not hug', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    expect(declarationsFor(css, '.cinder-error-state').get('padding-block')).toBe(
+      'var(--cinder-space-8) var(--cinder-space-20)',
+    );
+    expect(
+      declarationsFor(css, '.cinder-error-state[data-cinder-phone]').get('padding-block'),
+    ).toBe('var(--cinder-space-6) var(--cinder-space-12)');
+  });
+
+  test('the disc has the empty state’s halo, and a compact disc keeps the state’s tone', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    expect(declarationsFor(css, '.cinder-error-state-icon').get('outline')).toBe(
+      'var(--cinder-space-2) solid color-mix(in srgb, currentColor 7%, transparent)',
+    );
+    const compactDisc = declarationsFor(
+      css,
+      ".cinder-error-state[data-cinder-size='compact'] .cinder-error-state-icon",
+    );
+    expect(compactDisc.has('background')).toBe(false);
+    expect(compactDisc.has('color')).toBe(false);
+  });
+
+  test('an action button wraps a long label inside itself', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    expect(
+      declarationsFor(css, '.cinder-error-state-action .cinder-button__label').get('white-space'),
+    ).toBe('normal');
+    expect(
+      declarationsFor(css, '.cinder-error-state-action .cinder-button').get('max-inline-size'),
+    ).toBe('100%');
+  });
+});
+
 describe('compact size', () => {
   test('a compact state keeps the disc and the alert, and its retry is a small secondary button with no glyph', async () => {
     const onRetry = mock(() => undefined);
@@ -745,6 +793,19 @@ describe('compact size', () => {
     expect(button.querySelector('svg')).toBeNull();
     await fireEvent.click(button);
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  test('a compact retry sits as far under the words as the other sizes, and the details never overflow a narrow pane', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    expect(
+      declarationsFor(
+        css,
+        ".cinder-error-state[data-cinder-size='compact'] .cinder-error-state-action",
+      ).get('margin-block-start'),
+    ).toBe('var(--cinder-space-3)');
+    expect(declarationsFor(css, '.cinder-error-state-details').get('overflow-wrap')).toBe(
+      'anywhere',
+    );
   });
 
   test('the default size keeps the primary retry, and compact is ignored by the flat and row layouts', () => {
@@ -920,5 +981,22 @@ describe('ErrorState retry glyph', () => {
     expect(glyph?.getAttribute('width')).toBe('14');
     expect(glyph?.getAttribute('height')).toBe('14');
     expect(glyph?.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('ErrorState round-4 polish', () => {
+  test('the warning disc halo takes the amber of the disc, not the brown glyph', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    const rule = declarationsFor(
+      css,
+      ".cinder-error-state[data-cinder-tone='warning'] .cinder-error-state-icon",
+    );
+    expect(rule.get('outline-color')).toContain('--cinder-status-warning-background');
+  });
+
+  test('the details box leaves room for the disclosure focus ring', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    const rule = declarationsFor(css, '.cinder-error-state-details');
+    expect(rule.get('padding-inline')).toBe('var(--cinder-space-1)');
   });
 });

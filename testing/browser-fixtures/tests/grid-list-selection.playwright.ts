@@ -53,14 +53,18 @@ for (const viewport of [
   test.describe(`unselected cards at ${viewport.width} by ${viewport.height}`, () => {
     test.use({ viewport });
 
-    test('reveals the same checkbox at hover and keyboard focus', async ({ page }, testInfo) => {
+    test('draws the same checkbox at rest, at hover and at keyboard focus', async ({
+      page,
+    }, testInfo) => {
       await openUnselected(page);
       const card = page.getByTestId('bleed-image-card');
       const checkbox = card.getByRole('checkbox');
       const backing = card.locator('.cinder-grid-list__select');
       await expect(page.locator('[data-cinder-selecting]')).toHaveCount(0);
       await expect(checkbox).not.toBeChecked();
-      await expect(backing).toHaveCSS('opacity', '0');
+      // The checkbox is always drawn, so a selectable card shows it can be selected.
+      await expect(backing).toHaveCSS('opacity', '1');
+      await expect(backing).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       await attachScreen(page, testInfo, 'unselected-at-rest');
 
       await card.hover();
@@ -69,7 +73,7 @@ for (const viewport of [
       await attachScreen(page, testInfo, 'unselected-photo-on-hover');
 
       await page.mouse.move(0, 0);
-      await expect(backing).toHaveCSS('opacity', '0');
+      await expect(backing).toHaveCSS('opacity', '1');
       await checkbox.focus();
       await expect(checkbox).toBeFocused();
       await expect(backing).toHaveCSS('opacity', '1');

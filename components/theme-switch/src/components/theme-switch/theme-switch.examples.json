@@ -7,19 +7,19 @@
       "id": "basic",
       "title": "Basic theme switch",
       "description": "Three positions on a sky and night track: Light, System, Dark. Click a position or use the arrow keys, Home and End; the switch reports the selected value.",
-      "code": "<script lang=\"ts\">\n  import { ThemeSwitch, type ThemeSwitchValue } from '@lostgradient/cinder';\n\n  let theme = $state<ThemeSwitchValue>('system');\n</script>\n\n<ThemeSwitch bind:value={theme} label=\"Color theme\" />\n<p style=\"margin-top: 0.5rem; color: var(--cinder-text-muted);\">Selected: {theme}</p>\n"
+      "code": "<script lang=\"ts\">\n  import { ThemeSwitch, type ThemeSwitchValue } from '@lostgradient/cinder';\n\n  let theme = $state<ThemeSwitchValue>('system');\n</script>\n\n<ThemeSwitch bind:value={theme} label=\"Color theme\" />\n<p\n  style=\"margin-block: 0.5rem 0; font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);\"\n>\n  Selected: {theme}\n</p>\n"
     },
     {
       "id": "disabled",
       "title": "Disabled theme switch",
       "description": "A disabled switch keeps its selection and ignores the pointer and the keyboard.",
-      "code": "<script lang=\"ts\">\n  import { ThemeSwitch } from '@lostgradient/cinder';\n</script>\n\n<ThemeSwitch value=\"dark\" label=\"Color theme\" disabled />\n"
+      "code": "<script lang=\"ts\">\n  import { ThemeSwitch } from '@lostgradient/cinder';\n</script>\n\n<div style=\"display: grid; gap: var(--cinder-space-1-5); justify-items: start;\">\n  <ThemeSwitch value=\"dark\" label=\"Color theme\" disabled />\n  <span style=\"font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);\">\n    Dark, locked by your administrator\n  </span>\n</div>\n"
     },
     {
       "id": "all-values",
       "title": "All three values",
       "description": "The switch with Light, System and Dark selected in turn: a sky track with a raised thumb on the left, a neutral track in the middle and a night track on the right.",
-      "code": "<script lang=\"ts\">\n  import { ThemeSwitch, type ThemeSwitchValue } from '@lostgradient/cinder';\n\n  let light = $state<ThemeSwitchValue>('light');\n  let system = $state<ThemeSwitchValue>('system');\n  let dark = $state<ThemeSwitchValue>('dark');\n</script>\n\n<div class=\"example-preview-row\">\n  <ThemeSwitch bind:value={light} label=\"Color theme, light\" />\n  <ThemeSwitch bind:value={system} label=\"Color theme, system\" />\n  <ThemeSwitch bind:value={dark} label=\"Color theme, dark\" />\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { ThemeSwitch, type ThemeSwitchValue } from '@lostgradient/cinder';\n\n  let light = $state<ThemeSwitchValue>('light');\n  let system = $state<ThemeSwitchValue>('system');\n  let dark = $state<ThemeSwitchValue>('dark');\n</script>\n\n<div class=\"example-preview-row\">\n  <div style=\"display: grid; gap: var(--cinder-space-1-5); justify-items: start;\">\n    <ThemeSwitch bind:value={light} label=\"Color theme, light\" />\n    <span style=\"font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);\">Light</span>\n  </div>\n  <div style=\"display: grid; gap: var(--cinder-space-1-5); justify-items: start;\">\n    <ThemeSwitch bind:value={system} label=\"Color theme, system\" />\n    <span style=\"font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);\">System</span>\n  </div>\n  <div style=\"display: grid; gap: var(--cinder-space-1-5); justify-items: start;\">\n    <ThemeSwitch bind:value={dark} label=\"Color theme, dark\" />\n    <span style=\"font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);\">Dark</span>\n  </div>\n</div>\n"
     }
   ]
 }

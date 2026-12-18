@@ -57,8 +57,14 @@ export type ColorPickerProps = {
   disabled?: boolean;
   /** Additional classes merged onto the root element. */
   class?: string;
-  /** Accessible label for the picker. Default `'Color picker'`. */
+  /** Name of the picker. Default `'Color picker'`. */
   label?: string;
+  /**
+   * Whether `label` is drawn as a caption above the picker. Default `true`, so a picker is never
+   * a bare gradient and two sliders with no name; pass `false` only where a heading, a field
+   * label or a popover title already names it (the name stays the accessible name).
+   */
+  labelVisible?: boolean;
   /** Fired on commit (pointer up, swatch click, slider key). */
   onValueCommit?: (color: string, reason: 'pointer' | 'swatch' | 'keyboard') => void;
   /** Fired on every intermediate update (drag, slider key, swatch click). */

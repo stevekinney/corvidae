@@ -280,3 +280,12 @@ describe('AlertDialog', () => {
     expect(openValue).toBe(true);
   });
 });
+
+describe('AlertDialog sheet width', () => {
+  test('caps the dialog element, not its panel, and only when it is not docked as a sheet', async () => {
+    const css = await Bun.file(new URL('./alert-dialog.css', import.meta.url)).text();
+    expect(css).toContain(".cinder-alert-dialog:not([data-cinder-sheet='docked']) {");
+    // A capped panel inside a wider dialog box sits at its start edge, off centre.
+    expect(css).not.toMatch(/\.cinder-alert-dialog[^{]*\.cinder-modal__panel \{/);
+  });
+});

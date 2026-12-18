@@ -26,7 +26,7 @@
   <FormField
     id={`${uid}-unreachable`}
     label="Server URL"
-    error="Couldn't reach the server. It didn't answer; check the address, and that the server is running."
+    error="Couldn’t reach the server. It didn’t answer; check the address, and that the server is running."
   >
     {#snippet trailing()}<Button variant="secondary">Try again</Button>{/snippet}
     <Input id={`${uid}-unreachable`} bind:value={unreachable} />
@@ -34,7 +34,7 @@
   <FormField
     id={`${uid}-spec`}
     label="Spec address"
-    error="Couldn't fetch the spec. The address answered 404. Check it, or upload the file instead."
+    error="Couldn’t fetch the spec. The address answered 404. Check it, or upload the file instead."
   >
     {#snippet trailing()}<Button variant="secondary">Try again</Button>{/snippet}
     <Input id={`${uid}-spec`} bind:value={spec} />

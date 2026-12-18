@@ -1,5 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '@lostgradient/kbd/components/kbd/kbd.css';
+@import '@lostgradient/button/components/button/button.css';
 @import '@lostgradient/form-field/components/form-field/form-field.css';
 
 @layer cinder.components {
@@ -9,24 +10,58 @@
    * `controlClass` FormFieldFrame wraps the control snippet in. */
   .cinder-shortcut-field__row {
     display: flex;
+    /* A row too narrow for the field and Clear puts Clear on its own line instead of squeezing the
+       field's hint against its border. */
+    flex-wrap: wrap;
     gap: var(--cinder-space-2);
     align-items: center;
   }
+  /* The field is drawn at an Input's height. It fills the row beside Clear from a 17rem basis, so a
+     stack of fields shares one right edge instead of each stopping where its keys end. */
   .cinder-shortcut-field__control {
-    min-height: 2rem;
+    min-block-size: var(--_cinder-painted-height-md);
+    /* Wide enough for a stored shortcut plus the "Press a new combination" hint it shows while it
+       listens, so focusing the field never changes its width or moves Clear. */
+    min-inline-size: min(17rem, 100%);
     display: flex;
     align-items: center;
     gap: var(--cinder-space-1);
-    flex: 1;
-    padding: var(--cinder-space-2);
-    border: 1px solid var(--cinder-border-control);
-    border-radius: var(--cinder-radius-sm);
+    flex: 1 1 17rem;
+    padding: var(--cinder-space-1) var(--cinder-space-2);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
+    border-radius: var(--cinder-control-radius);
     cursor: text;
+    font-size: max(1em, var(--_cinder-field-text-floor));
+  }
+  /* The key chips sit inside the field's corner, one padding step in, so their curve is
+     concentric with it: a chip as round as its field read as a second box in the first. */
+  .cinder-shortcut-field__control .cinder-kbd {
+    border-radius: calc(var(--cinder-control-radius) - var(--cinder-space-1));
+  }
+  /* Clear shares the field's corner, so the pair reads as one control and not a pill beside a box. */
+  .cinder-button.cinder-shortcut-field__clear {
+    border-radius: var(--cinder-control-radius);
+  }
+  /* A rejected combination leaves the old shortcut in place and marks the field itself, not only
+     the line of text under it; the focus ring turns the danger colour too. */
+  .cinder-shortcut-field__control[aria-invalid='true'] {
+    border-color: var(--cinder-control-border-invalid);
+  }
+  /* Focus adds its ring outside the danger border and does not replace it, so a listening field
+     that holds a rejected combination still shows both: the ring says it listens, the border says
+     the last attempt was refused. */
+  .cinder-shortcut-field__control[aria-invalid='true']:focus-visible {
+    border-color: var(--cinder-control-border-invalid);
   }
   .cinder-shortcut-field--disabled .cinder-shortcut-field__control {
     background: var(--cinder-surface-inset);
     color: var(--cinder-text-disabled);
     cursor: not-allowed;
+  }
+  /* A locked field says so with a glyph at its end, not only with a grey fill. */
+  .cinder-shortcut-field__lock {
+    flex: none;
+    margin-inline-start: auto;
   }
   .cinder-shortcut-field__control:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
@@ -39,28 +74,9 @@
     color: var(--cinder-status-danger-text);
     font-size: var(--cinder-text-sm);
   }
-  .cinder-shortcut-field__clear {
-    min-height: 2rem;
-    padding: var(--cinder-space-2) var(--cinder-space-3);
-    border: 1px solid var(--cinder-border-control);
-    border-radius: var(--cinder-radius-sm);
-    background: var(--cinder-surface);
-    color: var(--cinder-text-default);
-    cursor: pointer;
-  }
-  @media (hover: hover) {
-    .cinder-shortcut-field__clear:hover {
-      background: var(--cinder-surface-inset);
-    }
-  }
-  .cinder-shortcut-field__clear:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
-  }
 
   @media (forced-colors: active) {
-    .cinder-shortcut-field__control:focus-visible,
-    .cinder-shortcut-field__clear:focus-visible {
+    .cinder-shortcut-field__control:focus-visible {
       outline-color: Highlight;
     }
   }

@@ -135,6 +135,24 @@
     margin-block-start: var(--cinder-space-4);
   }
 
+  /* A button label here is words the page wrote, and a long one at a large text size must wrap
+   * inside its button instead of running past the button and the screen: Button's single-line
+   * label is right for a toolbar and wrong for a centred stack in a narrow region. */
+  .cinder-empty-state-action .cinder-button {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: var(--cinder-leading-tight);
+  }
+
+  .cinder-empty-state-action .cinder-button__label {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
   @media (pointer: coarse) {
     /* Each wrapped row needs space for both buttons' extended touch targets. */
     .cinder-empty-state-action {
@@ -155,8 +173,32 @@
     max-inline-size: 52ch;
     min-inline-size: 0;
     margin-block-start: var(--cinder-space-5);
+    /* The same type as the sentence above, so a paragraph or list the page slots in never reads
+     * larger and darker than the words it supports. */
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+    color: var(--cinder-text-muted);
     overflow-wrap: anywhere;
     text-wrap: balance;
+  }
+
+  .cinder-empty-state-details > :is(p, ol, ul) {
+    margin-block: 0;
+  }
+
+  .cinder-empty-state-details > :is(p, ol, ul) + :is(p, ol, ul) {
+    margin-block-start: var(--cinder-space-2);
+  }
+
+  /* A list in the details is a block of its own: centred as a whole under the words and read from
+   * the start inside, with its numbers or bullets beside their text instead of at the far edge of
+   * a centred line. Any page that puts steps in the children gets this without knowing it. */
+  .cinder-empty-state-details :is(ol, ul) {
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    margin-inline: auto;
+    text-align: start;
+    text-wrap: pretty;
   }
 
   /* A details snippet that renders nothing this time (its content is conditional) leaves no block:

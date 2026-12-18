@@ -20,5 +20,9 @@
   let country = $state<CountryCode>('us');
 </script>
 
-<Select id="country-typed" bind:value={country} {options} label="Country" />
-<p style="margin-top: 0.5rem; color: var(--cinder-text-muted);">Selected: {country}</p>
+<div style="max-inline-size: 28rem;">
+  <Select id="country-typed" bind:value={country} {options} label="Country" />
+  <p style="margin-top: 0.5rem; color: var(--cinder-text-muted);">
+    Selected: {options.find((option) => option.value === country)?.label}
+  </p>
+</div>

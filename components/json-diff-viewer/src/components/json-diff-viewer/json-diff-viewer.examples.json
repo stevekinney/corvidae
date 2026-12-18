@@ -32,6 +32,24 @@
       "title": "Identical values",
       "description": "When the two values are equal the viewer says so instead of rendering an empty list.",
       "code": "<script lang=\"ts\">\n  import { JsonDiffViewer } from '@lostgradient/cinder';\n\n  const value = { status: 'completed', exitCode: 0 };\n</script>\n\n<JsonDiffViewer before={value} after={{ ...value }} />\n"
+    },
+    {
+      "id": "long-key",
+      "title": "A very long key",
+      "description": "A property name of over 300 characters wraps inside its own column, so the viewer never scrolls sideways and the value stays on screen.",
+      "code": "<script lang=\"ts\">\n  import { JsonDiffViewer } from '@lostgradient/cinder';\n\n  const longKey = `workflow.schedule.${'segment-'.repeat(37)}end`;\n\n  const before = { [longKey]: 'queued', status: 'ok' };\n  const after = { [longKey]: 'running', status: 'ok' };\n</script>\n\n<JsonDiffViewer {before} {after} label=\"Long key differences\" />\n"
+    },
+    {
+      "id": "stacked-levels",
+      "title": "Controls on two levels",
+      "description": "The settings level ends in its own \"Show 2 unchanged entries\" control, and the top level has one directly under it. On a touch screen each keeps its 44px target with room between them, so a tap on one never lands on the other.",
+      "code": "<script lang=\"ts\">\n  import { JsonDiffViewer } from '@lostgradient/cinder';\n\n  const before = {\n    settings: { retries: 3, timeout: 30, region: 'us-east-1' },\n    name: 'Nightly ETL',\n  };\n  const after = {\n    settings: { retries: 5, timeout: 30, region: 'us-east-1' },\n    name: 'Nightly ETL',\n  };\n</script>\n\n<JsonDiffViewer {before} {after} label=\"Run differences\" />\n"
+    },
+    {
+      "id": "unchanged-open",
+      "title": "Unchanged entries shown",
+      "description": "Pressing \"Show N unchanged entries\" reveals what did not change, each row led by an = symbol, and the control reads \"Hide\" with its chevron turned up. The example presses the controls once on mount so the open state is visible.",
+      "code": "<script lang=\"ts\">\n  import { JsonDiffViewer } from '@lostgradient/cinder';\n\n  const before = {\n    name: 'Nightly ETL',\n    region: 'us-east-1',\n    schedule: { cron: '0 2 * * *', timezone: 'UTC' },\n    retries: 3,\n  };\n  const after = {\n    name: 'Nightly ETL',\n    region: 'us-east-1',\n    schedule: { cron: '0 3 * * *', timezone: 'UTC' },\n    retries: 5,\n  };\n\n  let host: HTMLElement | undefined = $state();\n\n  // The viewer starts with unchanged entries collapsed, so press each closed control once.\n  $effect(() => {\n    for (const control of host?.querySelectorAll<HTMLButtonElement>(\n      'button[aria-expanded=\"false\"]',\n    ) ?? []) {\n      control.click();\n    }\n  });\n</script>\n\n<div bind:this={host}>\n  <JsonDiffViewer {before} {after} label=\"Run settings differences\" />\n</div>\n"
     }
   ]
 }

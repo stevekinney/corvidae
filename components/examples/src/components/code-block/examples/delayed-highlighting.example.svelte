@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Delayed highlighting';
   export const description =
-    'Colorization can resolve after first paint while the code block keeps its dimensions.';
+    'Colorization can resolve after first paint while the code block keeps its dimensions. Until the highlighter answers, the block shows the same code in plain text, as it does here.';
 </script>
 
 <script lang="ts">
@@ -45,4 +45,4 @@ LIMIT 10;`;
   }
 </script>
 
-<CodeBlock {code} language="sql" {highlighter} />
+<CodeBlock {code} language="sql" copyable {highlighter} />

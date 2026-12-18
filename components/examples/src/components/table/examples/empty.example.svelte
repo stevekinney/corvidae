@@ -17,13 +17,11 @@
   </Table.Header>
   <Table.Body>
     <Table.Row>
-      <Table.Cell>
+      <Table.Cell colspan={3}>
         <span style="color: var(--cinder-text-muted); font-style: italic;"
           >No contributors yet — invite your team to get started.</span
         >
       </Table.Cell>
-      <Table.Cell>—</Table.Cell>
-      <Table.Cell align="right">0</Table.Cell>
     </Table.Row>
   </Table.Body>
 </Table>

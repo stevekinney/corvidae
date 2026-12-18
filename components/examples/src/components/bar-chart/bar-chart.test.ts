@@ -255,7 +255,7 @@ describe('BarChart', () => {
     // interactive descendants (nested-interactive axe violation).
     expect(svg?.getAttribute('role')).toBeNull();
     // The interactive buttons must still be present and focusable.
-    const buttons = container.querySelectorAll('[role="button"][tabindex="0"]');
+    const buttons = container.querySelectorAll('[role="img"][tabindex="0"]');
     expect(buttons.length).toBeGreaterThan(0);
   });
 
@@ -284,7 +284,7 @@ describe('BarChart', () => {
 
     // The svg itself is aria-hidden while loading; nothing inside it may be
     // reachable by keyboard, or a Tab press lands on a hidden focus target.
-    expect(container.querySelectorAll('[role="button"][tabindex="0"]').length).toBe(0);
+    expect(container.querySelectorAll('[role="img"][tabindex="0"]').length).toBe(0);
     expect(container.querySelectorAll('.cinder-bar-chart__bar').length).toBe(0);
   });
 
@@ -299,6 +299,17 @@ describe('BarChart', () => {
     expect(container.querySelectorAll('.cinder-bar-chart__bar').length).toBeGreaterThan(0);
   });
 
+  test('a focused bar shows its value without the tooltip prop being set', async () => {
+    const { getByRole, queryByText } = render(BarChart, {
+      label: 'Revenue by month',
+      data,
+      categoryKey: 'month',
+      series,
+    });
+    await fireEvent.focus(getByRole('img', { name: 'Revenue, Jan, 120' }));
+    expect(queryByText('Jan: 120')).toBeTruthy();
+  });
+
   test('loading state clears an active tooltip', async () => {
     const { getByRole, queryByText, rerender } = render(BarChart, {
       label: 'Revenue by month',
@@ -308,7 +319,7 @@ describe('BarChart', () => {
       series,
     });
 
-    await fireEvent.focus(getByRole('button', { name: 'Revenue, Jan, 120' }));
+    await fireEvent.focus(getByRole('img', { name: 'Revenue, Jan, 120' }));
     expect(queryByText('Jan: 120')).toBeTruthy();
 
     await rerender({
@@ -342,7 +353,7 @@ describe('BarChart', () => {
       categoryKey: 'month',
       series,
     });
-    const target = getByRole('button', { name: 'Revenue, Jan, 120' });
+    const target = getByRole('img', { name: 'Revenue, Jan, 120' });
 
     await fireEvent.focus(target);
     expect(queryByText('Jan: 120')).toBeTruthy();
@@ -358,7 +369,7 @@ describe('BarChart', () => {
       categoryKey: 'month',
       series,
     });
-    const target = getByRole('button', { name: 'Revenue, Jan, 120' });
+    const target = getByRole('img', { name: 'Revenue, Jan, 120' });
 
     await fireEvent.focus(target);
     expect(container.querySelector('.cinder-bar-chart__focus-ring-layer')).toBeNull();
@@ -387,7 +398,7 @@ describe('BarChart', () => {
       categoryKey: 'month',
       series,
     });
-    const target = getByRole('button', { name: 'Revenue, Jan, 120' });
+    const target = getByRole('img', { name: 'Revenue, Jan, 120' });
 
     await fireEvent.keyDown(window, { key: 'Tab' });
     await fireEvent.focus(target);
@@ -410,7 +421,7 @@ describe('BarChart', () => {
       categoryKey: 'month',
       series,
     });
-    const target = getByRole('button', { name: 'Revenue, Jan, 120' });
+    const target = getByRole('img', { name: 'Revenue, Jan, 120' });
 
     await fireEvent.keyDown(window, { key: 'Tab' });
     await fireEvent.focus(target);
@@ -432,7 +443,7 @@ describe('BarChart', () => {
       categoryKey: 'month',
       series,
     });
-    const target = getByRole('button', { name: 'Revenue, Jan, 120' });
+    const target = getByRole('img', { name: 'Revenue, Jan, 120' });
 
     await fireEvent.keyDown(window, { key: 'Tab' });
     await fireEvent.focus(target);
@@ -462,8 +473,8 @@ describe('BarChart', () => {
       categoryKey: 'month',
       series,
     });
-    const firstTarget = getByRole('button', { name: 'Revenue, Jan, 120' });
-    const secondTarget = getByRole('button', { name: 'Expansion, Jan, 30' });
+    const firstTarget = getByRole('img', { name: 'Revenue, Jan, 120' });
+    const secondTarget = getByRole('img', { name: 'Expansion, Jan, 30' });
 
     await fireEvent.focus(firstTarget);
     expect(container.querySelector('.cinder-bar-chart__focus-ring-layer')).toBeNull();
@@ -484,8 +495,8 @@ describe('BarChart', () => {
       categoryKey: 'month',
       series,
     });
-    const focusedTarget = getByRole('button', { name: 'Revenue, Jan, 120' });
-    const hoveredTarget = getByRole('button', { name: 'Expansion, Jan, 30' });
+    const focusedTarget = getByRole('img', { name: 'Revenue, Jan, 120' });
+    const hoveredTarget = getByRole('img', { name: 'Expansion, Jan, 30' });
     const hitSurface = container.querySelector('.cinder-bar-chart__hit-surface');
 
     await fireEvent.focus(focusedTarget);
@@ -548,7 +559,7 @@ describe('BarChart', () => {
       series: [{ id: 'revenue', label: 'Revenue', valueKey: 'revenue' }],
       orientation: 'horizontal',
     });
-    const focusTarget = getByRole('button', { name: 'Revenue, Jan, 120' });
+    const focusTarget = getByRole('img', { name: 'Revenue, Jan, 120' });
     await fireEvent.focus(focusTarget);
 
     const crosshair = container.querySelector('.cinder-bar-chart__crosshair');
@@ -585,7 +596,7 @@ describe('BarChart', () => {
     expect(container.querySelector('.cinder-bar-chart__bar[data-cinder-active]')).toBeNull();
 
     // Focus a target to set activeTarget via the keyboard path (no pointer move needed).
-    const target = getByRole('button', { name: 'Revenue, Jan, 120' });
+    const target = getByRole('img', { name: 'Revenue, Jan, 120' });
     await fireEvent.focus(target);
 
     // The Revenue Jan bar should now be data-cinder-active.
@@ -640,7 +651,9 @@ describe('BarChart', () => {
 
     for (const stylesheet of chartStylesheets) {
       const legendButtonBlock = stylesheet.match(/__legend button\s*\{[^}]*\}/)?.[0] ?? '';
-      expect(legendButtonBlock).toContain('border: 1px solid var(--cinder-border-control)');
+      expect(legendButtonBlock).toContain(
+        'border: var(--cinder-border-width) solid var(--cinder-border-control)',
+      );
       expect(legendButtonBlock).not.toContain('var(--cinder-border)');
       expect(legendButtonBlock).toContain(
         'background: var(--_cinder-chart-background, transparent)',

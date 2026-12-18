@@ -62,8 +62,17 @@
       <VisuallyHidden>{accessibleAlt}</VisuallyHidden>
     {/if}
   {:else}
-    <!-- Fallback when neither image nor name is available. Render an empty
-         neutral surface; consumers should always supply at least one. -->
-    <span aria-hidden="true" class="cinder-avatar__placeholder"></span>
+    <!-- Fallback when neither image nor name is available: a person glyph in the avatar's own text
+         colour, so the avatar reads as "someone" instead of a blank disc. -->
+    <svg
+      class="cinder-avatar__placeholder"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" />
+    </svg>
   {/if}
 </span>

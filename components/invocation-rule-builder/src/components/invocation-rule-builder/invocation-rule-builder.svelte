@@ -20,6 +20,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
   import Combobox from '@lostgradient/combobox/components/combobox/combobox.svelte';
+  import Select from '@lostgradient/select/components/select/select.svelte';
   import type {
     InvocationRule,
     InvocationRuleAction,
@@ -287,7 +288,24 @@
     announce('Rule added.');
   }
 
-  function handleRemoveRule(ruleId: string, ruleLabel: string, ruleIndex: number): void {
+  /**
+   * The rule whose Remove button was pressed once. A rule that holds conditions or actions is lost
+   * whole with no undo, so the first press only arms the button ("Confirm"); a second press removes.
+   * Leaving the button, or Escape, disarms it. An empty rule has nothing to lose and goes at once.
+   */
+  let armedRemoveRuleId = $state<string | null>(null);
+
+  function handleRemoveRule(rule: InvocationRule, ruleIndex: number): void {
+    if (armedRemoveRuleId !== rule.id && (rule.conditions.length > 0 || rule.actions.length > 0)) {
+      armedRemoveRuleId = rule.id;
+      announce(`Press Confirm to remove ${rule.label} and everything in it.`);
+      return;
+    }
+    armedRemoveRuleId = null;
+    removeRule(rule.id, rule.label, ruleIndex);
+  }
+
+  function removeRule(ruleId: string, ruleLabel: string, ruleIndex: number): void {
     const nextRules = renderedRules.filter((rule) => rule.id !== ruleId);
     const change: InvocationRuleChange = { type: 'remove-rule', ruleId };
     emitChange(nextRules, change);
@@ -520,27 +538,31 @@
           {:else}
             <label class="cinder-invocation-rule-builder__rule-label-field">
               <span class="cinder-sr-only">Rule name</span>
-              <input
+              <!-- A one-row textarea that grows with the name (field-sizing), so a long name wraps and
+                   is read whole, never scrolled out of sight in a single-line box. Enter commits, so
+                   the name stays one line of text. -->
+              <textarea
                 class="cinder-invocation-rule-builder__rule-label-input"
+                rows="1"
                 value={ruleLabelDraft(rule)}
+                title={ruleLabelDraft(rule)}
                 aria-label={`Rule name for ${rule.label}`}
                 oninput={(event) =>
                   (ruleLabelDrafts = {
                     ...ruleLabelDrafts,
                     [rule.id]: {
                       baseLabel: rule.label,
-                      value: (event.target as HTMLInputElement).value,
+                      value: (event.target as HTMLTextAreaElement).value.replace(/\s*\n\s*/g, ' '),
                     },
                   })}
                 onblur={(event) =>
-                  handleRenameRule(rule.id, (event.target as HTMLInputElement).value)}
+                  handleRenameRule(rule.id, (event.target as HTMLTextAreaElement).value)}
                 onkeydown={(event) => {
                   if (event.key === 'Enter') {
                     event.preventDefault();
-                    (event.currentTarget as HTMLInputElement).blur();
+                    (event.currentTarget as HTMLTextAreaElement).blur();
                   }
-                }}
-              />
+                }}></textarea>
             </label>
           {/if}
 
@@ -571,13 +593,29 @@
               <button
                 type="button"
                 class="cinder-invocation-rule-builder__icon-btn"
-                aria-label={`Remove ${rule.label}`}
+                aria-label={armedRemoveRuleId === rule.id
+                  ? `Confirm removing ${rule.label} and everything in it`
+                  : `Remove ${rule.label}`}
                 data-irb-rule-remove
-                onclick={() => handleRemoveRule(rule.id, rule.label, ruleIndex)}
+                data-irb-armed={armedRemoveRuleId === rule.id || undefined}
+                onclick={() => handleRemoveRule(rule, ruleIndex)}
+                onblur={() => {
+                  if (armedRemoveRuleId === rule.id) armedRemoveRuleId = null;
+                }}
+                onkeydown={(event) => {
+                  if (event.key === 'Escape' && armedRemoveRuleId === rule.id) {
+                    armedRemoveRuleId = null;
+                  }
+                }}
               >
                 <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
                   <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" fill="none" />
                 </svg>
+                <!-- Removing a whole rule takes its conditions and actions with it, so the button
+                     says so in words, and is not the same bare X that removes one condition. -->
+                <span class="cinder-invocation-rule-builder__icon-btn-label" aria-hidden="true"
+                  >{armedRemoveRuleId === rule.id ? 'Confirm' : 'Remove'}</span
+                >
               </button>
             </div>
           {/if}
@@ -622,7 +660,7 @@
         {:else}
           <div
             class="cinder-invocation-rule-builder__conditions"
-            data-cinder-columns={conditionsOnly ? '' : undefined}
+            data-cinder-columns=""
             role="list"
             aria-labelledby={`${baseId}-rule-${ruleIndex}-conditions-label`}
           >
@@ -640,44 +678,44 @@
                     class="cinder-invocation-rule-builder__condition-combobox"
                   />
                 {:else}
-                  <select
-                    class="cinder-invocation-rule-builder__condition-select"
-                    aria-label={`Field for condition ${conditionIndex + 1} of ${rule.label}`}
-                    value={condition.field}
-                    onchange={(event) =>
-                      handleUpdateCondition(
-                        rule.id,
-                        condition.id,
-                        'field',
-                        (event.target as HTMLSelectElement).value,
-                      )}
-                  >
-                    {#each fieldOptions as option (option.value)}
-                      <option value={option.value}>{option.label}</option>
-                    {/each}
-                  </select>
+                  <span class="cinder-invocation-rule-builder__condition-select">
+                    <Select
+                      id={`${baseId}-rule-${ruleIndex}-condition-${conditionIndex}-field-select`}
+                      options={fieldOptions}
+                      size="sm"
+                      aria-label={`Field for condition ${conditionIndex + 1} of ${rule.label}`}
+                      value={condition.field}
+                      onchange={(event) =>
+                        handleUpdateCondition(
+                          rule.id,
+                          condition.id,
+                          'field',
+                          (event.target as HTMLSelectElement).value,
+                        )}
+                    />
+                  </span>
                 {/if}
 
                 {#if conditionsOnly && fieldValueType(condition.field) === 'boolean'}
                   <!-- A yes-or-no value has one comparison, so the operator is said, not chosen. -->
                   <span class="cinder-invocation-rule-builder__condition-fixed-operator">is</span>
                 {:else}
-                  <select
-                    class="cinder-invocation-rule-builder__condition-select"
-                    aria-label={`Operator for condition ${conditionIndex + 1} of ${rule.label}`}
-                    value={displayOperator(condition.operator)}
-                    onchange={(event) =>
-                      handleUpdateCondition(
-                        rule.id,
-                        condition.id,
-                        'operator',
-                        (event.target as HTMLSelectElement).value,
-                      )}
-                  >
-                    {#each resolvedOperatorOptions as option (option.value)}
-                      <option value={option.value}>{option.label}</option>
-                    {/each}
-                  </select>
+                  <span class="cinder-invocation-rule-builder__condition-select">
+                    <Select
+                      id={`${baseId}-rule-${ruleIndex}-condition-${conditionIndex}-operator-select`}
+                      options={resolvedOperatorOptions}
+                      size="sm"
+                      aria-label={`Operator for condition ${conditionIndex + 1} of ${rule.label}`}
+                      value={displayOperator(condition.operator)}
+                      onchange={(event) =>
+                        handleUpdateCondition(
+                          rule.id,
+                          condition.id,
+                          'operator',
+                          (event.target as HTMLSelectElement).value,
+                        )}
+                    />
+                  </span>
                 {/if}
 
                 {#if conditionsOnly && fieldValueType(condition.field) === 'number'}
@@ -697,7 +735,9 @@
                   />
                 {:else if conditionsOnly && fieldValueType(condition.field) === 'boolean'}
                   <span class="cinder-invocation-rule-builder__condition-value-boolean">
+                    <!-- "True" states what a ticked box means, so the row reads "Flaky is True". -->
                     <Checkbox
+                      label="True"
                       aria-label={`Value for condition ${conditionIndex + 1} of ${rule.label}`}
                       checked={condition.value === 'true'}
                       onValueChange={(next) =>
@@ -705,22 +745,28 @@
                     />
                   </span>
                 {:else if conditionsOnly && fieldValueType(condition.field) === 'enum'}
-                  <select
+                  <span
                     class="cinder-invocation-rule-builder__condition-select cinder-invocation-rule-builder__condition-value-select"
-                    aria-label={`Value for condition ${conditionIndex + 1} of ${rule.label}`}
-                    value={condition.value}
-                    onchange={(event) =>
-                      handleUpdateCondition(
-                        rule.id,
-                        condition.id,
-                        'value',
-                        (event.target as HTMLSelectElement).value,
-                      )}
                   >
-                    {#each fieldEnumOptions(condition.field) as option (option.value)}
-                      <option value={option.value}>{option.label}</option>
-                    {/each}
-                  </select>
+                    <Select
+                      id={`${baseId}-rule-${ruleIndex}-condition-${conditionIndex}-value-select`}
+                      options={fieldEnumOptions(condition.field)}
+                      size="sm"
+                      aria-label={`Value for condition ${conditionIndex + 1} of ${rule.label}`}
+                      {...fieldEnumOptions(condition.field).some(
+                        (option) => option.value === condition.value,
+                      )
+                        ? { value: condition.value }
+                        : {}}
+                      onchange={(event) =>
+                        handleUpdateCondition(
+                          rule.id,
+                          condition.id,
+                          'value',
+                          (event.target as HTMLSelectElement).value,
+                        )}
+                    />
+                  </span>
                 {:else}
                   <input
                     type="text"
@@ -810,21 +856,21 @@
             >
               {#each rule.actions as action, actionIndex (action.id)}
                 <div class="cinder-invocation-rule-builder__action" role="listitem">
-                  <select
-                    class="cinder-invocation-rule-builder__action-select"
-                    aria-label={`Action ${actionIndex + 1} target for ${rule.label}`}
-                    value={action.target}
-                    onchange={(event) =>
-                      handleUpdateAction(
-                        rule.id,
-                        action.id,
-                        (event.target as HTMLSelectElement).value,
-                      )}
-                  >
-                    {#each resolvedActionOptions as option (option.value)}
-                      <option value={option.value}>{option.label}</option>
-                    {/each}
-                  </select>
+                  <span class="cinder-invocation-rule-builder__action-select">
+                    <Select
+                      id={`${baseId}-rule-${ruleIndex}-action-${actionIndex}-select`}
+                      options={resolvedActionOptions}
+                      size="sm"
+                      aria-label={`Action ${actionIndex + 1} target for ${rule.label}`}
+                      value={action.target}
+                      onchange={(event) =>
+                        handleUpdateAction(
+                          rule.id,
+                          action.id,
+                          (event.target as HTMLSelectElement).value,
+                        )}
+                    />
+                  </span>
 
                   <button
                     type="button"

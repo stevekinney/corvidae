@@ -140,3 +140,53 @@ describe('ActionRow', () => {
     expect(css).toContain('font-size: var(--cinder-action-row-meta-font-size,');
   });
 });
+
+describe('ActionRow selected cue', () => {
+  test('a selected row draws a bar down its inline start, a cue that is not colour alone', async () => {
+    const css = await Bun.file(new URL('./action-row.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-action-row\[data-cinder-selected\]::before \{[^}]*content: '';[^}]*inset-inline: 0;[^}]*margin-inline-start: var\(--cinder-space-1\);[^}]*background: var\(--cinder-accent-solid\);/s,
+    );
+    // The bar positions against the row.
+    expect(css).toMatch(/\.cinder-action-row\[data-cinder-selected\] \{[^}]*position: relative;/s);
+  });
+});
+
+describe('ActionRow type scale', () => {
+  test('the trailing slot sets its own size and the title is medium weight', async () => {
+    // The row is a button with `font: inherit`, so an unset trailing slot rendered at the page's
+    // body size and the time outranked the title.
+    const css = await Bun.file(new URL('./action-row.css', import.meta.url)).text();
+    // The rule that starts at the line's own indent: the forced-colors selector list also ends in
+    // `.cinder-action-row__trailing {`, at a deeper indent.
+    const trailing = css.match(/^ {2}\.cinder-action-row__trailing \{([^}]*)\}/m)?.[1] ?? '';
+    expect(trailing).toContain('font-size: var(--cinder-text-sm)');
+    expect(trailing).toContain('tabular-nums');
+    const title = css.match(/\.cinder-action-row__title \{([^}]*)\}/)?.[1] ?? '';
+    expect(title).toContain('font-weight: var(--cinder-font-medium)');
+  });
+});
+
+describe('ActionRow rest-state cue', () => {
+  test('an unselected row ends in a chevron by default and chevron={false} removes it', () => {
+    const shown = render(ActionRow, { props: { title: textSnippet('Row') } });
+    expect(shown.container.querySelector('.cinder-action-row__chevron')).not.toBeNull();
+    expect(shown.container.querySelector('.cinder-action-row--has-trailing')).not.toBeNull();
+    shown.unmount();
+
+    const hidden = render(ActionRow, { props: { title: textSnippet('Row'), chevron: false } });
+    expect(hidden.container.querySelector('.cinder-action-row__chevron')).toBeNull();
+    expect(hidden.container.querySelector('.cinder-action-row--has-trailing')).toBeNull();
+  });
+
+  test('the chevron follows the trailing value and the meta line is on the small step', async () => {
+    const { container } = render(ActionRow, {
+      props: { title: textSnippet('Row'), trailing: textSnippet('09:00') },
+    });
+    const trailing = container.querySelector('.cinder-action-row__trailing');
+    expect(trailing?.textContent).toContain('09:00');
+    expect(trailing?.lastElementChild?.classList.contains('cinder-action-row__chevron')).toBe(true);
+    const css = await Bun.file(new URL('./action-row.css', import.meta.url)).text();
+    expect(css).toContain('var(--cinder-action-row-meta-font-size, var(--cinder-text-sm))');
+  });
+});

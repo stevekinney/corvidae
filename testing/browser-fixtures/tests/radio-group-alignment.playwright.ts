@@ -53,13 +53,24 @@ test.describe('Radio first-line alignment', () => {
     expect(await expectBesideFirstLine(page, 'alignment-described')).toBeGreaterThanOrEqual(3);
   });
 
-  test('a one-line row takes the label line height, as it did when centred', async ({ page }) => {
+  test('a one-line row is a small control tall, the target, not the label line', async ({
+    page,
+  }) => {
     const row = await boxOf(page.locator('.cinder-radio-row:has(#alignment-short)'));
     const line = await firstLineOf(
       page.locator('.cinder-radio-row:has(#alignment-short) .cinder-radio-row__label'),
     );
-    expect(Math.abs(row.bottom - row.top - line.lineHeight)).toBeLessThanOrEqual(
-      ALIGNMENT_TOLERANCE,
-    );
+    // The row is the target, not the 18px ring: it is at least a small control tall.
+    const smallControl = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.blockSize = 'var(--cinder-control-height-sm)';
+      document.body.append(probe);
+      const height = probe.getBoundingClientRect().height;
+      probe.remove();
+      return height;
+    });
+    expect(
+      Math.abs(row.bottom - row.top - Math.max(line.lineHeight, smallControl)),
+    ).toBeLessThanOrEqual(ALIGNMENT_TOLERANCE);
   });
 });

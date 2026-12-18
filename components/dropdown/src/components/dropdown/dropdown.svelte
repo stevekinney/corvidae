@@ -180,6 +180,15 @@
     );
   }
 
+  // The menu button pattern: ArrowDown on a closed trigger opens the menu. The wrapper hears the
+  // key because the consumer's own trigger sits inside it.
+  function openOnArrowDown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.key !== 'ArrowDown' || open) return;
+    if (event.target !== resolveLegacyTriggerElement()) return;
+    event.preventDefault();
+    open = true;
+  }
+
   function dismissLegacyFallbackMenu(event?: KeyboardEvent): void {
     event?.preventDefault();
     event?.stopPropagation();
@@ -323,6 +332,7 @@
       bind:this={triggerWrapper}
       style={`anchor-name: --${menuId};`}
       onclick={() => (open = !open)}
+      onkeydown={openOnArrowDown}
     >
       {#if trigger}
         {@render trigger()}

@@ -241,9 +241,9 @@ describe('the knowledge assets the build writes', () => {
         resolved: { light: '12px', dark: '12px' },
       });
       // A chain of var() reaches a value, and the value as written stays beside it.
-      const disabled = token('--cinder-control-background-disabled');
-      expect(disabled.light).toStartWith('var(');
-      expect(disabled.resolved.light).not.toContain('var(');
+      const inverse = token('--cinder-surface-inverse');
+      expect(inverse.light).toStartWith('var(');
+      expect(inverse.resolved.light).not.toContain('var(');
       // A component of another package is listed too.
       expect(token('--cinder-text-default').readBy).toEqual(
         expect.arrayContaining(['button', 'chat', 'terminal']),

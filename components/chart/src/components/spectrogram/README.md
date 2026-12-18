@@ -45,8 +45,9 @@ Spectrogram uses SVG and derives its plot margins from the time and frequency la
 | `description` | `string` | no | — | Optional description rendered below the label. |
 | `frames` | { bins: `number`[]; label: `string` }[] | yes | — | Ordered sequence of time-indexed frames. Each frame contains a label and an array of per-frequency-bin magnitudes. |
 | `frequencyLabels` | `string`[] | no | — | Optional frequency-bin labels for the y-axis (e.g. ['100 Hz', '200 Hz', …]). When omitted, bins are labelled by index. |
-| `height` | `number` | no | — | Pixel height of the chart. Default `200`. |
+| `height` | `number` | no | — | Pixel height of the chart. Defaults to a third of its width, between 200 and 360. |
 | `label` | `string` | yes | — | Accessible label for the chart. Required for screen readers. |
+| `legend` | `boolean` | no | — | Whether to show the colour key (the ramp with its lowest and highest value) under the heatmap. Default `true`. |
 | `loading` | `boolean` | no | — | Whether the chart is in a loading state. Default `false`. |
 | `theme` | { background?: `string`; foreground?: `string`; grid?: `string`; muted?: `string`; palette?: `string`[] } | no | — | Partial visual theme override. |
 | `empty` | `(opaque)` | no | — | Snippet rendered when there are no frames. Not expressible in JSON Schema; see the component types for the signature. |

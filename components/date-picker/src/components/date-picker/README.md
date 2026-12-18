@@ -23,7 +23,7 @@ DatePicker owns the picker UI (decision B): it uses a text input and Cinder's Ca
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional classes for the root. |
-| `description` | `string` | no | — | Optional helper text. |
+| `description` | `string` | no | — | Helper text under the field. Left unset, the field names the format it accepts ("Format: YYYY-MM-DD") so the hint stays on the page once a value hides the placeholder; it is not shown when a custom `placeholder` is set. |
 | `disabled` | `boolean` | no | — | Disable interaction. |
 | `error` | `string` | no | — | Optional validation error text. |
 | `granularity` | `"day"` \| `"hour"` \| `"minute"` \| `"second"` | no | — | Date-time precision. Defaults to day. |

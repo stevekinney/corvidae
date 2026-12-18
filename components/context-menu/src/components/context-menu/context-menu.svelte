@@ -112,7 +112,9 @@
     anchor: () => virtualReference,
     panel: () => menuElement,
     placement: () => (resolvedDirection === 'rtl' ? 'left-start' : 'right-start'),
-    offset: () => 0,
+    // The same 4px a DropdownMenu keeps from its trigger, so the menu never sits flush against
+    // the region it opened from (a menu opened from the keyboard anchors to the region's edge).
+    offset: () => 4,
     widthMode: () => 'menu',
   });
 

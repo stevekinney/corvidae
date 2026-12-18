@@ -169,6 +169,58 @@ describe('ChatConversationList load more', () => {
     expect(observer?.options?.root).toBe(nav);
   });
 
+  test('fades the edge a scrolling list is cut at, and not a list that does not scroll', async () => {
+    const scrolling = render(ChatConversationList, {
+      props: { conversations: rows, hasMore: true, onLoadMore: async () => {} },
+    });
+    await tick();
+    expect(scrolling.container.querySelector('nav')?.getAttribute('data-cinder-edge-fade')).toBe(
+      'block',
+    );
+    cleanup();
+
+    const fixed = render(ChatConversationList, { props: { conversations: rows } });
+    await tick();
+    expect(fixed.container.querySelector('nav')?.hasAttribute('data-cinder-edge-fade')).toBe(false);
+  });
+
+  test('gives the full title and preview to a pointer, since the row clips them', () => {
+    const { container } = render(ChatConversationList, {
+      props: {
+        conversations: [
+          summary({ id: 'long', title: 'A very long title', lastMessageText: 'A long preview' }),
+        ],
+        onSelectConversation: () => {},
+      },
+    });
+    expect(
+      container.querySelector('.cinder-chat-conversation-list__title')?.getAttribute('title'),
+    ).toBe('A very long title');
+    expect(
+      container.querySelector('.cinder-chat-conversation-list__preview')?.getAttribute('title'),
+    ).toBe('A long preview');
+  });
+
+  test('pads a scrolling list on every side so first and last focus rings are not clipped', async () => {
+    const stylesheet = await Bun.file(
+      new URL('./chat-conversation-list.css', import.meta.url),
+    ).text();
+    const rule = /\n {2}\.cinder-chat-conversation-list \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
+    expect(rule).toContain('padding: var(--cinder-ring-width);');
+    // A negative margin pushed the list's content past its parent's box at narrow widths.
+    expect(rule).not.toContain('margin-inline');
+  });
+
+  test('draws the unread badge with the soft accent pair, which stays visible on near-black', async () => {
+    const stylesheet = await Bun.file(
+      new URL('./chat-conversation-list.css', import.meta.url),
+    ).text();
+    const rule = /__badge \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
+    expect(rule).toContain('background: var(--cinder-accent-soft-background);');
+    expect(rule).toContain('color: var(--cinder-accent-soft-text);');
+    expect(rule).not.toContain('color-mix');
+  });
+
   test('stays a scroll container after the last page, once hasMore is false', async () => {
     const { container, rerender } = render(ChatConversationList, {
       props: { conversations: rows, hasMore: true, onLoadMore: async () => {} },

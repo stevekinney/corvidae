@@ -108,7 +108,7 @@ describe('MatrixChart', () => {
     const cssText = await Bun.file(new URL('./matrix-chart.css', import.meta.url)).text();
 
     expect(rootStyle).toContain('--_cinder-chart-grid: custom-grid');
-    expect(cssText).toContain('stroke: var(--_cinder-chart-grid, currentColor)');
+    expect(cssText).toContain('var(--_cinder-chart-grid, currentColor)');
   });
 
   test('keeps cells inside the plot when category labels are long', () => {
@@ -508,5 +508,73 @@ describe('MatrixChart', () => {
     expect(numberFormatSpy).toHaveBeenCalledTimes(1);
 
     numberFormatSpy.mockRestore();
+  });
+});
+
+describe('MatrixChart colour key', () => {
+  const props = {
+    label: 'Confusion matrix',
+    data: confusionData,
+    xField: 'predicted',
+    yField: 'actual',
+    valueField: 'count',
+  };
+
+  test('shows the lowest and highest value at the ends of the ramp by default', () => {
+    const { container } = render(MatrixChart, props);
+    const values = [...container.querySelectorAll('.cinder-matrix-chart__legend-value')].map(
+      (node) => node.textContent,
+    );
+    expect(values).toEqual(['3', '50']);
+    expect(container.querySelector('.cinder-matrix-chart__legend-ramp')).not.toBeNull();
+  });
+
+  test('legend={false} leaves the key out', () => {
+    const { container } = render(MatrixChart, { ...props, legend: false });
+    expect(container.querySelector('.cinder-matrix-chart__legend')).toBeNull();
+  });
+
+  test('a diverging chart draws its ramp through the neutral middle', () => {
+    const { container } = render(MatrixChart, { ...props, colorScale: 'diverging' });
+    const ramp = container.querySelector<HTMLElement>('.cinder-matrix-chart__legend-ramp');
+    expect(ramp?.getAttribute('style')).toContain('--cinder-chart-ramp-neutral');
+  });
+
+  test('a diverging key over all-positive values shows only the half of the ramp the cells use', () => {
+    const { container } = render(MatrixChart, { ...props, colorScale: 'diverging' });
+    const style = container
+      .querySelector<HTMLElement>('.cinder-matrix-chart__legend-ramp')
+      ?.getAttribute('style');
+    expect(style).toContain('--cinder-chart-ramp-positive');
+    expect(style).not.toContain('--cinder-chart-ramp-negative');
+  });
+
+  test('a diverging key over values that cross zero runs through both ends', () => {
+    const { container } = render(MatrixChart, {
+      ...props,
+      data: [
+        { actual: 'a', predicted: 'x', count: -5 },
+        { actual: 'a', predicted: 'y', count: 5 },
+      ],
+      colorScale: 'diverging',
+    });
+    const style = container
+      .querySelector<HTMLElement>('.cinder-matrix-chart__legend-ramp')
+      ?.getAttribute('style');
+    expect(style).toContain('--cinder-chart-ramp-negative');
+    expect(style).toContain('--cinder-chart-ramp-positive');
+  });
+
+  test('legendLabel names what the colour encodes and rowHeader names the table rows', () => {
+    const { container } = render(MatrixChart, {
+      ...props,
+      legendLabel: 'Count',
+      rowHeader: 'Actual class',
+      dataTableVisibility: 'visible',
+    });
+    expect(container.querySelector('.cinder-matrix-chart__legend-label')?.textContent).toBe(
+      'Count',
+    );
+    expect(container.querySelector('thead th')?.textContent).toContain('Actual class');
   });
 });

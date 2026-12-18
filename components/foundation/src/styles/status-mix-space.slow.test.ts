@@ -21,10 +21,13 @@ test('status tones mix with neutrals in oklab', async () => {
     if (/[\\/](?:build|node_modules|\.svelte-kit)[\\/]/.test(path)) continue;
     const source = await Bun.file(join(repositoryRoot, path)).text();
     for (const { call, line } of colorMixCalls(source)) {
+      // A mix with `transparent` carries no hue of its own; any other ground is a near-neutral
+      // whose blue hue an oklch mix drags the tone toward (a 12% green tint rendered blue).
       if (
         /in oklch/.test(call) &&
-        /--cinder-status-/.test(call) &&
-        /--cinder-(?:surface|text)/.test(call)
+        !/transparent/.test(call) &&
+        /--cinder-status-|--_cinder-chip-brand-color/.test(call) &&
+        /--cinder-(?:surface|text|border)/.test(call)
       ) {
         offenders.push(`${path}:${line}  ${call}`);
       }

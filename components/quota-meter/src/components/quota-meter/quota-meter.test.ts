@@ -212,6 +212,30 @@ describe('QuotaMeter', () => {
     ).toBe('under');
   });
 
+  test('the last tenth of a limit is near: warning tone, and the summary says so', () => {
+    const { container } = render(QuotaMeter, { used: 92, limit: 100 });
+    expect(
+      container.querySelector('.cinder-quota-meter')?.getAttribute('data-cinder-quota-state'),
+    ).toBe('near');
+    expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuetext')).toBe(
+      '92 of 100 used, nearly full',
+    );
+    const css = readFileSync(new URL('./quota-meter.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\[data-cinder-quota-state='near'\]\s*\.cinder-meter__fill\s*\{\s*background: var\(--cinder-status-warning-indicator\)/,
+    );
+    expect(
+      render(QuotaMeter, { used: 89, limit: 100 })
+        .container.querySelector('.cinder-quota-meter')
+        ?.getAttribute('data-cinder-quota-state'),
+    ).toBe('under');
+  });
+
+  test('never stretches past a readable width on its own', () => {
+    const css = readFileSync(new URL('./quota-meter.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.cinder-quota-meter\s*\{[^}]*max-inline-size: 28rem/s);
+  });
+
   test('colours a passed soft guide as a warning and a reached hard limit as danger', () => {
     const css = readFileSync(new URL('./quota-meter.css', import.meta.url), 'utf8');
     expect(css).toMatch(

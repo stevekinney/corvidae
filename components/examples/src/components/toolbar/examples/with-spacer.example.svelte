@@ -17,7 +17,7 @@
   <Toolbar.Spacer />
 
   <Toolbar.Group>
-    <Button variant="ghost" size="sm">Preview</Button>
+    <Button variant="secondary" size="sm">Preview</Button>
     <Button size="sm">Publish</Button>
   </Toolbar.Group>
 </Toolbar>

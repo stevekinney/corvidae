@@ -164,6 +164,7 @@ async function assertRows(
   page: import('@playwright/test').Page,
   selector: string,
   scope: import('@playwright/test').Locator = page.locator('body'),
+  drawsDividers = true,
 ) {
   const result = await scope.locator(selector).evaluateAll((rows, expectedSelector) => {
     const pseudo = (row: Element) => getComputedStyle(row, '::after').content !== 'none';
@@ -183,7 +184,7 @@ async function assertRows(
     });
   }, selector);
   expect(result.length, `${selector} must render real option rows`).toBeGreaterThan(0);
-  for (const row of result) expect(row.hasDivider).toBe(row.hasVisibleLaterRow);
+  for (const row of result) expect(row.hasDivider).toBe(drawsDividers && row.hasVisibleLaterRow);
 }
 
 async function openAssertionFixture(
@@ -639,7 +640,8 @@ for (const theme of THEMES) {
       await projects.click();
       await expect(page.locator('.cinder-navigation-item:visible')).toHaveCount(3);
       await expect(page.getByRole('link', { name: 'Standalone second' })).toHaveCount(0);
-      await assertRows(page, '.cinder-navigation-item');
+      // A navigation item draws no row divider in any variant.
+      await assertRows(page, '.cinder-navigation-item', page.locator('body'), false);
       const standalone = page.getByRole('navigation', { name: 'Standalone entries' });
       const standaloneRows = standalone.locator('.cinder-navigation-item');
       const collapsedFirstStandaloneDivider = await standaloneRows
@@ -653,12 +655,14 @@ for (const theme of THEMES) {
       const firstStandaloneDivider = await standaloneRows
         .nth(0)
         .evaluate((row) => getComputedStyle(row, '::after').content);
-      expect(firstStandaloneDivider).not.toBe('none');
+      // A navigation item draws no row divider in any variant, so no row has one however many
+      // are visible.
+      expect(firstStandaloneDivider).toBe('none');
       const secondStandaloneDivider = await standaloneRows
         .nth(1)
         .evaluate((row) => getComputedStyle(row, '::after').content);
       expect(secondStandaloneDivider).toBe('none');
-      await assertRows(page, '.cinder-navigation-item');
+      await assertRows(page, '.cinder-navigation-item', page.locator('body'), false);
     });
 
     test(`dropdown dividers appear only between visible items: combobox ${theme}-${width}`, async ({

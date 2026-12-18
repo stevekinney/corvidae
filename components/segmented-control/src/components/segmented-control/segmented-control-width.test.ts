@@ -49,7 +49,7 @@ describe('SegmentedControl selection indicator', () => {
       '.cinder-segmented-control-option[data-cinder-pressed]',
     ]) {
       expect(declarationsFor(css, selector).get('box-shadow')).toContain(
-        'inset 0 0 0 1px var(--cinder-border-contrast)',
+        'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast)',
       );
     }
   });

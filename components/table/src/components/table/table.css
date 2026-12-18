@@ -78,6 +78,12 @@
     background: var(--cinder-surface-raised);
     /* The fade is opaque in the surface color; see _scroll-fade.css rule 1. */
     --_cinder-scroll-fade-color: var(--cinder-surface-raised);
+    /* The cue is the last 1rem only: a wider ramp washed the numbers beside the edge pale and
+     * hid a sorted column's caret (round four, 375px captures). The darkened edge shadow carries
+     * the rest of the signal. */
+    --_cinder-table-scroll-cue-size: var(--cinder-space-4);
+    /* A shadow is darkness in both themes, never text ink, which glows in dark mode. */
+    --_cinder-table-scroll-cue-edge: var(--cinder-scroll-shadow-color);
   }
 
   /* The page hairline parts a framed table from the white light page; transparent in dark. The frame
@@ -98,6 +104,38 @@
     border: var(--cinder-border-width) solid var(--_cinder-page-edge);
     border-radius: inherit;
     pointer-events: none;
+  }
+
+  /* The scroll cue rides on this same pinned edge. A table wider than its box shows the columns
+   * hard against the frame, so while there is more to scroll to, the edge fades the last visible
+   * column into the surface. The edge is the one overlay proven to stay put as the columns scroll
+   * (the shared `::after` fade is a second sticky box that one 375px capture never drew), so the cue
+   * does not depend on it. The overflow attribute is the scroll box's own measure, set and cleared
+   * as the columns scroll. */
+  .cinder-table-scroll:not([data-cinder-frameless])[data-cinder-overflows-inline-end]::before {
+    /* Two cues, so neither carries the signal alone. The fade is wide enough that a half-cut word
+     * plainly dims rather than merely ends; the inset shadow darkens the trailing edge itself, so a
+     * numeral under the fade still reads as sitting beside more columns. */
+    background: linear-gradient(
+      to right,
+      transparent calc(100% - var(--_cinder-table-scroll-cue-size)),
+      var(--_cinder-scroll-fade-color) calc(100% - var(--cinder-space-1))
+    );
+    box-shadow: inset calc(-1 * var(--cinder-space-1)) 0 var(--cinder-space-2)
+      calc(-1 * var(--cinder-space-1)) var(--_cinder-table-scroll-cue-edge);
+  }
+
+  .cinder-table-scroll:not([data-cinder-frameless])[data-cinder-overflows-inline-end]:is(
+      [dir='rtl'],
+      [dir='rtl'] *
+    )::before {
+    background: linear-gradient(
+      to left,
+      transparent calc(100% - var(--_cinder-table-scroll-cue-size)),
+      var(--_cinder-scroll-fade-color) calc(100% - var(--cinder-space-1))
+    );
+    box-shadow: inset var(--cinder-space-1) 0 var(--cinder-space-2) calc(-1 * var(--cinder-space-1))
+      var(--_cinder-table-scroll-cue-edge);
   }
 
   .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless]) {
@@ -247,6 +285,16 @@
     z-index: 1;
   }
 
+  /* Tabbing to a control or link in a row scrolls it into view, and a pinned header would cover it:
+   * the scroll stops a header's height (3rem) and the caption's below the pin. */
+  .cinder-table[data-cinder-sticky-header]
+    .cinder-table__body
+    :is(a[href], button, input, select, textarea, [tabindex]) {
+    scroll-margin-block-start: calc(
+      var(--cinder-table-caption-height, 0px) + var(--cinder-space-12)
+    );
+  }
+
   /* A pinned header must be opaque; a frameless one takes the page canvas, as its fade does. */
   .cinder-table[data-cinder-frameless][data-cinder-sticky-header] .cinder-table__header {
     background: var(--cinder-surface-canvas);
@@ -278,6 +326,8 @@
     /* A header never wraps (COR-2311): a table that does not fit scrolls sideways in its wrapper. */
     white-space: nowrap;
     text-wrap: nowrap;
+    /* Scrolling a header into view stops short of the scroll fade at the inline end. */
+    scroll-margin-inline: var(--cinder-space-4);
   }
 
   .cinder-table__header-cell[aria-sort='ascending'],
@@ -326,6 +376,22 @@
     padding-block: var(--cinder-space-2);
     text-align: center;
     vertical-align: middle;
+  }
+
+  /* The box is centred on the cell by flex, not by the line box around an inline-block, whose
+   * baseline and descender room lifted every box 2 to 3px above the row's text. */
+  .cinder-table[data-cinder-selectable] .cinder-table__cell--selection > .cinder-checkbox-row,
+  .cinder-table[data-cinder-selectable] .cinder-table__cell--selection > .cinder-checkbox-field,
+  .cinder-table[data-cinder-selectable]
+    .cinder-table__header-cell--selection
+    > .cinder-checkbox-row,
+  .cinder-table[data-cinder-selectable]
+    .cinder-table__header-cell--selection
+    > .cinder-checkbox-field,
+  .cinder-table[data-cinder-selectable] .cinder-table__selection-hit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   /* A framed table's outer cells inset their text by a GroupedList row's 16px, so the first and
@@ -396,8 +462,13 @@
     appearance: none;
     background: none;
     border: none;
-    padding: 0;
-    margin: 0;
+    /* The inline padding gives the inset focus ring room around the label, and the equal negative
+     * margin (with the wider width) keeps the label exactly where an unsortable header puts it. */
+    padding-block: 0;
+    padding-inline: var(--cinder-space-1);
+    margin-block: 0;
+    margin-inline: calc(-1 * var(--cinder-space-1));
+    box-sizing: border-box;
     font: inherit;
     color: inherit;
     cursor: pointer;
@@ -406,7 +477,7 @@
     min-width: 0;
     align-items: center;
     gap: var(--cinder-space-1);
-    width: 100%;
+    width: calc(100% + 2 * var(--cinder-space-1));
     text-align: inherit;
     border-radius: var(--cinder-radius-sm);
     white-space: nowrap;
@@ -424,6 +495,8 @@
 
   .cinder-table__sort-button:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
+    /* Inside the button, so the invisible outline never reaches past a clipping scroll box. */
+    outline-offset: calc(-1 * var(--cinder-ring-width));
     box-shadow: var(--_cinder-focus-ring-shadow);
     /* Lift above sticky thead stacking context only while focused */
     /* cinder-z-index-local: focused cell ring paints above the table's sticky header. */
@@ -447,8 +520,12 @@
   }
 
   @media (hover: hover) {
-    .cinder-table__sort-button:hover {
-      background: color-mix(
+    /* The tint fills the whole header cell, not just the button inside its padding, so a hovered or
+     * tapped sortable column never shows a tinted box floating in an untinted cell (round four). */
+    .cinder-table__header-cell:has(
+      > .cinder-table__header-content > .cinder-table__sort-button:hover
+    ) {
+      background-color: color-mix(
         in oklch,
         var(--cinder-table-header-background, transparent),
         var(--cinder-accent-solid) var(--_cinder-table-hover-accent-share)
@@ -468,7 +545,19 @@
 
   .cinder-table__sort-indicator[data-cinder-direction='ascending'] .cinder-table__sort-chevron-down,
   .cinder-table__sort-indicator[data-cinder-direction='descending'] .cinder-table__sort-chevron-up {
-    opacity: 0.4;
+    /* The direction is one chevron at full strength; the other half of the unsorted double chevron
+     * is gone, not dimmed to a 0.4 that read the same at 16px. */
+    opacity: 0;
+  }
+
+  /* The lone chevron moves to the middle of the 16-unit glyph, so it sits level with the label. */
+  .cinder-table__sort-indicator[data-cinder-direction='ascending'] .cinder-table__sort-chevron-up {
+    translate: 0 5px;
+  }
+
+  .cinder-table__sort-indicator[data-cinder-direction='descending']
+    .cinder-table__sort-chevron-down {
+    translate: 0 -5px;
   }
 
   /* ----------------------------------------
@@ -743,6 +832,9 @@
     display: none;
     justify-content: flex-end;
     padding-block-end: var(--cinder-space-2);
+    /* The control sits flush against the scroll box that holds it, which clips whatever its focus
+     * ring draws outside the box: this inset keeps the whole ring inside. */
+    padding-inline: var(--cinder-space-1);
   }
 
   /* The select is a ghost one, as wide as its longest option and the chevron, and 36px tall even on
@@ -803,14 +895,41 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
+  /* A row whose selection is switched off keeps a box that still reads as a checkbox: the dark
+   * theme's disabled fill is darker than the page, which left a hole with a hairline dash. The mid
+   * disabled fill and a solid control edge keep the shape in both themes. */
+  :is(.cinder-table__cell--selection-disabled, [data-cinder-selection-disabled])
+    .cinder-checkbox:disabled:not(:checked):not(:indeterminate) {
+    background: var(--cinder-fill-disabled);
+    border-style: solid;
+    border-color: var(--cinder-border-control);
+  }
+
   /* The row itself carries the tint in the table; a card draws it on the row's `::after` instead. */
-  .cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current]),
-  .cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current]):hover {
+  .cinder-table
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected]),
+  .cinder-table
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected]):hover {
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
   }
 
+  /* A tint alone is a colour-only cue, so the current or open row also carries a solid bar on its
+   * inline-start edge: it survives a monochrome display and a low-contrast tint. */
+  .cinder-table
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])
+    > :first-child {
+    box-shadow: inset var(--cinder-space-1) 0 0 var(--cinder-accent-solid);
+  }
+
+  .cinder-table
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])
+    > :first-child:is([dir='rtl'], [dir='rtl'] *) {
+    box-shadow: inset calc(-1 * var(--cinder-space-1)) 0 0 var(--cinder-accent-solid);
+  }
+
   @media (forced-colors: active) {
-    .cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current]) {
+    .cinder-table
+      .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected]) {
       outline: 1px solid Highlight;
       outline-offset: -1px;
     }
@@ -828,21 +947,25 @@
 
   @media (hover: hover) {
     .cinder-table__body
-      .cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(
+      .cinder-table__row:not([data-cinder-open], [data-cinder-current], [data-cinder-selected]):has(
         + .cinder-table__row[data-cinder-attached]:hover
       ),
     .cinder-table__body
-      .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current])
+      .cinder-table__row:hover:not(
+        [data-cinder-open],
+        [data-cinder-current],
+        [data-cinder-selected]
+      )
       + .cinder-table__row[data-cinder-attached] {
       background: var(--_cinder-table-row-hover);
     }
   }
 
   .cinder-table
-    .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])
     + .cinder-table__row[data-cinder-attached],
   .cinder-table
-    .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])
     + .cinder-table__row[data-cinder-attached]:hover {
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
   }
@@ -1254,6 +1377,51 @@
       order: 1;
       font-size: var(--cinder-text-sm);
       color: var(--cinder-text-default);
+    }
+    .cinder-table:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]::before {
+      content: attr(data-cinder-stack-label);
+      flex: 0 0 auto;
+      max-inline-size: 40%;
+      margin-inline-end: var(--cinder-space-2);
+      font-size: var(--cinder-text-sm);
+      color: var(--cinder-text-muted);
+    }
+    .cinder-table:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]
+      > * {
+      flex: 1 1 0;
+      min-inline-size: 0;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
         [data-cinder-stack-form='control'],
@@ -1723,6 +1891,45 @@
           )
         )
       )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]::before {
+      content: attr(data-cinder-stack-label);
+      flex: 0 0 auto;
+      max-inline-size: 40%;
+      margin-inline-end: var(--cinder-space-2);
+      font-size: var(--cinder-text-sm);
+      color: var(--cinder-text-muted);
+    }
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]
+      > * {
+      flex: 1 1 0;
+      min-inline-size: 0;
+    }
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
       .cinder-table__cell-text {
       inline-size: auto;
       max-inline-size: 100%;
@@ -2094,24 +2301,6 @@
       .cinder-table__selection-hit
       > .cinder-table__selection-checkbox {
       margin: 0;
-    }
-    @media (any-pointer: coarse) {
-      .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
-          [data-cinder-stack-form='card'],
-          :where(:not([data-cinder-stack-form])):not(
-            :has(
-              > .cinder-table__body
-                > .cinder-table__row
-                > .cinder-table__cell[data-cinder-controls='']
-            )
-          )
-        )
-        .cinder-table__cell--selection
-        .cinder-table__selection-hit::before {
-        content: '';
-        position: absolute;
-        inset: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
-      }
     }
     .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
         [data-cinder-stack-form='card'],
@@ -2658,7 +2847,12 @@
         )
       )
       .cinder-table__body
-      .cinder-table__row:is(:hover, [data-cinder-open], [data-cinder-current]) {
+      .cinder-table__row:is(
+        :hover,
+        [data-cinder-open],
+        [data-cinder-current],
+        [data-cinder-selected]
+      ) {
       background: transparent;
     }
     .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
@@ -2709,7 +2903,11 @@
         )
       )
       .cinder-table__body
-      .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
+      .cinder-table__row:is(
+        [data-cinder-open],
+        [data-cinder-current],
+        [data-cinder-selected]
+      )::after {
       background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
     @media (hover: hover) {
@@ -2724,9 +2922,11 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(
-          + .cinder-table__row[data-cinder-attached]:hover
-        )::after,
+        .cinder-table__row:not(
+          [data-cinder-open],
+          [data-cinder-current],
+          [data-cinder-selected]
+        ):has(+ .cinder-table__row[data-cinder-attached]:hover)::after,
       .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
           [data-cinder-stack-form='card'],
           :where(:not([data-cinder-stack-form])):not(
@@ -2738,7 +2938,11 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current])
+        .cinder-table__row:hover:not(
+          [data-cinder-open],
+          [data-cinder-current],
+          [data-cinder-selected]
+        )
         + .cinder-table__row[data-cinder-attached]::after {
         background: var(--_cinder-table-row-hover);
       }
@@ -2754,7 +2958,7 @@
         )
       )
       .cinder-table__body
-      .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+      .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])
       + .cinder-table__row[data-cinder-attached]::after {
       background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
@@ -2785,7 +2989,7 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:is([data-cinder-open], [data-cinder-current]) {
+        .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected]) {
         outline: none;
       }
     }
@@ -2801,7 +3005,11 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
+        .cinder-table__row:is(
+          [data-cinder-open],
+          [data-cinder-current],
+          [data-cinder-selected]
+        )::after {
         outline: 1px solid Highlight;
         outline-offset: -1px;
       }
@@ -3308,6 +3516,51 @@
           )
         )
       )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]::before {
+      content: attr(data-cinder-stack-label);
+      flex: 0 0 auto;
+      max-inline-size: 40%;
+      margin-inline-end: var(--cinder-space-2);
+      font-size: var(--cinder-text-sm);
+      color: var(--cinder-text-muted);
+    }
+    .cinder-table[data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]
+      > * {
+      flex: 1 1 0;
+      min-inline-size: 0;
+    }
+    .cinder-table[data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
       .cinder-table__cell-text {
       inline-size: auto;
       max-inline-size: 100%;
@@ -3763,6 +4016,45 @@
           )
         )
       )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]::before {
+      content: attr(data-cinder-stack-label);
+      flex: 0 0 auto;
+      max-inline-size: 40%;
+      margin-inline-end: var(--cinder-space-2);
+      font-size: var(--cinder-text-sm);
+      color: var(--cinder-text-muted);
+    }
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]
+      > * {
+      flex: 1 1 0;
+      min-inline-size: 0;
+    }
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
       .cinder-table__cell-text {
       inline-size: auto;
       max-inline-size: 100%;
@@ -4134,24 +4426,6 @@
       .cinder-table__selection-hit
       > .cinder-table__selection-checkbox {
       margin: 0;
-    }
-    @media (any-pointer: coarse) {
-      .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
-          [data-cinder-stack-form='card'],
-          :where(:not([data-cinder-stack-form])):not(
-            :has(
-              > .cinder-table__body
-                > .cinder-table__row
-                > .cinder-table__cell[data-cinder-controls='']
-            )
-          )
-        )
-        .cinder-table__cell--selection
-        .cinder-table__selection-hit::before {
-        content: '';
-        position: absolute;
-        inset: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
-      }
     }
     .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
         [data-cinder-stack-form='card'],
@@ -4698,7 +4972,12 @@
         )
       )
       .cinder-table__body
-      .cinder-table__row:is(:hover, [data-cinder-open], [data-cinder-current]) {
+      .cinder-table__row:is(
+        :hover,
+        [data-cinder-open],
+        [data-cinder-current],
+        [data-cinder-selected]
+      ) {
       background: transparent;
     }
     .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
@@ -4749,7 +5028,11 @@
         )
       )
       .cinder-table__body
-      .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
+      .cinder-table__row:is(
+        [data-cinder-open],
+        [data-cinder-current],
+        [data-cinder-selected]
+      )::after {
       background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
     @media (hover: hover) {
@@ -4764,9 +5047,11 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(
-          + .cinder-table__row[data-cinder-attached]:hover
-        )::after,
+        .cinder-table__row:not(
+          [data-cinder-open],
+          [data-cinder-current],
+          [data-cinder-selected]
+        ):has(+ .cinder-table__row[data-cinder-attached]:hover)::after,
       .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
           [data-cinder-stack-form='card'],
           :where(:not([data-cinder-stack-form])):not(
@@ -4778,7 +5063,11 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current])
+        .cinder-table__row:hover:not(
+          [data-cinder-open],
+          [data-cinder-current],
+          [data-cinder-selected]
+        )
         + .cinder-table__row[data-cinder-attached]::after {
         background: var(--_cinder-table-row-hover);
       }
@@ -4794,7 +5083,7 @@
         )
       )
       .cinder-table__body
-      .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+      .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])
       + .cinder-table__row[data-cinder-attached]::after {
       background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
@@ -4825,7 +5114,7 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:is([data-cinder-open], [data-cinder-current]) {
+        .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected]) {
         outline: none;
       }
     }
@@ -4841,7 +5130,11 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
+        .cinder-table__row:is(
+          [data-cinder-open],
+          [data-cinder-current],
+          [data-cinder-selected]
+        )::after {
         outline: 1px solid Highlight;
         outline-offset: -1px;
       }

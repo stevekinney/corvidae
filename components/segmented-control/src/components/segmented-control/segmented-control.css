@@ -110,10 +110,15 @@
     align-items: center;
     gap: 0;
     padding: 1px;
-    /* The inset track is a tone step, not an outline (COR-2311). */
+    /* The track is a tone step (COR-2311), and a tone step alone is not an edge: the unselected
+       segments sat on a track a shade off the page, so their bounds measured about 1.2:1 and the
+       control did not read as a control. The track draws the control edge as an inset ring, which
+       takes no layout space, so every option and the 1px padding keep their size (Loupe UI-264,
+       round three). */
     border: 0;
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-inset);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);
     /* As wide as its options and no wider (COR-2312): a column container or a
        stretching grid cell never widens the track, and the options never wrap.
        The container scrolls when this is wider than the room it has. */
@@ -245,10 +250,13 @@
     padding: 0;
     border: none;
     background: transparent;
+    box-shadow: none;
   }
 
+  /* Each detached option is its own control, so its resting edge is the control edge, not the
+     structural one that is exempt from 3:1. */
   .cinder-segmented-control[data-cinder-detached] .cinder-segmented-control-option {
-    border: 1px solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-md);
   }
 
@@ -298,7 +306,7 @@
     content: '';
     position: absolute;
     block-size: 60%;
-    border-inline-start: 1px solid var(--cinder-border-muted);
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     transition: opacity var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
   .cinder-segmented-control:not([data-cinder-detached])
@@ -334,13 +342,20 @@
     opacity: 0;
   }
 
+  /* Several options can be pressed at once, and a pressed one hides the separators beside it, so two
+     pressed neighbours would sit edge to edge and fuse into one outlined block. A 2px gap keeps
+     each pressed option a pill of its own. */
+  .cinder-segmented-control[data-cinder-selection-mode='multiple']:not([data-cinder-detached]) {
+    gap: var(--cinder-space-0-5);
+  }
+
   .cinder-segmented-control[data-cinder-orientation='vertical']
     .cinder-segmented-control-option:not(:first-child)::before {
     inset-block-start: 0;
     inline-size: 60%;
     block-size: auto;
     border-inline-start: none;
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-segmented-control[data-cinder-orientation='vertical']
@@ -357,6 +372,19 @@
       :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
     )::before {
     right: unset;
+  }
+
+  /* A vertical tablist is a column of labels beside an indicator bar: every row spans the column
+     and starts its label at the same inline edge, instead of centring each label in a box of its
+     own width, so the labels and the bar share one edge. */
+  .cinder-segmented-control[data-cinder-variant='tablist'][data-cinder-orientation='vertical'] {
+    align-items: stretch;
+  }
+
+  .cinder-segmented-control[data-cinder-variant='tablist'][data-cinder-orientation='vertical']
+    .cinder-segmented-control-option {
+    justify-content: flex-start;
+    text-align: start;
   }
 
   /* ── Size variants ──────────────────────────────────────────────────────── */
@@ -528,7 +556,11 @@
     .cinder-segmented-control-option[data-cinder-pressed]:hover:not(:disabled):not(
         [aria-disabled='true']
       ) {
-      background: var(--cinder-surface-raised-hover);
+      background: color-mix(
+        in oklch,
+        var(--_cinder-segmented-control-pill),
+        var(--cinder-accent-solid) 9%
+      );
     }
   }
 
@@ -560,13 +592,21 @@
      also draws a 1px ring in the contrast tier inside its edge (COR-2312): `--cinder-border-contrast`
      clears 3:1 against the inset track and the raised pill in both themes, which the
      `segmented-control:selected-indicator:*` contrast pairings hold. */
+  /* In dark the raised surface sits 1.06:1 from the inset track, so a ring alone set the choice
+     apart. The pill is the raised surface lifted 13% of the way to white: white is already white
+     in light, so light keeps its pill, and the dark one steps from about 23% to 33% lightness, a
+     fill the eye reads against the track without the ring. */
+  .cinder-segmented-control {
+    --_cinder-segmented-control-pill: color-mix(in oklch, var(--cinder-surface-raised), white 13%);
+  }
+
   .cinder-segmented-control-option[data-cinder-selected],
   .cinder-segmented-control-option[data-cinder-current] {
-    background: var(--cinder-surface-raised);
+    background: var(--_cinder-segmented-control-pill);
     color: var(--cinder-text-default);
     box-shadow:
       var(--cinder-shadow-sm),
-      inset 0 0 0 1px var(--cinder-border-contrast);
+      inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
   .cinder-segmented-control-option-icon {
@@ -594,11 +634,11 @@
   /* ── Pressed (multiple mode) ────────────────────────────────────────────── */
 
   .cinder-segmented-control-option[data-cinder-pressed] {
-    background: var(--cinder-surface-raised);
+    background: var(--_cinder-segmented-control-pill);
     color: var(--cinder-text-default);
     box-shadow:
       var(--cinder-shadow-sm),
-      inset 0 0 0 1px var(--cinder-border-contrast);
+      inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
   /* For the default pill variant: the `[data-cinder-selected]` rule (specificity
@@ -614,12 +654,41 @@
     .cinder-segmented-control-option[data-cinder-pressed]:focus-visible,
   .cinder-segmented-control:not([data-cinder-variant='tablist'])
     .cinder-segmented-control-option[data-cinder-current]:focus-visible {
-    /* The pill is a surface shift, not a fill (focus-ring-policy.md), so it keeps the tight ring. */
+    /* The pill is a surface shift, not a fill (focus-ring-policy.md), so it keeps the tight ring.
+       The inset contrast edge of the resting pill stays under the ring, so focusing a chosen
+       segment never makes it look like a different state. */
     box-shadow:
+      inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),
       0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
       0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
         var(--_cinder-segmented-control-ring, var(--cinder-ring-color));
     z-index: 1;
+  }
+
+  /* Forced-colors drops every background and box-shadow, so the raised pill and its contrast ring
+     vanish and a chosen segment would look like an unchosen one. The chosen segment keeps its
+     fill in the system selection colours, and an idle segment keeps an edge of its own, so
+     choice and option stay legible in the Windows contrast themes. The tablist marks its choice
+     with its own bar, so it takes neither. */
+  @media (forced-colors: active) {
+    .cinder-segmented-control:not([data-cinder-variant='tablist'])
+      .cinder-segmented-control-option:where(
+        :not([data-cinder-selected], [data-cinder-pressed], [data-cinder-current])
+      ) {
+      outline: 1px solid ButtonText;
+      outline-offset: -1px;
+    }
+
+    .cinder-segmented-control:not([data-cinder-variant='tablist'])
+      .cinder-segmented-control-option:is(
+        [data-cinder-selected],
+        [data-cinder-pressed],
+        [data-cinder-current]
+      ) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
   }
 
   /* Forced-colors: selected/pressed segments also need outline fallback. Selection
@@ -658,6 +727,7 @@
     padding: 0;
     border: none;
     background: transparent;
+    box-shadow: none;
   }
 
   /* Suppress the connected-bar separators between attached tablist options. The
@@ -782,14 +852,16 @@
     color: var(--cinder-text-disabled);
   }
 
-  /* A flat face distinguishes an unavailable idle choice on touch screens, too. */
+  /* An unavailable idle choice drops to regular weight, a cue that does not depend on colour and
+     works on touch screens. It paints no fill: a filled chip beside the raised pill read as a
+     second selected or hovered segment, so the raised surface belongs to the selected state alone. */
   .cinder-segmented-control:not([aria-disabled='true']):not([data-cinder-variant='tablist']):not(
       [data-cinder-variant='navigation']
     )[data-cinder-orientation='horizontal']
     .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):not(
       [data-cinder-selected]
     ):not([data-cinder-current]):not([data-cinder-pressed]) {
-    background: var(--cinder-fill-disabled);
+    font-weight: var(--cinder-font-normal);
   }
 
   /* A disabled control reads as disabled at a glance (s2#15): the inset track loses its fill for
@@ -799,7 +871,7 @@
       [data-cinder-detached]
     ) {
     background: transparent;
-    box-shadow: inset 0 0 0 1px var(--cinder-control-border-disabled);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled);
   }
 
   .cinder-segmented-control[aria-disabled='true']:not([data-cinder-variant='tablist'])
@@ -809,6 +881,60 @@
       [data-cinder-pressed]
     ) {
     background: var(--cinder-fill-disabled);
-    box-shadow: inset 0 0 0 1px var(--cinder-control-border-disabled);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled);
+  }
+
+  /* One disabled segment that is also the chosen one keeps its place but not its lift: it takes the
+     same flat disabled fill and edge as a wholly disabled control, so a raised, ringed pill never
+     sits beside enabled segments looking pressed and active (Loupe audit round two, 2026-12-16). */
+  .cinder-segmented-control:not([data-cinder-variant='tablist'])
+    .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):is(
+      [data-cinder-selected],
+      [data-cinder-current],
+      [data-cinder-pressed]
+    ) {
+    background: var(--cinder-fill-disabled);
+  }
+
+  /* Its flat edge gives way to the focus ring while the segment has keyboard focus: an unavailable
+     choice stays focusable, and a focused control must show where focus is. */
+  .cinder-segmented-control:not([data-cinder-variant='tablist'])
+    .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):is(
+      [data-cinder-selected],
+      [data-cinder-current],
+      [data-cinder-pressed]
+    ):not(:focus-visible) {
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled);
+  }
+
+  /* Forced colors drop the raised pill's fill and shadow, which would leave the chosen segment
+     looking like the rest. It takes the system selection colours instead. The tablist and
+     navigation variants mark their choice with an underline, which keeps its own forced-colors
+     treatment. A disabled chosen segment keeps a plain outline, since it cannot take the fill. */
+  @media (forced-colors: active) {
+    .cinder-segmented-control:not([data-cinder-variant='tablist']):not(
+        [data-cinder-variant='navigation']
+      )
+      .cinder-segmented-control-option:is(
+        [data-cinder-selected],
+        [data-cinder-current],
+        [data-cinder-pressed]
+      ):not(:disabled):not([aria-disabled='true']) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    .cinder-segmented-control:not([data-cinder-variant='tablist']):not(
+        [data-cinder-variant='navigation']
+      )
+      .cinder-segmented-control-option:is(
+        [data-cinder-selected],
+        [data-cinder-current],
+        [data-cinder-pressed]
+      ):is(:disabled, [aria-disabled='true']):not(:focus-visible) {
+      outline: var(--cinder-ring-width) solid GrayText;
+      outline-offset: -2px;
+    }
   }
 }

@@ -20,6 +20,14 @@ export type FormFieldProps = {
    * @default true
    */
   labelVisible?: boolean | undefined;
+  /**
+   * Draw the label as a caption tied to the control by `aria-labelledby` instead of a
+   * `<label for>`. Leave it unset: FormField looks up the element carrying `id` once mounted and
+   * switches to a caption when that element is missing or not labelable (a Slider's
+   * `role="slider"` div), so the label never points at nothing. Set `true` or `false` only to
+   * force one rendering.
+   */
+  labelAsCaption?: boolean | undefined;
   /** Helper text rendered below the control; wired into `aria-describedby`. */
   description?: string | undefined;
   /** Rendered after the helper text inside the same paragraph, so it joins `aria-describedby`: a quiet link such as "Where do I get one?". Shown only with `description`. */

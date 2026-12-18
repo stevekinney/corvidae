@@ -18,6 +18,34 @@ function navigation() {
   }));
 }
 
+describe('Sidebar rail rows without an icon', () => {
+  test('show the first letter of the label, never a word broken across lines', () => {
+    const selector =
+      /\.cinder-sidebar\[data-cinder-collapsed\]:not\(\[data-cinder-rail-labels\]\)\s*:is\(\.cinder-side-navigation, \.cinder-sidebar__footer\)\s*:is\(a, button\)\.cinder-navigation-item:not\(\[data-cinder-has-icon\]\):not\(\s*:has\(> svg, > img\)\s*\)/;
+    const row = sidebarCss.match(new RegExp(`${selector.source}\\s*\\{([^}]*)\\}`))?.[1];
+    expect(row).toBeDefined();
+    expect(row).toContain('white-space: nowrap');
+    expect(row).not.toContain('overflow-wrap');
+    expect(row).not.toContain('word-break');
+    const letter = sidebarCss.match(
+      new RegExp(`${selector.source}::first-letter\\s*\\{([^}]*)\\}`),
+    )?.[1];
+    expect(letter).toBeDefined();
+    expect(letter).toContain('font-size: var(--cinder-text-xs)');
+    // The label's own sentence case is the letter shown; an uppercase transform would also be a
+    // section-label style (see sentence-case-labels.slow.test.ts).
+    expect(letter).not.toContain('text-transform');
+  });
+
+  test('the folded group trigger centres its icon and clips enlarged text to the rail', () => {
+    const rule = sidebarCss.match(
+      /\.cinder-sidebar\[data-cinder-collapsed\] \.cinder-side-navigation-group__trigger \{([^}]*)\}/,
+    )?.[1];
+    expect(rule).toContain('align-items: center');
+    expect(rule).toContain('overflow: clip');
+  });
+});
+
 describe('Sidebar railLabels (COR-2315)', () => {
   test('marks the aside only when it is asked to draw the labelled rail', () => {
     const plain = render(Sidebar, { props: { navigation: navigation() } });

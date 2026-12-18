@@ -135,6 +135,28 @@ describe('Banner feature variant', () => {
     expect(container.querySelector('.cinder-banner')).toBeNull();
   });
 
+  test('the dismiss button comes after the actions, so focus follows the visual order', () => {
+    const { container } = render(Banner, {
+      props: {
+        variant: 'feature',
+        title: 'New',
+        children: textSnippet('Try it.'),
+        actions: textSnippet('Start'),
+      },
+    });
+    const dismiss = requiredInstance(
+      container.querySelector('.cinder-banner__dismiss'),
+      HTMLElement,
+    );
+    const actions = requiredInstance(
+      container.querySelector('.cinder-banner__actions'),
+      HTMLElement,
+    );
+    expect(
+      Boolean(dismiss.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_PRECEDING),
+    ).toBe(true);
+  });
+
   test('has no dismiss button when dismissible is false', () => {
     const { container } = render(Banner, {
       props: {

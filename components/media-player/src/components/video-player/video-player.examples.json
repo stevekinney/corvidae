@@ -7,13 +7,13 @@
       "id": "basic",
       "title": "Basic video player",
       "description": "Play, pause, and seek from the media controls. Only https, http, and blob sources load.",
-      "code": "<script lang=\"ts\">\n  import { VideoPlayer } from '@lostgradient/cinder';\n</script>\n\n<VideoPlayer src=\"https://example.com/media/intro.mp4\" label=\"Product introduction\" poster=\"https://example.com/media/intro.jpg\" />\n"
+      "code": "<script lang=\"ts\">\n  import { VideoPlayer } from '@lostgradient/cinder';\n</script>\n\n<VideoPlayer src=\"/media/intro.mp4\" label=\"Product introduction\" poster=\"/media/intro.jpg\" />\n"
     },
     {
       "id": "poster-time",
       "title": "Poster frame from a time offset",
       "description": "A frame from one second in stands in for the poster, so the first frame is not blank. Play still starts at the beginning, not at the poster frame.",
-      "code": "<script lang=\"ts\">\n  import { VideoPlayer } from '@lostgradient/cinder';\n</script>\n\n<VideoPlayer src=\"https://example.com/media/intro.mp4\" label=\"Product introduction\" posterTime={1} />\n"
+      "code": "<script lang=\"ts\">\n  import { VideoPlayer } from '@lostgradient/cinder';\n</script>\n\n<VideoPlayer\n  src=\"https://example.com/media/intro.mp4\"\n  label=\"Product introduction\"\n  posterTime={1}\n/>\n"
     },
     {
       "id": "review",

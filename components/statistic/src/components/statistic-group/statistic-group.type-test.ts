@@ -18,3 +18,14 @@ const stat: typeof Statistic = StatisticGroup.Statistic;
 StatisticGroup satisfies Component<never>;
 
 void stat;
+
+// `size` takes the two Section-style sizes and nothing else.
+type GroupProps = import('./statistic-group.types.ts').StatisticGroupProps;
+const display: Pick<GroupProps, 'size'> = { size: 'display' };
+const standard: Pick<GroupProps, 'size'> = { size: 'default' };
+// @ts-expect-error 'huge' is not a StatisticGroup size
+const huge: Pick<GroupProps, 'size'> = { size: 'huge' };
+
+void display;
+void standard;
+void huge;

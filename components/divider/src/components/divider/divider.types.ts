@@ -1,4 +1,14 @@
+import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
+
+/**
+ * Where the content of a divider with `children` sits along the line.
+ * - `center` draws a line segment on each side of the content.
+ * - `start` puts the content first and runs the line to the end.
+ * - `end` runs the line first and puts the content last.
+ * Values are logical, so they flip in right-to-left layouts.
+ */
+export type DividerLabelAlign = 'center' | 'start' | 'end';
 
 /**
  * Visual tone of the divider line.
@@ -44,6 +54,18 @@ export type DividerProps = HTMLAttributes<HTMLElement> & {
    * @default true
    */
   decorative?: boolean;
+  /**
+   * Content drawn in the line, such as a text label ("Today") or a Button ("Add"). Horizontal
+   * only: it is ignored when `orientation` is `"vertical"`. When present the divider renders a
+   * labelled wrapper that is not a separator, and `decorative` has no effect. The caller owns the
+   * semantics of the content.
+   */
+  children?: Snippet;
+  /**
+   * Where the content sits along the line. Only used with `children`.
+   * @default "center"
+   */
+  labelAlign?: DividerLabelAlign;
   /** Additional class names merged with `.cinder-divider`. */
   class?: string;
 };
@@ -70,6 +92,15 @@ export interface DividerSchemaProps {
    * @default true
    */
   decorative?: boolean;
+  /**
+   * Content drawn in the line, such as a text label or a Button. Horizontal only.
+   */
+  children?: Snippet;
+  /**
+   * Where the content sits along the line. Only used with `children`.
+   * @default "center"
+   */
+  labelAlign?: DividerLabelAlign;
   /** Additional class names merged with `.cinder-divider`. */
   class?: string;
 }

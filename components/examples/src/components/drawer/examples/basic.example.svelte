@@ -39,7 +39,9 @@
   ];
 </script>
 
-<div style="display: flex; flex-direction: column; gap: 1rem; max-width: 32rem;">
+<div
+  style="display: flex; flex-direction: column; gap: 1.5rem; align-items: flex-start; max-width: 32rem;"
+>
   <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
     <Select id={placementId} bind:value={placement} options={placementOptions} label="Placement" />
     <Select id={sizeId} bind:value={size} options={sizeOptions} label="Size" />
@@ -68,7 +70,7 @@
   {#snippet footer()}
     <div style="display: flex; gap: 0.5rem;">
       <Button variant="secondary" label="Cancel" onclick={() => (open = false)} />
-      <Button label="Confirm" onclick={() => (open = false)} />
+      <Button variant="primary" label="Save changes" onclick={() => (open = false)} />
     </div>
   {/snippet}
 </Drawer>

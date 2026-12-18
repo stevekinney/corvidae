@@ -16,8 +16,8 @@
 
 <div style="display: flex; flex-direction: column; gap: 1rem; align-items: flex-start;">
   <Button
-    label="Delete…"
-    variant="secondary"
+    label="Delete workflow…"
+    variant="danger"
     onclick={(event) => {
       triggerRef = event.currentTarget as HTMLElement;
       alsoDeleteSchedule = false;

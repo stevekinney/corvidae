@@ -23,6 +23,12 @@ export type MatrixChartProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
   colorScale?: MatrixColorScale;
   /** Show cell value labels. Default `true`. */
   cellLabelsVisible?: boolean;
+  /** Whether to show the colour key (the ramp with its lowest and highest value) under the chart. Default `true`. */
+  legend?: boolean;
+  /** What the colour encodes, such as `Count` or `Score`, shown beside the colour key. */
+  legendLabel?: string;
+  /** Header of the data table's first column, which names the rows. Falls back to `yField`. */
+  rowHeader?: string;
   /** Pixel height of the chart viewport. Default `280`. */
   height?: number;
   /** Whether the chart is in a loading state. */
@@ -58,6 +64,12 @@ export type MatrixChartSchemaProps = {
   colorScale?: MatrixColorScale;
   /** Show cell value labels. Default `true`. @default true */
   cellLabelsVisible?: boolean;
+  /** Whether to show the colour key (the ramp with its lowest and highest value) under the chart. Default `true`. */
+  legend?: boolean;
+  /** What the colour encodes, such as `Count` or `Score`, shown beside the colour key. */
+  legendLabel?: string;
+  /** Header of the data table's first column, which names the rows. Falls back to `yField`. */
+  rowHeader?: string;
   /** Pixel height of the chart viewport. Default `280`. @default 280 */
   height?: number;
   /** Whether the chart is in a loading state. Default `false`. @default false */

@@ -41,6 +41,12 @@ export type ColorSwatchPickerProps = {
    * so screen readers can announce the control's purpose.
    */
   label: string;
+  /**
+   * Draw `label` as visible text above the swatches, so a person can see what the palette
+   * chooses; the listbox is named by it. Leave it off where a heading or a field label beside
+   * the picker already says so. @default false
+   */
+  labelVisible?: boolean;
   /** Additional classes merged into the listbox `<ul>`. */
   class?: string;
   /** Fired when the selected swatch changes. */

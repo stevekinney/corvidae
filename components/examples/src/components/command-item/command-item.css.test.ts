@@ -86,7 +86,7 @@ describe('command-item active state — tint and WCAG 1.4.11 ring', () => {
       import.meta.resolve('@lostgradient/foundation/components/_row-item.css'),
     );
     expect(shared).toMatch(
-      /\.cinder-_row-item\[data-cinder-active\][\s\S]*?box-shadow:\s*inset\s+0\s+0\s+0\s+1px\s+var\(--cinder-ring-color\)/,
+      /\.cinder-_row-item\[data-cinder-active\][\s\S]*?box-shadow:\s*inset\s+0\s+0\s+0\s+var\(--cinder-ring-width\)\s+var\(--cinder-ring-color\)/,
     );
   });
 

@@ -24,7 +24,13 @@
     { key: 'id', header: 'Order', width: 120, pin: 'left', sortable: true },
     { key: 'customer', header: 'Customer', width: 220, sortable: true },
     { key: 'status', header: 'Status', width: 140 },
-    { key: 'total', header: 'Total', width: 120, getValue: (order) => `$${order.total}` },
+    {
+      key: 'total',
+      header: 'Total',
+      width: 120,
+      align: 'end',
+      getValue: (order) => `$${order.total}`,
+    },
   ];
 
   let columnSizing = $state<Record<string, number>>({});

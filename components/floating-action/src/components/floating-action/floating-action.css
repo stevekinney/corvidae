@@ -16,7 +16,8 @@
     font-size: var(--cinder-text-sm);
     line-height: 1;
 
-    border: none;
+    /* Every variant keeps the same border box; only the neutral fills paint it, below. */
+    border: var(--cinder-border-width) solid transparent;
     border-radius: var(--cinder-radius-full);
 
     cursor: pointer;
@@ -76,7 +77,7 @@
    * ---------------------------------------- */
 
   .cinder-floating-action[data-cinder-size='sm'] {
-    block-size: var(--cinder-space-10);
+    min-block-size: var(--cinder-space-10);
     font-size: var(--cinder-text-xs);
   }
 
@@ -88,8 +89,18 @@
     padding-inline: var(--cinder-space-4);
   }
 
+  /* An extended action carries a text label, so it wraps rather than clipping at large text or in
+     a narrow column: the block size is a minimum, and the pill grows with its lines. */
+  .cinder-floating-action[data-cinder-shape='extended'] {
+    white-space: normal;
+    text-align: center;
+    line-height: var(--cinder-leading-tight);
+    padding-block: var(--cinder-space-2);
+    overflow-wrap: anywhere;
+  }
+
   .cinder-floating-action[data-cinder-size='md'] {
-    block-size: var(--cinder-space-12);
+    min-block-size: var(--cinder-space-12);
     font-size: var(--cinder-text-sm);
   }
 
@@ -102,7 +113,7 @@
   }
 
   .cinder-floating-action[data-cinder-size='lg'] {
-    block-size: var(--cinder-space-16);
+    min-block-size: var(--cinder-space-16);
     font-size: var(--cinder-text-lg);
   }
 
@@ -112,6 +123,18 @@
 
   .cinder-floating-action[data-cinder-size='lg'][data-cinder-shape='extended'] {
     padding-inline: var(--cinder-space-8);
+  }
+
+  /* A floating action is a phone's primary action, so no size sits under the touch minimum: on a
+     coarse pointer the small size grows to it (a circle stays a circle, a pill keeps its width). */
+  @media (any-pointer: coarse) {
+    .cinder-floating-action[data-cinder-size='sm'] {
+      min-block-size: var(--cinder-touch-target-min);
+    }
+
+    .cinder-floating-action[data-cinder-size='sm'][data-cinder-shape='filled'] {
+      inline-size: var(--cinder-touch-target-min);
+    }
   }
 
   /* ----------------------------------------
@@ -135,6 +158,9 @@
   .cinder-floating-action[data-cinder-variant='secondary'] {
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
+    /* Raised is the page colour in light and near it in dark, so a shadow alone left no edge.
+       The control border draws the boundary a person needs to find the button. */
+    border-color: var(--cinder-border-control);
   }
 
   .cinder-floating-action[data-cinder-variant='secondary']:disabled,
@@ -147,6 +173,7 @@
   .cinder-floating-action[data-cinder-variant='surface'] {
     background: var(--cinder-surface);
     color: var(--cinder-text-default);
+    border-color: var(--cinder-border-control);
   }
 
   .cinder-floating-action[data-cinder-variant='surface']:disabled,
@@ -213,7 +240,7 @@
     .cinder-floating-action {
       background: ButtonFace;
       color: ButtonText;
-      border: 1px solid ButtonBorder;
+      border: var(--cinder-border-width) solid ButtonBorder;
       box-shadow: none;
     }
 

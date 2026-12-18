@@ -25,7 +25,7 @@
       "id": "restart-needed",
       "title": "Title and actions",
       "description": "A warning banner with a bold title, a line of detail and two secondary actions.",
-      "code": "<script lang=\"ts\">\n  import { Banner, Button } from '@lostgradient/cinder';\n</script>\n\n<Banner variant=\"warning\" dismissible={false} title=\"1 change waits for a restart\">\n  Workflow claim renew interval. Running work picks up where it stopped; reviews stay waiting.\n  {#snippet actions()}\n    <Button variant=\"secondary\" size=\"sm\" label=\"Revert 1 change\" />\n    <Button variant=\"secondary\" size=\"sm\" label=\"Restart now\" />\n  {/snippet}\n</Banner>\n"
+      "code": "<script lang=\"ts\">\n  import { Banner, Button } from '@lostgradient/cinder';\n</script>\n\n<Banner variant=\"warning\" dismissible={false} title=\"1 change waits for a restart\">\n  Workflow claim renew interval. Running work picks up where it stopped; reviews stay waiting.\n  {#snippet actions()}\n    <Button variant=\"secondary\" size=\"sm\" label=\"Revert 1 change\" />\n    <Button variant=\"primary\" size=\"sm\" label=\"Restart now\" />\n  {/snippet}\n</Banner>\n"
     },
     {
       "id": "presets",
@@ -43,7 +43,7 @@
       "id": "feature",
       "title": "Feature banner",
       "description": "An announcement with glyph art, an indigo wash, a bold title, one muted line and trailing actions. It is a labelled region, not a status, and below 560px of its own width the actions drop under the words.",
-      "code": "<script lang=\"ts\">\n  import { Banner, Button } from '@lostgradient/cinder';\n  import Sparkles from '@lucide/svelte/icons/sparkles';\n</script>\n\n<Banner variant=\"feature\" title=\"Plan a night out with friends\">\n  Pick three bars and share one link; everyone votes before you go.\n  {#snippet art()}\n    <Sparkles aria-hidden=\"true\" />\n  {/snippet}\n  {#snippet actions()}\n    <Button variant=\"primary\" size=\"sm\" label=\"Start a plan\" />\n    <Button variant=\"ghost\" size=\"sm\" label=\"Not now\" />\n  {/snippet}\n</Banner>\n"
+      "code": "<script lang=\"ts\">\n  import { Banner, Button } from '@lostgradient/cinder';\n  import Sparkles from '@lucide/svelte/icons/sparkles';\n</script>\n\n<Banner variant=\"feature\" title=\"Plan a night out with friends\">\n  Pick three bars and share one link; everyone votes before you go.\n  {#snippet art()}\n    <Sparkles aria-hidden=\"true\" />\n  {/snippet}\n  {#snippet actions()}\n    <Button variant=\"primary\" size=\"sm\" label=\"Start a plan\" />\n  {/snippet}\n</Banner>\n"
     }
   ]
 }

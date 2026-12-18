@@ -334,6 +334,26 @@ describe('createExampleMountHelpers().mountScenario', () => {
     expect(element.hasAttribute('data-example-preview-ready')).toBeFalse();
   });
 
+  it('holds the preview-ready marker until pending output has finished', async () => {
+    (window as CinderWindow).__CINDER_SCENARIOS__ = { basic: Probe };
+    const { mountScenario } = createExampleMountHelpers({ mountErrors: {} });
+    const element = document.createElement('div');
+    element.id = 'example-mount-basic';
+    document.body.appendChild(element);
+
+    const cleanup = mountScenario('basic')(element);
+    flushSync();
+    const pending = document.createElement('div');
+    pending.setAttribute('data-state', 'pending');
+    element.appendChild(pending);
+    await tick();
+
+    expect(element.hasAttribute('data-example-preview-ready')).toBeFalse();
+    pending.setAttribute('data-state', 'rendered');
+    await waitFor(() => expect(element.getAttribute('data-example-preview-ready')).toBe(''));
+    cleanup();
+  });
+
   it('reports an invalid lazy module as a settled mount failure', async () => {
     (window as CinderWindow).__CINDER_SCENARIO_LOADERS__ = {
       invalid: async () => ({ default: 'not a component' }),

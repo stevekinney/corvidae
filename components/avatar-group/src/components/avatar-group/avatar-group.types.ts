@@ -34,8 +34,10 @@ export type AvatarGroupProps = AvatarGroupRootAttributes & {
    */
   maxVisible?: number;
   /**
-   * Non-negative CSS length token for the amount each item overlaps its predecessor.
-   * @default "0.75rem"
+   * Non-negative CSS length for the amount each item overlaps its predecessor. Omit it and the
+   * overlap is 18% of the avatar size, so a stack reads at every size and shape. A larger
+   * value is capped at 22% of the avatar size so initials stay legible.
+   * @default "18% of the avatar size"
    */
   overlap?: string;
   /**
@@ -74,8 +76,10 @@ export interface AvatarGroupSchemaProps {
    */
   maxVisible?: number;
   /**
-   * Non-negative CSS length token for the amount each item overlaps its predecessor.
-   * @default "0.75rem"
+   * Non-negative CSS length for the amount each item overlaps its predecessor. Omit it and the
+   * overlap is 18% of the avatar size, so a stack reads at every size and shape. A larger
+   * value is capped at 22% of the avatar size so initials stay legible.
+   * @default "18% of the avatar size"
    */
   overlap?: string;
   /**

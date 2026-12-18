@@ -1,7 +1,7 @@
 /**
  * Playground-side tests for the example-harness strip (#399). The transform
- * itself lives in `strip-example-harness.ts`, and its fixture/unit suite is
- * `strip-example-harness-transform.test.ts`. This file covers the two things
+ * itself lives in component-tooling's `scripts/lib/strip-example-harness.ts`, and its
+ * fixture/unit suite is `strip-example-harness-transform.test.ts` beside it. This file covers the two things
  * that need the playground's own surroundings:
  *
  *   1. Route integration: {@link exampleSnippetResponse} turns a successful strip
@@ -20,9 +20,9 @@ import { describe, expect, it } from 'bun:test';
 
 import { compile } from 'svelte/compiler';
 
+import { stripExampleHarness } from '@lostgradient/component-tooling/scripts/lib/strip-example-harness.ts';
 import { listExampleFiles } from './example-files.test-support.ts';
 import { exampleSnippetResponse } from './playground-server.ts';
-import { stripExampleHarness } from './strip-example-harness.ts';
 
 describe('exampleSnippetResponse — route glue', () => {
   it('returns a 200 text/plain stripped snippet on success', async () => {

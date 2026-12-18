@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import type { PinInputProps } from './pin-input.types.ts';
 
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
@@ -259,7 +260,7 @@
     >
       {label}
       {#if resolvedRequired}
-        <span class="cinder-_required-marker" aria-hidden="true"></span>
+        <RequiredMarker />
       {/if}
     </span>
   {/if}

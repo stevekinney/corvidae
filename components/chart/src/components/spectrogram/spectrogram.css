@@ -1,10 +1,23 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '@lostgradient/spinner/components/spinner/spinner.css';
+@import '../_chart-state/chart-state.css';
+@import '@lostgradient/table/components/table/table.css';
 @layer cinder.components {
   .cinder-spectrogram {
     display: grid;
+    /* `1fr` alone lets a wide child (the frame table) stretch the column past the container, and
+       the whole page scrolls sideways. `minmax(0, 1fr)` makes the column the container's width. */
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
     gap: var(--cinder-space-3);
     color: var(--_cinder-chart-foreground, currentColor);
     background: var(--_cinder-chart-background, transparent);
+  }
+
+  .cinder-spectrogram__note {
+    margin: 0;
+    color: var(--_cinder-chart-muted, var(--cinder-text-muted));
+    font-size: var(--cinder-text-xs);
   }
 
   .cinder-spectrogram__description {
@@ -15,6 +28,7 @@
 
   .cinder-spectrogram__viewport {
     position: relative;
+    min-inline-size: 0;
   }
 
   .cinder-spectrogram svg {
@@ -24,22 +38,34 @@
   }
 
   .cinder-spectrogram__cell {
-    stroke: color-mix(in oklch, var(--_cinder-chart-grid, currentColor), transparent 88%);
+    stroke: color-mix(in oklch, var(--_cinder-chart-grid, currentColor), transparent 72%);
     stroke-width: 0.5;
+  }
+
+  /* The colour key under the heatmap: low value, the ramp, high value. */
+  .cinder-spectrogram__legend {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-2);
+    color: var(--_cinder-chart-muted, var(--cinder-text-muted));
+    font-size: var(--cinder-text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cinder-spectrogram__legend-ramp {
+    flex: 1 1 auto;
+    min-inline-size: 4rem;
+    max-inline-size: 16rem;
+    block-size: var(--cinder-space-2);
+    border-radius: var(--cinder-radius-full);
+    /* The low end of the ramp is a faint tint that all but vanishes on a white page; a control
+       border keeps the key's whole length visible. */
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
+    box-sizing: content-box;
   }
 
   .cinder-spectrogram__tick-label {
     fill: var(--_cinder-chart-muted, currentColor);
     font-size: var(--cinder-text-xs);
-  }
-
-  .cinder-spectrogram__state {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    color: var(--_cinder-chart-muted, currentColor);
-    background: var(--_cinder-chart-background, transparent);
-    z-index: 1;
   }
 }

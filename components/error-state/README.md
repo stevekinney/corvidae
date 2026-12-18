@@ -7,5 +7,4 @@ The Cinder `error-state` family: `error-state`. `@lostgradient/cinder` depends o
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

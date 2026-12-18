@@ -20,7 +20,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--cinder-space-2);
-    align-items: center;
+    align-items: end;
+    /* The time and the zone are one short answer, so the pair is held to a readable width. */
+    max-inline-size: 28rem;
   }
 
   /* TimeField composes FormFieldFrame itself, which puts the nested Input
@@ -32,12 +34,44 @@
      so this single selector covers it regardless of whether a future
      TimeField variant ever does pass Input its own label. */
   .cinder-time-field__controls > .cinder-input-field {
-    flex: 0 1 12rem;
+    /* Both controls grow into the same basis, so when the pair wraps on a phone they stack at one
+       width with their right edges aligned instead of ragged. */
+    flex: 1 1 12rem;
     inline-size: auto;
   }
 
+  /* The zone is drawn like a Select: the native control with its own caret removed and the shared
+     field chevron over it, so it reads as one of Cinder's selects beside the Input. The wrapper
+     takes the zone's place in the row. */
+  .cinder-time-field__timezone-control {
+    position: relative;
+    display: block;
+    min-inline-size: 12rem;
+  }
+
+  /* The zone carries a visible caption above it, so the select is never a bare value; the row
+     aligns to the bottom so the time Input and the select still sit on one line. */
+  .cinder-time-field__timezone-group {
+    display: grid;
+    gap: var(--cinder-space-1);
+    flex: 1 1 12rem;
+  }
+
+  .cinder-time-field__timezone-label {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+  }
+
+  .cinder-time-field__timezone:disabled + .cinder-_field-chevron {
+    color: var(--cinder-text-disabled);
+  }
+
   .cinder-time-field__timezone {
-    flex: 0 1 14rem;
+    display: block;
+    inline-size: 100%;
+    appearance: none;
+    cursor: pointer;
     min-height: var(--cinder-control-height-md);
     /* padding-block matches .cinder-input's space-1-5 (input.css) so the
        timezone select and its sibling time Input share the same vertical
@@ -62,11 +96,11 @@
        two boxes of matched height, border, and radius, but mismatched
        type, still don't read as a pair. */
     font-family: inherit;
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
     background: var(--cinder-surface-raised);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     /* Long IANA identifiers (e.g. 'America/Argentina/ComodRivadavia', 33
        chars) exceed what the fixed 12-14rem box can show. This clips

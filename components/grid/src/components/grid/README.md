@@ -37,7 +37,7 @@ Use `minItemWidth` for intrinsic responsive grids without adding media queries:
 | `class` | `string` | no | — | Custom class merged with `.cinder-grid`. |
 | `columnGap` | `string` | no | — | Column gap override. Wins over `gap` for columns. |
 | `columns` | `string` \| `integer` | no | — | Positive integer number of equal-width columns or a full CSS `grid-template-columns` value. Numeric values render as `repeat(<columns>, minmax(0, 1fr))`. |
-| `gap` | `string` | no | — | Uniform row and column gap. |
+| `gap` | `string` | no | — | Row and column gap. One value sets both; two values, as in the CSS `gap` shorthand, set the row gap and then the column gap, such as `"var(--cinder-space-4) var(--cinder-space-8)"`. |
 | `minItemWidth` | `string` | no | — | Minimum item width for an intrinsic auto-fill grid. When present, this takes precedence over `columns`. |
 | `narrowCollapseEnabled` | `boolean` | no | `false` | Enables a single-column fallback when the Grid element's border-box width is 48rem or less and resets direct Grid.Item placement to auto flow. |
 | `rowGap` | `string` | no | — | Row gap override. Wins over `gap` for rows. |

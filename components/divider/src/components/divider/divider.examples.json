@@ -13,13 +13,31 @@
       "id": "inset",
       "title": "Inset divider",
       "description": "Horizontal rule shortened by --cinder-space-2 on each side.",
-      "code": "<script lang=\"ts\">\n  import { Divider } from '@lostgradient/cinder';\n</script>\n\n<div\n  style=\"display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--cinder-border-muted); border-radius: var(--cinder-radius-md);\"\n>\n  <span>Item one</span>\n  <Divider inset />\n  <span>Item two</span>\n  <Divider inset />\n  <span>Item three</span>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Divider } from '@lostgradient/cinder';\n</script>\n\n<div\n  style=\"display: flex; flex-direction: column; gap: var(--cinder-space-3); padding: var(--cinder-space-4); border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-md);\"\n>\n  <span>Item one</span>\n  <Divider inset />\n  <span>Item two</span>\n  <Divider inset />\n  <span>Item three</span>\n</div>\n"
     },
     {
       "id": "vertical",
       "title": "Vertical divider",
       "description": "Vertical separator between toolbar groups in a flex row.",
-      "code": "<script lang=\"ts\">\n  import { Divider } from '@lostgradient/cinder';\n</script>\n\n<div\n  style=\"display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--cinder-border-muted); border-radius: var(--cinder-radius-md);\"\n>\n  <span>Bold</span>\n  <span>Italic</span>\n  <Divider orientation=\"vertical\" />\n  <span>Insert link</span>\n  <span>Insert image</span>\n  <Divider orientation=\"vertical\" />\n  <span>Preview</span>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Divider } from '@lostgradient/cinder';\n</script>\n\n<div\n  style=\"display: inline-flex; align-items: center; gap: var(--cinder-space-3); padding: var(--cinder-space-2) var(--cinder-space-3); border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-md);\"\n>\n  <span>Bold</span>\n  <span>Italic</span>\n  <Divider orientation=\"vertical\" tone=\"strong\" />\n  <span>Insert link</span>\n  <span>Insert image</span>\n  <Divider orientation=\"vertical\" tone=\"strong\" />\n  <span>Preview</span>\n</div>\n"
+    },
+    {
+      "id": "section-label",
+      "title": "Start-aligned section label",
+      "description": "labelAlign start puts the label first and runs the line to the end; labelAlign end mirrors it.",
+      "code": "<script lang=\"ts\">\n  import { Divider } from '@lostgradient/cinder';\n</script>\n\n<div\n  style=\"display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-md);\"\n>\n  <Divider labelAlign=\"start\">\n    {#snippet children()}Notifications{/snippet}\n  </Divider>\n  <span>Build finished</span>\n  <span>New comment on your pull request</span>\n  <Divider labelAlign=\"end\">\n    {#snippet children()}Archived{/snippet}\n  </Divider>\n  <span>Deploy succeeded</span>\n</div>\n"
+    },
+    {
+      "id": "with-button",
+      "title": "Divider with a button",
+      "description": "A Button in the line for an inline action such as Add.",
+      "code": "<script lang=\"ts\">\n  import { Button, Divider } from '@lostgradient/cinder';\n</script>\n\n<div\n  style=\"display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-md);\"\n>\n  <span>Name: Ada Lovelace</span>\n  <span>Email: ada@example.com</span>\n  <Divider>\n    {#snippet children()}\n      <Button variant=\"secondary\" size=\"sm\" label=\"Add\" />\n    {/snippet}\n  </Divider>\n  <span>No members yet.</span>\n</div>\n"
+    },
+    {
+      "id": "with-label",
+      "title": "Divider with a label",
+      "description": "A text label centred in the line, for a date or section break.",
+      "code": "<script lang=\"ts\">\n  import { Divider } from '@lostgradient/cinder';\n</script>\n\n<div\n  style=\"display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-md);\"\n>\n  <span>Ada: Did the build go out?</span>\n  <span>Grace: Yes, a few minutes ago.</span>\n  <Divider>\n    {#snippet children()}Today{/snippet}\n  </Divider>\n  <span>Ada: Great, thanks.</span>\n  <span>Grace: Anytime.</span>\n</div>\n"
     }
   ]
 }

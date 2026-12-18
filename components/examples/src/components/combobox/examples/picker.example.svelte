@@ -41,19 +41,21 @@
   let selected = $state('chat');
 </script>
 
-<Combobox
-  id={fieldId}
-  label="Workflow"
-  required
-  presentation="picker"
-  placeholder="Pick a workflow"
-  searchPlaceholder="Search workflows"
-  options={workflows}
-  groupCountVisible={false}
-  noMatchLabel={(query) => `No workflows match “${query}”.`}
-  bind:value={selected}
->
-  {#snippet footer()}
-    No match? <a href="/workflows/new">Create one</a>
-  {/snippet}
-</Combobox>
+<div style="max-inline-size: 24rem;">
+  <Combobox
+    id={fieldId}
+    label="Workflow"
+    required
+    presentation="picker"
+    placeholder="Pick a workflow"
+    searchPlaceholder="Search workflows"
+    options={workflows}
+    groupCountVisible={false}
+    noMatchLabel={(query) => `No workflows match “${query}”.`}
+    bind:value={selected}
+  >
+    {#snippet footer()}
+      No match? <a href="/workflows/new">Create one</a>
+    {/snippet}
+  </Combobox>
+</div>

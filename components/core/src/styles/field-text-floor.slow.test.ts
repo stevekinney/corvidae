@@ -99,11 +99,14 @@ describe('the field text floor (UI-125)', () => {
     for (const id of PINNED_CONTROLS) {
       expect(controls.has(id)).toBe(true);
     }
+    // A read is `max(<floor>, <token>)`, or, last, `max(<token or 1em>, <floor>)`: a control that
+    // inherits its row's size (the inline Select, tree items) says `1em`.
+    // `field-text-floor-sweep.slow.test.ts` covers every text-entry rule.
     for (const [id, css] of controls) {
       const reads = [...css.matchAll(new RegExp(`${FLOOR}[^;]*;`, 'g'))].map((match) => match[0]);
       for (const read of reads) {
         expect(read, `${id} reads the floor`).toMatch(
-          /^--_cinder-field-text-floor, 0px\), var\(--cinder-text-[a-z0-9-]+\)\);$/,
+          /^--_cinder-field-text-floor(?:, 0px\), var\(--cinder-text-[a-z0-9-]+\)|\))\);$/,
         );
       }
     }

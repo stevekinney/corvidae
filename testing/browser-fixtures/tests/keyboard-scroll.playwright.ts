@@ -228,6 +228,11 @@ for (const theme of ['light', 'dark'] as const) {
     });
     const scroller = page.locator('#example-mount-overflow .cinder-marquee__viewport');
     await page.locator('#before-scrolling-marquee').focus();
+    // The pause button is drawn by default, above the viewport, so it takes the first Tab.
+    await page.keyboard.press('Tab');
+    await expect(
+      page.locator('#example-mount-overflow .cinder-marquee__control').first(),
+    ).toBeFocused();
     await page.keyboard.press('Tab');
     await expectFocusIndicator(scroller);
     await expect(scroller).toHaveCSS('overflow-x', 'auto');

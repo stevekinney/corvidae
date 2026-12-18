@@ -233,8 +233,12 @@
   .cinder-approval-card__file-list {
     display: flex;
     flex-direction: column;
+    min-inline-size: 0;
     max-block-size: 14rem;
     overflow-y: auto;
+    /* Only the list scrolls down. A path or a copy button wider than the card wraps and shrinks
+     * inside it, so a long path never makes the list scroll sideways at 320px or 200% text. */
+    overflow-x: clip;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -244,6 +248,7 @@
    * border; the glyph is what marks the line as a file. */
   .cinder-approval-card__file {
     display: flex;
+    min-inline-size: 0;
     align-items: flex-start;
     gap: var(--cinder-space-2);
     padding-block: var(--cinder-space-0-5);
@@ -289,7 +294,9 @@
   .cinder-approval-card__file .cinder-approval-card__file-copy {
     flex: 0 0 auto;
     margin-inline-start: auto;
-    padding: var(--cinder-space-1);
+    /* The icon-only copy button is a box of one em with no padding, so its glyph is the em. A
+     * padding here came out of that box and left a glyph of about 5px; 1rem is the icon size. */
+    font-size: 1rem;
     border: none;
   }
 
@@ -427,14 +434,19 @@
     margin-inline-start: auto;
   }
 
+  /* Deny, Approve with edits and Approve are one row of one height. An irreversible Approve is an
+   * InlineConfirm, whose button is the small size, so without a shared floor it stood 4px shorter
+   * than the Deny beside it. */
+  .cinder-approval-card__action-buttons .cinder-button {
+    min-block-size: var(--cinder-control-height-md);
+  }
+
   .cinder-approval-card__editor {
     display: flex;
     flex-direction: column;
-    gap: var(--cinder-space-2);
-    border: 1px solid var(--cinder-border-muted);
-    border-radius: var(--cinder-radius-md);
-    padding: var(--cinder-space-3);
-    background: var(--cinder-surface-inset);
+    /* No box of its own: the JSON editor draws its own border, and a bordered, filled panel around
+     * it made a box inside a box inside the card. The field and its button stack on the card. */
+    gap: var(--cinder-space-3);
   }
 
   .cinder-approval-card__editor-actions {
@@ -450,11 +462,9 @@
    * ---------------------------------------- */
 
   .cinder-approval-card__readonly-summary {
+    /* A flat line of text on the card's own surface: no border, no fill, no padding. A box inside
+     * the card would be a box in a box. */
     margin: 0;
-    border: 1px solid var(--cinder-border-muted);
-    border-radius: var(--cinder-radius-md);
-    padding: var(--cinder-space-3);
-    background: var(--cinder-surface-inset);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
   }
@@ -466,8 +476,7 @@
 
   .cinder-approval-card__readonly-summary[data-cinder-state='approved'],
   .cinder-approval-card__readonly-summary[data-cinder-state='approved_with_edits'] {
-    border-color: var(--cinder-status-success-border);
-    background: var(--cinder-status-success-background);
+    /* The sentence names the state; the tone only echoes it. */
     color: var(--cinder-status-success-text);
   }
 
@@ -564,7 +573,7 @@
     flex-direction: column;
     gap: var(--cinder-gap-stack);
     box-sizing: border-box;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
     padding: var(--cinder-space-3);
     background: var(--cinder-surface-raised);
@@ -769,6 +778,21 @@
   .cinder-approval-card__input-toggle:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  /* The disclosures answer a pointer: the words step up to the default text colour, and sink a
+   * little further while pressed. */
+  @media (hover: hover) {
+    .cinder-approval-card__input-toggle:hover,
+    .cinder-approval-card__said-toggle:hover {
+      color: var(--cinder-text-default);
+    }
+  }
+
+  .cinder-approval-card__input-toggle:active,
+  .cinder-approval-card__said-toggle:active {
+    color: var(--cinder-text-default);
+    background: var(--cinder-surface-pressed);
   }
 
   .cinder-approval-card__input-toggle:not(.cinder-disclosure-trigger) svg {
@@ -1014,6 +1038,16 @@
     margin-inline-start: calc(-1 * var(--cinder-button-padding-x-sm));
   }
 
+  /* The toggle is pulled back past the card's text column (and sits at the edge of a group's
+   * surface), and the surface clips whatever paints outside it, so its ring is drawn inside the
+   * button instead of outside it. */
+  .cinder-approval-card
+    :is(.cinder-approval-card__row-actions, .cinder-approval-card__action-row)
+    .cinder-button.cinder-approval-card__note-toggle:focus-visible {
+    outline-offset: calc(-1 * var(--cinder-ring-width));
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
   /* On a card 30rem or wider the words never squeeze, clip or wrap: one line at the label's own
    * width, in the batch row layout as well as the single card. */
   .cinder-approval-card
@@ -1085,7 +1119,7 @@
     inline-size: 100%;
     min-inline-size: 0;
     box-sizing: border-box;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
     padding: var(--cinder-space-3);
     background: var(--cinder-surface-raised);
@@ -1434,6 +1468,15 @@
     text-align: start;
   }
 
+  /* A command is read, so it wraps; one unbroken token (a path, a hash, a URL) wraps inside the
+   * block too, and never widens the card to the length of the line. */
+  .cinder-approval-card__command,
+  .cinder-approval-card__command .cinder-code-block {
+    min-inline-size: 0;
+    max-inline-size: calc(100% + 2 * var(--_cinder-approval-card-command-padding));
+    overflow-wrap: anywhere;
+  }
+
   /* A receipt's details name the command ("Command", as they name the note and the result), and
    * the name stands on the card's text edge like those labels; only the code well hangs past it. */
   .cinder-approval-card__receipt-details .cinder-approval-card__command {
@@ -1590,6 +1633,14 @@
     font-size: var(--cinder-text-sm);
   }
 
+  /* A detail is the page's own content and draws no edge, so two in a stack would run together;
+   * a hairline and the stack gap above it say where one approval ends and the next begins. */
+  .cinder-approval-card--detail + .cinder-approval-card--detail {
+    margin-block-start: var(--cinder-space-6);
+    padding-block-start: var(--cinder-space-6);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
   .cinder-approval-card__detail-header {
     display: flex;
     flex-direction: column;
@@ -1744,7 +1795,7 @@
     align-items: flex-start;
     gap: var(--cinder-space-3);
     box-sizing: border-box;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
     padding: var(--cinder-space-3) var(--cinder-space-4);
     background: var(--cinder-surface);
@@ -1928,6 +1979,8 @@
         .button-size-medium,
         .button-size-large
       ) {
+      /* The row layout's Deny and Approve keep the Button's painted height, as Add note beside them
+       * does; the 44px target is the Button's hit-area pseudo-element. */
       min-inline-size: var(--cinder-touch-target-min);
       max-inline-size: none;
       white-space: nowrap;

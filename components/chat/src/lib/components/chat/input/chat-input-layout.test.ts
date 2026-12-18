@@ -74,14 +74,13 @@ describe('ChatInput layout CSS', () => {
     expect(chatInputSource).not.toContain('MarkdownEditor');
   });
 
-  test('keeps the attachment strip one content-sized row that scrolls sideways', async () => {
+  test('keeps the attachment strip a content-sized row that wraps and never clips a chip', async () => {
     const chatInputSource = stripCssComments(await Bun.file(chatInputPath).text());
     expect(chatInputSource).not.toContain('data-expanded');
     const base = cssBlocks(chatInputSource, '.chat-input-attachments {')[0] ?? '';
-    expectDeclaration(base, 'flex-flow', 'row nowrap');
-    expectDeclaration(base, 'overflow-x', 'auto');
+    expectDeclaration(base, 'flex-flow', 'row wrap');
     expect(base).not.toContain('max-block-size');
-    expect(base).not.toContain('overflow-y');
+    expect(base).not.toContain('overflow');
   });
 
   test('moves the notice bar actions to a row of their own instead of clipping its words under them', async () => {
@@ -123,6 +122,20 @@ describe('ChatInput layout CSS', () => {
     expect(chatInputSource).toContain('padding-block-end: var(--cinder-space-0-5, 0.125rem);');
   });
 
+  test('wraps the footer controls of a composer that is folded instead of running under Send', async () => {
+    const chatInputSource = stripCssComments(await Bun.file(chatInputPath).text());
+    const folded = cssBlocks(
+      chatInputSource,
+      '.chat-input[data-controls-folded] .chat-input-footer-left {',
+    )[0];
+    expectDeclaration(folded ?? '', 'flex-wrap', 'wrap');
+  });
+
+  test('never hides the glyph of the icon-only Send and Stop in a compact composer', async () => {
+    const chatInputSource = stripCssComments(await Bun.file(chatInputPath).text());
+    expect(chatInputSource).not.toMatch(/\.chat-input-send svg\)?\s*\{\s*display:\s*none/);
+  });
+
   test('does not flex-shrink Attach below its compact Cinder face on a fine pointer', async () => {
     const chatInputSource = stripCssComments(await Bun.file(chatInputPath).text());
     const attach = cssBlocks(
@@ -132,5 +145,13 @@ describe('ChatInput layout CSS', () => {
 
     expect(attach).toBeDefined();
     expectDeclaration(attach ?? '', 'flex', '0 0 1.75rem');
+  });
+
+  test('holds a composer on its own to the transcript measure, centred', async () => {
+    const chatInputSource = stripCssComments(await Bun.file(chatInputPath).text());
+    const shell = cssBlocks(chatInputSource, '.chat-input-shell {')[0] ?? '';
+
+    expectDeclaration(shell, 'max-inline-size', 'var(--cinder-chat-message-max-width, 48rem)');
+    expectDeclaration(shell, 'margin-inline', 'auto');
   });
 });

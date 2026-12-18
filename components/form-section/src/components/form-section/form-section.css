@@ -13,6 +13,12 @@
     margin: 0;
   }
 
+  /* A form is read down one column: left alone, a section on a wide page stretched a postal code to
+     the page's width. :where() keeps the cap at no specificity so a consumer class can lift it. */
+  :where(.cinder-form-section) {
+    max-inline-size: 48rem;
+  }
+
   /* ----------------------------------------
  * Heading / Legend
  * ---------------------------------------- */
@@ -20,7 +26,9 @@
   .cinder-form-section__heading,
   .cinder-form-section__legend {
     display: block;
-    font-size: var(--cinder-text-sm);
+    /* One step above the field labels beneath it (text-xs), so a section reads as a heading and
+       not as one more run of equal-weight text. */
+    font-size: var(--cinder-text-base);
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-snug);
     color: var(--cinder-text-default);
@@ -58,6 +66,14 @@
 
   .cinder-form-section__legend > .cinder-form-section__meta {
     margin-inline-start: var(--cinder-space-2);
+  }
+
+  /* A heading, or a title row, that leads straight into the fields (no description between) gives
+     them the same breathing room a description does, so the first label never sits flush under it. */
+  .cinder-form-section__heading:has(+ .cinder-form-section__grid),
+  .cinder-form-section__title:has(+ .cinder-form-section__grid),
+  .cinder-form-section__legend:has(+ .cinder-form-section__grid) {
+    margin-block-end: var(--cinder-space-3);
   }
 
   /* ----------------------------------------
@@ -109,6 +125,41 @@
   @container cinder-form-section (min-width: 80rem) {
     .cinder-form-section[data-columns='4'] .cinder-form-section__grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* A last field that would sit alone on a row takes the row, so a grid of three never ends in a
+     lone half-width field beside empty space. The span follows the columns the grid has at that
+     width: two columns from 40rem, three from 60rem. */
+  @container cinder-form-section (min-width: 40rem) {
+    .cinder-form-section:not([data-grouped='true']):is(
+        [data-columns='2'],
+        [data-columns='3'],
+        [data-columns='4']
+      )
+      .cinder-form-section__grid
+      > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @container cinder-form-section (min-width: 60rem) {
+    .cinder-form-section:not([data-grouped='true']):is([data-columns='3'], [data-columns='4'])
+      .cinder-form-section__grid
+      > :last-child:nth-child(odd) {
+      grid-column: auto;
+    }
+
+    .cinder-form-section:not([data-grouped='true']):is([data-columns='3'], [data-columns='4'])
+      .cinder-form-section__grid
+      > :last-child:nth-child(3n + 1) {
+      grid-column: 1 / -1;
+    }
+
+    .cinder-form-section:not([data-grouped='true']):is([data-columns='3'], [data-columns='4'])
+      .cinder-form-section__grid
+      > :last-child:nth-child(3n + 2) {
+      grid-column: span 2;
     }
   }
 

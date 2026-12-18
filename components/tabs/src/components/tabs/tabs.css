@@ -34,14 +34,27 @@
     inline-size: 100%;
   }
 
+  /* A vertical rail sits beside its panel while the panel keeps a readable measure. When the root
+   * is too narrow for both, the panel wraps below the rail instead of squeezing, so a phone never
+   * gets a clipped rail. The root is its own container, so a container query could not restyle it;
+   * wrapping needs no query. */
   .cinder-tabs[data-cinder-orientation='vertical'] {
     flex-direction: row;
+    flex-wrap: wrap;
+    inline-size: 100%;
+  }
+
+  .cinder-tabs[data-cinder-orientation='vertical'] > .cinder-tab-panel {
+    flex: 1 1 14rem;
+    min-inline-size: 0;
   }
 
   /* The narrow form's select, drawn in place of the hidden tab bar: one full-width control above
      the panels. */
   .cinder-tabs__collapse {
     inline-size: 100%;
+    /* A select for a handful of short labels never spans a wide container. */
+    max-inline-size: 24rem;
   }
 
   .cinder-tabs__collapse .cinder-select {
@@ -61,7 +74,7 @@
   .cinder-tab-list {
     display: flex;
     gap: var(--cinder-space-1);
-    border-bottom: 1px solid var(--cinder-border-muted);
+    border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
     min-inline-size: 0;
     overflow-x: auto;
     overscroll-behavior-inline: contain;
@@ -84,8 +97,14 @@
 
   .cinder-tab-list[data-cinder-orientation='vertical'] {
     flex-direction: column;
+    flex: 0 0 auto;
+    max-inline-size: 100%;
     border-bottom: none;
-    border-inline-end: 1px solid var(--cinder-border-muted);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+    /* The tabs stop short of the divider so a focused tab's ring is not flush with it; the active
+       stripe reaches across this gap to the divider (below). */
+    padding-inline-end: var(--_cinder-tab-list-divider-gap);
+    --_cinder-tab-list-divider-gap: var(--cinder-space-1);
     align-self: stretch;
   }
 
@@ -176,7 +195,7 @@
   .cinder-tab-list[data-cinder-orientation='vertical'] .cinder-tab[data-cinder-active]::after {
     top: 0;
     bottom: 0;
-    right: -1px;
+    right: calc(-1px - var(--_cinder-tab-list-divider-gap, 0px));
     width: 2px;
     height: auto;
   }
@@ -196,6 +215,9 @@
    * inset-ring convention. */
   .cinder-tab:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
+    /* Drawn inside the box, like the inset ring, so even the transparent outline never pokes past
+       the clipping tab strip. */
+    outline-offset: calc(var(--cinder-ring-width) * -1);
     box-shadow: inset 0 0 0 var(--cinder-ring-width)
       var(--_cinder-tab-ring, var(--cinder-ring-color));
   }
@@ -214,6 +236,10 @@
 
   .cinder-tab[data-cinder-disabled] {
     color: var(--cinder-text-disabled);
+    /* Disabled and idle text colours sit about 8 lightness points apart because both stay readable
+       (COR-2303), so a disabled tab also drops a weight: a second cue that is not colour (Loupe
+       audit decisions, 2026-12-15). */
+    font-weight: var(--cinder-font-normal);
     cursor: not-allowed;
   }
 
@@ -269,17 +295,6 @@
        needs: the panel adds no top padding of its own on top of the gap. */
     .cinder-tabs > .cinder-tab-panel {
       padding-block-start: 0;
-    }
-
-    .cinder-tabs[data-cinder-orientation='vertical'] {
-      flex-direction: column;
-    }
-
-    .cinder-tabs[data-cinder-orientation='vertical'] .cinder-tab-list {
-      flex-direction: row;
-      border-inline-end: none;
-      border-bottom: 1px solid var(--cinder-border-muted);
-      align-self: stretch;
     }
   }
 

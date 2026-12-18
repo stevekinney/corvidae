@@ -53,10 +53,22 @@
       case 'valid':
         return `Valid (${editorState.activeDraft})`;
       case 'invalid':
-        return `Invalid${editorState.validationResult.errors.length > 0 ? ` — ${editorState.validationResult.errors.length} errors` : ''}`;
+        return `Invalid${editorState.validationResult.errors.length > 0 ? ` — ${editorState.validationResult.errors.length} ${editorState.validationResult.errors.length === 1 ? 'error' : 'errors'}` : ''}`;
       case 'pending':
         return 'Validating…';
     }
+  });
+
+  // A compile warning that only restates a listed error ("Invalid schema found at #/type: Keyword
+  // ...") is the same sentence twice; it is written out, with its badge, only when it adds news.
+  const compileWarningIsNew = $derived.by(() => {
+    const compileError = editorState.validationResult.compileError;
+    if (!compileError) return false;
+    const listed = localValidationErrorCount === 0 ? editorState.validationResult.errors : [];
+    return !listed.some(
+      (validationError) =>
+        validationError.message !== '' && compileError.includes(validationError.message),
+    );
   });
 
   // ---- Roving tabindex ----
@@ -166,10 +178,25 @@
 >
   <div class="cinder-jse-toolbar__left">
     <Badge variant={validationBadgeVariant}>{validationBadgeText}</Badge>
-    {#if editorState.validationResult.compileError}
+    {#if compileWarningIsNew}
       <Badge variant="warning" title={editorState.validationResult.compileError}
         >Compile warning</Badge
       >
+      <!-- The badge's tooltip cannot be opened by touch, so the reason is written out too. -->
+      <p class="cinder-jse-toolbar__errors cinder-jse-toolbar__compile-warning">
+        {editorState.validationResult.compileError}
+      </p>
+    {/if}
+    {#if localValidationErrorCount === 0 && editorState.validationStatus === 'invalid' && editorState.validationResult.errors.length > 0}
+      <!-- The count alone never says what is wrong or where: each message is listed with its path. -->
+      <ul class="cinder-jse-toolbar__errors">
+        {#each editorState.validationResult.errors as validationError, errorIndex (errorIndex)}
+          <li>
+            <code>{validationError.path || '(root)'}</code>
+            {validationError.message}
+          </li>
+        {/each}
+      </ul>
     {/if}
   </div>
 
@@ -200,7 +227,7 @@
     </Button>
     <CopyButton value={editorState.copyValue} label="Copy JSON" />
     <Button
-      variant="secondary"
+      variant="ghost"
       size="sm"
       iconOnly
       label="Revert"

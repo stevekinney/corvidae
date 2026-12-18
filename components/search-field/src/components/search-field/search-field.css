@@ -57,8 +57,10 @@
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    inline-size: 1.25rem;
-    block-size: 1.25rem;
+    /* Drawn at 24px, the WCAG 2.5.8 target floor, and allowed to grow with the text size: a fixed
+       box clipped the glyph and its hit area at 200% text. */
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
     padding: 0;
     background: transparent;
     border: none;
@@ -130,7 +132,7 @@
     line-height: 1;
     color: var(--cinder-text-muted);
     background: var(--cinder-surface-inset);
-    border: 1px solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-sm);
   }
 }

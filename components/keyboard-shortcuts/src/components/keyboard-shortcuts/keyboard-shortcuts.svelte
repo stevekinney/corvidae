@@ -9,6 +9,10 @@
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Kbd from '@lostgradient/kbd/components/kbd/kbd.svelte';
+  import {
+    isApplePlatform,
+    resolveShortcutKey,
+  } from '@lostgradient/foundation/utilities/shortcut-keys.ts';
   import type { KeyboardShortcutsProps } from './keyboard-shortcuts.types.ts';
 
   let {
@@ -25,13 +29,20 @@
   const baseId = $props.id();
   const groupHeadingId = (index: number) => `${baseId}-group-${index}`;
 
+  // The platform is read after mount, so server markup and the first client render agree (the
+  // main modifier is Control) and an Apple machine switches to Command once hydrated.
+  let apple = $state(false);
+  $effect(() => {
+    apple = isApplePlatform();
+  });
+
   /**
    * Build a screen-reader–friendly label for a key combo.
-   * Falls back to joining keys with " plus " when no keysLabel is provided.
+   * Falls back to the keys' spoken names joined with " plus " when no keysLabel is provided.
    */
   function resolveKeysLabel(keys: string[], keysLabel: string | undefined = undefined): string {
     if (keysLabel) return keysLabel;
-    return keys.join(' plus ');
+    return keys.map((key) => resolveShortcutKey(key, apple).spoken).join(' plus ');
   }
 </script>
 
@@ -67,7 +78,7 @@
               <!-- Visual presentation via Kbd. aria-hidden so the sr-only span is the announced text. -->
               <span aria-hidden="true" class="cinder-keyboard-shortcuts__keys-visual">
                 {#each shortcut.keys as key, index (key + index)}
-                  <Kbd label={key} size="sm" />
+                  <Kbd label={resolveShortcutKey(key, apple).glyph} size="sm" />
                   {#if index < shortcut.keys.length - 1}
                     <span class="cinder-keyboard-shortcuts__separator">+</span>
                   {/if}

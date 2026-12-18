@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Sortable data table';
   export const description =
-    'Multiple sortable columns with a scrollable wrapper. Sort state is bound and rows are reordered via $derived.';
+    'Multiple sortable columns that fit their container and stack as cards on a phone, with a Sort by control that names the active sort. Sort state is bound and rows are reordered via $derived.';
 </script>
 
 <script lang="ts">
@@ -47,4 +47,4 @@
   });
 </script>
 
-<DataTable caption="Top contributors" {columns} rows={sortedContributors} bind:sort scrollable />
+<DataTable caption="Top contributors" {columns} rows={sortedContributors} bind:sort fit />

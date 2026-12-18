@@ -20,7 +20,7 @@ All interactive controls carry explicit `aria-label` attributes that identify th
 - "Remove action 1 of PR Review Rule"
 - "Move PR Review Rule up"
 - "Move PR Review Rule down"
-- "Remove PR Review Rule"
+- "Remove PR Review Rule" (a rule holding conditions or actions needs a second press, labeled "Confirm removing PR Review Rule and everything in it"; Escape or leaving the button cancels)
 - "Add condition to PR Review Rule"
 - "Add action to PR Review Rule"
 

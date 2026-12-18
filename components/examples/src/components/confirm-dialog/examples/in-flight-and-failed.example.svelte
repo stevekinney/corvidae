@@ -35,7 +35,7 @@
 <div style="display: flex; flex-direction: column; gap: 1rem; align-items: flex-start;">
   <Button
     label="Delete Order checker"
-    variant="secondary"
+    variant="danger"
     onclick={(event) => {
       triggerRef = event.currentTarget as HTMLElement;
       presses = 0;
@@ -63,7 +63,9 @@
   busyLabel="Deleting…"
   closeOnConfirm={false}
   {busy}
-  error={failed ? 'Nothing was deleted.' : undefined}
+  error={failed
+    ? 'Nothing was deleted. The server did not answer, so press Delete agent to try again.'
+    : undefined}
   errorTitle={failed ? 'Couldn’t delete the agent.' : undefined}
   onConfirm={confirm}
   onCancel={() => clearTimeout(timer)}

@@ -1,5 +1,8 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '@lostgradient/table/components/table/table.css';
+@import '../_internal/chart-data-table.css';
+@import '@lostgradient/spinner/components/spinner/spinner.css';
+@import '../_chart-state/chart-state.css';
 @import '../_internal/chart-tooltip.css';
 @layer cinder.components {
   .cinder-line-chart {
@@ -26,7 +29,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--cinder-space-1);
-    border: 1px solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-sm);
     background: var(--_cinder-chart-background, transparent);
     color: inherit;
@@ -61,6 +64,33 @@
 
   .cinder-line-chart__legend button[aria-pressed='false'] span {
     opacity: 0.55;
+  }
+
+  /* A legend entry is a toggle: it answers the pointer and carries its off state in more than
+     colour (a struck label), and its height meets the 2rem the other compact controls keep. */
+  .cinder-line-chart__legend button {
+    min-block-size: 2rem;
+    transition: background-color var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  .cinder-line-chart__legend button:hover {
+    background: var(--cinder-surface-hover);
+  }
+
+  .cinder-line-chart__legend button:active {
+    background: var(--cinder-surface-pressed);
+  }
+
+  .cinder-line-chart__legend button[aria-pressed='false'] {
+    text-decoration: line-through;
+  }
+
+  /* A one-series legend is a label, not a control: no border, no hover, nothing to press. */
+  .cinder-line-chart__legend-key {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
+    font-size: var(--cinder-text-sm);
   }
 
   .cinder-line-chart__legend span {
@@ -179,16 +209,6 @@
 
   .cinder-line-chart__tick-label {
     opacity: 0.72;
-  }
-
-  .cinder-line-chart__state {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    color: var(--_cinder-chart-muted, currentColor);
-    background: var(--_cinder-chart-background, transparent);
-    z-index: 1;
   }
 
   @media (prefers-reduced-motion: reduce) {

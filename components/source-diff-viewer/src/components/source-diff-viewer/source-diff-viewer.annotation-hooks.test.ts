@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -498,5 +499,25 @@ describe('SourceDiffViewer: two-instance isolation', () => {
 
     expect(firstSelection).toMatchObject({ startLine: 2 });
     expect(secondCallCount).toBe(0);
+  });
+});
+
+describe('SourceDiffViewer: annotation control styling', () => {
+  const css = readFileSync(new URL('./source-diff-viewer.css', import.meta.url), 'utf8');
+
+  test('the control joins its line in the same row instead of starting a row of its own', () => {
+    expect(css).toMatch(/__line \{[^}]*grid-auto-flow: column/s);
+    expect(css).toMatch(
+      /__annotation-control \{[^}]*margin-block: calc\(-1 \* var\(--cinder-space-1\)\)/s,
+    );
+  });
+
+  test('the control is a 24px target with hover, pressed and an inside focus ring', () => {
+    expect(css).toMatch(
+      /__annotation-control \{[^}]*inline-size: 1\.5rem;[^}]*block-size: 1\.5rem/s,
+    );
+    expect(css).toMatch(/__annotation-control:hover \{[^}]*background/s);
+    expect(css).toMatch(/__annotation-control:active \{[^}]*background/s);
+    expect(css).toMatch(/__annotation-control:focus-visible \{[^}]*box-shadow: inset/s);
   });
 });

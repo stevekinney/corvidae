@@ -197,6 +197,24 @@ describe('checkComponentCssSource', () => {
     }
   });
 
+  it('allows a private sibling component folder import', () => {
+    const root = mkdtempSync(join(tmpdir(), 'component-css-private-folder-ok-'));
+    try {
+      const componentDirectory = join(root, 'src/components/example');
+      const privateDirectory = join(root, 'src/components/_shared-state');
+      mkdirSync(componentDirectory, { recursive: true });
+      mkdirSync(privateDirectory, { recursive: true });
+      writeFileSync(
+        join(privateDirectory, 'shared-state.css'),
+        `${LAYER_ORDER_PRELUDE}\n@layer cinder.components { .cinder-_shared-state {} }\n`,
+      );
+      const source = `${LAYER_ORDER_PRELUDE}\n@import '../_shared-state/shared-state.css';\n@layer cinder.components { .cinder-example {} }`;
+      expect(checkComponentCssSource(source, join(componentDirectory, 'example.css'))).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('rejects a missing private stylesheet target', () => {
     const root = mkdtempSync(join(tmpdir(), 'component-css-private-'));
     try {

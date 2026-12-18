@@ -49,9 +49,19 @@
   class={classNames('cinder-speed-dial-action', customClassName)}
   data-cinder-label-placement={labelPlacement}
   data-cinder-open={context.isOpen ? '' : undefined}
+  data-cinder-disabled={disabled ? '' : undefined}
   data-cinder-direction={context.direction}
 >
-  <FloatingAction {...rest} {id} size="sm" aria-label={label} {disabled} onclick={handleClick}>
+  <!-- An action with no visible label still names itself on hover: the native title carries it. -->
+  <FloatingAction
+    title={labelPlacement === 'none' ? label : undefined}
+    {...rest}
+    {id}
+    size="sm"
+    aria-label={label}
+    {disabled}
+    onclick={handleClick}
+  >
     {@render icon?.()}
   </FloatingAction>
 

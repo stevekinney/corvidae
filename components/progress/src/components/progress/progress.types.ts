@@ -14,7 +14,24 @@ export type ProgressSize = 'xs' | 'sm' | 'md' | 'lg';
  * `label` does NOT satisfy this — it only feeds `aria-valuetext` (the announced
  * status string), not the element's accessible name.
  */
-export type ProgressProps = {
+export type ProgressProps = ProgressBaseProps &
+  (
+    | {
+        /** Accessible name applied directly to the progressbar element. */
+        ariaLabel: string;
+        /** Id of a visible element that names the progressbar; wins over `ariaLabel`. */
+        ariaLabelledby?: string;
+      }
+    | {
+        /** Accessible name applied directly to the progressbar element. */
+        ariaLabel?: string;
+        /** Id of a visible element that names the progressbar; wins over `ariaLabel`. */
+        ariaLabelledby: string;
+      }
+  );
+
+/** The props of {@link ProgressProps} that do not name the progressbar. */
+type ProgressBaseProps = {
   /** Current progress value. Omit for indeterminate. */
   value?: number;
   /** Maximum value. Defaults to 100. */
@@ -28,18 +45,6 @@ export type ProgressProps = {
    * name — supply `ariaLabel` or `ariaLabelledby` for that.
    */
   label?: string;
-  /**
-   * Accessible name applied directly to the progressbar element when no
-   * visible label element is present in the page. Required unless
-   * `ariaLabelledby` is supplied.
-   */
-  ariaLabel?: string;
-  /**
-   * Id of a visible element that serves as the accessible name for the
-   * progressbar. Prefer this over `ariaLabel` when a visible label exists.
-   * Required unless `ariaLabel` is supplied.
-   */
-  ariaLabelledby?: string;
   /** Additional class names merged with `.cinder-progress`. */
   class?: string;
 };

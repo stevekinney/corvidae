@@ -185,3 +185,36 @@ describe('Backdrop body-scroll lock', () => {
     expect(document.body.style.overflow).toBe('');
   });
 });
+
+describe('Backdrop foreground', () => {
+  test('sets a theme-following text colour so children stay legible on the scrim', async () => {
+    const css = await Bun.file(new URL('./backdrop.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-backdrop \{[^}]*color: var\(--cinder-text-default\);/s);
+  });
+});
+
+describe('Backdrop isolation', () => {
+  function mountWithPage(props: { open: boolean; isolated?: boolean }) {
+    const page = document.createElement('main');
+    const button = document.createElement('button');
+    page.append(button);
+    const target = document.createElement('div');
+    document.body.append(page, target);
+    const view = render(Backdrop, { props, target });
+    return { page, view };
+  }
+
+  test('marks the page behind the scrim inert while it is open, and restores it on close', async () => {
+    const { page, view } = mountWithPage({ open: true });
+    await Promise.resolve();
+    expect(page.hasAttribute('inert')).toBe(true);
+    view.unmount();
+    expect(page.hasAttribute('inert')).toBe(false);
+  });
+
+  test('leaves the page alone when isolated is false', async () => {
+    const { page } = mountWithPage({ open: true, isolated: false });
+    await Promise.resolve();
+    expect(page.hasAttribute('inert')).toBe(false);
+  });
+});

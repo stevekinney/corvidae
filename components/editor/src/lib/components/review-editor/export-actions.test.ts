@@ -53,7 +53,7 @@ function mountActions() {
 }
 
 async function chooseSummary(view: ReturnType<typeof mountActions>): Promise<void> {
-  await fireEvent.click(view.getByRole('button', { name: 'Copy to clipboard' }));
+  await fireEvent.click(view.getByRole('button', { name: 'Copy as' }));
   await fireEvent.click(await view.findByText('Summary (for LLM)'));
 }
 
@@ -99,7 +99,7 @@ describe('ExportActions copy outcomes', () => {
       });
       Object.defineProperty(document, 'execCommand', { configurable: true, value: () => copied });
       const view = mountActions();
-      const trigger = view.getByRole('button', { name: 'Copy to clipboard' });
+      const trigger = view.getByRole('button', { name: 'Copy as' });
       await fireEvent.click(trigger);
       const item = await view.findByText('Summary (for LLM)');
       const focus = spyOn(HTMLElement.prototype, 'focus');
@@ -127,5 +127,15 @@ describe('ExportActions copy outcomes', () => {
     await waitFor(() => expect(execCommand).toHaveBeenCalledWith('copy'));
     expect(announcement(view)).toBe('');
     expect(view.queryByText('Copied!')).toBeNull();
+  });
+});
+
+describe('the export trigger names itself in sight', () => {
+  test('draws the word "Copy as" beside the glyph, not only for assistive technology', () => {
+    const view = mountActions();
+    const trigger = view.getByRole('button', { name: 'Copy as' });
+    const label = trigger.querySelector('.export-trigger-label');
+    expect(label?.textContent).toBe('Copy as');
+    expect(label?.classList.contains('cinder-sr-only')).toBe(false);
   });
 });

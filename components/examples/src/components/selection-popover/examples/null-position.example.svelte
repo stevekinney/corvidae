@@ -49,14 +49,20 @@
 
   <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
     <span bind:this={anchorElement} style="display: inline-flex;">
-      <Button label="Show popover" onclick={showPopover} />
+      <Button
+        label="Show popover"
+        aria-expanded={isOpen && position !== null}
+        aria-controls={popoverId}
+        onclick={showPopover}
+      />
     </span>
     <Button label="Clear position (set null)" onclick={clearPosition} disabled={!isOpen} />
     <Button label="Restore position" onclick={restorePosition} disabled={!isOpen} />
   </div>
 
   <p style="margin: 0; font-size: var(--cinder-text-sm); color: var(--cinder-text-muted);">
-    Status: open={isOpen}, position={position ? `{x:${position.x},y:${position.y}}` : 'null'}
+    Status: open={isOpen}, position={position ? `{x:${position.x},y:${position.y}}` : 'null'}. Clear
+    position and Restore position stay disabled until the popover has been shown.
   </p>
 </div>
 

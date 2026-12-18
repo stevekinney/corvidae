@@ -1,4 +1,5 @@
 import {
+  capNationalDigits,
   computeNationalResult,
   digitsOnly,
   formatNationalAsYouType,
@@ -76,8 +77,8 @@ export function createPhoneInputState(options: StateOptions) {
         return;
       }
     }
-    const digits = digitsOnly(rawValue);
     const country = options.getCountry();
+    const digits = capNationalDigits(country, rawValue);
     const result = computeNationalResult(country, digits);
     options.setDisplay(result.formatted);
     submit(options, {

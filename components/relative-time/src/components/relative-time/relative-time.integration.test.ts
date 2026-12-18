@@ -122,6 +122,33 @@ describe('RelativeTime', () => {
     }
   });
 
+  test('inSentence writes a leading day word in lower case and leaves other labels alone', () => {
+    const realNow = Date.now;
+    Date.now = () => Date.UTC(2026, 10, 2, 16, 46);
+    try {
+      const props = {
+        date: Date.UTC(2026, 10, 1, 22, 12),
+        timeZone: 'America/Chicago',
+        locale: 'en-US',
+        tick: false,
+      };
+      const inline = render(RelativeTime, { ...props, inSentence: true });
+      expect(inline.container.querySelector('time')?.textContent).toBe('yesterday, 4:12 PM');
+      cleanup();
+      const standalone = render(RelativeTime, props);
+      expect(standalone.container.querySelector('time')?.textContent).toBe('Yesterday, 4:12 PM');
+      cleanup();
+      const minutes = render(RelativeTime, {
+        ...props,
+        date: Date.now() - 4 * 60_000,
+        inSentence: true,
+      });
+      expect(minutes.container.querySelector('time')?.textContent).toBe('4 min ago');
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
   test('absolute format never reads relative and puts the relative reading in the tooltip', () => {
     const realNow = Date.now;
     Date.now = () => Date.UTC(2026, 10, 2, 16, 46);

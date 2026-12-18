@@ -9,16 +9,24 @@
     align-items: center;
     justify-content: center;
     gap: var(--cinder-space-1-5);
-    white-space: nowrap;
+    /* Words wrap when the button runs out of room, so a long label grows the button taller and is
+       never clipped, cut to an ellipsis or pushed past its container. The cap keeps the button
+       inside its container, and `break-word` breaks a single word longer than the container
+       without letting a short word shrink the button below its own width. */
+    white-space: normal;
+    overflow-wrap: break-word;
+    max-inline-size: 100%;
     text-decoration: none;
 
     font-weight: var(--cinder-font-medium);
     font-size: var(--cinder-text-sm);
-    line-height: 1;
+    /* A second line needs room to breathe. A single line is still as tall as the size's
+       `min-height` (every size's padding plus 1.25em is below it), so nothing grows at rest. */
+    line-height: 1.25;
 
     background: var(--cinder-button-background);
     color: var(--cinder-button-foreground);
-    border: 1px solid var(--cinder-button-border);
+    border: var(--cinder-border-width) solid var(--cinder-button-border);
     border-radius: var(--cinder-button-radius);
 
     cursor: pointer;
@@ -69,6 +77,9 @@
  * each variant's own colors so loading buttons don't read as permanently-disabled.
  */
   .cinder-button[data-cinder-loading] {
+    /* The pinned width and the spinner leave the words no room to wrap: they overflow evenly into
+       the padding on one line, as the spinner rule below describes. */
+    white-space: nowrap;
     cursor: progress;
     /* Full strength by default, as the Save in flight frame draws it. A page that dims the
        button while it works (Connecting…) sets the token on it. */
@@ -96,8 +107,10 @@
     display: inline-block;
     width: 0.75em;
     height: 0.75em;
-    border: 2px solid currentColor;
-    border-inline-end-color: transparent;
+    /* A faint full ring with a bright arc on it, so a frozen frame (reduced motion) still reads as
+       a ring being worked and never as a stray letter C. */
+    border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+    border-inline-end-color: currentColor;
     border-radius: 50%;
     animation: cinder-button-spin var(--cinder-duration-spin) linear infinite;
   }
@@ -110,7 +123,7 @@
  * is disproportionately thick and reads as a chunky ring. Drop to 1px for xs only.
  */
   .cinder-button.button-size-extra-small[data-cinder-loading]::after {
-    border-width: 1px;
+    border-width: var(--cinder-border-width);
   }
 
   @keyframes cinder-button-spin {
@@ -158,6 +171,8 @@
     font-size: var(--cinder-button-font-size-md);
     padding: var(--cinder-button-padding-y-md) var(--cinder-button-padding-x-md);
     min-height: var(--cinder-button-height-md);
+    /* A Button is a pill (COR-2310, COR-2312): the radius token is the whole radius. The corner a
+       badge inside follows is the same radius. */
     border-radius: var(--cinder-button-radius-md);
     --_cinder-button-corner: var(--cinder-button-radius-md);
     --_cinder-button-padding-y: var(--cinder-button-padding-y-md);
@@ -181,7 +196,7 @@
       0px,
       calc(
         var(--_cinder-button-corner, var(--cinder-button-radius)) -
-          var(--_cinder-button-padding-y, 0px) - 1px
+          var(--_cinder-button-padding-y, 0px) - var(--cinder-border-width)
       )
     );
   }
@@ -329,35 +344,21 @@
   }
 
   /* ----------------------------------------
-   * Label — the `label` prop's words, bounded.
-   * A button holding a label is never wider than its container and may shrink below its words
-   * inside a flex or grid row. When the room is short of the words, the label wraps between them
-   * onto another line and the button grows taller, so every word stays on screen; at 200% text
-   * an ellipsis would hide the end of the action (WCAG 1.4.4). A label that fits keeps its one
-   * line and the button its height. A single word too long for the room breaks inside itself.
-   * The icons and the shortcut hint keep their room (`flex-shrink: 0`). Content passed as
-   * children is laid out by the caller and is not wrapped, so the cap is not applied to it.
-   * This reverses COR-2339, which kept the label on one line and cut it with an ellipsis: Loupe's
-   * UI-002 probe found labels cut short at 200% text, and WCAG 1.4.4 needs the whole action
-   * readable there, so the owner chose wrapping over a truncated label.
+   * Label — the `label` prop's words, never clipped (COR-2339).
+   * A button is never wider than its container, and a label too long for the room wraps onto a
+   * second line, so the button grows taller and every word stays visible: nothing is cut to an
+   * ellipsis, nothing depends on a hover title, and a person at 200% text size reads the whole
+   * label. Words passed as children wrap the same way, because the root wraps them. The icons and
+   * the shortcut hint keep their room (`flex-shrink: 0`).
    * ---------------------------------------- */
-
-  .cinder-button:has(> .cinder-button__label) {
-    max-inline-size: 100%;
-    min-inline-size: 0;
-  }
 
   .cinder-button__label {
     display: block;
-    min-inline-size: 0;
-    white-space: normal;
-    overflow-wrap: break-word;
-    text-align: center;
     text-wrap: balance;
-    /* The button's `line-height: 1` would set wrapped lines touching; one line of a fitting
-       label still sits in the button's own height, as the block padding hands it back. */
-    line-height: 1.25;
-    margin-block: -0.125em;
+    /* A flex item never shrinks below its longest unbroken word by default, so a 30-character
+       token kept the label (and its `break-word`) wider than the capped button and spilled out of
+       it. Letting the label shrink to the button's width is what lets `break-word` break it. */
+    min-inline-size: 0;
   }
 
   /* While loading, the button script pins the resting width and the spinner joins the row. The
@@ -538,9 +539,27 @@
   .cinder-button[data-cinder-icon-only].button-variant-ghost-danger[aria-disabled='true']:not(
       [data-cinder-loading]
     ) {
-    background: var(--cinder-surface-inset);
+    /* The box keeps its edge but loses its fill. The enabled icon-only ghost is a faint wash on
+       the surface; a disabled one painted the heavier inset fill, so a row of disabled toolbar
+       icons read as filled and louder than the enabled one beside them (Loupe audit round two,
+       2026-12-16). A disabled control recedes. */
+    background: transparent;
     color: var(--cinder-text-disabled);
     border-color: var(--cinder-border-muted);
+  }
+
+  /* A disabled destructive icon keeps a faint danger hint. The disabled treatment replaces every
+     tone, so a disabled trash beside a disabled pencil drew the same grey circle and the row
+     read as two edit controls (Loupe audit round four). The edge stays in the danger border
+     colour and the glyph is the danger text softened toward the surface, still plainly recessed. */
+  .cinder-button[data-cinder-icon-only].button-variant-ghost-danger:disabled:not(
+      [data-cinder-loading]
+    ),
+  .cinder-button[data-cinder-icon-only].button-variant-ghost-danger[aria-disabled='true']:not(
+      [data-cinder-loading]
+    ) {
+    color: color-mix(in oklab, var(--cinder-status-danger-text), var(--cinder-surface) 45%);
+    border-color: var(--cinder-status-danger-border);
   }
 
   /* quiet — an icon-only ghost button that rests as the bare glyph, for a toolbar (the shell's
@@ -558,8 +577,11 @@
     /* Ring uses --cinder-ring-color for consistency with primary and to keep a
        single focus semantic; the bright fill-accent is reserved for fills/text. */
     --_cinder-button-ring: var(--cinder-ring-color);
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 88%);
-    color: var(--cinder-accent-text);
+    /* The soft accent pair: in dark a 24% fill and a label mixed toward white (Loupe audit round
+       two, 2026-12-16), because the 16% fill was 1.3:1 from a dark page and the label read weak
+       on it. Light is unchanged (16%, 6.3:1). */
+    background: var(--cinder-accent-soft-background);
+    color: var(--cinder-accent-soft-text);
     border-color: transparent;
   }
 
@@ -648,7 +670,7 @@
     }
 
     .cinder-button.button-variant-soft:hover:not(:disabled):not([aria-disabled='true']) {
-      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 80%);
+      background: var(--cinder-accent-soft-background-hover);
     }
 
     /* A link keeps its underline on hover, as Link does: the rule above takes every button's off. */
@@ -693,7 +715,7 @@
   }
 
   .cinder-button.button-variant-soft:active:not(:disabled):not([aria-disabled='true']) {
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 74%);
+    background: var(--cinder-accent-soft-background-active);
   }
 
   .cinder-button.button-variant-soft-danger:active:not(:disabled):not([aria-disabled='true']) {

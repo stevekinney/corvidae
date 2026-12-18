@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "The top of a long-form page: a title with an optional eyebrow and standfirst, a byline with date and reading time, tags, and a cover picture with a caption.",
+  "tags": ["article", "blog", "header", "byline", "marketing"],
+  "useWhen": [
+    "Opening a blog post, case study or other long-form page with its title, byline and cover picture.",
+    "Starting an article with an h1, or with an h2 inside a page that already has its own h1."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Titling an in-application page with actions and breadcrumbs.",
+      "alternative": "page-header"
+    },
+    {
+      "reason": "Summarising a post in a list or grid, with a link to it.",
+      "alternative": "article-card"
+    },
+    {
+      "reason": "Opening a marketing page with a headline and calls to action.",
+      "alternative": "hero"
+    }
+  ],
+  "related": [
+    "article-card",
+    "page-header",
+    "section",
+    "hero",
+    "image",
+    "badge",
+    "avatar",
+    "link",
+    "markdown",
+    "container"
+  ],
+  "rationale": "Nearest alternative: PageHeader — the title band of an application page, with actions, breadcrumbs and status; ArticleHeader is the editorial opening of a post, with a standfirst, a byline, tags and a cover figure."
+}

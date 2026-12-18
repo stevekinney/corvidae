@@ -52,7 +52,11 @@ export type BarChartSchemaProps = {
   maximumInteractivePoints?: number;
   /** Partial visual theme override. Omitted fields inherit the surrounding application. */
   theme?: ChartThemeSchema;
-  /** Enable the default visual tooltip. Custom snippet tooltips are available in the TypeScript API. */
+  /**
+   * Show the default readout for the focused or hovered bar. On by default, so a keyboard reader
+   * who reaches a bar sees its series and value; pass `false` to draw your own. Custom snippet
+   * tooltips are available in the TypeScript API.
+   */
   tooltip?: boolean;
   /** Custom class applied to the root element. */
   class?: string;

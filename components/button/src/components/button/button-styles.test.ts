@@ -263,8 +263,13 @@ describe('Button is a filled pill by default (COR-2312)', () => {
     const source = readButtonSource();
     const soft = readCssRuleBlock(source, '.cinder-button.button-variant-soft');
     expectDeclaration(soft, 'border-color', 'transparent');
-    expectDeclaration(soft, 'color', 'var(--cinder-accent-text)');
-    expect(soft).toContain('background: color-mix(in oklch, var(--cinder-accent-solid)');
+    // The fill and label are the soft accent pair: 16% accent in light, one step above the 12% of
+    // before (Loupe audit decisions, 2026-12-15: the soft fill read as empty space), and 24% in
+    // dark with a label mixed 25% toward white, because the 16% fill was 1.3:1 from a dark page and
+    // the label read weak (Loupe audit round two, 2026-12-16). The pair's values are pinned in
+    // components/tokens/src/tokens/retuned-theme-values.test.ts.
+    expectDeclaration(soft, 'background', 'var(--cinder-accent-soft-background)');
+    expectDeclaration(soft, 'color', 'var(--cinder-accent-soft-text)');
 
     const primary = readCssRuleBlock(source, '.cinder-button.button-variant-primary');
     expectDeclaration(primary, 'background', 'var(--cinder-accent-solid)');
@@ -374,7 +379,7 @@ describe('the current state of a button', () => {
 });
 
 // COR-2489: a quiet button that starts a line under text sat 13px inside the text edge (its 12px
-// padding and its 1px transparent border).
+// padding and its var(--cinder-border-width) transparent border).
 describe('Button flush', () => {
   test('marks only a quiet button with a label', () => {
     const marked = (props: Record<string, unknown>) => {
@@ -401,6 +406,26 @@ describe('Button flush', () => {
         `.cinder-button[data-cinder-flush].button-size-${CONTROL_SIZE_NAMES[size]} { margin-inline-start: calc(-1 * (var(--cinder-button-padding-x-${size}) + 1px)); }`,
       );
     }
-    expect(css).toContain('border: 1px solid var(--cinder-button-border);');
+    expect(css).toContain('border: var(--cinder-border-width) solid var(--cinder-button-border);');
+  });
+});
+
+describe('Button loading spinner', () => {
+  test('the spinner is a faint full ring with a bright arc, so a frozen frame is not a letter C', () => {
+    const spinner = declarationsFor(
+      readButtonSource(),
+      '.cinder-button[data-cinder-loading]::after',
+    );
+    expect(spinner.get('border')).toContain('color-mix(in srgb, currentColor 25%, transparent)');
+    expect(spinner.get('border-inline-end-color')).toBe('currentColor');
+  });
+});
+
+describe('disabled destructive icon button', () => {
+  test('keeps a danger edge and a softened danger glyph so it differs from a disabled Edit', () => {
+    const source = readButtonSource();
+    expect(source).toMatch(
+      /\.cinder-button\[data-cinder-icon-only\]\.button-variant-ghost-danger\[aria-disabled='true'\]:not\(\s*\[data-cinder-loading\]\s*\) \{\s*color: color-mix\(in oklab, var\(--cinder-status-danger-text\), var\(--cinder-surface\) 45%\);\s*border-color: var\(--cinder-status-danger-border\);/,
+    );
   });
 });

@@ -233,6 +233,39 @@ describe('InspectorRow select, date and toggle', () => {
     expect(commits).toEqual([false]);
     expect(container.querySelector('input')).toBeNull();
   });
+
+  test('a switch is named by its label alone, so the state is announced once by aria-checked', () => {
+    const { container } = render(InspectorRow, {
+      props: { label: 'Notify', value: text('On'), kind: 'toggle', current: true },
+    });
+    const button = container.querySelector('button') as HTMLButtonElement;
+    const label = container.querySelector('dt') as HTMLElement;
+    expect(button.getAttribute('aria-labelledby')).toBe(label.id);
+  });
+
+  test('a non-toggle trigger is named by its label and its value', () => {
+    const { container } = render(InspectorRow, {
+      props: { label: 'Name', value: text('Ada'), kind: 'text', current: 'Ada' },
+    });
+    const button = container.querySelector('button') as HTMLButtonElement;
+    expect(button.getAttribute('aria-labelledby')?.split(' ')).toHaveLength(2);
+  });
+
+  test('an inline select draws the shared field chevron in place of the browser arrow', async () => {
+    const { container } = render(InspectorRow, {
+      props: {
+        label: 'Status',
+        value: text('Open'),
+        kind: 'select',
+        current: 'open',
+        options: [{ value: 'open', label: 'Open' }],
+      },
+    });
+    await fireEvent.click(container.querySelector('button') as HTMLButtonElement);
+    const wrapper = container.querySelector('.cinder-inspector-row__select') as HTMLElement;
+    expect(wrapper.querySelector('select.cinder-inspector-row__field--select')).not.toBeNull();
+    expect(wrapper.querySelector('.cinder-_field-chevron')).not.toBeNull();
+  });
 });
 
 describe('InspectorRow popover editor', () => {
@@ -250,6 +283,16 @@ describe('InspectorRow popover editor', () => {
     await fireEvent.click(document.querySelector('[data-testid="pick"]') as HTMLElement);
     expect(commits).toEqual(['Grace']);
     await waitFor(() => expect(button.getAttribute('aria-expanded')).toBe('false'));
+  });
+
+  test('the popover lines up with the inline end of the value it edits, so it never overhangs the card', async () => {
+    const { container } = render(EditorFixture, { props: { onCommit: () => {} } });
+    await fireEvent.click(container.querySelector('button') as HTMLButtonElement);
+    await waitFor(() => expect(document.querySelector('[data-testid="pick"]')).not.toBeNull());
+    const panel = document
+      .querySelector('[data-testid="pick"]')
+      ?.closest('[data-cinder-placement]') as HTMLElement;
+    expect(panel.getAttribute('data-cinder-placement')).toStartWith('bottom-end');
   });
 
   test('a cancel from the editor reports a cancel and never a commit', async () => {
@@ -297,7 +340,63 @@ describe('InspectorRow stylesheet', () => {
     );
   });
 
+  test('a stacked row gives the chevron the value own block padding so it centres on the value line', () => {
+    expect(css).toMatch(
+      /@container cinder-inspector \(width < 23rem\)[^@]*\.cinder-inspector-row__chevron \{[^}]*padding-block: var\(--cinder-space-1\) var\(--cinder-space-2-5\)/,
+    );
+  });
+
   test('styles parts by class, never by element descendant', () => {
     expect(css).not.toMatch(/\.cinder-inspector-row[\w-]*\s+(span|p|div|a|li|dt|dd)\b/);
+  });
+});
+
+describe('InspectorRow editor geometry', () => {
+  const css = readFileSync(new URL('./inspector-row.css', import.meta.url), 'utf8');
+
+  test('an editor field is 32px with a snug line that fits inside it, so opening it never grows the row', () => {
+    expect(css).toMatch(/\.cinder-inspector-row__field \{[^}]*min-block-size: 2rem/);
+    expect(css).toMatch(
+      /\.cinder-inspector-row__field \{[^}]*line-height: var\(--cinder-leading-snug\)/,
+    );
+  });
+
+  test("an editor field is pulled back by its own padding and edge, so its text starts where the value's did", () => {
+    expect(css).toMatch(
+      /\.cinder-inspector-row__field \{[^}]*margin-inline-start: calc\(-1 \* \(var\(--cinder-space-2\) \+ var\(--cinder-border-width\)\)\)/,
+    );
+    expect(css).toMatch(
+      /\.cinder-inspector-row__select \{[^}]*margin-inline-start: calc\(-1 \* \(var\(--cinder-space-2\) \+ var\(--cinder-border-width\)\)\)/,
+    );
+  });
+
+  test('the switch sits as far from the end edge as the label does from the start edge', () => {
+    expect(css).toMatch(
+      /\.cinder-inspector-row__switch \{[^}]*margin-inline-end: var\(--cinder-space-4\)/,
+    );
+  });
+
+  test('an editor is one underline on the row, not a second bordered box inside the card', () => {
+    expect(css).toMatch(/\.cinder-inspector-row__field \{[^}]*background: transparent/);
+    expect(css).toMatch(
+      /\.cinder-inspector-row__field \{[^}]*border-block-end-color: var\(--cinder-control-border\)/,
+    );
+    expect(css).toMatch(/\.cinder-inspector-row__field \{[^}]*border-radius: 0/);
+  });
+
+  test('closing a text editor with Escape puts focus back on that row, not another', async () => {
+    const { container } = render(InspectorRow, {
+      label: 'Title',
+      kind: 'text',
+      current: 'A',
+      value: text('A'),
+    });
+    const trigger = container.querySelector('button') as HTMLButtonElement;
+    await fireEvent.click(trigger);
+    const field = container.querySelector('input') as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement === field).toBe(true));
+    await fireEvent.keyDown(field, { key: 'Escape' });
+    const rowTrigger = container.querySelector('.cinder-inspector-row__trigger');
+    await waitFor(() => expect(document.activeElement === rowTrigger).toBe(true));
   });
 });

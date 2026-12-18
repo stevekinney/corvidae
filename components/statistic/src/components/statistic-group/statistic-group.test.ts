@@ -35,7 +35,7 @@ function textSnippet(text: string) {
  * the unwrapped single-line form therefore fails only in CI, which is exactly what
  * happened. Collapsing whitespace runs and closing up the space inside parentheses makes
  * every selector assertion below indifferent to how the file is wrapped, while leaving
- * declarations (`border-inline-end: 1px solid ...`) readable.
+ * declarations (`border-inline-end: var(--cinder-border-width) solid ...`) readable.
  */
 function normalizeCss(css: string): string {
   return css.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
@@ -79,6 +79,19 @@ describe('StatisticGroup', () => {
     expect(css).toContain("@import '../statistic/statistic.css';");
   });
 
+  test('the attention dot follows the label words so every label shares one left edge', async () => {
+    const css = await Bun.file(new URL('./statistic-group.css', import.meta.url)).text();
+    const block =
+      css.match(/\.cinder-statistic-group \.cinder-statistic__attention\s*\{[^}]*\}/)?.[0] ?? '';
+    // Inline after the words, so a wrapped label keeps the dot on its last line.
+    expect(block).toContain('display: inline-block');
+    const label =
+      css.match(
+        /\.cinder-statistic-group \.cinder-statistic\[data-cinder-attention\] \.cinder-statistic__label\s*\{[^}]*\}/,
+      )?.[0] ?? '';
+    expect(label).toContain('display: block');
+  });
+
   test('cards use a full-strength outer border', async () => {
     const css = await Bun.file(new URL('./statistic-group.css', import.meta.url)).text();
     const cardsBlock =
@@ -86,7 +99,7 @@ describe('StatisticGroup', () => {
         /\.cinder-statistic-group\[data-cinder-variant='cards'\]\s*>\s*\.cinder-statistic-group__grid\s*>\s*\.cinder-statistic\s*\{[^}]*\}/,
       )?.[0] ?? '';
 
-    expect(cardsBlock).toContain('border: 1px solid var(--cinder-border)');
+    expect(cardsBlock).toContain('border: var(--cinder-border-width) solid var(--cinder-border)');
     expect(cardsBlock).not.toContain('var(--cinder-border-muted)');
   });
 
@@ -120,7 +133,7 @@ describe('StatisticGroup', () => {
     );
     expect(singleColumnDividers).toBeDefined();
     expect(singleColumnDividers).toContain(
-      'border-block-end: 1px solid var(--cinder-border-muted)',
+      'border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted)',
     );
     expect(singleColumnDividers).not.toContain('border-inline-end:');
 
@@ -134,7 +147,9 @@ describe('StatisticGroup', () => {
         `[data-cinder-variant='default'][data-cinder-columns='${columnCount}'] > .cinder-statistic-group__grid > .cinder-statistic:not(:last-child)`,
       );
       expect(enabler, `columns=${columnCount} enabler`).toBeDefined();
-      expect(enabler).toContain('border-inline-end: 1px solid var(--cinder-border-muted)');
+      expect(enabler).toContain(
+        'border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted)',
+      );
     }
 
     // Row ends, one rule per fixed count.
@@ -171,7 +186,9 @@ describe('StatisticGroup', () => {
     // One-track band: the inline divider is removed and a block divider takes over.
     const oneTrack = dividers.slice(dividers.indexOf('(max-width: 18rem)'));
     expect(oneTrack).toContain('border-inline-end: none');
-    expect(oneTrack).toContain('border-block-end: 1px solid var(--cinder-border-muted)');
+    expect(oneTrack).toContain(
+      'border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted)',
+    );
   });
 
   test('a divider under a cell sits midway: the gap is split above and below the rule', async () => {
@@ -182,7 +199,8 @@ describe('StatisticGroup', () => {
     // rule is not left hugging the value with the whole gap below it.
     const stacked = rules.filter(
       (rule) =>
-        rule.includes("[data-cinder-variant='default']") && /border-block-end: 1px/.test(rule),
+        rule.includes("[data-cinder-variant='default']") &&
+        /border-block-end: var\(--cinder-border-width\)/.test(rule),
     );
     expect(stacked.length).toBeGreaterThanOrEqual(3);
     for (const rule of stacked) {
@@ -444,7 +462,7 @@ describe('StatisticGroup', () => {
       /\.cinder-statistic-group\[data-cinder-variant='cards'\] > \.cinder-statistic-group__grid > \.cinder-statistic \{([^}]*)\}/.exec(
         css,
       )?.[1];
-    expect(base).toContain('border: 1px solid var(--cinder-border);');
+    expect(base).toContain('border: var(--cinder-border-width) solid var(--cinder-border);');
     expect(base).not.toContain('box-shadow');
     expect(css).toMatch(
       /\.cinder-statistic-group\[data-cinder-variant='cards'\]\[data-cinder-edge='shadow'\] > \.cinder-statistic-group__grid > \.cinder-statistic \{ border-color: transparent; box-shadow: var\(--cinder-shadow-sm\); \}/,
@@ -538,5 +556,84 @@ describe('StatisticGroup', () => {
     expect(css).toContain('padding: var(--cinder-statistic-group-shared-cell-padding,');
     expect(css).toContain('--cinder-statistic-group-gap: 1px;');
     expect(css).not.toMatch(/(^|\n)\s*gap:\s*1px;/);
+  });
+});
+
+describe('StatisticGroup display size', () => {
+  const rootOf = (container: Element) => container.querySelector('.cinder-statistic-group');
+
+  test('display marks the root and the default sizes leave the DOM as it was', () => {
+    const display = render(StatisticGroup, { children: textSnippet('x'), size: 'display' });
+    expect(rootOf(display.container)?.getAttribute('data-cinder-size')).toBe('display');
+    cleanup();
+    const bare = render(StatisticGroup, { children: textSnippet('x'), label: 'Highlights' });
+    const bareHtml = bare.container.innerHTML;
+    cleanup();
+    const explicit = render(StatisticGroup, {
+      children: textSnippet('x'),
+      label: 'Highlights',
+      size: 'default',
+    });
+    expect(explicit.container.innerHTML).toBe(bareHtml);
+    expect(rootOf(explicit.container)?.hasAttribute('data-cinder-size')).toBe(false);
+  });
+
+  test('display composes with every variant and keeps the shadow edge', () => {
+    for (const variant of ['default', 'cards', 'plain', 'shared-borders'] as const) {
+      const { container } = render(StatisticGroup, {
+        children: textSnippet('x'),
+        size: 'display',
+        variant,
+      });
+      expect(rootOf(container)?.getAttribute('data-cinder-size')).toBe('display');
+      expect(rootOf(container)?.getAttribute('data-cinder-variant')).toBe(variant);
+      cleanup();
+    }
+    const { container } = render(StatisticGroup, {
+      children: textSnippet('x'),
+      size: 'display',
+      variant: 'cards',
+      edge: 'shadow',
+    });
+    expect(rootOf(container)?.getAttribute('data-cinder-edge')).toBe('shadow');
+  });
+
+  test('a cell still reads label then value and keeps its name under display', async () => {
+    const { default: Statistic } = await import('../statistic/statistic.svelte');
+    cleanup();
+    const { container } = render(Statistic, {
+      label: 'Projects completed',
+      value: '400+',
+      id: 'p',
+    });
+    const cell = container.querySelector('.cinder-statistic');
+    const parts = [...(cell?.children ?? [])].map((child) => child.className);
+    expect(parts.indexOf('cinder-statistic__label')).toBeLessThan(
+      parts.indexOf('cinder-statistic__value'),
+    );
+    expect(cell?.getAttribute('aria-labelledby')).toBe('p-label p-value');
+  });
+
+  test('the value is drawn first in accent text, the label beneath, from the existing variables', async () => {
+    const css = normalizeCss(
+      await readFile(new URL('./statistic-group.css', import.meta.url), 'utf8'),
+    );
+    const rule = (part: string) =>
+      new RegExp(
+        `\\[data-cinder-size='display'\\] > \\.cinder-statistic-group__grid > \\.cinder-statistic > \\.cinder-statistic__${part} \\{([^}]*)\\}`,
+      ).exec(css)?.[1];
+    expect(rule('value')).toContain('grid-row: 1;');
+    expect(rule('value')).toContain('color: var(--cinder-accent-text);');
+    expect(rule('label')).toContain('grid-row: 2;');
+    const variables =
+      /\[data-cinder-size='display'\] > \.cinder-statistic-group__grid \{([^}]*)\}/.exec(css)?.[1];
+    expect(variables).toContain('--cinder-statistic-value-font-size: clamp(');
+    expect(variables).toContain('--cinder-statistic-value-font-weight: var(--cinder-font-bold);');
+    // Written after the plain variant's rule, so display wins on the variable they share.
+    expect(
+      css.indexOf("[data-cinder-size='display'] > .cinder-statistic-group__grid {"),
+    ).toBeGreaterThan(
+      css.indexOf("[data-cinder-variant='plain'] > .cinder-statistic-group__grid {"),
+    );
   });
 });

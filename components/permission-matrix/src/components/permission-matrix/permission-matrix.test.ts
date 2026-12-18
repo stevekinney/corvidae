@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, mock, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -278,5 +279,96 @@ describe('PermissionMatrix', () => {
     expect(describedBy).not.toBeNull();
     expect(describedBy).not.toBe('');
     expect(description?.getAttribute('id')).toBe(describedBy);
+  });
+});
+
+describe('PermissionMatrix stylesheet', () => {
+  const css = readFileSync(new URL('./permission-matrix.css', import.meta.url), 'utf8');
+
+  test('the figure has a shrinkable track so the table scrolls inside its frame, not the page', () => {
+    expect(css).toMatch(
+      /\.cinder-permission-matrix \{[^}]*grid-template-columns: minmax\(0, 1fr\)/,
+    );
+  });
+
+  test('a focused cell draws its ring inside the cell, so the scroller cannot clip it', () => {
+    const focus = /button\.cinder-permission-matrix__cell-control:focus-visible \{([^}]*)\}/.exec(
+      css,
+    )?.[1];
+    expect(focus).toContain('box-shadow: inset 0 0 0 var(--cinder-ring-width)');
+    expect(focus).not.toContain('--_cinder-focus-ring-shadow');
+  });
+
+  test('the scroller keeps the row header clear of a cell it scrolls into view', () => {
+    expect(css).toMatch(
+      /__scroll \{[^}]*scroll-padding-inline-start: var\(--_cinder-permission-matrix-row-header-size\)/,
+    );
+  });
+
+  test('the column header is not sticky, because its scroller has no bounded height', () => {
+    const header = /\.cinder-permission-matrix__column-header \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(header).not.toContain('sticky');
+  });
+
+  test('a narrow matrix draws icons alone and narrows the row header', () => {
+    const narrow =
+      /@container cinder-permission-matrix \(width < 36rem\) \{([\s\S]*?)\n {2}\}/.exec(css)?.[1];
+    expect(narrow).toContain('__cell-label');
+    expect(narrow).toContain('clip-path: inset(50%)');
+    expect(narrow).toContain('--_cinder-permission-matrix-row-header-size: 7rem');
+  });
+
+  test('the table fills a wide frame and never shrinks below its content', () => {
+    expect(css).toMatch(
+      /\.cinder-permission-matrix__table \{[^}]*inline-size: 100%;[^}]*min-inline-size: max-content/,
+    );
+  });
+});
+
+describe('PermissionMatrix key and ring', () => {
+  const css = readFileSync(new URL('./permission-matrix.css', import.meta.url), 'utf8');
+
+  test('names the three icons in a key that is drawn only below 36rem and never read twice', () => {
+    const { container } = render(PermissionMatrix, {
+      label: 'Access',
+      rows: [{ id: 'r', label: 'Row' }],
+      columns: [{ id: 'c', label: 'Column' }],
+      getCellState: () => 'granted',
+    });
+    const key = container.querySelector('.cinder-permission-matrix__key');
+    expect(key?.getAttribute('aria-hidden')).toBe('true');
+    expect(
+      [...(key?.querySelectorAll('li') ?? [])].map((item) => item.textContent?.trim()),
+    ).toEqual(['granted', 'denied', 'not applicable']);
+    expect(css).toMatch(/\.cinder-permission-matrix__key \{[^}]*display: none/);
+    expect(css).toMatch(
+      /@container cinder-permission-matrix \(width < 36rem\) \{[^@]*\.cinder-permission-matrix__key \{[^}]*display: flex/,
+    );
+  });
+
+  test('the key follows the state labels a caller sets', () => {
+    const { container } = render(PermissionMatrix, {
+      label: 'Access',
+      rows: [{ id: 'r', label: 'Row' }],
+      columns: [{ id: 'c', label: 'Column' }],
+      getCellState: () => 'granted',
+      stateLabels: { denied: 'blocked' },
+    });
+    expect(container.querySelector('.cinder-permission-matrix__key')?.textContent).toContain(
+      'blocked',
+    );
+  });
+
+  test("a cell's focus ring, outline included, stays inside the cell", () => {
+    expect(css).toMatch(
+      /button\.cinder-permission-matrix__cell-control:focus-visible \{[^}]*outline-offset: calc\(-1 \* var\(--cinder-ring-width\)\)/,
+    );
+  });
+
+  test('only the scroll box scrolls, so the sticky headers stick to it directly', () => {
+    const overflowing = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, , body]) => /overflow(-x|-y)?:\s*(auto|scroll)/.test(body ?? ''))
+      .map(([, selector]) => selector?.trim());
+    expect(overflowing).toEqual(['.cinder-permission-matrix__scroll']);
   });
 });

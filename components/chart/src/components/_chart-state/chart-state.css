@@ -1,0 +1,46 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /*
+   * The loading and empty states of every chart. The state fills the chart's own viewport, so its
+   * height is the chart's `height` and the layout does not jump when data arrives, and it is drawn
+   * as a framed surface so it reads as a designed state and not as a hole in the page. The frame
+   * uses the control border (3:1 against the page in both themes, as a dashed hairline of the muted
+   * border was close to invisible on dark) over an inset surface fill.
+   */
+  .cinder-chart-state {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cinder-space-2);
+    padding: var(--cinder-space-4);
+    border: var(--cinder-border-width) dashed var(--cinder-border-control);
+    border-radius: var(--cinder-radius-surface);
+    background: var(--_cinder-chart-background, var(--cinder-surface-inset));
+    color: var(--_cinder-chart-muted, var(--cinder-text-muted));
+    font-size: var(--cinder-text-sm);
+    text-align: center;
+    /* Scrolls rather than clips: at a large text size the message can outgrow the chart's height,
+     * and clipped text is lost where scrolled text is only below the fold. */
+    overflow: auto;
+  }
+
+  /* Two class selectors, so the size outranks each chart's own `.cinder-<chart> svg` rule that
+   * stretches the plot to its viewport: at one class the glyph was drawn about 220px wide inside
+   * every chart's empty state. */
+  .cinder-chart-state .cinder-chart-state__glyph {
+    flex: none;
+    inline-size: var(--cinder-space-8);
+    block-size: var(--cinder-space-8);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-chart-state {
+      border-color: CanvasText;
+    }
+  }
+}

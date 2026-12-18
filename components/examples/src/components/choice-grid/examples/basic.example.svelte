@@ -8,9 +8,18 @@
   import { ChoiceGrid } from '@lostgradient/cinder';
 
   let selected = $state<string | null>(null);
+
+  // A per-mount prefix, so the page can show this example twice without repeating an id.
+  const uid = $props.id();
 </script>
 
-<ChoiceGrid ariaLabel="What is the capital of France?" bind:value={selected}>
+<p
+  id="{uid}-choice-grid-basic-label"
+  style="margin: 0 0 var(--cinder-space-2); font-size: var(--cinder-text-sm); font-weight: var(--cinder-font-medium);"
+>
+  What is the capital of France?
+</p>
+<ChoiceGrid ariaLabelledby="{uid}-choice-grid-basic-label" bind:value={selected}>
   <ChoiceGrid.Item value="london">London</ChoiceGrid.Item>
   <ChoiceGrid.Item value="berlin">Berlin</ChoiceGrid.Item>
   <ChoiceGrid.Item value="paris">Paris</ChoiceGrid.Item>

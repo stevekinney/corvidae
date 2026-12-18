@@ -3,6 +3,8 @@
 </script>
 
 <script lang="ts">
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import type { RadioGroupProps } from './radio-group.types.ts';
   import { setRadioGroupContext } from './radio-group-context.ts';
 
@@ -92,7 +94,7 @@
     <legend class="cinder-radio-group__legend">
       {legend}
       {#if required}
-        <span class="cinder-_required-marker" aria-hidden="true"></span>
+        <RequiredMarker />
       {/if}
     </legend>
   {/if}
@@ -106,6 +108,9 @@
   {/if}
 
   {#if error}
-    <p id={errId} class="cinder-radio-group__error" aria-live="polite">{error}</p>
+    <p id={errId} class="cinder-radio-group__error" aria-live="polite">
+      <TriangleAlert size={14} aria-hidden="true" class="cinder-radio-group__error-glyph" />
+      <span>{error}</span>
+    </p>
   {/if}
 </fieldset>

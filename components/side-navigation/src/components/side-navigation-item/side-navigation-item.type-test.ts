@@ -45,3 +45,24 @@ void booleanWithHandler;
 void booleanWithoutHandler;
 void link;
 void disabledLink;
+
+// A status dot is colour alone, so it must come with the words that say what it means.
+// @ts-expect-error - a bare dot has no countLabel or emptyLabel to name it
+const bareDot: SideNavigationItemProps = { href: '/health', dot: 'warning', children };
+const dotWithCountLabel: SideNavigationItemProps = {
+  href: '/health',
+  dot: 'warning',
+  count: 3,
+  countLabel: 'need attention',
+  children,
+};
+const dotWithEmptyLabel: SideNavigationItemProps = {
+  href: '/health',
+  dot: 'success',
+  emptyLabel: 'nothing needs attention',
+  children,
+};
+
+void bareDot;
+void dotWithCountLabel;
+void dotWithEmptyLabel;

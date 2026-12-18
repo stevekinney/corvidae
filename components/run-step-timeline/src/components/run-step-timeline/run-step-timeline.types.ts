@@ -140,17 +140,17 @@ export type RunStep = {
   /** A block shown open under the description. */
   note?: RunStepNote | undefined;
   /**
-   * ISO datetime string for when this step started.
+   * ISO datetime string for when this step started, shown in the viewer's own format with the ISO string as its tooltip.
    * Absent for pending steps.
    */
   startTime?: string | undefined;
   /**
-   * ISO datetime string for when this step ended.
+   * ISO datetime string for when this step ended, shown in the viewer's own format with the ISO string as its tooltip.
    * Absent for pending and running steps.
    */
   endTime?: string | undefined;
   /**
-   * Human-readable duration string, e.g. "1m 23s".
+   * Human-readable duration string, e.g. "1 min 23 s".
    * Absent for pending steps.
    */
   duration?: string | undefined;
@@ -292,17 +292,17 @@ export type RunStepTimelineSchemaStep = {
   /** A block shown open under the description. */
   note?: RunStepNote | undefined;
   /**
-   * ISO datetime string for when this step started.
+   * ISO datetime string for when this step started, shown in the viewer's own format with the ISO string as its tooltip.
    * Absent for pending steps.
    */
   startTime?: string | undefined;
   /**
-   * ISO datetime string for when this step ended.
+   * ISO datetime string for when this step ended, shown in the viewer's own format with the ISO string as its tooltip.
    * Absent for pending and running steps.
    */
   endTime?: string | undefined;
   /**
-   * Human-readable duration string, e.g. "1m 23s".
+   * Human-readable duration string, e.g. "1 min 23 s".
    * Absent for pending steps.
    */
   duration?: string | undefined;
@@ -362,11 +362,11 @@ export type RunStepTimelineSchemaChildStep = {
   time?: string | undefined;
   /** A block shown open under the description. */
   note?: RunStepNote | undefined;
-  /** ISO datetime string for when this step started. */
+  /** ISO datetime string for when this step started, shown in the viewer's own format with the ISO string as its tooltip. */
   startTime?: string | undefined;
-  /** ISO datetime string for when this step ended. */
+  /** ISO datetime string for when this step ended, shown in the viewer's own format with the ISO string as its tooltip. */
   endTime?: string | undefined;
-  /** Human-readable duration string, e.g. "1m 23s". */
+  /** Human-readable duration string, e.g. "1 min 23 s". */
   duration?: string | undefined;
   /** Number of attempts made so far, including any retries. */
   attemptCount?: number | undefined;
@@ -409,11 +409,11 @@ export type RunStepTimelineSchemaGrandchildStep = {
   time?: string | undefined;
   /** A block shown open under the description. */
   note?: RunStepNote | undefined;
-  /** ISO datetime string for when this step started. */
+  /** ISO datetime string for when this step started, shown in the viewer's own format with the ISO string as its tooltip. */
   startTime?: string | undefined;
-  /** ISO datetime string for when this step ended. */
+  /** ISO datetime string for when this step ended, shown in the viewer's own format with the ISO string as its tooltip. */
   endTime?: string | undefined;
-  /** Human-readable duration string, e.g. "1m 23s". */
+  /** Human-readable duration string, e.g. "1 min 23 s". */
   duration?: string | undefined;
   /** Number of attempts made so far, including any retries. */
   attemptCount?: number | undefined;
@@ -456,11 +456,11 @@ export type RunStepTimelineSchemaGreatGrandchildStep = {
   time?: string | undefined;
   /** A block shown open under the description. */
   note?: RunStepNote | undefined;
-  /** ISO datetime string for when this step started. */
+  /** ISO datetime string for when this step started, shown in the viewer's own format with the ISO string as its tooltip. */
   startTime?: string | undefined;
-  /** ISO datetime string for when this step ended. */
+  /** ISO datetime string for when this step ended, shown in the viewer's own format with the ISO string as its tooltip. */
   endTime?: string | undefined;
-  /** Human-readable duration string, e.g. "1m 23s". */
+  /** Human-readable duration string, e.g. "1 min 23 s". */
   duration?: string | undefined;
   /** Number of attempts made so far, including any retries. */
   attemptCount?: number | undefined;
@@ -505,11 +505,11 @@ export type RunStepTimelineSchemaLaneStep = {
   time?: string | undefined;
   /** A block shown open under the description. */
   note?: RunStepNote | undefined;
-  /** ISO datetime string for when this step started. */
+  /** ISO datetime string for when this step started, shown in the viewer's own format with the ISO string as its tooltip. */
   startTime?: string | undefined;
-  /** ISO datetime string for when this step ended. */
+  /** ISO datetime string for when this step ended, shown in the viewer's own format with the ISO string as its tooltip. */
   endTime?: string | undefined;
-  /** Human-readable duration string, e.g. "1m 23s". */
+  /** Human-readable duration string, e.g. "1 min 23 s". */
   duration?: string | undefined;
   /** Number of attempts made so far, including any retries. */
   attemptCount?: number | undefined;

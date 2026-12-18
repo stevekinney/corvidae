@@ -59,8 +59,9 @@ const SIZING_DECLARATION =
 export const ALLOWED_DECLARATIONS: Readonly<Record<string, number>> = {
   // The top bar's trail is a touch target tall so its clip holds the back link's whole hit area.
   'applications/interborough/src/styles/foundation.css': 1,
-  // A full-width row of the navigation rail, not a compact control.
-  'components/chat/src/lib/components/chat-navigation-rail/chat-navigation-rail.css': 1,
+  // The navigation rail is one column of touch targets: its width is a touch target wide, and each
+  // row is a touch target tall. Neither is a compact control that could take a pseudo-element hit area.
+  'components/chat/src/lib/components/chat-navigation-rail/chat-navigation-rail.css': 2,
   // Full-width disclosure rows, not compact controls.
   'components/chat/src/lib/components/chat/message/entry-frame.svelte': 1,
   'components/chat/src/lib/components/chat/message/parts/reasoning-part.svelte': 1,

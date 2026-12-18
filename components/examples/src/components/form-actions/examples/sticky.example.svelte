@@ -19,14 +19,24 @@
   ];
 </script>
 
-<div style="max-block-size: 20rem; overflow: auto; border: 1px solid var(--cinder-border);">
+<!-- The scroller is tall enough that the bar covers only the part of a field it scrolls under,
+     and the bar spans the frame's full width: the fields carry the padding, not the frame. -->
+<div
+  style="max-block-size: 28rem; max-inline-size: 32rem; overflow: auto; border: var(--cinder-border-width) solid var(--cinder-border);"
+>
   <Form onSubmit={() => {}} novalidate>
-    {#each fields as field (field)}
-      <FormField label={field} id={`sticky-${field.toLowerCase()}`}>
-        <Input id={`sticky-${field.toLowerCase()}`} value="" />
-      </FormField>
-    {/each}
-    <FormActions sticky label="New agent">
+    <!-- Fields stacked in a bare div have no gap of their own (Form spaces only its direct
+         children), so the stack is a grid with the same step Form uses. -->
+    <div
+      style="display: grid; gap: var(--cinder-space-4); padding: var(--cinder-space-3) var(--cinder-space-3) var(--cinder-space-4);"
+    >
+      {#each fields as field (field)}
+        <FormField label={field} id={`sticky-${field.toLowerCase()}`}>
+          <Input id={`sticky-${field.toLowerCase()}`} value="" />
+        </FormField>
+      {/each}
+    </div>
+    <FormActions sticky label="New agent" style="padding-inline: var(--cinder-space-3);">
       {#snippet summary()}Not saved yet{/snippet}
       {#snippet end()}
         <Button variant="secondary">Cancel</Button>

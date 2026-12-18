@@ -7,5 +7,4 @@ The Cinder `alert-dialog` family: `alert-dialog`. `@lostgradient/cinder` depends
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

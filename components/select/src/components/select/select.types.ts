@@ -206,6 +206,13 @@ export type SelectProps<T extends string = string> = Omit<
    * @default false
    */
   mutating?: boolean;
+  /**
+   * The options are still arriving. The control is disabled, carries `aria-busy`, and swaps its
+   * chevron for a spinner, so a person who taps it knows why nothing opens. Pair it with a
+   * `placeholder` such as "Loading models".
+   * @default false
+   */
+  loading?: boolean;
   /** Called with the new value when the person picks an option. */
   onValueChange?: (value: T) => void;
   /**

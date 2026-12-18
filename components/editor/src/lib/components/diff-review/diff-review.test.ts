@@ -212,6 +212,25 @@ describe('DiffReview component shell: file comment composer', () => {
     });
     expect(queryByText('Add file comment')).toBeNull();
   });
+
+  test('readonly says once, in words, why its checkboxes and note are disabled', () => {
+    const state = createdState(twoFileTargets);
+    const readonlyView = render(DiffReview, {
+      targets: twoFileTargets,
+      state,
+      onStateChange: () => {},
+      readonly: true,
+    });
+    expect(readonlyView.getByRole('note').textContent).toContain('Read only');
+    readonlyView.unmount();
+
+    const editableView = render(DiffReview, {
+      targets: twoFileTargets,
+      state,
+      onStateChange: () => {},
+    });
+    expect(editableView.queryByRole('note')).toBeNull();
+  });
 });
 
 describe('DiffReview component shell: export gating', () => {

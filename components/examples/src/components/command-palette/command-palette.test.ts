@@ -1151,7 +1151,7 @@ describe('CommandPalette — consumer-owned filtering', () => {
 test('the grouped palette example uses the shared label for each named group', async () => {
   const { default: GroupedExample } = await import('./examples/grouped.example.svelte');
   const { getByRole } = render(GroupedExample);
-  await fireEvent.click(getByRole('button', { name: 'Open palette' }));
+  await fireEvent.click(getByRole('button', { name: 'Open grouped palette' }));
   const groups = getByRole('listbox').querySelectorAll('[role="group"]');
   expect(groups).toHaveLength(2);
   for (const group of groups) {
@@ -1165,4 +1165,14 @@ test('the grouped palette example uses the shared label for each named group', a
     ),
   ).text();
   expectSharedGroupLabelTypography(css, 'cinder-command-group__label');
+});
+
+test('the search example opens from a Cinder Button that shows its shortcut, not a hand-built button', async () => {
+  const { default: SearchExample } =
+    await import('./examples/search-recent-actions.example.svelte');
+  const { container } = render(SearchExample);
+  const trigger = container.querySelector('button');
+  expect(trigger?.classList.contains('cinder-button')).toBe(true);
+  expect(trigger?.querySelector('.cinder-button__shortcut')).not.toBeNull();
+  expect(trigger?.getAttribute('style')).toBeNull();
 });

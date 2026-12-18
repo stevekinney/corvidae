@@ -25,6 +25,32 @@ function unitOf(container: HTMLElement): HTMLSelectElement {
 }
 
 describe('DurationField', () => {
+  test('the unit select spells its units out, as the fixed unit beside the number does', () => {
+    const { container } = render(DurationField, {
+      props: { id: 'timeout', label: 'Timeout', value: 90_000 },
+    });
+    const labels = [...unitOf(container).options].map((option) => option.textContent?.trim());
+    expect(labels).toEqual(['milliseconds', 'seconds', 'minutes', 'hours']);
+  });
+
+  test('a unit with no name falls back to its short label', () => {
+    const { container } = render(DurationField, {
+      props: {
+        id: 'timeout',
+        label: 'Timeout',
+        value: 1000,
+        units: [
+          { value: 's', label: 's', milliseconds: 1000 },
+          { value: 'd', label: 'd', milliseconds: 86_400_000, name: 'days' },
+        ],
+      },
+    });
+    expect([...unitOf(container).options].map((option) => option.textContent?.trim())).toEqual([
+      's',
+      'days',
+    ]);
+  });
+
   test('shows a stored value in the largest unit that holds it whole', () => {
     const { container } = render(DurationField, {
       props: { id: 'timeout', label: 'Timeout', value: 90_000 },
@@ -325,5 +351,17 @@ describe('describeDuration', () => {
     [0, '0 seconds'],
   ])('%d ms reads %s', (milliseconds, words) => {
     expect(describeDuration(milliseconds)).toBe(words);
+  });
+});
+
+describe('DurationField unit alignment (layout cannot run here)', () => {
+  test('the unit aligns to the top of the number input, not the foot of its hint or error', async () => {
+    const css = await Bun.file(new URL('./duration-field.css', import.meta.url)).text();
+    const row = /\.cinder-duration-field \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(row).toContain('align-items: flex-start');
+    expect(row).not.toContain('align-items: flex-end');
+    expect(css).toMatch(
+      /:has\(\s*> \.cinder-number-input-field \.cinder-form-field__label:not\(\.cinder-sr-only\)\s*\)[^{]*\{[^}]*margin-block-start/,
+    );
   });
 });

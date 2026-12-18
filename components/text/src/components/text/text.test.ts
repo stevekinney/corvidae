@@ -90,7 +90,10 @@ describe('Text', () => {
     expect(display).toContain('letter-spacing: var(--cinder-tracking-display);');
     expect(display).toContain('line-height: var(--cinder-leading-tight);');
     const h2 = textCss.match(/data-cinder-variant='h2'\] \{[^}]*\}/)?.[0];
-    expect(h2).toContain('font-size: var(--cinder-text-heading);');
+    // h2 was the 20px heading token; the Loupe audit decisions (2026-12-15) moved it to 24px so
+    // every heading step is at least 2px from its neighbours. Weight and leading stay on the
+    // heading tokens.
+    expect(h2).toContain('font-size: var(--cinder-text-3xl);');
     expect(h2).toContain('font-weight: var(--cinder-font-heading);');
     expect(h2).toContain('line-height: var(--cinder-leading-heading);');
     expect(h2).toContain('letter-spacing: var(--cinder-tracking-tight);');
@@ -131,6 +134,32 @@ describe('Text', () => {
       expect(rule).toContain('letter-spacing: var(--cinder-tracking-tight);');
       expect(rule).toContain('text-wrap: balance;');
     }
+  });
+});
+
+describe('Text heading scale (Loupe audit decisions, 2026-12-15)', () => {
+  // The font-size scale in px, from the foundation tokens (rem * 16).
+  const sizes: Record<string, number> = {
+    base: 14,
+    lg: 16,
+    xl: 18,
+    '2xl': 20,
+    '3xl': 24,
+    '4xl': 30,
+  };
+
+  test('each heading step is at least 2px from its neighbours and the smallest is above body', () => {
+    const headings = ['h1', 'h2', 'h3', 'h4', 'h5'].map((heading) => {
+      const rule =
+        textCss.match(new RegExp(`data-cinder-variant='${heading}'\\] \\{[^}]*\\}`))?.[0] ?? '';
+      const token = rule.match(/font-size: var\(--cinder-text-([a-z0-9]+)\)/)?.[1] ?? '';
+      return sizes[token] ?? Number.NaN;
+    });
+    expect(headings.every((size) => !Number.isNaN(size))).toBe(true);
+    for (let index = 1; index < headings.length; index += 1) {
+      expect(headings[index - 1]! - headings[index]!).toBeGreaterThanOrEqual(2);
+    }
+    expect(headings.at(-1)!).toBeGreaterThan(sizes['base']!);
   });
 });
 
@@ -521,6 +550,53 @@ describe('Text truncate="end"', () => {
   test('ends the line with an ellipsis in the typography of what holds it', () => {
     expect(textCss).toMatch(
       /\.cinder-text\[data-cinder-truncate='end'\]\s*\{[^}]*font:\s*inherit;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/,
+    );
+  });
+});
+
+describe('Text Show more hit area', () => {
+  // Layout cannot run here, so the stylesheet is pinned: the 24px minimum applies to every pointer.
+  test('the toggle reaches a 24px target with a fine pointer and 44px with a coarse one', async () => {
+    const css = await Bun.file(new URL('./text.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-text__toggle \{\s*--_cinder-text-toggle-target: var\(--_cinder-compact-control-height\);\s*position: relative;/,
+    );
+    expect(css).toMatch(
+      /\.cinder-text__toggle::before \{[^}]*inset-block: min\(0px, calc\(\(100% - var\(--_cinder-text-toggle-target\)\) \/ 2\)\);/,
+    );
+    expect(css).toMatch(
+      /@media \(any-pointer: coarse\) \{\s*\.cinder-text__toggle \{\s*--_cinder-text-toggle-target: var\(--cinder-touch-target-min\);/,
+    );
+  });
+});
+
+describe('Text toggle press feedback', () => {
+  test('the Show more toggle answers a press with a darker label', () => {
+    expect(textCss).toMatch(
+      /\.cinder-text__toggle:active \{\s*color: var\(--cinder-accent-text-hover\);/,
+    );
+  });
+});
+
+// Loupe audit round three: the focus ring of a truncated run hugged its first and last glyph, and
+// the Link in the actions slot overran its span by the 2px it pulls back out for its own ring.
+describe('Text ring room', () => {
+  test('a truncated run keeps ring room in its own padding, pulled back out by a negative margin', () => {
+    expect(textCss).toMatch(
+      /\.cinder-text\[data-cinder-truncate\] \{\s*padding-inline: var\(--cinder-space-1\);\s*margin-inline: calc\(-1 \* var\(--cinder-space-1\)\);/,
+    );
+    expect(textCss).toContain('max-inline-size: calc(100% + 2 * var(--cinder-space-1));');
+  });
+
+  test('the actions span holds the ring room its Link pulls out', () => {
+    expect(textCss).toMatch(
+      /\.cinder-text__actions \{\s*min-inline-size: 0;\s*\/\*.*?\*\/\s*padding-inline-end: var\(--cinder-space-1\);/s,
+    );
+  });
+
+  test('the Show more toggle changes colour on hover, not only its underline', () => {
+    expect(textCss).toMatch(
+      /\.cinder-text__toggle:hover \{\s*color: var\(--cinder-accent-text-hover\);/,
     );
   });
 });

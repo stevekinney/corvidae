@@ -42,13 +42,15 @@ export type ScrollAreaProps = Omit<
   /** Element tag to render. Defaults to `'div'`. */
   as?: ScrollAreaElement;
   /**
-   * Show a scroll-driven edge fade on the trailing edge of `direction`
-   * (`'vertical'` fades the bottom; `'horizontal'` fades the inline-end
-   * edge). Opt-in and presentation-only — never the sole signal that content
+   * Fade each edge of the scrolling axes that has more content past it
+   * (`'vertical'` the block edges, `'horizontal'` the inline edges, `'both'`
+   * all four). On by default, so a region that overflows never ends in a
+   * half-cut line with nothing to say it scrolls. The fade is a mask over the
+   * content, so it follows whatever background is behind it, and a focused
+   * region shows its whole content so the focus ring is not cut. Pass `false`
+   * to turn it off. Presentation-only — never the sole signal that content
    * scrolls; the native scrollbar this component always renders remains the
-   * authoritative affordance. Has no effect when `direction` is `'both'`
-   * (there is no single trailing edge to fade on two independent axes at
-   * once). Defaults to `false`.
+   * authoritative affordance. Defaults to `true`.
    */
   scrollFadeVisible?: boolean;
   /**

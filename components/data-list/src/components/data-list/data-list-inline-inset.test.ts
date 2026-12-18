@@ -40,8 +40,36 @@ describe('DataList inline inset', () => {
     expect(hairline.get('inset-inline')).toBe(INSET);
   });
 
+  test('the group header rule is inset like the row hairlines, never full width', () => {
+    const header = declarationsFor(
+      css,
+      '.cinder-data-list-group__header.cinder-group-label--ruled',
+    );
+    expect(header.get('border-block-end')).toBe('0');
+    const rule = declarationsFor(
+      css,
+      '.cinder-data-list-group__header.cinder-group-label--ruled::after',
+    );
+    expect(rule.get('inset-inline')).toBe(INSET);
+  });
+
   test('the insertion strip pads by the inset', () => {
     const strip = declarationsFor(css, '.cinder-data-list-live[data-announced]');
     expect(strip.get('padding')).toContain(INSET);
+  });
+});
+
+describe('DataList plain rows', () => {
+  test('a plain row and its hairline sit on the same inset as a status-first row', () => {
+    const hairline = declarationsFor(
+      css,
+      `${ROW} > .cinder-stacked-list-item:not(.cinder-stacked-list-item--band)::after`,
+    );
+    expect(hairline.get('inset-inline')).toBe(INSET);
+    const plain = declarationsFor(
+      css,
+      `${ROW} > .cinder-stacked-list-item:not( .cinder-stacked-list-item--lines, .cinder-stacked-list-item--band, .cinder-stacked-list-item--group, [data-cinder-density='condensed'] )`,
+    );
+    expect(plain.get('padding-inline')).toBe(INSET);
   });
 });

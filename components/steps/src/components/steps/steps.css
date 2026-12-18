@@ -61,6 +61,10 @@
 
   .cinder-steps[data-cinder-orientation='horizontal'] .cinder-steps__item {
     flex: 1 1 0;
+    /* A step stops growing at 14rem, so a stepper in a wide container keeps its markers near their
+       labels instead of spreading to the container's edges; the steps stay equal, so the connectors
+       still run centre to centre. */
+    max-inline-size: 14rem;
     /* Equal-width columns even when labels differ in length, so every marker
      sits at the horizontal center of its share of the track. */
     min-width: 0;
@@ -150,8 +154,11 @@
     inline-size: auto;
     max-inline-size: 100%;
     align-self: center;
-    margin-block-start: calc(-1 * var(--_marker-size));
-    padding-block-start: calc(var(--_marker-size) + var(--cinder-space-2));
+    /* The ring reaches a gutter above the marker and beside the label, so it is not flush with the
+       marker's top edge or cut by the connector at its side. */
+    margin-block-start: calc(-1 * (var(--_marker-size) + var(--cinder-space-1)));
+    padding-block-start: calc(var(--_marker-size) + var(--cinder-space-1) + var(--cinder-space-2));
+    padding-inline: var(--cinder-space-2);
     /* Lift the focusable body above the connector line (z-index: 0) so its
        :focus-visible box-shadow ring paints ABOVE the line instead of being
        bisected by it. The marker sits one level higher (z-index: 2) so it is
@@ -232,8 +239,10 @@
   }
 
   [data-cinder-state='skipped'] .cinder-steps__marker {
-    background: var(--cinder-surface);
-    box-shadow: inset 0 0 0 1px var(--cinder-border-muted);
+    /* The upcoming marker's own fill, plus a ring in the control border tier: a skipped marker on
+       the page surface with a hairline ring faded into the page, most of all in dark. */
+    background: var(--cinder-surface-upcoming-marker);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);
     color: var(--cinder-text-muted);
   }
 
@@ -257,7 +266,8 @@
  * Check icon and step index number
  * ---------------------------------------- */
 
-  .cinder-steps__check {
+  .cinder-steps__check,
+  .cinder-steps__skip-mark {
     width: 0.875rem;
     height: 0.875rem;
   }
@@ -315,7 +325,17 @@
   }
 
   .cinder-steps[data-cinder-orientation='vertical'] .cinder-steps__interactive.cinder-steps__body {
-    padding-bottom: var(--cinder-space-4);
+    /* The same gutter above and below the words, so the ring and hover fill are an even box around
+       them (it was flush at the top and 16px deep at the bottom). Margins hand the room back, so the
+       label and the step spacing stay where a static step has them. */
+    padding-block-start: var(--cinder-space-1-5);
+    margin-block-start: calc(-1 * var(--cinder-space-1-5));
+    padding-bottom: var(--cinder-space-1-5);
+    margin-block-end: calc(var(--cinder-space-4) - var(--cinder-space-1-5));
+    /* The focus ring and hover fill sit a step's padding outside the words, not on their edge, and
+       the negative start margin hands the room back, so the label stays where a static step has it. */
+    padding-inline: var(--cinder-space-2);
+    margin-inline-start: calc(-1 * var(--cinder-space-2));
   }
 
   @media (hover: hover) {
@@ -363,9 +383,9 @@
  * ---------------------------------------- */
 
   .cinder-steps__connector {
-    /* border-muted reads clearly in dark mode where plain --cinder-border is
-     near-invisible against --cinder-surface. */
-    background: var(--cinder-border-muted);
+    /* A pending line is state, so it takes the control border tier that holds 3:1 against the
+       surface in both themes; the hairline tier nearly vanished, most of all in dark. */
+    background: var(--cinder-border-control);
   }
 
   .cinder-steps__connector[data-cinder-state='complete'] {
@@ -461,7 +481,7 @@
     content: '';
     position: absolute;
     inset-block-end: 0;
-    border-block-end: 1px solid var(--cinder-border-faint);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-faint);
     margin-inline-start: calc(var(--cinder-space-4) + var(--_marker-size) + var(--cinder-space-3));
     inset-inline: 0;
   }
@@ -475,6 +495,7 @@
 
   .cinder-steps[data-cinder-variant='checklist'] .cinder-steps__interactive.cinder-steps__body {
     padding: 0;
+    margin-inline-start: 0;
     inline-size: auto;
   }
 
@@ -516,7 +537,7 @@
   .cinder-steps[data-cinder-variant='checklist']
     [data-cinder-state='upcoming']
     .cinder-steps__marker {
-    box-shadow: inset 0 0 0 1px var(--cinder-border-control);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);
   }
 
   .cinder-steps[data-cinder-variant='checklist'] .cinder-steps__index {
@@ -690,6 +711,7 @@
 
     .cinder-steps[data-cinder-orientation='horizontal'] .cinder-steps__item {
       flex: none;
+      max-inline-size: none;
       /* Re-establish the grid the wide layout replaced with a centered flex
        column. Narrow steps read like the vertical orientation: marker in
        column 1, body in column 2, connector running down column 1. */
@@ -750,8 +772,14 @@
       inline-size: 100%;
       max-inline-size: none;
       align-self: stretch;
-      margin-block-start: 0;
-      padding-block-start: 0;
+      /* As in the vertical layout: an even gutter above and below the words, handed back by margins. */
+      padding-block-start: var(--cinder-space-1-5);
+      margin-block-start: calc(-1 * var(--cinder-space-1-5));
+      padding-bottom: var(--cinder-space-1-5);
+      margin-block-end: calc(var(--cinder-space-4) - var(--cinder-space-1-5));
+      /* As in the vertical layout: room between the words and the ring, handed back at the start. */
+      padding-inline: var(--cinder-space-2);
+      margin-inline-start: calc(-1 * var(--cinder-space-2));
     }
   }
 

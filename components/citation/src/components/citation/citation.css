@@ -17,7 +17,11 @@
     color: var(--cinder-accent-text);
     cursor: pointer;
     font: inherit;
-    padding: 0;
+    /* A marker never narrows below a readable bracket: user text-spacing overrides widen its label,
+     * and the padding and minimum let the box grow with it instead of clipping the number. */
+    min-inline-size: 1.25rem;
+    justify-content: center;
+    padding: 0 var(--cinder-space-0-5);
     vertical-align: baseline;
     text-decoration: none;
     /* Anchors the hit area below. */
@@ -41,6 +45,21 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* A marker answers the pointer: it underlines and darkens under a hover and takes a tinted face
+   * while pressed, so a bracketed number reads as a control and not as plain text. Hover is gated
+   * so a tap on a touch screen does not leave it stuck. */
+  @media (hover: hover) {
+    .cinder-citation__marker:hover:not(:disabled) {
+      color: var(--cinder-accent-text-hover);
+      text-decoration: underline;
+    }
+  }
+
+  .cinder-citation__marker:active:not(:disabled) {
+    color: var(--cinder-accent-text-hover);
+    background: var(--cinder-accent-background);
   }
 
   /* The marker is painted at its text height, but its hit area is at least 24px tall (and 44px on
@@ -109,9 +128,16 @@
     font-size: var(--cinder-text-md);
   }
 
+  /* In the sheet the panel is not pulled out of the body by a negative margin (that reached 10px
+     past the sheet's content box and made it scroll sideways). The body gives up the same 10px of
+     its inline padding instead, so the rows' words still line up with the heading above them. */
   .cinder-popover__sheet:has(.cinder-citation__panel) .cinder-drawer__body {
-    padding: var(--cinder-space-2) var(--cinder-space-3);
+    padding: var(--cinder-space-2) calc(var(--cinder-space-3) - (var(--cinder-space-2) + 2px));
     background: transparent;
+  }
+
+  .cinder-popover__sheet .cinder-citation__panel {
+    margin-inline: 0;
   }
   /* One list of flat rows, however many sources there are. */
   .cinder-citation__list {
@@ -215,7 +241,7 @@
     inline-size: 0.875rem;
     block-size: 0.875rem;
     /* Centred on the title's first line: half of what that line has beyond the glyph. */
-    margin-block-start: calc((1lh - 0.875rem) / 2);
+    margin-block-start: calc((1lh - var(--cinder-space-3-5)) / 2);
     color: var(--cinder-text-muted);
   }
   @media (any-pointer: coarse) {

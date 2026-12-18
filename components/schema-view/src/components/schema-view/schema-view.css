@@ -11,6 +11,7 @@
  * ======================================== */
 
   .cinder-schema-view {
+    min-inline-size: 0;
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
@@ -27,6 +28,9 @@
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-raised);
+    /* The table restacks by the width of its own frame, not the view's: beside the raw document the
+       frame is half the view, and it is the frame's width that decides whether three columns fit. */
+    container-type: inline-size;
   }
 
   /* Rows share the grid's three columns through subgrid, so every row's columns line up. The
@@ -34,7 +38,10 @@
    * inside its cell instead of widening the grid past its frame. */
   .cinder-schema-view__grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 3fr);
+    /* The Field column keeps room for a readable name once its indent, fold slot and dot are paid
+       for; the other two share what is left. Below the width that fits all three the table restacks
+       (see the container query at the end), so this floor is never squeezed. */
+    grid-template-columns: minmax(14rem, 1.2fr) minmax(0, 1fr) minmax(0, 3fr);
   }
 
   .cinder-schema-view__group {
@@ -80,12 +87,12 @@
    * a row is a vertical line that a tall row could leave short. Every row keeps a fold-sized slot
    * at its start, so names line up whether or not a row can fold. */
   .cinder-schema-view__field {
-    --_cinder-schema-view-fold: 1.25rem;
+    --_cinder-schema-view-fold: 1.5rem;
     display: flex;
     align-items: baseline;
     gap: var(--cinder-space-1-5);
     padding-inline-start: calc(
-      var(--cinder-space-3) + var(--_cinder-schema-view-depth, 0) * 1.25rem
+      var(--cinder-space-3) + var(--_cinder-schema-view-depth, 0) * 1.5rem
     );
   }
 
@@ -151,15 +158,16 @@
   /* The field's label, in sentence case: the name a person reads first in the row. */
   .cinder-schema-view__label {
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    /* A long name wraps, so it is always read whole; it is never cut to an ellipsis. It breaks only
+       where it would not otherwise fit, so an ordinary word stays whole beside a long one. */
+    overflow-wrap: break-word;
     font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
   }
 
   /* The required marker is a small red dot after the label, never the word "required". */
-  .cinder-schema-view__required {
+  .cinder-schema-view__required,
+  .cinder-schema-view__legend-dot {
     flex: 0 0 auto;
     inline-size: 0.4375rem;
     block-size: 0.4375rem;
@@ -171,6 +179,13 @@
    * with a dot of the full hue. The words are the default text colour, so they read whatever the
    * hue. Each kind keeps one hue everywhere: text green, number blue, yes or no amber, object
    * violet, list teal, choice pink. */
+  /* Inside the label the dot is part of the text, centred on the line, a space after the last word. */
+  .cinder-schema-view__label > .cinder-schema-view__required {
+    display: inline-block;
+    margin-inline-start: var(--cinder-space-1-5);
+    vertical-align: middle;
+  }
+
   .cinder-schema-view__type {
     --_cinder-schema-view-hue: var(--cinder-text-subtle);
     display: inline-flex;
@@ -182,7 +197,8 @@
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-medium);
-    line-height: 1.375rem;
+    min-block-size: 1.375rem;
+    line-height: var(--cinder-leading-snug);
     overflow-wrap: anywhere;
   }
 
@@ -233,9 +249,18 @@
     font-size: var(--cinder-text-xs);
   }
 
+  /* A fact is a flex item: it may shrink below its longest unbroken value, which then breaks inside
+     it instead of pushing the row past its box. */
+  .cinder-schema-view__fact {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
   .cinder-schema-view__value {
     font-family: var(--cinder-font-mono);
     color: var(--cinder-text-default);
+    overflow-wrap: anywhere;
   }
 
   /* More and Less read as a link inside the description's own line. */
@@ -262,8 +287,35 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
+  /* The link stays inline in the description; a finger gets a larger target through an invisible
+     extension of the box, so the line does not grow. */
+  @media (any-pointer: coarse) {
+    .cinder-schema-view__toggle {
+      position: relative;
+    }
+
+    .cinder-schema-view__toggle::after {
+      content: '';
+      position: absolute;
+      inset-block: calc(-1 * var(--cinder-space-2));
+      inset-inline: calc(-1 * var(--cinder-space-2));
+    }
+  }
+
   .cinder-schema-view__truncated {
     margin: 0;
+    font-size: var(--cinder-text-xs);
+  }
+
+  /* The key to the required dot, at the foot of the table, so the mark never has to be guessed. */
+  .cinder-schema-view__legend {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-1-5);
+    margin: 0;
+    padding: var(--cinder-space-2) var(--cinder-space-4);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
+    color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
   }
 
@@ -283,6 +335,36 @@
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
+  }
+
+  /* A flat Collapsible below 640px pulls its trigger 8px past both edges (margin-inline and a
+   * widened inline-size) to leave room for the ring, which pushes the box's end edge 8px past the
+   * view and makes the whole page scroll sideways. Inside a schema view the trigger stays within the
+   * view; the ring is a box shadow, so it needs no padding to draw. */
+  .cinder-schema-view__raw.cinder-collapsible[data-cinder-variant='flat']
+    > .cinder-collapsible__trigger {
+    margin-inline: 0;
+    padding-inline: 0;
+    inline-size: 100%;
+  }
+
+  /* In the table's frame the disclosure is its footer row: a hairline above it and the table's own
+     inline padding, so it belongs to the table above it and not to the one below. */
+  .cinder-schema-view__frame
+    > .cinder-schema-view__raw.cinder-collapsible[data-cinder-variant='flat'] {
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
+  .cinder-schema-view__frame
+    > .cinder-schema-view__raw.cinder-collapsible[data-cinder-variant='flat']
+    > .cinder-collapsible__trigger {
+    padding-inline: var(--cinder-space-4);
+    box-sizing: border-box;
+  }
+
+  .cinder-schema-view__frame > .cinder-schema-view__raw .cinder-schema-view__document {
+    padding-inline: var(--cinder-space-4);
+    padding-block-end: var(--cinder-space-3);
   }
 
   .cinder-schema-view__document {
@@ -316,7 +398,7 @@
   /* The one hairline between the required fields and the rest, as the table draws it. */
   .cinder-schema-view__item[data-cinder-group-start] {
     padding-block-start: var(--cinder-space-3);
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-schema-view__name-line {
@@ -400,7 +482,11 @@
   /* Phone width, by the view's own width: the columns restack. The label with its dot and the type
    * share the first line with the type at the end, and the description sits below. The type column
    * takes its content up to half the row, then wraps, so a long type never squeezes the label. */
-  @container (max-inline-size: 30rem) {
+  @container (max-inline-size: 44rem) {
+    .cinder-schema-view__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
     .cinder-schema-view__row--header {
       display: none;
     }
@@ -430,14 +516,15 @@
       padding-block-start: var(--cinder-space-1);
       /* Under the field name: past the indent, the fold slot and the gap after it. */
       padding-inline-start: calc(
-        var(--cinder-space-3) + var(--_cinder-schema-view-depth, 0) * 1.25rem + 1.25rem +
+        var(--cinder-space-3) + var(--_cinder-schema-view-depth, 0) * 1.5rem + 1.5rem +
           var(--cinder-space-1-5)
       );
     }
   }
 
   @media (forced-colors: active) {
-    .cinder-schema-view__required {
+    .cinder-schema-view__required,
+    .cinder-schema-view__legend-dot {
       background: CanvasText;
     }
 

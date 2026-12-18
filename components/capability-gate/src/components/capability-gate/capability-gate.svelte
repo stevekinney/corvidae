@@ -15,11 +15,21 @@
     loading: 'Checking availability…',
     unavailable: 'Not available',
   };
+
+  /**
+   * What a denied gate says when the page supplies no body of its own: a browser remembers a
+   * denial, so the only way back is its site settings. A denied gate with no way forward cannot
+   * be built by leaving the body out.
+   */
+  const DEFAULT_RECOVERY_TEXT: Record<string, string> = {
+    'permission-denied': 'Allow access in your browser’s site settings, then reload the page.',
+  };
 </script>
 
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import { statusGlyph } from '@lostgradient/foundation/utilities/status-glyph.ts';
   import type { CapabilityGateProps } from './capability-gate.types.ts';
 
   const KNOWN_STATES = [
@@ -72,10 +82,13 @@
   });
 
   const statusText = $derived(DEFAULT_STATUS_TEXT[availabilityState] ?? availabilityState);
-  const isLoading = $derived(availabilityState === 'loading');
-  const isError = $derived(
-    availabilityState === 'permission-denied' || availabilityState === 'unsupported',
+  const recoveryText = $derived(
+    children || actions ? undefined : DEFAULT_RECOVERY_TEXT[availabilityState],
   );
+  const isLoading = $derived(availabilityState === 'loading');
+  // Only a denial is an error: a browser that lacks a feature is a fact about the browser, told in
+  // the neutral info tone so a stack of gates does not paint a capability gap as a failure.
+  const isError = $derived(availabilityState === 'permission-denied');
   const isWarning = $derived(
     availabilityState === 'permission-needed' || availabilityState === 'permission-limited',
   );
@@ -83,6 +96,12 @@
 
   const resolvedVariant = $derived(
     isError ? 'error' : isWarning ? 'warning' : isSuccess ? 'success' : 'info',
+  );
+
+  // The state's shape: the tint says the same thing, but a gate told apart by tint alone fails
+  // anyone who cannot see the hue. A check at loading time would be a lie, so loading has none.
+  const Glyph = $derived(
+    isLoading ? undefined : statusGlyph(resolvedVariant === 'error' ? 'danger' : resolvedVariant),
   );
 
   function handleDismiss() {
@@ -123,6 +142,17 @@
       aria-live="polite"
       aria-busy={isLoading ? 'true' : undefined}
     >
+      {#if Glyph}
+        <span class="cinder-capability-gate__glyph" aria-hidden="true"><Glyph /></span>
+      {:else if isLoading}
+        <!-- Decorative: the status region already says "Checking availability…" and carries
+             aria-busy, so this is a second, silent cue that something is in progress. -->
+        <span
+          class="cinder-capability-gate__progress cinder-spinner"
+          data-cinder-size="sm"
+          aria-hidden="true"
+        ></span>
+      {/if}
       <span class="cinder-capability-gate__feature cinder-_label-text">{feature}</span>
       <span class="cinder-capability-gate__state-text cinder-_value-text">{statusText}</span>
     </div>
@@ -131,6 +161,8 @@
       <div class="cinder-capability-gate__content">
         {@render children()}
       </div>
+    {:else if recoveryText}
+      <div class="cinder-capability-gate__content">{recoveryText}</div>
     {/if}
 
     {#if actions}

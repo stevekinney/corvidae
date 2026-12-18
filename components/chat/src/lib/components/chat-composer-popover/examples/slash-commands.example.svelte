@@ -61,6 +61,29 @@
   let chat: ReturnType<typeof Chat> | undefined;
   const conversation = createConversation({ id: 'composer-popover-example' });
 
+  // The example opens with a slash already typed, so the command list is on screen before anyone
+  // touches the composer. The slash is written with the composer's public API, then reported to the
+  // popover as an input event from the editor, as typing would, because the popover opens only from
+  // an event that names the composer it follows.
+  function typeSlashOnMount(
+    node: HTMLElement,
+    onComposerInput: (value: string, event?: Event) => void,
+  ) {
+    let frame = 0;
+    function prefill() {
+      const editor = node.querySelector<HTMLElement>('[contenteditable="true"]');
+      if (!editor) {
+        frame = requestAnimationFrame(prefill);
+        return;
+      }
+      chat?.setComposerValue('/');
+      editor.addEventListener('input', (event) => onComposerInput('/', event), { once: true });
+      editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    }
+    frame = requestAnimationFrame(prefill);
+    return () => cancelAnimationFrame(frame);
+  }
+
   function handleSelect(selection: ChatComposerPopoverSelection<SlashCommand>) {
     const { start, end } = selection.range;
     chat?.setComposerValue(`${value.slice(0, start)}${selection.item.insert}${value.slice(end)}`);
@@ -71,7 +94,10 @@
 
 <ChatComposerPopover id={popoverId} bind:value items={commands} onSelect={handleSelect}>
   {#snippet composer(composerProps)}
-    <div style="height: 28rem;">
+    <div
+      style="height: 28rem;"
+      {@attach (node) => typeSlashOnMount(node, composerProps.onComposerInput)}
+    >
       <Chat
         bind:this={chat}
         id={chatId}

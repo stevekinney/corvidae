@@ -1,7 +1,16 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
   .cinder-permission-matrix {
+    /* The sticky row header's width: the scroller keeps this much clear when it scrolls a focused
+       cell into view, so the header never covers the cell that has focus. */
+    --_cinder-permission-matrix-row-header-size: 12rem;
+
+    /* The matrix answers to its own width: a narrow one draws icons without their words. */
+    container: cinder-permission-matrix / inline-size;
     display: grid;
+    /* One track that may shrink below its content, so the wide table scrolls inside its own frame
+       and never stretches the figure (and the page) to the table's width. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-3);
     color: var(--cinder-text-default);
   }
@@ -19,6 +28,7 @@
 
   .cinder-permission-matrix__viewport {
     position: relative;
+    min-inline-size: 0;
     min-block-size: 8rem;
   }
 
@@ -28,7 +38,8 @@
     overflow-x: auto;
     overscroll-behavior-inline: contain;
     -webkit-overflow-scrolling: touch;
-    border: 1px solid var(--cinder-border);
+    scroll-padding-inline-start: var(--_cinder-permission-matrix-row-header-size);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface);
     /* Same inset-shadow affordance as data-grid's
@@ -48,7 +59,10 @@
       inset -1rem 0 1rem -1rem var(--cinder-scroll-shadow-color);
   }
 
+  /* The table fills its frame, so a wide frame has no empty band beside the last column, and it is
+     never narrower than its content, so a narrow one scrolls. */
   .cinder-permission-matrix__table {
+    inline-size: 100%;
     min-inline-size: max-content;
     border-collapse: separate;
     border-spacing: 0;
@@ -62,7 +76,7 @@
     color: var(--cinder-text-muted);
     font-weight: var(--cinder-font-medium);
     text-align: left;
-    border-block-end: 1px solid var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-permission-matrix__corner,
@@ -70,7 +84,7 @@
     position: sticky;
     /* cinder-z-index-local: row header stays above scrolling matrix cells. */
     z-index: 2;
-    inline-size: 12rem;
+    inline-size: var(--_cinder-permission-matrix-row-header-size);
     max-inline-size: 16rem;
   }
 
@@ -101,11 +115,9 @@
     z-index: 4;
   }
 
+  /* The column header is not sticky: its scroller is the matrix's own horizontal scroll box, which
+     * has no bounded height, so a `top: 0` sticky header could never stick. */
   .cinder-permission-matrix__column-header {
-    position: sticky;
-    top: 0;
-    /* cinder-z-index-local: column header stays above row headers while scrolling. */
-    z-index: 3;
     min-inline-size: 7rem;
     max-inline-size: 10rem;
     padding-block: var(--cinder-space-2);
@@ -118,19 +130,21 @@
     padding-block: var(--cinder-space-2);
     padding-inline: var(--cinder-space-3);
     white-space: nowrap;
-    border-inline-end: 1px solid var(--cinder-border-muted);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-permission-matrix__cell {
     padding: 0;
-    border-block-end: 1px solid var(--cinder-border-muted);
-    border-inline-end: 1px solid var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     text-align: center;
     background: var(--cinder-surface);
   }
 
   .cinder-permission-matrix__cell-control {
     appearance: none;
+    /* The containing block of a visually hidden state word in a narrow matrix. */
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -151,9 +165,14 @@
     cursor: pointer;
   }
 
+  /* The ring is drawn inside the cell: a ring that reaches outward is clipped by the scroll box on
+     * its edge cells and covered by the sticky row header on its first column. */
   button.cinder-permission-matrix__cell-control:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    /* The transparent outline is inside the cell too: at the default offset it reaches 2px outward,
+       past the scroll box on an edge cell, where the probe measured the ring leaving it. */
+    outline-offset: calc(-1 * var(--cinder-ring-width));
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
     position: relative;
     z-index: 1;
   }
@@ -202,13 +221,77 @@
     color: var(--cinder-text-muted);
   }
 
+  /* The key under a narrow matrix, which names the three icons the cells are reduced to. It is not
+     drawn when the cells carry their own words. */
+  .cinder-permission-matrix__key {
+    display: none;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-1) var(--cinder-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-permission-matrix__key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
+  }
+
+  .cinder-permission-matrix__key-item[data-cinder-state='granted']
+    .cinder-permission-matrix__cell-token {
+    color: var(--cinder-status-success-text);
+  }
+
+  .cinder-permission-matrix__key-item[data-cinder-state='denied']
+    .cinder-permission-matrix__cell-token {
+    color: var(--cinder-status-danger-text);
+  }
+
+  .cinder-permission-matrix__key-item[data-cinder-state='not-applicable']
+    .cinder-permission-matrix__cell-token {
+    color: var(--cinder-text-muted);
+  }
+
+  /* Narrow: each cell is its icon alone (its name stays on the control for assistive technology),
+     the row header is narrower and the columns are too, so two or three columns fit beside the
+     header instead of one and a half. */
+  @container cinder-permission-matrix (width < 36rem) {
+    .cinder-permission-matrix__viewport {
+      --_cinder-permission-matrix-row-header-size: 7rem;
+    }
+
+    .cinder-permission-matrix__key {
+      display: flex;
+    }
+
+    .cinder-permission-matrix__cell-label {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .cinder-permission-matrix__cell-control {
+      min-inline-size: 3.5rem;
+    }
+
+    .cinder-permission-matrix__column-header {
+      min-inline-size: 3.5rem;
+    }
+  }
+
   .cinder-permission-matrix__state {
     display: grid;
     min-block-size: 8rem;
     place-items: center;
     color: var(--cinder-text-muted);
     background: var(--cinder-surface-inset);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
   }
 }

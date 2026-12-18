@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'App-owned mobile trigger';
   export const description =
-    'Use the exported Sidebar mobile media query when a top bar owns the drawer trigger outside the Sidebar.';
+    'A top bar owns the drawer trigger outside the Sidebar, while the Sidebar keeps the drawer state and breakpoint.';
 </script>
 
 <script lang="ts">
@@ -18,23 +18,24 @@
   let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
 
   const uid = $props.id();
-  const mobile = new MediaQuery(SIDEBAR_MOBILE_MEDIA_QUERY, false);
   const sidebarId = $derived(`${mountIdPrefix ?? uid}-workspace-sidebar`);
-  let collapsed = $state(true);
+  // The trigger belongs to the drawer, which exists only below the Sidebar's breakpoint. Above it
+  // the sidebar is the inline column, so there is nothing for the trigger to open.
+  const mobile = new MediaQuery(SIDEBAR_MOBILE_MEDIA_QUERY, false);
+  let collapsed = $state(mobile.current);
 
-  const triggerLabel = $derived(
-    mobile.current
-      ? collapsed
-        ? 'Open workspace navigation'
-        : 'Close workspace navigation'
-      : collapsed
-        ? 'Expand workspace navigation'
-        : 'Collapse workspace navigation',
-  );
+  // Crossing the breakpoint resets the sidebar: closed as a drawer, open as the inline column.
+  $effect(() => {
+    collapsed = mobile.current;
+  });
+
+  // One name for the control and `aria-expanded` for its state: a label that also flipped between
+  // "open" and "close" would announce the state twice.
+  const triggerLabel = 'Workspace navigation';
 </script>
 
 <div
-  style="display: flex; min-height: 24rem; border: 1px solid #e5e7eb; border-radius: 0.5rem; overflow: hidden;"
+  style="display: flex; min-height: 24rem; border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-lg); overflow: hidden;"
 >
   <Sidebar id={sidebarId} bind:collapsed label="Workspace">
     {#snippet navigation()}
@@ -52,14 +53,16 @@
 
   <main style="flex: 1; display: flex; flex-direction: column; min-inline-size: 0;">
     <div
-      style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid #e5e7eb;"
+      style="display: flex; align-items: center; gap: var(--cinder-space-3); padding: var(--cinder-space-3) var(--cinder-space-4); border-bottom: var(--cinder-border-width) solid var(--cinder-border);"
     >
-      <Button
-        label={triggerLabel}
-        aria-controls={sidebarId}
-        aria-expanded={!collapsed}
-        onclick={() => (collapsed = !collapsed)}
-      />
+      {#if mobile.current}
+        <Button
+          label={triggerLabel}
+          aria-controls={sidebarId}
+          aria-expanded={!collapsed}
+          onclick={() => (collapsed = !collapsed)}
+        />
+      {/if}
       <strong>Workspace</strong>
     </div>
 

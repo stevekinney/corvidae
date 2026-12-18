@@ -259,6 +259,25 @@ describe('Skeleton lines and variant', () => {
   });
 });
 
+describe('Skeleton table selection placeholders', () => {
+  test('draws every selection checkbox of a loading table as a skeleton block, in both themes', async () => {
+    const css = await Bun.file(new URL('./skeleton.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\[data-cinder-variant='table'\]\s*\.cinder-table__selection-checkbox\s*\{\s*appearance: none;\s*border: 0;[^}]*background: var\(--cinder-skeleton-background\);/,
+    );
+    // The disabled-control tokens go near-black on the dark surface.
+    expect(css).not.toContain('--cinder-control-background-disabled');
+    expect(css).not.toContain('--cinder-control-border-disabled');
+  });
+
+  test('the card placeholder wears the loaded Card surface', async () => {
+    const css = await Bun.file(new URL('./skeleton.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\[data-cinder-variant='card'\] > \.cinder-skeleton-lines \{[^}]*background: var\(--cinder-surface-raised\)/,
+    );
+  });
+});
+
 describe('Skeleton loading timing', () => {
   function mountUnderFakeTimers(props: Record<string, unknown>) {
     jest.useFakeTimers();

@@ -6,6 +6,7 @@
   import type { HTMLAttributes } from 'svelte/elements';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { statusGlyph } from '@lostgradient/foundation/utilities/status-glyph.ts';
   import type { CalloutProps } from './callout.types.ts';
 
   let {
@@ -42,6 +43,11 @@
     return filtered;
   });
 
+  // A status variant draws its own glyph unless the page passes `icon={false}` or its own snippet,
+  // so severity never rests on the tint alone. A neutral callout has no severity and no default.
+  const Glyph = $derived(typeof icon === 'function' ? undefined : statusGlyph(variant));
+  const hasIcon = $derived(typeof icon === 'function' || (icon !== false && Glyph !== undefined));
+
   /** The action sits under the message, at the trailing edge (`stacked`) or the leading one (`stacked-start`). */
   const stackedAction = $derived(actionLayout === 'stacked' || actionLayout === 'stacked-start');
 
@@ -64,7 +70,7 @@
     actionLayout === 'stacked-start' && 'cinder-callout--stacked-start-action',
     actionLayout === 'beside' && 'cinder-callout--beside-action',
     actionLayout === 'fit' && 'cinder-callout--fit-action',
-    icon && 'cinder-callout--with-icon',
+    hasIcon && 'cinder-callout--with-icon',
     onDismiss && 'cinder-callout--dismissible',
     variant !== 'neutral' && 'cinder-_status-surface',
     variant !== 'neutral' && 'cinder-_status-surface-border',
@@ -74,7 +80,7 @@
   role={semantic === 'note' ? 'note' : undefined}
   aria-label={ariaLabel}
 >
-  {#if icon && !(!stackedAction && action)}
+  {#if hasIcon && !(!stackedAction && action)}
     {@render iconBlock()}
   {/if}
 
@@ -83,7 +89,7 @@
       <!-- The glyph and the message stand together, so the action centres against both and the
            glyph stays on the message's first line wherever the row puts it. -->
       <div class="cinder-callout__message">
-        {#if icon}
+        {#if hasIcon}
           {@render iconBlock()}
         {/if}
         {@render contentBlock()}
@@ -125,7 +131,11 @@
 
 {#snippet iconBlock()}
   <div class="cinder-callout__icon" aria-hidden="true">
-    {@render icon?.()}
+    {#if typeof icon === 'function'}
+      {@render icon()}
+    {:else if Glyph}
+      <Glyph />
+    {/if}
   </div>
 {/snippet}
 

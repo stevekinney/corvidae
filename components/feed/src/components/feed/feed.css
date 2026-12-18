@@ -116,7 +116,7 @@
     padding: var(--cinder-space-1) var(--cinder-space-3);
     background: var(--cinder-surface-inset);
     color: var(--cinder-status-warning-text);
-    font-size: var(--cinder-text-xs);
+    font-size: var(--cinder-text-sm);
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     flex-shrink: 0;
   }
@@ -130,20 +130,22 @@
     outline: none;
   }
 
-  /* Inset ring (Strategy B-inset — the root clips overflow), with the
-   forced-colors outline twin the retired EventStreamViewer carried:
-   Windows High Contrast suppresses box-shadow, and the layer order means
-   the base rule's `outline: none` would otherwise leave this keyboard-
-   focusable role="log" viewport with no indication at all. */
-  .cinder-feed-log__viewport:focus-visible {
+  /* The ring wraps the whole card, not the square viewport inside it: drawn on the viewport it was
+   a square-cornered line across the card's rounded bottom corners and over the toolbar's rule, and
+   reached past the card's clipped edge. The card's own shadow is not clipped by its own
+   `overflow: hidden`, and replaces the border while focused (the two together read as a heavier
+   shape than either was designed to be). The forced-colors outline twin is kept: Windows High
+   Contrast suppresses box-shadow, and the layer order means the base rule's `outline: none` would
+   otherwise leave this keyboard-focusable role="log" viewport with no indication at all. */
+  .cinder-feed-log:has(.cinder-feed-log__viewport:focus-visible) {
     outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+    border-color: transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
   @media (forced-colors: active) {
-    .cinder-feed-log__viewport:focus-visible {
+    .cinder-feed-log:has(.cinder-feed-log__viewport:focus-visible) {
       outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: calc(var(--cinder-ring-width) * -1);
       box-shadow: none;
     }
   }
@@ -160,7 +162,9 @@
   .cinder-feed-log__skeleton {
     block-size: calc(var(--cinder-text-sm) * var(--cinder-leading-normal));
     border-radius: var(--cinder-radius-sm);
-    background: var(--cinder-surface-inset);
+    /* The skeleton token, not the inset surface: the inset is 1.07:1 from a dark panel and the
+       loading log read as empty (Loupe audit round two, 2026-12-16). */
+    background: var(--cinder-skeleton-background);
     animation: cinder-feed-log-skeleton-pulse var(--cinder-duration-pulse) ease-in-out infinite;
   }
 

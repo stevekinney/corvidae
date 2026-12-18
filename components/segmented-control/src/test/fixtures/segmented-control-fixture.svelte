@@ -8,6 +8,7 @@
     onclick?: (event: MouseEvent) => void;
     tabindex?: number;
     disabled?: boolean;
+    disabledReason?: string;
     controls?: string;
     count?: number | 'pending';
   };
@@ -71,6 +72,9 @@
 
   void untrack(() => onValueChange);
 
+  // The control takes a size or a density, never both, so the fixture passes whichever it was given.
+  const sizing = $derived(density === 'toolbar' ? { density } : { size });
+
   const multipleVariant = $derived(
     allowUnsupportedMultipleVariant || variant === 'radiogroup' ? variant : undefined,
   );
@@ -111,6 +115,7 @@
       <Segment
         value={option.value ?? option.href ?? ''}
         disabled={option.disabled}
+        disabledReason={option.disabledReason}
         controls={option.controls}
         count={option.count}
       >
@@ -128,8 +133,7 @@
     selectionMode="multiple"
     bind:value={value as SvelteSet<string> | undefined}
     variant={multipleVariant as 'radiogroup' | undefined}
-    {size}
-    {density}
+    {...sizing}
     {spacing}
     {orientation}
     {detached}
@@ -150,8 +154,7 @@
     selectionMode="single"
     bind:value={value as string | undefined}
     {variant}
-    {size}
-    {density}
+    {...sizing}
     {spacing}
     {orientation}
     {detached}

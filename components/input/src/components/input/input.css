@@ -72,7 +72,7 @@
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
     background: var(--cinder-control-background);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     appearance: none;
     /* A value wider than the field ends in an ellipsis instead of being cut mid-word, so a long
@@ -292,12 +292,18 @@
     max-inline-size: 100%;
     min-block-size: 0;
     padding: var(--cinder-space-1) var(--cinder-space-2);
+    /* The title's text, not its padding box, sits on the container's edge, on the labels and fields
+       around it; only the underline, hover tint and ring reach past it by the padding and border. */
+    margin-inline-start: calc(-1 * (var(--cinder-space-2) + var(--cinder-border-width)));
     font-size: var(--cinder-text-xl);
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-snug);
     background: transparent;
     border-color: transparent;
-    border-radius: var(--cinder-control-radius);
+    /* Square, not rounded: the resting underline is a bottom border, and a rounded box bends its
+       ends into a short curved sliver under the text. The hover tint and focus ring stay square
+       with it so the three states share one shape. */
+    border-radius: 0;
   }
 
   @supports (field-sizing: content) {
@@ -306,6 +312,23 @@
       inline-size: auto;
       min-inline-size: 4ch;
     }
+  }
+
+  /* An editable title keeps a resting underline, so a person can tell it is a field and not a
+     heading. Read-only, disabled, invalid and focused states draw their own edge instead. */
+  .cinder-input[data-cinder-variant='bare']:not(:disabled):not([readonly]):not(
+      [aria-invalid='true']
+    ):not(:focus-visible) {
+    /* Drawn as a line across the text's own width, not as the border: the title's box reaches past
+       its text by the padding so the tint and ring have room, and a border would carry the line
+       that far too, out past the container's edge (at the viewport's edge on a phone). */
+    background-image: linear-gradient(
+      var(--cinder-border-control-quiet),
+      var(--cinder-border-control-quiet)
+    );
+    background-repeat: no-repeat;
+    background-size: calc(100% - 2 * var(--cinder-space-2)) var(--cinder-border-width);
+    background-position: var(--cinder-space-2) 100%;
   }
 
   @media (hover: hover) {
@@ -430,7 +453,7 @@
     position: relative;
     inline-size: 100%;
     background: var(--cinder-surface-raised);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     transition:
       border-color var(--cinder-duration-fast) var(--cinder-ease-standard),

@@ -112,6 +112,7 @@
     justify-content: center;
     box-sizing: border-box;
     padding: var(--cinder-space-8) var(--cinder-space-4);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-inset);
   }
@@ -125,6 +126,30 @@
     max-inline-size: 100%;
     border-radius: var(--cinder-radius-sm);
     color: inherit;
+  }
+
+  /* In a tiled layout a linked logo's link is the whole tile, so the hit target, the hover tint and
+     the focus ring all match the surface that looks like the control, not the wordmark inside it.
+     The tile's padding moves onto the link. */
+  .cinder-logo-cloud:is([data-cinder-layout='grid'], [data-cinder-layout='split'])
+    .cinder-logo-cloud__item:has(> .cinder-logo-cloud__link) {
+    padding: 0;
+  }
+
+  .cinder-logo-cloud:is([data-cinder-layout='grid'], [data-cinder-layout='split'])
+    .cinder-logo-cloud__link {
+    flex: 1 1 auto;
+    align-self: stretch;
+    align-items: center;
+    justify-content: center;
+    padding: var(--cinder-space-8) var(--cinder-space-4);
+    border-radius: var(--cinder-radius-lg);
+  }
+
+  @media (hover: hover) {
+    .cinder-logo-cloud__link:hover {
+      background: var(--cinder-surface-hover);
+    }
   }
 
   .cinder-logo-cloud__link:focus-visible {
@@ -148,6 +173,15 @@
     max-inline-size: 100%;
     block-size: var(--_cinder-logo-cloud-logo-height);
     object-fit: contain;
+  }
+
+  /* A logo whose image failed to load: its name in the page's own type, so a tile is never blank. */
+  .cinder-logo-cloud__fallback {
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-base);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-normal);
+    overflow-wrap: anywhere;
   }
 
   @container (width >= 40rem) {

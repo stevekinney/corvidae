@@ -5,6 +5,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
+    /* Fills its container whatever wraps it (a centring grid would otherwise shrink the root to its
+       image's natural width), and never wider, so a narrow page scrolls the frame, not itself. */
+    inline-size: 100%;
+    max-inline-size: 100%;
     min-inline-size: 0;
     font-family: var(--cinder-font-sans);
     color: var(--cinder-text-default);
@@ -58,15 +62,30 @@
     margin-inline: auto;
   }
 
-  /*
-   * The wipe is as wide as its frame, so the slider below spans the image it moves across.
-   * A frame wider than the container still scrolls in the viewport. It starts at the leading
-   * edge; a page that wants it centred centres it.
-   */
-  .cinder-image-compare[data-cinder-mode='wipe'] {
-    inline-size: fit-content;
-    max-inline-size: 100%;
+  /* A source that failed to load: its alt text on the inset surface, in a box a real capture would
+     roughly fill, so neither a pane nor the wipe frame collapses. */
+  .cinder-image-compare__missing {
+    display: grid;
+    place-items: center;
+    inline-size: min(100%, 24rem);
+    aspect-ratio: 3 / 2;
+    margin-inline: auto;
+    padding: var(--cinder-space-3);
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+    text-align: center;
+    background: var(--cinder-surface-inset);
+    overflow-wrap: anywhere;
   }
+
+  .cinder-image-compare__layer > .cinder-image-compare__missing {
+    inline-size: 100%;
+    block-size: 100%;
+    aspect-ratio: auto;
+  }
+
+  /* The wipe's viewport fills its container, as wide as the side-by-side frames beside it; the
+     frame centres inside it, and one wider than the container scrolls there. */
 
   /* `clip`, not `hidden`: the frame must not be a scroll container, so the labels stick to the viewport. */
   .cinder-image-compare__frame {
@@ -92,11 +111,21 @@
     pointer-events: none;
   }
 
+  /* The handle's centre stops half its width inside the frame, so at 0 or 100 the round handle is
+     whole instead of half clipped by the frame; the divider line still reaches the edge. */
   .cinder-image-compare__handle {
     position: absolute;
+    /* Physical: screenshots are physical pixels, so the wipe runs left to right in every direction. */
+    left: clamp(
+      var(--_cinder-image-compare-handle-half),
+      var(--_cinder-image-compare-position, 50%),
+      calc(100% - var(--_cinder-image-compare-handle-half))
+    );
     inset-block-start: 50%;
-    inline-size: 1.875rem;
-    block-size: 1.875rem;
+    --_cinder-image-compare-handle-size: calc(var(--cinder-space-8) - var(--cinder-space-0-5));
+    --_cinder-image-compare-handle-half: calc(var(--_cinder-image-compare-handle-size) / 2);
+    inline-size: var(--_cinder-image-compare-handle-size);
+    block-size: var(--_cinder-image-compare-handle-size);
     translate: -50% -50%;
     background: var(--cinder-accent-solid);
     border: 0.125rem solid var(--cinder-surface-raised);
@@ -140,6 +169,10 @@
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-sm);
     white-space: nowrap;
+  }
+
+  .cinder-image-compare__edge-label[data-cinder-wiped-out] {
+    visibility: hidden;
   }
 
   .cinder-image-compare__edge-label--before:where(

@@ -15,7 +15,7 @@
   /* The rule under the header is opt-in (`divider`); space and the page's own rhythm separate it
      from the content by default (COR-2311). */
   .cinder-page-header[data-cinder-divider='true'] {
-    border-bottom: 1px solid var(--cinder-border);
+    border-bottom: var(--cinder-border-width) solid var(--cinder-border);
   }
 
   /* Flush by default (COR-2448): the header draws no padding beside or around its row, so its title
@@ -29,10 +29,22 @@
   }
 
   .cinder-page-header__breadcrumbs {
-    padding: var(--cinder-space-3) 0 0;
+    /* The trail sits one step above the title, never flush on it. */
+    padding: var(--cinder-space-3) 0 var(--cinder-space-2);
+    /* A long trail wraps inside the header instead of running past it. */
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-tight);
+  }
+
+  /* The trail's own box never claims more than the header's: a flex-item list sizes to its
+     content's minimum and ran two pixels past the edge of a 320px header. */
+  .cinder-page-header__breadcrumbs :where(nav, ol) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .cinder-page-header__row {
@@ -60,8 +72,8 @@
     min-width: 0;
   }
 
-  /* A long title wraps to two lines and then ends in an ellipsis; the full text is in its
-     tooltip. */
+  /* A title wraps in full by default: text that is hidden behind a tooltip is out of reach on a
+     touch screen, so a clamp is something a header opts into with `titleLines`. */
   .cinder-page-header__title {
     flex: 0 1 auto;
     min-width: 0;
@@ -71,12 +83,17 @@
     font-weight: var(--cinder-font-semibold);
     letter-spacing: var(--cinder-tracking-display);
     line-height: var(--cinder-leading-tight);
+    overflow-wrap: anywhere;
+  }
+
+  /* `titleLines={2}`: a long title wraps to two lines and then ends in an ellipsis; the full text is
+     in its tooltip. */
+  .cinder-page-header[data-cinder-title-lines='2'] .cinder-page-header__title {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    overflow-wrap: anywhere;
   }
 
   /* The default heading uses the compact size in a short measure. Both title sizes are rem
@@ -104,6 +121,8 @@
     -webkit-line-clamp: none;
     line-clamp: none;
     white-space: nowrap;
+    /* Without a clip the ellipsis never draws and the one line runs past the header. */
+    overflow: hidden;
     text-overflow: ellipsis;
   }
 
@@ -686,6 +705,13 @@
     block-size: 100%;
   }
 
+  /* On a narrow header the glyph would sit under the copy, so it steps out of the way. */
+  @container cinder-page-header (width < 32rem) {
+    .cinder-page-header__art {
+      display: none;
+    }
+  }
+
   @media (prefers-contrast: more), (forced-colors: active) {
     .cinder-page-header__decor {
       display: none;
@@ -794,13 +820,14 @@
     max-inline-size: 40cqi;
   }
 
-  /* Below 720px of band width: one column, the focal value first. */
+  /* Below 720px of band width: one column. The copy stays first, as it is in the document: the
+     value follows the eyebrow and title that explain it, and the reading and tab orders match. */
   @container (width < 720px) {
     .cinder-page-header__hero {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
-        'focal'
-        'copy';
+        'copy'
+        'focal';
       align-items: start;
       padding: var(--cinder-space-8) var(--cinder-space-4);
     }

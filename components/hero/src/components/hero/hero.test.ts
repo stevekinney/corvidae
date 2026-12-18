@@ -126,4 +126,37 @@ describe('Hero', () => {
     expect(section.classList.contains('landing-hero')).toBe(true);
     expect(section.id).toBe('top');
   });
+
+  test('the glow fades out before it reaches the hero edge, so it never shows as a tinted rectangle', async () => {
+    const css = await Bun.file(new URL('./hero.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-hero__glow \{[^}]*mask-image: linear-gradient\(to bottom, transparent, canvas 35%, canvas 65%, transparent\)/,
+    );
+  });
+
+  test('the actions row and its children never claim more than the hero box', async () => {
+    const css = await Bun.file(new URL('./hero.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-hero__actions \{[^}]*min-inline-size: 0;[^}]*max-inline-size: 100%;/s,
+    );
+    expect(css).toMatch(
+      /\.cinder-hero__actions > \* \{[^}]*min-inline-size: 0;[^}]*max-inline-size: 100%;/s,
+    );
+  });
+
+  test('a badge inside the announcement pill is fully rounded like the pill', async () => {
+    const css = await Bun.file(new URL('./hero.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-hero__announcement \.cinder-badge-group > \.cinder-badge \{[^}]*border-radius: var\(--cinder-radius-full\)/,
+    );
+  });
+});
+
+describe('Hero framed media', () => {
+  test('the media inside the framed tray draws no shadow of its own', async () => {
+    const css = await Bun.file(new URL('./hero.css', import.meta.url)).text();
+    const rule = css.match(/\[data-cinder-frame='framed'\] > :where\(\*\)\s*\{[^}]*\}/)?.[0];
+    expect(rule).toContain('overflow: hidden');
+    expect(rule).not.toContain('box-shadow');
+  });
 });

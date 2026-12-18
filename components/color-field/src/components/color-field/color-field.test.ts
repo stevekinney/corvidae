@@ -247,6 +247,14 @@ describe('ColorField — invalid input', () => {
     );
   });
 
+  test('the swatch shows the hatched empty mark while the text does not parse', async () => {
+    const { container } = render(ColorField, { id: 'color', value: '#22c55e' });
+    const swatch = q<HTMLElement>(container, '.cinder-color-field__swatch');
+    expect(swatch.hasAttribute('data-cinder-empty')).toBe(false);
+    await typeAndBlur(getInput(container), 'not-a-color');
+    expect(swatch.hasAttribute('data-cinder-empty')).toBe(true);
+  });
+
   test('custom errorMessage overrides default text', async () => {
     const { container } = render(ColorField, {
       id: 'color',
@@ -1555,5 +1563,57 @@ describe('ColorField — implicit format widening excludes legacy aliases (P1 re
     await typeAndBlur(input, 'hsla(120, 100%, 50%, 0.5)');
     expect(input.getAttribute('aria-invalid')).not.toBe('true');
     expect(onValueChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+const colorFieldCss = await Bun.file(new URL('./color-field.css', import.meta.url)).text();
+
+describe('ColorField swatch CSS contract (layout cannot run here)', () => {
+  test('the swatch has a hairline ring, so a near-field colour keeps an edge', () => {
+    const rule = /__swatch \{([^}]*)\}/.exec(colorFieldCss)?.[1] ?? '';
+    expect(rule).toMatch(/box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\)/);
+  });
+
+  test('a disabled field dims its swatch without greying it, and a read-only one keeps it undimmed', () => {
+    expect(colorFieldCss).toMatch(
+      /__swatch-button:disabled:not\(\[data-cinder-readonly\]\)\s+\.cinder-color-field__swatch \{[^}]*filter: saturate\(0\.55\);\s*\}/,
+    );
+    expect(colorFieldCss).not.toContain('grayscale');
+  });
+
+  test('the popover picker keeps a definite 20rem width, since a shrink-to-fit popover measures a percentage as zero', () => {
+    expect(colorFieldCss).toMatch(
+      /\.cinder-color-field__picker\.cinder-color-picker \{[^}]*inline-size: 20rem;/,
+    );
+  });
+
+  test('a read-only swatch button is marked so the stylesheet can keep its colour', () => {
+    const readOnly = render(ColorField, {
+      id: 'readonly-swatch',
+      value: '#22c55e',
+      readonly: true,
+    });
+    expect(
+      readOnly.container
+        .querySelector('.cinder-color-field__swatch-button')
+        ?.hasAttribute('data-cinder-readonly'),
+    ).toBe(true);
+    cleanup();
+    const disabled = render(ColorField, {
+      id: 'disabled-swatch',
+      value: '#ef4444',
+      disabled: true,
+    });
+    expect(
+      disabled.container
+        .querySelector('.cinder-color-field__swatch-button')
+        ?.hasAttribute('data-cinder-readonly'),
+    ).toBe(false);
+  });
+
+  test('an enabled swatch button answers a hover on the button itself', () => {
+    expect(colorFieldCss).toMatch(
+      /__swatch-button:not\(:disabled\):hover \{[^}]*box-shadow:[^}]*--cinder-border-control-hover/,
+    );
   });
 });

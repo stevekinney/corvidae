@@ -170,14 +170,21 @@ describe('DecisionDeck decisions by button', () => {
     });
   }
 
-  test('the progress bar counts decided cards', async () => {
+  test('the progress bar counts the same position as its label, never the decided count', async () => {
     const { container } = render(DecisionDeck, { items });
     const bar = requiredInstance(container.querySelector('[role="progressbar"]'), HTMLElement);
+    const fill = requiredInstance(
+      container.querySelector('.cinder-decision-deck__progress-fill'),
+      HTMLElement,
+    );
 
-    expect(bar.getAttribute('aria-valuenow')).toBe('0');
+    expect(progressText(container)).toBe('1 of 3');
+    expect(bar.getAttribute('aria-valuenow')).toBe('1');
     expect(bar.getAttribute('aria-valuemax')).toBe('3');
     await fireEvent.click(action(container, 'accept'));
-    expect(bar.getAttribute('aria-valuenow')).toBe('1');
+    expect(progressText(container)).toBe('2 of 3');
+    expect(bar.getAttribute('aria-valuenow')).toBe('2');
+    expect(fill.style.inlineSize).toBe(`${(2 / 3) * 100}%`);
   });
 
   test('a custom label, progress text and decision sentence replace the defaults', async () => {
@@ -556,6 +563,13 @@ describe('DecisionDeck stylesheet', () => {
     expect(css).toMatch(/\.cinder-decision-card \{[^}]*touch-action: pan-y/);
   });
 
+  test('a deck of title-only cards drops the 12rem minimum so it does not leave an empty body', () => {
+    expect(css).toMatch(/\.cinder-decision-card \{[^}]*min-block-size: 12rem/);
+    expect(css).toMatch(
+      /\.cinder-decision-deck__stack:not\(:has\(\.cinder-decision-card__description\)\)\s*\.cinder-decision-card \{[^}]*min-block-size: 0;/,
+    );
+  });
+
   test('the spring is a transition that the drag switches off', () => {
     expect(css).toMatch(/\.cinder-decision-card \{[^}]*transition: transform/);
     expect(css).toMatch(/\.cinder-decision-card\[data-dragging\] \{[^}]*transition: none/);
@@ -570,11 +584,19 @@ describe('DecisionDeck stylesheet', () => {
     );
   });
 
-  test('reject and accept share one size and later is smaller', () => {
+  test('reject, later and accept share one size', () => {
     expect(css).toMatch(
       /\[data-cinder-icon-only\] \{[^}]*inline-size: var\(--_cinder-decision-deck-action-face\)/,
     );
-    expect(css).toMatch(/\[data-decision-action='later'\] \{[^}]*inline-size: 2rem/);
+    expect(css).not.toMatch(/\[data-decision-action='later'\][^{]*\{[^}]*(?:inline|block)-size/);
     expect(css).not.toMatch(/\[data-decision-action='(?:accept|reject)'\] \{[^}]*inline-size/);
+  });
+});
+
+describe('DecisionDeck undo alignment', () => {
+  test('the Undo button steps out by its own padding so its word ends on the deck edge', async () => {
+    const css = await Bun.file(new URL('./decision-deck.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-decision-deck__undo > \.cinder-button \{([^}]*)\}/)?.[1];
+    expect(rule).toMatch(/margin-inline-end:\s*calc\(-1 \* var\(--_cinder-button-padding-x/);
   });
 });

@@ -1138,3 +1138,51 @@ describe('DateRangeField', () => {
   // COR-2909's row spacing is geometry, which happy-dom cannot lay out: it is measured by
   // `testing/browser-fixtures/tests/date-range-field-spacing.playwright.ts`.
 });
+
+const dateRangeFieldCss = await Bun.file(new URL('./date-range-field.css', import.meta.url)).text();
+
+describe('DateRangeField CSS contract (layout cannot run here)', () => {
+  test('each date input holds a date, not the width of its container', () => {
+    // The cap must sit on an element the markup renders: the Input field, a child of the row.
+    const rule = /__inputs > \.cinder-input-field \{([^}]*)\}/.exec(dateRangeFieldCss)?.[1] ?? '';
+    expect(rule).toMatch(/max-inline-size:\s*14rem/);
+    const { container } = render(DateRangeField, { id: 'drf' });
+    const row = container.querySelector('.cinder-date-range-field__inputs');
+    expect(row?.querySelectorAll(':scope > .cinder-input-field').length).toBe(2);
+  });
+
+  test('the applied preset is a solid accent chip that hover does not wash out', () => {
+    expect(dateRangeFieldCss).toMatch(
+      /__preset-btn\[aria-pressed='true'\],\s*\.cinder-date-range-field__preset-btn\[aria-pressed='true'\]:hover:not\(:disabled\) \{[^}]*background: var\(--cinder-accent-solid\)/,
+    );
+  });
+
+  test('the calendar button and the preset chips answer a hover and a press', () => {
+    expect(dateRangeFieldCss).toMatch(
+      /__calendar-trigger:not\(:disabled\):hover \{[^}]*background: var\(--cinder-surface-hover\)/,
+    );
+    expect(dateRangeFieldCss).toMatch(
+      /__calendar-trigger:not\(:disabled\):active \{[^}]*background: var\(--cinder-surface-pressed\)/,
+    );
+    expect(dateRangeFieldCss).toMatch(
+      /__preset-btn:active:not\(:disabled\) \{[^}]*background: var\(--cinder-surface-pressed\)/,
+    );
+  });
+
+  test('on a touch screen the chips and the calendar button reach the touch minimum by hit area', () => {
+    const coarse =
+      /@media \(any-pointer: coarse\) \{\s*\.cinder-date-range-field__preset-btn,[\s\S]*?\n {2}\}/.exec(
+        dateRangeFieldCss,
+      )?.[0];
+    expect(coarse, 'expected the coarse hit-area block').toBeDefined();
+    expect(coarse).toContain('--cinder-touch-target-min');
+  });
+});
+
+describe('DateRangeField disabled preset chips (layout cannot run here)', () => {
+  test('a disabled chip wears the disabled control fill, not the enabled chip surface', () => {
+    const css = readFileSync(new URL('./date-range-field.css', import.meta.url), 'utf8');
+    const rule = /__preset-btn:disabled \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain('background: var(--cinder-control-background-disabled)');
+  });
+});

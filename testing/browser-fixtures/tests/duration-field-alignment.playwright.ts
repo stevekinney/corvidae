@@ -161,7 +161,10 @@ for (const { name, viewport, hasTouch } of [
 
       // The same row with a number that may be unset.
       const unset = await read('phone-card-not-set');
-      expect(unset.wrapped, `a ${unset.row}px row that needs ${unset.minimum}px wraps`).toBe(false);
+      expect(
+        unset.wrapped,
+        `a ${unset.row}px row that needs ${unset.minimum}px wraps: ${JSON.stringify(unset)}`,
+      ).toBe(false);
       expect(unset.pastRowEnd, 'the unset pair passes its row').toBeLessThanOrEqual(0.5);
       expect(
         unset.slot,

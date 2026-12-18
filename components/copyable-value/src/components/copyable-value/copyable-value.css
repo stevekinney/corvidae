@@ -54,30 +54,77 @@
    * end of a description-list row does not increase its ancestor's scroll width. */
   .cinder-copyable-value__control {
     display: inline-flex;
-    inline-size: 1.5rem;
+    /* A minimum, not a fixed box: enlarged text grows the icon button, and a fixed 24px box would
+     * clip it. */
+    min-inline-size: 1.5rem;
     min-block-size: 1.5rem;
     vertical-align: middle;
+    line-height: 1;
     /* The standard gap between a value and the control that copies it. */
     margin-inline-start: var(--cinder-space-1-5);
   }
 
-  /* One step more specific than CopyButton's inline face, which loads later and would otherwise
+  /* The icon-only copy face is wrapped in a Tooltip, so the button is never a direct child of the
+   * control: the wrapper sits between them. These rules therefore select the button by descendant,
+   * and the wrapper is stretched to the control so the button fills the whole target. A child
+   * combinator here matched nothing (Loupe audit round three: the 16px glyph, the missing hover
+   * tint and the grey "copied" check all came from rules that never applied).
+   *
+   * One step more specific than CopyButton's inline face, which loads later and would otherwise
    * hold the icon at its own one-em box against the start of this target. */
-  .cinder-copyable-value__control > .cinder-copy-button[data-cinder-appearance='inline'] {
+  .cinder-copyable-value__control > .cinder-tooltip-wrapper {
+    /* A flex box centres the button on the target on both axes. As an inline box the wrapper left
+     * a line-height strut under the button, which lifted the icon about 3px above the text's
+     * centre line (round four). */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    align-self: stretch;
+  }
+
+  .cinder-copyable-value__control .cinder-copy-button[data-cinder-appearance='inline'] {
+    flex: 1 1 auto;
+    align-self: stretch;
     inline-size: 100%;
     block-size: 100%;
     min-inline-size: 100%;
     min-block-size: 100%;
     justify-content: center;
-    margin-inline-start: 0;
+    /* The control already holds the whole target. The inline face's negative end margin hands room
+     * back to a line of running text, and here it would push the button past the control's end.
+     * The block margins stay: they keep the 24px target from making the line taller. */
+    margin-inline-end: 0;
     padding: 0;
+  }
+
+  /* The inline copy face answers the pointer (hover tint, a deeper press) and confirms a copy in the
+   * success colour, which a quiet glyph swap alone did not do. The colour rules leave a copied
+   * button alone, so the confirmation stays green while the pointer is still over it. */
+  .cinder-copyable-value__control
+    .cinder-copy-button[data-cinder-appearance='inline']:active:not([data-cinder-copied]) {
+    background: var(--cinder-surface-pressed);
+    color: var(--cinder-text-default);
+  }
+
+  @media (hover: hover) {
+    .cinder-copyable-value__control
+      .cinder-copy-button[data-cinder-appearance='inline']:hover:not([data-cinder-copied]) {
+      background: var(--cinder-surface-hover);
+      color: var(--cinder-text-default);
+    }
+  }
+
+  .cinder-copyable-value__control
+    .cinder-copy-button[data-cinder-appearance='inline'][data-cinder-copied] {
+    color: var(--cinder-status-success-text);
   }
 
   /* A phone reserves the complete target in the final value stretch, rather than letting a
    * target pseudo-element hang into the width owned by a surrounding popover or sheet. */
   @media (any-pointer: coarse) {
     .cinder-copyable-value__control {
-      inline-size: var(--cinder-touch-target-min);
+      min-inline-size: var(--cinder-touch-target-min);
       min-block-size: var(--cinder-touch-target-min);
     }
   }

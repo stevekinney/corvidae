@@ -31,13 +31,33 @@
   }
 
   .cinder-action-row[data-cinder-selected] {
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
-    color: var(--cinder-accent-text);
+    position: relative;
+    /* The soft accent pair (Loupe audit round two, 2026-12-16): the old 8% wash disappeared on a
+       near-black page, so the row takes the one soft accent fill and its label. */
+    background: var(--cinder-accent-soft-background);
+    color: var(--cinder-accent-soft-text);
+  }
+
+  /* A faint tint and an accent title are colour alone, and the tint is the part that disappears
+     on a dim screen. The bar down the inline start is a shape cue that survives it, the same
+     mark a selected tab or navigation item carries. It sits inside the row's own padding. */
+  .cinder-action-row[data-cinder-selected]::before {
+    content: '';
+    position: absolute;
+    inset-block: var(--cinder-space-2);
+    /* Start-aligned in either direction: the over-constrained end inset is ignored, and the margin
+       steps the bar in from the row's edge. */
+    inset-inline: 0;
+    margin-inline-start: var(--cinder-space-1);
+    inline-size: var(--cinder-space-0-5);
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-accent-solid);
+    pointer-events: none;
   }
 
   @media (hover: hover) {
     .cinder-action-row[data-cinder-selected]:hover:not(:disabled) {
-      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 88%);
+      background: var(--cinder-accent-soft-background-hover);
     }
   }
 
@@ -105,10 +125,32 @@
     align-items: center;
     gap: var(--cinder-action-row-trailing-gap, var(--cinder-space-2));
     color: var(--cinder-text-muted);
+    /* The row is a button with `font: inherit`, so the trailing slot would otherwise take the page's
+       body size and outrank the 13px title. It sits on the title's step, in tabular figures so a
+       column of times lines up. */
+    font-size: var(--cinder-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The rest-state cue: an unselected row is otherwise plain text, with nothing to say it can be
+     pressed. It mirrors in a right-to-left context so it keeps pointing at the end edge. */
+  .cinder-action-row__chevron {
+    flex-shrink: 0;
+    inline-size: 1em;
+    block-size: 1em;
+  }
+
+  .cinder-action-row:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    .cinder-action-row__chevron {
+    transform: scaleX(-1);
   }
 
   .cinder-action-row__title {
     color: inherit;
+    /* Medium weight keeps the label ahead of its description and trailing value. */
+    font-weight: var(--cinder-font-medium);
     font-size: var(--cinder-action-row-title-font-size, var(--cinder-text-sm));
     line-height: var(--cinder-leading-snug);
     overflow-wrap: anywhere;
@@ -121,9 +163,11 @@
     overflow-wrap: anywhere;
   }
 
+  /* The meta line sits on the same 13px step as the description: a 12px line under a 13px one
+     read as a mistake (round four). Colour and order carry the third tier, not a smaller size. */
   .cinder-action-row__meta {
     color: var(--cinder-text-muted);
-    font-size: var(--cinder-action-row-meta-font-size, var(--cinder-text-xs));
+    font-size: var(--cinder-action-row-meta-font-size, var(--cinder-text-sm));
     line-height: var(--cinder-leading-snug);
     overflow-wrap: anywhere;
   }

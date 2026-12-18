@@ -12,7 +12,7 @@
   let date = $state('');
 </script>
 
-<div style="display: flex; flex-direction: column; gap: 1rem;">
+<div style="display: flex; flex-direction: column; gap: 1rem; max-inline-size: 28rem;">
   <Input id="t-text" type="text" bind:value={text} label="Text" placeholder="Plain text" />
   <Input id="t-email" type="email" bind:value={email} label="Email" placeholder="you@example.com" />
   <Input id="t-password" type="password" bind:value={password} label="Password" />

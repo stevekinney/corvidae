@@ -157,7 +157,6 @@ export const COMPONENT_DOC_SECTIONS: readonly DocSection[] = ([] = [
       '--cinder-kanban-column-gap',
       '--cinder-kanban-column-background',
       '--cinder-kanban-card-background',
-      '--cinder-kanban-board-scroll-edge',
     ],
   },
   {
@@ -224,6 +223,8 @@ export const COMPONENT_DOC_SECTIONS: readonly DocSection[] = ([] = [
       '--cinder-statistic-value-line-height',
       '--cinder-statistic-change-gap',
       '--cinder-statistic-change-font-size',
+      '--cinder-statistic-trend-width',
+      '--cinder-statistic-trend-height',
     ],
   },
   {
@@ -268,6 +269,7 @@ export const COMPONENT_DOC_SECTIONS: readonly DocSection[] = ([] = [
     slug: 'theme-switch',
     headings: ['## Component tokens', '### Theme Switch'],
     cssProperties: [
+      '--cinder-theme-switch-system-thumb',
       '--cinder-theme-switch-sky-track',
       '--cinder-theme-switch-sky-border',
       '--cinder-theme-switch-sky-icon',

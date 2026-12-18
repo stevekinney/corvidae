@@ -14,4 +14,6 @@
   let pattern = $state('^[a-z0-9-]+$');
 </script>
 
-<Input id={fieldId} bind:value={pattern} label="Pattern (regex)" variant="code" />
+<div style="max-inline-size: 28rem;">
+  <Input id={fieldId} bind:value={pattern} label="Pattern (regex)" variant="code" />
+</div>

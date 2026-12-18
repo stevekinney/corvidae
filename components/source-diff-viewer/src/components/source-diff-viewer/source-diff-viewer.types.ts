@@ -148,7 +148,7 @@ export type SourceDiffViewerRef = {
 
 /**
  * How a diff is framed. `default` is a bordered frame with file headers, hunk headers and a
- * footer that reads "Showing 6 of 64 changed lines" beside a Show all action. `inline` has no
+ * footer that reads "Showing 6 of 64 lines" beside a Show all action. `inline` has no
  * frame: it previews the first changed lines as bare added and removed rows, with a Show all link
  * and a chevron under them, for a diff that is one value among others, such as a patch in a
  * payload. `flat` keeps the same preview behavior with a leading hairline and transparent rows.

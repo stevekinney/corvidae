@@ -326,7 +326,7 @@ describe('a schedule whose workflow was deleted', () => {
     const { container } = open('/schedules', world);
     await waitFor(() => {
       const row = rows(container).find((candidate) => titleOf(candidate) === 'Weekly cleanup');
-      expect(row?.dataset['statusWord']).toBe("Can't find workflow");
+      expect(row?.dataset['statusWord']).toBe('Can’t find workflow');
       // The agent comes from the workflow's last saved version, which is read after the list.
       expect(lineTwoOf(row as HTMLElement)).toContain('Tool runner');
     });

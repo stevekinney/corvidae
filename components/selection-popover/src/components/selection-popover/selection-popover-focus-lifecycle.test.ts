@@ -286,3 +286,61 @@ describe('SelectionPopover', () => {
     }
   });
 });
+
+describe('SelectionPopover triggerRef', () => {
+  test('returns focus to the opening element when nothing held focus at open (Safari does not focus a clicked button)', async () => {
+    const opener = document.createElement('button');
+    opener.textContent = 'Show selection actions';
+    document.body.append(opener);
+    // A clicked button holds no focus in Safari: nothing is focused when the popover opens.
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).not.toBe(opener);
+
+    const { rerender } = render(SelectionPopover, {
+      props: {
+        id: 'selection-comment',
+        open: true,
+        position: { x: 120, y: 80 },
+        triggerRef: opener,
+      },
+    });
+    await rerender({ open: false, position: { x: 120, y: 80 }, triggerRef: opener });
+
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  test('returns focus to the control last pressed when no triggerRef was passed and nothing held focus', async () => {
+    const opener = document.createElement('button');
+    opener.textContent = 'Show selection actions';
+    document.body.append(opener);
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    const { rerender } = render(SelectionPopover, {
+      props: { id: 'selection-comment', open: false, position: { x: 120, y: 80 } },
+    });
+    // Safari presses a button without focusing it: only the pointerdown names the opener.
+    opener.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await rerender({ open: true, position: { x: 120, y: 80 } });
+    await rerender({ open: false, position: { x: 120, y: 80 } });
+
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  test('prefers the element that held focus at open over the triggerRef', async () => {
+    const opener = document.createElement('button');
+    const focused = document.createElement('button');
+    document.body.append(opener, focused);
+    focused.focus();
+
+    const { rerender } = render(SelectionPopover, {
+      props: { id: 'selection-comment', open: true, position: { x: 1, y: 1 }, triggerRef: opener },
+    });
+    await rerender({ open: false, position: { x: 1, y: 1 }, triggerRef: opener });
+
+    expect(document.activeElement).toBe(focused);
+    opener.remove();
+    focused.remove();
+  });
+});

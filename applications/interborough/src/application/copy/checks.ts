@@ -50,7 +50,7 @@ export const CHECK_TIME_MILLISECONDS: Readonly<Record<CheckTime, number>> = {
 export const CHECK_OUTCOME_WORDS: Readonly<Record<CheckOutcome, StatusDotWord>> = {
   pass: 'Check met',
   fail: 'Check not met',
-  error: "Couldn't check",
+  error: 'Couldn’t check',
   unavailable: 'Unavailable',
   canceled: 'Canceled',
   indeterminate: 'No verdict',

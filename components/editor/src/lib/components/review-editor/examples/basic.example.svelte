@@ -32,6 +32,4 @@ The first release includes a dashboard, export actions, inline review, and comme
 - Document review export behavior`);
 </script>
 
-<div style="min-height: 34rem;">
-  <ReviewEditor id={editorId} {original} bind:value currentUserId="steve" name="review" />
-</div>
+<ReviewEditor id={editorId} {original} bind:value currentUserId="steve" name="review" />

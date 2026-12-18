@@ -69,3 +69,33 @@ describe('FeedBoundary', () => {
     expect(root?.classList.contains('custom-class')).toBe(true);
   });
 });
+
+describe('FeedBoundary tone', () => {
+  const stylesheet = Bun.file(new URL('./feed-boundary.css', import.meta.url)).text();
+
+  test('a neutral boundary sets no tone attribute', () => {
+    const { container } = render(FeedBoundary, { props: { label: 'Reconnected' } });
+    expect(container.querySelector('.cinder-feed-boundary')?.hasAttribute('data-cinder-tone')).toBe(
+      false,
+    );
+  });
+
+  test('a fault boundary carries its tone, keeping the label as its accessible name', () => {
+    const { container } = render(FeedBoundary, {
+      props: { label: 'Connection lost', tone: 'danger' },
+    });
+    const root = container.querySelector('.cinder-feed-boundary');
+    expect(root?.getAttribute('data-cinder-tone')).toBe('danger');
+    expect(container.querySelector('[role="separator"]')?.getAttribute('aria-label')).toBe(
+      'Connection lost',
+    );
+  });
+
+  test('the rules use the border colour, and a fault tone recolours them and the words', async () => {
+    const css = await stylesheet;
+    expect(css).toContain('--_cinder-feed-boundary-rule: var(--cinder-border)');
+    expect(css).toContain("[data-cinder-tone='danger']");
+    expect(css).toContain('var(--cinder-status-danger-text)');
+    expect(css).toContain("[data-cinder-tone='warning']");
+  });
+});

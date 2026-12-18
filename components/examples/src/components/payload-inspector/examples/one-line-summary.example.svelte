@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'One-line summary';
   export const description =
-    "A few short pairs read as one line that wraps at the card's width and never cuts a value.";
+    "A few short pairs read as one line that wraps at the card's width and never cuts a value. The card fills its container; this one is held to 11rem on purpose, to show a comma staying on the pair it ends when the sentence wraps.";
 </script>
 
 <script lang="ts">

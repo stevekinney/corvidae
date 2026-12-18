@@ -211,6 +211,24 @@ describe('FindBar', () => {
     expect(onQueryChange).toHaveBeenLastCalledWith('');
   });
 
+  test('the count and its buttons are one wrapping unit, so they never split across rows', () => {
+    const { container } = render(FindBar, {
+      id: 'find',
+      onPrevious: () => {},
+      onNext: () => {},
+      onDismiss: () => {},
+    });
+    const controls = container.querySelector('.cinder-find-bar__controls');
+    expect(controls?.querySelector('[role="status"]')).not.toBeNull();
+    expect(controls?.querySelector('.cinder-find-bar__actions')).not.toBeNull();
+  });
+
+  test('hides the browser clear button, since the bar has its own close button', () => {
+    const css = readFileSync(new URL('./find-bar.css', import.meta.url), 'utf8');
+
+    expect(css).toMatch(/::-webkit-search-cancel-button[^{]*\{[^}]*display:\s*none/);
+  });
+
   test('CSS sidecar imports composed primitive styles', () => {
     const css = readFileSync(new URL('./find-bar.css', import.meta.url), 'utf8');
 
@@ -220,4 +238,20 @@ describe('FindBar', () => {
     );
     expect(css).toContain("@import '@lostgradient/input/components/input/input.css';");
   });
+
+  test('the search field is capped so a wide container cannot strand the match count', () => {
+    const css = readFileSync(new URL('./find-bar.css', import.meta.url), 'utf8');
+
+    expect(css).toMatch(
+      /\.cinder-find-bar > \.cinder-form-field\s*\{[^}]*max-inline-size:\s*24rem;/,
+    );
+  });
+});
+
+test('the count is start-aligned and the action buttons are 32px steps apart by a full gap', async () => {
+  const css = await Bun.file(new URL('./find-bar.css', import.meta.url)).text();
+  expect(css).toMatch(/\.cinder-find-bar__status\s*\{[^}]*text-align:\s*start;/);
+  expect(css).toMatch(/\.cinder-find-bar__actions\s*\{[^}]*gap:\s*var\(--cinder-space-2\);/);
+  const source = await Bun.file(new URL('./find-bar.svelte', import.meta.url)).text();
+  expect(source).not.toContain('size="sm"');
 });

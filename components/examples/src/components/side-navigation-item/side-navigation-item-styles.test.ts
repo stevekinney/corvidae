@@ -84,7 +84,7 @@ describe('vertical navigation item: one 30px control (rows 02m, 02n)', () => {
     expect(declaration(row, 'padding-block')).toBe('0');
     expect(declaration(row, 'gap')).toBe('var(--cinder-space-2)');
     expect(declaration(row, 'font-weight')).toBe('var(--cinder-font-medium)');
-    expect(declaration(row, 'line-height')).toBe('1.25rem');
+    expect(declaration(row, 'line-height')).toBe('1.5385');
   });
 
   test('paints no fill of its own and reads as secondary text until hovered', () => {

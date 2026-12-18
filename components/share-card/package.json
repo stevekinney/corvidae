@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "@lostgradient/foundation": "workspace:*",
-    "@lostgradient/input": "workspace:*",
+    "@lostgradient/textarea": "workspace:*",
     "@lucide/svelte": "catalog:",
     "svelte": "catalog:"
   },

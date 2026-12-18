@@ -288,3 +288,53 @@ describe('DiffViewer: shell wiring (source-level, see file header)', () => {
     expect(source).toContain('focusAnchor');
   });
 });
+
+describe('DiffViewer: the add-comment control is a quiet gutter cell', () => {
+  const target = (side: 'old' | 'new', line: number) => ({
+    side,
+    line,
+    id: `control-${side}-${line}`,
+    label: `Add comment on ${side} line ${line}`,
+    onactivate: () => {},
+    onkeydown: () => {},
+  });
+
+  test('an unchanged line draws one control and keeps the other for focus only', () => {
+    const { container } = render(DiffLine, {
+      diff: { type: 'same', text: 'unchanged line' },
+      viewMode: 'unified',
+      annotationTargets: [target('old', 4), target('new', 5)],
+    });
+    const controls = [
+      ...container.querySelectorAll<HTMLButtonElement>('[data-cinder-annotation-control]'),
+    ];
+    // Both stay in the document so `focusAnchor` and the tab order reach either side.
+    expect(controls.map((control) => control.id)).toEqual(['control-old-4', 'control-new-5']);
+    expect(
+      controls.map((control) => control.hasAttribute('data-cinder-annotation-secondary')),
+    ).toEqual([true, false]);
+  });
+
+  test('a changed row draws its one control as an ordinary one', () => {
+    const { container } = render(DiffLine, {
+      diff: { type: 'added', text: 'new line' },
+      viewMode: 'unified',
+      annotationTargets: [target('new', 3)],
+    });
+    expect(container.querySelector('[data-cinder-annotation-secondary]')).toBeNull();
+  });
+
+  test('the control is hidden at rest, shown on row hover or focus and on touch, and 24px', async () => {
+    const source = await Bun.file(new URL('./diff-line.svelte', import.meta.url)).text();
+    const rule = /\.diff-annotation-control \{[^}]*\}/.exec(source)?.[0] ?? '';
+    expect(rule).toContain('color: transparent;');
+    expect(rule).not.toContain('opacity: 0;');
+    expect(rule).toContain('inline-size: 1.5rem;');
+    expect(rule).toContain('min-block-size: 1.5rem;');
+    expect(source).toContain('.diff-row:focus-within > .diff-annotation-control:not(:disabled)');
+    expect(source).toContain('@media (hover: none)');
+    // A row's control sits in the row's own line, never on one of its own below it.
+    expect(/\.diff-row \{[^}]*display: flex;/.test(source)).toBe(true);
+    expect(/\.diff-row \{[^}]*display: contents/.test(source)).toBe(false);
+  });
+});

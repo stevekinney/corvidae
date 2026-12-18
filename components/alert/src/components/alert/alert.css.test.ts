@@ -285,3 +285,31 @@ describe('Alert actions', () => {
     expect(maximum).toBe('100%');
   });
 });
+
+describe('Alert dismiss target', () => {
+  // UI-121: the dismiss button is the alert's only control and measured 20x20.
+  test('the dismiss button is at least 24px square and does not make the alert taller', () => {
+    const declarations = new Map<string, string>();
+    root.walkRules('.cinder-alert__dismiss', (rule) => {
+      rule.walkDecls((declaration) => {
+        declarations.set(declaration.prop, declaration.value);
+      });
+    });
+    expect(declarations.get('min-inline-size')).toBe('1.5rem');
+    expect(declarations.get('min-block-size')).toBe('1.5rem');
+    expect(declarations.get('margin-block')).toBe('calc(-1 * var(--cinder-space-0-5))');
+  });
+});
+
+describe('Alert icon alignment', () => {
+  test('the icon is centred on the first line from the line height, not a fixed nudge', () => {
+    let margin = '';
+    root.walkRules('.cinder-alert__icon', (rule) => {
+      rule.walkDecls('margin-block-start', (declaration) => {
+        margin = declaration.value;
+      });
+    });
+    expect(margin).toContain('var(--cinder-text-sm) * var(--cinder-leading-normal)');
+    expect(margin).not.toBe('1px');
+  });
+});

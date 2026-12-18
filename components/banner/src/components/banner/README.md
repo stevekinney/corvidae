@@ -77,7 +77,7 @@ The actions sit at the inline end of the message's row, before the dismiss butto
 
 ### Feature
 
-`variant="feature"` announces something new or invites the person to try a feature. It is calm and has no images: the flair comes from an indigo wash over the surface, a soft glow at the inline end, glyph art and type. It draws a rounded block with no border and no status colour. `art` holds one icon, drawn in a 48px accent disc with an 8px translucent halo and hidden from assistive technology. The `title` is 16px bold, with one muted line of words under it, and the actions trail at the inline end. A feature banner is dismissible like any other, through `dismissible` and `onDismiss`.
+`variant="feature"` announces something new or invites the person to try a feature. It is calm and has no images: the flair comes from an indigo wash over the surface, a soft glow at the inline end, glyph art and type. It draws a rounded block with no border and no status colour. `art` holds one icon, drawn in a 48px accent disc with an 8px translucent halo and hidden from assistive technology. The `title` is 16px bold, with one muted line of words under it, and the actions trail at the inline end. A feature banner is dismissible like any other, through `dismissible` and `onDismiss`; give it one way out, the dismiss button, rather than a second "Not now" action beside it. The dismiss button is last in the document and last on screen at every width (on a phone it sits at the trailing end of the actions' row), so Tab never runs backwards.
 
 ```svelte
 <script lang="ts">
@@ -92,7 +92,6 @@ The actions sit at the inline end of the message's row, before the dismiss butto
   {/snippet}
   {#snippet actions()}
     <Button variant="primary" size="sm" label="Start a plan" />
-    <Button variant="ghost" size="sm" label="Not now" />
   {/snippet}
 </Banner>
 ```
@@ -133,7 +132,7 @@ When to show one:
 | `art` | `(opaque)` | no | — | The glyph art of a `feature` banner: one icon, drawn in a 48px accent disc with an 8px translucent halo at the start of the banner. It is decorative (`aria-hidden`). Other variants ignore it. Not expressible in JSON Schema; see the component types for the signature. |
 | `children` | `(opaque)` | no | — | Banner body content. Optional with a `preset`, which writes its own words. Not expressible in JSON Schema; see the component types for the signature. |
 | `dataUpdatedAt` | `(opaque)` | no | — | When the data still on screen was last loaded. With a `preset` and no `children` the copy names it as an absolute time with its zone ("as of 10:44 AM CST"). Otherwise it adds a stale-data notice that reads "Showing data from" followed by a live relative time such as "2 minutes ago". Not expressible in JSON Schema; see the component types for the signature. |
-| `icon` | `(opaque)` | no | — | A glyph at the start of the banner, drawn decoratively (`aria-hidden`). The `offline`, `unreachable` and `stopped` presets supply their own connection glyph, and a `success` banner leads with a check-circle unless this draws another. Not expressible in JSON Schema; see the component types for the signature. |
+| `icon` | `(opaque)` | no | — | A glyph at the start of the banner, drawn decoratively (`aria-hidden`). Every status variant (`info`, `success`, `warning`, `danger`) leads with its own glyph, so severity reaches a reader through a shape as well as a tint; the `offline`, `unreachable` and `stopped` presets supply their own connection glyph. Pass a snippet to draw another, or `false` to draw none. A `neutral` banner draws one only when given one. Not expressible in JSON Schema; see the component types for the signature. |
 | `onDismiss` | `(opaque)` | no | — | Called after the dismiss button is clicked. Use to persist state. Not expressible in JSON Schema; see the component types for the signature. |
 | `onOpenHealth` | `(opaque)` | no | — | Called when the `restart-failed` preset's secondary action, "Open Health", is pressed. Not expressible in JSON Schema; see the component types for the signature. |
 | `onRestart` | `(opaque)` | no | — | Called when the `restart-failed` preset's primary action, "Restart again", is pressed. Not expressible in JSON Schema; see the component types for the signature. |

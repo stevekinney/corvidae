@@ -8,6 +8,8 @@
     dataTableClass,
     resolveChartTheme,
   } from '../../_internal/chart/chart-utilities.ts';
+  import ChartDataTable from '../_internal/chart-data-table.svelte';
+  import ChartState from '../_chart-state/chart-state.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
   import type { WaveformProps } from './waveform.types.ts';
@@ -51,6 +53,8 @@
   // downsample with a min/max envelope per bucket so transients survive. The
   // accessible table reports the ORIGINAL length and notes the sampling.
   const MAX_RENDER_POINTS = 2000;
+  // Narrowest horizontal slot, in pixels, one bar of the `bars` render mode may take.
+  const MINIMUM_BAR_SLOT = 4;
 
   // Clamp a single sample to [-1, 1]; non-finite samples (NaN/Infinity) collapse
   // to the baseline (0) rather than producing invalid SVG coordinates. Applied
@@ -127,12 +131,29 @@
   // Build bar segments for bars render mode
   type WaveformBar = { x: number; y: number; height: number; width: number };
   const waveformBars = $derived.by((): WaveformBar[] => {
-    const samples = renderSamples;
-    if (samples.length === 0) return [];
+    const envelope = renderSamples;
+    if (envelope.length === 0) return [];
+    // Give every bar a slot of at least MINIMUM_BAR_SLOT pixels: more samples than the width can
+    // hold are folded into the peak of their bucket, so a dense buffer on a phone draws bars
+    // you can see and not hairlines.
+    const maximumBars = Math.max(1, Math.floor(measuredWidth / MINIMUM_BAR_SLOT));
+    const samples =
+      envelope.length <= maximumBars
+        ? envelope
+        : Array.from({ length: maximumBars }, (_, bucket) => {
+            const start = Math.floor((bucket * envelope.length) / maximumBars);
+            const end = Math.max(
+              start + 1,
+              Math.floor(((bucket + 1) * envelope.length) / maximumBars),
+            );
+            let peak = 0;
+            for (let index = start; index < end; index += 1) {
+              peak = Math.max(peak, Math.abs(envelope[index] ?? 0));
+            }
+            return peak;
+          });
     // x-STEP is the fractional slot width so bars always span exactly the
-    // viewport, even when there are more samples than pixels. The visible WIDTH
-    // is clamped to a 1px minimum independently (bars may visually overlap when
-    // the step is sub-pixel, which is the correct dense-waveform appearance).
+    // viewport. The visible WIDTH leaves a pixel gap and is clamped to a 1px minimum.
     const step = measuredWidth / samples.length;
     const visualWidth = Math.max(1, step - 1);
     return samples.map((sample, index) => {
@@ -204,13 +225,9 @@
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
-      <div class="cinder-waveform__state">
-        {#if loadingContent}{@render loadingContent()}{:else}Loading…{/if}
-      </div>
+      <ChartState kind="loading" message="Loading…" content={loadingContent} />
     {:else if isEmpty}
-      <div class="cinder-waveform__state">
-        {#if empty}{@render empty()}{:else}No waveform data{/if}
-      </div>
+      <ChartState kind="empty" message="No waveform data" content={empty} />
     {/if}
     <svg
       role="img"
@@ -256,35 +273,15 @@
     </svg>
   </div>
   {#if hasDataTable}
-    <div
-      class={dataTableVisibility === 'screen-reader-only'
-        ? 'cinder-sr-only'
-        : 'cinder-waveform__table-scroll'}
-      {...dataTableVisibility === 'visible'
-        ? { role: 'region', 'aria-label': `${label} data table`, tabindex: 0 }
-        : {}}
-    >
-      <table
-        class={dataTableClass(
-          dataTableVisibility === 'screen-reader-only' ? 'visible' : dataTableVisibility,
-        )}
-      >
-        <caption>{tableCaption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Sample index</th>
-            <th scope="col">Amplitude</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each tableSamples as sample (sample.index)}
-            <tr>
-              <td>{sample.index}</td>
-              <td>{sample.value.toFixed(4)}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+    <ChartDataTable
+      caption={tableCaption}
+      headers={['Sample index', 'Amplitude']}
+      rows={tableSamples.map((sample) => ({
+        id: String(sample.index),
+        header: String(sample.index),
+        cells: [sample.value.toFixed(4)],
+      }))}
+      visibilityClass={dataTableClass(dataTableVisibility)}
+    />
   {/if}
 </figure>

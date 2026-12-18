@@ -95,7 +95,10 @@
   );
 
   const showHandle = $derived(reorderMode !== 'buttons');
-  const showMoveButtons = $derived(reorderMode !== 'handle' && context.step !== undefined);
+  // A single row has nowhere to move and no other rows to line its buttons up with, so it has none.
+  const showMoveButtons = $derived(
+    reorderMode !== 'handle' && context.step !== undefined && total > 1,
+  );
 
   // A move re-renders the row at its new place, and the button that was pressed may no longer
   // exist there (the second row moved up is the first, which has no Move up). Remember which
@@ -115,7 +118,8 @@
     pendingMoveFocus = null;
     // A row may hold a list of its own, whose rows have move buttons too: only this row's count.
     const own = [...rowEl.querySelectorAll<HTMLElement>('[data-cinder-move]')].filter(
-      (button) => button.closest('[data-sortable-row]') === rowEl,
+      (button) =>
+        button.closest('[data-sortable-row]') === rowEl && !(button as HTMLButtonElement).disabled,
     );
     const target = own.find((button) => button.dataset['cinderMove'] === preferred) ?? own[0];
     target?.focus();
@@ -127,6 +131,16 @@
     void index;
     if (pendingMoveFocus !== null) void tick().then(restoreMoveFocus);
   });
+
+  // A keyboard move re-renders the keyed rows, and moving the lifted row's node in the document can
+  // drop focus from its handle: the person is then mid-move with no visible focus ring. Put focus
+  // back on the handle once the new order has rendered.
+  async function keepHandleFocused(): Promise<void> {
+    await tick();
+    if (handleEl && handleEl.isConnected && document.activeElement !== handleEl) {
+      handleEl.focus({ preventScroll: true });
+    }
+  }
 
   const itemContext: SortableItemContext = {
     get isLifted() {
@@ -505,21 +519,25 @@
       case 'ArrowDown':
         event.preventDefault();
         context.move(context.controller.liftedTo + 1, itemLabel, total);
+        void keepHandleFocused();
         break;
 
       case 'ArrowUp':
         event.preventDefault();
         context.move(context.controller.liftedTo - 1, itemLabel, total);
+        void keepHandleFocused();
         break;
 
       case 'Home':
         event.preventDefault();
         context.move(0, itemLabel, total);
+        void keepHandleFocused();
         break;
 
       case 'End':
         event.preventDefault();
         context.move(total - 1, itemLabel, total);
+        void keepHandleFocused();
         break;
 
       case 'Escape':
@@ -609,30 +627,30 @@
 
 {#snippet moveButtons()}
   <span class="cinder-sortable-move-buttons">
-    {#if index > 0}
-      <Button
-        iconOnly
-        size="sm"
-        variant="secondary"
-        aria-label={formatMoveUpLabel(itemLabel)}
-        data-cinder-move="up"
-        onclick={() => requestMove(-1)}
-      >
-        <ArrowUp aria-hidden="true" />
-      </Button>
-    {/if}
-    {#if index < total - 1}
-      <Button
-        iconOnly
-        size="sm"
-        variant="secondary"
-        aria-label={formatMoveDownLabel(itemLabel)}
-        data-cinder-move="down"
-        onclick={() => requestMove(1)}
-      >
-        <ArrowDown aria-hidden="true" />
-      </Button>
-    {/if}
+    <!-- Both buttons always render, so Up and Down keep one place in every row; the one with
+         nowhere to go is disabled rather than removed. -->
+    <Button
+      iconOnly
+      size="sm"
+      variant="secondary"
+      aria-label={formatMoveUpLabel(itemLabel)}
+      data-cinder-move="up"
+      disabled={index === 0}
+      onclick={() => requestMove(-1)}
+    >
+      <ArrowUp aria-hidden="true" />
+    </Button>
+    <Button
+      iconOnly
+      size="sm"
+      variant="secondary"
+      aria-label={formatMoveDownLabel(itemLabel)}
+      data-cinder-move="down"
+      disabled={index >= total - 1}
+      onclick={() => requestMove(1)}
+    >
+      <ArrowDown aria-hidden="true" />
+    </Button>
   </span>
 {/snippet}
 
@@ -672,7 +690,7 @@
       {#if handle}
         {@render handle({ pressed: isLifted, label: handleLabel })}
       {:else}
-        <!-- Default drag handle icon (grip lines) -->
+        <!-- Default drag handle icon (six-dot grip: a drag handle, never mistaken for a menu) -->
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="16"
@@ -682,7 +700,15 @@
           aria-hidden="true"
           focusable="false"
         >
-          <path d="M2 4h12v1.5H2zM2 7.25h12v1.5H2zM2 10.5h12v1.5H2z" />
+          <circle cx="5.5" cy="3.5" r="1.25" /><circle cx="10.5" cy="3.5" r="1.25" /><circle
+            cx="5.5"
+            cy="8"
+            r="1.25"
+          /><circle cx="10.5" cy="8" r="1.25" /><circle cx="5.5" cy="12.5" r="1.25" /><circle
+            cx="10.5"
+            cy="12.5"
+            r="1.25"
+          />
         </svg>
       {/if}
     </button>

@@ -8,6 +8,7 @@
 import { type FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import { stripExampleHarness } from '@lostgradient/component-tooling/scripts/lib/strip-example-harness.ts';
 import {
   fixtureRenderMode,
   resolveFixtureFilePath,
@@ -30,6 +31,7 @@ import {
   discoverComponentDefinition,
   discoverComponentDefinitions,
   discoverComponents,
+  discoverExampleOwner,
   discoverExamples,
   discoverSidebarComponents,
   type DiscoveredComponent,
@@ -82,7 +84,6 @@ import {
   handleStylesEntryRoute,
   handleStylesRoute,
 } from './static-assets.ts';
-import { stripExampleHarness } from './strip-example-harness.ts';
 import {
   isThemeBuilderEntryName,
   themeBuilderArtifact,
@@ -319,10 +320,13 @@ async function loadNativeComponent(
   const preview = url.searchParams.get('preview') === '1';
   const isDocumentation = !snapshot && !preview;
   if ((await discoverComponentDefinition(componentName)) === undefined) return null;
+  // A snapshot of a compound part with no example of its own shows its root's examples, so the
+  // page shows the part in use instead of a heading alone.
+  const exampleOwner = snapshot ? await discoverExampleOwner(componentName) : componentName;
   const [documentation, { componentStylesheetUrls, examples }, sidebarComponents] =
     await Promise.all([
       isDocumentation ? buildValidatedComponentDocumentation(componentName) : null,
-      loadExampleMetadata(componentName),
+      loadExampleMetadata(exampleOwner),
       isDocumentation ? discoverSidebarComponents() : [],
     ]);
   if (isDocumentation && documentation === null) return null;
@@ -331,6 +335,7 @@ async function loadNativeComponent(
     componentName,
     documentation,
     examples,
+    ...(exampleOwner === componentName ? {} : { exampleOwner }),
     sidebarComponents,
     stylesheets: componentStylesheetUrls,
     head: documentHead(

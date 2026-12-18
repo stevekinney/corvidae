@@ -91,11 +91,46 @@ describe('SideNavigation.Group disabledReason', () => {
     expect(reason.hidden).toBe(true);
   });
 
+  test('a group trigger in a collapsed rail reports collapsed, since its list is hidden there', () => {
+    const rail = render(RailHarness);
+    expect(
+      rail.container
+        .querySelector('.cinder-side-navigation-group__trigger')
+        ?.getAttribute('aria-expanded'),
+    ).toBe('false');
+    rail.unmount();
+    const open = render(RailHarness, { props: { collapsed: false } });
+    expect(
+      open.container
+        .querySelector('.cinder-side-navigation-group__trigger')
+        ?.getAttribute('aria-expanded'),
+    ).toBe('true');
+  });
+
   test('in a collapsed rail the group reason stays for its rows and is marked collapsed', () => {
     const { container } = render(RailHarness);
     const reason = container.querySelector<HTMLElement>('.cinder-side-navigation-group__reason')!;
     expect(reason.hasAttribute('data-cinder-collapsed')).toBe(true);
     const row = container.querySelector<HTMLElement>('[data-cinder-navigation-item]')!;
     expect(row.getAttribute('aria-describedby')?.split(' ')).toContain(reason.id);
+  });
+});
+
+describe('a group header on the icon rail', () => {
+  test('opens the sidebar and the group instead of toggling a hidden panel', async () => {
+    const { container } = render(RailHarness);
+    const trigger = container.querySelector<HTMLButtonElement>(
+      '.cinder-side-navigation-group__trigger',
+    )!;
+    expect(container.querySelector('.cinder-sidebar')?.hasAttribute('data-cinder-collapsed')).toBe(
+      true,
+    );
+    trigger.click();
+    await Promise.resolve();
+    await new Promise((resolve) => queueMicrotask(() => resolve(undefined)));
+    expect(container.querySelector('.cinder-sidebar')?.hasAttribute('data-cinder-collapsed')).toBe(
+      false,
+    );
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
   });
 });

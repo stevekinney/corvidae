@@ -503,6 +503,19 @@
     overflow: hidden;
   }
 
+  /* A narrow editor stacks the sidebar under the document at the editor's full width. The width
+   * rules live here, not only in review-editor.css: this scoped block is unlayered, so it beats
+   * any `@layer cinder.components` rule, and the layered narrow rule's `width: 100%` never applied
+   * (the sidebar stayed 280px wide in a 355px card, in rounds two and three). */
+  @container (max-width: 640px) {
+    .comment-sidebar {
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+      height: auto;
+    }
+  }
+
   .sidebar-header {
     display: flex;
     align-items: center;
@@ -601,10 +614,8 @@
   .thread-list {
     display: flex;
     flex-direction: column;
-    gap: var(--cinder-space-2);
     flex: 1;
     overflow-y: auto;
-    padding: var(--cinder-space-2);
   }
 
   .thread-row {
@@ -612,6 +623,16 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: stretch;
     gap: var(--cinder-space-1);
+    /* A flat row divided from the next by a hairline, not a card inside the bordered sidebar: the
+     * remove control sits inside the row's edge and the open button fills the row. Only the active
+     * thread is marked, by an accent edge and tint. */
+    padding-inline-end: var(--cinder-space-1);
+    background: transparent;
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-inline-start: 2px solid transparent;
+    transition:
+      background var(--cinder-duration-fast) var(--cinder-ease-standard),
+      border-color var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
   .thread-item {
@@ -620,20 +641,16 @@
     gap: var(--cinder-space-1);
     width: 100%;
     padding: var(--cinder-space-3);
-    background: var(--cinder-surface);
-    border: 1px solid var(--cinder-border);
+    background: transparent;
+    border: 1px solid transparent;
     border-radius: var(--cinder-radius-md);
     cursor: pointer;
     text-align: left;
-    transition:
-      background var(--cinder-duration-fast) var(--cinder-ease-standard),
-      border-color var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
   @media (hover: hover) {
-    .thread-item:hover {
+    .thread-row:has(.thread-item:hover) {
       background: var(--cinder-surface-hover);
-      border-color: var(--cinder-border);
     }
   }
 
@@ -652,9 +669,9 @@
     }
   }
 
-  .thread-item[data-active] {
+  .thread-row:has(.thread-item[data-active]) {
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
-    border-color: var(--cinder-accent-solid);
+    border-inline-start-color: var(--cinder-accent-solid);
   }
 
   .thread-orphaned {
@@ -705,12 +722,12 @@
   }
 
   .diff-comment-status-resolved {
-    background: var(--cinder-status-success-subtle);
+    background: var(--cinder-status-success-background);
     color: var(--cinder-status-success-text);
   }
 
   .diff-comment-status-outdated {
-    background: var(--cinder-status-warning-subtle);
+    background: var(--cinder-status-warning-background);
     color: var(--cinder-status-warning-text);
   }
 
@@ -733,14 +750,7 @@
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-medium);
     color: var(--cinder-accent-text);
-    padding: var(--cinder-space-0-5) var(--cinder-space-1-5);
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
-    border-radius: var(--cinder-radius-sm);
     width: fit-content;
-  }
-
-  .thread-item[data-document='true'] {
-    border-inline-start: 2px solid var(--cinder-accent-solid);
   }
 
   .thread-row :global(.thread-remove) {

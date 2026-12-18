@@ -407,7 +407,7 @@
         countdown={isPending ? countdown : undefined}
         countdownShort={isPending ? countdownShort : undefined}
         {irreversible}
-        undoneExplanation={consequence ?? "Can't be undone"}
+        undoneExplanation={consequence ?? 'Can’t be undone'}
       />
     {/if}
     {#if !isPending && undecidedPrefix === undefined}
@@ -493,7 +493,7 @@
           bind:value={note}
           label="Note"
           description="Saved with your decision. If you deny, the agent reads it as the reason."
-          placeholder="Add a note for the agent or the record"
+          placeholder="Add a note"
           rows={2}
           size="sm"
           disabled={isBusy}
@@ -538,6 +538,7 @@
         </Button>
         <InlineConfirm
           presentation="two-press"
+          destructive={irreversible || tool.risk === 'high'}
           bind:armed
           confirmLabel={primaryLabel}
           {armedLabel}

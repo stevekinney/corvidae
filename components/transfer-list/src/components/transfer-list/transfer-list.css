@@ -1,9 +1,13 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 
 @layer cinder.components {
+  /* One short list of options is held to a readable measure, so a label and its "Selected" badge
+     stay within reach of each other instead of 1150px apart. A wider list sets `max-inline-size`
+     on the element. */
   .cinder-transfer-list {
     container-type: inline-size;
     container-name: cinder-transfer-list;
+    max-inline-size: 28rem;
   }
 
   .cinder-transfer-list__header {
@@ -19,7 +23,9 @@
   }
 
   .cinder-transfer-list__list {
-    min-block-size: 12rem;
+    /* A floor for an empty or one-row list. A list of a few rows hugs them instead of leaving a
+       blank band under the last one. */
+    min-block-size: 6rem;
     max-block-size: 24rem;
     margin: 0;
     padding: var(--cinder-space-2);
@@ -43,6 +49,15 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
+  /* Focus lives on the list, but the cursor is the active option, which draws its own ring. With an
+     option active the list draws none of its own, so keyboard focus is one indicator and not a
+     ring around a ring. */
+  .cinder-transfer-list__list:focus-visible:has(> [data-cinder-active]) {
+    outline-color: transparent;
+    border-color: var(--cinder-border);
+    box-shadow: var(--_cinder-transfer-list-scroll-shadow, none);
+  }
+
   @media (forced-colors: active) {
     .cinder-transfer-list__list:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
@@ -61,9 +76,47 @@
     user-select: none;
   }
 
+  /* A selected row carries a bar down its start edge as well as the tint and the word: the flat
+     fill alone was barely a step from the panel in dark, and a bar is a shape cue that survives
+     greyscale. Pinned to the start side by an auto end margin on a fixed-width box, so it follows
+     the writing direction. */
+  .cinder-transfer-list__option[aria-selected='true']::before {
+    content: '';
+    position: absolute;
+    inset-block: var(--cinder-space-1);
+    inset-inline: 0;
+    margin-inline-end: auto;
+    inline-size: var(--cinder-space-1);
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-accent-solid);
+    pointer-events: none;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-transfer-list__option[aria-selected='true']::before {
+      background: Highlight;
+    }
+  }
+
+  /* A row that cannot be picked is still a row a person reads, so its label sits a step above the
+     disabled ink, halfway to the muted text its reason is set in. */
   .cinder-transfer-list__option[aria-disabled='true'] {
-    color: var(--cinder-text-disabled);
+    color: color-mix(in oklab, var(--cinder-text-disabled), var(--cinder-text-muted) 50%);
     cursor: not-allowed;
+  }
+
+  .cinder-transfer-list__text {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  /* The reason a row is unavailable keeps the muted text colour, not the dimmed one: it is the
+     part of a disabled row a person has to read. */
+  .cinder-transfer-list__description {
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-snug);
+    color: var(--cinder-text-muted);
   }
 
   .cinder-transfer-list__status {

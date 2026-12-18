@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import type { Attachment } from 'svelte/attachments';
 
@@ -32,7 +32,7 @@
   } from './toast-region.types.ts';
 
   let {
-    maxStack = 5,
+    maxStack = 3,
     defaultDuration = 5000,
     position = 'bottom-right',
     class: className,
@@ -203,7 +203,8 @@
     const duration = options.duration ?? (undo || variant === 'danger' ? 0 : defaultDuration);
     // An Undo toast has no close button, so Undo is not lost to a stray click.
     const dismissible = options.dismissible ?? !undo;
-    const showIcon = options.showIcon ?? variant === 'danger';
+    // Every variant draws its glyph by default, so a toast is never told apart by its tint alone.
+    const showIcon = options.showIcon ?? true;
     if (!canMutateToasts()) {
       return {
         id,
@@ -248,7 +249,7 @@
 
     setCurrentStack(variant, [...getCurrentStack(variant), item]);
 
-    dismissOverflow(variant);
+    dismissOverflow(id);
 
     if (duration > 0) {
       armTimer(id, duration);
@@ -257,12 +258,18 @@
     return item;
   }
 
-  function dismissOverflow(variant: ToastVariant): void {
-    const stack = getCurrentStack(variant);
-    const activeToasts = stack.filter((toast) => !toast.leaving);
-    if (activeToasts.length <= maxStack) return;
+  // The cap holds across both live-region channels, because the two channels draw one column: a
+  // cap per channel let a danger toast sit beside a full stack of three. The oldest polite toast
+  // goes first, so a failure is never what a burst of notices pushes out; the toast that just
+  // arrived is never the one dropped.
+  function dismissOverflow(arrivedId: string): void {
+    const live = (stack: InternalToastItem[]) =>
+      stack.filter((toast) => !toast.leaving && toast.id !== arrivedId);
+    const polite = live(politeStack);
+    const assertive = live(assertiveStack);
+    if (polite.length + assertive.length + 1 <= maxStack) return;
 
-    const oldest = activeToasts[0];
+    const oldest = polite[0] ?? assertive[0];
     if (oldest) beginDismiss(oldest.id, 'overflow');
   }
 
@@ -640,7 +647,17 @@
     };
   }
 
-  setToastContext({ show, dismiss, dismissAll, dismissUndo, promise });
+  // The context's methods read the stacks to place and remove toasts, then write them. Called from
+  // an `$effect` or an attachment, which is where a consumer opens a toast on mount, an unwrapped
+  // call made that effect depend on the stacks it was writing, so it reran forever
+  // (`effect_update_depth_exceeded`). Reading untracked here makes the call safe wherever it runs.
+  setToastContext({
+    show: (message, options) => untrack(() => show(message, options)),
+    dismiss: (id) => untrack(() => dismiss(id)),
+    dismissAll: () => untrack(() => dismissAll()),
+    dismissUndo: () => untrack(() => dismissUndo()),
+    promise: (promiseToTrack, options) => untrack(() => promise(promiseToTrack, options)),
+  });
 
   // The dismiss button's accessible name embeds the message so stacked toasts
   // have distinguishable controls ("Dismiss: File saved" vs "Dismiss: Upload

@@ -62,8 +62,8 @@ The window listeners attach when the component mounts and detach when it is dest
 | `disabled` | `boolean` | no | `false` | Turns the zone off: it attaches no listeners, so no overlay appears and nothing is delivered or rejected. Set it while a modal dialog is open. |
 | `label` | `string` | no | `"Drop files to add them"` | Words the overlay shows while a file is dragged over the window. |
 | `paste` | `boolean` | no | `false` | Also takes files pasted from the clipboard, unless focus is in an `input`, a `textarea` or an editable element. |
-| `onFiles` | `(opaque)` | yes | — | Called with the files a drop, or a paste when `paste` is set, delivered and `accept` allows. It is not called when none of them are allowed. Not expressible in JSON Schema; see the component types for the signature. |
-| `onReject` | `(opaque)` | no | — | Called with the files `accept` refuses, from a drop or a paste, each with `FileUpload`'s `wrong-type` reason and a message that names the file. It is not called when every file is allowed, and not for a drop a nested target already took or a paste into a text field. Not expressible in JSON Schema; see the component types for the signature. |
+| `onFiles` | `(opaque)` | yes | — | Called with the files a drop, or a paste when `paste` is set, delivered and `accept` allows. It is not called when none of them are allowed. A drop zone is a pointer shortcut: dragging a file needs a pointer, and the window has no control a keyboard can reach. Pair it with a control that picks files by keyboard, such as `FileUpload`, or set `paste` so a keyboard user can paste a file. Not expressible in JSON Schema; see the component types for the signature. |
+| `onReject` | `(opaque)` | no | — | Called with the files `accept` refuses. Without `accept` nothing is refused, so it is never called. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

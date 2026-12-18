@@ -43,13 +43,13 @@
     <div style="display: grid; gap: var(--cinder-space-6);">
       <header style="display: grid; gap: var(--cinder-space-2); max-inline-size: 60ch;">
         <h2 style="margin: 0;">Latest from the Cinder blog</h2>
-        <p style="margin: 0; color: var(--cinder-text-muted);">
-          Guides, launch lessons, and design-system practices from our product team.
+        <p style="margin: 0; color: var(--cinder-text-muted); text-wrap: pretty;">
+          Guides, launch lessons, and design system practices from our product team.
         </p>
       </header>
 
       <ul
-        style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--cinder-space-4);"
+        style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--cinder-space-4);"
       >
         {#each posts as post (post.title)}
           <li>
@@ -81,8 +81,10 @@
                 <p style="margin: 0; font-size: var(--cinder-text-sm);">
                   {post.excerpt}
                 </p>
+              </article>
+              {#snippet footer()}
                 <div
-                  style="margin-block-start: var(--cinder-space-4); display: flex; align-items: center; gap: var(--cinder-space-3);"
+                  style="margin-inline-end: auto; display: flex; align-items: center; gap: var(--cinder-space-3);"
                 >
                   <Avatar name={post.authorName} size="sm" />
                   <div style="display: grid; gap: var(--cinder-space-1);">
@@ -98,7 +100,7 @@
                     </p>
                   </div>
                 </div>
-              </article>
+              {/snippet}
             </Card>
           </li>
         {/each}

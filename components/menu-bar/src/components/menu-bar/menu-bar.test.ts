@@ -982,3 +982,49 @@ describe('MenuBar', () => {
     });
   });
 });
+
+test('the mnemonic underline appears only while the bar holds focus or one of its menus is open', async () => {
+  const css = await Bun.file(new URL('./menu-bar.css', import.meta.url)).text();
+  expect(css).toMatch(
+    /\.cinder-menu-bar:focus-within \.cinder-menu-bar__access-key,\s*\.cinder-menu-bar:has\(\.cinder-menu-bar__trigger\[data-cinder-state='open'\]\)\s*\.cinder-menu-bar__access-key\s*\{[^}]*text-decoration:\s*underline;/,
+  );
+  // Focus moves into a submenu's popup, out of the bar, so the open menu keeps the cue.
+  expect(css).toMatch(
+    /\.cinder-menu-bar__trigger\[data-cinder-state='open'\]\s*\{[^}]*background:\s*var\(--cinder-surface-hover\)/,
+  );
+  // No rule of its own: the cue is only ever drawn under one of the selectors above.
+  expect(css).not.toMatch(/^ {2}\.cinder-menu-bar__access-key\s*\{/m);
+});
+
+test('the bar has its own surface and border, and its triggers are typeset like navigation', async () => {
+  const css = await Bun.file(new URL('./menu-bar.css', import.meta.url)).text();
+  expect(css).toMatch(
+    /\.cinder-menu-bar\s*\{[^}]*padding:\s*var\(--cinder-space-1\);[^}]*border:\s*var\(--cinder-border-width\) solid var\(--cinder-border-muted\);[^}]*background:\s*var\(--cinder-surface\);/,
+  );
+  expect(css).toMatch(
+    /\.cinder-menu-bar__trigger\s*\{[^}]*font-size:\s*var\(--cinder-text-sm\);[^}]*padding:\s*var\(--cinder-space-1\) var\(--cinder-space-3\);/,
+  );
+});
+
+describe('MenuBar submenu on a screen too narrow for a side submenu', () => {
+  test('anchors to the parent menu, so it drops below the whole menu and covers no row', async () => {
+    const { getByRole } = render(MenuBar, { props: { menus: fileEditViewMenus() } });
+    await fireEvent.click(getByRole('menuitem', { name: 'File' }));
+    await tick();
+    const parentMenu = requiredInstance(getByRole('menu', { name: 'File' }), HTMLElement);
+    // A parent that fills a phone: no 12rem of room beside it on either side.
+    parentMenu.getBoundingClientRect = () =>
+      ({ left: 8, top: 40, right: 367, bottom: 300, width: 359, height: 260 }) as DOMRect;
+    computePositionSpy.mockClear();
+
+    const submenuTrigger = getByRole('menuitem', { name: 'Open Recent' });
+    await fireEvent.keyDown(submenuTrigger, { key: 'ArrowRight' });
+
+    await waitFor(() => {
+      const anchoredToParent = computePositionSpy.mock.calls.some(
+        (call) => call.at(0) === parentMenu,
+      );
+      expect(anchoredToParent).toBe(true);
+    });
+  });
+});

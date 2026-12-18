@@ -77,6 +77,11 @@ describe('ShareCard', () => {
       const liveRegion = container.querySelector('.cinder-sr-only');
       expect(liveRegion?.textContent).toBe('Copy failed');
       expect(button.getAttribute('data-cinder-copied')).toBeNull();
+      // A sighted person sees the failure too: the button turns to its error face, then settles.
+      expect(button.hasAttribute('data-cinder-failed')).toBe(true);
+      jest.advanceTimersByTime(2000);
+      await tick();
+      expect(button.hasAttribute('data-cinder-failed')).toBe(false);
     } finally {
       restoreNavigatorClipboard(originalClipboard);
       jest.useRealTimers();

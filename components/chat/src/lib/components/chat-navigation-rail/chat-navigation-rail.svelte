@@ -54,14 +54,24 @@
     const previewWidth = Math.min(previewElement?.offsetWidth || 288, viewportWidth - 16);
     const flip = viewportWidth - rect.right < previewWidth + 8 && rect.left >= previewWidth + 8;
     previewSide = flip ? 'left' : 'right';
+    // On the left side the coordinate is the preview's right edge (it is translated back by its own
+    // width), so it is clamped between one preview width and the viewport's right edge.
     previewPosition = {
       top: rect.top + rect.height / 2,
-      left: Math.max(
-        8,
-        Math.min(flip ? rect.left - 8 : rect.right + 8, viewportWidth - previewWidth - 8),
-      ),
+      left: flip
+        ? Math.min(Math.max(rect.left - 8, previewWidth + 8), viewportWidth - 8)
+        : Math.max(8, Math.min(rect.right + 8, viewportWidth - previewWidth - 8)),
     };
   }
+
+  // The preview is a manual popover: the top layer makes its fixed coordinates viewport
+  // coordinates even when the transcript sits in a container that would otherwise be their
+  // containing block.
+  $effect(() => {
+    const element = previewElement;
+    if (!element || typeof element.showPopover !== 'function') return;
+    if (!element.matches(':popover-open')) element.showPopover();
+  });
 
   $effect(() => {
     if (previewMessageId === undefined) return;
@@ -242,7 +252,13 @@
       for (const id of visibleMessageIds) {
         if (!railMessageIds.has(id)) visibleMessageIds.delete(id);
       }
-      if (!activeMessageId || !visibleMessageIds.has(activeMessageId)) {
+      // The effect writes the current row, so it must not read it as a dependency: a read re-ran
+      // the effect on every change, which tore the observer down and rebuilt it, cleared the row
+      // (nothing was visible yet) and had the new observer set it again, without end. The row
+      // changes here only when the message it names has left the rail; the observer's callback
+      // owns every other change.
+      const activeNow = untrack(() => activeMessageId);
+      if (activeNow !== undefined && !railMessageIds.has(activeNow)) {
         activeMessageId = [...visibleMessageIds][0];
       }
     };
@@ -288,6 +304,9 @@
       onblur={() => clearFocusPreview()}
     >
       <span class="chat-navigation-rail-label">{index + 1}</span>
+      <!-- A sighted person sees what the numeral jumps to without hovering. Hidden from assistive
+           technology, which already reads the full text through the row's description. -->
+      <span class="chat-navigation-rail-excerpt" aria-hidden="true">{preview(message)}</span>
     </button>
   {/each}
 </nav>
@@ -306,6 +325,7 @@
   {#if activePreview}
     <span
       bind:this={previewElement}
+      popover="manual"
       class={`chat-navigation-rail-preview chat-navigation-rail-preview-${previewSide} cinder-_floating-surface`}
       style={`--chat-navigation-preview-top: ${previewPosition.top}px; --chat-navigation-preview-left: ${previewPosition.left}px;`}
       >{preview(activePreview)}</span

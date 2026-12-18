@@ -15,4 +15,13 @@
       margin-inline: calc(-1 * var(--_cinder-edge-to-edge-list-gutter));
     }
   }
+
+  /* The row hairlines are inset to meet the row's text, which left them short of the list's edge
+   * on the left and unequal on the right. At every width the rule runs the list's full width and
+   * only the text keeps its inset. */
+  .cinder-edge-to-edge-list
+    :is(.cinder-data-list, .cinder-data-list-group__items)
+    > .cinder-stacked-list-item::after {
+    inset-inline: 0;
+  }
 }

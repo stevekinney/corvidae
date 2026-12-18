@@ -153,12 +153,14 @@
         {#each settledEntries as entry (entry.id)}
           {@const errorId = entry.error ? `${generatedId}-${entry.id}-error` : undefined}
           <li class="cinder-file-upload__compact-row" aria-describedby={errorId}>
-            <span class="cinder-file-upload__file-name cinder-_truncate">{entry.file.name}</span>
+            <span class="cinder-file-upload__file-name cinder-_truncate" title={entry.file.name}
+              >{entry.file.name}</span
+            >
             <span class="cinder-file-upload__file-size">{formatBytes(entry.file.size)}</span>
             {#if removable}
               <Button
                 type="button"
-                variant="ghost"
+                variant="ghost-danger"
                 size="sm"
                 iconOnly
                 class="cinder-file-upload__row-action"
@@ -178,7 +180,9 @@
       <ul class="cinder-file-upload__compact-uploads">
         {#each uploadingEntries as entry (entry.id)}
           <li class="cinder-file-upload__upload-row">
-            <span class="cinder-file-upload__file-name cinder-_truncate">{entry.file.name}</span>
+            <span class="cinder-file-upload__file-name cinder-_truncate" title={entry.file.name}
+              >{entry.file.name}</span
+            >
             <span class="cinder-file-upload__upload-bar">
               <Progress
                 size="sm"
@@ -215,7 +219,9 @@
           <div class="cinder-file-upload__file-details">
             <FileTypeIcon class="cinder-file-upload__file-icon" aria-hidden="true" />
             <div class="cinder-file-upload__file-meta">
-              <span class="cinder-file-upload__file-name cinder-_truncate">{entry.file.name}</span>
+              <span class="cinder-file-upload__file-name cinder-_truncate" title={entry.file.name}
+                >{entry.file.name}</span
+              >
               <span class="cinder-file-upload__file-size">{formatBytes(entry.file.size)}</span>
             </div>
           </div>

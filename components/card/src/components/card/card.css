@@ -6,7 +6,12 @@
 
   .cinder-card {
     position: relative;
+    display: flex;
+    flex-direction: column;
     inline-size: 100%;
+    /* A card fills the cell it sits in: in a grid or a stretched flex row, cards of one row share
+       a height and the footer sits at the bottom. In a block parent the percentage is auto. */
+    block-size: 100%;
     /* The surface radius (12px by default), so a comfortable-density page rounds its cards to
        16px (COR-2310). */
     border-radius: var(--cinder-radius-surface);
@@ -23,7 +28,6 @@
   }
 
   .cinder-card[data-cinder-interactive] {
-    display: block;
     cursor: pointer;
     text-align: start;
     text-decoration: none;
@@ -56,7 +60,7 @@
     }
 
     .cinder-card[data-cinder-edge='shadow'][data-cinder-interactive]:hover {
-      box-shadow: var(--cinder-shadow-md);
+      box-shadow: var(--cinder-shadow-md), var(--_cinder-card-edge-ring);
     }
   }
 
@@ -74,7 +78,8 @@
   .cinder-card[data-cinder-edge='shadow'][data-cinder-interactive]:has(
       .cinder-card__action:focus-visible
     ) {
-    box-shadow: var(--_cinder-focus-ring-shadow), var(--cinder-shadow-md);
+    box-shadow:
+      var(--_cinder-focus-ring-shadow), var(--cinder-shadow-md), var(--_cinder-card-edge-ring);
   }
 
   @media (forced-colors: active) {
@@ -134,8 +139,12 @@
 
   /* The shadow edge: no visible border, one soft shadow. After the danger rule above so it wins. */
   .cinder-card[data-cinder-edge='shadow'] {
+    /* On a dark page a shadow cannot be seen, so the edge would vanish and the card would lose its
+       grouping cue. A muted one-pixel ring sits in the shadow stack (not as a border, so the box
+       does not change size) and keeps the edge readable in both themes. */
+    --_cinder-card-edge-ring: 0 0 0 var(--cinder-border-width) var(--cinder-border-muted);
     border-color: transparent;
-    box-shadow: var(--cinder-shadow-sm);
+    box-shadow: var(--cinder-shadow-sm), var(--_cinder-card-edge-ring);
   }
 
   .cinder-card[data-cinder-tone='danger'] > .cinder-card__header,
@@ -157,6 +166,7 @@
 
   .cinder-card__media {
     position: relative;
+    flex: none;
     overflow: hidden;
     min-inline-size: 0;
   }
@@ -252,9 +262,10 @@
     color: var(--cinder-status-danger-text);
   }
 
+  /* A title is never smaller than the body text under it (14px, text-base). */
   .cinder-card__title {
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-medium);
+    font-size: var(--cinder-text-base);
+    font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
     margin: 0;
   }
@@ -295,6 +306,12 @@
     margin: 0;
   }
 
+  /* The subtle grey is too faint on the danger tint, and the description of a warning is what the
+     reader must not miss. */
+  .cinder-card[data-cinder-tone='danger'] > .cinder-card__header .cinder-card__description {
+    color: var(--cinder-text-muted);
+  }
+
   /* ----------------------------------------
  * Body
  * ---------------------------------------- */
@@ -303,10 +320,22 @@
     /* The density's card padding: 16px by default, 12px compact, 20px comfortable (COR-2310). */
     padding: var(--cinder-density-pad-card);
     background: var(--cinder-surface);
+    /* Takes the card's spare height, so the footer stays at the bottom of a stretched card. */
+    flex: 1 1 auto;
   }
 
   .cinder-card__body[data-cinder-tone='muted'] {
     background: var(--cinder-surface-inset);
+  }
+
+  /* A header and the body under it share one fill, so the header's own bottom padding is the gap
+   * between them. The body's top padding is not added on top of it, which doubled the space (30 to
+   * 45px) between a title and its content. A divider, a muted header or an inset body draws an
+   * edge between them, and then the body keeps its padding. */
+  .cinder-card:not([data-cinder-variant='well'])
+    > .cinder-card__header:not([data-cinder-divider], [data-cinder-tone='muted'])
+    + .cinder-card__body:not([data-cinder-tone='muted'], [data-cinder-padding='none']) {
+    padding-block-start: 0;
   }
 
   .cinder-card__body[data-cinder-padding='none'] {
@@ -389,8 +418,8 @@
 
   @media (width < 640px) {
     .cinder-card[data-cinder-edge-to-edge-mobile] {
-      inline-size: calc(100% + (var(--cinder-card-mobile-bleed) * 2));
-      margin-inline: calc(var(--cinder-card-mobile-bleed) * -1);
+      inline-size: calc(100% + (var(--cinder-card-mobile-bleed, var(--cinder-space-4)) * 2));
+      margin-inline: calc(var(--cinder-card-mobile-bleed, var(--cinder-space-4)) * -1);
       border-inline: 0;
       border-radius: 0;
     }

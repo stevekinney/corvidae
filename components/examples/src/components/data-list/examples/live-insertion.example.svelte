@@ -46,19 +46,24 @@
   }
 </script>
 
-<Button onclick={startRun}>Start a run</Button>
-<DataList
-  items={runs}
-  key={(run) => run.id}
-  groupBy={() => ({ key: 'today', label: 'Today, Monday, Nov 2', detail: 'Central time' })}
-  insertionAnnouncement={(count) => `${count} new run${count === 1 ? '' : 's'}`}
->
-  {#snippet children(run)}
-    <StackedListItem href={`#${run.id}`} tooltip={run.title}>
-      {#snippet status()}<StatusDot word={run.status} />{/snippet}
-      {#snippet title()}{run.title}{/snippet}
-      {#snippet time()}{run.time}{/snippet}
-      {#snippet meta()}{run.meta}{/snippet}
-    </StackedListItem>
-  {/snippet}
-</DataList>
+<div style="display: grid; gap: var(--cinder-space-3); justify-items: start;">
+  <!-- The button keeps the list's own inline inset, so it starts on the same edge as the row text. -->
+  <div style="padding-inline: var(--cinder-data-list-inline-inset, var(--cinder-space-3-5));">
+    <Button onclick={startRun}>Start a run</Button>
+  </div>
+  <DataList
+    items={runs}
+    key={(run) => run.id}
+    groupBy={() => ({ key: 'today', label: 'Today, Monday, Nov 2', detail: 'Central time' })}
+    insertionAnnouncement={(count) => `${count} new run${count === 1 ? '' : 's'}`}
+  >
+    {#snippet children(run)}
+      <StackedListItem href={`#${run.id}`} tooltip={run.title}>
+        {#snippet status()}<StatusDot word={run.status} />{/snippet}
+        {#snippet title()}{run.title}{/snippet}
+        {#snippet time()}{run.time}{/snippet}
+        {#snippet meta()}{run.meta}{/snippet}
+      </StackedListItem>
+    {/snippet}
+  </DataList>
+</div>

@@ -119,7 +119,10 @@
         labelVisible={false}
         {...size !== undefined ? { size } : {}}
         {disabled}
-        options={units.map((candidate) => ({ value: candidate.value, label: candidate.label }))}
+        options={units.map((candidate) => ({
+          value: candidate.value,
+          label: candidate.name ?? candidate.label,
+        }))}
         value={shownUnit}
         onchange={(event) => {
           shownUnit = event.currentTarget.value;

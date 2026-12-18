@@ -1,6 +1,7 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '@lostgradient/input/components/input/input.css';
 @import '@lostgradient/select/components/select/select.css';
+@import '@lostgradient/form-field/components/form-field/form-field.css';
 @layer cinder.components {
   /* ========================================
  * PHONE INPUT
@@ -11,6 +12,12 @@
     flex-direction: column;
     gap: var(--cinder-space-1-5);
     inline-size: 100%;
+  }
+
+  /* A phone number is short: cap the field at about 24 characters instead of the full form width.
+     :where() keeps the specificity at zero so a consumer class can widen it. */
+  :where(.cinder-phone-input-field) {
+    max-inline-size: 24rem;
   }
 
   .cinder-phone-input-field__label {
@@ -33,6 +40,7 @@
      keeps both on one line instead of stacking them. */
   .cinder-phone-input {
     display: grid;
+    /* The country column hugs its text, not a fixed column (owner review, 2026-11-13). */
     grid-template-columns: auto minmax(0, 1fr);
     align-items: stretch;
   }
@@ -92,7 +100,7 @@
     padding-inline: var(--cinder-space-3)
       calc(var(--cinder-space-3) + 1.125rem + var(--cinder-space-1-5));
     color: var(--cinder-text-default);
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     line-height: 1;
     white-space: nowrap;
     pointer-events: none;
@@ -124,7 +132,26 @@
     border-bottom-right-radius: 0;
   }
 
-  /* Whichever half has focus draws its ring over the shared border. */
+  /* The two halves are one field, so focus rings the whole control once: the group draws the ring
+     and the halves draw none, instead of the number alone being outlined with square inner edges
+     while the country half stays bare. */
+  .cinder-phone-input:has(:focus-visible) {
+    border-radius: var(--cinder-control-radius);
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+        var(--_cinder-input-ring, var(--cinder-ring-color));
+  }
+
+  .cinder-phone-input[aria-invalid='true'] {
+    --_cinder-input-ring: var(--cinder-status-danger-solid);
+  }
+
+  .cinder-phone-input :is(.cinder-input, .cinder-select):focus-visible {
+    box-shadow: none;
+  }
+
+  /* The focused half keeps its edge above the other's, so the shared seam stays one line. */
   .cinder-phone-input__country:focus-within,
   .cinder-phone-input > .cinder-input-field:focus-within {
     z-index: 2;

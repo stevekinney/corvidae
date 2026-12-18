@@ -1587,6 +1587,10 @@
   }
 
   .chat-message-wrapper[data-role='user'] .chat-message {
+    /* The bubble hugs its text and sits at the inline end. In a column wrapper it would stretch to
+     * the widest sibling, so a wide error banner under it made the bubble as wide as the banner. */
+    align-self: flex-end;
+    max-inline-size: 100%;
     /* Distinctive user bubble - subtle blue tint */
     background: var(
       --user-message-background,
@@ -1608,13 +1612,26 @@
 
   .chat-message-wrapper[data-role='assistant'] .chat-message {
     box-sizing: border-box;
-    inline-size: min(100%, var(--cinder-chat-message-max-width, 48rem));
+    /* The card hugs its text up to the message cap. A fixed cap-wide card sat wider than the prose
+     * measure inside it, which left a dead strip along its inline end. */
+    inline-size: fit-content;
+    /* The prose measure caps the card itself, not only the paragraph inside it, so the card never
+     * runs wider than the text it holds: its box is the measure plus its own padding and border. */
+    max-inline-size: min(
+      100%,
+      var(--cinder-chat-message-max-width, 48rem),
+      calc(
+        var(--cinder-content-width-prose, 65ch) + var(--cinder-space-3) * 2 +
+          var(--cinder-border-width, 1px) * 2
+      )
+    );
+    align-self: flex-start;
     background: var(--cinder-surface);
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg) var(--cinder-radius-lg) var(--cinder-radius-lg)
       var(--cinder-radius-sm);
     box-shadow: var(--cinder-shadow-sm);
-    padding-block: 0;
+    padding-block: var(--cinder-space-2);
   }
 
   .chat-message-wrapper[data-role='system'] {
@@ -2206,7 +2223,10 @@
     width: 100%;
     padding: var(--cinder-space-2);
     font-family: inherit;
-    font-size: var(--_cinder-chat-text-base, var(--cinder-text-base));
+    font-size: max(
+      var(--_cinder-chat-text-base, var(--cinder-text-base)),
+      var(--_cinder-field-text-floor)
+    );
     line-height: 1.6;
     color: var(--cinder-text-default);
     background: var(--cinder-control-background);
@@ -2300,6 +2320,7 @@
     border: none;
     box-shadow: none;
     padding-inline: 0;
+    padding-block: 0;
     border-radius: 0;
   }
 

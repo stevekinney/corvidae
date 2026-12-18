@@ -38,6 +38,49 @@ const columns: DataGridColumnDef<Order>[] = [
   { key: 'total', header: 'Total', width: 100, getValue: (row: Order) => `$${row.total}` },
 ];
 
+describe('DataGrid alignment and edge treatment', () => {
+  const stylesheet = Bun.file(new URL('./data-grid.css', import.meta.url)).text();
+
+  test('a column with align end marks its header and every body cell', () => {
+    const { container } = render(OrderDataGrid, {
+      rows,
+      columns: [
+        { key: 'customer', header: 'Customer', width: 180 },
+        { key: 'total', header: 'Total', width: 100, align: 'end' as const },
+      ],
+      getRowId: getOrderId,
+      'aria-label': 'Orders',
+    });
+
+    expect(container.querySelectorAll('[data-cinder-align="end"]')).toHaveLength(1 + rows.length);
+    const customerHeader = container.querySelector('[role="columnheader"]');
+    expect(customerHeader?.hasAttribute('data-cinder-align')).toBe(false);
+  });
+
+  test('the end-edge cue is a sticky strip every row paints, not a shadow under the cells', async () => {
+    const css = await stylesheet;
+    const stripRule =
+      /\[data-cinder-column-overflow\]\s*:is\(\.cinder-data-grid__header-row, \.cinder-data-grid__row\)::after\s*\{[^}]*position: sticky;[^}]*right: var\(--_cinder-data-grid-end-pin-width, 0px\)/;
+    expect(stripRule.test(css)).toBe(true);
+    expect(css.includes('--_cinder-data-grid-overflow-shadow')).toBe(false);
+  });
+
+  test('a grid that scrolls no rows reserves no empty scrollbar strip', async () => {
+    const css = await stylesheet;
+    const root = css.slice(css.indexOf('  .cinder-data-grid {'));
+    expect(root.slice(0, root.indexOf('\n  }'))).toContain('scrollbar-gutter: auto');
+    expect(css).toMatch(/\[data-cinder-virtualized-rows\]\s*\{\s*scrollbar-gutter: stable/);
+  });
+
+  test('the editing input draws its own ring, since its fill covers the cell ring', async () => {
+    const css = await stylesheet;
+    const rule = css.slice(css.indexOf('.cinder-data-grid__cell-editor-input:focus-visible {'));
+    const declarations = rule.slice(0, rule.indexOf('}'));
+    expect(declarations).toContain('box-shadow: inset 0 0 0');
+    expect(declarations).not.toContain('outline: none');
+  });
+});
+
 describe('DataGrid', () => {
   test('renders a static ARIA grid from rows and columns', () => {
     const { container } = render(OrderDataGrid, {

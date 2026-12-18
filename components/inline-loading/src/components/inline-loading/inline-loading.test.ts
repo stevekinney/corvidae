@@ -153,3 +153,16 @@ describe('InlineLoading', () => {
     }
   });
 });
+
+describe('InlineLoading spinner ring', () => {
+  // Loupe audit round three, 2026-12-16: the 14px ring drew a 30% track that vanished beside the
+  // label and the Saved and Failed icons, so a frozen frame showed one arc and no ring. Layout does
+  // not resolve here, so the declaration is read from the stylesheet.
+  test('draws its track at 50% of the status colour, stronger than the large spinner', async () => {
+    const css = await Bun.file(new URL('./inline-loading.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-inline-loading__indicator \.cinder-spinner \{[^}]*\}/)?.[0];
+    expect(rule).toContain('border-color: color-mix(in oklch, currentColor 50%, transparent);');
+    // The ring shorthand would also paint the arc as track, so the arc keeps the status colour.
+    expect(rule).toContain('border-top-color: currentColor;');
+  });
+});

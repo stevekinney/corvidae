@@ -40,7 +40,9 @@
     triggers = ['/', '@'],
     label = 'Composer suggestions',
     placement = 'top-start',
-    offset = 6,
+    // The composer's field sits inside its pill, so a gap measured from the field would leave the
+    // list resting on the pill's focus ring; 12 clears the pill's padding, ring and shadow.
+    offset = 12,
     composer,
     item,
     empty,

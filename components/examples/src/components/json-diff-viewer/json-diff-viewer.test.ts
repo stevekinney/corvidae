@@ -268,7 +268,7 @@ describe('JsonDiffViewer markers and accessibility', () => {
     const controls = buttons(container);
     // The paging control, the unchanged disclosure and a render-budget control are all present.
     const names = controls.map((button) => button.textContent?.replace(/\s+/g, ' ').trim());
-    expect(names).toContain('Show 50 changes');
+    expect(names).toContain('Show 50 more changes');
     expect(names).toContain('Show 1 unchanged entry');
     expect(names).toContain('Show 150 changes');
     for (const button of controls) {
@@ -290,8 +290,10 @@ describe('JsonDiffViewer markers and accessibility', () => {
       ),
       'utf8',
     );
-    const button = /\.cinder-json-diff-viewer__button\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect(button).toContain('white-space: nowrap');
+    const button =
+      /\.cinder-json-diff-viewer__button\.cinder-button\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    // The label wraps rather than overflowing at a narrow width or a large text size.
+    expect(button).toContain('white-space: normal');
     expect(button).toContain('text-align: start');
     const control = /\.cinder-json-diff-viewer__control\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(control).toContain('text-align: start');
@@ -404,7 +406,7 @@ describe('JsonDiffViewer markers and accessibility', () => {
     test("matches the parent level's control under a nested level that ends in a control", () => {
       const { container } = render(JsonDiffViewer, { before, after });
       const rootList = requiredInstance(
-        container.querySelector('.cinder-json-diff-viewer > ul'),
+        container.querySelector('.cinder-json-diff-viewer__scroller > ul'),
         HTMLElement,
       );
       const parentControl = requiredInstance(
@@ -423,7 +425,7 @@ describe('JsonDiffViewer markers and accessibility', () => {
     test('stops matching once the nested control is no longer the last thing in its list', async () => {
       const { container } = render(JsonDiffViewer, { before, after });
       const rootList = requiredInstance(
-        container.querySelector('.cinder-json-diff-viewer > ul'),
+        container.querySelector('.cinder-json-diff-viewer__scroller > ul'),
         HTMLElement,
       );
       const nestedButton = requiredInstance(
@@ -579,21 +581,20 @@ describe('JsonDiffViewer bounded rendering', () => {
     const { before, after } = bigObjects();
     const { container } = render(JsonDiffViewer, { before, after });
 
-    const more = buttonNamedBy(container, 'Show 200 changes, 11,800 not shown');
-    // The visible words are the row's own words and the step only; the total lives in the name.
+    const more = buttonNamedBy(container, 'Show 200 more changes, 11,800 not shown');
+    // The visible words say "more" and give the step only; the total lives in the name.
     const words = more.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-    expect(words).toBe('Show 200 changes');
-    expect(words.length).toBeLessThanOrEqual(16);
+    expect(words).toBe('Show 200 more changes');
     await fireEvent.click(more);
     expect(rowsOfKind(container, 'changed')).toHaveLength(400);
-    buttonNamedBy(container, 'Show 200 changes, 11,600 not shown');
+    buttonNamedBy(container, 'Show 200 more changes, 11,600 not shown');
   });
 
   test('names the last step by what remains, not by a full page', async () => {
     const before = Array.from({ length: 250 }, (_, index) => index);
     const after = before.map((value) => value + 1);
     const { container } = render(JsonDiffViewer, { before, after });
-    await fireEvent.click(buttonNamedBy(container, 'Show 50 changes, 50 not shown'));
+    await fireEvent.click(buttonNamedBy(container, 'Show 50 more changes, 50 not shown'));
     expect(rowsOfKind(container, 'changed')).toHaveLength(250);
     expect(buttons(container)).toHaveLength(0);
   });
@@ -655,12 +656,12 @@ describe('JsonDiffViewer bounded rendering', () => {
 
     // The budget ran out inside the root level, so it shows fewer than a page and the rest wait
     // behind its control; opening it adds rows.
-    const topRows = container.querySelectorAll('.cinder-json-diff-viewer > ul > li');
+    const topRows = container.querySelectorAll('.cinder-json-diff-viewer__scroller > ul > li');
     expect(topRows.length).toBeGreaterThan(1);
     expect(topRows.length).toBeLessThan(200);
     const more = requiredInstance(
       buttons(container).find((button) =>
-        /^Show 200 changes, [\d,]+ not shown$/.test(button.getAttribute('aria-label') ?? ''),
+        /^Show 200 more changes, [\d,]+ not shown$/.test(button.getAttribute('aria-label') ?? ''),
       ) ?? null,
       HTMLButtonElement,
     );
@@ -684,7 +685,7 @@ describe('JsonDiffViewer bounded rendering', () => {
     const after = { list: Array.from({ length: 300 }, (_, index) => index + 1) };
     const { container } = render(JsonDiffViewer, { before, after });
     expect(leafRowsOfKind(container, 'changed')).toHaveLength(200);
-    buttonNamedBy(container, 'Show 100 changes, 100 not shown');
+    buttonNamedBy(container, 'Show 100 more changes, 100 not shown');
   });
 });
 
@@ -694,5 +695,17 @@ describe('JsonDiffViewer public exports', () => {
     const panel = await import('@lostgradient/cinder/panel/index.ts');
     expect(root.JsonDiffViewer).toBe(JsonDiffViewer);
     expect(panel.JsonDiffViewer).toBe(JsonDiffViewer);
+  });
+
+  test('the stylesheet stacks the value under a long key in a narrow viewer and centres the empty state', () => {
+    const css = readFileSync(new URL('./json-diff-viewer.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.cinder-json-diff-viewer \{[^}]*container-type: inline-size/);
+    expect(css).toMatch(/@container \(width < 30rem\)\s*\{[^@]*grid-column: 2/);
+    expect(css).toMatch(
+      /\.cinder-json-diff-viewer \.cinder-empty-state,[^{]*\{\s*padding-block: var\(--cinder-space-6\)/,
+    );
+    expect(css).toMatch(
+      /\.cinder-json-diff-viewer__button\.cinder-button \{[^}]*min-block-size: 1\.5rem/,
+    );
   });
 });

@@ -1,4 +1,7 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+/* The error row (glyph beside the message) is drawn by form-field.css, which FormFieldFrame's
+   error node needs whether or not a FormField wraps the Textarea. */
+@import '@lostgradient/form-field/components/form-field/form-field.css';
 @layer cinder.components {
   /* ========================================
  * TEXTAREA FIELD
@@ -53,7 +56,7 @@
     color: var(--cinder-text-default);
 
     background: var(--cinder-control-background);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
 
     transition:
@@ -201,7 +204,14 @@
   /* Read-only: the inset surface, a dashed edge, a default cursor and no caret; the text keeps its
      full colour so it stays readable. */
   .cinder-textarea[readonly]:not(:disabled) {
-    background: var(--cinder-surface-inset);
+    /* Light: the inset surface stepped a little toward the ink, so the value reads as a recessed
+       box. Dark: the raised surface, a step above the page, because stepping the inset toward the
+       ink there drew a black well darker than the page that read as a hole, not as a value. */
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm pick between two surface tokens, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-surface-inset), var(--cinder-border-ink) 6%),
+      var(--cinder-surface-raised)
+    );
     border-style: dashed;
     cursor: default;
     caret-color: transparent;
@@ -233,6 +243,31 @@
 
   .cinder-textarea-error {
     color: var(--cinder-status-danger-text);
+  }
+
+  /* The helper text and the counter share one line under the field: the text leads and the count
+     sits at the inline end. Every other part of the frame (label, control, error) takes the full
+     row. Doubled with the form field's own class, so the grid wins over `.cinder-form-field`'s flex
+     column whichever stylesheet a bundle puts last. A field with no helper text has the count alone
+     at the inline end. */
+  .cinder-form-field.cinder-textarea-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--cinder-space-2);
+    row-gap: var(--cinder-space-1-5);
+    align-items: start;
+  }
+
+  .cinder-textarea-field > * {
+    grid-column: 1 / -1;
+  }
+
+  .cinder-textarea-field > .cinder-form-field__description {
+    grid-column: 1;
+  }
+
+  .cinder-textarea-field > .cinder-textarea-count {
+    grid-column: 2;
   }
 
   .cinder-textarea-count {

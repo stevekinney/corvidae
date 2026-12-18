@@ -22,8 +22,24 @@
     --cinder-selectable-row-padding-inline: var(--cinder-space-3);
   }
 
+  /* A selected row carries more than a tint: the soft accent pair (the fill that stays visible on
+     a near-black page, as ActionRow uses) plus a bar at the inline start, so it reads as selected
+     without relying on colour alone. */
   .cinder-selectable-row[data-cinder-selected] {
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
+    position: relative;
+    background: var(--cinder-accent-soft-background);
+  }
+
+  .cinder-selectable-row[data-cinder-selected]::before {
+    content: '';
+    position: absolute;
+    inset-block: var(--cinder-space-2);
+    inset-inline: 0;
+    inline-size: var(--cinder-space-1);
+    margin-inline-end: auto;
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-accent-solid);
+    pointer-events: none;
   }
 
   .cinder-selectable-row__primary {
@@ -136,13 +152,40 @@
 
   /* A person can narrow a split pane below the page's phone breakpoint. Use the same compact
      reading order there rather than compressing a title to a few letters. */
-  @container cinder-selectable-row (inline-size < 21rem) {
+  @container cinder-selectable-row (inline-size < 28rem) {
     .cinder-selectable-row--status-layout .cinder-selectable-row__primary {
       grid-template-columns: max-content minmax(0, 1fr) auto;
       grid-template-areas:
         'title title time'
         'status description description'
         'status meta meta';
+    }
+
+    /* The status word and the description share a line here, so they sit on one baseline. */
+    .cinder-selectable-row--status-layout
+      :is(.cinder-selectable-row__status, .cinder-selectable-row__description) {
+      align-self: baseline;
+    }
+  }
+
+  /* Trailing actions share the row's width with its words. On a phone-width row two pills took
+     190px of 356 and left the title about 75px, so it wrapped to seven lines. Below the same
+     width the actions drop to a line of their own under the words, aligned with them, and the
+     words keep the whole row. The row is the container, so the actions (its children) can move;
+     the row's own columns need not change because a spanning item leaves the second column
+     empty. */
+  .cinder-selectable-row--has-trailing-actions {
+    container: cinder-selectable-row / inline-size;
+  }
+
+  @container cinder-selectable-row (inline-size < 28rem) {
+    .cinder-selectable-row--has-trailing-actions > .cinder-selectable-row__trailing-actions {
+      grid-column: 1 / -1;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      align-self: start;
+      padding-inline-start: var(--cinder-selectable-row-padding-inline, var(--cinder-space-4));
+      padding-block-end: var(--cinder-selectable-row-padding-block, var(--cinder-space-3));
     }
   }
 
@@ -170,10 +213,15 @@
     cursor: not-allowed;
   }
 
+  /* The leading mark (a status dot, an avatar) is centred on the title's first line, not on the
+     whole body: beside a three-line body a centred dot floats a line or two below the title it
+     labels. The box is one title line tall (the title is `--cinder-text-sm`, snug leading). */
   .cinder-selectable-row__leading {
     grid-area: leading;
     display: inline-flex;
     align-items: center;
+    align-self: start;
+    min-block-size: calc(var(--cinder-text-sm) * var(--cinder-leading-snug));
   }
 
   .cinder-selectable-row__body {
@@ -192,8 +240,11 @@
     line-height: var(--cinder-leading-snug);
   }
 
+  /* The title is semibold at base, so it leads the muted description beneath it in every layout:
+     two lines at the same size and weight read as one block of text. */
   .cinder-selectable-row__title {
     font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
   }
 
   .cinder-selectable-row__description {

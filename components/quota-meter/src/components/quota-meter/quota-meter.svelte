@@ -40,8 +40,16 @@
   const parsedResetDate = $derived(resetsAt === undefined ? undefined : new Date(resetsAt));
   const effectiveLimit = $derived(Number.isFinite(limit) && limit > 0 ? limit : 100);
   const isSoft = $derived(limitKind === 'soft');
+  /** The last tenth of a limit is "near": the bar turns to the warning tone without being asked. */
+  const NEAR_FRACTION = 0.9;
   const quotaState = $derived<QuotaMeterState>(
-    unlimited ? 'unlimited' : effectiveUsed >= effectiveLimit ? 'over' : 'under',
+    unlimited
+      ? 'unlimited'
+      : effectiveUsed >= effectiveLimit
+        ? 'over'
+        : effectiveUsed >= effectiveLimit * NEAR_FRACTION
+          ? 'near'
+          : 'under',
   );
   const overBy = $derived(Math.max(0, effectiveUsed - effectiveLimit));
   const resetDate = $derived(
@@ -59,6 +67,7 @@
       ? `${usedText} used, unlimited`
       : [
           `${usedText} of ${limitText} used`,
+          quotaState === 'near' ? 'nearly full' : undefined,
           overBy > 0 ? `${numberFormat.format(overBy)} over` : undefined,
           resetDate ? `resets ${resetDate}` : undefined,
         ]

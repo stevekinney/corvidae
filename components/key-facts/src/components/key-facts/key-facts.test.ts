@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
 import { setupHappyDom } from '@lostgradient/testing';
@@ -42,15 +42,60 @@ describe('KeyFacts', () => {
     expect(container.querySelector('.cinder-sr-only')?.textContent).toBe('Neighborhood: ');
   });
 
+  test('labelsVisible draws each fact’s kind before its value instead of hiding it', () => {
+    const { container } = render(KeyFacts, {
+      labelsVisible: true,
+      items: [{ value: 'LoDo', label: 'Neighborhood' }],
+    });
+    expect(container.querySelector('.cinder-key-facts__label')?.textContent).toBe('Neighborhood');
+    expect(container.querySelector('.cinder-sr-only')).toBeNull();
+  });
+
+  test('a linked fact keeps its underline in a row of muted text', () => {
+    const { container } = render(KeyFacts, {
+      items: [{ value: 'LoDo', href: '/lodo', label: 'Neighborhood' }],
+    });
+    expect(container.querySelector('a')?.getAttribute('data-underline')).toBe('always');
+  });
+
+  test('warns in development when a fact has neither an icon nor a visible label', () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      render(KeyFacts, { items: [{ value: 'LoDo', label: 'Neighborhood' }] });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.[0])).toContain('neither an icon nor a visible label');
+      warn.mockClear();
+      render(KeyFacts, { labelsVisible: true, items: [{ value: 'LoDo', label: 'Neighborhood' }] });
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   test('merges a custom class', () => {
     const { container } = render(KeyFacts, { items: [], class: 'extra' });
     expect(container.querySelector('ul')?.classList.contains('cinder-key-facts')).toBe(true);
     expect(container.querySelector('ul')?.classList.contains('extra')).toBe(true);
   });
 
-  test('stylesheet wraps between facts and keeps each fact whole', () => {
+  test('stylesheet wraps between facts and wraps a too-long fact inside itself', () => {
     const css = readFileSync(new URL('./key-facts.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.cinder-key-facts \{[^}]*flex-wrap: wrap/);
-    expect(css).toMatch(/\.cinder-key-facts__item \{[^}]*white-space: nowrap/);
+    // A label or value longer than the row wraps; it is neither nowrap (which runs past the row)
+    // nor clipped (which hides the end of it).
+    expect(css).not.toContain('nowrap');
+    expect(css).not.toContain('overflow-x: clip');
+    expect(css).toMatch(/\.cinder-key-facts__value \{[^}]*overflow-wrap: anywhere/);
+    expect(css).toMatch(/\.cinder-key-facts__label \{[^}]*flex: 0 1 auto/);
+  });
+
+  test('stylesheet separates facts by a wide gap and sets a drawn label apart by weight too', () => {
+    const css = readFileSync(new URL('./key-facts.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\.cinder-key-facts \{[^}]*gap: var\(--cinder-space-1-5\) var\(--cinder-space-6\)/,
+    );
+    expect(css).toMatch(
+      /\[data-cinder-labels-visible\] span\.cinder-key-facts__value \{[^}]*font-weight: var\(--cinder-font-medium\)/,
+    );
   });
 });

@@ -1,12 +1,27 @@
-/** Validate committed component example metadata and its manifest relationship. */
+/**
+ * Validate committed component example metadata and its manifest relationship.
+ *
+ * Catches a component page that renders only a heading, because the component has no example
+ * file; an `*.examples.json` entry with no example file behind it; an example file that no entry
+ * lists, so the page and the machine-readable examples disagree; and an entry whose `code` has
+ * drifted from its file (`generate-component-artifacts.ts --fix` rewrites it). A compose-only
+ * part needs no examples of its own: its page renders its parent's, so it needs a parent that has
+ * them. There is no allowlist; a component that cannot have an example is compose-only.
+ *
+ * Added with the examples check (2026-12-15) after about thirty component pages shipped with no
+ * rendered example, declared examples had no file, and about forty `code` strings had drifted.
+ * Review by 2027-03-15: keep it only if it has caught a missing or drifted example by then.
+ */
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 
 import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
 
 import type { Manifest } from './generate-manifest.ts';
+import { exampleFileIds, syncExampleCode } from './lib/component-example-code.ts';
+import { declaredComponents, readComponentMeta } from './lib/component-meta.ts';
 import {
   componentPackage,
   packageRelative,
@@ -201,6 +216,88 @@ async function validateLocation(
   return { issues, paths };
 }
 
+/** The ids an `*.examples.json` lists, or none when the component has no such file. */
+function listedExampleIds(directory: string, componentId: string): string[] {
+  const path = join(directory, `${componentId}.examples.json`);
+  if (!existsSync(path)) return [];
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  const examples = (parsed as { examples?: Array<{ id?: unknown }> }).examples;
+  return (examples ?? []).flatMap((entry) => (typeof entry.id === 'string' ? [entry.id] : []));
+}
+
+/** Entries and files must pair one to one, and each entry's code must match its file. */
+export function validateExamplePairing(
+  where: string,
+  directory: string,
+  componentId: string,
+  files: readonly string[],
+): string[] {
+  const issues: string[] = [];
+  const listed = listedExampleIds(directory, componentId);
+  for (const id of listed) {
+    if (!files.includes(id)) {
+      issues.push(`${where}: example "${id}" has no examples/${id}.example.svelte`);
+    }
+  }
+  for (const id of files) {
+    if (!listed.includes(id)) {
+      issues.push(
+        `${where}: examples/${id}.example.svelte is not listed in ${componentId}.examples.json`,
+      );
+    }
+  }
+  const { drifted, failures } = syncExampleCode(directory, componentId, false);
+  for (const id of drifted) {
+    issues.push(
+      `${where}: example "${id}" code differs from its file (generate-component-artifacts.ts --fix rewrites it)`,
+    );
+  }
+  for (const failure of failures) issues.push(`${where}: ${failure}`);
+  return issues;
+}
+
+/**
+ * Every component renders an example: its own file or, when it is compose-only, its parent's.
+ * Entries and files pair one to one.
+ */
+function validateExampleCoverage(): string[] {
+  const issues: string[] = [];
+  const components = declaredComponents(PACKAGE_ROOT);
+  const rootsByPart = new Map<string, string>();
+  const composeOnly = new Set<string>();
+  for (const component of components) {
+    const result = readComponentMeta(component.directory, component.id);
+    if (!result.ok) continue;
+    for (const part of result.metadata.compound?.parts ?? []) rootsByPart.set(part, component.id);
+    if (result.metadata.composeOnly === true) composeOnly.add(component.id);
+  }
+  const fileIds = new Map(
+    components.map((component) => [
+      component.id,
+      exampleFileIds(component.directory, component.id),
+    ]),
+  );
+  for (const component of components) {
+    const files = fileIds.get(component.id) ?? [];
+    const where = packageRelative(active, component.directory);
+    issues.push(...validateExamplePairing(where, component.directory, component.id, files));
+    if (files.length > 0) continue;
+    if (!composeOnly.has(component.id)) {
+      issues.push(
+        `${where}: renders no example; add examples/<name>.example.svelte, or mark it composeOnly in its meta`,
+      );
+      continue;
+    }
+    const root = rootsByPart.get(component.id);
+    if (root === undefined) {
+      issues.push(`${where}: is composeOnly but no component lists it in compound.parts`);
+    } else if ((fileIds.get(root) ?? []).length === 0) {
+      issues.push(`${where}: is composeOnly but its parent "${root}" has no example`);
+    }
+  }
+  return issues;
+}
+
 /** Return every committed example-sidecar issue; an empty array means valid. */
 export async function checkCommittedExamples(packageRoot?: string): Promise<string[]> {
   activate(componentPackage(packageRoot));
@@ -234,6 +331,8 @@ export async function checkCommittedExamples(packageRoot?: string): Promise<stri
       );
     }
   }
+
+  issues.push(...validateExampleCoverage());
 
   return issues;
 }

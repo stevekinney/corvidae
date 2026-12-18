@@ -6,9 +6,10 @@
     top: 0;
     z-index: var(--cinder-z-popover);
     min-width: 10rem;
-    max-width: min(90vw, 28rem);
+    /* Inset by the same 8px per side the positioning keeps from the viewport edge. */
+    max-width: min(28rem, calc(100vw - var(--cinder-space-4)));
     padding: var(--cinder-space-3);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
@@ -39,9 +40,111 @@
    * Floating UI coordinates, so waiting for an anchored position would leave a
    * usable picker hidden on a short screen. */
   .cinder-popover[data-cinder-sheet='docked'] {
+    /* The docked sheet's Close button is this wide; the title and the first content line reserve it. */
+    --_cinder-popover-close-size: 2.25rem;
     visibility: visible;
     pointer-events: auto;
     opacity: 1;
+    /* The sheet is full width: the anchored panel's own cap would otherwise leave a strip of page
+     * beside it, and every component that docks a Popover had to repeat this reset. */
+    max-inline-size: none;
+    /* Its top edge is the strong tier: the default tier is near-invisible over a light page, and
+     * the shadow alone left the sheet's edge unmarked there (it read as an edge only in dark). */
+    border-block-start-color: var(--cinder-border-strong);
+    /* The sheet meets the bottom edge, so its last row clears the home indicator, as a Drawer's
+     * and a Dropdown sheet's do (Loupe audit round two, 2026-12-16). */
+    padding-block-end: max(var(--cinder-space-3), env(safe-area-inset-bottom));
+    /* The sheet left its trigger, so an upward shadow lifts its edge. It is non-modal: nothing
+     * behind it is inert and a press outside dismisses it, so it does not dim the page (a
+     * page-wide shadow made it read as modal and hid the focused trigger under a grey wash). It
+     * draws no grabber either, because it has no drag to offer. */
+    box-shadow: 0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%);
+  }
+
+  /* The trigger's label heads the sheet, so the person can see which control it belongs to once
+   * the sheet has left it. It adds no inline padding: the panel's padding already insets it, and
+   * extra padding pushed it 8px past the content below. */
+  .cinder-popover__sheet-title {
+    padding-block-end: var(--cinder-space-2);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-snug);
+    color: var(--cinder-text-default);
+    overflow-wrap: anywhere;
+  }
+
+  /* The sheet draws its own close control in the top inline-end corner: it has left its trigger and
+   * has no scrim to press, so Escape was the only visible-less way out. The title and the content
+   * reserve the control's width so neither runs under it. */
+  .cinder-popover__sheet-close {
+    position: absolute;
+    inset-block-start: var(--cinder-space-1);
+    inset-inline: 0;
+    margin-inline: auto var(--cinder-space-1);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--_cinder-popover-close-size);
+    min-block-size: var(--_cinder-popover-close-size);
+    padding: var(--cinder-space-1);
+    border: none;
+    border-radius: var(--cinder-radius-md);
+    background: transparent;
+    color: var(--cinder-text-muted);
+    cursor: pointer;
+  }
+
+  .cinder-popover__sheet-close svg {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  @media (hover: hover) {
+    .cinder-popover__sheet-close:hover {
+      background: color-mix(in oklch, currentColor, transparent 85%);
+      color: var(--cinder-text-default);
+    }
+  }
+
+  .cinder-popover__sheet-close:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-popover__sheet-close:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: calc(var(--cinder-ring-width) * -1);
+    }
+  }
+
+  .cinder-popover[data-cinder-sheet='docked'] .cinder-popover__sheet-title {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--cinder-space-8);
+    padding-inline-end: calc(var(--_cinder-popover-close-size) + var(--cinder-space-1));
+  }
+
+  /* With no title (a text-only popover hides it), the first line of content still clears the
+   * control. */
+  .cinder-popover[data-cinder-sheet='docked']:not(:has(> .cinder-popover__sheet-title)) {
+    padding-block-start: calc(var(--_cinder-popover-close-size) + var(--cinder-space-1));
+  }
+
+  @media (forced-colors: active) {
+    .cinder-popover[data-cinder-sheet='docked'] {
+      box-shadow: none;
+    }
+  }
+
+  /* While its popover is open, a trigger shows it: a soft overlay of its own ink over whatever fill
+   * its variant has, so the control that owns the open sheet reads as pressed, in any variant.
+   * `aria-expanded` is wired by the Popover itself. */
+  .cinder-popover__trigger[data-cinder-portal-owner] > [aria-expanded='true'] {
+    background-image: linear-gradient(
+      color-mix(in oklch, currentColor, transparent 88%),
+      color-mix(in oklch, currentColor, transparent 88%)
+    );
   }
 
   /* Exit transition (OVERLAY-POLICY.md § "Transition lifecycle"): the

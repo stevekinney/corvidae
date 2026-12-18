@@ -2264,6 +2264,7 @@
   class={classNames('review-editor-container', className)}
   data-mode={mode}
   data-view={activeView}
+  data-view-switching={original ? '' : undefined}
   data-ready={editorViewReady && !anchorManager.pendingState ? true : undefined}
   data-snapshot-mode={snapshotMode || undefined}
   onkeydown={handleContainerKeyDown}
@@ -2607,6 +2608,10 @@
       onDiffCommentNavigate={navigateToDiffComment}
       onDiffCommentAction={handleDiffCommentAction}
     />
+  {:else}
+    <!-- The comments toggle's aria-controls always names an element that exists: closed, it is
+         this empty hidden one. -->
+    <div id="{id}-sidebar" hidden></div>
   {/if}
 
   <!-- Thread popover -->

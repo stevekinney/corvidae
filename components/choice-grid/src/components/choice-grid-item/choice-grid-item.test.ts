@@ -100,14 +100,22 @@ describe('ChoiceGridItem size CSS contract', () => {
 
   test('fine pointer: size="sm" matches the button sm block-size, padding, and font-size tokens', () => {
     expect(styles).toMatch(
-      /\.cinder-choice-grid-item\[data-cinder-size='sm'\]\s*\{[^}]*block-size:\s*var\(--cinder-button-height-sm\);/,
+      /\.cinder-choice-grid-item\[data-cinder-size='sm'\]\s*\{[^}]*block-size:\s*max\(var\(--cinder-button-height-sm\),\s*2\.25rem\);/,
     );
     expect(styles).toMatch(
       /\.cinder-choice-grid-item\[data-cinder-size='sm'\]\s*\{[^}]*padding:\s*var\(--cinder-button-padding-y-sm\)\s*var\(--cinder-button-padding-x-sm\);/,
     );
     expect(styles).toMatch(
-      /\.cinder-choice-grid-item\[data-cinder-size='sm'\] \.cinder-choice-grid-item__content\s*\{[^}]*font-size:\s*var\(--cinder-button-font-size-sm\);/,
+      /\.cinder-choice-grid-item\[data-cinder-size='sm'\] \.cinder-choice-grid-item__content\s*\{[^}]*font-size:\s*max\(var\(--cinder-button-font-size-sm\),\s*var\(--cinder-text-sm\)\);/,
     );
+  });
+
+  test('forced colors: a selected tile thickens its edge, so the pick shows without colour', () => {
+    const forced = styles.match(/@media \(forced-colors: active\)\s*\{([\s\S]*?)\n {2}\}/g) ?? [];
+    const selected = forced.find((block) => block.includes('[data-cinder-selected]'));
+    expect(selected, 'expected a forced-colors rule for the selected tile').toBeDefined();
+    expect(selected).toMatch(/border-color:\s*Highlight;/);
+    expect(selected).toMatch(/outline:\s*[\d.]+rem solid Highlight;/);
   });
 
   test('coarse pointer: size="sm" keeps its painted height and reaches 44px by a hit area', () => {
@@ -143,5 +151,60 @@ describe('ChoiceGridItem size CSS contract', () => {
       expect(rule, `expected to find rule for ${selector}`).toBeDefined();
       expect(rule).not.toMatch(/block-size:|padding:|font-size:/);
     }
+  });
+
+  test('a graded tile renders its result as text, beside the glyph, so it never rests on hue', () => {
+    const { container } = render(Wrapper, {
+      ariaLabel: 'Pick one',
+      items: [
+        { value: 'a', label: 'A' },
+        { value: 'b', label: 'B', state: 'correct' as const },
+        { value: 'c', label: 'C', state: 'incorrect' as const },
+      ],
+    });
+    const tiles = container.querySelectorAll('[role="radio"]');
+    expect(tiles[0]?.querySelector('.cinder-sr-only')).toBeNull();
+    expect(tiles[1]?.querySelector('.cinder-sr-only')?.textContent).toBe('Correct');
+    expect(tiles[2]?.querySelector('.cinder-sr-only')?.textContent).toBe('Incorrect');
+    expect(styles).toMatch(/\[data-cinder-state\]:not\(\[data-cinder-variant='row'\]\)::after/);
+  });
+
+  test('a disabled unselected tile takes the disabled fill, not only dimmer text', () => {
+    expect(styles).toMatch(
+      /\[data-cinder-disabled\]:not\(\[data-cinder-selected\]\):not\(\s*\[data-cinder-state\]\s*\)\s*\{[^}]*background:\s*var\(--cinder-fill-disabled\)/,
+    );
+  });
+
+  test('a selected pill takes a tint and an inset ring, not only an accent hue', () => {
+    expect(styles).toMatch(
+      /\[data-cinder-selected\]:not\(\[data-cinder-state\]\):not\(\s*\[data-cinder-variant\]\s*\)\s*\{[^}]*background:[^}]*box-shadow:\s*inset/,
+    );
+  });
+});
+
+describe('ChoiceGridItem selection, focus and hover cues (layout cannot run here)', () => {
+  async function css(): Promise<string> {
+    return Bun.file(new URL('./choice-grid-item.css', import.meta.url)).text();
+  }
+
+  test('a focused tile keeps its own border, so focus never looks like a pick', async () => {
+    const source = await css();
+    const rule = /\.cinder-choice-grid-item:focus-visible \{([^}]*)\}/.exec(source)?.[1] ?? '';
+    expect(rule).toContain('box-shadow');
+    expect(rule).not.toContain('border-color');
+  });
+
+  test('a picked tile draws a check beside the tint and edge', async () => {
+    const source = await css();
+    expect(source).toMatch(
+      /\[data-cinder-selected\]:not\(\[data-cinder-state\]\):not\(\s*\[data-cinder-variant\]\s*\)::after \{[^}]*mask:/,
+    );
+  });
+
+  test('hovering an unpicked tile changes its fill, not only its border', async () => {
+    const source = await css();
+    expect(source).toMatch(
+      /border-color: var\(--cinder-border-control-hover\);\s*background: var\(--cinder-surface-hover\)/,
+    );
   });
 });

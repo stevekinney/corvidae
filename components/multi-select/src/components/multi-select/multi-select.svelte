@@ -31,6 +31,7 @@
   import { anchorIsInModalDialog } from '@lostgradient/portal/components/portal/portal.utilities-top-layer.svelte.ts';
   import { findNearestOpenTopLayer } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import type { MultiSelectItem, MultiSelectProps } from './multi-select.types.ts';
 
   const CLEAR_LABEL = 'Clear selected items';
@@ -170,7 +171,20 @@
     if (!listboxLabelledBy) return filterLabelHintId;
     return `${listboxLabelledBy} ${filterLabelHintId}`;
   });
-  const triggerSummary = $derived(selectedCount > 0 ? `${selectedCount} selected` : placeholder);
+  // The trigger names what is chosen, so the value is never hidden behind a count: the first
+  // selection's label, then "+N" for the rest ("Engineering +2"). A long label is cut with an
+  // ellipsis by the summary's truncation, and the count stays visible after it.
+  const triggerSummary = $derived.by(() => {
+    const firstSelectedId = uniqueSelectedIds[0];
+    if (firstSelectedId === undefined) return { text: placeholder, more: 0, all: undefined };
+    const firstLabel = items.find((item) => item.id === firstSelectedId)?.label ?? '';
+    // Every chosen label, for the hover title: "+1" alone never says what else is selected.
+    const all = uniqueSelectedIds
+      .map((selectedId) => items.find((item) => item.id === selectedId)?.label)
+      .filter((itemLabel): itemLabel is string => !!itemLabel)
+      .join(', ');
+    return { text: firstLabel, more: selectedCount - 1, all: selectedCount > 1 ? all : undefined };
+  });
   const emptyListMessage = $derived(filterable ? 'No matching options' : 'No options');
   // COR-499: one status description outside the listbox, mirroring
   // CommandMenu's `emptyStateId`/`showEmptyState` pattern — a sibling of
@@ -493,8 +507,15 @@
       onclick={() => (open ? closeMenu() : openMenu())}
       onkeydown={handleTriggerKeydown}
     >
-      <!-- The summary carries the count ("3 selected"); a separate count chip only repeated it. -->
-      <span class="cinder-multi-select__summary cinder-_truncate">{triggerSummary}</span>
+      <!-- The summary names the first selection and counts the rest ("Engineering +2"): the label
+           truncates, the count never does. -->
+      <span class="cinder-multi-select__summary" title={triggerSummary.all}
+        ><span class="cinder-multi-select__summary-text cinder-_truncate"
+          >{triggerSummary.text}</span
+        >{#if triggerSummary.more > 0}<span class="cinder-multi-select__summary-count"
+            >&nbsp;+{triggerSummary.more}</span
+          >{/if}</span
+      >
       <span class="cinder-_field-chevron cinder-multi-select__chevron" aria-hidden="true"></span>
     </button>
 
@@ -524,6 +545,24 @@
         style={sheet ? undefined : anchoredOverlay.positionStyle}
         data-cinder-open
       >
+        <!-- Once the list has left its trigger, the field's label heads it so the person can tell
+             which control it belongs to. Hidden from assistive technology: the listbox already
+             takes its name from the label. -->
+        {#if sheet}
+          <!-- A visible way out: ticking several options leaves a phone person with only the scrim
+               or Escape to dismiss the sheet. -->
+          <div class="cinder-multi-select__sheet-header">
+            {#if label}
+              <div class="cinder-multi-select__sheet-title" aria-hidden="true">{label}</div>
+            {/if}
+            <Button
+              variant="ghost-accent"
+              size="sm"
+              class="cinder-multi-select__sheet-done"
+              onclick={() => closeMenu()}>Done</Button
+            >
+          </div>
+        {/if}
         {#if filterable}
           <input
             bind:this={filterElement}

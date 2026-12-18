@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Lists open positions, each a link with a department, a short description, a location and an employment type, optionally grouped under a heading for each department.",
+  "tags": ["careers", "jobs", "marketing", "list"],
+  "useWhen": [
+    "Listing open positions on a careers page, as one list or grouped by department.",
+    "Showing a filterable list of roles, each linking to its own page."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Listing rows of an application, such as runs or messages, with actions and state.",
+      "alternative": "stacked-list-item"
+    },
+    {
+      "reason": "Selling a product's features rather than listing links.",
+      "alternative": "feature-list"
+    }
+  ],
+  "related": ["section", "badge", "segmented-control", "feature-list", "stacked-list-item"],
+  "rationale": "Nearest alternative: StackedListItem — a dense application row with leading and trailing controls; JobListing is a marketing list of links with a heading, a badge, a description and a meta row."
+}

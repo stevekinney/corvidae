@@ -27,9 +27,16 @@
     list-style: none;
     /* Room inside the list's clip for hit areas and focus rings, given back by a
        matching negative margin so the trail's layout does not move. */
-    padding: var(--_cinder-breadcrumbs-list-padding) var(--_cinder-breadcrumbs-focus-reach);
+    --_cinder-breadcrumbs-list-inline: calc(
+      var(--_cinder-breadcrumbs-focus-reach) + var(--cinder-space-1)
+    );
+
+    /* The first crumb's box starts a link-padding (space-1) outside the list's content edge, and its
+       ring reaches further past that box: the inline room covers both, so the ring is never cut flat
+       on the inline-start edge. */
+    padding: var(--_cinder-breadcrumbs-list-padding) var(--_cinder-breadcrumbs-list-inline);
     margin: calc(var(--_cinder-breadcrumbs-list-padding) * -1)
-      calc(var(--_cinder-breadcrumbs-focus-reach) * -1);
+      calc(var(--_cinder-breadcrumbs-list-inline) * -1);
     display: flex;
     align-items: center;
     gap: var(--cinder-space-2);
@@ -79,6 +86,10 @@
     color: var(--cinder-text-muted);
     text-decoration: none;
     border-radius: var(--cinder-radius-sm);
+    /* A little air inside the box so the focus ring does not hug the letters; the matching negative
+       margin gives it back, so the crumbs stay where they were. */
+    padding-inline: var(--cinder-space-1);
+    margin-inline: calc(var(--cinder-space-1) * -1);
     transition: color var(--cinder-duration-fast) var(--cinder-ease-standard);
     /* Clipped for the ellipsis, but the clip reaches as far as the hit area below, so it answers a
        press there; the text never paints past the box, which its ellipsis truncates. */
@@ -169,7 +180,7 @@
     min-block-size: var(--_cinder-painted-height-md, 2rem);
     padding-block: 0;
     padding-inline: var(--cinder-space-3) var(--cinder-space-2);
-    border: 1px solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
@@ -207,6 +218,17 @@
     inline-size: var(--cinder-space-4);
     block-size: var(--cinder-space-4);
     color: var(--cinder-text-muted);
+  }
+
+  /* Sticky-hover suppression: a touch tap must not leave the fill behind. */
+  @media (hover: hover) {
+    .cinder-breadcrumbs__trigger:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
+  .cinder-breadcrumbs__trigger:active {
+    background: var(--cinder-surface-pressed);
   }
 
   .cinder-breadcrumbs__trigger:focus-visible {
@@ -283,6 +305,22 @@
     }
   }
 
+  /* A docked sheet already prints the popover's label as its title, and a text-only popover holds
+     that same label: the title steps aside so the text shows once, on one left edge. (The title is
+     aria-hidden, so nothing is lost to assistive technology.) */
+  .cinder-popover[data-cinder-sheet='docked']:has(.cinder-breadcrumbs__popover-text)
+    > .cinder-popover__sheet-title {
+    display: none;
+  }
+
+  /* With the title gone, the text's first line shares the row with the sheet's own Close button
+     (the docked sheet draws one), so it stops short of it. */
+  .cinder-popover[data-cinder-sheet='docked'] .cinder-breadcrumbs__popover-text {
+    padding-inline-end: calc(var(--_cinder-popover-close-size) + var(--cinder-space-1));
+  }
+
+  /* On a phone the full title docks as a bottom sheet with Copy session ID inside it (COR-2438
+     16g): the sheet draws its own Close control. */
   .cinder-breadcrumbs__popover-text {
     margin: 0;
     max-inline-size: 24rem;
@@ -382,12 +420,21 @@
   /* In a narrow trail (a phone's top bar) the switcher is the only place the page is named, so its
      title takes a second line before it is cut: it wraps at spaces and ends in an ellipsis on the
      second line. */
-  @container cinder-breadcrumbs (max-width: 20rem) {
+  @container cinder-breadcrumbs (max-width: 30rem) {
     .cinder-breadcrumbs__trigger {
       align-items: center;
+      /* The trigger grows to two whole lines (min-block-size is only a floor), with room above
+         and below them, so the second line never sits on the border. */
+      padding-block: var(--cinder-space-1-5);
     }
 
+    /* Two lines are clamped by clipping the label, so the single-line capital trim above must not
+       apply: its padding below the second line is inside the clip and shows the top of a third
+       line, and its trim shaves the first line's cap height. The label is plain lines here. */
     .cinder-breadcrumbs__trigger-label {
+      text-box: normal;
+      padding-block: 0;
+      margin-block: 0;
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;

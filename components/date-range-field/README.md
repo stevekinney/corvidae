@@ -7,5 +7,4 @@ The Cinder `date-range-field` family: `date-range-field`. `@lostgradient/cinder`
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

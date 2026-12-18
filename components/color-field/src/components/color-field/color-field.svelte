@@ -546,6 +546,9 @@
 
   const swatchEmpty = $derived(committedHex === '');
   const swatchColor = $derived(committedHex === '' ? 'transparent' : committedHex);
+  // While the typed text does not parse, the swatch shows the hatched "no colour" mark rather than
+  // the last good colour, so the preview never contradicts the invalid text beside it.
+  const swatchHatched = $derived(swatchEmpty || parseError !== null);
   // Accessible name conveys both purpose and current value — "Choose a
   // color" alone tells assistive-technology users nothing about what's
   // already selected. Falls back to a value-less phrasing while nothing is
@@ -584,11 +587,12 @@
         class="cinder-color-field__swatch-button"
         aria-label={swatchButtonLabel}
         disabled={disabled || readonly}
+        data-cinder-readonly={readonly && !disabled ? '' : undefined}
         onclick={() => (pickerOpen = !pickerOpen)}
       >
         <span
           class="cinder-color-field__swatch"
-          data-cinder-empty={swatchEmpty ? '' : undefined}
+          data-cinder-empty={swatchHatched ? '' : undefined}
           data-cinder-alpha={alpha ? '' : undefined}
           aria-hidden="true"
           style="--cinder-color-field-swatch: {swatchColor};"
@@ -613,6 +617,8 @@
       {format}
       disabled={disabled || readonly}
       label="Choose a color"
+      labelVisible={false}
+      class="cinder-color-field__picker"
       onValueCommit={handlePickerCommit}
     />
   </Popover>

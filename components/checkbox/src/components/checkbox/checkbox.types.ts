@@ -38,7 +38,7 @@ export type CheckboxProps = Omit<HTMLInputAttributes, 'class'> & {
   /** Helper text displayed below the checkbox; wired via `aria-describedby`. */
   description?: string;
   /** Validation error message; sets `aria-invalid="true"` and `aria-describedby`. */
-  error?: string;
+  error?: string | undefined;
   /** Disables the checkbox. */
   disabled?: boolean;
   /**

@@ -40,7 +40,7 @@ A bar is rounded only at its end away from the baseline, and its baseline end is
 
 BarChart uses SVG, with guide margins derived from the rendered category labels, tick labels, rotation, and axis titles. Its default theme inherits `currentColor`, keeps the chart background transparent, and resolves series colors from `--cinder-chart-series-*`; pass `theme` to override only the fields you need.
 
-Set `tooltip={true}` for the default focus-aware visual tooltip, or pass a `Snippet<[ChartTarget]>` for custom content. Pass `mark` to replace each series' bars while retaining the chart's scales, guides, focus targets, and semantic data table. Use `maximumInteractivePoints` to bound keyboard focus targets for large category sets.
+The focus-aware visual tooltip is on by default; set `tooltip={false}` to draw your own readout, or pass a `Snippet<[ChartTarget]>` for custom content. Pass `mark` to replace each series' bars while retaining the chart's scales, guides, focus targets, and semantic data table. Use `maximumInteractivePoints` to bound keyboard focus targets for large category sets.
 
 ## Props
 
@@ -64,7 +64,7 @@ Set `tooltip={true}` for the default focus-aware visual tooltip, or pass a `Snip
 | `orientation` | `"vertical"` \| `"horizontal"` | no | — | Bar orientation. Default `vertical`. |
 | `series` | { color?: `string`; id: `string`; label: `string`; valueKey: `string` }[] | yes | — | Series value keys. Schema cannot prove every valueKey exists on every row; runtime validation enforces it. |
 | `theme` | { background?: `string`; foreground?: `string`; grid?: `string`; muted?: `string`; palette?: `string`[] } | no | — | Partial visual theme override. Omitted fields inherit the surrounding application. |
-| `tooltip` | `boolean` | no | — | Enable the default visual tooltip. Custom snippet tooltips are available in the TypeScript API. |
+| `tooltip` | `boolean` | no | — | Show the default readout for the focused or hovered bar. On by default, so a keyboard reader who reaches a bar sees its series and value; pass `false` to draw your own. Custom snippet tooltips are available in the TypeScript API. |
 | `xAxis` | { label?: `string`; tickCount?: `number`; tickLabelRotation?: `number` } | no | — | Configuration for the x-axis label and tick count. |
 | `yAxis` | { label?: `string`; tickCount?: `number` } | no | — | Configuration for the y-axis label and tick count. |
 | `empty` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |

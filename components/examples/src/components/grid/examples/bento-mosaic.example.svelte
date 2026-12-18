@@ -15,19 +15,20 @@
   narrowCollapseEnabled
   aria-label="Product highlights"
 >
+  <!-- A tile that has no content to part it from the page draws a border, in both themes. -->
   <Grid.Item span={2} rowSpan={2}>
-    <Card>Realtime analytics</Card>
+    <Card edge="border">Realtime analytics</Card>
   </Grid.Item>
-  <Grid.Item span={2}>
-    <Card>Workflow automation</Card>
+  <Grid.Item>
+    <Card edge="border">Workflow automation</Card>
   </Grid.Item>
   <Grid.Item rowSpan={2}>
-    <Card>Compliance controls</Card>
+    <Card edge="border">Compliance controls</Card>
   </Grid.Item>
   <Grid.Item>
-    <Card>Usage insights</Card>
+    <Card edge="border">Usage insights</Card>
   </Grid.Item>
-  <Grid.Item>
-    <Card>Team collaboration</Card>
+  <Grid.Item span={4}>
+    <Card edge="border">Team collaboration</Card>
   </Grid.Item>
 </Grid>

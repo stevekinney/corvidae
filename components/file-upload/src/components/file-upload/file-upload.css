@@ -11,7 +11,9 @@
     display: grid;
     gap: var(--cinder-space-3);
     justify-items: center;
-    border: 2px dashed var(--cinder-file-upload-border-color);
+    /* One dash weight for every drop target: the full zone and the compact one both draw the
+       hairline, so they differ in size and padding only. */
+    border: var(--cinder-border-width) dashed var(--cinder-file-upload-border-color);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-file-upload-background);
     min-block-size: 12rem;
@@ -90,7 +92,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface);
     color: var(--cinder-accent-text);
@@ -118,6 +120,7 @@
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-relaxed);
+    text-wrap: pretty;
   }
 
   .cinder-file-upload__button {
@@ -131,6 +134,21 @@
     padding-inline: var(--cinder-space-4);
     padding-block: var(--cinder-space-2);
     font-weight: var(--cinder-font-semibold);
+    border: 0;
+    cursor: pointer;
+  }
+
+  /* The button answers a pointer and a press as a primary Button does. */
+  .cinder-file-upload__button:not(:disabled):hover {
+    background: var(--cinder-accent-solid-hover);
+  }
+
+  .cinder-file-upload__button:not(:disabled):active {
+    background: var(--cinder-accent-solid-active);
+  }
+
+  .cinder-file-upload__button:disabled {
+    cursor: not-allowed;
   }
 
   .cinder-file-upload__button:focus-visible {
@@ -156,7 +174,7 @@
   .cinder-file-upload__row {
     display: grid;
     gap: var(--cinder-space-2);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface);
     padding: var(--cinder-space-2) var(--cinder-space-3);
@@ -298,7 +316,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--cinder-space-1);
-    border: 1px solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
@@ -332,7 +350,7 @@
   }
 
   .cinder-file-upload__dropzone[data-variant='compact'] {
-    border-width: 1px;
+    border-width: var(--cinder-border-width);
     border-radius: var(--cinder-radius-md);
     padding: var(--cinder-space-3);
   }
@@ -351,6 +369,8 @@
   .cinder-file-upload__line {
     min-inline-size: 0;
     overflow-wrap: anywhere;
+    /* A line that wraps never leaves one word alone on the last line. */
+    text-wrap: pretty;
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-snug);
   }
@@ -378,7 +398,7 @@
 
   .cinder-file-upload__compact-list {
     overflow: hidden;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface);
   }
@@ -397,18 +417,20 @@
   }
 
   .cinder-file-upload__compact-row + .cinder-file-upload__compact-row {
-    border-block-start: 1px solid var(--cinder-border);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border);
   }
 
   .cinder-file-upload__upload-row {
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface);
   }
 
+  /* The name keeps a readable least width. Below it the row wraps, and the progress bar and the
+     actions drop under the name, instead of the name being cut down to its first letters. */
   .cinder-file-upload__compact-row .cinder-file-upload__file-name,
   .cinder-file-upload__upload-row .cinder-file-upload__file-name {
-    flex: 1 1 0;
+    flex: 1 1 8rem;
     min-inline-size: 0;
   }
 
@@ -417,10 +439,11 @@
     inline-size: 8.75rem;
   }
 
-  /* A row's remove button is a quiet outlined square with a small glyph, not a control-weight
-     button, so a list of them does not shout. */
-  .cinder-file-upload .cinder-file-upload__row-action[data-cinder-icon-only] {
-    border: 1px solid var(--cinder-border);
+  /* Every row action, the square Remove and the worded Cancel upload alike, is the same quiet
+     outlined button, so the two read as one kind of control and the Cancel never looks like a
+     stray label. */
+  .cinder-file-upload .cinder-file-upload__row-action {
+    border: var(--cinder-border-width) solid var(--cinder-border);
   }
 
   .cinder-file-upload .cinder-file-upload__row-action svg {

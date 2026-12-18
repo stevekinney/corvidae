@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "feed-event",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "tones",
+      "title": "Feed event tones and variants",
+      "description": "Feed.Event inside its Feed parent: an icon marker, a quiet minimal marker, each status tone, and a long body that wraps. The tone colours the marker only; the words carry the meaning.",
+      "code": "<script lang=\"ts\">\n  import CircleAlert from '@lucide/svelte/icons/circle-alert';\n  import CircleCheck from '@lucide/svelte/icons/circle-check';\n  import GitCommitHorizontal from '@lucide/svelte/icons/git-commit-horizontal';\n  import Rocket from '@lucide/svelte/icons/rocket';\n  import { Feed } from '@lostgradient/cinder';\n</script>\n\n<Feed aria-label=\"Deployment activity\">\n  <Feed.Event datetime=\"2026-05-12T15:30:00Z\" timestamp=\"2m ago\" tone=\"success\">\n    {#snippet icon()}<CircleCheck aria-hidden=\"true\" />{/snippet}\n    <p style=\"margin: 0;\">Deploy to production finished in 48 seconds.</p>\n  </Feed.Event>\n  <Feed.Event datetime=\"2026-05-12T15:12:00Z\" timestamp=\"20m ago\" tone=\"info\">\n    {#snippet icon()}<Rocket aria-hidden=\"true\" />{/snippet}\n    <p style=\"margin: 0;\">\n      Ada Lovelace started a deploy of release 4.2.0, with a long note that wraps onto a second line\n      so the marker and the connector line are seen beside a taller entry.\n    </p>\n  </Feed.Event>\n  <Feed.Event datetime=\"2026-05-12T14:05:00Z\" timestamp=\"1h ago\" tone=\"error\">\n    {#snippet icon()}<CircleAlert aria-hidden=\"true\" />{/snippet}\n    <p style=\"margin: 0;\">The staging deploy failed its health check.</p>\n  </Feed.Event>\n  <Feed.Event datetime=\"2026-05-12T13:40:00Z\" timestamp=\"2h ago\" tone=\"warning\">\n    {#snippet icon()}<GitCommitHorizontal aria-hidden=\"true\" />{/snippet}\n    <p style=\"margin: 0;\">Grace Hopper pushed three commits to a protected branch.</p>\n  </Feed.Event>\n  <Feed.Event variant=\"minimal\" datetime=\"2026-05-11T09:42:00Z\" timestamp=\"Yesterday\">\n    <p style=\"margin: 0;\">Alan Turing commented on issue #42.</p>\n  </Feed.Event>\n</Feed>\n"
+    }
+  ]
+}

@@ -10,6 +10,11 @@
     /* In a flex row the wrapper may shrink, so a trigger that truncates (a long link or value) can
      * end with its ellipsis instead of pushing its row wider. */
     min-inline-size: 0;
+    /* The wrapper is as wide as its trigger and no wider: a block or grid parent stretches an
+     * `inline-flex` item to the cell, and a stretched wrapper makes a small trigger look like a
+     * bar. The cap keeps a long trigger inside its container (Loupe audit round two, 2026-12-16). */
+    inline-size: fit-content;
+    max-inline-size: 100%;
   }
 
   /* ----------------------------------------
@@ -36,7 +41,7 @@
      *        --cinder-border-inverse is transparent in both themes. */
     background: var(--cinder-surface-inverse);
     color: var(--cinder-text-inverse);
-    border: 1px solid var(--cinder-border-inverse);
+    border: var(--cinder-border-width) solid var(--cinder-border-inverse);
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-snug);
     /* A short label stays on one line (max-content); a long one, such as a full page title,
@@ -50,6 +55,34 @@
     opacity: 0;
 
     transition: opacity var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  /* The arrow is a square turned 45 degrees in the chip's own colour, half of it hidden behind
+   * the chip. Floating UI writes its offset along the chip's edge (`left` for a top or bottom
+   * placement, `top` for a left or right one), so the edge it sits on is set physically here. */
+  .cinder-tooltip__arrow {
+    position: absolute;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    background: inherit;
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+
+  .cinder-tooltip[data-cinder-placement^='top'] .cinder-tooltip__arrow {
+    bottom: -0.25rem;
+  }
+
+  .cinder-tooltip[data-cinder-placement^='bottom'] .cinder-tooltip__arrow {
+    top: -0.25rem;
+  }
+
+  .cinder-tooltip[data-cinder-placement^='left'] .cinder-tooltip__arrow {
+    right: -0.25rem;
+  }
+
+  .cinder-tooltip[data-cinder-placement^='right'] .cinder-tooltip__arrow {
+    left: -0.25rem;
   }
 
   /* A contextual tooltip may deliberately coexist with the popover its trigger opens. Elevate

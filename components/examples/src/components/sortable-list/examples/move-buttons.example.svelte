@@ -28,14 +28,18 @@
     <div style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem;">
       <span style="flex: 1;">{step.title}</span>
       {@render context.moveButtons?.()}
-      <Button
-        size="sm"
-        variant="secondary"
-        aria-label={`Delete ${step.title}`}
-        onclick={() => (steps = steps.filter((existing) => existing.id !== step.id))}
-      >
-        Delete
-      </Button>
+      <!-- A destructive action sits well apart from the move buttons, so a slipped tap that meant
+           to move a step never deletes it. -->
+      <span style="margin-inline-start: var(--cinder-space-6);">
+        <Button
+          size="sm"
+          variant="soft-danger"
+          aria-label={`Delete ${step.title}`}
+          onclick={() => (steps = steps.filter((existing) => existing.id !== step.id))}
+        >
+          Delete
+        </Button>
+      </span>
     </div>
   {/snippet}
 </SortableList>

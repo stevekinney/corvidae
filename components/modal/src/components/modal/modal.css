@@ -170,12 +170,15 @@
        title has the same room above and below it when the rule is drawn. Unconditional: the rule's
        presence follows the body's overflow, and padding that followed it could change whether the
        body scrolls. */
-    padding-block: var(--cinder-space-3);
+    /* The title's top inset matches its side inset (space-5) so it never reads as jammed against
+       the card's edge; a docked sheet with a grabber takes space-3 because the grabber's own
+       margins supply the rest. The close button reads the same variable. */
+    padding-block: var(--_cinder-modal-header-top, var(--cinder-space-5)) var(--cinder-space-3);
     padding-inline-start: var(--cinder-space-5);
     padding-inline-end: calc(var(--cinder-space-5) + 2.25rem);
     /* The rule is drawn only while the body scrolls (below); a short confirmation has nothing to
        separate from. The border keeps its width so the header does not move when it appears. */
-    border-block-end: 1px solid;
+    border-block-end: var(--cinder-border-width) solid;
     border-block-end-color: transparent;
     background: var(--cinder-surface-raised);
     flex-shrink: 0;
@@ -233,9 +236,18 @@
     /* Rendered last in DOM order so the close button isn't the first focusable
      element on dialog open — but visually positioned in the header corner. */
     position: absolute;
-    /* 8px from the corner on both edges: the 36px button's centre then sits on the title's line
-       (12px of header padding plus half the title's line box). */
-    inset-block-start: var(--cinder-space-2);
+    /* The 36px button's centre sits on the centre of the title's first line: the header's block
+       padding plus half the difference between the title's line box and the button. A docked
+       sheet adds the grabber's height (its margins plus its bar), which pushes the title down. */
+    inset-block-start: calc(
+      var(--_cinder-modal-grabber-height, 0px) +
+        var(--_cinder-modal-header-top, var(--cinder-space-5)) +
+        (
+          var(--cinder-text-lg) * var(--cinder-leading-snug) - var(--cinder-space-8) -
+            var(--cinder-space-1)
+        ) /
+        2
+    );
     inset-inline: 0;
     margin-inline: auto var(--cinder-space-2);
 
@@ -295,6 +307,17 @@
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: calc(var(--cinder-ring-width) * -1);
     }
+  }
+
+  /* A chromeless dialog has no header to sit the close control in and paints no surface behind
+     it, so the control brings its own: a raised, themed chip pinned to the corner. It keeps its
+     contrast over a photograph, a scrim or a card, in light and dark. */
+  .cinder-modal__close[data-cinder-chrome='none'] {
+    inset-block-start: var(--cinder-space-3);
+    margin-inline: auto var(--cinder-space-3);
+    background: var(--cinder-surface-raised);
+    color: var(--cinder-text-default);
+    box-shadow: var(--cinder-shadow-md);
   }
 
   .cinder-modal__close-icon {
@@ -385,7 +408,7 @@
     justify-content: flex-end;
     gap: var(--cinder-space-3);
     padding: var(--cinder-space-3) var(--cinder-space-5);
-    border-block-start: 1px solid;
+    border-block-start: var(--cinder-border-width) solid;
     border-block-start-color: transparent;
     background: var(--cinder-surface-raised);
     flex-shrink: 0;
@@ -446,8 +469,18 @@
     inset-inline: 0;
     margin: 0;
     max-width: none;
+    /* The grabber's margin above, bar and margin below; the close button clears it. */
+    --_cinder-modal-grabber-height: calc(var(--cinder-space-2) + 0.25rem + var(--cinder-space-1));
+    --_cinder-modal-header-top: var(--cinder-space-3);
     max-height: calc(90dvh - var(--_cinder-keyboard-inset, 0px));
     border-radius: 0;
+  }
+
+  /* A sheet that cannot be dismissed by hand (an alertdialog) draws no grabber, so it keeps the
+     centred card's title inset instead of the grabber's. */
+  .cinder-modal[data-cinder-sheet='docked'][data-cinder-grabber='none'] {
+    --_cinder-modal-grabber-height: 0px;
+    --_cinder-modal-header-top: var(--cinder-space-5);
   }
 
   /* The sheet's shape (COR-2322 AC4): a 20px top radius, a square bottom edge that meets the
@@ -456,7 +489,7 @@
    * part of the sheet rather than a raised strip under the footer. Black, not a theme colour,
    * because a shadow is darkness, not ink: it has to darken the page in both themes. */
   .cinder-modal[data-cinder-sheet='docked'] .cinder-modal__panel {
-    border-width: 1px 0 0;
+    border-width: var(--cinder-border-width) 0 0;
     border-radius: 1.25rem 1.25rem 0 0;
     background: var(--cinder-surface-raised);
     box-shadow: 0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%);

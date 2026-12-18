@@ -36,7 +36,7 @@
     overflow: hidden;
     inline-size: 100%;
     border-radius: var(--cinder-radius-full);
-    background: var(--_cinder-sparkbar-track-background, var(--cinder-surface-inset));
+    background: var(--_cinder-sparkbar-track-background, var(--cinder-fill-track));
     isolation: isolate;
   }
 
@@ -94,8 +94,9 @@
   /* ----------------------------------------
  * Line arm (`points`): a thin trend line over a baseline, a dot on the latest value, and a label
  * at each end of the axis. The line is an SVG stretched to the plot with a non-scaling stroke, so
- * the stroke stays 2px at any width. The line and the dot are the accent unless a theme palette
- * names another colour. The dot is an element placed over the line, because a circle drawn inside
+ * the stroke stays 2px at any width. The line and the dot take the same colour as the bar arm's
+ * fill (the chart accent, or the first colour of a theme palette), so a bar and a line stacked in
+ * one list read as one family. The dot is an element placed over the line, because a circle drawn inside
  * the stretched SVG would squash into an oval.
  * ---------------------------------------- */
 
@@ -106,9 +107,11 @@
   .cinder-sparkbar__plot {
     position: relative;
     box-sizing: border-box;
-    /* Room at the right and left for half the end dot and half the stroke. */
-    margin-inline: 0.25rem;
-    border-block-end: 1px solid var(--cinder-border-faint);
+    /* Edge to edge, the same edges as the bars above and below it. The end dot and the stroke's
+       half width hang over the edge (the svg's overflow is visible) rather than insetting the
+       whole plot. */
+    margin-inline: 0;
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-faint);
   }
 
   .cinder-sparkbar[data-cinder-size='sm'] .cinder-sparkbar__plot {
@@ -131,7 +134,7 @@
   }
 
   .cinder-sparkbar__path {
-    stroke: var(--_cinder-sparkbar-line-color, var(--cinder-accent-solid));
+    stroke: var(--_cinder-chart-accent, var(--cinder-accent-solid));
     stroke-width: 2;
     stroke-linejoin: round;
     stroke-linecap: round;
@@ -143,7 +146,7 @@
     inline-size: 0.4375rem;
     block-size: 0.4375rem;
     border-radius: var(--cinder-radius-full);
-    background: var(--_cinder-sparkbar-line-color, var(--cinder-accent-solid));
+    background: var(--_cinder-chart-accent, var(--cinder-accent-solid));
     transform: translate(50%, -50%);
   }
 
@@ -169,9 +172,12 @@
   }
 
   .cinder-sparkbar__axis {
+    /* The same inset as the plot, so each end label's edge lines up with the baseline's edge and
+       the last label does not hang past the end of the line. */
+    margin-inline: 0;
     display: flex;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--cinder-space-3);
     color: var(--_cinder-chart-muted, currentColor);
     font-size: var(--cinder-text-xs);
     font-variant-numeric: tabular-nums;

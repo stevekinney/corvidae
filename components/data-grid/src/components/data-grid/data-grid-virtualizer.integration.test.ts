@@ -45,8 +45,10 @@ function gridCells(container: HTMLElement): HTMLElement[] {
 
 function makeWidePinnedMetricColumns(count: number): DataGridColumnDef<LogRow>[] {
   return makeMetricColumns(count).map((column, index) => {
-    if (index === 0) return { ...column, width: 260, pin: 'left' };
-    if (index === count - 1) return { ...column, width: 220, pin: 'right' };
+    // Wide next to the 150px default, yet together under half of the 520px the grids here measure:
+    // past half, the pins release (see data-grid-pinned-budget.test.ts).
+    if (index === 0) return { ...column, width: 140, pin: 'left' };
+    if (index === count - 1) return { ...column, width: 120, pin: 'right' };
     return column;
   });
 }
@@ -523,7 +525,7 @@ describe('DataGrid row virtualization', () => {
         container
           .querySelector<HTMLElement>('[data-cinder-column-key="metric0"]')
           ?.style.getPropertyValue('--_cinder-data-grid-column-width'),
-      ).toBe('260px');
+      ).toBe('140px');
       expect(
         container
           .querySelector('[data-cinder-column-key="metric39"]')
@@ -674,7 +676,8 @@ describe('DataGrid row virtualization', () => {
   });
 
   test('non-contiguous left-pinned columns use compact rendered grid tracks', async () => {
-    const restoreMeasurement = measureDataGrid(520);
+    // Wide enough that the three pinned columns stay under half of the grid.
+    const restoreMeasurement = measureDataGrid(1_200);
     const columnCount = 40;
     const columnsWithLaterLeftPin = makeMetricColumns(columnCount).map((column) => {
       if (column.key === 'metric5') return { ...column, pin: 'left' as const };
@@ -756,7 +759,8 @@ describe('DataGrid row virtualization', () => {
   });
 
   test('column virtualization falls back to full rendering when every column is pinned', async () => {
-    const restoreMeasurement = measureDataGrid(300);
+    // Wide enough that the eight pinned columns (1,200px) stay under half of the grid.
+    const restoreMeasurement = measureDataGrid(2_600);
     const columnCount = 8;
     const pinnedColumns = makeMetricColumns(columnCount).map((column, index) => ({
       ...column,

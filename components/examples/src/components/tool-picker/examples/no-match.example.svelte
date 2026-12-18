@@ -37,7 +37,7 @@
   onclick={() => {
     query = 'invoice';
     open = true;
-  }}>Add tools and skills</Button
+  }}>Search tools with no match</Button
 >
 
 <ToolPicker bind:open bind:query {items} />

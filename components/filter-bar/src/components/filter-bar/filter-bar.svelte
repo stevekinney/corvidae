@@ -722,7 +722,7 @@
                 type="button"
                 class="cinder-filter-bar__menu-row"
                 aria-expanded={open}
-                aria-controls={`${generatedId}-menu-${facet.key}`}
+                aria-controls={open ? `${generatedId}-menu-${facet.key}` : undefined}
                 {disabled}
                 onclick={() => toggleSection(facet.key)}
               >
@@ -776,23 +776,25 @@
       {/each}
       {#if whole && searchVisible}
         <div class="cinder-filter-bar__menu-section">
-          <button
-            type="button"
-            class="cinder-filter-bar__menu-row"
-            aria-expanded={menuSection === '__search'}
-            aria-controls={`${generatedId}-menu-search`}
-            {disabled}
-            onclick={() => toggleSection('__search')}
-          >
-            <span class="cinder-filter-bar__menu-label">Search</span>
-            {#if currentSearchQuery !== ''}
-              <span class="cinder-filter-bar__menu-value">{currentSearchQuery}</span>
-            {/if}
-            <ChevronDown
-              class="cinder-icon-xs cinder-filter-bar__menu-chevron"
-              aria-hidden="true"
-            />
-          </button>
+          <div class="cinder-filter-bar__menu-heading">
+            <button
+              type="button"
+              class="cinder-filter-bar__menu-row"
+              aria-expanded={menuSection === '__search'}
+              aria-controls={menuSection === '__search' ? `${generatedId}-menu-search` : undefined}
+              {disabled}
+              onclick={() => toggleSection('__search')}
+            >
+              <span class="cinder-filter-bar__menu-label">Search</span>
+              {#if currentSearchQuery !== ''}
+                <span class="cinder-filter-bar__menu-value">{currentSearchQuery}</span>
+              {/if}
+              <ChevronDown
+                class="cinder-icon-xs cinder-filter-bar__menu-chevron"
+                aria-hidden="true"
+              />
+            </button>
+          </div>
           {#if menuSection === '__search'}
             <div id={`${generatedId}-menu-search`} class="cinder-filter-bar__menu-body">
               {@render searchField(`${searchId}-menu`)}
@@ -968,6 +970,11 @@
 
     {#if layout === 'narrow'}
       {@render filterMenu(facets, true)}
+      <!-- Search stays in the Filter menu too, but a phone must still see that the bar can search,
+           so the same icon button the medium form uses sits beside Filter. -->
+      {#if searchVisible}
+        {@render searchButton()}
+      {/if}
     {:else}
       {@render facetControls()}
       {#if searchVisible && !searchAtStart}
@@ -981,6 +988,17 @@
       {/if}
     {/if}
   </div>
+
+  <!-- A phone folds every facet into the Filter menu, which would leave an applied filter named
+       only by a count. The applied filters stay on screen, each removable, on a line of their own
+       under the controls. -->
+  {#if layout === 'narrow' && appliedFilters.length > 0}
+    <div class="cinder-filter-bar__applied" role="group" aria-label="Applied filters">
+      {#each appliedFilters as filter (filter.key)}
+        {@render appliedChip(filter)}
+      {/each}
+    </div>
+  {/if}
 
   <!-- Always-in-DOM live region for accessible filter count summary.
        Visibility toggled by content, never by {#if}, so the region is

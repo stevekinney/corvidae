@@ -164,3 +164,18 @@ describe('Modal', () => {
     expect(openValue).toBe(false);
   });
 });
+
+describe('Modal chromeless example', () => {
+  test('the content sits on a themed raised surface, not a fixed dark island with a clashing Close', async () => {
+    const source = await Bun.file(
+      new URL(
+        '../../../../examples/src/components/modal/examples/chromeless.example.svelte',
+        import.meta.url,
+      ),
+    ).text();
+    expect(source).toContain('data-cinder-modal-backdrop');
+    expect(source).toContain('background: var(--cinder-surface-raised)');
+    expect(source).not.toContain('data-theme=');
+    expect(source).not.toContain('rgba(');
+  });
+});

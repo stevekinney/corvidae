@@ -343,6 +343,24 @@ describe('JsonViewer — unserializable fallback', () => {
     expect(fallback?.textContent).toContain('too large');
     expect(fallback?.textContent).not.toContain('Infinity');
   });
+
+  test('the too-large message names sizes under 1 KB in bytes, not as 0 KB', () => {
+    const big = { blob: 'x'.repeat(300) };
+    const { container } = render(JsonViewer, { value: big, maxBytes: 256 });
+    const message = container.querySelector('.cinder-json-viewer__fallback')?.textContent ?? '';
+    expect(message).toContain('~311 B; cap is 256 B');
+    expect(message).not.toContain('0 KB');
+  });
+
+  test('a short string without spaces is marked unbreakable, and prose is not', () => {
+    const { container } = render(JsonViewer, {
+      value: { startedAt: '2025-05-12T15:30:42.811Z', note: 'a sentence with several words in it' },
+      initialDepth: 2,
+    });
+    const values = [...container.querySelectorAll('.cinder-json-viewer__value')];
+    expect(values[0]?.hasAttribute('data-cinder-unbreakable')).toBe(true);
+    expect(values[1]?.hasAttribute('data-cinder-unbreakable')).toBe(false);
+  });
 });
 
 describe('JsonViewer — collapsed summary, large arrays and abbreviation', () => {

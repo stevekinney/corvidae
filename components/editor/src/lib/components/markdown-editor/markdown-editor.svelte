@@ -70,6 +70,7 @@
   let {
     id,
     label = 'Markdown editor',
+    labelVisible = false,
     value = $bindable(''),
     mode = $bindable<EditorMode>('wysiwyg'),
     modeToggleVisible = false,
@@ -471,14 +472,23 @@
     linkPopoverAnchorElement = {
       getBoundingClientRect: () => triggerRectangle,
     };
+    linkPopoverOpener = triggerElement;
     linkPopoverOpen = true;
   }
+
+  /** The toolbar button that opened the link popover, so closing without a change returns focus to it. */
+  let linkPopoverOpener: HTMLElement | null = null;
 
   function handleLinkPopoverClose() {
     linkPopoverOpen = false;
     linkPopoverAnchorElement = null;
-    // Refocus the editor after closing
-    editorState?.focus();
+    // Escape, Cancel and Close hand focus back to the control that opened the popover, as every
+    // other popover does. When that control is gone (it sat in the formatting overflow, which
+    // closed as the popover opened) or the popover was opened from the keyboard, the editor gets it.
+    const opener = linkPopoverOpener;
+    linkPopoverOpener = null;
+    if (opener?.isConnected) opener.focus();
+    else editorState?.focus();
   }
 
   // Outside interaction targets some OTHER control — a different toolbar
@@ -824,6 +834,9 @@
   data-snapshot-mode={snapshotMode || undefined}
   {...rest}
 >
+  {#if labelVisible}
+    <div class="markdown-editor-label" id={`${id}-label`}>{accessibleEditorLabel}</div>
+  {/if}
   <div class="markdown-editor-layout">
     {#if toolbarVisible}
       {#if toolbar}
@@ -838,20 +851,24 @@
             </div>
           {/if}
 
-          <EditorToolbar
-            id={`${id}-toolbar`}
-            editorId={id}
-            editorContext={toolbarContext.editorContext}
-            activeMarks={toolbarContext.activeMarks}
-            activeBlockType={toolbarContext.activeBlockType}
-            canUndo={toolbarContext.canUndo}
-            canRedo={toolbarContext.canRedo}
-            linkPopoverOpen={toolbarContext.linkPopoverOpen}
-            disabled={!toolbarContext.editorContext}
-            onLinkClick={toolbarContext.onLinkClick}
-            onUndo={toolbarContext.onUndo}
-            onRedo={toolbarContext.onRedo}
-          />
+          <!-- Formatting acts on the rich surface only: in Raw and Preview the row would be a full
+               width of dead, dimmed buttons, so only the mode switch is drawn there. -->
+          {#if currentMode === 'wysiwyg'}
+            <EditorToolbar
+              id={`${id}-toolbar`}
+              editorId={id}
+              editorContext={toolbarContext.editorContext}
+              activeMarks={toolbarContext.activeMarks}
+              activeBlockType={toolbarContext.activeBlockType}
+              canUndo={toolbarContext.canUndo}
+              canRedo={toolbarContext.canRedo}
+              linkPopoverOpen={toolbarContext.linkPopoverOpen}
+              disabled={!toolbarContext.editorContext}
+              onLinkClick={toolbarContext.onLinkClick}
+              onUndo={toolbarContext.onUndo}
+              onRedo={toolbarContext.onRedo}
+            />
+          {/if}
 
           {#if toolbarActions}
             <div class="toolbar-actions">
@@ -972,6 +989,15 @@
     background: var(--cinder-surface-raised);
   }
 
+  /* The visible caption sits in the card's header strip, above the toolbar. */
+  .markdown-editor-label {
+    padding: var(--cinder-space-2) var(--cinder-space-3);
+    border-bottom: 1px solid var(--cinder-border-muted);
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
+  }
+
   .markdown-editor-layout {
     display: flex;
     flex: 1;
@@ -996,7 +1022,14 @@
   .editor-toolbar-wrapper :global(.editor-toolbar) {
     flex: 1 1 0;
     min-width: 0;
-    padding: 0;
+    /* Overflow on one axis clips the other, so the scroller keeps room for a button's focus ring
+     * (an outer box-shadow of offset plus width) on every side and hands it straight back with a
+     * matching negative margin, as SegmentedControl does: the buttons stay where they were. */
+    --_cinder-toolbar-ring-room: calc(
+      var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px)
+    );
+    padding: var(--_cinder-toolbar-ring-room);
+    margin: calc(-1 * var(--_cinder-toolbar-ring-room));
     border: 0;
     border-radius: 0;
     background: transparent;
@@ -1009,6 +1042,13 @@
     display: flex;
     justify-content: flex-end;
     flex: 0 0 auto;
+    /* The segmented control hands its focus-ring room back with a negative margin on both sides, so
+     * it paints that far outside whatever holds it and the box read as 3px too narrow (a clip at a
+     * 320px viewport). This box takes the same room as padding, so the control lies inside it and
+     * its own box still ends where the toolbar's padding begins. */
+    padding-inline: calc(var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px));
+    /* Never narrower than the control it holds. */
+    min-inline-size: max-content;
     margin-inline-start: auto;
   }
 
@@ -1143,7 +1183,8 @@
     z-index: 0;
     color: var(--cinder-text-default);
     font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-sm);
+    /* A phone's field floor keeps the raw editor at 16px, so focusing it never zooms the page. */
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor, 0px));
     line-height: var(--cinder-leading-normal);
     tab-size: var(--cinder-type-tab-size);
     white-space: pre-wrap;
@@ -1182,6 +1223,23 @@
 
     .toolbar-mode-toggle {
       margin-inline-start: 0;
+    }
+  }
+
+  /* On a phone the mode switch takes its own row under the toolbar, so the formatting controls
+   * share the whole width and keep a run of buttons visible instead of folding every one of them
+   * into the overflow menu beside the switch. */
+  @container cinder-markdown-editor (max-width: 30rem) {
+    .editor-toolbar-wrapper {
+      flex-wrap: wrap;
+    }
+
+    .editor-toolbar-wrapper :global(.editor-toolbar) {
+      flex-basis: 100%;
+    }
+
+    .toolbar-mode-toggle {
+      justify-content: flex-start;
     }
   }
 

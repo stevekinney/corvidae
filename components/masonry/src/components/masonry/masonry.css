@@ -1,12 +1,17 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
   .cinder-masonry {
+    /* `column-count` is the most columns and `column-width` the narrowest one, so a narrow
+       container drops to fewer columns instead of squeezing three slivers side by side. */
     column-count: var(--cinder-masonry-columns, 3);
+    column-width: var(--cinder-masonry-column-width, 16rem);
     column-gap: var(--cinder-masonry-gap, var(--cinder-space-4));
   }
 
   .cinder-masonry > * {
     break-inside: avoid;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     margin-block-end: var(--cinder-masonry-gap, var(--cinder-space-4));
   }
 }

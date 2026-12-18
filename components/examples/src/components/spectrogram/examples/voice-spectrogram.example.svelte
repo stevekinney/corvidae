@@ -56,6 +56,5 @@
   description="Time × frequency heatmap showing vowel formant frequency shifts over 180 ms."
   {frames}
   {frequencyLabels}
-  height={220}
   dataTableVisibility="visible"
 />

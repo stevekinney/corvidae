@@ -251,7 +251,7 @@ describe('Main.dc.html M6: the approval states its action', () => {
     ).toBeNull();
     expect(textOf(card.querySelector('.cinder-approval-card__decision-title'))).toBe(QUESTION);
     expect(textOf(card.querySelector('.cinder-approval-card__irreversible'))).toBe(
-      "Can't be undone",
+      'Can’t be undone',
     );
     // The deadline and the irreversibility share one facts line under the title (P1).
     const factsLine = card.querySelector('.cinder-approval-card__facts-line');

@@ -7,5 +7,4 @@ The Cinder `section-heading` family: `section-heading`. `@lostgradient/cinder` d
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

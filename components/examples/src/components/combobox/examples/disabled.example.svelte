@@ -20,11 +20,13 @@
   ];
 </script>
 
-<Combobox
-  id={fieldId}
-  label="Plan"
-  placeholder="Locked plan selection"
-  {options}
-  value="pro"
-  disabled
-/>
+<div style="max-inline-size: 24rem;">
+  <Combobox
+    id={fieldId}
+    label="Plan"
+    placeholder="Locked plan selection"
+    {options}
+    value="pro"
+    disabled
+  />
+</div>

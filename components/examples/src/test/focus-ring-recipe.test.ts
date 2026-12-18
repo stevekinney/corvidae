@@ -164,11 +164,6 @@ const recipes: Array<{
   // and the owner chose no ring on the palette search at all (the row is the field and
   // the caret shows focus). command-palette.test.ts pins that exception.
   {
-    name: 'slider thumb',
-    css: sliderCss,
-    selector: '.cinder-slider__thumb:focus-visible',
-  },
-  {
     name: 'tab panel',
     css: tabsCss,
     selector: '.cinder-tab-panel:focus-visible',
@@ -344,6 +339,27 @@ describe('tab button — inset focus ring inside the scrollable tab list', () =>
     // the repaint outline INSIDE the tab border box so the list cannot clip it.
     expect(outline).toBe('var(--cinder-ring-width) solid ButtonText');
     expect(declValue(fallback, 'outline-offset')).toBe('calc(var(--cinder-ring-width) * -1)');
+  });
+});
+
+describe('slider thumb focus-visible', () => {
+  // The thumb is a filled accent control: a tight ring merged with its border, so it takes the
+  // filled formula (a page-coloured gap, then the ring) like the selection-popover button.
+  test('uses the transparent placeholder and the filled focus ring', () => {
+    const rules = findRules(parse(sliderCss), '.cinder-slider__thumb:focus-visible').filter(
+      (rule) => !isUnderForcedColors(rule),
+    );
+    expect(rules.length).toBe(1);
+    expect(declValue(rules[0]!, 'outline')).toBe(TRANSPARENT_OUTLINE);
+    expect(declValue(rules[0]!, 'box-shadow')).toContain(FILLED_BOX_SHADOW);
+  });
+
+  test('has a forced-colors fallback that repaints the outline', () => {
+    const rules = findRules(parse(sliderCss), '.cinder-slider__thumb:focus-visible').filter(
+      (rule) => isUnderForcedColors(rule),
+    );
+    expect(rules.length).toBeGreaterThanOrEqual(1);
+    expect(declValue(rules[0]!, 'outline')).not.toContain('transparent');
   });
 });
 

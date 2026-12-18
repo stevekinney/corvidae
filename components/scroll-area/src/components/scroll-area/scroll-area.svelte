@@ -2,8 +2,31 @@
   import type { Attachment } from 'svelte/attachments';
   import type { ScrollAreaElement } from './scroll-area.types.ts';
 
+  import { overflowFadeEdges } from '@lostgradient/foundation/utilities/attachments.ts';
+
   const explicitRegionElements = new Set<ScrollAreaElement>(['div', 'pre']);
   const noopScrollFadeAttachment: Attachment<HTMLElement> = () => {};
+
+  type ScrollFadeKey = 'block' | 'inline' | 'both';
+
+  /**
+   * Marks the scroller with `data-cinder-scroll-fade` and keeps each fading axis's
+   * overflow attributes current, so `scroll-area.css` can mask the edges that have more content
+   * past them. A mask paints no colour, so the fade follows whatever background is behind it.
+   */
+  function scrollFade(key: ScrollFadeKey): Attachment<HTMLElement> {
+    const measures = (key === 'both' ? (['block', 'inline'] as const) : [key]).map((axis) =>
+      overflowFadeEdges(axis),
+    );
+    return (node) => {
+      node.setAttribute('data-cinder-scroll-fade', key);
+      const stops = measures.map((measure) => measure(node));
+      return () => {
+        for (const stop of stops) stop?.();
+        node.removeAttribute('data-cinder-scroll-fade');
+      };
+    };
+  }
 
   export type {
     ScrollAreaDirection,
@@ -15,7 +38,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { ScrollAreaProps } from './scroll-area.types.ts';
-  import { overflowFadeEdges } from '@lostgradient/foundation/utilities/attachments.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import { useDragScroll } from '@lostgradient/foundation/utilities/use-drag-scroll.svelte.ts';
@@ -31,32 +53,27 @@
     as = 'div',
     dragToScroll = false,
     class: className,
-    scrollFadeVisible = false,
+    scrollFadeVisible = true,
     children,
     ...rest
   }: ScrollAreaProps = $props();
 
-  // No single trailing edge exists on two independent scroll axes at once —
-  // `direction="both"` never gets a fade, regardless of scrollFadeVisible.
-  const scrollFadeAxis = $derived(
-    scrollFadeVisible && direction === 'vertical'
-      ? 'block'
-      : scrollFadeVisible && direction === 'horizontal'
-        ? 'inline'
-        : undefined,
+  // Every scrolling axis fades at an edge with more content past it; `direction="both"` fades on
+  // both axes, so a wide table clipped at the inline end shows it continues.
+  const scrollFadeKey = $derived<ScrollFadeKey | undefined>(
+    !scrollFadeVisible
+      ? undefined
+      : direction === 'both'
+        ? 'both'
+        : direction === 'horizontal'
+          ? 'inline'
+          : 'block',
   );
-  const scrollFadeClass = $derived(
-    scrollFadeAxis === 'block'
-      ? 'cinder-_scroll-fade'
-      : scrollFadeAxis === 'inline'
-        ? 'cinder-_scroll-fade-inline-end'
-        : undefined,
-  );
-  // Memoized on `scrollFadeAxis` so the attachment's identity stays stable
+  // Memoized on `scrollFadeKey` so the attachment's identity stays stable
   // across unrelated re-renders — Svelte tears down and re-runs an
   // attachment whenever its reference changes.
   const scrollFadeAttachment = $derived(
-    scrollFadeAxis ? overflowFadeEdges(scrollFadeAxis) : noopScrollFadeAttachment,
+    scrollFadeKey ? scrollFade(scrollFadeKey) : noopScrollFadeAttachment,
   );
 
   const finePointer = useFinePointer();
@@ -102,7 +119,7 @@
 <svelte:element
   this={as}
   {...rest}
-  class={classNames('cinder-scroll-area', scrollFadeClass, className)}
+  class={classNames('cinder-scroll-area', className)}
   data-cinder-direction={direction}
   data-cinder-drag-to-scroll={dragToScroll && direction !== 'both' ? '' : undefined}
   {role}

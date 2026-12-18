@@ -6,6 +6,12 @@
     ComboboxPresentation,
     ComboboxProps,
   } from './combobox.types.ts';
+
+  /** The empty panel's default text: it echoes what was typed, so a person can see what found nothing. */
+  function defaultNoMatchLabel(query: string): string {
+    const trimmed = query.trim();
+    return trimmed === '' ? 'No results' : `No results for “${trimmed}”`;
+  }
 </script>
 
 <script lang="ts" generics="T extends string = string, AllowCustom extends boolean = false">
@@ -31,6 +37,7 @@
   import Popover from '@lostgradient/popover/components/popover/popover.svelte';
   import ComboboxSearch from './combobox-search.svelte';
   import Skeleton from '@lostgradient/skeleton/components/skeleton/skeleton.svelte';
+  import Spinner from '@lostgradient/spinner/components/spinner/spinner.svelte';
   import { PHONE_VIEWPORT_BREAKPOINT } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
 
   let {
@@ -54,7 +61,7 @@
     customValueAllowed = false as AllowCustom,
     size = 'md',
     appearance,
-    sheetBelow = PHONE_VIEWPORT_BREAKPOINT,
+    sheetBelow: sheetBelowProp,
     presentation = 'input',
     searchPlaceholder = 'Search',
     loading = false,
@@ -63,7 +70,7 @@
     onCancel,
     loadError,
     onRetry,
-    noMatchLabel = 'No results',
+    noMatchLabel = defaultNoMatchLabel,
     footer,
     optionMeta,
     groupCountVisible = true,
@@ -126,6 +133,10 @@
   // ungrouped-first, group-by-group ordering so which options survive it is
   // predictable.
   const isPicker = $derived(presentation === 'picker');
+  // A typed field keeps its list anchored under the input at every width: the field stays in view
+  // and the list stays attached to it. Only a picker, whose search field lives in the panel, docks
+  // to the bottom edge on a phone. An explicit `sheetBelow` wins for either.
+  const sheetBelow = $derived(sheetBelowProp ?? (isPicker ? PHONE_VIEWPORT_BREAKPOINT : false));
   const panelLabel = $derived(label ?? (ariaLabel?.trim() || undefined));
   // A picker has no text of its own: what is typed in the panel's search field narrows the list
   // and nothing else, so the committed value's label is never disturbed by searching.
@@ -282,6 +293,18 @@
   // aria-describedby prop to carry the same association CommandMenu puts
   // directly on its <ul role="listbox">.
   const emptyStatusId = $derived(`${id}-empty-status`);
+  // A failed load is also said under the closed field. Otherwise the closed field looks the same
+  // as a healthy one, and the message waits inside a panel nobody has opened.
+  const loadErrorStatusId = $derived(`${id}-load-error`);
+  const loadErrorInlineVisible = $derived(Boolean(loadError) && !open);
+  // A field whose list failed to load is invalid while the message shows under it, so the frame
+  // turns danger and the message reads as the field's own rather than loose text.
+  const fieldAriaInvalid = $derived(
+    field.ariaInvalid ?? (loadErrorInlineVisible ? 'true' : undefined),
+  );
+  const fieldDescribedBy = $derived(
+    composeDescribedBy(describedBy, loadErrorInlineVisible ? loadErrorStatusId : undefined),
+  );
 
   /**
    * Whether the composed Popover instance should stay MOUNTED (CIN-376
@@ -948,10 +971,10 @@
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
         aria-label={ariaLabel?.trim() || undefined}
-        aria-invalid={field.ariaInvalid}
+        aria-invalid={fieldAriaInvalid}
         aria-required={resolvedRequired || undefined}
         aria-busy={loading || undefined}
-        aria-describedby={describedBy}
+        aria-describedby={fieldDescribedBy}
         onclick={handleTriggerClick}
         onmousedown={handleTriggerMousedown}
         onkeydown={handleTriggerKeydown}
@@ -1000,10 +1023,13 @@
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
         aria-activedescendant={activeOptionId}
-        aria-invalid={field.ariaInvalid}
+        aria-invalid={fieldAriaInvalid}
         aria-required={resolvedRequired || undefined}
         aria-busy={loading || undefined}
-        aria-describedby={composeDescribedBy(describedBy, emptyVisible ? emptyStatusId : undefined)}
+        aria-describedby={composeDescribedBy(
+          fieldDescribedBy,
+          emptyVisible ? emptyStatusId : undefined,
+        )}
         oninput={handleInput}
         onfocus={handleFocus}
         onclick={handleInputClick}
@@ -1011,8 +1037,27 @@
         onkeydown={handleKeydown}
       />
     {/if}
+    {#if loading}
+      <!-- Beside the chevron, not instead of it: a turning ring says the list is on its way, and
+           the field's own busy state and loading text carry the announcement. -->
+      <span class="cinder-combobox__spinner" aria-hidden="true"><Spinner size="sm" /></span>
+    {/if}
     <span class="cinder-_field-chevron cinder-combobox__chevron" aria-hidden="true"></span>
   </div>
+
+  {#if loadError && loadErrorInlineVisible}
+    <div id={loadErrorStatusId} class="cinder-combobox__load-error-inline" role="status">
+      <span class="cinder-combobox__load-error-inline-text">{loadError.title}</span>
+      {#if onRetry}
+        <Button
+          variant="secondary"
+          size="sm"
+          label={loadError.retryLabel ?? 'Try again'}
+          onclick={() => onRetry()}
+        />
+      {/if}
+    </div>
+  {/if}
 
   {#if loading && stillLoadingAfter !== undefined}
     <!-- Skeleton's own status line, drawn alone: the field above is the placeholder. -->

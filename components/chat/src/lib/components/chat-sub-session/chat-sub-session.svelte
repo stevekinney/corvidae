@@ -11,6 +11,7 @@
     conversation,
     live = false,
     label = 'Nested session transcript',
+    heading,
     row,
   }: ChatSubSessionProps = $props();
   const messages = $derived(getMessages(conversation));
@@ -25,6 +26,9 @@
 </script>
 
 <section class="chat-sub-session" class:chat-sub-session-live={live}>
+  {#if heading}
+    <p class="chat-sub-session-heading">{heading}</p>
+  {/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the labelled transcript log must be keyboard-scrollable) -->
   <div
     class="chat-sub-session-viewport"

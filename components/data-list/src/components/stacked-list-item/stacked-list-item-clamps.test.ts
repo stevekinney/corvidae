@@ -291,27 +291,27 @@ describe('StackedListItem glyph tile', () => {
 describe('StackedListItem metaLines', () => {
   const retrying = 'API, Tool runner, retrying charge-card, try 3, running 6 min';
 
-  test('2 marks line two for a second line on a phone, and the default leaves it on one', () => {
+  test('line two takes a second line on a phone by default, and metaLines 1 keeps it on one', () => {
     const { container } = render(StackedListItem, {
       props: {
         status: textSnippet('Running'),
         title: textSnippet('Run'),
         meta: textSnippet(retrying),
-        metaLines: 2,
       },
     });
     const meta = container.querySelector('.cinder-stacked-list-item__meta');
     expect(meta?.getAttribute('data-cinder-meta-lines')).toBe('2');
 
-    const plain = render(StackedListItem, {
+    const single = render(StackedListItem, {
       props: {
         status: textSnippet('Running'),
         title: textSnippet('Run'),
         meta: textSnippet(retrying),
+        metaLines: 1,
       },
     });
     expect(
-      plain.container
+      single.container
         .querySelector('.cinder-stacked-list-item__meta')
         ?.hasAttribute('data-cinder-meta-lines'),
     ).toBe(false);
@@ -355,5 +355,52 @@ describe('StackedListItem metaLines', () => {
     expect(stylesheet).toMatch(
       /\.cinder-stacked-list-item--lines \.cinder-stacked-list-item__description,\s*\.cinder-stacked-list-item--lines \.cinder-stacked-list-item__meta\s*\{[^}]*white-space:\s*nowrap/,
     );
+  });
+});
+
+describe('StackedListItem notice description', () => {
+  test('a description takes two clamped lines on a phone, so a notice is not cut mid-fact', () => {
+    const block =
+      /@container cinder-stacked-list-item \(max-width: 639\.98px\) \{\s*\.cinder-stacked-list-item--lines:not\(\[data-cinder-phone-width='viewport'\]\)\s*\.cinder-stacked-list-item__description \{([^}]*)\}/.exec(
+        stylesheet,
+      );
+    expect(block?.[1]).toMatch(/-webkit-line-clamp:\s*2/);
+    expect(block?.[1]).toMatch(/white-space:\s*normal/);
+  });
+});
+
+describe('StackedListItem band row', () => {
+  /** The declarations of one rule, found by its exact selector. */
+  function declarationsOf(selector: string): string {
+    const start = stylesheet.indexOf(`${selector} {`);
+    expect(start, `${selector} is styled`).toBeGreaterThan(-1);
+    return stylesheet.slice(start, stylesheet.indexOf('}', start));
+  }
+
+  test('the reason wraps instead of ending in an ellipsis', () => {
+    const rule = declarationsOf('.cinder-stacked-list-item__band-meta');
+    expect(rule).toContain('overflow-wrap: break-word');
+    expect(rule).not.toContain('text-overflow');
+    expect(rule).not.toContain('nowrap');
+  });
+
+  test('the reason keeps a real width and the band wraps rather than squeezing it to a sliver', () => {
+    // A zero flex basis beside a nowrap title shrank "Interborough was off" to one letter a line.
+    const meta = declarationsOf('.cinder-stacked-list-item__band-meta');
+    expect(meta).toContain('flex: 1 1 12ch');
+    expect(meta).not.toMatch(/flex:\s*1 1 0[;\s]/);
+    expect(meta).toContain('min-inline-size: min(12ch, 100%)');
+    expect(declarationsOf('.cinder-stacked-list-item__band-toggle')).toContain('flex-wrap: wrap');
+  });
+
+  test('the chevron never shrinks and the band answers hover and press', () => {
+    expect(declarationsOf('.cinder-stacked-list-item__band-toggle > svg')).toContain('flex: none');
+    expect(stylesheet).toContain('.cinder-stacked-list-item__band-toggle:hover');
+    expect(stylesheet).toContain('.cinder-stacked-list-item__band-toggle:active');
+  });
+
+  test('the band keeps the gutter of the rows around it', () => {
+    const rule = declarationsOf('.cinder-stacked-list-item--band.cinder-stacked-list-item--group');
+    expect(rule).toContain('padding-inline: var(--cinder-space-4)');
   });
 });

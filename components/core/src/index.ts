@@ -71,6 +71,25 @@ export type {
   AreaChartSchemaProps,
 } from '@lostgradient/chart/components/area-chart/index.ts';
 
+export { default as ArticleCard } from '@lostgradient/article-card/components/article-card/index.ts';
+export type {
+  ArticleCardAuthor,
+  ArticleCardHeadingLevel,
+  ArticleCardImage,
+  ArticleCardLayout,
+  ArticleCardProps,
+} from '@lostgradient/article-card/components/article-card/index.ts';
+
+export { default as ArticleHeader } from '@lostgradient/article-header/components/article-header/index.ts';
+export type {
+  ArticleHeaderAlign,
+  ArticleHeaderAuthor,
+  ArticleHeaderHeadingLevel,
+  ArticleHeaderImage,
+  ArticleHeaderProps,
+  ArticleHeaderTag,
+} from '@lostgradient/article-header/components/article-header/index.ts';
+
 export { default as AttemptsIndicator } from '@lostgradient/attempts-indicator/components/attempts-indicator/index.ts';
 export type {
   AttemptsIndicatorLayout,
@@ -122,6 +141,14 @@ export type {
 
 export { default as Backdrop } from '@lostgradient/backdrop/components/backdrop/index.ts';
 export type { BackdropProps } from '@lostgradient/backdrop/components/backdrop/index.ts';
+
+export { default as BadgeGroup } from '@lostgradient/badge-group/components/badge-group/index.ts';
+export type {
+  BadgeGroupPlacement,
+  BadgeGroupProps,
+  BadgeGroupSize,
+  BadgeGroupTone,
+} from '@lostgradient/badge-group/components/badge-group/index.ts';
 
 export {
   BANNER_BACK_ONLINE_COPY,
@@ -310,6 +337,14 @@ export type {
   ConnectionIndicatorStatus,
 } from '@lostgradient/connection-indicator/components/connection-indicator/index.ts';
 
+export { default as ContactMethods } from '@lostgradient/contact-methods/components/contact-methods/index.ts';
+export type {
+  ContactMethodItem,
+  ContactMethodsHeadingLevel,
+  ContactMethodsLayout,
+  ContactMethodsProps,
+} from '@lostgradient/contact-methods/components/contact-methods/index.ts';
+
 export { default as Container } from '@lostgradient/container/components/container/index.ts';
 export type {
   ContainerElement,
@@ -413,6 +448,7 @@ export type { DisclosureTriggerProps } from '@lostgradient/disclosure-trigger/co
 
 export { default as Divider } from '@lostgradient/divider/components/divider/index.ts';
 export type {
+  DividerLabelAlign,
   DividerOrientation,
   DividerProps,
   DividerTone,
@@ -493,6 +529,13 @@ export type {
   ErrorStateVariant,
 } from '@lostgradient/error-state/components/error-state/index.ts';
 
+export { default as EventCalendar } from '@lostgradient/event-calendar/components/event-calendar/index.ts';
+export type {
+  EventCalendarEvent,
+  EventCalendarProps,
+  EventCalendarTone,
+} from '@lostgradient/event-calendar/components/event-calendar/index.ts';
+
 export { default as Faq } from '@lostgradient/faq/components/faq/index.ts';
 export type {
   FaqColumns,
@@ -512,6 +555,15 @@ export type {
   FeatureListPresentation,
   FeatureListProps,
 } from '@lostgradient/feature-list/components/feature-list/index.ts';
+
+export { default as FeaturedIcon } from '@lostgradient/featured-icon/components/featured-icon/index.ts';
+export type {
+  FeaturedIconAppearance,
+  FeaturedIconProps,
+  FeaturedIconShape,
+  FeaturedIconSize,
+  FeaturedIconTone,
+} from '@lostgradient/featured-icon/components/featured-icon/index.ts';
 
 export { default as FilterBar } from '@lostgradient/filter-bar/components/filter-bar/index.ts';
 export type {
@@ -713,6 +765,14 @@ export type {
   InvocationRuleValueChoice,
 } from '@lostgradient/invocation-rule-builder/components/invocation-rule-builder/index.ts';
 
+export { default as JobListing } from '@lostgradient/job-listing/components/job-listing/index.ts';
+export type {
+  JobListingGroupBy,
+  JobListingHeadingLevel,
+  JobListingItem,
+  JobListingProps,
+} from '@lostgradient/job-listing/components/job-listing/index.ts';
+
 export { default as JsonDiffViewer } from '@lostgradient/json-diff-viewer/components/json-diff-viewer/index.ts';
 export type { JsonDiffViewerProps } from '@lostgradient/json-diff-viewer/components/json-diff-viewer/index.ts';
 
@@ -844,6 +904,7 @@ export type {
   MegaMenuLink,
   MegaMenuProps,
   MegaMenuSection,
+  MegaMenuViewportPlacement,
 } from '@lostgradient/mega-menu/components/mega-menu/index.ts';
 
 export { default as MenuBar } from '@lostgradient/menu-bar/components/menu-bar/index.ts';
@@ -962,6 +1023,16 @@ export type {
   PermissionMatrixStateLabels,
 } from '@lostgradient/permission-matrix/components/permission-matrix/index.ts';
 
+export { default as PersonCard } from '@lostgradient/person-card/components/person-card/index.ts';
+export type {
+  PersonCardAlign,
+  PersonCardHeadingLevel,
+  PersonCardLayout,
+  PersonCardLink,
+  PersonCardMedia,
+  PersonCardProps,
+} from '@lostgradient/person-card/components/person-card/index.ts';
+
 export { default as PhoneInput } from '@lostgradient/phone-input/components/phone-input/index.ts';
 export type {
   PhoneInputChange,
@@ -991,6 +1062,16 @@ export type {
 
 export { default as PricingCard } from '@lostgradient/pricing-card/components/pricing-card/index.ts';
 export type { PricingCardProps } from '@lostgradient/pricing-card/components/pricing-card/index.ts';
+
+export { default as PricingComparison } from '@lostgradient/pricing-comparison/components/pricing-comparison/index.ts';
+export type {
+  PricingComparisonCallToAction,
+  PricingComparisonFeature,
+  PricingComparisonGroup,
+  PricingComparisonProps,
+  PricingComparisonTier,
+  PricingComparisonValue,
+} from '@lostgradient/pricing-comparison/components/pricing-comparison/index.ts';
 
 export { default as PreviewPanel } from '@lostgradient/preview-panel/components/preview-panel/index.ts';
 export type {
@@ -1075,6 +1156,18 @@ export type {
   RestartStatePhase,
   RestartStateProps,
 } from '@lostgradient/restart-state/components/restart-state/index.ts';
+
+export { default as RingChart } from '@lostgradient/chart/components/ring-chart/index.ts';
+export type {
+  RingChartGap,
+  RingChartLegendPosition,
+  RingChartProps,
+  RingChartSchemaProps,
+  RingChartSchemaSeries,
+  RingChartSeries,
+  RingChartSize,
+  RingChartThickness,
+} from '@lostgradient/chart/components/ring-chart/index.ts';
 
 export {
   default as ScheduleBuilder,
@@ -1375,6 +1468,7 @@ export type {
   StatisticGroupColumns,
   StatisticGroupEdge,
   StatisticGroupProps,
+  StatisticGroupSize,
   StatisticGroupVariant,
 } from '@lostgradient/statistic/components/statistic-group/index.ts';
 
@@ -1685,6 +1779,15 @@ export type {
 
 export { default as QuotaMeter } from '@lostgradient/quota-meter/components/quota-meter/index.ts';
 export type { QuotaMeterProps } from '@lostgradient/quota-meter/components/quota-meter/index.ts';
+
+export { default as RadarChart } from '@lostgradient/chart/components/radar-chart/index.ts';
+export type {
+  RadarChartAxis,
+  RadarChartProps,
+  RadarChartSchemaProps,
+  RadarChartSchemaSeries,
+  RadarChartSeries,
+} from '@lostgradient/chart/components/radar-chart/index.ts';
 
 export { default as RelativeTime } from '@lostgradient/relative-time/components/relative-time/index.ts';
 export type { RelativeTimeProps } from '@lostgradient/relative-time/components/relative-time/index.ts';

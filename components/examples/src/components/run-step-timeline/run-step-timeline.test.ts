@@ -21,7 +21,7 @@ const { default: RunStepTimeline } =
   await import('@lostgradient/run-step-timeline/components/run-step-timeline/run-step-timeline.svelte');
 const runStepTimelineSchema = readComponentSchema('run-step-timeline');
 const { default: CodeHighlighterContextFixture } =
-  await import('@lostgradient/cinder/test/fixtures/code-highlighter-context-fixture.svelte');
+  await import('@lostgradient/code-block/test/fixtures/code-highlighter-context-fixture.svelte');
 
 function stepRowByPath(container: HTMLElement, pathKey: string): HTMLElement | undefined {
   return Array.from(container.querySelectorAll<HTMLElement>('[data-cinder-path]')).find(
@@ -509,7 +509,7 @@ describe('behavior', () => {
     const defs = Array.from(
       container.querySelectorAll('.cinder-run-step-timeline__meta-definition'),
     );
-    expect(defs.map((d) => d.textContent?.trim())).toContain('1m 30s');
+    expect(defs.map((d) => d.textContent?.trim())).toContain('1 min 30 s');
   });
 
   test('renders attempt count badge when attemptCount > 1', () => {
@@ -1859,6 +1859,15 @@ describe('rewound steps', () => {
     expect(getByText('Rewound')).not.toBeNull();
   });
 
+  test('a rewound step’s status badge is neutral, never the success green of a kept result', () => {
+    const { container } = render(RunStepTimeline, {
+      steps: [rewoundStep] as RunStepTimelineEntry[],
+    });
+    const statusBadge = container.querySelector('.cinder-run-step-timeline__status');
+    expect(statusBadge?.getAttribute('data-cinder-variant')).toBe('neutral');
+    expect(statusBadge?.textContent?.trim()).toBe('Succeeded');
+  });
+
   test('keeps a rewound step inspectable (details still render)', () => {
     const { container } = render(RunStepTimeline, {
       steps: [rewoundStep] as RunStepTimelineEntry[],
@@ -2410,5 +2419,44 @@ describe('RunStepTimeline narrative variant', () => {
     expect(css).toMatch(
       /prefers-reduced-motion: reduce\)[^{]*\{[^}]*\.cinder-run-step-timeline__cursor[^}]*animation: none/s,
     );
+  });
+
+  test('the label takes only its own width, details triggers are quiet and the fold action is a 24px target', () => {
+    const { readFileSync } = require('node:fs');
+    const css = readFileSync(
+      new URL('./run-step-timeline.css', import.meta.url).pathname,
+      'utf8',
+    ) as string;
+    expect(css).toMatch(/__label \{[^}]*flex: 0 1 auto/s);
+    expect(css).toMatch(
+      /__details \.cinder-collapsible__trigger \{[^}]*font-size: var\(--cinder-text-xs\)/s,
+    );
+    expect(css).toMatch(/__fold-action \{[^}]*min-block-size: 1\.5rem/s);
+  });
+
+  test('a running step shows its percentage beside the bar', () => {
+    const { container } = render(RunStepTimeline, { steps: [runningStep] });
+    expect(
+      container.querySelector('.cinder-run-step-timeline__progress-value')?.textContent?.trim(),
+    ).toBe('40%');
+  });
+});
+
+describe('RunStepTimeline details are flat rows', () => {
+  test('a step detail disclosure has no card around it', () => {
+    const { container } = render(RunStepTimeline, {
+      steps: [
+        {
+          id: 'a',
+          label: 'A',
+          status: 'failed',
+          details: [{ type: 'text', id: 'err', label: 'Error output', content: 'boom' }],
+        },
+      ],
+    });
+    const collapsible = container.querySelector(
+      '.cinder-run-step-timeline__details .cinder-collapsible',
+    );
+    expect(collapsible?.getAttribute('data-cinder-variant')).toBe('flat');
   });
 });

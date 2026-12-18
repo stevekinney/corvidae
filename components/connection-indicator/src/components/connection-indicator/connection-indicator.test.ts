@@ -191,14 +191,14 @@ describe('ConnectionIndicator', () => {
     }
   });
 
-  test('reconnecting is a still neutral dot, not a spinning icon, and carries no attempt count', () => {
+  test('reconnecting is a still amber dot, not a spinning icon, and carries no attempt count', () => {
     const { container } = render(ConnectionIndicator, { status: 'reconnecting' });
     expect(container.querySelector('.cinder-connection-indicator__dot')).not.toBeNull();
     expect(container.querySelector('.cinder-connection-indicator__icon')).toBeNull();
     expect(container.querySelector('.cinder-connection-indicator__attempt')).toBeNull();
     const css = readFileSync(new URL('./connection-indicator.css', import.meta.url), 'utf8');
     expect(css).toMatch(
-      /\[data-cinder-status='reconnecting'\]\s+\.cinder-connection-indicator__dot\s*\{\s*--_cinder-connection-indicator-dot-color: var\(--cinder-border-contrast\);/,
+      /\[data-cinder-status='reconnecting'\]\s+\.cinder-connection-indicator__dot\s*\{\s*--_cinder-connection-indicator-dot-color: var\(--cinder-status-warning-solid\);/,
     );
     // Only live pulses; the reconnecting dot is neither green nor animated.
     expect(css).not.toMatch(/reconnecting'\][^{]*\{[^}]*animation/);
@@ -288,6 +288,15 @@ describe('ConnectionIndicator', () => {
       expect(dot).toContain('block-size: 0.5rem');
       expect(dot).toContain(
         'background: var(--_cinder-connection-indicator-dot-color, var(--cinder-status-success-solid))',
+      );
+    });
+
+    test('a glyph is a full 16px, and stale data takes the warning tone of its triangle', () => {
+      const icon = block('.cinder-connection-indicator__icon');
+      expect(icon).toContain('inline-size: 1rem');
+      expect(icon).toContain('block-size: 1rem');
+      expect(css).toMatch(
+        /\[data-cinder-status='stale'\] \.cinder-connection-indicator__icon \{\s*color: var\(--cinder-status-warning-text\)/,
       );
     });
 

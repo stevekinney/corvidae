@@ -6,6 +6,9 @@
 
 <script lang="ts">
   import { ApprovalCard } from '@lostgradient/cinder';
+
+  // A request waits minutes, not centuries: the countdown reads as one a person can act on.
+  const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
 </script>
 
 <ApprovalCard
@@ -20,7 +23,7 @@
   approveLabel="Refund"
   why="The customer reported the parcel arrived damaged."
   operation={{ kind: 'command', command: 'refund --order 4471 --amount 42.00' }}
-  expiresAt="2999-01-01T00:00:00.000Z"
+  {expiresAt}
   policyVersion="policy-2026-06"
   idempotencyKey="approval-decision-01"
   state="pending"

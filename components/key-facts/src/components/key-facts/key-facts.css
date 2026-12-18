@@ -3,14 +3,14 @@
   /* ========================================
  * KEY FACTS
  *
- * A wrapping row of facts, each an icon and a value. Facts are separated by space only, and a
+ * A wrapping row of facts, each an icon and a value. Facts are separated by a wide gap (space-6), and a
  * fact never breaks inside: the row wraps between facts.
  * ======================================== */
 
   .cinder-key-facts {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--cinder-space-1-5) 1.125rem;
+    gap: var(--cinder-space-1-5) var(--cinder-space-6);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -24,7 +24,6 @@
     gap: var(--cinder-space-1-5);
     min-inline-size: 0;
     max-inline-size: 100%;
-    white-space: nowrap;
   }
 
   .cinder-key-facts__icon {
@@ -33,10 +32,26 @@
     align-items: center;
   }
 
-  /* A value longer than its row is cut with an ellipsis instead of breaking inside the fact. */
+  /* A drawn label stays muted and the value it names reads in the default ink, so the pair is
+   * tellable apart without a separator glyph. A link keeps its own colour. */
+  .cinder-key-facts__label {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    color: var(--cinder-text-muted);
+  }
+
+  /* With drawn labels the pair is told apart by weight as well as by hue. */
+  .cinder-key-facts[data-cinder-labels-visible] span.cinder-key-facts__value {
+    color: var(--cinder-text-default);
+    font-weight: var(--cinder-font-medium);
+  }
+
+  /* A fact stays on one line while it fits: the row wraps between facts first, and a fact is only
+     as wide as its words. One longer than the whole row wraps inside itself, at any character if it
+     has no spaces, so nothing is cut off and nothing runs past the row. */
   .cinder-key-facts__value {
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 }

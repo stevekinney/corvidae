@@ -100,9 +100,12 @@ describe('no accent stripe remains on the listed components', () => {
 
   test('RunStepTimeline detail panels and lanes draw no accent stripe', () => {
     const remaining = stripeRules(runStepTimeline);
-    // The dashed compensation connector is a connector drawn on a pseudo-element, not a stripe.
+    // The dashed compensation connector is a connector drawn on a pseudo-element, not a stripe. A
+    // lane's one neutral hairline divider is a column divider, not a stripe (Loupe audit round
+    // four, 2026-12-17); the winner and a racing lane colour it with border-color, never widen it.
     expect(remaining).toEqual([
-      '.cinder-run-step-timeline__item[data-cinder-compensation]::after { border-inline-start: 1px dashed var(--cinder-border-strong) }',
+      '.cinder-run-step-timeline__item[data-cinder-compensation]::after { border-inline-start: var(--cinder-border-width) dashed var(--cinder-border-strong) }',
+      '.cinder-run-step-timeline__lane { border-inline-start: var(--cinder-border-width) solid var(--cinder-border) }',
     ]);
   });
 

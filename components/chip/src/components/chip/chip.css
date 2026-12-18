@@ -8,6 +8,11 @@
     display: inline-flex;
     align-items: center;
     gap: var(--cinder-space-1);
+    /* Every chip, display, toggle and removable, is painted the same 24px tall, so a mixed row
+     * sits on one line instead of a resting toggle hanging lower than its neighbours. A coarse
+     * pointer's 44px target is an invisible extension, never extra painted height. */
+    box-sizing: border-box;
+    min-block-size: var(--_cinder-compact-control-height);
     padding: var(--cinder-space-0-5) var(--cinder-space-2);
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-medium);
@@ -15,7 +20,7 @@
     border-radius: var(--cinder-radius-full);
     /* Filled, never outlined (COR-2312): the chip is a tone step on the surface, and the 1px
        transparent edge only keeps the box the same size in every state. */
-    border: 1px solid transparent;
+    border: var(--cinder-border-width) solid transparent;
     white-space: nowrap;
     background: var(--cinder-surface-inset);
     color: var(--cinder-text-default);
@@ -54,6 +59,9 @@
    * label, not a control, and keeps its compact text height. */
   button.cinder-chip {
     font: inherit;
+    /* `font: inherit` resets the chip's medium weight to the page's regular one, so a toggle read
+     * lighter than the display chip beside it. */
+    font-weight: var(--cinder-font-medium);
     cursor: pointer;
     appearance: none;
     box-sizing: border-box;
@@ -83,7 +91,9 @@
   .cinder-chip[data-cinder-size='sm'] {
     font-size: var(--cinder-text-2xs, 0.625rem);
     padding: 0 var(--cinder-space-1);
-    line-height: 1rem;
+    /* Unitless, so the label's line grows with the type instead of being cut at a fixed 16px when
+       the text is enlarged (Loupe audit round two, 2026-12-16). 1.6 of 10px is the 16px it was. */
+    line-height: 1.6;
   }
 
   .cinder-chip[data-cinder-size='md'] {
@@ -112,6 +122,28 @@
     background: var(--cinder-status-neutral-background);
     color: var(--cinder-status-neutral-text);
     border-color: transparent;
+  }
+
+  /* A resting toggle chip carries a control edge. Filled alone it was the static Neutral chip
+   * word for word, and nothing said it could be pressed (Loupe audit rounds two and three). The
+   * edge is the shared control border, so an interactive chip is outlined where a label is only
+   * filled; the chip's box is unchanged because the edge was always there, transparent. A focused
+   * chip hands the edge to the ring, and a selected or disabled one has its own. */
+  button.cinder-chip[data-cinder-variant='neutral']:not([aria-pressed='true'], :disabled):not(
+      :focus-visible
+    ) {
+    border-color: var(--cinder-border-control);
+  }
+
+  /* Pressing any toggle chip darkens it a step further than hover, so a tap or click answers. */
+  button.cinder-chip:active:not(:disabled) {
+    /* cinder-allow-raw-color: structural-pattern — neutral pressed overlay tint, not a themeable surface */
+    --_cinder-chip-hover-overlay: light-dark(oklch(0% 0 0 / 0.16), oklch(100% 0 0 / 0.2));
+
+    background-image: linear-gradient(
+      var(--_cinder-chip-hover-overlay),
+      var(--_cinder-chip-hover-overlay)
+    );
   }
 
   .cinder-chip[data-cinder-variant='success'] {
@@ -152,12 +184,12 @@
     )[style*='--_cinder-chip-brand-color'] {
     color: var(--cinder-text-default);
     background: color-mix(
-      in oklch,
+      in oklab,
       var(--_cinder-chip-brand-color) 8%,
       var(--cinder-surface-raised) 92%
     );
     border-color: color-mix(
-      in oklch,
+      in oklab,
       var(--_cinder-chip-brand-color) 35%,
       var(--cinder-border-strong) 65%
     );
@@ -204,14 +236,14 @@
  * ---------------------------------------- */
 
   /* A selected chip reads louder than an unselected one, never quieter, and is never a solid
-   * accent fill (COR-2312): the accent tint, the accent label, a 1.5px accent ring drawn inside
-   * the edge, and the check glyph the component renders before the label. The ring is an inset
-   * shadow so the chip keeps its size; a focus ring replaces it while the chip is focused. */
+   * accent fill (COR-2312): the accent tint, the accent label, an accent edge and the check glyph
+   * the component renders before the label. The edge is the chip's own border, not a ring: the
+   * focus ring is the only ring a chip draws, so a focused unselected chip can never be mistaken
+   * for a selected one (it had the same 2px accent edge). */
   .cinder-chip[aria-pressed='true'][data-cinder-variant='neutral'] {
     background: var(--cinder-accent-background);
     color: var(--cinder-accent-text);
-    border-color: transparent;
-    box-shadow: inset 0 0 0 1.5px var(--cinder-accent-solid);
+    border-color: var(--cinder-accent-border);
   }
 
   /* Status pressed recipes remain solid status fills until their readable-foreground cleanup
@@ -243,8 +275,7 @@
   .cinder-chip[aria-pressed='true'][data-cinder-variant='accent'] {
     background: var(--cinder-accent-background);
     color: var(--cinder-accent-text);
-    border-color: transparent;
-    box-shadow: inset 0 0 0 1.5px var(--cinder-accent-solid);
+    border-color: var(--cinder-accent-border);
   }
 
   .cinder-chip__check {
@@ -278,12 +309,14 @@
    * the gap so the focus ring never sits on its inset accent ring. Neutral pressed
    * keeps the tight ring. */
   button.cinder-chip[aria-pressed='true']:not([data-cinder-variant='neutral']):focus-visible {
+    border-color: transparent;
     box-shadow: var(--_cinder-focus-ring-filled-shadow);
   }
 
-  /* The pressed neutral recipe paints its inset accent ring at a higher specificity than the base
-   * focus rule, so the tight focus ring is restated here to replace it while focused. */
+  /* The pressed neutral and accent recipes set their edge at a higher specificity than the base
+   * focus rule, so the focus ring is restated here to replace the edge while focused. */
   button.cinder-chip[aria-pressed='true'][data-cinder-variant='neutral']:focus-visible {
+    border-color: transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
@@ -398,8 +431,14 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: 1rem;
-    block-size: 1rem;
+    /* The button is a 24px target (WCAG 2.5.8), the chip's own height, and holds its icon inside
+     * its box. The negative margins take the extra size back out of the chip, so the chip is no
+     * taller or wider than it was with the 16px button and its cross sits where it did. */
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    margin-block: calc(-1 * var(--cinder-space-1));
+    margin-inline: calc(var(--cinder-space-0-5) - var(--cinder-space-1))
+      calc(-1 * var(--cinder-space-1));
     padding: 0;
     border: 0;
     background: transparent;
@@ -407,10 +446,22 @@
     cursor: pointer;
     border-radius: var(--cinder-radius-full);
     font: inherit;
-    margin-inline-start: var(--cinder-space-0-5);
     appearance: none;
     /* Anchor the WCAG 2.5.5 hit-area pseudo-element. */
     position: relative;
+  }
+
+  /* A drawn cross, not the text character: the multiplication sign is about 6px wide at chip size
+   * and nearly invisible. 12px fills most of the 16px button with a stroke that stays visible. */
+  .cinder-chip__remove-icon {
+    display: block;
+    /* The cross spans half of its icon box, so an 18px box paints a 9px cross, centred in the 24px
+     * button with room to spare. A 12px box painted a 6px cross. */
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    flex: none;
+    overflow: visible;
+    stroke-width: 2.25;
   }
 
   /* Expand the interactive hit area to 44×44 px (WCAG 2.5.5) without affecting layout.

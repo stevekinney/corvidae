@@ -20,6 +20,20 @@
     max-inline-size: 14rem;
   }
 
+  /* The cap is for the control, not for what is said about it: a hint or an error message is as
+     wide as its text, up to a reading width, so it never wraps to three words a line under a
+     narrow field. */
+  .cinder-number-input-field
+    :is(
+      .cinder-form-field__description,
+      .cinder-form-field__error,
+      .cinder-input-field__description,
+      .cinder-input-field__error
+    ) {
+    inline-size: max-content;
+    max-inline-size: min(20rem, 100vw - 2rem);
+  }
+
   /* What the field is besides its text: both steppers (each stepper's 1px rule is inside its
    * width), the group's two 1px borders and the text slot's padding. A parent that sizes the
    * number to its content (DurationField) adds this to the text the slot must show. */
@@ -31,7 +45,17 @@
     );
   }
 
+  /* The group clips to its own rounded border, so a stepper's surface (the chip a disabled or
+     at-limit stepper takes) can never paint over the border or its corner, whatever the content
+     asks of the box. The text slot yields to the steppers: it takes only the room they leave, so
+     the group never grows past the field's cap. */
+  .cinder-input-group:has(> .cinder-number-input__input) {
+    overflow: clip;
+  }
+
   .cinder-input-group:has(> .cinder-number-input__input) > .cinder-number-input__input {
+    flex: 1 1 0%;
+    min-inline-size: 0;
     padding-inline-end: var(--cinder-space-2);
   }
 
@@ -73,6 +97,20 @@
     }
   }
 
+  /* A disabled number draws the dashed edge every other disabled text field draws: the group is the
+     frame here, so the dash is on the group, whose disabled colours are a few steps from enabled
+     ones in dark. */
+  .cinder-input-group:has(> .cinder-number-input__input:disabled) {
+    border-style: dashed;
+  }
+
+  /* The steppers' dividers are part of that edge: in a disabled number they are dashed too, so the
+     number and the unit select beside it read as one disabled treatment, not a dashed frame with
+     solid rules inside it. */
+  .cinder-input-group:has(> .cinder-number-input__input:disabled) .cinder-number-input__stepper {
+    border-inline-start-style: dashed;
+  }
+
   .cinder-number-input[data-invalid] .cinder-number-input__stepper {
     border-inline-start-color: var(--cinder-control-border-invalid);
   }
@@ -86,7 +124,7 @@
     padding: 0;
     background: transparent;
     border: none;
-    border-inline-start: 1px solid var(--cinder-border-muted);
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     cursor: pointer;
@@ -94,6 +132,25 @@
     transition:
       background var(--cinder-duration-fast) var(--cinder-ease-standard),
       color var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  /* The last stepper sits against the group's rounded outer edge. Its fill (disabled, hovered) is a
+     square box, so it painted over the corner and broke the edge of the field: the round-two disabled
+     fill regressed exactly this. It takes the group's radius less the border, so any fill it paints
+     stays inside the frame (Loupe audit round three, 2026-12-16). */
+  .cinder-number-input__stepper--increment {
+    --_start-radius: 0;
+    --_end-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
+    /* Top left, top right, bottom right, bottom left, with the end edge on the right. */
+    border-radius: var(--_start-radius) var(--_end-radius) var(--_end-radius) var(--_start-radius);
+  }
+
+  /* Bun lowers logical corner radii by language, so the right-to-left corners are physical values
+     selected by [dir='rtl'], with a reset for a nested [dir='ltr'] (as the event calendar does). */
+  .cinder-number-input__stepper--increment:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    border-radius: var(--_end-radius) var(--_start-radius) var(--_start-radius) var(--_end-radius);
   }
 
   .cinder-number-input__adornment {
@@ -131,7 +188,12 @@
     }
   }
 
+  /* A stepper at its bound, or in a disabled field, is plainly off: its glyph takes the disabled
+     colour, and it paints no surface. A grey fill on one stepper read as the pressed or selected
+     one beside its live sibling (Loupe audit round four, 2026-12-17), so the cue is the glyph
+     alone. It is never faded with an opacity: a disabled state takes colour tokens (COR-2303). */
   .cinder-number-input__stepper:disabled {
+    background: transparent;
     color: var(--cinder-text-disabled);
     cursor: not-allowed;
   }

@@ -70,7 +70,7 @@
     min-height: 2.25rem;
     padding: var(--cinder-space-1) var(--cinder-space-2);
 
-    border: 1px solid transparent;
+    border: var(--cinder-border-width) solid transparent;
     border-radius: var(--cinder-radius-md);
     background: transparent;
     color: var(--cinder-text-default);
@@ -190,9 +190,14 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0 var(--cinder-space-1);
+    /* The footprint of a page button, so the gaps around the ellipsis match the gaps between pages. */
+    min-inline-size: 2.25rem;
+    min-block-size: 2.25rem;
     color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
+    /* A step up from the page numbers, at the medium weight: a three-dot glyph at the numbers' size
+       was a 10px speck beside 36px buttons that read as a smudge, not as a gap in the row. */
+    font-size: var(--cinder-text-base);
+    font-weight: var(--cinder-font-medium);
     user-select: none;
   }
 

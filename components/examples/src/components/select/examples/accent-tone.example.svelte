@@ -26,7 +26,7 @@
 </script>
 
 <div
-  style="display: flex; flex-direction: column; gap: var(--cinder-space-2); padding: var(--cinder-space-2) var(--cinder-pad-control); border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-lg); inline-size: 24rem; max-inline-size: 100%"
+  style="display: flex; flex-direction: column; gap: var(--cinder-space-2); padding: var(--cinder-space-2) calc(var(--cinder-pad-control) + var(--cinder-space-2) + 1px); border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-lg); inline-size: 24rem; max-inline-size: 100%"
 >
   <div>
     <Select
@@ -36,6 +36,7 @@
       presentation="listbox"
       variant="ghost"
       tone="accent"
+      flush
       size="sm"
       options={agents}
       bind:value={agent}
@@ -51,6 +52,7 @@
       labelVisible={false}
       presentation="listbox"
       variant="ghost"
+      flush
       size="sm"
       valuePrefix="Permissions"
       options={permissions}

@@ -61,7 +61,7 @@ export const SYNTHETIC_COMPONENTS: ManifestComponent[] = [
     related: ['feed'],
     hasConstraints: false,
     hasExamples: false,
-    sourceDirectory: 'components/json-viewer/src/components/json-viewer',
+    sourceDirectory: 'components/core/src/components/json-viewer',
     artifacts: {
       schema: '.metadata/json-viewer/schema.json',
       variables: '.metadata/json-viewer/variables.json',

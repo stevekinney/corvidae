@@ -9,12 +9,71 @@
     target,
     geometry,
     content,
+    placement,
+    targets,
   }: {
     id: string;
     target?: ChartTarget | undefined;
     geometry: ChartGeometry;
     content?: boolean | Snippet<[ChartTarget]> | undefined;
+    /**
+     * Where the readout opens relative to its point. Left unset it opens above the point. Near a
+     * plot edge it moves beside the point, on the plot side, so the card never spills over the
+     * axis labels that sit outside the plot.
+     */
+    placement?: 'top' | 'bottom' | 'left' | 'right' | undefined;
+    /**
+     * Every point of the chart. When given, the readout lines up with the side of its point the
+     * series is not on, so the card does not hide the line running into and out of the point.
+     */
+    targets?: readonly ChartTarget[] | undefined;
   } = $props();
+
+  // Half the readout's usual width, in pixels: a point closer to a plot edge than this would have
+  // a centred readout reach past the edge and cover the axis beside it.
+  const EDGE_ALLOWANCE = 128;
+
+  // Which way the series runs through the active point: `rising` when the next point (or, at the
+  // last point, the previous one) is higher on screen, `falling` when it is lower.
+  const trend = $derived.by(() => {
+    if (!target || !targets) return undefined;
+    const same = targets.filter((candidate) => candidate.seriesId === target.seriesId);
+    const index = same.findIndex((candidate) => candidate.id === target.id);
+    if (index < 0 || same.length < 2) return undefined;
+    const next = same[index + 1];
+    const delta = next ? next.y - target.y : target.y - (same[index - 1]?.y ?? target.y);
+    if (delta === 0) return undefined;
+    return delta < 0 ? ('rising' as const) : ('falling' as const);
+  });
+
+  const resolvedPlacement = $derived.by(() => {
+    const side = placement ?? 'top';
+    const x = target?.x;
+    if (x === undefined || geometry.plotWidth <= 0) return side;
+    const nearStart = x < EDGE_ALLOWANCE;
+    const nearEnd = x > geometry.plotWidth - EDGE_ALLOWANCE;
+    if (nearStart || nearEnd) {
+      const atStart = nearStart && (!nearEnd || x <= geometry.plotWidth - x);
+      // Beside the point, on the plot side, lined up so the series runs away from the card.
+      if (atStart) {
+        return trend === 'rising'
+          ? ('right-start' as const)
+          : trend === 'falling'
+            ? ('right-end' as const)
+            : ('right' as const);
+      }
+      return trend === 'rising'
+        ? ('left-end' as const)
+        : trend === 'falling'
+          ? ('left-start' as const)
+          : ('left' as const);
+    }
+    if (side === 'top' || side === 'bottom') {
+      if (trend === 'rising') return `${side}-end` as const;
+      if (trend === 'falling') return `${side}-start` as const;
+    }
+    return side;
+  });
 
   let anchorElement = $state<HTMLSpanElement | null>(null);
   const outsideClickIgnoreRefs = [() => anchorElement?.ownerDocument.body ?? null];
@@ -35,7 +94,8 @@
   id={`${id}-popover`}
   {open}
   triggerRef={anchorElement}
-  placement="right"
+  placement={resolvedPlacement}
+  sheetBelow={false}
   arrowVisible
   role="group"
   focusManagement="preserve"

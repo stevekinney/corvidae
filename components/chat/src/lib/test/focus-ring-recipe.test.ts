@@ -218,7 +218,7 @@ describe('Chat focus-ring recipes', () => {
   });
 
   test('the elevated composer draws the focus ring around itself, over its shadow, and an outline under forced colours', () => {
-    const focusRules = findRules(styles.input, '.chat-input:has(.chat-input-editor:focus-within)');
+    const focusRules = findRules(styles.input, '.chat-input:focus-within');
     const base = focusRules.find((rule) => !isUnderForcedColors(rule));
     const shadow = declarationValue(base!, 'box-shadow');
     expect(shadow).toContain('var(--cinder-shadow-md)');
@@ -229,11 +229,13 @@ describe('Chat focus-ring recipes', () => {
     // ring stays innermost and the tint surrounds it, so the two are told apart, and forced colours
     // still draw the outline above.
     const [ready] = findRules(styles.input, '.chat-input[data-ready]');
-    expect(declarationValue(ready!, 'box-shadow')).toContain('var(--_chat-input-ready-tint)');
-    const focusedReady = findRules(
-      styles.input,
-      '.chat-input[data-ready]:has(.chat-input-editor:focus-within)',
-    ).find((rule) => !isUnderForcedColors(rule));
+    // Unfocused, a ready draft only turns its border to the accent: a ring there made two composers
+    // read as two focused ones, so no box-shadow is drawn until focus.
+    expect(declarationValue(ready!, 'box-shadow')).toBeUndefined();
+    expect(declarationValue(ready!, 'border-color')).toContain('var(--cinder-accent-solid)');
+    const focusedReady = findRules(styles.input, '.chat-input[data-ready]:focus-within').find(
+      (rule) => !isUnderForcedColors(rule),
+    );
     const focusedShadow = declarationValue(focusedReady!, 'box-shadow') ?? '';
     expect(focusedShadow.indexOf('var(--cinder-ring-color)')).toBeGreaterThan(-1);
     expect(focusedShadow.indexOf('var(--cinder-ring-color)')).toBeLessThan(

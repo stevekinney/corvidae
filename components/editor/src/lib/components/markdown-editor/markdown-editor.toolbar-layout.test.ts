@@ -84,7 +84,15 @@ describe('MarkdownEditor toolbar layout CSS ownership', () => {
     );
     expectDeclaration(nestedToolbarBlock, 'flex', '1 1 0');
     expectDeclaration(nestedToolbarBlock, 'min-width', '0');
-    expectDeclaration(nestedToolbarBlock, 'padding', '0');
+    // The scroller clips on both axes, so it keeps the focus ring's room (width plus offset) as
+    // padding and hands it back as a matching negative margin: a focused button's whole ring shows.
+    expectDeclaration(
+      normalizeCssWhitespace(nestedToolbarBlock),
+      '--_cinder-toolbar-ring-room',
+      'calc( var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px) )',
+    );
+    expectDeclaration(nestedToolbarBlock, 'padding', 'var(--_cinder-toolbar-ring-room)');
+    expectDeclaration(nestedToolbarBlock, 'margin', 'calc(-1 * var(--_cinder-toolbar-ring-room))');
     expectDeclaration(nestedToolbarBlock, 'border', '0');
     expectDeclaration(nestedToolbarBlock, 'border-radius', '0');
     expectDeclaration(nestedToolbarBlock, 'background', 'transparent');
@@ -94,6 +102,15 @@ describe('MarkdownEditor toolbar layout CSS ownership', () => {
     const modeToggleBlock = cssBlock(markdownEditorSource, '.toolbar-mode-toggle');
     expectDeclaration(modeToggleBlock, 'display', 'flex');
     expectDeclaration(modeToggleBlock, 'justify-content', 'flex-end');
+    // The segmented control paints its focus-ring room outside whatever holds it (a negative
+    // margin on both sides), so the box takes that room as padding: without it the box read as
+    // 3px narrower than its content at 320 and 375px (probe UI-001).
+    expectDeclaration(
+      modeToggleBlock,
+      'padding-inline',
+      'calc(var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px))',
+    );
+    expectDeclaration(modeToggleBlock, 'min-inline-size', 'max-content');
     // COR-525 moved the segments into the one built-in mode control component.
     const modeControlSource = await Bun.file(modeControlPath).text();
     expect(modeControlSource).toContain('aria-label="Rich editor"');
@@ -138,6 +155,27 @@ describe('MarkdownEditor toolbar layout CSS ownership', () => {
     );
     expectDeclaration(narrowModeToggleBlock, 'margin-inline-start', '0');
     expect(narrowModeToggleBlock).not.toContain('flex-basis');
+  });
+
+  it('gives the mode switch its own row on a phone so formatting controls keep the width', async () => {
+    const markdownEditorSource = stripCssComments(await Bun.file(markdownEditorPath).text());
+    const phoneContainer = '@container cinder-markdown-editor (max-width: 30rem)';
+
+    expect(markdownEditorSource).toContain(phoneContainer);
+    expectDeclaration(
+      cssBlockAfter(markdownEditorSource, phoneContainer, '.editor-toolbar-wrapper'),
+      'flex-wrap',
+      'wrap',
+    );
+    expectDeclaration(
+      cssBlockAfter(
+        markdownEditorSource,
+        phoneContainer,
+        '.editor-toolbar-wrapper :global(.editor-toolbar)',
+      ),
+      'flex-basis',
+      '100%',
+    );
   });
 
   it('keeps the fixed-position link popover outside the query container', async () => {

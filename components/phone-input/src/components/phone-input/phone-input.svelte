@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+  import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import type {
     PhoneInputCountryCode,
     PhoneInputCountryOption,
@@ -15,6 +16,7 @@
   } from './phone-input.types.ts';
   import { default as Input } from '@lostgradient/input/components/input/index.ts';
   import { default as Select } from '@lostgradient/select/components/select/index.ts';
+  import { CircleAlert } from '@lostgradient/foundation/components/icons/index.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
 
   import {
@@ -388,7 +390,7 @@
     >
       {label}
       {#if resolvedRequired}
-        <span class="cinder-_required-marker" aria-hidden="true"></span>
+        <RequiredMarker />
       {/if}
     </span>
   {/if}
@@ -466,11 +468,13 @@
   {#if error}
     <p
       id={ownErrorId}
-      class="cinder-phone-input-field__error"
+      class="cinder-form-field__error cinder-phone-input-field__error"
+      data-cinder-error=""
       aria-live="polite"
       aria-atomic="true"
     >
-      {error}
+      <CircleAlert size={14} aria-hidden="true" class="cinder-form-field__glyph" />
+      <span class="cinder-form-field__error-body">{error}</span>
     </p>
   {/if}
 </div>

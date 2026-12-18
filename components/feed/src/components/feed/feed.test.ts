@@ -174,7 +174,9 @@ describe('Feed', () => {
     expect(tokensBaseCss).toContain('--cinder-feed-event-rail-size: var(--cinder-space-6)');
     expect(railBlock).toContain('inline-size: var(--cinder-feed-event-rail-size)');
     expect(railBlock).toContain('block-size: var(--cinder-feed-event-rail-size)');
-    expect(connectorBlock).toContain('inset-block-start: var(--cinder-feed-event-rail-size)');
+    expect(connectorBlock).toContain(
+      'inset-block-start: calc(var(--cinder-feed-event-rail-size) + var(--_cinder-feed-event-lift))',
+    );
     expect(connectorBlock).toContain('left: calc(var(--cinder-feed-event-rail-size) / 2)');
     expect(connectorBlock).toContain('transform: translateX(-50%)');
     expect(connectorBlock).not.toContain('inset-block-start: var(--cinder-space-6)');
@@ -260,6 +262,14 @@ describe('Feed log arm', () => {
     expect(notice).not.toBeNull();
     expect(notice?.getAttribute('role')).toBe('status');
     expect(notice?.getAttribute('aria-live')).toBe('polite');
+  });
+
+  test('a stream that is still loading shows no truncation notice above its skeleton rows', () => {
+    const { container } = render(Feed, {
+      props: { ...logProps, truncated: true, loading: true },
+    });
+    expect(container.querySelector('.cinder-feed-log__truncation-notice')).toBeNull();
+    expect(container.querySelector('.cinder-feed-log__loading')).not.toBeNull();
   });
 
   test('scrolling away from the bottom pauses following and shows the resume control', async () => {
@@ -365,5 +375,14 @@ describe('Feed log arm', () => {
 
     expect(following).toBe(true);
     expect(viewport.scrollTop).toBe(400);
+  });
+});
+
+describe('Feed truncation notice size', () => {
+  test('the notice is body size, never a 12px warning line on a grey band', async () => {
+    const css = await Bun.file(new URL('./feed.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-feed-log__truncation-notice \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('font-size: var(--cinder-text-sm)');
+    expect(rule).toContain('color: var(--cinder-status-warning-text)');
   });
 });

@@ -185,3 +185,89 @@ describe('FeedEvent', () => {
     expect(root?.getAttribute('data-cinder-variant')).toBe('icon');
   });
 });
+
+describe('FeedEvent marker', () => {
+  const stylesheet = Bun.file(new URL('./feed-event.css', import.meta.url)).text();
+
+  test('the marker sets the size of the glyph it holds, so an svg fills a 16px box', async () => {
+    const css = await stylesheet;
+    const rule = css.slice(css.indexOf('.cinder-feed-event-icon > :where(svg) {'));
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toContain('inline-size: 1rem');
+    expect(body).toContain('block-size: 1rem');
+  });
+
+  test('the connector reads as a rule on the strong border and never as a raw pixel', async () => {
+    const css = await stylesheet;
+    const rule = css.slice(css.indexOf('.cinder-feed-event::after {'));
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toContain('inline-size: var(--cinder-border-width)');
+    expect(body).toContain('background: var(--cinder-border-strong)');
+  });
+
+  test('a minimal row runs its connector from the dot, not from the rail box', async () => {
+    const css = await stylesheet;
+    const rule = css.slice(
+      css.indexOf(".cinder-feed-event[data-cinder-variant='minimal']::after {"),
+    );
+    const body = rule.slice(0, rule.indexOf('}\n'));
+    expect(body.replaceAll(/\s+/g, ' ')).toContain(
+      'var(--cinder-feed-event-rail-size) + var(--_cinder-feed-event-dot-size)',
+    );
+  });
+
+  test('the rail is lifted so its centre is the centre of the first line of text', async () => {
+    const css = await stylesheet;
+    expect(css).toContain(
+      '--_cinder-feed-event-lift: calc((1lh - var(--cinder-feed-event-rail-size)) / 2)',
+    );
+    const rail = css.slice(css.indexOf('.cinder-feed-event-rail {'));
+    expect(rail.slice(0, rail.indexOf('}'))).toContain(
+      'margin-block-start: var(--_cinder-feed-event-lift)',
+    );
+  });
+});
+
+describe('FeedEvent tone is never colour alone', () => {
+  test('a toned event carries the tone in words for assistive technology, a neutral one none', () => {
+    const { icon: _icon, ...minimalProps } = baseProps;
+    const toned = render(FeedEvent, {
+      props: { ...minimalProps, variant: 'minimal', tone: 'warning' },
+    });
+    expect(
+      toned.container.querySelector('.cinder-feed-event-content .cinder-sr-only')?.textContent,
+    ).toBe('Warning:');
+    const neutral = render(FeedEvent, {
+      props: { ...minimalProps, variant: 'minimal' },
+    });
+    expect(
+      neutral.container.querySelector('.cinder-feed-event-content .cinder-sr-only'),
+    ).toBeNull();
+  });
+});
+
+describe('FeedEvent connector and shapes', () => {
+  test('the connector reaches a following dot and stops at a following icon', async () => {
+    const css = await Bun.file(new URL('./feed-event.css', import.meta.url)).text();
+    expect(css).toContain(
+      ".cinder-feed-event:has(+ [data-cinder-variant='minimal'])[data-cinder-variant='icon']::after",
+    );
+    expect(css).toContain(
+      ".cinder-feed-event:has(+ [data-cinder-variant='icon'])[data-cinder-variant='minimal']::after",
+    );
+  });
+
+  test('warning and error markers have their own shapes, not only their own colours', async () => {
+    const css = await Bun.file(new URL('./feed-event.css', import.meta.url)).text();
+    expect(css).toMatch(/data-cinder-tone='warning'\] \.cinder-feed-event-dot \{[^}]*clip-path/);
+    expect(css).toMatch(/data-cinder-tone='error'\] \.cinder-feed-event-dot \{[^}]*clip-path/);
+  });
+});
+
+describe('FeedEvent marker ink', () => {
+  test('every tone draws accent-contrast on its marker, never a per-status contrast token', async () => {
+    const css = await Bun.file(new URL('./feed-event.css', import.meta.url)).text();
+    expect(css).not.toMatch(/color: var\(--cinder-status-[a-z]+-contrast\)/);
+    expect(css.match(/color: var\(--cinder-accent-contrast\)/g)?.length).toBe(4);
+  });
+});

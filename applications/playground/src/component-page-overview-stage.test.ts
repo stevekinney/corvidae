@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 
+import { stripExampleHarness } from '@lostgradient/component-tooling/scripts/lib/strip-example-harness.ts';
 import {
   describeOverviewStage,
   selectOverviewExample,
@@ -10,7 +11,6 @@ import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
 import { discoverComponents, discoverExamples } from './discover.ts';
 import { exampleFilePath } from './example-files.test-support.ts';
 import { readExampleMetadata } from './example-metadata.ts';
-import { stripExampleHarness } from './strip-example-harness.ts';
 
 describe('selectOverviewExample', () => {
   const plain = { scenario: 'a', title: 'A' };

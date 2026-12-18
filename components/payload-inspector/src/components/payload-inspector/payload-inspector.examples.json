@@ -19,13 +19,97 @@
       "id": "edge-cases",
       "title": "Edge cases",
       "description": "Demonstrates null, invalid JSON, and empty payload states in the inspector.",
-      "code": "<script lang=\"ts\">\n  import { Button } from '@lostgradient/cinder';\n  import { PayloadInspector } from '@lostgradient/cinder';\n\n  type Scenario = 'empty' | 'null' | 'invalid-json' | 'truncated' | 'primitive';\n\n  let scenario = $state<Scenario>('empty');\n\n  const scenarios: Record<Scenario, { value?: unknown; truncated?: boolean; label: string }> = {\n    empty: { value: undefined, label: 'No payload' },\n    null: { value: null, label: 'Null value' },\n    'invalid-json': { value: '{ not valid json at all', label: 'Invalid JSON string' },\n    truncated: { value: { partial: 'data', more: '...' }, truncated: true, label: 'Truncated' },\n    primitive: { value: 42, label: 'Number primitive' },\n  };\n\n  const current = $derived(scenarios[scenario]);\n</script>\n\n<div style=\"display: flex; flex-direction: column; gap: 1rem;\">\n  <div style=\"display: flex; gap: 0.5rem; flex-wrap: wrap;\">\n    {#each Object.keys(scenarios) as key (key)}\n      <Button\n        variant={scenario === key ? 'primary' : 'secondary'}\n        size=\"sm\"\n        onclick={() => (scenario = key as Scenario)}\n      >\n        {scenarios[key as Scenario].label}\n      </Button>\n    {/each}\n  </div>\n\n  <PayloadInspector value={current.value} truncated={current.truncated ?? false} />\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Button, PayloadInspector } from '@lostgradient/cinder';\n\n  type Scenario =\n    | 'empty'\n    | 'null'\n    | 'invalid-json'\n    | 'truncated'\n    | 'primitive'\n    | 'streaming'\n    | 'secrets'\n    | 'oversize'\n    | 'failed';\n\n  let scenario = $state<Scenario>('empty');\n\n  type ScenarioProps = {\n    value?: unknown;\n    truncated?: boolean;\n    streaming?: boolean;\n    failed?: boolean;\n    maxBytes?: number;\n    redact?: string[];\n    emptyLabel?: string;\n    label: string;\n  };\n\n  const scenarios: Record<Scenario, ScenarioProps> = {\n    empty: { value: undefined, emptyLabel: 'This tool call takes no input.', label: 'No payload' },\n    null: { value: null, label: 'Null value' },\n    'invalid-json': { value: '{ not valid json at all', label: 'Invalid JSON string' },\n    truncated: { value: { partial: 'data', more: '...' }, truncated: true, label: 'Truncated' },\n    primitive: { value: 42, label: 'Number primitive' },\n    streaming: {\n      value: '{\"orderId\": 4471, \"amount\": \"$42.00\", \"reason\": \"Arriv',\n      streaming: true,\n      label: 'Streaming',\n    },\n    secrets: {\n      value: { orderId: 4471, authorization: 'Bearer abc123', apiKey: 'sk_live_9f2' },\n      redact: ['authorization', 'apiKey'],\n      label: 'Secrets masked',\n    },\n    oversize: { value: { blob: 'x'.repeat(4096) }, maxBytes: 1024, label: 'Over the size limit' },\n    failed: { failed: true, label: 'Failed to load' },\n  };\n\n  const current = $derived(scenarios[scenario]);\n</script>\n\n<div style=\"display: flex; flex-direction: column; gap: 1rem;\">\n  <div style=\"display: flex; gap: 0.5rem; flex-wrap: wrap;\">\n    {#each Object.keys(scenarios) as key (key)}\n      <Button\n        variant={scenario === key ? 'primary' : 'secondary'}\n        size=\"sm\"\n        onclick={() => (scenario = key as Scenario)}\n      >\n        {scenarios[key as Scenario].label}\n      </Button>\n    {/each}\n  </div>\n\n  <PayloadInspector\n    value={current.value}\n    truncated={current.truncated ?? false}\n    streaming={current.streaming ?? false}\n    failed={current.failed ?? false}\n    onRetry={() => (scenario = 'empty')}\n    {...current.maxBytes === undefined ? {} : { maxBytes: current.maxBytes }}\n    {...current.redact === undefined ? {} : { redact: current.redact }}\n    {...current.emptyLabel === undefined ? {} : { emptyLabel: current.emptyLabel }}\n  />\n</div>\n"
     },
     {
       "id": "patch",
       "title": "A patch in the payload",
       "description": "A unified patch goes through the diff viewer: line breaks stay, the first two changed lines show, the count sits beside the label and Show all opens the rest. A file path is set in monospace.",
       "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n\n  const patch = [\n    '--- a/release-notes.md',\n    '+++ b/release-notes.md',\n    '@@ -12,3 +12,5 @@',\n    ' # Release notes',\n    '-Refunds are sent at once.',\n    '+Refunds now ask for approval before money moves.',\n    '+Large refunds go to a person.',\n    '+Nothing is sent without a note.',\n    ' Thanks for reading.',\n    '',\n  ].join('\\n');\n</script>\n\n<PayloadInspector value={{ path: 'release-notes.md', patch }} label=\"Input\" />\n"
+    },
+    {
+      "id": "empty-values",
+      "title": "Empty, none and yes or no",
+      "description": "An empty string reads \"Empty\" and null reads \"None\", both in muted italics. Booleans read \"Yes\" and \"No\". The JSON view keeps \"\", null, false and true.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n  const order = { orderId: 4471, giftNote: '', coupon: null, giftWrap: false, insured: true };\n</script>\n\n<PayloadInspector value={order} label=\"Input\" />\n"
+    },
+    {
+      "id": "failed-to-load",
+      "title": "The payload fails to load",
+      "description": "When the payload cannot be loaded the card keeps its header, hides the switch, shows Copy disabled, and the body says so in red with a Try again button.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n</script>\n\n<PayloadInspector label=\"Result\" failed onRetry={() => undefined} />\n"
+    },
+    {
+      "id": "invalid-json",
+      "title": "Invalid JSON",
+      "description": "When the stored value cannot be parsed, Fields is unavailable and the switch is disabled, the header reads \"Text\" in place of a count, and a warning sits above the raw text. Copy still works and reads \"Copy text\".",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n</script>\n\n<PayloadInspector value={'{ not valid json at all'} label=\"Input\" />\n"
+    },
+    {
+      "id": "json-view",
+      "title": "The JSON view",
+      "description": "The JSON view is a flat code block with a faint fill, muted keys and no border inside the card. It always shows the stored payload with its raw keys.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n  const order = { orderId: 4471, amount: '$42.00', reason: 'Arrived damaged' };\n</script>\n\n<PayloadInspector value={order} label=\"Input\" view=\"json\" />\n"
+    },
+    {
+      "id": "long-key",
+      "title": "A long key and a long unbroken value",
+      "description": "A key too long for its column cuts to one line with an ellipsis, and a tooltip carries the whole key with its length. A value with no spaces breaks anywhere and never overflows the card.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n  const longKey = `order_notes_exception_${'handling_'.repeat(300)}`.slice(0, 2000);\n  const payload = {\n    orderId: 4471,\n    [longKey]: 'Escalate to a manager',\n    trackingCode: 'TRK'.concat('A1B2C3D4E5F6'.repeat(12)),\n  };\n</script>\n\n<PayloadInspector value={payload} label=\"Input\" />\n"
+    },
+    {
+      "id": "long-text",
+      "title": "Long text",
+      "description": "Text longer than two lines clamps with Show all and is never squeezed into a grid column. A payload over 1 KB adds its size to the count, and the JSON view keeps the stored text with its \\n escapes.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n  const message = [\n    'Hi, the parcel for order 4471 arrived on Monday and the box was crushed on one corner.',\n    'The lamp inside is cracked along the base and the shade is bent, so I cannot use it as it is.',\n    'I took photos of the box and the lamp before I opened anything else, and I can send them on if that helps.',\n    'I would rather have a refund than a replacement, because the same carrier would deliver the replacement.',\n    'Please tell me what you need from me, and how long the refund takes once you have it.',\n    'Thank you for looking at this so quickly, I know it is a busy week for you.',\n  ].join('\\n');\n  const payload = { orderId: 4471, message: message.repeat(3) };\n</script>\n\n<PayloadInspector value={payload} label=\"Input\" />\n"
+    },
+    {
+      "id": "many-pairs",
+      "title": "Many short pairs",
+      "description": "Eight short pairs wrap into a key and value grid sized to its content, not stretched across the card. Dates read as dates and everything else as stored.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n  const order = {\n    orderId: 4471,\n    amount: '$42.00',\n    reason: 'Arrived damaged',\n    status: 'delivered',\n    customer: 'Dana Whitfield',\n    currency: 'USD',\n    carrier: 'Parcelly',\n    shippedOn: '2026-10-24',\n  };\n</script>\n\n<PayloadInspector value={order} label=\"Input\" />\n"
+    },
+    {
+      "id": "mixed-array",
+      "title": "An array of mixed objects",
+      "description": "When array items do not share keys no table is drawn: each item is its own block of fields, headed \"Item 1 of 3\" and so on. Only a uniform array becomes a table.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n  const payload = {\n    history: [\n      { type: 'refund', orderId: 4471, amount: '$42.00' },\n      { type: 'note', text: 'Customer called about the photo', author: 'Dana Whitfield' },\n      { type: 'email', to: 'dana@example.com' },\n    ],\n  };\n</script>\n\n<PayloadInspector value={payload} label=\"Input\" />\n"
+    },
+    {
+      "id": "over-the-limit",
+      "title": "Over the size limit",
+      "description": "Over the maxBytes limit the card renders nothing and shows no switch: the header holds only the size and Copy, and the body says why with a Download JSON button.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n  // About 4.2 MB of text, over the 1 MB the card shows.\n  const payload = { log: 'x'.repeat(4_404_019) };\n</script>\n\n<PayloadInspector value={payload} label=\"Result\" maxBytes={1_048_576} />\n"
+    },
+    {
+      "id": "secrets-by-name",
+      "title": "Secrets masked by key name",
+      "description": "With no schema to say which values are secret, a property whose name reads as one (token, key, password, authorization) is masked as a fallback. Pass redact to name the secret paths, or an empty list to hide nothing.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n  const request = {\n    email: 'ada@example.com',\n    password: 'correct-horse-battery',\n    sessionToken: 'tok_8f3a91',\n  };\n</script>\n\n<PayloadInspector value={request} label=\"Sign-in request\" />\n"
+    },
+    {
+      "id": "secrets-masked",
+      "title": "Secret fields masked",
+      "description": "Values the caller names as secret paths are masked in both views and in Copy before any layout runs: the Fields view shows bullets and the word \"Hidden\", and the JSON view shows bullets. Secrets are never revealed here.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n  const request = {\n    orderId: 4471,\n    authorization: 'Bearer abc123',\n    apiKey: 'sk_live_9f2',\n  };\n</script>\n\n<PayloadInspector value={request} label=\"Input\" redact={['authorization', 'apiKey']} />\n"
+    },
+    {
+      "id": "shapes",
+      "title": "Shapes of data",
+      "description": "A few short pairs read as one line, a nested object as a collapsible tree, an array of scalars as a bulleted list, and an array of uniform objects as a table with Load more.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n\n  const few = { orderId: 4471, amount: '$42.00' };\n  const tree = {\n    notify: { email: 'ops@example.com', slack: '#refunds' },\n    retries: 3,\n    attachments: [{ name: 'photo.png' }, { name: 'receipt.pdf' }],\n  };\n  const lists = {\n    recipients: ['dana@example.com', 'ops@example.com', 'billing@example.com'],\n    items: Array.from({ length: 40 }, (_, index) => ({\n      sku: `SKU-${1000 + index * 7}`,\n      qty: (index % 3) + 1,\n      price: 900 + index * 35,\n    })),\n  };\n</script>\n\n<div style=\"display: flex; flex-direction: column; gap: 1rem;\">\n  <PayloadInspector value={few} label=\"A few short pairs\" />\n  <PayloadInspector value={tree} label=\"A nested object\" />\n  <PayloadInspector value={lists} label=\"Lists and tables\" />\n</div>\n"
+    },
+    {
+      "id": "single-scalar",
+      "title": "A single value",
+      "description": "A payload that is not an object shows the value alone: no key and no grid, the count reads \"1 value\", and the JSON view quotes it.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n</script>\n\n<PayloadInspector value=\"order-4471\" label=\"Input\" />\n"
+    },
+    {
+      "id": "streaming",
+      "title": "Still streaming in",
+      "description": "While a payload streams, fields appear as they complete and the last shows a spinner with \"Receiving…\". The count reads \"so far\", Copy waits for the end, and the JSON view shows the partial text.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n</script>\n\n<PayloadInspector\n  value={'{\"orderId\": 4471, \"amount\": \"$42.00\", \"reason\": \"Arriv'}\n  label=\"Input\"\n  streaming\n/>\n"
     }
   ]
 }

@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import type { TreeItemProps } from './tree-item.types.ts';
   import { tick, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
@@ -15,6 +16,7 @@
   } from '../../_internal/tree-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
+  import { exposeCutTitle } from '@lostgradient/foundation/_internal/cut-text.svelte.ts';
   import { TreeItemAsyncLoader } from './tree-item-async-load.svelte.ts';
   import { TreeItemDragHandlers } from './tree-item-drag.svelte.ts';
   import { splitLabelForHighlight } from './tree-item-label-highlight.ts';
@@ -464,7 +466,8 @@
   {/if}
   <span
     aria-hidden="true"
-    class="cinder-tree-item__label cinder-_truncate"
+    class="cinder-tree-item__label"
+    {@attach exposeCutTitle}
     ondblclick={handleLabelDoubleClick}>{@render visibleLabel()}</span
   >
   {#if count !== undefined}
@@ -513,7 +516,7 @@
   <span id={`${treeItemElementId}-label`} class="cinder-sr-only"
     >{label}{#if count !== undefined}{`, ${count}`}{/if}</span
   >
-  <div class="cinder-tree-item__row">
+  <div class="cinder-tree-item__row" style:--_cinder-tree-depth={level - 1}>
     {#if isBranch && !filterForcedOpen}
       <button
         type="button"
@@ -542,7 +545,7 @@
         onclickcapture={dragHandlers.handleClick}
         onkeydown={dragHandlers.handleKeyboard}
       >
-        <span aria-hidden="true">::</span>
+        <GripVertical size={16} aria-hidden="true" />
       </button>
     {/if}
 
@@ -603,6 +606,7 @@
         {disabled}
         tabindex="-1"
         aria-hidden="true"
+        aria-labelledby={`${treeItemElementId}-label`}
         onclick={handleCheckboxActivation}
       />
       <!--

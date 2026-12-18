@@ -100,6 +100,15 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-3) var(--cinder-space-4);
+    /* The row never claims more than its box: a wrapping flex row sized to its widest child ran two
+       pixels past a 320px column. */
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .cinder-call-to-action__actions > * {
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .cinder-call-to-action[data-cinder-layout='centered'] .cinder-call-to-action__actions {

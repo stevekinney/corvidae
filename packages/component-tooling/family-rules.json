@@ -25,10 +25,13 @@
         "line-chart",
         "donut-chart",
         "matrix-chart",
+        "radar-chart",
+        "ring-chart",
         "spectrum-chart",
         "sparkbar",
         "spectrogram",
-        "waveform"
+        "waveform",
+        "_chart-state"
       ],
       "reason": "they share the chart internals"
     },

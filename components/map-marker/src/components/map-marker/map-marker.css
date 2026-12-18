@@ -5,7 +5,7 @@
  *
  * An anchored pin: a pill over a 10px rotated square whose point marks the place. The button is
  * at least 44px in both directions. Live is a filled pill with a dot, idle an outlined pill that
- * shows its start time, selected is raised with a ring, and a cluster is a round count.
+ * shows its start time, selected is a heavy-edged raised pill, and a cluster is a round count.
  * ======================================== */
 
   /* The fill and the ink are corpus tokens (`--cinder-map-marker-fill` and `-ink`, and the
@@ -39,25 +39,55 @@
     align-items: center;
     justify-content: center;
     gap: var(--cinder-space-1-5);
+    /* Above the anchor, so the pill's own border runs unbroken across the join and the tail reads
+       as coming out from under it. */
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
     min-block-size: 2rem;
     min-inline-size: 2rem;
+    /* A long name or a larger text size never pushes the pill past this; the label ellipsizes and
+       the button's accessible name still carries the whole text. */
+    max-inline-size: 16rem;
     padding-inline: var(--cinder-space-3);
-    border: 1px solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-full);
     background: var(--_cinder-map-marker-fill);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
 
-  /* The anchor is a 10px square turned 45 degrees; its lower corner is the point on the map. */
+  .cinder-map-marker__label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* The anchor is a 12px square turned 45 degrees, centred on the pill's lower edge, so half of it
+     sits behind the pill and its lower corner, about 8px below, is the point on the map. The same
+     border colour and fill as the pill, in every state, keep the two drawn as one shape. */
   .cinder-map-marker__anchor {
-    inline-size: 10px;
-    block-size: 10px;
+    flex: none;
+    inline-size: 12px;
+    block-size: 12px;
     margin-block-start: -6px;
-    border-block-end: 1px solid var(--cinder-border-control);
-    border-inline-end: 1px solid var(--cinder-border-control);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-control);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-control);
     background: var(--_cinder-map-marker-fill);
-    transform: translateY(-1px) rotate(45deg);
+    transform: rotate(45deg);
+  }
+
+  /* The marker answers the pointer: it lifts on hover and presses in while held. */
+  .cinder-map-marker:hover:not([data-state='selected']) {
+    transform: translateY(-1px);
+  }
+
+  .cinder-map-marker:hover > .cinder-map-marker__body {
+    box-shadow: var(--cinder-shadow-sm);
+  }
+
+  .cinder-map-marker:active:not([data-state='selected']) {
+    transform: scale(0.96);
   }
 
   .cinder-map-marker__icon {
@@ -83,20 +113,32 @@
     border-color: var(--cinder-map-marker-live-fill);
   }
 
+  /* Selected keeps the idle pill's own fill and takes a heavy two-tone edge and a raised shadow.
+   * It is never the inverted pill, which is the live marker's: a map holding a live and a selected
+   * marker would otherwise show two pins that look the same. The edge is flush (no gap), so it is a
+   * different cue from the offset focus ring: a marker that is both selected and focused shows
+   * both, and one that is only selected never looks focused. It does not move or scale, so it
+   * stays on its siblings' baseline and its tail keeps the same 12px as theirs. */
   .cinder-map-marker[data-state='selected'] {
     z-index: 1;
-    transform: translateY(-4px) scale(1.08);
   }
 
   .cinder-map-marker[data-state='selected']
     > :is(.cinder-map-marker__body, .cinder-map-marker__anchor) {
-    border-color: var(--cinder-border-strong);
+    border-color: var(--cinder-border-contrast);
   }
 
   .cinder-map-marker[data-state='selected'] > .cinder-map-marker__body {
     box-shadow:
-      var(--cinder-shadow-md),
-      0 0 0 3px var(--cinder-ring-color);
+      0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),
+      var(--cinder-shadow-md);
+  }
+
+  /* Selected is already raised, so hovering it deepens the shadow rather than lifting it. */
+  .cinder-map-marker[data-state='selected']:hover > .cinder-map-marker__body {
+    box-shadow:
+      0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),
+      var(--cinder-shadow-lg);
   }
 
   .cinder-map-marker[data-state='cluster'] > .cinder-map-marker__body {
@@ -109,8 +151,11 @@
     outline: none;
   }
 
+  /* An offset two-tone ring reads on a filled or an inverted pill alike. */
   .cinder-map-marker:focus-visible > .cinder-map-marker__body {
-    box-shadow: 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
   }
 
   @media (forced-colors: active) {
@@ -119,8 +164,15 @@
       border-color: CanvasText;
     }
 
+    /* Box shadows are dropped in forced colours, so the focus ring is an outline there, and a
+     * selected marker (which has only a shadow) keeps a heavier edge. */
+    .cinder-map-marker:focus-visible > .cinder-map-marker__body {
+      outline: var(--cinder-ring-width) solid Highlight;
+      outline-offset: var(--cinder-ring-offset);
+    }
+
     .cinder-map-marker[data-state='selected'] > .cinder-map-marker__body {
-      outline: 3px solid Highlight;
+      border-width: 3px;
     }
   }
 

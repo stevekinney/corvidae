@@ -31,6 +31,7 @@ Hover-and-focus triggered rich preview card for non-interactive contextual conte
 
 - The floating content contains focusable controls — use popover.
 - The trigger needs a short accessible description — use tooltip.
+- The information is needed only inside the card; touch has no hover, so the trigger's own destination must show it too.
 
 ## Props
 

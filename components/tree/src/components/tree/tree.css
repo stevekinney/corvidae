@@ -18,6 +18,9 @@
   .cinder-tree[data-cinder-virtualized] {
     display: block;
     overflow: auto;
+    /* A gap the width of the ring: the focused first or last row's inset ring and the frame the
+       tree sits in no longer merge into one thick line. */
+    padding: var(--cinder-space-0-5);
   }
 
   .cinder-tree__virtual-spacer {
@@ -40,11 +43,12 @@
     min-block-size: var(--cinder-control-height-md);
     padding-block: var(--cinder-space-1, 0.25rem);
     padding-inline: var(--cinder-space-2, 0.5rem);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     background: var(--cinder-control-background);
     color: var(--cinder-text-default);
     font: inherit;
+    font-size: max(1em, var(--_cinder-field-text-floor));
   }
 
   .cinder-tree__filter-input:focus-visible {
@@ -88,7 +92,7 @@
     min-block-size: 2rem;
     padding-block: var(--cinder-space-1, 0.25rem);
     padding-inline: var(--cinder-space-2, 0.5rem);
-    border: 1px solid var(--cinder-border-control, currentColor);
+    border: var(--cinder-border-width) solid var(--cinder-border-control, currentColor);
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-surface, transparent);
     color: var(--cinder-text-default, currentColor);
@@ -126,15 +130,16 @@
    the entire subtree that the outer .cinder-tree-item div also wraps. The
    tabindex/role attributes stay on the outer .cinder-tree-item. */
   .cinder-tree-item:focus-visible > .cinder-tree-item__row,
-  .cinder-tree-item[data-cinder-focused] > .cinder-tree-item__row {
+  .cinder-tree:focus-within .cinder-tree-item[data-cinder-focused] > .cinder-tree-item__row {
     outline: var(--cinder-ring-width) solid transparent;
+    outline-offset: calc(-1 * var(--cinder-ring-width));
     box-shadow: inset 0 0 0 var(--cinder-ring-width)
       var(--_cinder-tree-item-ring, var(--cinder-ring-color));
   }
 
   @media (forced-colors: active) {
     .cinder-tree-item:focus-visible > .cinder-tree-item__row,
-    .cinder-tree-item[data-cinder-focused] > .cinder-tree-item__row {
+    .cinder-tree:focus-within .cinder-tree-item[data-cinder-focused] > .cinder-tree-item__row {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: calc(var(--cinder-ring-width) * -1);
       box-shadow: none;
@@ -151,16 +156,33 @@
      * comfortable margin while staying compact in dense trees. */
     min-block-size: 2.25rem;
     padding-block: var(--cinder-space-1, 0.25rem);
-    padding-inline: var(--cinder-space-2, 0.5rem);
+    padding-inline-end: var(--cinder-space-2, 0.5rem);
+    padding-inline-start: calc(
+      var(--cinder-space-2, 0.5rem) + var(--_cinder-tree-depth, 0) * var(--cinder-space-4, 1rem)
+    );
     border-radius: var(--cinder-radius-sm);
     user-select: none;
   }
 
+  /* The chevron is drawn small but its button is 24px square, the least a pointer or a finger can
+   * reliably hit; the spacer takes the same width so a leaf's label lines up with a branch's. */
   .cinder-tree-item__disclosure,
   .cinder-tree-item__disclosure-spacer {
     flex: 0 0 auto;
-    inline-size: 1rem;
-    block-size: 1rem;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+  }
+
+  /* A row that can be selected or opened shows it: the pointer and a hover fill. */
+  .cinder-tree-item:not([data-cinder-disabled]) > .cinder-tree-item__row {
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .cinder-tree-item:not([data-cinder-disabled], [data-cinder-selected])
+      > .cinder-tree-item__row:hover {
+      background-color: var(--cinder-surface-hover);
+    }
   }
 
   .cinder-tree-item__disclosure {
@@ -186,6 +208,16 @@
 
   .cinder-tree-item__disclosure[aria-expanded='true'] > span {
     transform: rotate(45deg);
+  }
+
+  @media (hover: hover) {
+    .cinder-tree-item__disclosure:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
+  .cinder-tree-item__disclosure:active {
+    background: var(--cinder-surface-pressed);
   }
 
   .cinder-tree-item__disclosure:focus-visible {
@@ -226,6 +258,13 @@
     padding: 0;
   }
 
+  @media (hover: hover) {
+    .cinder-tree-item__drag-handle:hover {
+      background: var(--cinder-surface-hover);
+      color: var(--cinder-text-default);
+    }
+  }
+
   .cinder-tree-item__drag-handle:active,
   .cinder-tree-item[data-cinder-dragging] .cinder-tree-item__drag-handle {
     cursor: grabbing;
@@ -244,13 +283,24 @@
     }
   }
 
-  /* Long labels must not force the tree wider than its container or overlap the
-   * checkbox at narrow (mobile) widths. The element also carries `cinder-_truncate`
-   * (the shared utility), which supplies overflow:hidden / text-overflow:ellipsis /
-   * white-space:nowrap. Only the flex-grow behaviour is tree-specific. */
+  /* A label wraps, so two siblings that differ only at the end can always be told apart: a title
+   * attribute never shows on a touch screen, so a label cut with an ellipsis would be unreadable
+   * there. Wrapping also keeps a long label from forcing the tree wider than its container or
+   * overlapping the checkbox at narrow (mobile) widths. */
   .cinder-tree-item__label {
     flex: 1 1 auto;
     min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* The virtualized tree is the exception: its rows are one fixed height, so a label there ends in
+   * an ellipsis and keeps its title. This lives here, not on the shared truncate utility, because an
+   * unlayered utility would outrank this layer. */
+  .cinder-tree[data-cinder-virtualized] .cinder-tree-item__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* An icon or swatch, then the name with an ellipsis, then a right-aligned count in tabular figures. */
@@ -336,11 +386,12 @@
     min-block-size: var(--cinder-control-height-sm);
     padding-block: var(--cinder-space-1, 0.25rem);
     padding-inline: var(--cinder-space-2, 0.5rem);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     background: var(--cinder-control-background);
     color: var(--cinder-text-default);
     font: inherit;
+    font-size: max(1em, var(--_cinder-field-text-floor));
   }
 
   .cinder-tree-item__rename-input:focus-visible {
@@ -363,7 +414,9 @@
   .cinder-tree-item__children {
     display: flex;
     flex-direction: column;
-    padding-inline-start: var(--cinder-space-4, 1rem);
+    /* No indent here: each row indents its own content by its depth, so a selected, hovered or
+     * focused row fills the tree's full width and every depth's highlight shares one left edge. */
+    padding-inline-start: 0;
   }
 
   .cinder-tree__empty {

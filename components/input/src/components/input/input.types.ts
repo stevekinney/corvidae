@@ -67,7 +67,11 @@ export type InputProps = Omit<HTMLInputAttributes, 'class' | 'size'> &
     required?: boolean;
     /** Appends "Optional" to the visible label. Do not combine with `required`; required wins. */
     optional?: boolean;
-    /** Input type controlling the browser's built-in validation and keyboard. Default `"text"`. */
+    /**
+     * Input type controlling the browser's built-in validation and keyboard. Default `"text"`.
+     * `"email"` also defaults `autocapitalize="none"`, `spellcheck={false}` and
+     * `autocomplete="email"`; pass your own attribute to replace one.
+     */
     type?: InputType;
     /**
      * Visual style. `"code"` applies a shared monospace metric set (font-family, font-size,

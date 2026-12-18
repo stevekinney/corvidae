@@ -12,7 +12,7 @@ Activates the associated dropdown menu on click or keyboard interaction.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `caretVisible` | `boolean` | no | — | Render the trailing disclosure caret. Defaults to true. |
+| `caretVisible` | `boolean` | no | `true` | Render the trailing disclosure caret. |
 | `class` | `string` | no | — | Additional class names merged with the component's root class. |
 | `iconOnly` | `boolean` | no | `false` | The trigger shows only an icon (its name in visually hidden text): it is drawn square, as tall as it is wide, at its size, so a "More actions" menu in a row of buttons is a square, never a pill. Pair it with `caretVisible={false}`. |
 | `mutating` | `boolean` | no | `false` | Marks a menu of actions that change something. Inside a stale `<StaleRegion>` the trigger goes inert: it keeps focus and carries `aria-disabled`, the menu does not open, and the region's reason describes it. It returns by itself when the region stops being stale. |

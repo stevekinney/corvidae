@@ -90,6 +90,35 @@ describe('MultiSelect', () => {
     );
   });
 
+  test('a docked sheet has a scrim, a grabber and the field label, as a Combobox sheet does', async () => {
+    const css = await Bun.file(new URL('./multi-select.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-multi-select__panel\[data-cinder-sheet='docked'\] \{[^}]*0 0 0 100vmax var\(--cinder-modal-backdrop, var\(--cinder-overlay-backdrop\)\)/s,
+    );
+    expect(css).toContain(".cinder-multi-select__panel[data-cinder-sheet='docked']::before");
+
+    const { container } = render(MultiSelect, {
+      props: { id: 'fruits', label: 'Fruits', items, sheetBelow: '99999px' },
+    });
+    await openMenu(container);
+    const panel = container.querySelector('.cinder-multi-select__panel');
+    expect(panel?.getAttribute('data-cinder-sheet')).toBe('docked');
+    expect(panel?.querySelector('.cinder-multi-select__sheet-title')?.textContent).toBe('Fruits');
+    // A visible Done closes the sheet; the scrim and Escape are not the only way out.
+    const done = panel?.querySelector<HTMLButtonElement>('.cinder-multi-select__sheet-done');
+    expect(done?.textContent?.trim()).toBe('Done');
+    done?.click();
+    flushSync();
+    expect(container.querySelector('.cinder-multi-select__panel')).toBeNull();
+  });
+
+  test('the filter input has the field inline padding so typed text clears the edge', async () => {
+    const css = await Bun.file(new URL('./multi-select.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-multi-select__filter \{[^}]*padding-inline: var\(--cinder-space-3\);/s,
+    );
+  });
+
   test('owns checkbox box styles so a standalone import stays visible', async () => {
     const css = await Bun.file(
       new URL(
@@ -111,7 +140,9 @@ describe('MultiSelect', () => {
     const boxRuleEnd = css.indexOf('}', boxRuleStart);
     expect(boxRuleStart).toBeGreaterThan(-1);
     const checkboxBoxRule = css.slice(boxRuleStart, boxRuleEnd);
-    expect(checkboxBoxRule).toContain('border: 1px solid var(--cinder-control-border)');
+    expect(checkboxBoxRule).toContain(
+      'border: var(--cinder-border-width) solid var(--cinder-control-border)',
+    );
     expect(checkboxBoxRule).toContain('background: var(--cinder-surface-raised)');
 
     expect(css).toContain('.cinder-multi-select__checkbox-box[data-cinder-checked] {');
@@ -165,8 +196,8 @@ describe('MultiSelect', () => {
     await fireEvent.mouseDown(apple);
 
     const trigger = container.querySelector('#fruits');
-    // The summary carries the count; no separate count chip repeats it.
-    expect(trigger?.textContent?.trim()).toBe('1 selected');
+    // The summary names the selection; no separate count chip repeats it.
+    expect(trigger?.textContent?.trim()).toBe('Apple');
     expect(container.querySelector('.cinder-multi-select__count')).toBeNull();
     expect(apple.getAttribute('aria-selected')).toBe('true');
     expect(
@@ -274,7 +305,7 @@ describe('MultiSelect', () => {
     ).map((input) => input.value);
 
     expect(hidden).toEqual(['apple', 'banana']);
-    expect(container.querySelector('#fruits')?.textContent).toContain('2 selected');
+    expect(container.querySelector('#fruits')?.textContent).toContain('Apple +1');
   });
 
   test('ignores orphan selected ids for summary and form serialization', () => {
@@ -290,7 +321,41 @@ describe('MultiSelect', () => {
     ).map((input) => input.value);
 
     expect(hidden).toEqual(['apple', 'banana']);
-    expect(container.querySelector('#fruits')?.textContent).toContain('2 selected');
+    expect(container.querySelector('#fruits')?.textContent).toContain('Apple +1');
+  });
+
+  test('a single selection shows its own label and several show the first with a count', () => {
+    const one = render(MultiSelect, { id: 'one', items, selectedIds: ['banana'] });
+    expect(one.container.querySelector('#one')?.textContent?.trim()).toBe('Banana');
+    const many = render(MultiSelect, {
+      id: 'many',
+      items,
+      selectedIds: ['banana', 'apple', 'apricot'],
+    });
+    expect(
+      many.container.querySelector('#many .cinder-multi-select__summary-text')?.textContent,
+    ).toBe('Banana');
+    expect(
+      many.container.querySelector('#many .cinder-multi-select__summary-count')?.textContent,
+    ).toBe(' +2');
+  });
+
+  test('the summary titles every chosen label so "+N" never hides what else is selected, and the trigger answers hover', async () => {
+    const many = render(MultiSelect, {
+      id: 'titled',
+      items,
+      selectedIds: ['banana', 'apple'],
+    });
+    const summary = many.container.querySelector('#titled .cinder-multi-select__summary');
+    expect(summary?.getAttribute('title')).toBe('Banana, Apple');
+    const one = render(MultiSelect, { id: 'single', items, selectedIds: ['banana'] });
+    expect(
+      one.container.querySelector('#single .cinder-multi-select__summary')?.hasAttribute('title'),
+    ).toBe(false);
+    const css = await Bun.file(new URL('./multi-select.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /@media \(hover: hover\) \{\s*\.cinder-multi-select__trigger:hover:not\(:disabled\)/,
+    );
   });
 
   test('required validation remains invalid when selected ids are all orphaned', () => {
@@ -536,7 +601,7 @@ describe('MultiSelect', () => {
     if (!banana) throw new Error('banana option not found');
     await fireEvent.mouseDown(banana);
 
-    expect(container.querySelector('#fruits')?.textContent).toContain('1 selected');
+    expect(container.querySelector('#fruits')?.textContent).toContain('Apple');
     expect(banana.getAttribute('aria-selected')).toBe('false');
   });
 

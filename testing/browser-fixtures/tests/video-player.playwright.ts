@@ -71,7 +71,8 @@ test('VideoPlayer plays, pauses, and seeks from the controls and the keyboard', 
 
   // A source with a disallowed scheme is unavailable and never loads.
   const blocked = page.getByTestId('video-player-blocked');
-  await expect(blocked.getByRole('button')).toHaveAttribute('data-cinder-state', 'unavailable');
+  // It says so once, in the frame, and draws no control strip.
+  await expect(blocked.locator('.cinder-video-player__unavailable')).toBeVisible();
   await expect(blocked.getByRole('button', { name: 'Mute' })).toHaveCount(0);
   await expect(blocked.locator('video')).not.toHaveAttribute('src', /.*/);
 });

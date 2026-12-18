@@ -30,6 +30,7 @@
     position,
     open = false,
     label = 'Selection actions',
+    triggerRef = null,
     actions,
     onCommentSubmit,
     onExpand,
@@ -46,6 +47,9 @@
   let composerFormElement = $state<HTMLDivElement | null>(null);
   let popoverElement = $state<HTMLDivElement | null>(null);
   let restoreFocusElement: HTMLElement | null = null;
+  // The button, link or other control most recently pressed outside the popover.
+  let lastPressedControl: HTMLElement | null = null;
+  const PRESSABLE_CONTROL_SELECTOR = 'button, a[href], summary, [role="button"], [tabindex]';
   let wasOpen = false;
   let closeRequested = false;
   // Set on each closed -> open transition when `actions` is given; cleared once focus has
@@ -75,8 +79,15 @@
   // that pointerdown fired, not state that only starts listening once the
   // popover opens. See createVirtualKeyboardDismissal's isPointerDown option.
   $effect(() => {
-    const markPointerDown = () => {
+    const markPointerDown = (event: PointerEvent) => {
       activePointerCount += 1;
+      // Remember the control that was pressed, so a popover it opens can give focus back to it
+      // when nothing held focus at open (Safari does not focus a clicked button) without the
+      // consumer passing `triggerRef`.
+      const pressed =
+        event.target instanceof Element ? event.target.closest(PRESSABLE_CONTROL_SELECTOR) : null;
+      lastPressedControl =
+        pressed instanceof HTMLElement && !popoverElement?.contains(pressed) ? pressed : null;
     };
     const markPointerUp = () => {
       activePointerCount = Math.max(0, activePointerCount - 1);
@@ -232,7 +243,14 @@
   function rememberFocus(): void {
     if (restoreFocusElement) return;
     const activeElement = document.activeElement;
-    restoreFocusElement = activeElement instanceof HTMLElement ? activeElement : null;
+    // Safari does not focus a button when it is clicked, so nothing may hold focus when the
+    // popover opens. The element that opened it then takes focus back on close instead of
+    // `<body>`.
+    const holdsFocus = activeElement instanceof HTMLElement && activeElement !== document.body;
+    const pressed = lastPressedControl?.isConnected ? lastPressedControl : null;
+    restoreFocusElement = holdsFocus
+      ? activeElement
+      : (triggerRef ?? pressed ?? (activeElement instanceof HTMLElement ? activeElement : null));
   }
 
   // The remembered element describes "what had focus before this popover

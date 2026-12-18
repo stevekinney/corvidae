@@ -4,11 +4,11 @@
 @import '@lostgradient/code-block/components/code-block/code-block.css';
 @import '@lostgradient/copy-button/components/copy-button/copy-button.css';
 @import '@lostgradient/inline-loading/components/inline-loading/inline-loading.css';
-@import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
 @import '@lostgradient/segmented-control/components/segmented-control/segmented-control.css';
 @import '@lostgradient/source-diff-viewer/components/source-diff-viewer/source-diff-viewer.css';
 @import '@lostgradient/table/components/table/table.css';
 @import '@lostgradient/tooltip/components/tooltip/tooltip.css';
+@import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
 
 @layer cinder.components {
   /* One card for every shape of payload: a header row (the Fields / JSON switch at the start, the
@@ -19,6 +19,9 @@
 
     display: flex;
     flex-direction: column;
+    /* The card fills its container: a flex or grid parent that shrinks its children would
+       otherwise leave a 175px card holding a path that breaks mid-word. */
+    inline-size: 100%;
     min-inline-size: 0;
     border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
@@ -62,7 +65,9 @@
   /* The muted count shares the label's baseline when there is room (COR-2582). */
   .cinder-payload-inspector__title {
     display: flex;
-    flex: 1 1 0;
+    /* A basis of its own, so in a narrow card the title keeps a readable width and the switch and
+     * Copy wrap beneath it, instead of the title collapsing to a few pixels beside them. */
+    flex: 1 1 8rem;
     flex-direction: row;
     align-items: baseline;
     flex-wrap: wrap;
@@ -111,6 +116,7 @@
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   /* The word that follows Copy for a moment, beside the count. */
@@ -123,10 +129,14 @@
   /* The selected view is a quiet accent tint with accent text, not the control's solid fill: the
    * switch sits in every payload on a page, so it must not outshout the data. The hover rule is
    * restated because the control darkens a selected segment on hover. A bare payload keeps the
-   * control's own selected look. */
+   * control's own selected look. A disabled switch (an invalid payload has no JSON view to go to)
+   * keeps the control's own flat disabled look: this tint, which outranks it, would make the chosen
+   * segment read as an enabled, pressed pill. */
   .cinder-payload-inspector:not([data-cinder-bare])
     .cinder-payload-inspector__header
-    .cinder-segmented-control-option[data-cinder-selected],
+    .cinder-segmented-control-option[data-cinder-selected]:not(:disabled):not(
+      [aria-disabled='true']
+    ),
   .cinder-payload-inspector:not([data-cinder-bare])
     .cinder-payload-inspector__header
     .cinder-segmented-control-option[data-cinder-selected]:hover:not(:disabled):not(
@@ -144,10 +154,10 @@
     border-block-end: 0;
   }
 
-  /* Copy is a bare icon in the header; it only gets an edge back when it is focused. */
-  .cinder-payload-inspector__header .cinder-copy-button {
-    padding: var(--cinder-space-1);
-    border-color: transparent;
+  /* Copy is a bare icon in the header, drawn at the 16px of the other toolbar icons. Its own
+   * padding is left alone: padding inside the one-em box left the glyph about 6px wide. */
+  .cinder-payload-inspector__header .cinder-copy-button[data-cinder-icon-only] {
+    font-size: var(--cinder-text-base);
   }
 
   /* ----------------------------------------
@@ -206,6 +216,14 @@
     user-select: text;
   }
 
+  /* The card is already the frame: the JSON tree inside it draws no second grey well, so there is
+   * one box with its header and divider, not a box in a box. */
+  .cinder-payload-inspector__panel > .cinder-json-viewer {
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+  }
+
   .cinder-payload-inspector__field-view {
     min-inline-size: 0;
     user-select: text;
@@ -244,7 +262,10 @@
    * more than 40% of the card, so the values line up and no key is stretched across the row. */
   .cinder-payload-inspector__fields[data-cinder-layout='rows'] {
     display: grid;
-    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+    /* The column is never narrower than 7rem, so lists of short keys (a card's own fields, a nested
+       group, each history item) all start their values at the same distance from their edge,
+       instead of each sizing to its own longest key. */
+    grid-template-columns: minmax(min(7rem, 40%), fit-content(40%)) minmax(0, 1fr);
     column-gap: var(--cinder-space-3);
     row-gap: var(--cinder-space-1-5);
   }
@@ -304,6 +325,15 @@
     font-weight: var(--cinder-font-semibold);
   }
 
+  /* The same weight in a plain list, a grid and a tree: what a value is drawn in never depends on
+   * how many fields the card has. A bare payload keeps the regular weight of a record. */
+  .cinder-payload-inspector:not([data-cinder-bare])
+    .cinder-payload-inspector__fields
+    > .cinder-payload-inspector__field:not([data-cinder-block])
+    > .cinder-payload-inspector__field-value {
+    font-weight: var(--cinder-font-semibold);
+  }
+
   .cinder-payload-inspector__field-view[data-cinder-tree] .cinder-payload-inspector__field-label {
     color: var(--cinder-text-muted);
     font-weight: var(--cinder-font-normal);
@@ -316,7 +346,7 @@
     white-space: nowrap;
   }
 
-  /* A key too long for its column cuts to one line with an ellipsis; its tooltip carries the whole key. */
+  /* A key too long for its column wraps inside it, so the whole key is always readable, on a touch screen too; its tooltip repeats it. */
   .cinder-payload-inspector__field-label .cinder-tooltip-wrapper {
     display: block;
     min-inline-size: 0;
@@ -326,12 +356,33 @@
    * never pushes every value to the right: the column is as wide as the widest short key, or this
    * cap, whichever is larger. */
   .cinder-payload-inspector__long-key {
-    display: block;
-    max-inline-size: 10rem;
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    /* Three lines and an ellipsis, however long the key: the wrap is bounded, so a 2,000-character
+     * key can never push its own value, or the next row, thousands of pixels away. The whole key
+     * is in the tooltip, which a keyboard user reaches by focusing the key. */
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    max-inline-size: 10rem;
+    overflow-wrap: anywhere;
     border-radius: var(--cinder-radius-sm);
+  }
+
+  /* Opened by the reader: the whole key, wrapped in the column. */
+  .cinder-payload-inspector__long-key[data-cinder-open] {
+    display: block;
+    -webkit-line-clamp: none;
+    line-clamp: none;
+    overflow: visible;
   }
 
   .cinder-payload-inspector__long-key:focus-visible {
@@ -368,6 +419,19 @@
     flex: none;
   }
 
+  /* A disclosure answers a pointer and a press, so a group label reads as pressable. */
+  @media (hover: hover) {
+    .cinder-payload-inspector__toggle:hover,
+    .cinder-payload-inspector__show-all:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
+  .cinder-payload-inspector__toggle:active,
+  .cinder-payload-inspector__show-all:active {
+    background: var(--cinder-surface-pressed);
+  }
+
   .cinder-payload-inspector__toggle:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
@@ -379,9 +443,20 @@
   .cinder-payload-inspector__inline {
     margin: 0;
     max-inline-size: 100%;
-    overflow-wrap: anywhere;
+    /* break-word, not anywhere: a value breaks inside a word only when the word alone is longer
+       than the line, so the comma that ends a pair stays on that pair's last line. */
+    overflow-wrap: break-word;
     white-space: normal;
     user-select: text;
+  }
+
+  /* A pair, with its comma, is one unit: it wraps to the next line whole, so a comma can never
+   * start a line. A pair longer than the line breaks inside itself, and its comma stays glued to
+   * the last fragment. */
+  .cinder-payload-inspector__inline-pair {
+    display: inline-block;
+    max-inline-size: 100%;
+    vertical-align: baseline;
   }
 
   .cinder-payload-inspector__inline .cinder-payload-inspector__field-label {
@@ -444,9 +519,11 @@
   }
 
   @media (max-width: 30rem) {
+    /* A label stacked over its value keeps a line's breathing room, so the end of a clamped label
+       and the value never read as one block. */
     .cinder-payload-inspector__field {
       grid-template-columns: 1fr;
-      gap: 0;
+      gap: var(--cinder-space-1) 0;
     }
 
     .cinder-payload-inspector__fields[data-cinder-layout='rows'] {
@@ -566,8 +643,20 @@
     min-inline-size: 0;
   }
 
+  /* A table is never wider than a readable measure, so its numbers stay near their labels, and
+     it asks for 16rem, which a phone-width card holds without scrolling. When more columns do not
+     fit it scrolls inside its frame, and the fade at its edge is drawn in the card's own surface
+     (the Table's default is the raised surface, which this card is not), so it is visible. */
+  .cinder-payload-inspector__table {
+    max-inline-size: 40rem;
+  }
+
+  .cinder-payload-inspector__table .cinder-table-scroll {
+    --_cinder-scroll-fade-color: var(--cinder-surface);
+  }
+
   .cinder-payload-inspector__table .cinder-payload-inspector__table-element {
-    min-inline-size: 22rem;
+    min-inline-size: 16rem;
   }
 
   .cinder-payload-inspector__cell[data-cinder-token] {

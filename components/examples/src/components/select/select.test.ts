@@ -20,7 +20,7 @@ setupHappyDom();
 const { render, fireEvent } = await import('@testing-library/svelte');
 const { default: Select } = await import('@lostgradient/select/components/select/select.svelte');
 const { default: FormFieldSelectFixture } =
-  await import('@lostgradient/cinder/test/fixtures/form-field-select-fixture.svelte');
+  await import('@lostgradient/select/test/fixtures/form-field-select-fixture.svelte');
 
 const defaultOptions = [
   { value: 'a', label: 'Option A' },
@@ -673,11 +673,14 @@ describe('Select — ghost variant', () => {
     const styles = readSelectStyles();
     const rest = styles.slice(styles.indexOf('.cinder-select.select-variant-ghost {'));
     const restBlock = rest.slice(0, rest.indexOf('}'));
-    expect(restBlock).toContain('background-color: transparent');
+    // A faint resting wash (not a fully bare trigger), so it still reads as pressable.
+    expect(restBlock).toContain(
+      'background-color: color-mix(in oklch, var(--cinder-border-ink), transparent 92%)',
+    );
     expect(restBlock).toContain('border-color: transparent');
     expect(styles).toContain('.cinder-select.select-variant-ghost:hover:not(:disabled)');
     expect(styles).toContain(".cinder-select.select-variant-ghost[aria-expanded='true']");
-    expect(styles).toContain('color-mix(in oklch, var(--cinder-border-ink), transparent 94%)');
+    expect(styles).toContain('color-mix(in oklch, var(--cinder-border-ink), transparent 84%)');
     // The chevron is repositioned, never removed.
     expect(styles).toContain('.cinder-select.select-variant-ghost + .cinder-select-field__chevron');
     expect(styles).not.toMatch(/ghost'\] \+ \.cinder-select-field__chevron \{[^}]*display:\s*none/);
@@ -698,7 +701,7 @@ describe('Select — ghost variant', () => {
   });
 
   // COR-2489: on Home's Start a chat the quiet Select's text started 11px inside the field edge (its
-  // 10px inline padding and a 1px transparent border), out of line with the text above it.
+  // 10px inline padding and a var(--cinder-border-width) transparent border), out of line with the text above it.
   test('a ghost select that leads its row has a zero text inset: the pull-back is its padding and border', () => {
     const styles = readSelectStyles();
     const rest = styles.slice(styles.indexOf('.cinder-select.select-variant-ghost {'));
@@ -708,7 +711,7 @@ describe('Select — ghost variant', () => {
     // Every select is drawn inside a 1px border, transparent on the ghost.
     const base = styles.slice(styles.indexOf('.cinder-select {'));
     expect(base.slice(0, base.indexOf('}'))).toContain(
-      'border: 1px solid var(--cinder-control-border)',
+      'border: var(--cinder-border-width) solid var(--cinder-control-border)',
     );
 
     const flush =
@@ -831,5 +834,70 @@ describe('Select — width', () => {
   test('marks the root the same way in the listbox presentation', () => {
     expect(widthOf({ presentation: 'listbox' })).toBe('fill');
     expect(widthOf({ presentation: 'listbox', width: 'auto' })).toBe('auto');
+  });
+});
+
+describe('Select listbox trigger overflow', () => {
+  test('the trigger text row clips so a long value ends in its ellipsis at a large text size', () => {
+    const css = readSelectStyles();
+    const rule = /\.cinder-select__text \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain('min-inline-size: 0');
+    // Only the inline axis is clipped: `overflow: hidden` also clipped the block axis, which cut
+    // the value off at a large text size (UI-223).
+    expect(rule).toContain('overflow-x: clip');
+    expect(rule).toContain('overflow-y: visible');
+    expect(rule).not.toMatch(/overflow:\s*hidden/);
+  });
+});
+
+describe('Select loading and placeholder', () => {
+  for (const presentation of ['native', 'listbox'] as const) {
+    test(`loading disables the ${presentation} control, marks it busy and flags the field for the spinner`, () => {
+      const { container } = render(Select, {
+        props: {
+          id: `loading-${presentation}`,
+          label: 'Model',
+          presentation,
+          placeholder: 'Loading models',
+          options: [],
+          loading: true,
+        },
+      });
+      const control = container.querySelector(`#loading-${presentation}`)!;
+      expect(control.hasAttribute('disabled')).toBe(true);
+      expect(control.getAttribute('aria-busy')).toBe('true');
+      expect(
+        container.querySelector('.cinder-select-field')?.hasAttribute('data-cinder-loading'),
+      ).toBe(true);
+    });
+  }
+
+  test('a select that is not loading is neither busy nor flagged', () => {
+    const { container } = render(Select, {
+      props: { id: 'idle', label: 'Model', options: defaultOptions },
+    });
+    const control = container.querySelector('#idle')!;
+    expect(control.hasAttribute('aria-busy')).toBe(false);
+    expect(control.hasAttribute('disabled')).toBe(false);
+    expect(
+      container.querySelector('.cinder-select-field')?.hasAttribute('data-cinder-loading'),
+    ).toBe(false);
+  });
+
+  test('a native select showing its empty-value placeholder reads in the muted placeholder colour', () => {
+    const styles = readSelectStyles();
+    expect(styles).toMatch(
+      /\.cinder-select:not\(\[data-cinder-presentation='listbox'\]\):has\(option\[value=''\]:checked\)\s*\{\s*color:\s*var\(--cinder-text-muted\);/,
+    );
+    expect(styles).toMatch(/\.cinder-select option\s*\{\s*color:\s*var\(--cinder-text-default\);/);
+  });
+});
+
+describe('Select round-three layout pins', () => {
+  // A prefix or mark taller than the value's line, at a large text size, made the row spill past
+  // its own box (UI-223). The row is at least as tall as its tallest part.
+  test('the trigger text row is at least as tall as its content', async () => {
+    const css = await Bun.file(new URL('./select.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-select__text\s*\{[^}]*min-block-size:\s*max-content;/);
   });
 });

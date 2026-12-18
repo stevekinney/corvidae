@@ -186,3 +186,54 @@ describe('NewsletterSignup', () => {
     expect(root.classList.contains('my-signup')).toBe(true);
   });
 });
+
+describe('NewsletterSignup label and outcome', () => {
+  test('the label is drawn by default and only hidden when the caller opts out', () => {
+    const shown = render(NewsletterSignup, {});
+    const shownField = required<HTMLInputElement>(shown.container, 'input');
+    expect(
+      shown.container
+        .querySelector(`label[for="${shownField.id}"]`)
+        ?.classList.contains('cinder-sr-only'),
+    ).toBe(false);
+    cleanup();
+    const hidden = render(NewsletterSignup, { labelVisible: false });
+    const hiddenField = required<HTMLInputElement>(hidden.container, 'input');
+    expect(
+      hidden.container
+        .querySelector(`label[for="${hiddenField.id}"]`)
+        ?.classList.contains('cinder-sr-only'),
+    ).toBe(true);
+  });
+
+  test('a successful sign-up shows a check beside the message', async () => {
+    const { container } = render(NewsletterSignup, { onSubmit: () => {} });
+    await submitWith(container, 'ada@example.com');
+    await waitUntil(() => container.querySelector('.cinder-newsletter-signup__success') !== null);
+    expect(container.querySelector('.cinder-newsletter-signup__success-icon')).not.toBeNull();
+  });
+
+  test('a banner row fills its column, and a stacked hint follows the field before the button', async () => {
+    const css = await Bun.file(new URL('./newsletter-signup.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__actions:has\(> \.cinder-newsletter-signup\) \{[^}]*justify-self: stretch;\s*inline-size: 100%;/s,
+    );
+    expect(css).toMatch(
+      /\[data-cinder-layout='stacked'\] \.cinder-newsletter-signup__note \{\s*order: 2;/,
+    );
+    expect(css).toMatch(/__form\s*> \.cinder-button \{\s*order: 3;/);
+  });
+
+  test('the form fills the room it is given up to 26rem, so it can never push a shrink-to-fit parent wider than the screen', async () => {
+    const css = await Bun.file(new URL('./newsletter-signup.css', import.meta.url)).text();
+    // A definite 26rem width counted in full toward a call to action's shrink-to-fit actions, so
+    // at 375px the form (416px) overflowed the card and made the page scroll sideways.
+    expect(css).toMatch(
+      /\.cinder-newsletter-signup \{[^}]*inline-size: 100%;[^}]*max-inline-size: 26rem;/s,
+    );
+    expect(css).not.toMatch(/\.cinder-newsletter-signup \{[^}]*[^-]inline-size: 26rem;/s);
+    expect(css).toMatch(
+      /\.cinder-call-to-action__actions:has\(> \.cinder-newsletter-signup\) \{\s*align-self: stretch;/,
+    );
+  });
+});

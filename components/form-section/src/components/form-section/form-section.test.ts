@@ -396,3 +396,45 @@ describe('FormSection with no children', () => {
     expect(container.querySelector('.cinder-form-section__grid')).toBeNull();
   });
 });
+
+describe('FormSection heading spacing', () => {
+  test('a heading that leads straight into the fields gets the same gap a description does', () => {
+    expect(formSectionStyles).toMatch(
+      /\.cinder-form-section__heading:has\(\+ \.cinder-form-section__grid\)[^{]*\{\s*margin-block-end: var\(--cinder-space-3\);/,
+    );
+  });
+
+  test('the responsive grid example no longer shows a resize grip or a dashed frame', () => {
+    const example = readFileSync(
+      new URL(
+        '../../../../examples/src/components/form-section/examples/responsive-grid.example.svelte',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    expect(example).not.toContain('resize:');
+    expect(example).not.toContain('dashed');
+  });
+});
+
+describe('FormSection orphan field', () => {
+  test('a last field alone on its row spans the row in the two and three column states', () => {
+    expect(formSectionStyles).toMatch(
+      /\(min-width: 40rem\) \{[^@]*> :last-child:nth-child\(odd\) \{\s*grid-column: 1 \/ -1;/,
+    );
+    expect(formSectionStyles).toMatch(
+      /> :last-child:nth-child\(3n \+ 1\) \{\s*grid-column: 1 \/ -1;/,
+    );
+    expect(formSectionStyles).toMatch(
+      /> :last-child:nth-child\(3n \+ 2\) \{\s*grid-column: span 2;/,
+    );
+  });
+});
+
+describe('FormSection reading width', () => {
+  test('a section is capped at a reading width with no specificity, so short fields never span a wide page', () => {
+    expect(formSectionStyles).toMatch(
+      /:where\(\.cinder-form-section\) \{\s*max-inline-size: 48rem;/,
+    );
+  });
+});

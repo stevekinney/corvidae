@@ -16,16 +16,19 @@
   let renew = $state<number | null>(15_000);
 </script>
 
-<div style="display: grid; gap: 1rem; max-inline-size: 22rem;">
-  <DurationField id={timeoutId} label="Timeout" bind:value={timeout} />
+<div style="display: grid; gap: var(--cinder-space-4); max-inline-size: 22rem;">
+  <DurationField
+    id={timeoutId}
+    label="Timeout"
+    description={`Stored as ${timeout ?? 'nothing'} ms.`}
+    bind:value={timeout}
+  />
   <DurationField
     id={renewId}
     label="Renew interval"
+    description={`Stored as ${renew ?? 'nothing'} ms.`}
     unit="s"
     unitSelectable={false}
     bind:value={renew}
   />
-  <p style="margin: 0; color: var(--cinder-text-muted);">
-    Stored as {timeout} ms and {renew} ms.
-  </p>
 </div>

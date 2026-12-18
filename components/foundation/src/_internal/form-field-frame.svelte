@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RequiredMarker from './required-marker.svelte';
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import {
@@ -18,7 +19,7 @@
     id,
     label,
     labelVisible = true,
-    labelAsCaption = false,
+    labelAsCaption,
     description,
     descriptionAction,
     warning,
@@ -57,6 +58,12 @@
     id: string;
     label?: string | undefined;
     labelVisible?: boolean | undefined;
+    /**
+     * Draw the label as a caption tied to the control by `aria-labelledby` instead of a
+     * `<label for>`. Left unset, the frame decides: once mounted it looks up the element carrying
+     * `id` and draws a caption when that element is missing or cannot be labelled (a
+     * `role="slider"` div, a group), so the label never points at nothing.
+     */
     labelAsCaption?: boolean | undefined;
     description?: string | undefined;
     /** Rendered after the helper text inside the same paragraph, so it joins `aria-describedby`: a quiet link such as "Where do I get one?". Shown only with `description`. */
@@ -120,6 +127,54 @@
   } & Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'children'> = $props();
 
   const labelId = $derived(label ? `${id}-label` : undefined);
+
+  let root: HTMLDivElement | undefined = $state();
+  let controlCannotBeLabelled = $state(false);
+  const asCaption = $derived(labelAsCaption ?? controlCannotBeLabelled);
+
+  $effect(() => {
+    if (labelAsCaption !== undefined || !root || !label) return;
+    const field = root;
+    const labelIdentifier = `${id}-label`;
+    const inspect = () => {
+      const target = field.ownerDocument.getElementById(id);
+      controlCannotBeLabelled = target ? !isLabelable(target) : holdsOnlyWidgetRoles(field);
+      // A control that cannot be labelled by `for` is named by the caption through
+      // `aria-labelledby`, unless it already carries its own name.
+      if (target && controlCannotBeLabelled && !hasOwnName(target)) {
+        target.setAttribute('aria-labelledby', labelIdentifier);
+      }
+    };
+    inspect();
+    const observer = new MutationObserver(inspect);
+    observer.observe(field, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  });
+
+  /** Elements a `<label for>` can name: the labelable elements of the HTML specification. */
+  function isLabelable(element: Element): boolean {
+    const tag = element.localName;
+    if (tag === 'input') return (element as HTMLInputElement).type !== 'hidden';
+    return ['button', 'meter', 'output', 'progress', 'select', 'textarea'].includes(tag);
+  }
+
+  /**
+   * With no element carrying `id` (a Slider names its thumbs itself), the label can only be
+   * dangling when the field holds an ARIA widget and no labelable element for `for` to find.
+   */
+  function holdsOnlyWidgetRoles(field: Element): boolean {
+    const widget = field.querySelector(
+      '[role]:not(svg):not([role="presentation"]):not([role="none"])',
+    );
+    if (!widget) return false;
+    return !Array.from(
+      field.querySelectorAll('input, select, textarea, button, meter, output, progress'),
+    ).some(isLabelable);
+  }
+
+  function hasOwnName(element: Element): boolean {
+    return element.hasAttribute('aria-labelledby') || element.hasAttribute('aria-label');
+  }
   const descriptionId = $derived(descriptionIdOverride ?? describeId(id, !!description));
   const warningId = $derived(warning ? `${id}-warning` : undefined);
   const managedId = $derived(managed ? `${id}-managed` : undefined);
@@ -166,6 +221,7 @@
 
 <div
   {...rest}
+  bind:this={root}
   class={classNames('cinder-form-field', className)}
   data-cinder-full-width={fullWidth ? '' : undefined}
   data-cinder-managed={managed ? '' : undefined}
@@ -173,15 +229,15 @@
 >
   {#snippet labelElement()}
     <svelte:element
-      this={labelAsCaption ? 'span' : 'label'}
+      this={asCaption ? 'span' : 'label'}
       id={labelId}
-      for={labelAsCaption ? undefined : id}
+      for={asCaption ? undefined : id}
       class={classNames('cinder-form-field__label', labelClass, !labelVisible && 'cinder-sr-only')}
       data-disabled={disabled || undefined}
     >
       {label}
       {#if required}
-        <span class="cinder-_required-marker" aria-hidden="true"></span>
+        <RequiredMarker />
       {:else if optional}
         <span class="cinder-_optional-marker">Optional</span>
       {/if}

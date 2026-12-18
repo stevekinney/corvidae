@@ -21,7 +21,8 @@
        inside its box (a filled dot, a ring, a dashed ring), so the connector is measured from the
        box: it leaves the bottom of one marker and meets the top of the next. */
     --_cinder-rst-marker-offset: var(--cinder-space-1);
-    --_cinder-rst-marker-block: 0.625rem;
+    /* The height of a medium StatusDot (12px), the marker the detailed rail draws. */
+    --_cinder-rst-marker-block: 0.75rem;
     --_cinder-rst-depth: 0;
     --_cinder-rst-nested-indent: 1.75rem;
 
@@ -141,7 +142,8 @@
   .cinder-run-step-timeline__item[data-cinder-selected] .cinder-run-step-timeline__event {
     border-radius: var(--cinder-radius-md);
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
-    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--cinder-accent-solid), transparent 55%);
+    box-shadow: inset 0 0 0 var(--cinder-border-width)
+      color-mix(in oklch, var(--cinder-accent-solid), transparent 55%);
   }
 
   /* ----------------------------------------
@@ -170,6 +172,15 @@
     justify-content: center;
     width: var(--_cinder-rst-rail-size);
     padding-top: var(--_cinder-rst-marker-offset);
+  }
+
+  /* StatusDot draws in-flight (info) as a grey dot with a halo, the same grey as Canceled, which on
+     a rail of dots read as "nothing is happening". On the rail a Running step is the point of
+     interest, so its dot takes the accent colour and keeps the halo; Canceled stays grey and has
+     no halo, and a step waiting on approval is the accent dot without one. */
+  .cinder-run-step-timeline .cinder-status-dot[data-cinder-status='info'] {
+    /* @runtime-state */
+    --cinder-status-dot-color: var(--cinder-accent-solid);
   }
 
   /* ----------------------------------------
@@ -235,13 +246,17 @@
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-medium);
     color: var(--cinder-text-default);
-    flex: 1 1 auto;
+    /* The label takes the room its words need and no more, so the badges stay beside the title on
+       a wide row instead of being pushed to the far edge; the time alone sits at the end. */
+    flex: 0 1 auto;
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
 
-  .cinder-run-step-timeline__header > .cinder-run-step-timeline__label {
-    flex-basis: 8rem;
+  /* A badge in a step's header keeps its label inside its box at a large text size: its line height
+     follows the text instead of staying at a fixed rem. */
+  .cinder-run-step-timeline__header .cinder-badge[data-cinder-size='xs'] {
+    line-height: 1.25;
   }
 
   /* Running step: label highlighted */
@@ -261,8 +276,8 @@
     color: var(--cinder-text-muted);
   }
 
-  /* Pending step: label muted */
-  .cinder-run-step-timeline__item[data-cinder-status='pending'] .cinder-run-step-timeline__label,
+  /* A step that will not run reads quieter; a pending one still will, so only its marker is dim and
+     its title stays at body text. */
   .cinder-run-step-timeline__item[data-cinder-status='skipped'] .cinder-run-step-timeline__label,
   .cinder-run-step-timeline__item[data-cinder-status='cancelled'] .cinder-run-step-timeline__label {
     color: var(--cinder-text-muted);
@@ -273,8 +288,24 @@
    * ---------------------------------------- */
 
   .cinder-run-step-timeline__progress {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-2);
     width: 100%;
     max-width: 24rem;
+  }
+
+  .cinder-run-step-timeline__progress > :first-child {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  /* The figure beside the bar, so the bar is never an unlabelled length. */
+  .cinder-run-step-timeline__progress-value {
+    flex: none;
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
+    font-variant-numeric: tabular-nums;
   }
 
   /* ----------------------------------------
@@ -319,11 +350,53 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-1);
-    padding-inline-start: var(--cinder-space-3);
     margin-top: var(--cinder-space-1);
   }
 
+  /* A detail disclosure is quieter than the step title above it and starts on the same edge as the
+     step's own text, not indented a step further. */
+  .cinder-run-step-timeline__details .cinder-collapsible__trigger {
+    min-block-size: 1.5rem;
+    padding-block: var(--cinder-space-1);
+    padding-inline: var(--cinder-space-2);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+    /* A long detail title wraps inside the trigger at a large text size instead of overflowing. */
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+
+  /* A step's detail is a flat row, not a card: the step already sits in a list, and a card with a
+     header band around a code frame made three nested boxes under one failure. The flat trigger is
+     pulled out past its start edge by its own inline padding, so its label sits on the step's text
+     edge. It is only as wide as its label and chevron, so the chevron sits beside the label it
+     belongs to, not a screen away at the end edge; a long title wraps at the step's end edge. */
+  .cinder-run-step-timeline__details
+    .cinder-collapsible[data-cinder-variant='flat']
+    > .cinder-collapsible__trigger {
+    margin-inline: calc(-1 * var(--cinder-space-2)) 0;
+    inline-size: fit-content;
+    max-inline-size: calc(100% + var(--cinder-space-2));
+    justify-content: flex-start;
+    gap: var(--cinder-space-2);
+    box-sizing: border-box;
+    border-radius: var(--cinder-radius-sm);
+  }
+
+  /* The row is one control from label to chevron: it takes a hover surface, so a label at the start
+     and a chevron at the end read as one bounded row rather than a heading and a stray icon. */
+  @media (hover: hover) {
+    .cinder-run-step-timeline__details
+      .cinder-collapsible[data-cinder-variant='flat']
+      > .cinder-collapsible__trigger:hover:not(:disabled) {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
   .cinder-run-step-timeline__detail-content {
+    box-sizing: border-box;
+    max-inline-size: 100%;
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-subtle);
@@ -381,8 +454,8 @@
     inset-block-start: -0.5rem;
     inline-size: var(--cinder-space-5);
     block-size: 1.5rem;
-    border-inline-start: 1px dashed var(--cinder-border-strong);
-    border-block-end: 1px dashed var(--cinder-border-strong);
+    border-inline-start: var(--cinder-border-width) dashed var(--cinder-border-strong);
+    border-block-end: var(--cinder-border-width) dashed var(--cinder-border-strong);
     pointer-events: none;
   }
 
@@ -426,16 +499,27 @@
     gap: var(--cinder-space-3);
   }
 
+  /* A lane is a flat column, not a card inside the group: one divider on its inline start edge
+     separates it from its neighbour, and the winner and a racing lane colour that divider. No lane
+     draws a thicker edge: that is an accent stripe (COR-1821). */
   .cinder-run-step-timeline__lane {
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-md);
-    padding: var(--cinder-space-3);
-    background: var(--cinder-surface-inset);
+    border: 0;
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border);
+    padding-block: var(--cinder-space-1);
+    padding-inline: var(--cinder-space-3) 0;
     min-width: 0;
+  }
+
+  /* The outcome badge stays beside its lane's label; when the two do not fit on one line the whole
+     badge moves down, never its word inside it. */
+  .cinder-run-step-timeline__lane-header .cinder-badge {
+    flex: none;
+    white-space: nowrap;
   }
 
   .cinder-run-step-timeline__lane-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--cinder-space-2);
@@ -456,6 +540,8 @@
 
   /* Winner: emphasized border + full-strength text. */
   .cinder-run-step-timeline__lane[data-cinder-outcome='won'] {
+    /* The divider takes the success colour at the same width; the word "Won" is still what carries
+       the outcome for assistive technology. */
     border-color: var(--cinder-status-success-border);
   }
 
@@ -513,7 +599,7 @@
     display: flex;
     flex-direction: column;
     padding: var(--cinder-space-2) var(--cinder-space-3);
-    border: 1px solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-inset);
     font-size: var(--cinder-text-sm);
@@ -617,6 +703,9 @@
   }
 
   .cinder-run-step-timeline__fold-action {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 1.5rem;
     padding: 0;
     border: 0;
     border-radius: var(--cinder-radius-sm);
@@ -631,18 +720,24 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
+  /* Hover and press change more than the underline, so the action answers the pointer on a screen
+     that has no hover underline to notice. */
   @media (hover: hover) {
     .cinder-run-step-timeline__fold-action:hover {
+      color: var(--cinder-accent-text-hover);
       text-decoration: underline;
     }
   }
 
-  /* What has not run, or has not started, reads quieter than what has. */
+  .cinder-run-step-timeline__fold-action:active {
+    color: var(--cinder-accent-text-hover);
+    text-decoration: underline;
+    background: var(--cinder-surface-hover);
+  }
+
+  /* What was skipped reads quieter than what ran. */
   .cinder-run-step-timeline[data-cinder-variant='narrative']
     .cinder-run-step-timeline__item[data-cinder-status='skipped']
-    .cinder-run-step-timeline__label,
-  .cinder-run-step-timeline[data-cinder-variant='narrative']
-    .cinder-run-step-timeline__item[data-cinder-status='pending']
     .cinder-run-step-timeline__label {
     color: var(--cinder-text-subtle);
   }

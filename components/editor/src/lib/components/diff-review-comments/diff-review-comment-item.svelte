@@ -22,9 +22,9 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
 
-  import { ConfirmDialog } from '@lostgradient/cinder';
+  import { Button, ConfirmDialog, Textarea } from '@lostgradient/cinder';
 
   import { formatDiffReviewCommentLocation } from './diff-review-comment-location.ts';
 
@@ -39,6 +39,8 @@
     onnavigate,
   }: DiffReviewCommentItemProps = $props();
 
+  const instanceId = $props.id();
+  const editTextareaId = `diff-review-comment-edit-${instanceId}`;
   let isEditing = $state(false);
   // Intentionally a one-time snapshot at mount: `startEdit` re-seeds it from
   // the live `comment.body` on every edit, so it never drifts stale.
@@ -56,20 +58,44 @@
     capturedDetailElement?.focus();
   }
 
-  function startEdit(): void {
+  const editTriggerId = `${editTextareaId}-trigger`;
+
+  // The Edit button is replaced by the editor while editing, so focus follows the swap: into the
+  // field when it opens, and back to Edit when it closes, instead of being dropped onto the page.
+  async function startEdit(): Promise<void> {
     draftBody = comment.body;
     isEditing = true;
+    await tick();
+    document.getElementById(editTextareaId)?.focus();
+  }
+
+  async function closeEdit(): Promise<void> {
+    isEditing = false;
+    await tick();
+    document.getElementById(editTriggerId)?.focus();
   }
 
   function cancelEdit(): void {
-    isEditing = false;
+    void closeEdit();
   }
 
   function saveEdit(): void {
     if (draftBody.trim().length === 0) return;
     onedit(comment.id, draftBody);
-    isEditing = false;
+    void closeEdit();
   }
+
+  // A fixed UTC rendering, so the server and the client print the same text.
+  const createdLabel = $derived.by(() => {
+    const created = new Date(comment.createdAt);
+    return Number.isNaN(created.getTime())
+      ? undefined
+      : new Intl.DateTimeFormat('en', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+          timeZone: 'UTC',
+        }).format(created) + ' UTC';
+  });
 
   function requestDelete(): void {
     confirmingDelete = true;
@@ -113,7 +139,18 @@
         >Outdated</span
       >
     {/if}
-    <button type="button" class="diff-review-comment-item-goto" onclick={goTo}>Go to</button>
+    <!-- An edged button, not a bare label, and named for the place it goes to, so a list of
+         comments does not read as a column of identical "Go to" buttons. -->
+    <Button
+      variant="secondary"
+      size="sm"
+      class="diff-review-comment-item-goto"
+      aria-label={`Go to ${formatDiffReviewCommentLocation(comment)}`}
+      onclick={goTo}>Go to</Button
+    >
+    {#if createdLabel}
+      <time class="diff-review-comment-item-time" datetime={comment.createdAt}>{createdLabel}</time>
+    {/if}
   </div>
 
   {#if status !== 'current'}
@@ -127,28 +164,40 @@
   {/if}
 
   {#if isEditing}
-    <textarea
+    <Textarea
+      id={editTextareaId}
       class="diff-review-comment-item-textarea"
       aria-label="Edit comment"
-      bind:value={draftBody}></textarea>
+      bind:value={draftBody}
+    />
     <div class="diff-review-comment-item-actions">
-      <button type="button" onclick={saveEdit} disabled={draftBody.trim().length === 0}>Save</button
+      <Button
+        variant="primary"
+        size="sm"
+        onclick={saveEdit}
+        disabled={draftBody.trim().length === 0}>Save</Button
       >
-      <button type="button" onclick={cancelEdit}>Cancel</button>
+      <Button variant="secondary" size="sm" onclick={cancelEdit}>Cancel</Button>
     </div>
   {:else}
     <p class="diff-review-comment-item-body">{comment.body}</p>
     {#if !readonly}
       <div class="diff-review-comment-item-actions">
-        <button type="button" onclick={startEdit}>Edit</button>
+        <Button id={editTriggerId} variant="secondary" size="sm" onclick={startEdit}>Edit</Button>
         {#if comment.resolved}
-          <button type="button" onclick={() => onreopen(comment.id)}>Reopen</button>
+          <Button variant="secondary" size="sm" onclick={() => onreopen(comment.id)}>Reopen</Button>
         {:else}
-          <button type="button" onclick={() => onresolve(comment.id)}>Resolve</button>
+          <Button variant="secondary" size="sm" onclick={() => onresolve(comment.id)}
+            >Resolve</Button
+          >
         {/if}
-        <button type="button" class="diff-review-comment-item-delete" onclick={requestDelete}>
-          Delete
-        </button>
+        <!-- Delete sits apart from the safe actions, at the row's far end, and asks first. -->
+        <Button
+          variant="soft-danger"
+          size="sm"
+          class="diff-review-comment-item-delete"
+          onclick={requestDelete}>Delete</Button
+        >
       </div>
     {/if}
   {/if}
@@ -180,7 +229,16 @@
     color: var(--cinder-text-muted);
   }
 
-  .diff-review-comment-item-goto {
+  /* "Go to" sits beside the location it navigates to, not at the far edge of the row. */
+  .diff-review-comment-item-meta {
+    flex-wrap: wrap;
+  }
+
+  .diff-review-comment-item-time {
+    margin-inline-start: auto;
+  }
+
+  .diff-review-comment-item :global(.diff-review-comment-item-delete) {
     margin-inline-start: auto;
   }
 
@@ -196,12 +254,12 @@
   }
 
   .diff-review-comment-item-badge-resolved {
-    background: var(--cinder-status-success-subtle);
+    background: var(--cinder-status-success-background);
     color: var(--cinder-status-success-text);
   }
 
   .diff-review-comment-item-badge-outdated {
-    background: var(--cinder-status-warning-subtle);
+    background: var(--cinder-status-warning-background);
     color: var(--cinder-status-warning-text);
   }
 
@@ -210,13 +268,14 @@
     margin: 0;
   }
 
-  .diff-review-comment-item-textarea {
+  .diff-review-comment-item :global(.diff-review-comment-item-textarea) {
     width: 100%;
     min-height: 4rem;
   }
 
   .diff-review-comment-item-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--cinder-space-2, 0.5rem);
   }
 </style>

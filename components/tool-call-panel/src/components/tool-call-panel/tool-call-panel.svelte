@@ -89,7 +89,7 @@
     retryNote:
       labels?.retryNote ??
       ((message: string) =>
-        `Failures aren’t retried automatically. Ask the agent to retry sends “${message}” as your message; while a review is waiting, the composer’s status line reads “Waiting for your approval, a message now steers the run”.`),
+        `Failures aren’t retried automatically. Asking the agent to retry sends “${message}” as your message.`),
     retry: labels?.retry ?? 'Ask the agent to retry',
     copyInput: labels?.copyInput ?? 'Copy input',
     copyResult: labels?.copyResult ?? `Copy ${resultLabel.toLowerCase()}`,

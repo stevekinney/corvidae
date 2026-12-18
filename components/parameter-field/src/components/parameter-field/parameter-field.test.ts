@@ -92,3 +92,54 @@ describe('ParameterField', () => {
     expect(container.querySelector('output')).toHaveAccessibleName('Temperature');
   });
 });
+
+describe('ParameterField reset button', () => {
+  test('answers hover, press and keyboard focus, and is at least 24px tall', async () => {
+    const css = await Bun.file(new URL('./parameter-field.css', import.meta.url)).text();
+    expect(css).toMatch(/__reset:hover \{\s*text-decoration: underline;/);
+    expect(css).toMatch(/__reset:active \{/);
+    expect(css).toMatch(
+      /__reset:focus-visible \{[^}]*box-shadow: var\(--_cinder-focus-ring-shadow\);/s,
+    );
+    expect(css).toMatch(/__reset \{[^}]*min-block-size: 1\.5rem;/s);
+  });
+});
+
+describe('ParameterField typography and edges', () => {
+  test('the unit has one face in read-only and editable modes, and label and footer share the control edge', async () => {
+    const css = await Bun.file(new URL('./parameter-field.css', import.meta.url)).text();
+    expect(css).toMatch(/__unit \{[^}]*font-family: var\(--cinder-font-sans\)/s);
+    expect(css).toMatch(
+      /__header \{\s*padding-inline-start: var\(--_cinder-parameter-field-inset\)/,
+    );
+    expect(css).toMatch(
+      /__footer \{\s*padding-inline-start: var\(--_cinder-parameter-field-inset\)/,
+    );
+  });
+});
+
+describe('ParameterField with a custom editor', () => {
+  test('the unit follows the editor, and the default a reset returns to is written out', async () => {
+    const { createRawSnippet } = await import('svelte');
+    const children = createRawSnippet(() => ({ render: () => '<span class="editor">120</span>' }));
+    const { container } = render(ParameterField, {
+      props: {
+        id: 'timeout',
+        label: 'Timeout',
+        base: 30,
+        override: 120,
+        unit: 'seconds',
+        children,
+      },
+    });
+
+    // The built-in value branch shows "30 seconds"; a custom editor used to lose the unit.
+    expect(container.querySelector('.cinder-parameter-field__editor')).toHaveTextContent(
+      '120 seconds',
+    );
+    // The reset tooltip cannot be opened by touch, so the default is visible text too.
+    expect(container.querySelector('.cinder-parameter-field__default')).toHaveTextContent(
+      'Default: 30 seconds',
+    );
+  });
+});

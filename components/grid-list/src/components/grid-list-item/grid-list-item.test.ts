@@ -333,11 +333,23 @@ describe('GridListItem subtitle clamp', () => {
     expect(container.querySelector('a.cinder-grid-list__link')?.hasAttribute('title')).toBe(false);
   });
 
-  test('without subtitleTooltip the <li> carries no title attribute', () => {
+  test('an unclamped subtitle with no subtitleTooltip leaves the <li> without a title', () => {
     const { container } = render(GridListItem, {
-      props: { subtitle: textSnippet('1,204 views'), subtitleLines: 1 },
+      props: { subtitle: textSnippet('1,204 views') },
     });
     expect(container.querySelector('li')?.hasAttribute('title')).toBe(false);
+  });
+
+  test('a clamped subtitle with no subtitleTooltip puts its whole text in the <li> tooltip', () => {
+    const { container } = render(GridListItem, {
+      props: {
+        subtitle: textSnippet('1,204 views, uploaded by the harbor team'),
+        subtitleLines: 1,
+      },
+    });
+    expect(container.querySelector('li')?.getAttribute('title')).toBe(
+      '1,204 views, uploaded by the harbor team',
+    );
   });
 });
 

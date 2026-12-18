@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { Checkbox, Select, Table } from '@lostgradient/cinder';
+  import { Badge, Checkbox, Select, Table } from '@lostgradient/cinder';
 
   type Tool = {
     id: string;
@@ -13,6 +13,7 @@
     identifier: string;
     description: string;
     risk: string;
+    riskVariant: 'neutral' | 'warning' | 'danger';
     on: boolean;
     asks: 'never' | 'changes' | 'always';
   };
@@ -23,6 +24,7 @@
       name: 'Lookup order',
       identifier: 'lookup-order',
       risk: 'Reads',
+      riskVariant: 'neutral',
       description: 'Looks an order up by its number.',
       on: true,
       asks: 'never',
@@ -32,6 +34,7 @@
       name: 'Issue refund',
       identifier: 'issue-refund',
       risk: 'Dangerous',
+      riskVariant: 'danger',
       description: 'Refunds a payment to the customer.',
       on: true,
       asks: 'always',
@@ -41,6 +44,7 @@
       name: 'Create workflow',
       identifier: 'create-workflow',
       risk: 'Changes things',
+      riskVariant: 'warning',
       description: 'Creates a workflow from a description.',
       on: false,
       asks: 'changes',
@@ -72,11 +76,13 @@
         <Table.Cell as="th">
           <strong>{tool.name}</strong>
           {#snippet detail()}
-            <code>{tool.identifier}</code>
-            <span class="muted">{tool.description}</span>
+            <span class="detail">
+              <code>{tool.identifier}</code>
+              <span class="muted">{tool.description}</span>
+            </span>
           {/snippet}
         </Table.Cell>
-        <Table.Cell><span class="muted">{tool.risk}</span></Table.Cell>
+        <Table.Cell><Badge variant={tool.riskVariant}>{tool.risk}</Badge></Table.Cell>
         <Table.Cell controls>
           <Select
             id={`asks-${tool.id}`}
@@ -97,7 +103,12 @@
     color: var(--cinder-text-muted);
   }
 
-  .muted:not(:only-child) {
+  /* The detail is block content, so the identifier sits under the name rather than against it. */
+  .detail {
+    display: block;
+  }
+
+  .detail .muted {
     display: block;
     font-size: var(--cinder-text-sm);
   }

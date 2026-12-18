@@ -20,10 +20,10 @@ const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 const BASE_RECTS = {
   320: [
     // Attached
-    [8, 35.5, 150.359375, 32],
+    [8, 35.5, 154.359375, 32],
     [9, 36.5, 46.59375, 30],
-    [55.59375, 36.5, 46.078125, 30],
-    [101.671875, 36.5, 55.6875, 30],
+    [57.59375, 36.5, 46.078125, 30],
+    [105.671875, 36.5, 55.6875, 30],
     // Detached
     [8, 111, 138.359375, 32],
     [8, 111, 40.59375, 32],
@@ -49,10 +49,10 @@ const BASE_RECTS = {
   ],
   375: [
     // Attached
-    [9.375, 36.875, 150.359375, 32],
+    [9.375, 36.875, 154.359375, 32],
     [10.375, 37.875, 46.59375, 30],
-    [56.96875, 37.875, 46.078125, 30],
-    [103.046875, 37.875, 55.6875, 30],
+    [58.96875, 37.875, 46.078125, 30],
+    [107.046875, 37.875, 55.6875, 30],
     // Detached
     [9.375, 112.375, 138.359375, 32],
     [9.375, 112.375, 40.59375, 32],
@@ -78,10 +78,10 @@ const BASE_RECTS = {
   ],
   1280: [
     // Attached
-    [24, 51.5, 150.359375, 32],
+    [24, 51.5, 154.359375, 32],
     [25, 52.5, 46.59375, 30],
-    [71.59375, 52.5, 46.078125, 30],
-    [117.671875, 52.5, 55.6875, 30],
+    [73.59375, 52.5, 46.078125, 30],
+    [121.671875, 52.5, 55.6875, 30],
     // Detached
     [24, 127, 138.359375, 32],
     [24, 127, 40.59375, 32],
@@ -131,7 +131,18 @@ function readContrast(option: Locator) {
         luminance: 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue),
       };
     };
-    const fill = sample(backgroundColor);
+    // An unavailable idle choice paints no fill of its own (a filled chip beside the raised pill
+    // read as a second chosen segment), so its text is judged against what shows behind it: the
+    // nearest ancestor that paints.
+    let behind = backgroundColor;
+    for (
+      let ancestor = element.parentElement;
+      ancestor !== null && sample(behind).alpha === 0;
+      ancestor = ancestor.parentElement
+    ) {
+      behind = getComputedStyle(ancestor).backgroundColor;
+    }
+    const fill = sample(behind);
     const text = sample(color);
     return {
       backgroundColor,
@@ -197,10 +208,12 @@ for (const width of [320, 375, 1280] as const) {
         expect(geometry).toHaveLength(BASE_RECTS[width].length);
         geometry.forEach((rect, index) => {
           rect.forEach((coordinate, axis) => {
-            expect(
-              Math.abs(coordinate - BASE_RECTS[width][index]![axis]!),
-              `Rectangle ${index}, ${['x', 'y', 'width', 'height'][axis]}`,
-            ).toBeLessThanOrEqual(0.5);
+            expect
+              .soft(
+                Math.abs(coordinate - BASE_RECTS[width][index]![axis]!),
+                `Rectangle ${index}, ${['x', 'y', 'width', 'height'][axis]} is ${coordinate}`,
+              )
+              .toBeLessThanOrEqual(0.5);
           });
         });
 
@@ -237,8 +250,7 @@ for (const width of [320, 375, 1280] as const) {
           body: JSON.stringify({ width, theme, contrasts }),
           contentType: 'application/json',
         });
-        for (const { id, backgroundColor, fillAlpha, textAlpha, ratio } of contrasts) {
-          expect(backgroundColor, id).not.toBe(TRANSPARENT);
+        for (const { id, fillAlpha, textAlpha, ratio } of contrasts) {
           expect(fillAlpha, id).toBe(255);
           expect(textAlpha, id).toBe(255);
           expect(
@@ -260,10 +272,13 @@ for (const width of [320, 375, 1280] as const) {
         const selectedBackground = await enabledSelected.evaluate(
           (element) => getComputedStyle(element).backgroundColor,
         );
-        await expect(selected).toHaveCSS('background-color', selectedBackground);
-        expect(selectedBackground).not.toBe(
-          contrasts.find(({ id }) => id === 'disabled-small')?.backgroundColor,
+        // A disabled chosen segment keeps its place but not its lift: it takes the flat disabled
+        // fill, never the raised pill an enabled chosen segment wears.
+        const disabledSelectedBackground = await selected.evaluate(
+          (element) => getComputedStyle(element).backgroundColor,
         );
+        expect(disabledSelectedBackground).not.toBe(TRANSPARENT);
+        expect(disabledSelectedBackground).not.toBe(selectedBackground);
 
         if (width === 1280) {
           const attached = page.locator(`#disabled-attached ${OPTION}`);
@@ -282,7 +297,7 @@ for (const width of [320, 375, 1280] as const) {
           );
           await selected.focus();
           await expect(selected).toBeFocused();
-          await expect(selected).toHaveCSS('background-color', selectedBackground);
+          await expect(selected).toHaveCSS('background-color', disabledSelectedBackground);
           await expect(selected).not.toHaveCSS('box-shadow', restingShadow);
           await expect(selected).not.toHaveCSS('box-shadow', 'none');
         }

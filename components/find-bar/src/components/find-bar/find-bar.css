@@ -11,7 +11,7 @@
     min-inline-size: 0;
     flex-wrap: wrap;
     padding: var(--cinder-space-2);
-    border-block-end: 1px solid var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     background: var(--cinder-surface-raised);
   }
   /* Direct child, not a descendant selector: FindBar's own FormField renders
@@ -25,15 +25,36 @@
   .cinder-find-bar > .cinder-form-field {
     flex: 1 1 12rem;
     min-inline-size: min(12rem, 100%);
+    /* A find field that spans a wide container strands its match count far from it. */
+    max-inline-size: 24rem;
+  }
+  /* The count and the buttons that act on it are one unit: when the bar is too narrow for the field
+   * and the unit side by side, the unit wraps whole to its own row, at the end, so the count never
+   * sits apart from its buttons. */
+  .cinder-find-bar__controls {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--cinder-space-2);
+  }
+  /* The bar's own close button and Escape dismiss it, so the browser's second clear (X) inside the
+   * search field is hidden: two near-identical glyphs a few pixels apart read as one control
+   * duplicated. */
+  .cinder-find-bar input[type='search']::-webkit-search-cancel-button,
+  .cinder-find-bar input[type='search']::-webkit-search-decoration {
+    appearance: none;
+    display: none;
   }
   .cinder-find-bar__status {
     min-inline-size: 5rem;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
-    text-align: center;
+    /* Start-aligned in a stable slot: a centred count starts at a different x for "2 of 4" and
+       "No matches", and when the controls wrap it sits indented from the field above it. */
+    text-align: start;
   }
   .cinder-find-bar__actions {
     display: flex;
-    gap: var(--cinder-space-1);
+    gap: var(--cinder-space-2);
   }
 }

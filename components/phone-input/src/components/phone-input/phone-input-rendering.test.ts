@@ -89,6 +89,12 @@ describe('PhoneInput rendering', () => {
     expect(container.querySelectorAll('.cinder-select-field__chevron')).toHaveLength(1);
   });
 
+  test('the field is capped in width and the country column hugs its text', () => {
+    const styles = readFileSync(new URL('./phone-input.css', import.meta.url), 'utf8');
+    expect(styles).toMatch(/:where\(\.cinder-phone-input-field\) \{\s*max-inline-size: 24rem;/);
+    expect(styles).toContain('grid-template-columns: auto minmax(0, 1fr);');
+  });
+
   test('country defaults to US', () => {
     const { container } = render(PhoneInput, { props: { id: 'p', label: 'Phone' } });
     expect(countrySelect(container).value).toBe('US');
@@ -158,6 +164,35 @@ describe('PhoneInput country allow-list behavior', () => {
     const group = container.querySelector('[role="group"]')!;
     expect(group.getAttribute('aria-invalid')).toBe('true');
     expect(countrySelect(container).getAttribute('aria-invalid')).toBe('true');
+  });
+
+  test('focus rings the whole joined control once, not one half', async () => {
+    const css = await Bun.file(new URL('./phone-input.css', import.meta.url)).text();
+
+    expect(css).toMatch(/\.cinder-phone-input:has\(:focus-visible\)\s*\{[^}]*box-shadow:/);
+    expect(css).toMatch(
+      /\.cinder-phone-input :is\(\.cinder-input, \.cinder-select\):focus-visible\s*\{\s*box-shadow:\s*none;/,
+    );
+  });
+
+  test('the error shows the shared field-error glyph beside its message', () => {
+    const { container } = render(PhoneInput, {
+      props: { id: 'p', label: 'Phone', error: 'Enter a complete phone number.' },
+    });
+    const error = container.querySelector('.cinder-phone-input-field__error')!;
+    expect(error.classList.contains('cinder-form-field__error')).toBe(true);
+    expect(error.querySelector('svg.cinder-form-field__glyph')).not.toBeNull();
+    expect(error.textContent).toContain('Enter a complete phone number.');
+    // Without this attribute the shared `.cinder-form-field__error:not([data-cinder-error])` rule
+    // hides the message as a screen-reader-only live region, so it never reaches the screen.
+    expect(error.hasAttribute('data-cinder-error')).toBe(true);
+  });
+
+  test('digits typed past the longest possible number are not kept', async () => {
+    const { container } = render(PhoneInput, { props: { id: 'p', label: 'Phone' } });
+    const input = nationalInput(container);
+    await fireEvent.input(input, { target: { value: '2025550123456789' } });
+    expect(input.value.replace(/\D/g, '').length).toBeLessThan(16);
   });
 
   test('typing a `+`-prefixed E.164 string re-detects the country', async () => {

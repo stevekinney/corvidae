@@ -117,4 +117,24 @@ describe('LogoCloud', () => {
     expect(root.classList.contains('my-cloud')).toBe(true);
     expect(root.id).toBe('customers');
   });
+
+  test('shows the company name when a logo image fails to load', async () => {
+    const { container } = render(LogoCloud, { logos });
+    const { fireEvent } = await import('@testing-library/svelte');
+    const image = required(container, 'img');
+    await fireEvent.error(image);
+    expect(container.querySelectorAll('img').length).toBe(2);
+    expect(required(container, '.cinder-logo-cloud__fallback').textContent).toBe('Quillmark');
+  });
+
+  test('tries a logo again when its source changes after a failure', async () => {
+    const { container, rerender } = render(LogoCloud, { logos });
+    const { fireEvent } = await import('@testing-library/svelte');
+    await fireEvent.error(required(container, 'img'));
+    expect(container.querySelector('.cinder-logo-cloud__fallback')).not.toBeNull();
+    const [first, ...rest] = logos;
+    await rerender({ logos: [{ ...first!, src: '/logos/quillmark-fixed.svg' }, ...rest] });
+    expect(container.querySelector('.cinder-logo-cloud__fallback')).toBeNull();
+    expect(required(container, 'img').getAttribute('src')).toBe('/logos/quillmark-fixed.svg');
+  });
 });

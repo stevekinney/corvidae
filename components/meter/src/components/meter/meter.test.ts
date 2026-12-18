@@ -1,6 +1,8 @@
 /// <reference lib="dom" />
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
@@ -676,6 +678,21 @@ describe('Meter segments', () => {
     expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('100');
   });
 
+  test('keeps the legend within reach of its values and separates neighbouring shares', async () => {
+    const css = await Bun.file(new URL('./meter.css', import.meta.url)).text();
+    const legend = declarationsFor(css, '.cinder-meter__legend');
+    expect(
+      declarationsFor(css, '.cinder-meter:has(> .cinder-meter__legend)').get('max-inline-size'),
+    ).toBe('28rem');
+    expect(legend.get('max-inline-size')).toBeUndefined();
+    expect(legend.get('align-self')).toBe('stretch');
+    expect(
+      declarationsFor(css, '.cinder-meter__share + .cinder-meter__share').get(
+        'border-inline-start',
+      ),
+    ).toContain('var(--cinder-surface)');
+  });
+
   test('gives every share past the fourth the lightest tone but keeps it in the legend', () => {
     const { container } = render(Meter, {
       props: {
@@ -709,6 +726,44 @@ describe('Meter segments', () => {
       expect(warnings.filter((warning) => warning.includes('outside the [min,max]'))).toEqual([]);
     } finally {
       console.warn = originalWarn;
+    }
+  });
+});
+
+describe('Meter zone tints', () => {
+  const css = readFileSync(new URL('./meter.css', import.meta.url), 'utf8');
+
+  test('each zone is stronger in dark than in light and no zone relies on opacity alone', () => {
+    for (const state of ['low', 'optimum', 'high']) {
+      const rule = declarationsFor(css, `.cinder-meter__segment--state-${state}`);
+      expect(rule.get('background')).toContain('light-dark(');
+      expect(rule.has('opacity')).toBe(false);
+    }
+  });
+
+  test('neighbouring zones are parted by a hairline of the page', () => {
+    expect(
+      declarationsFor(css, '.cinder-meter__segment + .cinder-meter__segment').get(
+        'border-inline-start',
+      ),
+    ).toBe('var(--cinder-border-width) solid var(--cinder-surface)');
+  });
+});
+
+describe('Meter stacked tiers', () => {
+  test('the stacked tones step by wide, near even amounts in both themes', async () => {
+    const css = await Bun.file(new URL('./meter.css', import.meta.url)).text();
+    const mixes = (tier: number): number[] => {
+      const block = css.match(
+        new RegExp(`__share\\[data-cinder-tier='${tier}'\\],[^{]*\\{([^}]*)\\}`),
+      )?.[1];
+      return [...(block ?? '').matchAll(/accent-solid\) (\d+)%/g)].map((match) => Number(match[1]));
+    };
+    const light = [100, mixes(1)[0], mixes(2)[0], mixes(3)[0]] as number[];
+    const dark = [100, mixes(1)[1], mixes(2)[1], mixes(3)[1]] as number[];
+    for (const steps of [light, dark]) {
+      const gaps = steps.slice(1).map((value, index) => (steps[index] as number) - value);
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(24);
     }
   });
 });

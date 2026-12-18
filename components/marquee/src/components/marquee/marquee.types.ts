@@ -20,6 +20,12 @@ export type MarqueeProps = Omit<
   pauseOnHover?: boolean;
   /** Pause animation while any child is focused. @default true */
   pauseOnFocus?: boolean;
+  /**
+   * Whether the pause button is drawn. `'visible'` always shows it, so a pointer or touch user can
+   * stop the moving text (WCAG 2.2.2). `'focus'` hides it until a keyboard user focuses it, which
+   * suits only a purely decorative strip. @default "visible"
+   */
+  pauseControl?: 'visible' | 'focus';
   /** Custom class merged with `.cinder-marquee`. */
   class?: string;
   /** Rendered marquee content. */
@@ -39,6 +45,12 @@ export interface MarqueeSchemaProps {
   pauseOnHover?: boolean;
   /** Pause animation while any child is focused. @default true */
   pauseOnFocus?: boolean;
+  /**
+   * Whether the pause button is drawn. `'visible'` always shows it, so a pointer or touch user can
+   * stop the moving text (WCAG 2.2.2). `'focus'` hides it until a keyboard user focuses it, which
+   * suits only a purely decorative strip. @default "visible"
+   */
+  pauseControl?: 'visible' | 'focus';
   /** Custom class merged with `.cinder-marquee`. */
   class?: string;
 }

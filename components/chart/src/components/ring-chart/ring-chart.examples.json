@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "ring-chart",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "single-ring",
+      "title": "Single ring",
+      "description": "One ring showing how much storage is used, with the percentage in the centre.",
+      "code": "<script lang=\"ts\">\n  import { RingChart } from '@lostgradient/cinder';\n\n  const series = [{ id: 'storage', label: 'Storage used', value: 72 }];\n</script>\n\n<RingChart\n  label=\"Storage used\"\n  {series}\n  centerValue=\"72%\"\n  centerLabel=\"Used\"\n  legendPosition=\"none\"\n/>\n"
+    },
+    {
+      "id": "sizes",
+      "title": "Size, thickness and gap variants",
+      "description": "Small, medium and large rings, plus a thick variant with wider gaps, all from the same data.",
+      "code": "<script lang=\"ts\">\n  import { RingChart } from '@lostgradient/cinder';\n\n  const series = [\n    { id: 'move', label: 'Move', value: 82 },\n    { id: 'exercise', label: 'Exercise', value: 64 },\n    { id: 'stand', label: 'Stand', value: 41 },\n  ];\n</script>\n\n<div style=\"display: flex; flex-wrap: wrap; align-items: center; gap: var(--cinder-space-6);\">\n  <RingChart label=\"Small activity rings\" {series} size=\"sm\" legendPosition=\"none\" />\n  <RingChart label=\"Medium activity rings\" {series} size=\"md\" legendPosition=\"none\" />\n  <RingChart label=\"Large activity rings\" {series} size=\"lg\" legendPosition=\"none\" />\n  <RingChart\n    label=\"Thick activity rings\"\n    {series}\n    size=\"md\"\n    thickness=\"thick\"\n    gap=\"md\"\n    legendPosition=\"none\"\n  />\n</div>\n"
+    },
+    {
+      "id": "three-rings",
+      "title": "Three rings with a centre value",
+      "description": "Three measures as concentric rings with a headline value in the centre and the legend beside the rings.",
+      "code": "<script lang=\"ts\">\n  import { RingChart } from '@lostgradient/cinder';\n\n  const series = [\n    { id: 'subscribed', label: 'Subscribed', value: 82 },\n    { id: 'active', label: 'Active', value: 64 },\n    { id: 'engaged', label: 'Engaged', value: 41 },\n  ];\n</script>\n\n<RingChart\n  label=\"Audience engagement\"\n  {series}\n  description=\"Each ring is the percentage of the 1,000 people in the audience who reached that stage.\"\n  valueFormatter={(value) => `${value}%`}\n  centerLabel=\"People\"\n  centerValue=\"1,000\"\n  legendPosition=\"end\"\n/>\n"
+    }
+  ]
+}

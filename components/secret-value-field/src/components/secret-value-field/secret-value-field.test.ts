@@ -95,6 +95,36 @@ describe('SecretValueField', () => {
       expect(prefix?.textContent).toBe('example_live_');
     });
 
+    test('a revealed value that already carries the prefix and suffix does not repeat them', () => {
+      const { container } = render(SecretValueField, {
+        value: 'example_live_abc123k1l2',
+        prefix: 'example_live_',
+        suffix: 'k1l2',
+        initiallyRevealed: true,
+      });
+      expect(container.querySelector('.cinder-secret-value-field__prefix')).toBeNull();
+      expect(container.querySelector('.cinder-secret-value-field__suffix')).toBeNull();
+    });
+
+    test('a revealed value that lacks the prefix still shows it', () => {
+      const { container } = render(SecretValueField, {
+        value: 'abc123',
+        prefix: 'example_live_',
+        initiallyRevealed: true,
+      });
+      expect(container.querySelector('.cinder-secret-value-field__prefix')?.textContent).toBe(
+        'example_live_',
+      );
+    });
+
+    test('keeps the suffix beside the mask and lets prefix and suffix shrink', async () => {
+      const { readFileSync } = await import('node:fs');
+      const css = readFileSync(new URL('./secret-value-field.css', import.meta.url), 'utf8');
+      expect(css).toMatch(/__value \{[^}]*flex: 0 1 auto/s);
+      expect(css).toMatch(/__actions \{[^}]*margin-inline-start: auto/s);
+      expect(css).toMatch(/__prefix,\s*\.cinder-secret-value-field__suffix \{[^}]*flex: 0 1 auto/s);
+    });
+
     test('renders suffix when provided', () => {
       const { container } = render(SecretValueField, {
         value: 'abc123',
@@ -524,9 +554,11 @@ describe('SecretValueField', () => {
       expect(toggle.getAttribute('aria-label')).toBe('Reveal API Key');
 
       await fireEvent.click(toggle);
+      // The name stays put and aria-pressed carries the state, so it is announced once, not twice.
       await waitFor(() => {
-        expect(toggle.getAttribute('aria-label')).toBe('Hide API Key');
+        expect(toggle.getAttribute('aria-pressed')).toBe('true');
       });
+      expect(toggle.getAttribute('aria-label')).toBe('Reveal API Key');
     });
 
     test('keyboard: reveal toggle is focusable as a button element', () => {
@@ -638,7 +670,9 @@ describe('SecretValueField', () => {
       expect(css).toContain('cinder-secret-value-field');
       expect(css).toContain('@layer cinder.components');
       const rowBlock = css.match(/\.cinder-secret-value-field__row\s*\{[^}]*\}/)?.[0] ?? '';
-      expect(rowBlock).toContain('border: 1px solid var(--cinder-control-border)');
+      expect(rowBlock).toContain(
+        'border: var(--cinder-border-width) solid var(--cinder-control-border)',
+      );
       expect(rowBlock).not.toContain('var(--cinder-border-muted)');
     });
   });

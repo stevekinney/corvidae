@@ -7,5 +7,4 @@ The Cinder `date-picker` family: `date-picker`. `@lostgradient/cinder` depends o
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

@@ -34,6 +34,12 @@
     font-size: var(--cinder-text-base);
   }
 
+  /* The first and last row of a group take its corner radius (grouped-list.css), so a ring or tint
+     inside the row follows the group's curve. The row itself draws no border. */
+  .cinder-grouped-list-item:where(li) {
+    border-radius: var(--_cinder-grouped-list-row-radius, 0);
+  }
+
   /* ----------------------------------------
  * Leading slot
  * ---------------------------------------- */
@@ -55,8 +61,21 @@
   .cinder-grouped-list-item__leading[data-cinder-leading='icon'] {
     align-self: flex-start;
     min-inline-size: 1.75rem;
-    block-size: calc(var(--_cinder-grouped-list-item-title-line) + 2 * var(--cinder-space-2-5));
+    /* A minimum, never a fixed height: a leading that is taller than a glyph (an avatar passed
+       without `leadingKind`, or text enlarged) makes the slot grow instead of overflowing it. */
+    min-block-size: calc(var(--_cinder-grouped-list-item-title-line) + 2 * var(--cinder-space-2-5));
     padding-block: var(--cinder-space-2-5);
+  }
+
+  /* An avatar or a picture in the default slot is sized from what it holds, like an avatar slot:
+     it centres on the row with the content's block padding above and below, instead of hanging
+     from the row's top edge. `leadingKind` still names the intent; the row does not need it to
+     look right. */
+  .cinder-grouped-list-item__leading[data-cinder-leading='icon']:has(
+      > :is(.cinder-avatar, img, picture)
+    ) {
+    align-self: stretch;
+    min-inline-size: 2.5rem;
   }
 
   .cinder-grouped-list-item__leading[data-cinder-leading='avatar'] {
@@ -307,8 +326,18 @@
     flex: none;
     align-self: flex-start;
     max-inline-size: 40%;
-    line-height: var(--_cinder-grouped-list-item-title-line);
-    overflow: hidden;
+    /* One title line tall at the default size, and never shorter than its own text: at an enlarged
+       text size the value's line grows with it, so the box holds it instead of being outgrown. */
+    min-block-size: var(--_cinder-grouped-list-item-title-line);
+    --_cinder-grouped-list-item-trailing-line: max(
+      var(--_cinder-grouped-list-item-title-line),
+      1.25em
+    );
+    line-height: var(--_cinder-grouped-list-item-trailing-line);
+    /* Clipped across the line only: a value too long for its column ends in an ellipsis, while
+       enlarged text grows the box downward instead of being cut off. */
+    overflow-x: clip;
+    overflow-y: visible;
     font-size: var(--cinder-text-sm);
     font-variant-numeric: tabular-nums;
     color: var(--cinder-text-muted);
@@ -689,6 +718,7 @@
     content: '';
     position: absolute;
     inset: 0;
+    border-radius: var(--_cinder-grouped-list-row-radius, 0);
   }
 
   .cinder-grouped-list-item__link:focus-visible {
@@ -707,13 +737,29 @@
     }
   }
 
+  /* One continuous fill under the whole row, leading slot included, and a bar down the row's
+     start edge: the tint alone is a colour cue, so on a dim screen or in dark a selected row was
+     barely told from its neighbours. The bar is the shape cue that survives greyscale. */
   .cinder-grouped-list-item.cinder-grouped-list-item--selected {
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
+    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 88%);
+  }
+
+  .cinder-grouped-list-item--selected::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    /* Pinned to the start side by an auto end margin on a fixed-width box, so it follows the
+       writing direction without an asymmetric inset. */
+    inset-inline: 0;
+    margin-inline-end: auto;
+    inline-size: var(--cinder-space-1);
+    background: var(--cinder-accent-solid);
+    pointer-events: none;
   }
 
   @media (hover: hover) {
     .cinder-grouped-list-item--linked.cinder-grouped-list-item--selected:hover {
-      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 88%);
+      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
   }
 
@@ -726,6 +772,10 @@
     .cinder-grouped-list-item--selected {
       outline: 1px solid Highlight;
       outline-offset: -1px;
+    }
+
+    .cinder-grouped-list-item--selected::before {
+      background: Highlight;
     }
 
     .cinder-grouped-list-item__content {

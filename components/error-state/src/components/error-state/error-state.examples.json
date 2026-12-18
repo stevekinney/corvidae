@@ -7,7 +7,7 @@
       "id": "with-retry",
       "title": "With retry",
       "description": "A failed query with a fault code and a retry button.",
-      "code": "<script lang=\"ts\">\n  import { ErrorState } from '@lostgradient/cinder';\n\n  let attempts = $state(0);\n</script>\n\n<ErrorState\n  title=\"Could not load runs\"\n  description=\"The server did not respond in time.\"\n  detail=\"E_TIMEOUT\"\n  onRetry={() => (attempts += 1)}\n/>\n<p>Retried {attempts} times.</p>\n"
+      "code": "<script lang=\"ts\">\n  import { ErrorState } from '@lostgradient/cinder';\n\n  let attempts = $state(0);\n</script>\n\n<ErrorState\n  title=\"Couldn’t load runs\"\n  description=\"The server did not respond in time.\"\n  detail=\"E_TIMEOUT\"\n  retryStatus={`Retried ${attempts} times.`}\n  onRetry={() => (attempts += 1)}\n/>\n"
     },
     {
       "id": "without-retry",
@@ -43,19 +43,25 @@
       "id": "warning",
       "title": "Warning tone",
       "description": "The warning tone for a problem the person can resolve, such as a conflicting change: amber instead of red, announced as a status. Add announce when the state replaces the content they came for and should interrupt like an alert.",
-      "code": "<script lang=\"ts\">\n  import { ErrorState } from '@lostgradient/cinder';\n</script>\n\n<ErrorState\n  tone=\"warning\"\n  announce\n  title=\"Someone else changed this workflow\"\n  description=\"Your edit was not saved because the workflow changed while you were editing.\"\n  remediation=\"Read the workflow again, then make your change on the new revision.\"\n  onRetry={() => {}}\n/>\n"
+      "code": "<script lang=\"ts\">\n  import { ErrorState } from '@lostgradient/cinder';\n</script>\n\n<ErrorState\n  tone=\"warning\"\n  announce\n  title=\"Someone else changed this workflow\"\n  description=\"Your edit was not saved because the workflow changed while you were editing.\"\n  remediation=\"Read the workflow again, then make your change on the new revision.\"\n  retryLabel=\"Reload workflow\"\n  onRetry={() => {}}\n/>\n"
     },
     {
       "id": "not-found",
       "title": "Not found",
-      "description": "The neutral tone for a thing that doesn’t exist: nothing failed, so it is not announced as an alert.",
-      "code": "<script lang=\"ts\">\n  import { Button, ErrorState } from '@lostgradient/cinder';\n</script>\n\n<ErrorState\n  tone=\"neutral\"\n  title=\"This run doesn’t exist\"\n  description=\"It may have been deleted. The address might also be mistyped.\"\n>\n  {#snippet secondaryAction()}\n    <Button variant=\"secondary\" label=\"Back to Runs\" />\n  {/snippet}\n</ErrorState>\n"
+      "description": "The neutral tone for a thing that doesn’t exist: nothing failed, so it is not announced as an alert. A page that offers a way forward gives the primary button its own label and glyph with retryLabel and retryIcon, then a secondary action beside it.",
+      "code": "<script lang=\"ts\">\n  import { Button, ErrorState } from '@lostgradient/cinder';\n  import SquarePen from '@lucide/svelte/icons/square-pen';\n</script>\n\n<ErrorState\n  tone=\"neutral\"\n  title=\"This run doesn’t exist\"\n  description=\"It may have been deleted. The address might also be mistyped.\"\n>\n  {#snippet secondaryAction()}\n    <Button variant=\"secondary\" label=\"Back to runs\" />\n  {/snippet}\n</ErrorState>\n\n<ErrorState\n  tone=\"neutral\"\n  title=\"Chat not found\"\n  description=\"It may have been deleted. The address might also be mistyped.\"\n  retryLabel=\"New chat\"\n  onRetry={() => {}}\n>\n  {#snippet retryIcon()}\n    <SquarePen />\n  {/snippet}\n  {#snippet secondaryAction()}\n    <Button variant=\"secondary\" label=\"Back to chats\" />\n  {/snippet}\n</ErrorState>\n"
     },
     {
       "id": "under-header",
       "title": "Full-page error under a header and tabs",
       "description": "When nothing can show, the error state takes the height left under the heading and tabs, centred, with the header’s + secondary and inert (focusable, with its reason as the description) and Try again the only primary. It is never drawn with a banner.",
       "code": "<script lang=\"ts\">\n  import { ErrorState, PageHeader, Tab, TabList, Tabs } from '@lostgradient/cinder';\n\n  let tab = $state('overview');\n</script>\n\n<div\n  style=\"display: flex; flex-direction: column; block-size: 30rem; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-lg); padding: var(--cinder-space-4)\"\n>\n  <PageHeader\n    headingLevel={2}\n    title=\"Workflows\"\n    description=\"Agent-authored workflows and their runs.\"\n    error\n    createAction={{ label: 'New workflow', inertReason: 'Off until the list loads' }}\n  />\n  <Tabs bind:value={tab}>\n    <TabList label=\"Sections\">\n      <Tab value=\"overview\">Overview</Tab>\n      <Tab value=\"workers\">Workers</Tab>\n      <Tab value=\"storage\">Storage</Tab>\n    </TabList>\n  </Tabs>\n  <div style=\"flex: 1 1 auto; min-block-size: 0; position: relative\">\n    <ErrorState\n      title=\"Couldn’t load workflows\"\n      description=\"The server answered with an error (500). Nothing you did caused it.\"\n      onRetry={() => {}}\n    />\n  </div>\n</div>\n"
+    },
+    {
+      "id": "compact",
+      "title": "Compact, in a list pane",
+      "description": "size=\"compact\" shrinks the disc, quiets the type and makes the retry a small secondary button, so a list pane that failed to load says so without claiming the page’s one primary action.",
+      "code": "<script lang=\"ts\">\n  import { ErrorState } from '@lostgradient/cinder';\n</script>\n\n<div\n  style=\"max-inline-size: 18rem; border: var(--cinder-border-width) solid var(--cinder-border-muted); border-radius: var(--cinder-radius-md)\"\n>\n  <ErrorState\n    size=\"compact\"\n    headingLevel={3}\n    title=\"Couldn’t load chats\"\n    description=\"Interborough didn’t send them back.\"\n    onRetry={() => undefined}\n  />\n</div>\n"
     }
   ]
 }

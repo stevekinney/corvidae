@@ -7,5 +7,4 @@ The Cinder `file-upload` family: `file-upload`. `@lostgradient/cinder` depends o
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

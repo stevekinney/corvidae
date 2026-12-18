@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Sets an icon inside a tinted shape, in soft, solid or outline form, to lead a feature, an empty state, a contact method or a modal.",
+  "tags": ["icon", "feature", "marketing", "decoration"],
+  "useWhen": [
+    "Leading a feature, a contact method or a modal with an icon that sits in a tinted square or circle.",
+    "Giving an icon a tone (accent, success, warning or danger) without a text label."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Showing a person, team or other entity with an image or initials.",
+      "alternative": "avatar"
+    },
+    {
+      "reason": "Labelling a status or count with text.",
+      "alternative": "badge"
+    }
+  ],
+  "related": ["feature-list", "empty-state", "avatar", "badge"],
+  "rationale": "Nearest alternative: Avatar — an image or initials standing for a person or entity; FeaturedIcon is a decorative glyph on a tinted shape. Badge is a text status; FeaturedIcon carries no text."
+}

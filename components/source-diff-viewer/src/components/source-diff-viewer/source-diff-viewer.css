@@ -3,8 +3,10 @@
   .cinder-source-diff-viewer {
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-    border: 1px solid var(--cinder-border);
+    /* clip, not hidden: the rounded frame trims its corners without becoming a scroll container,
+       so text enlarged to 200% grows the frame instead of cutting its last pixels. */
+    overflow: clip;
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-inset);
     color: var(--cinder-text-default);
@@ -28,7 +30,7 @@
     justify-content: space-between;
     gap: var(--cinder-space-1) var(--cinder-space-3);
     padding: var(--cinder-space-1-5) var(--cinder-space-3);
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     background: var(--cinder-surface-raised);
     font-family: var(--cinder-font-sans);
     font-size: var(--cinder-text-xs);
@@ -51,7 +53,7 @@
 
   /* The default footer's action must own the fine-pointer 24px floor too. On a coarse pointer,
      Button supplies its non-layout 44px hit target without changing this link-like face. */
-  .cinder-source-diff-viewer__show-all.cinder-source-diff-viewer__show-all--default.cinder-button.button-variant-link {
+  .cinder-source-diff-viewer__show-all.cinder-button.button-variant-link {
     min-block-size: var(--_cinder-painted-height-xs);
   }
 
@@ -61,9 +63,17 @@
 
   @media (hover: hover) {
     .cinder-source-diff-viewer__show-all.cinder-button:hover {
+      background: var(--cinder-surface-hover);
       text-decoration: underline;
       text-underline-offset: 0.15em;
     }
+  }
+
+  /* A press answers like a hover does, so a touch or a click shows the action took the input. */
+  .cinder-source-diff-viewer__show-all.cinder-button:active {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    background: var(--cinder-surface-pressed);
   }
 
   .cinder-source-diff-viewer__show-all:focus-visible {
@@ -72,7 +82,7 @@
   }
 
   .cinder-source-diff-viewer__file + .cinder-source-diff-viewer__file {
-    border-top: 1px solid var(--cinder-border-muted);
+    border-top: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-source-diff-viewer__file-header {
@@ -80,7 +90,7 @@
     align-items: center;
     min-block-size: 2rem;
     padding: var(--cinder-space-1-5) var(--cinder-space-3);
-    border-bottom: 1px solid var(--cinder-border-muted);
+    border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
     background: var(--cinder-surface-raised);
   }
 
@@ -95,7 +105,7 @@
     display: grid;
     gap: var(--cinder-space-0-5);
     padding: var(--cinder-space-2) var(--cinder-space-3);
-    border-bottom: 1px solid var(--cinder-border-muted);
+    border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
     color: var(--cinder-text-muted);
     background: var(--cinder-surface-inset);
     font-size: var(--cinder-text-xs);
@@ -108,7 +118,7 @@
   }
 
   .cinder-source-diff-viewer__hunk + .cinder-source-diff-viewer__hunk {
-    border-top: 1px solid var(--cinder-border-muted);
+    border-top: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-source-diff-viewer__hunk-header {
@@ -128,8 +138,74 @@
     display: grid;
     grid-template-columns: 4.5ch 4.5ch minmax(0, 1fr);
     min-inline-size: 100%;
-    border-top: 1px solid transparent;
+    border-top: var(--cinder-border-width) solid transparent;
     font-variant-ligatures: none;
+  }
+
+  /* A line's annotation control sits at the end of the same row, never on a row of its own. Extra
+     items flow into new columns beside the code, so the line keeps its height. */
+  .cinder-source-diff-viewer__line {
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
+  }
+
+  .cinder-source-diff-viewer__annotation-control {
+    align-self: center;
+    box-sizing: border-box;
+    /* A 24px floor that grows with the glyph at a larger text size, so the plus never leaves its
+       button; a fixed width would clip it and shrink below 24px in a narrow grid column. */
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    flex: none;
+    /* A 24px target on a line about 21px tall: the margin takes the overshoot back, so the control
+       never makes its row taller. */
+    margin-block: calc(-1 * var(--cinder-space-1));
+    margin-inline: var(--cinder-space-1);
+    padding: 0;
+    /* A hairline at rest, so the plus reads as a button and not a stray glyph in the diff text; the
+       row it is on never shifts, because the border is inside the 24px floor. */
+    border: var(--cinder-border-width) solid var(--cinder-border);
+    border-radius: var(--cinder-radius-sm);
+    background: transparent;
+    color: var(--cinder-text-muted);
+    cursor: pointer;
+    font: inherit;
+    /* The glyph's own line box, so at a larger text size the plus stays inside its button. */
+    line-height: normal;
+  }
+
+  /* Quiet at rest but never invisible: a control with no resting trace reads as diff text and is
+     found only by accident. The hairline and the muted glyph are the trace; the glyph comes to full
+     strength on the line pointed at or focused. An element opacity is not used: it would multiply
+     the border tier's own alpha (CIN-245). */
+  .cinder-source-diff-viewer__line:hover .cinder-source-diff-viewer__annotation-control,
+  .cinder-source-diff-viewer__line:focus-within .cinder-source-diff-viewer__annotation-control,
+  .cinder-source-diff-viewer__annotation-control:focus-visible {
+    color: var(--cinder-text-default);
+  }
+
+  @media (hover: hover) {
+    .cinder-source-diff-viewer__annotation-control:hover {
+      background: var(--cinder-surface-hover);
+      color: var(--cinder-text-default);
+    }
+  }
+
+  .cinder-source-diff-viewer__annotation-control:active {
+    background: var(--cinder-surface-pressed);
+  }
+
+  .cinder-source-diff-viewer__annotation-control:focus-visible {
+    /* The viewer clips its content, so the ring is drawn inside the control. */
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-source-diff-viewer__annotation-control:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: calc(var(--cinder-ring-width) * -1);
+    }
   }
 
   .cinder-source-diff-viewer__line:first-child {
@@ -144,21 +220,27 @@
     background: var(--cinder-status-danger-background);
   }
 
+  /* Every unchanged row is one surface, the page's own, so the grey of the hunk header band marks
+     the header alone and the last context row of a hunk never reads as part of it. */
   .cinder-source-diff-viewer__line[data-cinder-line-kind='context'],
   .cinder-source-diff-viewer__line[data-cinder-line-kind='metadata'] {
-    background: var(--cinder-surface-inset);
+    background: var(--cinder-surface);
   }
 
   .cinder-source-diff-viewer__line-number {
     padding: 0 var(--cinder-space-2);
-    border-inline-end: 1px solid var(--cinder-border-muted);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     color: var(--cinder-text-muted);
     text-align: end;
     user-select: none;
   }
 
+  /* The first character of the text is the +, - or space marker. A wrapped line hangs by that one
+     character, so a continuation starts under the code after the marker, not under the marker. */
   .cinder-source-diff-viewer__line-code {
     padding: 0 var(--cinder-space-3);
+    padding-inline-start: calc(var(--cinder-space-3) + 1ch);
+    text-indent: -1ch;
     overflow-wrap: anywhere;
     white-space: break-spaces;
     color: var(--cinder-text-default);
@@ -182,7 +264,7 @@
 
   .cinder-source-diff-viewer__lines--preview {
     overflow: hidden;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
   }
 
@@ -208,7 +290,7 @@
   }
 
   .cinder-source-diff-viewer[data-cinder-variant='flat'] {
-    border-inline-start: 1px solid var(--cinder-border-muted);
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-source-diff-viewer[data-cinder-variant='flat']

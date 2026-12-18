@@ -27,7 +27,6 @@
   import InlineLoading from '@lostgradient/inline-loading/components/inline-loading/inline-loading.svelte';
   import SourceDiffViewer from '@lostgradient/source-diff-viewer/components/source-diff-viewer/source-diff-viewer.svelte';
   import { countPatchChanges } from '@lostgradient/source-diff-viewer/components/source-diff-viewer/source-diff-viewer.utilities.ts';
-  import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import { humanizeIdentifier } from '@lostgradient/foundation/utilities/humanize-identifier.ts';
   import { readPayloadEntries, isUnifiedPatch } from './payload-inspector-fields.ts';
   import {
@@ -59,6 +58,8 @@
 
   // A nested value the reader opened or closed. Anything not in the map follows its default.
   const toggled = new SvelteMap<string, boolean>();
+  // A long key the reader opened to read in full. A key not in the map stays cut to three lines.
+  const openKeys = new SvelteMap<string, boolean>();
 
   function defaultOpen(value: unknown): boolean {
     return !Array.isArray(value) && depth < options.initialDepth;
@@ -85,10 +86,20 @@
 {#snippet keyLabel(key: string)}
   {@const text = labelFor(key)}
   {#if key.length > LONG_KEY_LENGTH}
-    <Tooltip text={describeLongKey(key)} placement="top">
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -- the label is cut to one line, so a keyboard user focuses it to read the whole key in its tooltip. -->
-      <span class="cinder-payload-inspector__long-key" tabindex="0">{text}</span>
-    </Tooltip>
+    {@const open = openKeys.get(key) === true}
+    <!-- The label is cut to three lines. The button opens the whole key in place, for a pointer, a
+         keyboard and a touch screen alike. Its native title states the length and never opens a
+         floating panel that could cover the card's header. -->
+    <button
+      type="button"
+      class="cinder-payload-inspector__long-key"
+      title={describeLongKey(key)}
+      aria-expanded={open}
+      data-cinder-open={open ? '' : undefined}
+      onclick={() => openKeys.set(key, !open)}
+    >
+      {text}
+    </button>
   {:else}
     {text}
   {/if}
@@ -180,8 +191,9 @@
     title={entries.map((entry) => `${labelFor(entry.key)} ${valueOf(entry)}`).join(', ')}
   >
     {#each entries as entry, index (entry.key)}
-      {#if index > 0}<span aria-hidden="true">{', '}</span>{/if}<span
-        class="cinder-payload-inspector__inline-pair"
+      <!-- The comma is the last character of the pair before it, with no break between them; the
+           space after it is the one place the sentence may wrap. -->
+      <span class="cinder-payload-inspector__inline-pair"
         ><span class="cinder-payload-inspector__field-label">{labelFor(entry.key)}</span
         >{' '}<strong class="cinder-payload-inspector__inline-value"
           ><PayloadScalar
@@ -191,8 +203,8 @@
             {options}
             compact
           /></strong
-        ></span
-      >
+        >{#if index < entries.length - 1}<span aria-hidden="true">&#8288;,</span>{/if}</span
+      >{' '}
     {/each}
   </p>
 {:else}

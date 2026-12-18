@@ -57,6 +57,7 @@
     invalid,
     labelledBy,
     sheetBelow = PHONE_VIEWPORT_BREAKPOINT,
+    sheetTitle,
     class: className,
     onValueChange,
     onValueChangeRequest,
@@ -85,6 +86,8 @@
     /** Id of the element that names the control; names the listbox too. */
     labelledBy?: string | undefined;
     sheetBelow?: string | false | undefined;
+    /** The field's label, drawn as the heading of the docked phone sheet so the person sees which control the list belongs to once it covers that control. */
+    sheetTitle?: string | undefined;
     class?: string | undefined;
     onValueChange?: ((value: T) => void) | undefined;
     onValueChangeRequest?: ((next: T) => T | void) | undefined;
@@ -429,6 +432,8 @@
   }
 
   const ariaLabel = $derived((rest as { 'aria-label'?: string })['aria-label']);
+  /** The panel's name and phone-sheet title: the aria-label, else the field label. */
+  const panelLabel = $derived(ariaLabel ?? sheetTitle);
 
   /**
    * The accessible name of a `code` option: its whole label, then what the row adds, as the row
@@ -586,7 +591,7 @@
     id="{id}-panel"
     triggerRef={triggerElement}
     role="group"
-    {...ariaLabel ? { label: ariaLabel } : {}}
+    {...panelLabel ? { label: panelLabel } : {}}
     focusManagement="preserve"
     wireTriggerAria={false}
     closeOnEscape={false}

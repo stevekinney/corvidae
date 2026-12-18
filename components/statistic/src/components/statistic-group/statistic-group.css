@@ -24,6 +24,22 @@
     gap: var(--cinder-statistic-group-gap, var(--cinder-space-4, 1rem));
   }
 
+  /* The attention dot follows the label's words, so every label in a group starts on the one left
+     edge its value shares; a dot before the words pushed that one label (and left the dot hanging
+     in the gutter beside its neighbours). */
+  .cinder-statistic-group .cinder-statistic[data-cinder-attention] .cinder-statistic__label {
+    display: block;
+  }
+
+  /* Inline in the label's text flow, so a label that wraps keeps the dot beside its last word and
+     never at the far edge of the cell. */
+  .cinder-statistic-group .cinder-statistic__attention {
+    display: inline-block;
+    order: 0;
+    margin-inline-start: var(--cinder-space-2);
+    vertical-align: baseline;
+  }
+
   /* The stats in one row share their rows: each stat's label, value, caption and change sit in
      the group's own row tracks (a subgrid), so a label that wraps makes its whole row of labels
      taller and every value stays on one line with its neighbours' (2026-11-28 review). The
@@ -220,7 +236,7 @@
   .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='4']
     > .cinder-statistic-group__grid
     > .cinder-statistic:not(:last-child) {
-    border-inline-end: 1px solid var(--cinder-border-muted);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='2']
@@ -240,7 +256,7 @@
   .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
     > .cinder-statistic-group__grid:has(> :nth-child(3):last-child)
     > .cinder-statistic:not(:last-child) {
-    border-inline-end: 1px solid var(--cinder-border-muted);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   /* --- Automatic, exactly four: the steps 1, 2, 4 are known, so they draw what `columns={4}`
@@ -252,7 +268,7 @@
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
       > .cinder-statistic-group__grid:has(> :nth-child(4):last-child)
       > .cinder-statistic:not(:last-child) {
-      border-block-end: 1px solid var(--cinder-border-muted);
+      border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
       /* @runtime-state */
       --_cinder-statistic-divider-space: calc(
         var(--cinder-statistic-group-gap, var(--cinder-space-4)) / 2
@@ -264,7 +280,7 @@
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
       > .cinder-statistic-group__grid:has(> :nth-child(4):last-child)
       > .cinder-statistic:not(:last-child) {
-      border-inline-end: 1px solid var(--cinder-border-muted);
+      border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
 
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
@@ -278,7 +294,7 @@
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
       > .cinder-statistic-group__grid:has(> :nth-child(4):last-child)
       > .cinder-statistic:not(:last-child) {
-      border-inline-end: 1px solid var(--cinder-border-muted);
+      border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
   }
 
@@ -287,7 +303,7 @@
   .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='1']
     > .cinder-statistic-group__grid
     > .cinder-statistic:not(:last-child) {
-    border-block-end: 1px solid var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     /* @runtime-state */
     --_cinder-statistic-divider-space: calc(
       var(--cinder-statistic-group-gap, var(--cinder-space-4)) / 2
@@ -303,7 +319,7 @@
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='4']
       > .cinder-statistic-group__grid
       > .cinder-statistic:not(:last-child) {
-      border-inline-end: 1px solid var(--cinder-border-muted);
+      border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
 
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='3']
@@ -326,7 +342,7 @@
       > .cinder-statistic-group__grid:has(> :nth-child(3):last-child)
       > .cinder-statistic:not(:last-child) {
       border-inline-end: none;
-      border-block-end: 1px solid var(--cinder-border-muted);
+      border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
       /* @runtime-state */
       --_cinder-statistic-divider-space: calc(
         var(--cinder-statistic-group-gap, var(--cinder-space-4)) / 2
@@ -347,7 +363,7 @@
       > .cinder-statistic-group__grid
       > .cinder-statistic:not(:last-child) {
       border-inline-end: none;
-      border-block-end: 1px solid var(--cinder-border-muted);
+      border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
       /* @runtime-state */
       --_cinder-statistic-divider-space: calc(
         var(--cinder-statistic-group-gap, var(--cinder-space-4)) / 2
@@ -370,7 +386,7 @@
     > .cinder-statistic {
     padding: var(--cinder-statistic-group-card-padding, var(--cinder-space-4, 1rem));
     background: var(--cinder-surface-raised);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
   }
 
@@ -399,10 +415,12 @@
  */
   .cinder-statistic-group[data-cinder-variant='shared-borders'] {
     --cinder-statistic-group-gap: 1px;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     overflow: hidden;
-    background: var(--cinder-border-muted);
+    /* The divider is this fill showing through the 1px gap, so it is the root's own border tier: at
+       the muted tier it vanished in dark (Loupe audit round two, 2026-12-16). */
+    background: var(--cinder-border);
   }
 
   .cinder-statistic-group[data-cinder-variant='shared-borders']
@@ -410,5 +428,91 @@
     > .cinder-statistic {
     padding: var(--cinder-statistic-group-shared-cell-padding, var(--cinder-space-4, 1rem));
     background: var(--cinder-surface-raised);
+  }
+
+  /* size: display — a marketing stat band. It composes with every variant by setting the same
+   * custom properties the plain variant sets (below it, so display wins on the one they share)
+   * instead of adding surface rules: the variant still owns the surface, dividers and edge. The
+   * root is already an inline-size container, so `cqi` follows the group's width. The shared
+   * borders variant keeps its 1px gap, which is the divider. */
+  .cinder-statistic-group[data-cinder-size='display'] > .cinder-statistic-group__grid {
+    /* @runtime-state */
+    --cinder-statistic-value-font-size: clamp(var(--cinder-text-4xl), 8cqi, 4.5rem);
+    /* @runtime-state */
+    --cinder-statistic-value-font-weight: var(--cinder-font-bold);
+    /* @runtime-state */
+    --cinder-statistic-label-font-size: var(--cinder-text-base);
+  }
+
+  /* The spacing is set on the root, so a consumer's own `--cinder-statistic-group-gap` or
+   * card padding on it still wins. Cards get the roomier padding, and the default variant's
+   * root padding is left as it was. */
+  .cinder-statistic-group[data-cinder-size='display']:not([data-cinder-variant='shared-borders']) {
+    --cinder-statistic-group-gap: var(--cinder-space-8);
+  }
+
+  .cinder-statistic-group[data-cinder-size='display'][data-cinder-variant='cards'] {
+    --cinder-statistic-group-card-padding: var(--cinder-space-8);
+  }
+
+  .cinder-statistic-group[data-cinder-size='display']
+    > .cinder-statistic-group__grid
+    > .cinder-statistic {
+    justify-items: center;
+    text-align: center;
+  }
+
+  /* The DOM order stays label, value, caption, change, which names the cell "Projects completed
+   * 400+"; the value is drawn first by giving each child its own row of the four-row subgrid, so
+   * the rows still line up across cells. The row gap moves from above the value to above the
+   * label. */
+  .cinder-statistic-group[data-cinder-size='display']
+    > .cinder-statistic-group__grid
+    > .cinder-statistic
+    > .cinder-statistic__value {
+    grid-row: 1;
+    margin-block-start: 0;
+    color: var(--cinder-accent-text);
+  }
+
+  .cinder-statistic-group[data-cinder-size='display']
+    > .cinder-statistic-group__grid
+    > .cinder-statistic
+    > .cinder-statistic__label {
+    grid-row: 2;
+    margin-block-start: var(--cinder-statistic-row-gap, var(--cinder-space-1));
+  }
+
+  .cinder-statistic-group[data-cinder-size='display']
+    > .cinder-statistic-group__grid
+    > .cinder-statistic
+    > .cinder-statistic__caption {
+    grid-row: 3;
+  }
+
+  .cinder-statistic-group[data-cinder-size='display']
+    > .cinder-statistic-group__grid
+    > .cinder-statistic
+    > .cinder-statistic__change {
+    grid-row: 4;
+  }
+
+  .cinder-statistic-group[data-cinder-size='display']
+    > .cinder-statistic-group__grid
+    > .cinder-statistic
+    > .cinder-statistic__trend {
+    /* A display band centres the figure over its label. A sparkline would take a second track in
+     * the value row and push the figure off that centre line, and the line is decorative (hidden
+     * from assistive technology), so a display band does not draw one. */
+    display: none;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-statistic-group[data-cinder-size='display']
+      > .cinder-statistic-group__grid
+      > .cinder-statistic
+      > .cinder-statistic__value {
+      color: CanvasText;
+    }
   }
 }

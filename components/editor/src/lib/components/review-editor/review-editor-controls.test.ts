@@ -19,6 +19,18 @@ describe('ReviewEditorControls source contract', () => {
     ).text();
     expect(source).not.toContain(':global(.comments-toggle)');
   });
+
+  test('the count badge is as wide as it is tall, and the clipping toolbar leaves room for rings', async () => {
+    const source = await Bun.file(
+      new URL('./review-editor-controls.svelte', import.meta.url),
+    ).text();
+    const badge = /\.comments-toggle-wrapper :global\(\.cinder-badge\) \{[^}]*\}/.exec(source)?.[0];
+    expect(badge).toContain('min-inline-size: 1.125rem;');
+    const toolbar =
+      /\.controls-formatting :global\(\.editor-toolbar\) \{[^}]*\}/.exec(source)?.[0] ?? '';
+    expect(toolbar).toContain('padding: var(--cinder-ring-width);');
+    expect(toolbar).toContain('margin: calc(var(--cinder-ring-width) * -1);');
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -181,5 +193,23 @@ describe('ReviewEditorControls — live announcer', () => {
     await rerender({ ...BASE_PROPS, commentCount: 1 });
     const announcer = container.querySelector('[role="status"][aria-live="polite"]');
     expect(announcer?.textContent?.trim()).toBe('1 comment');
+  });
+});
+
+describe('ReviewEditorControls — the change counts say what they count', () => {
+  test('draws the word "Changes" before the chips, hidden from assistive technology that reads the chips', () => {
+    const { container } = render(ReviewEditorControls, {
+      props: {
+        ...BASE_PROPS,
+        activeView: 'diff',
+        commentCount: 0,
+        sidebarOpen: false,
+        diffStats: { added: 9, removed: 0, modified: 1 },
+      },
+    });
+    const label = container.querySelector('.controls-diff-statistics-label');
+    expect(label?.textContent).toBe('Changes');
+    expect(label?.getAttribute('aria-hidden')).toBe('true');
+    expect(label?.nextElementSibling?.getAttribute('aria-label')).toBe('10 lines changed');
   });
 });

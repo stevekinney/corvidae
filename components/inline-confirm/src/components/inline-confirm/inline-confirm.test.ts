@@ -371,7 +371,7 @@ describe('InlineConfirm', () => {
     expect(queryByRole('group')).toBeNull();
   });
 
-  test('dismisses with a quiet X named by cancelLabel, before the confirm action (COR-2825)', async () => {
+  test('dismisses with a secondary X named by cancelLabel, before the confirm action (COR-2825)', async () => {
     let cancellations = 0;
     const { container, getByRole, queryByRole, rerender } = render(InlineConfirm, {
       prompt: 'Revoke this sign-in?',
@@ -385,8 +385,9 @@ describe('InlineConfirm', () => {
     const confirm = getByRole('button', { name: 'Revoke' });
     expect(dismiss.hasAttribute('data-cinder-inline-cancel')).toBe(true);
     expect(dismiss.hasAttribute('data-cinder-icon-only')).toBe(true);
-    expect(dismiss.hasAttribute('data-cinder-quiet')).toBe(true);
-    expect(dismiss.classList.contains('button-variant-ghost')).toBe(true);
+    // Not quiet and not ghost: a secondary button has an edge, so the X reads as a control.
+    expect(dismiss.hasAttribute('data-cinder-quiet')).toBe(false);
+    expect(dismiss.classList.contains('button-variant-secondary')).toBe(true);
     // No visible words: the name lives only in the screen-reader text, beside the X glyph.
     const visible = dismiss.cloneNode(true) as HTMLElement;
     for (const hidden of visible.querySelectorAll('.cinder-sr-only')) hidden.remove();
@@ -476,4 +477,33 @@ describe('InlineConfirm', () => {
       }
     },
   );
+});
+
+describe('InlineConfirm legibility defaults', () => {
+  test('both strip buttons use the shared small size, not a 12px extra-small pill', () => {
+    const { container } = render(InlineConfirm, {
+      prompt: 'Remove?',
+      confirmLabel: 'Remove',
+      destructive: true,
+      open: true,
+    });
+    const buttons = container.querySelectorAll('.cinder-inline-confirm__actions .cinder-button');
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(button.classList.contains('button-size-small')).toBe(true);
+    }
+  });
+
+  test('the dismissing X is a 16px glyph in the strip tone', () => {
+    const css = readFileSync(new URL('./inline-confirm.css', import.meta.url), 'utf8').replace(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toMatch(
+      /\[data-cinder-inline-cancel\] \.cinder-button__icon > svg \{ inline-size: 1rem; block-size: 1rem; \}/,
+    );
+    expect(css).toMatch(
+      /\[data-cinder-inline-cancel\] \{ color: var\(--cinder-status-danger-text\)/,
+    );
+  });
 });

@@ -20,19 +20,27 @@
   }
 </script>
 
-<ChoiceGrid ariaLabel="What is the capital of France?" bind:value={selected}>
+<p
+  id="choice-grid-feedback-label"
+  style="margin: 0 0 var(--cinder-space-2); font-size: var(--cinder-text-sm); font-weight: var(--cinder-font-medium);"
+>
+  What is the capital of France?
+</p>
+<ChoiceGrid ariaLabelledby="choice-grid-feedback-label" bind:value={selected}>
   <ChoiceGrid.Item value="london" state={getState('london')}>London</ChoiceGrid.Item>
   <ChoiceGrid.Item value="berlin" state={getState('berlin')}>Berlin</ChoiceGrid.Item>
   <ChoiceGrid.Item value="paris" state={getState('paris')}>Paris</ChoiceGrid.Item>
   <ChoiceGrid.Item value="madrid" state={getState('madrid')}>Madrid</ChoiceGrid.Item>
 </ChoiceGrid>
 
-<div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
-  <Button variant="secondary" onclick={() => (revealed = !revealed)}>
+<div
+  style="margin-block-start: var(--cinder-space-4); display: flex; gap: var(--cinder-space-2); flex-wrap: wrap;"
+>
+  <Button variant="primary" onclick={() => (revealed = !revealed)}>
     {revealed ? 'Hide feedback' : 'Reveal answer'}
   </Button>
   <Button
-    variant="ghost"
+    variant="secondary"
     onclick={() => {
       selected = null;
       revealed = false;

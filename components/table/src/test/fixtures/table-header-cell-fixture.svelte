@@ -4,6 +4,8 @@
   export type TableHeaderCellFixtureProps = {
     align?: TableHeaderCellProps['align'];
     sortable?: TableHeaderCellProps['sortable'];
+    /** Alignment of the body cell under the header, which a header with no `align` takes. */
+    cellAlign?: 'left' | 'center' | 'right';
     /** Optional extra native attributes forwarded to the TableHeaderCell (for passthrough tests). */
     headerCellProps?: Partial<Omit<TableHeaderCellProps, 'children'>>;
   };
@@ -17,7 +19,12 @@
   import TableHeaderCell from '../../components/table-header-cell/table-header-cell.svelte';
   import TableRow from '../../components/table-row/table-row.svelte';
 
-  let { align, sortable = false, headerCellProps = {} }: TableHeaderCellFixtureProps = $props();
+  let {
+    align,
+    sortable = false,
+    cellAlign,
+    headerCellProps = {},
+  }: TableHeaderCellFixtureProps = $props();
 </script>
 
 <Table>
@@ -36,7 +43,7 @@
   </TableHeader>
   <TableBody>
     <TableRow>
-      <TableCell>42</TableCell>
+      <TableCell {...cellAlign === undefined ? {} : { align: cellAlign }}>42</TableCell>
     </TableRow>
   </TableBody>
 </Table>

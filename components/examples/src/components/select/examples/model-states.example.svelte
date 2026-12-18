@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Model select: loading and error';
   export const description =
-    'While models load the trigger shows its placeholder ("Loading models") and does not open. A listbox select takes the same error prop as the native one: red message, aria-invalid and aria-describedby.';
+    'While models load, `loading` disables the trigger, sets `aria-busy` and swaps the chevron for a spinner beside the placeholder ("Loading models"). A listbox select takes the same error prop as the native one: red message, aria-invalid and aria-describedby.';
 </script>
 
 <script lang="ts">
@@ -15,12 +15,15 @@
   let errorValue = $state('');
 </script>
 
-<div class="example-preview-column">
+<div
+  style="display: flex; flex-direction: column; gap: var(--cinder-space-4); max-inline-size: 28rem;"
+>
   <Select
     id="model-loading"
     label="Model"
     presentation="listbox"
     placeholder="Loading models"
+    loading
     options={[]}
     bind:value={loadingValue}
   />

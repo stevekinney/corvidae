@@ -96,9 +96,30 @@ describe('FormField error presentation (rows 42l, 34d, 34m, 34t)', () => {
     expect(warning.id).toBe('server-url-warning');
   });
 
-  test('the error action is an accent link and the glyph shares a block with the words (rows 34d, 47k)', async () => {
+  test('an error message balances its lines so no word is left alone on the last one', async () => {
+    const css = await Bun.file(
+      new URL(import.meta.resolve('@lostgradient/foundation/components/_form-field-error.css')),
+    ).text();
+    const body = /\.cinder-form-field__error-body \{([^}]*)\}/s.exec(css)?.[1] ?? '';
+    expect(body).toContain('text-wrap: pretty');
+  });
+
+  test('a trailing action keeps one line and its width, and takes the control height', async () => {
     const css = await Bun.file(
       new URL('../../../../form-field/src/components/form-field/form-field.css', import.meta.url),
+    ).text();
+    const trailing =
+      /\.cinder-form-field__control--row > :not\(:first-child\) \{([^}]*)\}/s.exec(css)?.[1] ?? '';
+    // Without nowrap a Try again button wrapped to two lines and grew taller than its field.
+    expect(trailing).toContain('white-space: nowrap');
+    expect(trailing).toContain('flex: none');
+    expect(trailing).toContain('align-self: stretch');
+  });
+
+  test('the error action is an accent link and the glyph shares a block with the words (rows 34d, 47k)', async () => {
+    // The error row lives in foundation's shared partial (Loupe audit round four, 2026-12-17).
+    const css = await Bun.file(
+      new URL(import.meta.resolve('@lostgradient/foundation/components/_form-field-error.css')),
     ).text();
     const action =
       /\.cinder-form-field__error :where\(a, button\) \{([^}]*)\}/s.exec(css)?.[1] ?? '';
@@ -183,15 +204,18 @@ describe('FormField error presentation (rows 42l, 34d, 34m, 34t)', () => {
     ]);
   });
 
-  test('a required field carries the small dot after the label, never the word (row 41d)', () => {
+  test('a required field carries an asterisk after the label, outside the label text', () => {
     const { container } = render(FormField, {
       props: { id: 'server-url', label: 'Name', required: true, children: control },
     });
     const label = requiredInstance(container.querySelector('label'), HTMLElement);
-    expect(label.querySelector('.cinder-_required-marker')?.getAttribute('aria-hidden')).toBe(
-      'true',
-    );
-    expect(label.textContent?.toLowerCase()).not.toContain('required');
+    const marker = requiredInstance(label.querySelector('.cinder-_required-marker'), HTMLElement);
+    // The asterisk is generated content in an aria-hidden marker: the control's own required state
+    // is what assistive technology announces.
+    expect(marker.getAttribute('aria-hidden')).toBe('true');
+    expect(marker.textContent).toBe('');
+    // The marker sits inside the label, on its line, after the label text.
+    expect(label.firstChild?.textContent?.trim()).toBe('Name');
   });
 
   test('a managed line leads with a lock glyph and may carry a whole message (row 47l)', () => {

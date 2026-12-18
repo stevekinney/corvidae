@@ -89,7 +89,7 @@ describe('ChatConversationHeader', () => {
     });
 
     expect(container.querySelector('.cinder-chat-conversation-header__actions')).not.toBeNull();
-    expect(container.querySelector('[aria-label="Export conversation"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Copy conversation"]')).not.toBeNull();
   });
 
   test('gives export controls unique IDs for two headers of the same conversation', () => {
@@ -155,6 +155,25 @@ describe('ChatConversationHeader', () => {
     ).toBeNull();
   });
 
+  test('names the clipped title and the full participant list for sight and for assistive technology', () => {
+    const { container } = render(ChatConversationHeader, {
+      props: {
+        conversation: conversation({
+          metadata: { _participantNames: ['Ada', 'Grace', 'Lin'] },
+        }),
+        exportActionsVisible: false,
+      },
+    });
+
+    expect(container.querySelector('h2')?.getAttribute('title')).toBe('Launch support');
+    const participants = container.querySelector('.cinder-chat-conversation-header__participants');
+    expect(participants?.getAttribute('title')).toBe('Ada, Grace, Lin');
+    // A generic span's aria-label is not announced; the full list is text instead.
+    expect(participants?.hasAttribute('aria-label')).toBe(false);
+    expect(participants?.querySelector('.cinder-sr-only')?.textContent).toBe('Ada, Grace, Lin');
+    expect(participants?.querySelector('[aria-hidden="true"]')?.textContent).toBe('Ada, Grace +1');
+  });
+
   test('renders custom actions with the derived summary when export actions are disabled', () => {
     const { container } = render(ChatConversationHeader, {
       props: {
@@ -167,6 +186,29 @@ describe('ChatConversationHeader', () => {
     const action = container.querySelector<HTMLButtonElement>('[data-summary-id]');
     expect(action?.dataset['summaryId']).toBe('conversation-header');
     expect(action?.textContent).toBe('Pin');
-    expect(container.querySelector('[aria-label="Export conversation"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Copy conversation"]')).toBeNull();
+  });
+});
+
+describe('ChatConversationHeader narrow layout', () => {
+  test('lets a long title wrap in full, with its actions at the inline end, and the header and meta line wrap instead of clipping', async () => {
+    const stylesheet = await Bun.file(
+      new URL('./chat-conversation-header.css', import.meta.url),
+    ).text();
+    const rule = (selector: string): string =>
+      stylesheet.slice(
+        stylesheet.indexOf(`${selector} {`),
+        stylesheet.indexOf('}', stylesheet.indexOf(`${selector} {`)),
+      );
+    expect(rule('.cinder-chat-conversation-header__title')).not.toContain('line-clamp');
+    expect(rule('.cinder-chat-conversation-header__title')).not.toContain('overflow: hidden');
+    expect(rule('.cinder-chat-conversation-header__title')).toContain('overflow-wrap: break-word');
+    expect(rule('.cinder-chat-conversation-header__title')).not.toContain('white-space: nowrap');
+    expect(rule('.cinder-chat-conversation-header__actions')).toContain(
+      'margin-inline-start: auto',
+    );
+    expect(rule('.cinder-chat-conversation-header')).toContain('flex-wrap: wrap');
+    expect(rule('.cinder-chat-conversation-header__meta')).toContain('flex-wrap: wrap');
+    expect(rule('.cinder-chat-conversation-header__meta')).not.toContain('overflow: hidden');
   });
 });

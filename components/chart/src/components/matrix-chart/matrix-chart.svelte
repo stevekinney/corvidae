@@ -11,6 +11,7 @@
     resolveChartTheme,
   } from '../../_internal/chart/chart-utilities.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
+  import ChartState from '../_chart-state/chart-state.svelte';
   import {
     heatmapCellFill,
     heatmapDomain,
@@ -31,6 +32,9 @@
     valueField,
     colorScale = 'sequential',
     cellLabelsVisible = true,
+    legend = true,
+    legendLabel,
+    rowHeader,
     height = 280,
     loading = false,
     dataTableCaption,
@@ -59,6 +63,8 @@
   });
 
   let measuredWidth = $state(400);
+  const MAXIMUM_CELL_ASPECT = 2;
+  const MAXIMUM_CELL_LABEL_SIZE = 16;
 
   const observeResize = useResizeObserver((entries) => {
     const entry = entries[0];
@@ -113,8 +119,20 @@
   const isEmpty = $derived(xLabels.length === 0 || yLabels.length === 0);
 
   // Cell pixel dimensions
-  const cellWidth = $derived(xLabels.length > 0 ? plotWidth / xLabels.length : 0);
   const cellHeight = $derived(yLabels.length > 0 ? plotHeight / yLabels.length : 0);
+  // A cell is never wider than twice its height (and at least 4rem), so a grid of few columns in
+  // a wide container is a compact block of squarish cells and not a few slabs 400px across.
+  const cellWidth = $derived(
+    xLabels.length > 0
+      ? Math.min(plotWidth / xLabels.length, Math.max(cellHeight * MAXIMUM_CELL_ASPECT, 64))
+      : 0,
+  );
+  // The number in a cell grows with the cell, between the axis-label size and a readable 16px.
+  const cellLabelSize = $derived(
+    Math.round(
+      Math.min(MAXIMUM_CELL_LABEL_SIZE, Math.max(11, Math.min(cellWidth, cellHeight) * 0.3)),
+    ),
+  );
 
   // Build value lookup and find min/max for color scaling
   type CellData = {
@@ -196,6 +214,23 @@
     return numberFormatter.format(value);
   }
 
+  // The colour key runs over the colours the cells actually take: the fill of the lowest value to
+  // the fill of the highest, through the neutral middle only when the data crosses zero. A
+  // diverging chart of all-positive values therefore shows just the half of the ramp it uses,
+  // never a blue end no cell has.
+  const legendBackground = $derived.by(() => {
+    if (colorScale !== 'diverging') {
+      return `linear-gradient(to right in oklch, ${ramp.low}, ${ramp.high})`;
+    }
+    const stops = [cellFill(domain.min)];
+    if (domain.min < 0 && domain.max > 0) {
+      const middle = (-domain.min / (domain.max - domain.min)) * 100;
+      stops.push(`${cellFill(0)} ${middle}%`);
+    }
+    stops.push(cellFill(domain.max));
+    return `linear-gradient(to right in oklab, ${stops.join(', ')})`;
+  });
+
   // Black or white, whichever keeps 4.5:1 on the cell's own fill; never a ramp colour.
   function cellLabelFill(value: number | null): string {
     return heatmapLabelFill(value === null ? null : cellFill(value), resolvedTheme.muted);
@@ -248,13 +283,9 @@
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
-      <div class="cinder-matrix-chart__state">
-        {#if loadingContent}{@render loadingContent()}{:else}Loading chart…{/if}
-      </div>
+      <ChartState kind="loading" message="Loading chart…" content={loadingContent} />
     {:else if isEmpty}
-      <div class="cinder-matrix-chart__state">
-        {#if empty}{@render empty()}{:else}No chart data{/if}
-      </div>
+      <ChartState kind="empty" message="No chart data" content={empty} />
     {/if}
     <svg
       role="img"
@@ -328,6 +359,7 @@
                   text-anchor="middle"
                   dominant-baseline="middle"
                   style:fill={cellLabelFill(cell.value)}
+                  style:font-size="{cellLabelSize}px"
                   aria-hidden="true">{formatValue(cell.value)}</text
                 >
               {/if}
@@ -337,16 +369,31 @@
       {/if}
     </svg>
   </div>
+  {#if legend && !loading && !isEmpty && !domain.isEmpty}
+    <!-- The colour key: the ramp the cells use with the values at its ends (and its middle, when
+         diverging), so a darker cell is never an unlabelled shade. The numbers are also in the
+         data table. -->
+    <div class="cinder-matrix-chart__legend" aria-hidden="true">
+      {#if legendLabel}<span class="cinder-matrix-chart__legend-label">{legendLabel}</span>{/if}
+      <span class="cinder-matrix-chart__legend-value">{formatValue(domain.min)}</span>
+      <span
+        class="cinder-matrix-chart__legend-ramp"
+        style:--_cinder-legend-gradient={legendBackground}
+      ></span>
+      <span class="cinder-matrix-chart__legend-value">{formatValue(domain.max)}</span>
+    </div>
+  {/if}
   {#if hasDataTable}
     <ChartDataTable
       caption={dataTableCaption ?? label}
-      headers={[yField, ...xLabels]}
+      headers={[rowHeader ?? yField, ...xLabels]}
       rows={tableRows.map((row) => ({
         id: row.yLabel,
         header: row.yLabel,
         cells: row.values.map((cell) => (cell.value !== null ? formatValue(cell.value) : '—')),
       }))}
       visibilityClass={dataTableClass(dataTableVisibility)}
+      figureColumns="all"
     />
   {/if}
 </figure>

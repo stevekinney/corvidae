@@ -134,3 +134,11 @@ describe('ShortcutHint', () => {
     expect(labelIndex).toBeLessThan(keysIndex);
   });
 });
+
+describe('ShortcutHint alignment', () => {
+  test('the label and the key chips share one text baseline', async () => {
+    const css = await Bun.file(new URL('./shortcut-hint.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-shortcut-hint \{([^}]*)\}/u)?.[1] ?? '';
+    expect(rule).toContain('align-items: baseline;');
+  });
+});

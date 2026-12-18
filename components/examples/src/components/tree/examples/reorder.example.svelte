@@ -43,6 +43,6 @@
   {/each}
 </Tree>
 
-<p data-testid="last-drop" style="margin-block-start: 0.75rem;">
-  {lastDrop}
+<p style="margin-block-start: 0.75rem;">
+  Last drop: <span data-testid="last-drop">{lastDrop}</span>
 </p>

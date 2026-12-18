@@ -34,7 +34,7 @@ Full-viewport fixed scrim primitive for custom overlay patterns such as loading 
 
 <Backdrop {open} {invisible} onclick={() => (open = false)}>
   <div
-    style="display: flex; flex-direction: column; align-items: center; gap: 1rem; color: white; pointer-events: none;"
+    style="display: flex; flex-direction: column; align-items: center; gap: 1rem; pointer-events: none;"
   >
     <Spinner size="lg" label="Loading" />
     <span style="font-size: 1rem; font-weight: 500;">Loading… click anywhere to dismiss</span>
@@ -63,6 +63,7 @@ Full-viewport fixed scrim primitive for custom overlay patterns such as loading 
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional class names merged onto the root element. |
 | `invisible` | `boolean` | no | `false` | When true the backdrop is transparent but still captures pointer events, enabling click-to-close without dimming content behind it. |
+| `isolated` | `boolean` | no | `true` | Mark the page behind the scrim `inert` while it is open, so keyboard focus and assistive technology cannot reach the content it dims. Set false when you isolate the page yourself. |
 | `open` | `boolean` | yes | — | Whether the backdrop is visible and active. |
 | `scrollLocked` | `boolean` | no | `true` | Lock body scroll while the backdrop is open (counted lock — safe to nest with other overlays). Set false when the consumer manages scrolling itself. |
 | `transitionDurationMilliseconds` | `number` | no | — | Enter/leave animation duration in milliseconds. Collapses to 0 under `prefers-reduced-motion`. Overrides the default when provided. |

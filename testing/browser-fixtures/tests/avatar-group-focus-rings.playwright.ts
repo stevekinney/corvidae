@@ -68,8 +68,12 @@ test.describe('avatar-group focus rings', () => {
     const paint = await trigger.evaluate((element) => {
       if (!(element instanceof HTMLElement)) throw new Error('Expected an HTMLElement trigger.');
       const styles = getComputedStyle(element);
+      // The avatar inside the trigger paints the ring: the avatar's own surface ring would hide one
+      // drawn on its parent, so the focus ring replaces it there at full width.
+      const avatar = element.querySelector('.cinder-avatar');
+      if (!(avatar instanceof HTMLElement)) throw new Error('Expected an avatar in the trigger.');
       return {
-        boxShadow: styles.boxShadow,
+        boxShadow: getComputedStyle(avatar).boxShadow,
         matchesFocusVisible: element.matches(':focus-visible'),
         ringWidth: styles.getPropertyValue('--cinder-ring-width').trim(),
       };

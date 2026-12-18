@@ -1,22 +1,21 @@
 <script lang="ts" module>
   export const title = 'Pricing tiers';
-  export const description = 'Three plan tiles side by side with one pre-selected.';
+  export const description =
+    'Three plan tiles side by side with one pre-selected. The cards stretch to one height so the actions line up, and the selected plan\'s action reads "Current plan".';
 </script>
 
 <script lang="ts">
-  import { PricingCard } from '@lostgradient/cinder';
+  import { Grid, PricingCard } from '@lostgradient/cinder';
 
   let selectedPlan = $state<'starter' | 'pro' | 'enterprise'>('pro');
 </script>
 
-<div
-  style="display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--cinder-space-4); align-items: start;"
->
+<Grid columns="repeat(auto-fit, minmax(14rem, 1fr))" gap="var(--cinder-space-4)">
   <PricingCard
     name="Starter"
     price="Free"
     features={['3 projects', '1 GB storage', 'Community support']}
-    callToActionLabel="Get started"
+    callToActionLabel={selectedPlan === 'starter' ? 'Current plan' : 'Get started'}
     selected={selectedPlan === 'starter'}
     onPlanSelect={() => {
       selectedPlan = 'starter';
@@ -25,9 +24,10 @@
 
   <PricingCard
     name="Pro"
-    price="$9/mo"
+    price="$9"
+    period="/month"
     features={['Unlimited projects', '10 GB storage', 'Priority support', 'Custom domains']}
-    callToActionLabel="Choose Pro"
+    callToActionLabel={selectedPlan === 'pro' ? 'Current plan' : 'Choose Pro'}
     selected={selectedPlan === 'pro'}
     onPlanSelect={() => {
       selectedPlan = 'pro';
@@ -36,7 +36,8 @@
 
   <PricingCard
     name="Enterprise"
-    price="$49/mo"
+    price="$49"
+    period="/month"
     features={[
       'Unlimited projects',
       '500 GB storage',
@@ -44,10 +45,10 @@
       'Custom domains',
       'SSO & audit logs',
     ]}
-    callToActionLabel="Contact sales"
+    callToActionLabel={selectedPlan === 'enterprise' ? 'Current plan' : 'Contact sales'}
     selected={selectedPlan === 'enterprise'}
     onPlanSelect={() => {
       selectedPlan = 'enterprise';
     }}
   />
-</div>
+</Grid>

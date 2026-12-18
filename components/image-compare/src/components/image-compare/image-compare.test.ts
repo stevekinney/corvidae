@@ -58,13 +58,9 @@ describe('ImageCompare', () => {
     expect(css).toContain("@import '@lostgradient/slider/components/slider/slider.css';");
   });
 
-  test('the wipe root is as wide as its frame, starts at the leading edge, and scrolls a wider frame in the viewport', () => {
+  test('the wipe root fills its container like the side-by-side frames, and scrolls a wider frame in the viewport', () => {
     const css = readFileSync(new URL('./image-compare.css', import.meta.url), 'utf8');
-    const rule = /\.cinder-image-compare\[data-cinder-mode='wipe'\]\s*\{([^}]*)\}/.exec(css)?.[1];
-    expect(rule).toBeDefined();
-    expect(rule).toContain('inline-size: fit-content;');
-    expect(rule).toContain('max-inline-size: 100%;');
-    expect(rule).not.toContain('margin-inline');
+    expect(/\.cinder-image-compare\[data-cinder-mode='wipe'\]\s*\{/.test(css)).toBe(false);
     const viewport = /\.cinder-image-compare__viewport\s*\{([^}]*)\}/.exec(css)?.[1];
     expect(viewport).toContain('overflow: auto;');
   });
@@ -220,7 +216,9 @@ describe('ImageCompare', () => {
     expect(inlineStyle(dividers[0]!, 'inset-inline-start')).toBe('50%');
     const handles = frame.querySelectorAll<HTMLElement>('.cinder-image-compare__handle');
     expect(handles).toHaveLength(1);
-    expect(inlineStyle(handles[0]!, 'inset-inline-start')).toBe('50%');
+    expect(handles[0]!.style.getPropertyValue('--_cinder-image-compare-position')).toBe('50%');
+    const css = readFileSync(new URL('./image-compare.css', import.meta.url), 'utf8');
+    expect(/\.cinder-image-compare__handle\s*\{[^}]*clamp\(/.test(css)).toBe(true);
     expect(handles[0]!.getAttribute('aria-hidden')).toBe('true');
     const edgeLabels = [
       ...frame.querySelectorAll<HTMLElement>('.cinder-image-compare__edge-label'),
@@ -241,5 +239,36 @@ describe('ImageCompare', () => {
     expect(required(container, '[role="slider"]').getAttribute('aria-valuetext')).toBe(
       'All Round 2',
     );
+  });
+
+  test('a side wiped out completely has its edge chip marked, and only that side', () => {
+    const { container } = render(ImageCompare, { before, after, mode: 'wipe', position: 0 });
+    const chips = [...container.querySelectorAll('.cinder-image-compare__edge-label')];
+    expect(chips.map((chip) => chip.hasAttribute('data-cinder-wiped-out'))).toEqual([true, false]);
+    const css = readFileSync(new URL('./image-compare.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\[data-cinder-wiped-out\]\s*\{\s*visibility: hidden;/);
+  });
+
+  test('the root fills its container, so a wrapper cannot shrink the wipe to its image', () => {
+    const css = readFileSync(new URL('./image-compare.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\.cinder-image-compare \{[^}]*inline-size: 100%;[^}]*max-inline-size: 100%/,
+    );
+  });
+
+  test('an image that fails to load is replaced by its alt text, in both modes', async () => {
+    for (const mode of ['side-by-side', 'wipe'] as const) {
+      const { container } = render(ImageCompare, { before, after, mode });
+      const images = [...container.querySelectorAll('img')];
+      expect(images).toHaveLength(2);
+      for (const image of images) await fireEvent.error(image);
+      expect(container.querySelectorAll('img')).toHaveLength(0);
+      const missing = [...container.querySelectorAll('.cinder-image-compare__missing')];
+      const names = missing.map((node) => node.getAttribute('aria-label'));
+      expect(names).toHaveLength(2);
+      expect(names).toContain('Checkout form, round 2');
+      expect(names).toContain('Checkout form, round 3');
+      cleanup();
+    }
   });
 });

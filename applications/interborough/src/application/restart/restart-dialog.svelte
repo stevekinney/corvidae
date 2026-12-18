@@ -55,6 +55,7 @@
 </script>
 
 <RestartState
+  productName={RESTART_COPY.productName}
   open={flow.open && (!failedOnly || flow.phase === 'failed')}
   {phase}
   {description}
@@ -62,7 +63,7 @@
   currentStep={doneSteps}
   attempt={flow.attempt === 0 ? undefined : flow.attempt}
   retryInSeconds={flow.retryInSeconds}
-  onRetry={() => flow.retryNow()}
+  onRetry={phase === 'failed' ? undefined : () => flow.retryNow()}
   check={RESTART_COPY.failed.check}
   command={flow.launchCommand}
   onKeepWaiting={() => flow.keepWaiting()}

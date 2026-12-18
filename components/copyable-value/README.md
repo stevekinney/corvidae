@@ -7,5 +7,4 @@ The Cinder `copyable-value` family: `copyable-value`. `@lostgradient/cinder` dep
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

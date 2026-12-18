@@ -76,9 +76,14 @@
     padding-block-end: calc(var(--_cinder-banner-inset) - var(--_cinder-banner-last-air));
   }
 
-  /* The dismiss button keeps its place against the border. */
+  /* The dismiss button is centred on the first line of text, not offset from the border: the box
+   * is 24px (the floor for a pointer target) on a line that is shorter, so the margins pull the
+   * box in by half the difference on each side and the row stays one line tall. */
   .cinder-banner:not([data-cinder-variant='feature']) > .cinder-banner__dismiss {
-    margin-block-start: var(--_cinder-banner-first-air);
+    align-self: start;
+    margin-block: calc(
+      (var(--cinder-text-sm) * var(--cinder-leading-normal) - var(--_cinder-dismiss-size)) / 2
+    );
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -281,6 +286,10 @@
  * (see src/styles/components.css). Only Banner-specific layout positioning,
  * the motion-gated transition, and status-driven focus chrome live here. */
   .cinder-banner__dismiss {
+    /* A 24px box at least, wider than the shared 20px reset, with the 16px glyph unchanged. */
+    --_cinder-dismiss-size: 1.5rem;
+    min-inline-size: var(--_cinder-dismiss-size);
+    min-block-size: var(--_cinder-dismiss-size);
     grid-column: 4;
     grid-row: 1;
     margin-inline-start: var(--cinder-space-3);
@@ -340,6 +349,30 @@
     --_cinder-status-base: var(--cinder-accent-solid);
     --_cinder-status-fg-chroma-light: 0.08;
     --_cinder-status-fg-chroma-dark: 0.06;
+  }
+
+  /* The neutral fill sits one step stronger than the shared recipe (Loupe audit decisions,
+   * 2026-12-15: reviewers read it as an unpainted page). Light moves from 94.5% to 92% lightness
+   * and dark from 20% to 24%, with a little more chroma, in the background and in the border
+   * painted in it. Forced colours keep the recipe's Canvas pair. */
+  @media not (forced-colors: active) {
+    .cinder-banner[data-cinder-variant='neutral'] {
+      /* cinder-allow-raw-color: structural-pattern — a theme-arm pair of the shared recipe, one step stronger */
+      --_cinder-banner-neutral-ground: light-dark(
+        /* cinder-allow-raw-color: structural-pattern — the shared recipe's own derivation from the status base, one step stronger */
+          oklch(from var(--_cinder-status-base) 92% 0.034 h),
+        /* cinder-allow-raw-color: structural-pattern — the shared recipe's own derivation from the status base, one step stronger */
+          oklch(from var(--_cinder-status-base) 24% 0.04 h)
+      );
+    }
+
+    .cinder-banner[data-cinder-variant='neutral'].cinder-_status-surface {
+      background-color: var(--_cinder-banner-neutral-ground);
+    }
+
+    .cinder-banner[data-cinder-variant='neutral'].cinder-_status-surface-border {
+      border-color: var(--_cinder-banner-neutral-ground);
+    }
   }
 
   .cinder-banner[data-cinder-variant='info'] {
@@ -498,15 +531,19 @@
     }
 
     .cinder-banner[data-cinder-variant='feature'] > .cinder-banner__actions {
-      grid-column: 1 / 3;
+      grid-column: 1 / -1;
       grid-row: 2;
     }
 
+    /* The dismiss button stays last in the document (so Tab reaches it after the actions) and is
+     * placed in the top trailing corner on the title's line by the grid, where a person looks for
+     * it. The title row reserves its column. */
     .cinder-banner[data-cinder-variant='feature'] > .cinder-banner__dismiss {
       grid-column: 3;
       grid-row: 1;
       align-self: start;
-      margin-block-start: calc((2rem - 1.5rem) / 2);
+      margin-block: calc((2rem - 1.5rem) / 2) 0;
+      margin-inline-start: var(--cinder-space-2);
     }
   }
 

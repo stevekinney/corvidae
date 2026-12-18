@@ -7,8 +7,8 @@ src/components/alert/alert.css
 src/components/alert-dialog/alert-dialog.css
 src/components/app-bar/app-bar.css
 src/components/approval-card/approval-card.css
-src/components/table/table.css
 src/components/form-field/form-field.css
+src/components/table/table.css
 src/components/json-editor/json-editor.css
 src/components/button/button.css
 src/components/area-chart/area-chart.css
@@ -93,6 +93,7 @@ src/components/inline-loading/inline-loading.css
 src/components/json-schema-editor/json-schema-editor.css
 src/components/invocation-rule-builder/invocation-rule-builder.css
 src/components/json-viewer/json-viewer.css
+src/components/spinner/spinner.css
 src/components/capability-gate/capability-gate.css
 src/components/kanban-board/kanban-board.css
 src/components/key-facts/key-facts.css
@@ -147,6 +148,7 @@ src/components/selectable-row/selectable-row.css
 src/components/selection-popover/selection-popover.css
 src/components/setting-row/setting-row.css
 src/components/share-card/share-card.css
+src/components/textarea/textarea.css
 src/components/shortcut-hint/shortcut-hint.css
 src/components/shortcut-field/shortcut-field.css
 src/components/side-navigation/side-navigation.css
@@ -162,7 +164,6 @@ src/components/stale-region/stale-region.css
 src/components/stack/stack.css
 src/components/spectrogram/spectrogram.css
 src/components/spectrum-chart/spectrum-chart.css
-src/components/spinner/spinner.css
 src/components/spotlight/spotlight.css
 src/components/speed-dial/speed-dial.css
 src/components/sparkbar/sparkbar.css
@@ -182,7 +183,6 @@ src/components/table-row/table-row.css
 src/components/table-of-contents/table-of-contents.css
 src/components/tabs/tabs.css
 src/components/text/text.css
-src/components/textarea/textarea.css
 src/components/time-field/time-field.css
 src/components/toast-region/toast-region.css
 src/components/transfer-list/transfer-list.css

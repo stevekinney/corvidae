@@ -1,7 +1,7 @@
 <script lang="ts" module>
-  export const title = 'Compact header with a formatted value';
+  export const title = 'Formatted value beside the label';
   export const description =
-    '`headerVisible={false}` hides the label span while the value keeps rendering; `displayValue` replaces the visible value text without touching the `aria-valuetext` announced to assistive technology.';
+    '`displayValue` replaces the visible value text without touching the `aria-valuetext` announced to assistive technology. The label stays visible, so each slider says what it sets.';
 </script>
 
 <script lang="ts">
@@ -13,7 +13,6 @@
 <div style="display: flex; flex-direction: column; gap: 1rem; max-width: 24rem;">
   <Slider
     label="Scale length"
-    headerVisible={false}
     value={notes}
     min={0}
     max={12}
@@ -25,7 +24,6 @@
   <Slider
     label="Octave range"
     mode="range"
-    headerVisible={false}
     value={octaves}
     min={0}
     max={22}

@@ -123,7 +123,7 @@ describe('SearchField rendering', () => {
 
   test('renders the placeholder', () => {
     const { container } = render(SearchField, {
-      props: { id: 'search', placeholder: 'Search…' },
+      props: { id: 'search', placeholder: 'Search…', 'aria-label': 'Search' },
     });
     const input = container.querySelector('#search');
     expect(input?.getAttribute('placeholder')).toBe('Search…');
@@ -567,7 +567,12 @@ describe('SearchField form reset behavior', () => {
 describe('SearchField as the top bar trigger', () => {
   test('reads "Search everything" with its "⌘K" hint inside one bordered field', () => {
     const { container } = render(SearchField, {
-      props: { id: 'top-bar-search', placeholder: 'Search everything', shortcut: '⌘K' },
+      props: {
+        id: 'top-bar-search',
+        placeholder: 'Search everything',
+        shortcut: '⌘K',
+        'aria-label': 'Search everything',
+      },
     });
     const input = requiredInstance(container.querySelector('#top-bar-search'), HTMLInputElement);
 
@@ -595,5 +600,28 @@ describe('SearchField as the top bar trigger', () => {
     expect(inputStyles).toMatch(
       /\.cinder-input-group > \.cinder-input\s*\{[^}]*clip-path:\s*inset\(0\)/,
     );
+  });
+});
+
+describe('SearchField clear hit area', () => {
+  test('ends at the button and reaches back over the field, so it cannot widen the page', () => {
+    // Centred on the button, a 44px area ran past the field's end edge and widened any narrow
+    // scrolling column around it. It now spans the button and extends only toward the field.
+    const css = readFileSync(new URL('./search-field.css', import.meta.url), 'utf8');
+    const hit = /\.cinder-search-field__clear::after \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(hit).toContain('inset-inline: 0');
+    expect(hit).toContain(
+      'margin-inline-start: calc(var(--cinder-space-5) - var(--cinder-touch-target-min))',
+    );
+    expect(hit).toContain('block-size: var(--cinder-touch-target-min)');
+    expect(hit).not.toMatch(/inline-size:\s*44px/);
+  });
+
+  test('the clear button is drawn at the 24px target floor and may grow with the text, never a fixed 20px box', () => {
+    const css = readFileSync(new URL('./search-field.css', import.meta.url), 'utf8');
+    const box = /\.cinder-search-field__clear \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(box).toContain('min-inline-size: 1.5rem');
+    expect(box).toContain('min-block-size: 1.5rem');
+    expect(box).not.toMatch(/\n\s*(inline|block)-size:/);
   });
 });

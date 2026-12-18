@@ -7,5 +7,4 @@ The Cinder `command-menu` family: `command-item`, `command-menu`. `@lostgradient
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

@@ -16,9 +16,9 @@ afterEach(() => {
 describe('ShareCard', () => {
   test('renders the value in a focusable, read-only field', () => {
     const { container } = render(ShareCard, { value: 'https://example.com/share/abc' });
-    const valueField = container.querySelector<HTMLInputElement>('.cinder-share-card__value');
+    const valueField = container.querySelector<HTMLTextAreaElement>('.cinder-share-card__value');
     expect(valueField).not.toBeNull();
-    expect(valueField?.tagName).toBe('INPUT');
+    expect(valueField?.tagName).toBe('TEXTAREA');
     expect(valueField?.value).toBe('https://example.com/share/abc');
     expect(valueField?.readOnly).toBe(true);
     // Keyboard reachability: no explicit `tabindex` removes it from the Tab
@@ -83,8 +83,18 @@ describe('ShareCard', () => {
     const { getByRole } = render(ShareCard, {
       value: 'https://example.com',
       actions: [
-        { key: 'copy-text', label: 'Copy text', copyValue: 'My text' },
-        { key: 'copy-link', label: 'Copy link', copyValue: 'https://example.com' },
+        {
+          key: 'copy-text',
+          label: 'Copy text',
+          copyValue: 'My text',
+          icon: markupSnippet('<span data-text></span>'),
+        },
+        {
+          key: 'copy-link',
+          label: 'Copy link',
+          copyValue: 'https://example.com',
+          icon: markupSnippet('<span data-link></span>'),
+        },
       ],
     });
     expect(getByRole('button', { name: /Copy text/i })).not.toBeNull();
@@ -145,16 +155,15 @@ describe('ShareCard', () => {
     );
   });
 
-  test('the copy-link button is icon-only: aria-label carries the name, no visible label text', () => {
+  test('the copy-link button shows its label beside the icon and keeps it as the accessible name', () => {
     const { container, getByRole } = render(ShareCard, {
       value: 'https://example.com',
       copyLinkLabel: 'Copy link',
     });
     const button = getByRole('button', { name: 'Copy link' });
     expect(button.getAttribute('aria-label')).toBe('Copy link');
-    // No visible "Copy link" text node in the button — only the decorative,
-    // aria-hidden icon.
-    expect(button.textContent?.trim()).toBe('');
+    // The visible text is the label; the icon is decorative and aria-hidden.
+    expect(button.textContent?.trim()).toBe('Copy link');
     expect(
       container.querySelector('.cinder-share-card__action-icon[aria-hidden="true"]'),
     ).not.toBeNull();

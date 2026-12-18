@@ -212,7 +212,8 @@ describe('Callout neutral variant and action', () => {
     const neutral = declarationsFor(css, ".cinder-callout[data-cinder-variant='neutral']");
     expect(neutral.get('align-items')).toBeUndefined();
     expect(neutral.get('background')).toBe('var(--cinder-surface-inset)');
-    expect(neutral.get('border-color')).toBe('var(--cinder-border-muted)');
+    // The edge is painted in the fill, as every status tone's is.
+    expect(neutral.get('border-color')).toBe('var(--cinder-surface-inset)');
     // Neutral never overrides the shared inset, so no tone is a bare row.
     expect(neutral.get('padding-inline')).toBeUndefined();
     expect(declarationsFor(css, '.cinder-callout').get('padding-inline')).toBe(
@@ -502,11 +503,45 @@ describe('Callout icon', () => {
     );
   });
 
-  test('does not render an icon wrapper when icon prop is omitted', () => {
+  test('a neutral callout draws no icon unless given one', () => {
     const { container } = render(Callout, {
       props: { children: emptySnippet },
     });
     expect(container.querySelector('.cinder-callout__icon')).toBeNull();
+  });
+
+  test.each(['info', 'success', 'warning', 'danger'] as const)(
+    'a %s callout draws its own glyph, so severity is not tint alone',
+    (variant) => {
+      const { container } = render(Callout, { props: { variant, children: emptySnippet } });
+      expect(container.querySelector('.cinder-callout__icon svg')).not.toBeNull();
+      expect(container.querySelector('.cinder-callout--with-icon')).not.toBeNull();
+    },
+  );
+
+  test('icon={false} opts a status callout out of its glyph', () => {
+    const { container } = render(Callout, {
+      props: { variant: 'danger', icon: false, children: emptySnippet },
+    });
+    expect(container.querySelector('.cinder-callout__icon')).toBeNull();
+    expect(container.querySelector('.cinder-callout--with-icon')).toBeNull();
+  });
+
+  test('the message wraps with `pretty`, which keeps full-width lines, not `balance`', async () => {
+    // `balance` halved a message that only just overflowed the 68ch measure into two lines about
+    // 275px wide in a wide container.
+    const css = await Bun.file(new URL('./callout.css', import.meta.url)).text();
+    expect(declarationsFor(css, '.cinder-callout__content').get('text-wrap')).toBe('pretty');
+    expect(
+      declarationsFor(css, '.cinder-callout__message > .cinder-callout__content').get('text-wrap'),
+    ).toBe('pretty');
+  });
+
+  test('inline code in the title keeps the title size', async () => {
+    const css = await Bun.file(new URL('./callout.css', import.meta.url)).text();
+    expect(declarationsFor(css, '.cinder-callout__title :where(code)').get('font-size')).toBe(
+      '1em',
+    );
   });
 });
 

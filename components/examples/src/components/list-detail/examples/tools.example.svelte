@@ -5,7 +5,14 @@
 </script>
 
 <script lang="ts">
-  import { ListDetail, SearchField, SelectableRow, Toggle } from '@lostgradient/cinder';
+  import {
+    Button,
+    ListDetail,
+    SearchField,
+    SelectableRow,
+    Stack,
+    Toggle,
+  } from '@lostgradient/cinder';
 
   type Tool = { id: string; name: string; source: string; summary: string };
 
@@ -43,7 +50,7 @@
   );
 </script>
 
-<Toggle id="tools-loading" bind:checked={loading} label="Loading" />
+<Toggle id="list-detail-tools-loading" bind:checked={loading} label="Loading" />
 
 <div class="tools">
   <ListDetail
@@ -59,7 +66,7 @@
     {#snippet header()}
       <div class="filter-row">
         <SearchField aria-label="Filter tools" placeholder="Filter tools" bind:value={filter} />
-        <span class="count">{visible.length} tools</span>
+        {#if !loading}<span class="count">{visible.length} tools</span>{/if}
       </div>
     {/snippet}
     {#snippet list(tool, row)}
@@ -67,10 +74,19 @@
         {#snippet title()}{tool.name}{/snippet}
       </SelectableRow>
     {/snippet}
-    {#snippet listEmpty()}No tools match the filter.{/snippet}
+    {#snippet listEmpty()}
+      <div class="empty">
+        <span>No tools match the filter.</span>
+        <Button size="sm" variant="secondary" onclick={() => (filter = '')}>Clear filter</Button>
+      </div>
+    {/snippet}
     {#snippet detail(tool)}
-      <h3>{tool.name}</h3>
-      <p>{tool.summary}</p>
+      <div>
+        <Stack gap="var(--cinder-space-2)">
+          <h3>{tool.name}</h3>
+          <p>{tool.summary}</p>
+        </Stack>
+      </div>
     {/snippet}
   </ListDetail>
 </div>
@@ -78,9 +94,15 @@
 <style>
   .tools {
     block-size: 22rem;
-    border: 1px solid var(--cinder-border-muted);
-    border-radius: var(--cinder-radius-md);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-radius: var(--cinder-radius-surface);
     overflow: hidden;
+  }
+
+  .empty {
+    display: grid;
+    justify-items: start;
+    gap: var(--cinder-space-2);
   }
 
   .filter-row {

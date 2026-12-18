@@ -12,8 +12,8 @@ type GridListItemBase = Omit<
   /**
    * Draws a checkbox on the card, named "Select" and the `title`, so the item can be selected. It
    * sits in the image's top corner, or beside the title when there is no image. A press on the
-   * checkbox toggles selection and never follows `href`. The checkbox shows on hover, on focus,
-   * under a coarse pointer, and on every item while any item in the list is selected.
+   * checkbox toggles selection and never follows `href`. The checkbox is always visible, so a
+   * selectable card never shows a blank gutter.
    * @default false
    */
   selectable?: boolean;
@@ -36,8 +36,9 @@ type GridListItemBase = Omit<
   onSelectedChange?: (selected: boolean) => void;
   /**
    * Marks an item that wants attention, such as one just uploaded: sets `data-cinder-highlighted`
-   * and draws the border in the accent color. Color is never the only signal, so pair it with
-   * text or a `Badge`. A selected item's outline wins over the highlight.
+   * and draws the border in the accent color with a solid accent bar across the card's top edge,
+   * so the mark is a shape as well as a color. Say why the item stands out in text or a `Badge`.
+   * A selected item's outline wins over the highlight.
    * @default false
    */
   highlighted?: boolean;

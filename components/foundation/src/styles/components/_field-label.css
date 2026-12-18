@@ -1,22 +1,44 @@
 @layer cinder.components {
   /* Shared required-field marker. One definition consumed by every form
      control's inline label, by FormField, and by the standalone Label so the
-     indicator can never drift between surfaces.
+     indicator can never drift between surfaces. The markup is the internal
+     `required-marker.svelte`.
 
-     A small red dot after the label (COR-1814, revision 24d), replacing the
-     asterisk. The span is empty and `aria-hidden` in markup: the field's
-     native `required`/`aria-required` attribute is the single signal exposed
-     to assistive technology, so screen readers announce "required" exactly
-     as they did with the asterisk. The dot sits in the label's line, so its
-     position, not only its color, sets it apart. */
+     An asterisk in the label's own color, never the error color: red already
+     means "this value is wrong", and a form full of untouched required fields
+     must not read as a form full of errors. The asterisk is generated content
+     with empty alternative text, inside an `aria-hidden` marker: it is no part
+     of the label's text or the field's accessible name, because the control's
+     own `required` or `aria-required` is what a screen reader announces. A
+     spoken word as well said "required" twice and turned a field named "URL"
+     into "URL required" (Loupe audit round two, 2026-12-16). The marker is
+     `nowrap` and sits inline with the label text, so it stays on the label's
+     line. */
   .cinder-_required-marker {
+    position: relative;
     display: inline-block;
-    align-self: center;
-    inline-size: 0.5rem;
-    block-size: 0.5rem;
-    border-radius: var(--cinder-radius-full);
-    background: var(--cinder-status-danger-solid);
+    align-self: baseline;
+    white-space: nowrap;
+    color: inherit;
+    font-weight: var(--cinder-font-medium);
     flex-shrink: 0;
+  }
+
+  /* A bare regular-weight asterisk reads as a dot, so the glyph is semibold, still in the label's
+     own color (Loupe audit round two, 2026-12-16). Round two also set it 1.25em; reviewers then
+     read it as larger than the label (16px beside a 12px label), so round three sets it to the
+     label's own size (1em) and keeps the weight to carry it. It sits on the label's baseline and
+     adds no line height. */
+  .cinder-_required-marker__glyph::before {
+    content: '*';
+    content: '*' / '';
+  }
+
+  .cinder-_required-marker__glyph {
+    font-size: 1em;
+    font-weight: var(--cinder-font-semibold);
+    vertical-align: baseline;
+    line-height: 0;
   }
 
   /* Optional is real label text so it joins the control's accessible name. It
@@ -24,13 +46,5 @@
   .cinder-_optional-marker {
     color: var(--cinder-text-muted);
     font-weight: var(--cinder-font-normal);
-  }
-
-  /* Forced colors drop the background, so draw the dot with a border in the
-     system text color instead. */
-  @media (forced-colors: active) {
-    .cinder-_required-marker {
-      border: 0.25rem solid CanvasText;
-    }
   }
 }

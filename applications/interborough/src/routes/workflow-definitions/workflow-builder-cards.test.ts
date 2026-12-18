@@ -860,7 +860,10 @@ describe('a path chosen by a value', () => {
     const remove = nested?.querySelector('button[aria-label^="Remove"]');
     expect(move?.classList.contains('button-variant-secondary')).toBe(true);
     expect(remove?.classList.contains('button-variant-secondary')).toBe(true);
-    expect(nested?.querySelector('button[data-cinder-move="up"]')).toBeNull();
+    // The first step keeps its Move up in place, disabled, so the arrows line up down the list.
+    expect(
+      nested?.querySelector<HTMLButtonElement>('button[data-cinder-move="up"]')?.disabled,
+    ).toBe(true);
   });
 
   test('is added with one empty case, in the person’s words, and its fields write the step', async () => {
@@ -903,7 +906,7 @@ describe('a path chosen by a value', () => {
     // The first step of the approved case is the second step on the page's first list of step 2.
     const approved = where.caseOf('approved', where.step(2));
     expect(button(container, BUILDER.moveLater(where.nested(1, approved)))).toBeTruthy();
-    expect(button(container, BUILDER.moveEarlier(where.nested(1, approved)))).toBeUndefined();
+    expect(button(container, BUILDER.moveEarlier(where.nested(1, approved)))?.disabled).toBe(true);
 
     await fireEvent.input(field(container, 'workflow-builder-step-2-c1-1-signal'), {
       target: { value: 'a-renamed' },

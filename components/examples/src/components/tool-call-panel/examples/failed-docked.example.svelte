@@ -10,7 +10,7 @@
   let open = $state(true);
 </script>
 
-<div style="display: flex; justify-content: flex-end; min-block-size: 30rem;">
+<div style="display: flex; align-items: flex-start; min-block-size: 30rem;">
   <ToolCallPanel
     bind:open
     placement="docked"

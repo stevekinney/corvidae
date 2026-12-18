@@ -20,8 +20,22 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-start;
-    align-items: flex-end;
+    /* Top aligned, so the unit lines up with the number's input: the number's field is a column of
+     * label, input and then a description or an error, and bottom alignment would drop the unit to
+     * the foot of that column whenever a hint or error is present. */
+    align-items: flex-start;
     gap: var(--cinder-space-2);
+  }
+
+  /* A visible label sits above the number's input; the unit has none, so it starts one label line
+     and its gap lower. The line is the label's own size and leading. */
+  .cinder-duration-field:has(
+      > .cinder-number-input-field .cinder-form-field__label:not(.cinder-sr-only)
+    )
+    > :last-child:not(:first-child) {
+    margin-block-start: calc(
+      var(--cinder-text-xs) * var(--cinder-leading-snug) + var(--cinder-space-1-5)
+    );
   }
 
   /* The basis is the frame's own least width, which the sizer sets. The frame keeps its full width

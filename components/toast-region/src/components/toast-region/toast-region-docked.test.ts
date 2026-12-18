@@ -243,6 +243,15 @@ describe('Region placement (rows 04w, 06x, 15g)', () => {
     );
   });
 
+  test('every toast has one inline size, and its dismiss is a real box that never thins its glyph', () => {
+    const toast = /^\s*\.cinder-toast \{([^}]*)\}/mu.exec(cssText)?.[1] ?? '';
+    expect(toast).toContain('inline-size: 24rem');
+    expect(toast).not.toContain('min-width');
+    const dismiss = /^\s*\.cinder-toast__dismiss \{([^}]*)\}/mu.exec(cssText)?.[1] ?? '';
+    expect(dismiss).toContain('min-inline-size: var(--cinder-space-8)');
+    expect(dismiss.replace(/\/\*[\s\S]*?\*\//g, '')).not.toContain('opacity');
+  });
+
   test('spans the screen between two gutters on a phone, with a 44px action', () => {
     expect(cssText).toMatch(
       /\.cinder-toast-region\[data-cinder-phone\]\[data-cinder-position\]\s*\{[^}]*inset-inline:/,
@@ -264,6 +273,27 @@ describe('Region placement (rows 04w, 06x, 15g)', () => {
     expect(cssText).toMatch(/color: var\(--cinder-text-inverse\);/);
     expect(cssText).toMatch(
       /\[data-cinder-variant='danger'\]\s*\{\s*--_cinder-toast-surface: color-mix\(/,
+    );
+  });
+});
+
+describe('toast tones and actions', () => {
+  test('success and warning tint the chip like danger does', () => {
+    for (const tone of ['success', 'warning']) {
+      expect(cssText).toMatch(
+        new RegExp(
+          `\\[data-cinder-variant='${tone}'\\]\\s*\\{\\s*--_cinder-toast-surface: color-mix\\(`,
+        ),
+      );
+    }
+  });
+
+  test('the action is one style on every tone: inverse text, underlined', () => {
+    expect(cssText).not.toMatch(
+      /\.cinder-toast\[data-cinder-variant='danger'\] \.cinder-toast__action/,
+    );
+    expect(cssText).toMatch(
+      /\.cinder-toast__action \{[^}]*color: var\(--cinder-text-inverse\);\s*text-decoration: underline;/,
     );
   });
 });

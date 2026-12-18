@@ -4,6 +4,12 @@
   "import": "@lostgradient/cinder",
   "examples": [
     {
+      "id": "open-menu",
+      "title": "Every menu part",
+      "description": "A menu with each part in it: group labels, items, a separator and a danger item, documented as Dropdown.Menu, Dropdown.Group, Dropdown.Label, Dropdown.Item and Dropdown.Separator. It opens from its button like any menu, so on a phone its sheet never covers the page until it is asked for.",
+      "code": "<script lang=\"ts\">\n  import { Dropdown } from '@lostgradient/cinder';\n</script>\n\n<Dropdown id=\"dropdown-open-menu\">\n  <Dropdown.Trigger>File actions</Dropdown.Trigger>\n  <Dropdown.Menu>\n    <Dropdown.Group ariaLabelledby=\"dropdown-open-menu-document\">\n      <Dropdown.Label id=\"dropdown-open-menu-document\">Document</Dropdown.Label>\n      <Dropdown.Item>Rename</Dropdown.Item>\n      <Dropdown.Item>Move</Dropdown.Item>\n    </Dropdown.Group>\n    <Dropdown.Separator />\n    <Dropdown.Item>Copy link</Dropdown.Item>\n    <Dropdown.Separator />\n    <Dropdown.Item variant=\"danger\">Delete</Dropdown.Item>\n  </Dropdown.Menu>\n</Dropdown>\n"
+    },
+    {
       "id": "basic",
       "title": "Basic dropdown",
       "description": "A button trigger with a list of menu items.",
@@ -19,7 +25,7 @@
       "id": "with-items",
       "title": "With clickable items",
       "description": "Dropdown.Item accepts onclick handlers and a danger variant for destructive actions.",
-      "code": "<script lang=\"ts\">\n  import { Dropdown } from '@lostgradient/cinder';\n  let selected = $state('None');\n</script>\n\n<div style=\"display: grid; gap: 0.75rem;\">\n  <Dropdown id=\"dropdown-with-items\">\n    <Dropdown.Trigger>Document actions</Dropdown.Trigger>\n    <Dropdown.Menu>\n      <Dropdown.Item onclick={() => (selected = 'Copy link')}>Copy link</Dropdown.Item>\n      <Dropdown.Item onclick={() => (selected = 'Duplicate')}>Duplicate</Dropdown.Item>\n      <Dropdown.Item variant=\"danger\" onclick={() => (selected = 'Delete')}>Delete</Dropdown.Item>\n    </Dropdown.Menu>\n  </Dropdown>\n  <p style=\"margin: 0; color: var(--cinder-text-muted);\">Selected: {selected}</p>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Dropdown } from '@lostgradient/cinder';\n  let selected = $state('None');\n</script>\n\n<div style=\"display: grid; gap: var(--cinder-space-3); justify-items: start;\">\n  <Dropdown id=\"dropdown-with-items\">\n    <Dropdown.Trigger>Document actions</Dropdown.Trigger>\n    <Dropdown.Menu>\n      <Dropdown.Item onclick={() => (selected = 'Copy link')}>Copy link</Dropdown.Item>\n      <Dropdown.Item onclick={() => (selected = 'Duplicate')}>Duplicate</Dropdown.Item>\n      <Dropdown.Separator />\n      <Dropdown.Item variant=\"danger\" onclick={() => (selected = 'Delete')}>Delete</Dropdown.Item>\n    </Dropdown.Menu>\n  </Dropdown>\n  <p style=\"margin: 0; color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);\">\n    Selected: {selected}\n  </p>\n</div>\n"
     },
     {
       "id": "with-label",

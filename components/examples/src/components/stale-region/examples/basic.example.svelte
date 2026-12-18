@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { Banner, Button, Link, StaleRegion } from '@lostgradient/cinder';
+  import { Banner, Button, Link, StaleRegion, StatusDot } from '@lostgradient/cinder';
 
   let stale = $state(true);
   const loadedAt = new Date(Date.now() - 120_000);
@@ -21,19 +21,21 @@
       onRetry={() => (stale = false)}
     />
   {/if}
-  <div style="display: grid; gap: 0.75rem; margin-block-start: 0.75rem;">
+  <div style="display: grid; gap: 0.75rem; margin-block-start: 1.5rem;">
     <div style="display: flex; align-items: center; justify-content: space-between;">
       <strong>Agents</strong>
       <Button mutating iconOnly aria-label="New agent">+</Button>
     </div>
-    <div>
-      <Link href="#tool-runner">Tool runner</Link>, Available
+    <div style="display: flex; align-items: baseline; gap: 0.75rem;">
+      <Link href="#tool-runner">Tool runner</Link>
+      <StatusDot status="online" label="Available" />
+    </div>
+    <div style="display: flex; align-items: baseline; gap: 0.75rem;">
+      <Link href="#assistant">Assistant</Link>
+      <StatusDot status="online" label="Available" />
     </div>
     <div>
-      <Link href="#assistant">Assistant</Link>, Available
-    </div>
-    <div>
-      <Button variant="ghost" onclick={() => (stale = !stale)}>
+      <Button variant="secondary" onclick={() => (stale = !stale)}>
         {stale ? 'Pretend the server is back' : 'Pretend the server is gone'}
       </Button>
     </div>

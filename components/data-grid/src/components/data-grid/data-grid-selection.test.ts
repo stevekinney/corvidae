@@ -27,7 +27,7 @@ test('selection uses a background fill instead of an oversized inset shadow', as
   expect(css).toMatch(
     /\.cinder-data-grid__cell\[data-cinder-selected\]\s*\{[^}]*background:\s*color-mix\(/,
   );
-  expect(css).toContain('inset 1rem 0 1rem -1rem var(--cinder-scroll-shadow-color)');
+  expect(css).toContain('linear-gradient(to left, var(--_cinder-data-grid-fill), transparent)');
   expect(css).not.toMatch(/shadow[^;]*--cinder-text-/);
 });
 

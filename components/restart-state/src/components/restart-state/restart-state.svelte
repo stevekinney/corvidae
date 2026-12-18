@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import WifiOff from '@lucide/svelte/icons/wifi-off';
@@ -15,26 +16,19 @@
   import Steps from '@lostgradient/steps/components/steps/steps.svelte';
   import type { RestartStateProps } from './restart-state.types.ts';
 
-  const DEFAULT_STEPS = [
-    'Saved your choice',
-    'Stopped the server',
-    'Starting Interborough',
-    'Checking plugins',
-  ] as const;
-  const TITLES = {
-    restarting: 'Restarting Interborough',
-    reconnecting: 'Waiting for Interborough',
-    failed: 'Interborough didn’t come back',
-  } as const;
+  /** What the restarting thing is called when the page does not say: a component of a design
+   * system has no product of its own to name. */
+  const DEFAULT_PRODUCT_NAME = 'the server';
 
   const descriptionId = $props.id();
 
   let {
     open,
     phase,
+    productName,
     title,
     description,
-    steps = DEFAULT_STEPS,
+    steps,
     currentStep = 0,
     attempt,
     maxAttempts = BANNER_MAX_ATTEMPTS,
@@ -53,7 +47,21 @@
     class: className,
   }: RestartStateProps = $props();
 
-  const resolvedTitle = $derived(title?.trim() || TITLES[phase]);
+  const name = $derived(productName?.trim() || DEFAULT_PRODUCT_NAME);
+  const titles = $derived({
+    restarting: `Restarting ${name}`,
+    reconnecting: `Waiting for ${name}`,
+    failed: `${name.charAt(0).toUpperCase()}${name.slice(1)} didn’t come back`,
+  });
+  const resolvedSteps = $derived(
+    steps ?? [
+      'Saved your choice',
+      `Stopped ${name}`,
+      `Starting ${name}`,
+      'Checking that it answers',
+    ],
+  );
+  const resolvedTitle = $derived(title?.trim() || titles[phase]);
   const segmentCount = $derived(Math.max(1, Math.floor(maxAttempts)));
   const filledSegments = $derived(
     attempt === undefined ? 0 : Math.max(0, Math.min(segmentCount, Math.floor(attempt))),
@@ -78,7 +86,7 @@
     return undefined;
   });
   const stepItems = $derived(
-    steps.map((label, index) => ({ id: `${index}`, label, done: index < currentStep })),
+    resolvedSteps.map((label, index) => ({ id: `${index}`, label, done: index < currentStep })),
   );
 </script>
 
@@ -146,7 +154,12 @@
         {/if}
         {#if details}
           <details class="cinder-restart-state__details">
-            <summary class="cinder-restart-state__details-summary">{detailsLabel}</summary>
+            <summary class="cinder-restart-state__details-summary"
+              ><ChevronRight
+                class="cinder-restart-state__details-chevron"
+                aria-hidden="true"
+              />{detailsLabel}</summary
+            >
             <div class="cinder-restart-state__details-body">{@render details()}</div>
           </details>
         {/if}
@@ -165,9 +178,21 @@
             </div>
           </div>
         {/if}
-        {#if onKeepWaiting}
+        {#if onKeepWaiting || onRetry}
+          <!-- Asking again is the same word in `failed` as in `reconnecting`, and the one primary
+               action when it is offered; Keep waiting steps back to secondary beside it. -->
           <div class="cinder-restart-state__actions">
-            <Button variant="primary" onclick={() => onKeepWaiting?.()}>{keepWaitingLabel}</Button>
+            {#if onKeepWaiting}
+              <Button variant={onRetry ? 'secondary' : 'primary'} onclick={() => onKeepWaiting?.()}
+                >{keepWaitingLabel}</Button
+              >
+            {/if}
+            {#if onRetry}
+              <Button variant="primary" onclick={() => onRetry?.()}>
+                {#snippet leadingIcon()}<RotateCw size={14} />{/snippet}
+                {retryLabel}
+              </Button>
+            {/if}
           </div>
         {/if}
       {/if}

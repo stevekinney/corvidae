@@ -34,7 +34,8 @@
   ];
 </script>
 
-<div style="display: grid; gap: var(--cinder-space-1); max-inline-size: 30rem;">
+<!-- A gap between rows keeps one row's focus ring clear of the next row's tinted face. -->
+<div style="display: grid; gap: var(--cinder-space-2); max-inline-size: 28rem;">
   {#each edges as edge (edge.id)}
     <ActionRow
       selected={currentEdge === edge.id}
@@ -44,9 +45,6 @@
         currentEdge = edge.id;
       }}
     >
-      {#snippet leading()}
-        <span aria-hidden="true">→</span>
-      {/snippet}
       {#snippet title()}{edge.title}{/snippet}
       {#snippet description()}{edge.description}{/snippet}
       {#snippet meta()}{edge.status}{/snippet}

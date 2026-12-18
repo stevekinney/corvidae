@@ -16,11 +16,29 @@
     color: var(--cinder-text-default);
   }
 
-  .cinder-schema-form__fields,
   .cinder-schema-form__fieldset,
   .cinder-schema-form__array {
     display: grid;
     gap: var(--cinder-space-3);
+  }
+
+  /* Stacked fields are one step apart on the spacing scale, wider than the label-to-control gap
+     inside a field (`--cinder-space-1-5`), so a label always reads as belonging to the control
+     under it and not to the control above it. */
+  .cinder-schema-form__fields {
+    display: grid;
+    gap: var(--cinder-space-5);
+  }
+
+  .cinder-schema-form[data-cinder-hosted] .cinder-schema-form__fields,
+  .cinder-schema-form[data-cinder-variant='setting-rows'] .cinder-schema-form__fields {
+    gap: var(--cinder-space-3);
+  }
+
+  /* A short answer (a name, a number, a choice) is held to a readable measure, so a one-word value
+     does not sit in a bar the width of the page. Wide kinds (a list, a group, JSON) carry no cap. */
+  .cinder-schema-form__field[data-cinder-measure='short'] {
+    max-inline-size: 32rem;
   }
 
   /* A large form puts short fields side by side; the grid collapses to one column on its own
@@ -83,7 +101,7 @@
   .cinder-schema-form__fieldset {
     margin: 0;
     padding: var(--cinder-space-4);
-    border: 1px solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-md);
   }
 
@@ -194,7 +212,7 @@
     display: grid;
     gap: var(--cinder-space-2);
     padding: var(--cinder-space-3);
-    border: 1px dashed var(--cinder-border-muted);
+    border: var(--cinder-border-width) dashed var(--cinder-border-muted);
     border-radius: var(--cinder-radius-md);
   }
 
@@ -221,7 +239,7 @@
     padding: 0;
     padding-block-start: var(--cinder-space-3);
     border: 0;
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: 0;
   }
 
@@ -237,6 +255,10 @@
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
+    /* Held to the same width as a SettingRow, so the hairlines, the labels and the controls of a
+       list share one reading width on a wide page and a wide control (a tag list) never runs
+       a full page away from its label. */
+    max-inline-size: var(--cinder-setting-row-max-inline-size, var(--cinder-content-width-reading));
   }
 
   .cinder-schema-form__setting-rows > * {
@@ -244,7 +266,7 @@
   }
 
   .cinder-schema-form__setting-rows > * + * {
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   /* The edges are the host's to space: the first row has no padding above it and the last none below. */
@@ -290,7 +312,7 @@
     padding: 0;
     padding-block-start: var(--cinder-space-3);
     border: 0;
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: 0;
   }
 
@@ -309,7 +331,7 @@
 
   .cinder-schema-form__secondary-button {
     justify-self: start;
-    border: 1px solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-md);
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-medium);
@@ -323,6 +345,9 @@
    * places it at the start of its row. */
   .cinder-schema-form__submit {
     justify-self: start;
+    /* The action row opens a gap of its own above the last field, so it reads as the end of the
+       form and not as one more row. */
+    margin-block-start: var(--cinder-space-4);
   }
 
   /* A secret field is a Select of saved keys. A key is an identifier, so it is monospace wherever
@@ -421,7 +446,7 @@
 
   .cinder-schema-form__read-only-entry > dd .cinder-schema-form__read-only {
     padding-inline-start: var(--cinder-space-3);
-    border-inline-start: 1px solid var(--cinder-border-muted);
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-schema-form__read-only-list {

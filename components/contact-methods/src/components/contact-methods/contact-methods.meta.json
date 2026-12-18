@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Lists the ways to reach a team, each with an icon tile, a title, a line of detail and an address or number that is a link when it has a destination.",
+  "tags": ["contact", "marketing", "landing-page"],
+  "useWhen": [
+    "Showing an email address, a phone number, an office and a chat option on a contact page.",
+    "Setting contact details beside a contact form."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Listing what a product does, with a description and a learn-more link for each.",
+      "alternative": "feature-list"
+    },
+    {
+      "reason": "Showing a short row of labelled facts or values.",
+      "alternative": "key-facts"
+    }
+  ],
+  "related": ["section", "feature-list", "key-facts", "link", "form"],
+  "rationale": "Nearest alternative: FeatureList — icon, title and description blocks for what a product does; ContactMethods is for where to reach someone, with a value that links to a mailto: or tel: address."
+}

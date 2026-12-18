@@ -231,7 +231,7 @@ describe('Banner presets: actions', () => {
 });
 
 describe('Banner glyph, neutral tone and sticky', () => {
-  test('offline and unreachable carry a decorative connection glyph, others do not', () => {
+  test('offline and unreachable carry a decorative connection glyph, others their tone’s', () => {
     const offline = renderPreset('offline').root.querySelector('.cinder-banner__icon');
     expect(offline?.getAttribute('aria-hidden')).toBe('true');
     expect(offline?.querySelector('svg')?.getAttribute('class')).toContain('lucide-wifi-off');
@@ -242,7 +242,11 @@ describe('Banner glyph, neutral tone and sticky', () => {
         ?.getAttribute('class'),
     ).toContain('lucide-unplug');
     cleanup();
-    expect(renderPreset('refresh-failed').root.querySelector('.cinder-banner__icon')).toBeNull();
+    // A preset without a connection glyph still draws its tone's, so no preset in a stack lacks
+    // one and the text edges line up.
+    expect(
+      renderPreset('refresh-failed').root.querySelector('.cinder-banner__icon svg'),
+    ).not.toBeNull();
   });
 
   test('an icon snippet replaces the preset glyph', () => {

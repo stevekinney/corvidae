@@ -132,3 +132,46 @@ describe('SettingRow', () => {
     );
   });
 });
+
+describe('SettingRow retry action', () => {
+  test('answers a pointer with a thicker underline on hover and again while pressed', async () => {
+    const css = await Bun.file(new URL('./setting-row.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /@media \(hover: hover\) \{\s*\.cinder-setting-row__retry:hover \{[^}]*text-decoration-thickness: 0\.12em;/,
+    );
+    expect(css).toMatch(
+      /\.cinder-setting-row__retry:active \{[^}]*text-decoration-thickness: 0\.2em;/,
+    );
+  });
+
+  test('the retry action also changes colour on hover and press: a thicker underline alone went unnoticed', async () => {
+    const css = await Bun.file(new URL('./setting-row.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-setting-row__retry:hover \{\s*color:\s*var\(--cinder-accent-text-hover\);/,
+    );
+    expect(css).toMatch(
+      /\.cinder-setting-row__retry:active \{\s*color:\s*var\(--cinder-text-default\);/,
+    );
+  });
+
+  test('a row is held to the reading width, and the managed line is muted at the description measure', async () => {
+    const css = await Bun.file(new URL('./setting-row.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-setting-row \{[^}]*max-inline-size:\s*var\(--cinder-setting-row-max-inline-size, var\(--cinder-content-width-reading\)\);/s,
+    );
+    expect(css).toMatch(
+      /\.cinder-form-field__managed \{\s*color:\s*var\(--cinder-text-muted\);\s*max-inline-size:\s*var\(--cinder-content-width-prose\);/,
+    );
+    expect(css).not.toContain("[data-cinder-status='saved-restart']");
+  });
+});
+
+describe('SettingRow retry hover', () => {
+  // The hovered link looked the same as its rest state: the colour step is small.
+  test('adds a wash behind the words on hover', async () => {
+    const css = await Bun.file(new URL('./setting-row.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-setting-row__retry:hover\s*\{[^}]*background:\s*var\(--cinder-surface-hover\);/,
+    );
+  });
+});

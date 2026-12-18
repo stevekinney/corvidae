@@ -11,17 +11,19 @@
     { id: 'read', label: 'Read' },
     { id: 'write', label: 'Write' },
     { id: 'deploy', label: 'Deploy' },
-    { id: 'billing', label: 'Billing', disabled: true },
+    {
+      id: 'billing',
+      label: 'Billing',
+      description: 'Only account owners can grant this.',
+      disabled: true,
+    },
   ];
 
   let value = $state(['read']);
 </script>
 
-<TransferList
-  {items}
-  bind:value
-  leftLabel="Available permissions"
-  rightLabel="granted permissions"
-/>
+<div style="display: grid; gap: var(--cinder-space-3);">
+  <TransferList {items} bind:value label="Permissions" />
 
-<p>Granted: {value.join(', ') || 'None'}</p>
+  <p style="margin: 0;">Granted: {value.join(', ') || 'None'}</p>
+</div>

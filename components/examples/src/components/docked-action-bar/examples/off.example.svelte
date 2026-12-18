@@ -27,13 +27,13 @@
       readonly={off}
     />
     {#snippet actions()}
-      <Button mutating variant="secondary">Send a message</Button>
-      <Button mutating variant="secondary">Cancel run</Button>
+      <Button mutating variant="soft-danger">Cancel run</Button>
+      <Button mutating variant="primary">Send a message</Button>
     {/snippet}
   </DockedActionBar>
   <div>
-    <Button variant="ghost" onclick={() => (off = !off)}
-      >{off ? 'Reconnect' : 'Drop the stream'}</Button
+    <Button variant="secondary" onclick={() => (off = !off)}
+      >{off ? 'Restore the stream' : 'Drop the stream'}</Button
     >
   </div>
 </div>

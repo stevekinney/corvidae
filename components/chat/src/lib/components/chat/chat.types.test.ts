@@ -190,6 +190,8 @@ test('composer popover example imports the named public component export', () =>
     ),
   ) as { examples: Array<{ code: string }> };
 
-  expect(examples.examples[0]?.code).toContain('import { ChatComposerPopover,');
+  expect(examples.examples[0]?.code).toMatch(
+    /import \{[^}]*\bChatComposerPopover\b[^}]*\} from '@lostgradient\/chat'/,
+  );
   expect(examples.examples[0]?.code).not.toMatch(/import ChatComposerPopover\s*,/);
 });

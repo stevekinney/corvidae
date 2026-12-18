@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { ColorField, type ColorFieldOutputFormat, Select } from '@lostgradient/cinder';
+  import { ColorField, type ColorFieldOutputFormat, FormField, Select } from '@lostgradient/cinder';
 
   const formatOptions: { value: ColorFieldOutputFormat; label: string }[] = [
     { value: 'hex', label: 'hex' },
@@ -18,7 +18,7 @@
   let committed = $state('');
 </script>
 
-<div style="display: flex; flex-direction: column; gap: 0.5rem; max-width: 24rem;">
+<div style="display: grid; gap: var(--cinder-space-4); max-inline-size: 20rem;">
   <Select
     id="color-field-output-format-select"
     bind:value={selectedFormat}
@@ -26,18 +26,19 @@
     label="Output format"
   />
 
-  <label for="color-field-output-format" style="font-size: 0.875rem; font-weight: 500;">
-    Brand color
-  </label>
-  <ColorField
-    id="color-field-output-format"
-    value="#3b82f6"
-    format={selectedFormat}
-    onValueChange={(value) => {
-      committed = value;
-    }}
-  />
+  <FormField id="color-field-output-format" label="Brand color">
+    <ColorField
+      id="color-field-output-format"
+      value="#3b82f6"
+      format={selectedFormat}
+      onValueChange={(value) => {
+        committed = value;
+      }}
+    />
+  </FormField>
   {#if committed}
-    <p style="font-size: 0.75rem; color: var(--cinder-text-muted);">Committed: {committed}</p>
+    <p style="font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);">
+      Committed: {committed}
+    </p>
   {/if}
 </div>

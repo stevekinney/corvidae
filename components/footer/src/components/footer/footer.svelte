@@ -140,7 +140,7 @@
     {#if copyright || legalLinks.length > 0 || social.length > 0}
       <div class="cinder-footer__legal">
         {#if copyright}
-          <span>{copyright}</span>
+          <span class="cinder-footer__copyright">{copyright}</span>
         {/if}
 
         {#if legalLinks.length > 0}

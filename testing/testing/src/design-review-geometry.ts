@@ -95,6 +95,8 @@ export interface EdgeFact {
   readonly x: number;
   readonly count: number;
   readonly samples: readonly string[];
+  /** The text and parent of the first few elements, for a failure message only. */
+  readonly details?: readonly string[];
 }
 
 /** The vertical gaps between the stacked children of one container. */
@@ -243,13 +245,24 @@ export interface GeometryFacts {
   readonly selectedRows?: readonly SelectedRowFact[];
   /** The shortest and tallest painted controls in each group sharing a layout row. */
   readonly controlRows?: readonly {
-    readonly shortest: { readonly name: string; readonly height: number };
-    readonly tallest: { readonly name: string; readonly height: number };
+    readonly shortest: {
+      readonly name: string;
+      readonly height: number;
+      /** The control's label, its parent and the sizing that made it this tall. */
+      readonly detail?: string;
+    };
+    readonly tallest: {
+      readonly name: string;
+      readonly height: number;
+      readonly detail?: string;
+    };
   }[];
   /** Distances between the rendered single text lines of two direct layout children in one row. */
   readonly rowTextPairs?: readonly {
     readonly first: string;
     readonly second: string;
+    /** The row's container and the text and box of each member. */
+    readonly detail?: string;
     readonly centreDifference: number;
     readonly bottomDifference: number;
   }[];
@@ -514,6 +527,8 @@ export interface GeometryFinding {
   readonly subject: string;
   /** The measured values, in words. */
   readonly measured: string;
+  /** Which elements it was, for a failure message; never part of what the finding is. */
+  readonly detail?: string;
   readonly capture: GeometryCapture;
 }
 
@@ -835,6 +850,7 @@ function auditEdges(facts: GeometryFacts, capture: GeometryCapture): GeometryFin
       rule: 'edge-near-miss',
       subject: `${edge.samples[0] ?? 'content'} and ${next.samples[0] ?? 'content'}`,
       measured: `left edges at ${round(edge.x)}px (${edge.count} elements) and ${round(next.x)}px (${next.count} elements), ${round(distance)}px apart`,
+      detail: `first edge: ${(edge.details ?? edge.samples).join(' | ')}; second edge: ${(next.details ?? next.samples).join(' | ')}`,
       capture,
     });
   }
@@ -1130,16 +1146,21 @@ function auditAlignment(facts: GeometryFacts, capture: GeometryCapture): Geometr
       rule: 'control-height-mismatch',
       subject: `${shortest.name} and ${tallest.name}`,
       measured: `${shortest.name} (${round(shortest.height)}px) and ${tallest.name} (${round(tallest.height)}px) share a row, ${round(difference)}px apart in height`,
+      ...(shortest.detail === undefined
+        ? {}
+        : { detail: `shortest ${shortest.detail}; tallest ${tallest.detail ?? ''}` }),
       capture,
     });
   }
   const tolerance = GEOMETRY_THRESHOLDS.rowTextLineTolerance;
-  for (const { first, second, centreDifference, bottomDifference } of facts.rowTextPairs ?? []) {
+  for (const { first, second, detail, centreDifference, bottomDifference } of facts.rowTextPairs ??
+    []) {
     if (centreDifference <= tolerance || bottomDifference <= tolerance) continue;
     findings.push({
       rule: 'row-text-off-line',
       subject: `${first} and ${second}`,
       measured: `line centres differ by ${round(centreDifference)}px and line bottoms by ${round(bottomDifference)}px`,
+      ...(detail === undefined ? {} : { detail }),
       capture,
     });
   }

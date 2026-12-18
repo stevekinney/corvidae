@@ -10,6 +10,7 @@
   import { Lock } from '@lucide/svelte';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
 
   import AccessGateInline from './access-gate-inline.svelte';
   import type { AccessGateProps } from './access-gate.types.ts';
@@ -32,9 +33,24 @@
   const sectionTitleId = `${baseId}-title`;
   const sectionReasonId = `${baseId}-description`;
   const sectionRequirementId = `${baseId}-requirement`;
-  const sectionDescriptionIds = $derived(
-    requirement ? `${sectionReasonId} ${sectionRequirementId}` : sectionReasonId,
+  // The requirement line says what the reason has not: when the reason already names the scope
+  // ("Requires scope: storage:admin"), a second line under it only repeats it.
+  const showsRequirement = $derived(
+    Boolean(requirement) && !(reason ?? '').includes(requirement ?? ''),
   );
+  const sectionDescriptionIds = $derived(
+    showsRequirement ? `${sectionReasonId} ${sectionRequirementId}` : sectionReasonId,
+  );
+
+  // A denied section with no button is a dead end: it says what is missing and leaves the person
+  // nowhere to go (see your scopes, ask for access, go back).
+  $effect(() => {
+    if (!granted && variant === 'section' && actions === undefined) {
+      devWarn(
+        '[cinder/AccessGate] a denied `section` has no `actions`. Give it a way forward, such as "See your scopes" or "Request access".',
+      );
+    }
+  });
   // Coerce + clamp at runtime: <h0>/<hNaN> is invalid markup however the prop was typed.
   const safeLevel = $derived(
     Number.isFinite(Math.trunc(Number(headingLevel)))
@@ -89,7 +105,7 @@
     <p id={sectionReasonId} class="cinder-access-gate__section-reason cinder-_value-text">
       {reason}
     </p>
-    {#if requirement}
+    {#if showsRequirement}
       <p id={sectionRequirementId} class="cinder-access-gate__requirement">
         <code class="cinder-access-gate__requirement-value">requires {requirement}</code>
       </p>

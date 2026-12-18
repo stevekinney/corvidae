@@ -7,6 +7,7 @@
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
+  import { Check } from '@lostgradient/foundation/components/icons/index.ts';
   import Input from '@lostgradient/input/components/input/input.svelte';
 
   import type { NewsletterSignupProps } from './newsletter-signup.types.ts';
@@ -14,6 +15,7 @@
   let {
     onSubmit,
     label = 'Email address',
+    labelVisible = true,
     placeholder,
     submitLabel = 'Subscribe',
     note,
@@ -78,7 +80,7 @@
           autocomplete="email"
           required
           {label}
-          labelVisible={false}
+          {labelVisible}
           {placeholder}
           aria-describedby={note ? noteId : undefined}
         />
@@ -102,7 +104,8 @@
   <div class="cinder-newsletter-signup__status" role="status">
     {#if succeeded}
       <p bind:this={successElement} class="cinder-newsletter-signup__success" tabindex="-1">
-        {successMessage}
+        <Check size={16} aria-hidden="true" class="cinder-newsletter-signup__success-icon" />
+        <span>{successMessage}</span>
       </p>
     {/if}
   </div>

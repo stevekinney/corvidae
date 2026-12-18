@@ -76,6 +76,34 @@
     inline-size: min(60%, 10rem);
   }
 
+  /* The selection checkboxes in a loading table are placeholders, not controls: each is drawn as a
+   * skeleton block in the same fill as the bars (never a checkbox restyled with disabled tokens,
+   * which read as near-black holes in dark), header and rows alike, centred on the row's line
+   * instead of sitting on its baseline a few pixels high. */
+  .cinder-skeleton-group[data-cinder-variant='table'] .cinder-table__selection-checkbox {
+    appearance: none;
+    border: 0;
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-skeleton-background);
+    box-shadow: none;
+    filter: none;
+  }
+
+  .cinder-skeleton-group[data-cinder-variant='table']
+    :is(.cinder-table__cell--selection, .cinder-table__header-cell--selection)
+    > label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cinder-skeleton-group[data-cinder-variant='table']
+    :is(.cinder-table__cell--selection, .cinder-table__header-cell--selection)
+    > input {
+    display: block;
+    margin-inline: auto;
+  }
+
   .cinder-skeleton-table-bar {
     position: absolute;
     inset-block-start: 50%;
@@ -139,7 +167,8 @@
     padding: var(--cinder-density-pad-card);
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-surface);
-    background: var(--cinder-surface);
+    /* The loaded Card's own surface, so the card does not change shade when the data arrives. */
+    background: var(--cinder-surface-raised);
   }
 
   /* List variant: the placeholder for a status-first list. Each row is a two-line StackedListItem's
@@ -375,7 +404,7 @@
   .cinder-skeleton-lines > .cinder-skeleton-heading {
     height: 1.25em;
     width: 40%;
-    font-size: var(--cinder-text-sm);
+    font-size: var(--cinder-text-base);
     margin-block: calc((1lh - 1.25em) / 2);
   }
 

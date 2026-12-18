@@ -16,7 +16,7 @@ The hard security constraint governs every accessibility decision: the secret va
 | Value `span` | implicit `generic`; `aria-label` | `"{label}, masked"` or `"{label}, revealed"` — never the value |
 | Prefix `span` | `aria-hidden="true"` | Decorative metadata; AT skips it |
 | Suffix `span` | `aria-hidden="true"` | Decorative metadata; AT skips it |
-| Reveal toggle `button` | `type="button"` + `aria-pressed` + `aria-label` | `aria-pressed="false"/"true"`; label is "Reveal {label}" / "Hide {label}" |
+| Reveal toggle `button` | `type="button"` + `aria-pressed` + `aria-label` | `aria-pressed="false"/"true"`; the label stays "Reveal {label}" and `aria-pressed` carries the state |
 | Copy `button` | `type="button"` + `aria-label` | `"Copy {label}"` idle; `copiedLabel` (default "Copied") after success |
 | Live region `div` | `role="status"` + `aria-live="polite"` + `aria-atomic="true"` | Empty at idle; set to `copiedLabel` on successful copy; never contains the secret |
 

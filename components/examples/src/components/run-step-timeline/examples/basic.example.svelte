@@ -13,7 +13,7 @@
       status: 'succeeded',
       startTime: '2026-06-01T11:00:00Z',
       endTime: '2026-06-01T11:01:30Z',
-      duration: '1m 30s',
+      duration: '1 min 30 s',
     },
     {
       id: 'build',

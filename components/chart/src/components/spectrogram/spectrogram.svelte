@@ -9,6 +9,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
+    axisLabelStride,
     createChartGeometry,
     dataTableClass,
     observeChartFontLoading,
@@ -20,6 +21,13 @@
     heatmapRamp,
     toFiniteOrNull,
   } from '../../_internal/chart/heatmap-utilities.ts';
+  import ChartState from '../_chart-state/chart-state.svelte';
+  import TableBody from '@lostgradient/table/components/table-body/table-body.svelte';
+  import TableCell from '@lostgradient/table/components/table-cell/table-cell.svelte';
+  import TableHeaderCell from '@lostgradient/table/components/table-header-cell/table-header-cell.svelte';
+  import TableHeader from '@lostgradient/table/components/table-header/table-header.svelte';
+  import TableRow from '@lostgradient/table/components/table-row/table-row.svelte';
+  import TableRoot from '@lostgradient/table/components/table/table.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
   import type { SpectrogramProps } from './spectrogram.types.ts';
@@ -29,7 +37,8 @@
     description,
     frames,
     frequencyLabels,
-    height = 200,
+    height,
+    legend = true,
     loading = false,
     dataTableVisibility = 'screen-reader-only',
     theme,
@@ -57,6 +66,13 @@
   });
 
   let measuredWidth = $state(400);
+  // The plot loses about this much to the frequency labels and padding, before they are measured.
+  const ESTIMATED_AXIS_MARGIN = 56;
+  // Without a `height` the heatmap keeps about a third of its width, between 200 and 360px, so a
+  // wide one is not a thin strip.
+  const resolvedHeight = $derived(
+    height ?? Math.min(360, Math.max(200, Math.round(measuredWidth / 3))),
+  );
 
   const observeResize = useResizeObserver((entries) => {
     const entry = entries[0];
@@ -134,15 +150,28 @@
   const yLabelStep = $derived(Math.max(1, Math.ceil(binCount / maxYLabels)));
   const renderedYLabels = $derived(yLabels.filter((_, index) => index % yLabelStep === 0));
   const maxXLabels = 10;
-  const xLabelStep = $derived(Math.max(1, Math.ceil(frames.length / maxXLabels)));
+  // The stride also follows the measured width and the longest label, so '0 ms20 ms40 ms' never
+  // prints edge to edge on a phone: the labels thin out until each has clear space.
+  const xLabelStep = $derived(
+    Math.max(
+      1,
+      Math.ceil(frames.length / maxXLabels),
+      axisLabelStride(
+        frames.map((frame) => frame.label),
+        measuredWidth - ESTIMATED_AXIS_MARGIN,
+      ),
+    ),
+  );
   const renderedXLabels = $derived(
     frames.filter((_, index) => index % xLabelStep === 0).map((frame) => frame.label),
   );
 
   const geometry = $derived(
-    createChartGeometry(measuredWidth, height, {
+    createChartGeometry(measuredWidth, resolvedHeight, {
       xTickLabels: renderedXLabels,
       yTickLabels: renderedYLabels,
+      // Time labels are centred on cells inside the plot, so the heatmap runs to the edge.
+      endMargin: 16,
       measureText,
       measurementElement: rootElement,
       measurementVersion,
@@ -195,8 +224,19 @@
   // Table rows: each frame is a column; rows are frequency bins.
   // For accessibility, sample every-Nth frame and bin so the full range is represented
   // rather than silently truncating to first-N.
-  const maxTableFrames = 10;
   const maxTableBins = 10;
+  // A visible table keeps only as many frame columns as fit its box, so no column is cut off
+  // mid-glyph behind a scroll; the visible note under the table says how many were sampled. The
+  // estimate is deliberately pessimistic (the frequency column is the widest, a "Frequency bin"
+  // header with its cell padding measures about 176px, and a frame column about 96px), because a
+  // column cut off at the edge reads as the end of the data. One frame column is the floor: the
+  // full set stays in the table's own scroll box and in the screen-reader table, which has no
+  // width and keeps ten.
+  const maxTableFrames = $derived(
+    dataTableVisibility === 'screen-reader-only'
+      ? 10
+      : Math.min(10, Math.max(1, Math.floor((measuredWidth - 176) / 96))),
+  );
   const tableFrameStep = $derived(Math.max(1, Math.ceil(frames.length / maxTableFrames)));
   const tableBinStep = $derived(Math.max(1, Math.ceil(binCount / maxTableBins)));
   const tableFrames = $derived(
@@ -215,7 +255,7 @@
       .slice(0, maxTableBins)
       .reverse(),
   );
-  const isTruncated = $derived(frames.length > maxTableFrames || binCount > maxTableBins);
+  const isTruncated = $derived(frames.length > tableFrames.length || binCount > maxTableBins);
   const tableCaption = $derived(
     isTruncated
       ? `${dataTableCaption ?? label} (showing ${tableFrames.length} of ${frames.length} frames, ${tableBinIndices.length} of ${binCount} bins)`
@@ -246,21 +286,17 @@
   {/if}
   <div
     class="cinder-spectrogram__viewport"
-    style:height="{height}px"
+    style:height="{resolvedHeight}px"
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
-      <div class="cinder-spectrogram__state">
-        {#if loadingContent}{@render loadingContent()}{:else}Loading…{/if}
-      </div>
+      <ChartState kind="loading" message="Loading…" content={loadingContent} />
     {:else if isEmpty}
-      <div class="cinder-spectrogram__state">
-        {#if empty}{@render empty()}{:else}No spectrogram data{/if}
-      </div>
+      <ChartState kind="empty" message="No spectrogram data" content={empty} />
     {/if}
     <svg
       role="img"
-      viewBox={`0 0 ${measuredWidth} ${height}`}
+      viewBox={`0 0 ${measuredWidth} ${resolvedHeight}`}
       aria-hidden={loading || isEmpty ? 'true' : undefined}
       aria-labelledby={!loading && !isEmpty ? `${rootId}-svg-title` : undefined}
     >
@@ -318,31 +354,65 @@
       {/if}
     </svg>
   </div>
-  {#if hasDataTable}
-    <!-- The hidden class goes on a wrapper: a table ignores width and height, so hiding the table
-         itself would leave it full size and stretch a scroll box around the chart. -->
-    <div class={dataTableClass(dataTableVisibility)}>
-      <table>
-        <caption>{tableCaption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Frequency bin</th>
-            {#each tableFrames as entry (entry.frameIndex)}
-              <th scope="col">{entry.frame.label}</th>
-            {/each}
-          </tr>
-        </thead>
-        <tbody>
-          {#each tableBinIndices as binIndex (binIndex)}
-            <tr>
-              <th scope="row">{yLabels[binIndex] ?? binIndex}</th>
-              {#each tableFrames as entry (entry.frameIndex)}
-                <td>{formatValue(binValueAt(entry.frameIndex, binIndex))}</td>
-              {/each}
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+  {#if legend && !loading && !isEmpty && !domain.isEmpty}
+    <!-- The colour key: the ramp the cells use, with the values at each end, so a dark cell is
+         never an unlabelled shade. The numbers are also in the data table. -->
+    <div class="cinder-spectrogram__legend" aria-hidden="true">
+      <span class="cinder-spectrogram__legend-value">{formatValue(domain.min)}</span>
+      <span
+        class="cinder-spectrogram__legend-ramp"
+        style:background="linear-gradient(to right in oklch, {ramp.low}, {ramp.high})"
+      ></span>
+      <span class="cinder-spectrogram__legend-value">{formatValue(domain.max)}</span>
     </div>
   {/if}
+  {#if hasDataTable}
+    {#if dataTableVisibility === 'screen-reader-only'}
+      <!-- A table is a `display: table` box that never shrinks below its content, so the sr-only
+           class on the table itself widened the page; this wrapper's overflow clip contains it. -->
+      <div class={dataTableClass(dataTableVisibility)}>
+        {@render dataTable(false)}
+      </div>
+    {:else}
+      {@render dataTable(true)}
+      {#if isTruncated}
+        <!-- The table keeps a sample so no column is cut off; this says so where a sighted reader
+             looks, not only in the caption. -->
+        <p class="cinder-spectrogram__note">
+          Showing {tableFrames.length} of {frames.length} frames and {tableBinIndices.length} of {binCount}
+          frequency bins. The heatmap above shows all of them.
+        </p>
+      {/if}
+    {/if}
+  {/if}
 </figure>
+
+{#snippet dataTable(scrollable: boolean)}
+  <!-- A visible table keeps only the frame columns that fit its box (see `maxTableFrames`), and
+       still scrolls inside its own box rather than widening the page. A visually hidden table has
+       no scroll box to tab to. -->
+  <TableRoot caption={tableCaption} {scrollable}>
+    <TableHeader>
+      <TableRow>
+        <TableHeaderCell label="Frequency bin">Frequency bin</TableHeaderCell>
+        {#each tableFrames as entry (entry.frameIndex)}
+          <TableHeaderCell label={entry.frame.label} align="right"
+            >{entry.frame.label}</TableHeaderCell
+          >
+        {/each}
+      </TableRow>
+    </TableHeader>
+    <TableBody>
+      {#each tableBinIndices as binIndex (binIndex)}
+        <TableRow>
+          <TableCell as="th">{yLabels[binIndex] ?? binIndex}</TableCell>
+          {#each tableFrames as entry (entry.frameIndex)}
+            <TableCell align="right"
+              >{formatValue(binValueAt(entry.frameIndex, binIndex))}</TableCell
+            >
+          {/each}
+        </TableRow>
+      {/each}
+    </TableBody>
+  </TableRoot>
+{/snippet}

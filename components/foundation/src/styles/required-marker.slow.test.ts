@@ -1,11 +1,9 @@
 /**
- * The required marker is a red dot, not an asterisk (COR-1814, revision 24d).
- * Every label that marks a field required renders the shared
- * `.cinder-_required-marker` span, empty and `aria-hidden`, and
- * `_field-label.css` draws the dot. This scans every Svelte source that
- * renders the marker, so a marker that regains a `*` glyph, in markup or
- * through generated content, fails here. The dot's size and color are checked in
- * `required-marker.test.ts`, which walks nothing.
+ * Every label that marks a field required renders the shared `RequiredMarker` component
+ * (`_internal/required-marker.svelte` in this workspace), never its own copy of the markup, so the indicator
+ * cannot drift between surfaces. This scans every Svelte source in this workspace and in Cinder for
+ * the marker's class name: only the component itself may spell it, and it must pair a hidden
+ * asterisk with the visually hidden word "required".
  */
 
 import { Glob } from 'bun';
@@ -14,39 +12,30 @@ import { describe, expect, test } from 'bun:test';
 import { cinderSourceDirectories } from './cinder-source.test-support.ts';
 
 // Cinder's Svelte sources are spread over this workspace and Cinder's own `src`.
-const sourceDirectories = [new URL('../', import.meta.url).pathname, ...cinderSourceDirectories()];
-const sources = new Map<string, string>();
+const foundationSource = new URL('../', import.meta.url).pathname;
+const sourceDirectories = [foundationSource, ...cinderSourceDirectories()];
+const spellers: string[] = [];
 for (const source of sourceDirectories) {
   for await (const path of new Glob('**/*.svelte').scan({ cwd: source, absolute: true })) {
     const text = await Bun.file(path).text();
-    if (text.includes('cinder-_required-marker')) sources.set(path, text);
+    if (text.includes('cinder-_required-marker')) spellers.push(path);
   }
 }
 
-const MARKER =
-  /<(\w+)\b[^>]*\bclass="[^"]*\bcinder-_required-marker\b[^"]*"[^>]*?(\/>|>([\s\S]*?)<\/\1>)/g;
-
 describe('required marker', () => {
-  test('every required-marker element is empty and hidden from assistive technology', async () => {
-    const markers: { path: string; element: string; content: string }[] = [];
-    for (const [path, text] of sources) {
-      for (const match of text.matchAll(MARKER)) {
-        markers.push({ path, element: match[0], content: match[3] ?? '' });
-      }
-    }
-    expect(markers.length).toBeGreaterThanOrEqual(8);
-    const offenders = markers.filter(({ content }) => content.trim() !== '');
-    expect(offenders.map(({ path, element }) => `${path}: ${element}`)).toEqual([]);
-    expect(markers.filter(({ element }) => !element.includes('aria-hidden="true"'))).toEqual([]);
+  test('only the shared component spells the marker', () => {
+    expect(spellers).toEqual([`${foundationSource}_internal/required-marker.svelte`]);
   });
 
-  test('no marker element contains a * glyph, in markup or generated content', async () => {
-    const css = await Bun.file(new URL('./components/_field-label.css', import.meta.url)).text();
-    expect(css).not.toMatch(/content:\s*['"]\*['"]/);
-    for (const [path, text] of sources) {
-      for (const match of text.matchAll(MARKER)) {
-        expect(match[3] ?? '', path).not.toContain('*');
-      }
-    }
+  // The control's own required state is what a screen reader announces; a word in the label said it
+  // twice and changed the field's name (Loupe audit round two, 2026-12-16).
+  test('the shared component is a visible asterisk hidden from assistive technology', async () => {
+    const markup = await Bun.file(`${foundationSource}_internal/required-marker.svelte`).text();
+    expect(markup).toMatch(/class="cinder-_required-marker" aria-hidden="true"/);
+    expect(markup).not.toContain('cinder-sr-only');
+    // The asterisk is generated content with empty alternative text, so it is no part of the label.
+    expect(markup).toContain('<span class="cinder-_required-marker__glyph"></span>');
+    const css = await Bun.file(`${foundationSource}styles/components/_field-label.css`).text();
+    expect(css).toContain("content: '*' / '';");
   });
 });

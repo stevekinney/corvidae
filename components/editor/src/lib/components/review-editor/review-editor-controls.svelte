@@ -134,7 +134,6 @@
     <SegmentedControl
       id={controlId}
       selectionMode="single"
-      size="sm"
       density="toolbar"
       detached
       label="Diff view mode"
@@ -168,7 +167,6 @@
         label="Review editor view"
         labelVisible={false}
         variant="tablist"
-        size="sm"
         density="toolbar"
         value={activeView}
         onValueChange={handleViewChange}
@@ -208,6 +206,9 @@
 
     {#if diffStats && (diffStats.added > 0 || diffStats.removed > 0 || diffStats.modified > 0)}
       <div class="controls-diff-statistics">
+        <!-- Bare "+9 ~1" chips say nothing to a first-time reader; the word says what they count.
+             Each chip also names itself in a tooltip ("9 lines added"). In a narrow bar it goes. -->
+        <span class="controls-diff-statistics-label" aria-hidden="true">Changes</span>
         <DiffStatistics
           variant="compact"
           density="toolbar"
@@ -227,7 +228,7 @@
     {/if}
 
     {#if activeView === 'diff'}
-      <div class="controls-separator" aria-hidden="true"></div>
+      <div class="controls-separator controls-diff-mode-separator" aria-hidden="true"></div>
       <!--
         `SegmentedControl` here has no `variant="tablist"`, so it defaults to
         `variant="radiogroup"` (see segmented-control.svelte) — a `radiogroup`,
@@ -372,7 +373,10 @@
     border: none;
     border-radius: 0;
     background: none;
-    padding: 0;
+    /* It clips what it holds, so it pads by the ring width on every side, or a button at its edge
+       has its focus ring cut, and takes the room back with a matching negative margin. */
+    padding: var(--cinder-ring-width);
+    margin: calc(var(--cinder-ring-width) * -1);
     min-block-size: auto;
     min-width: 0;
     inline-size: 100%;
@@ -388,17 +392,29 @@
   .controls-diff-statistics {
     display: flex;
     align-items: center;
+    gap: var(--cinder-space-1-5);
     flex: 0 0 auto;
+  }
+
+  .controls-diff-statistics-label {
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+    white-space: nowrap;
   }
 
   .controls-diff-mode {
     display: flex;
     align-items: center;
+    flex: 1 1 auto;
     min-width: 0;
   }
 
+  /* The Toolbar is an inline-size container, so its intrinsic width is zero: sized to its content
+   * inside a shrink-to-fit parent it collapsed to a sliver (a stray "(" after the change counts at
+   * desktop width). It takes the room the leading group has left instead, which is definite. */
   .controls-diff-mode :global(.controls-diff-toolbar) {
     gap: var(--cinder-space-1);
+    flex: 1 1 auto;
     flex-wrap: nowrap;
   }
 
@@ -436,20 +452,51 @@
     gap: var(--cinder-space-1);
   }
 
+  /* A count of one digit is a circle, not a narrow oval: the badge is as wide as it is tall. */
+  .comments-toggle-wrapper :global(.cinder-badge) {
+    box-sizing: border-box;
+    min-inline-size: 1.125rem;
+    justify-content: center;
+  }
+
+  /* A narrow bar keeps every view's word and the change counts: three bare glyphs and a bar with no
+   * counts told a phone reader neither what the tabs were nor what had changed (rounds two and
+   * three). The icons give way instead, and the leading group wraps rather than clipping. */
   @container (max-width: 24rem) {
-    .controls-view-mode-label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
+    .controls-leading {
+      flex-wrap: wrap;
+      row-gap: var(--cinder-space-1);
     }
 
-    .controls-diff-statistics {
+    /* When the leading group wraps to a second row the actions stay level with the first row (the
+     * tabs) instead of centring against both, which dropped them 7 to 10px below the tab text. */
+    .controls-trailing {
+      align-self: flex-start;
+    }
+
+    .controls-view-mode-label {
+      white-space: nowrap;
+    }
+
+    /* A wrapped group can end a row on a divider with nothing after it, so the dividers give way
+     * here: the groups are told apart by their gap instead. */
+    .controls-separator {
+      display: none;
+    }
+
+    .controls-leading :global([role='tablist'] .cinder-icon-xs) {
+      display: none;
+    }
+  }
+
+  /* The word "Changes" goes below 56rem, as the "Copy as" word does, and so do the view tabs'
+     * glyphs (their words stay): the formatting actions keep the room at 848px. */
+  @container (max-width: 56rem) {
+    .controls-diff-statistics-label {
+      display: none;
+    }
+
+    .controls-leading :global([role='tablist'] .cinder-icon-xs) {
       display: none;
     }
   }
@@ -459,13 +506,16 @@
       flex: 0 0 auto;
     }
 
+    /* The toolbar pads by the ring width on each side (the rule above), so its slot is the control
+     * plus both paddings: the one button it holds then sits inside its edge. */
     .controls-formatting :global(.editor-toolbar) {
-      inline-size: var(--cinder-control-height-sm);
-      max-inline-size: var(--cinder-control-height-sm);
+      inline-size: calc(var(--cinder-control-height-sm) + 2 * var(--cinder-ring-width));
+      max-inline-size: calc(var(--cinder-control-height-sm) + 2 * var(--cinder-ring-width));
       flex: 0 0 auto;
     }
 
-    .controls-diff-mode-inline {
+    .controls-diff-mode-inline,
+    .controls-diff-mode-separator {
       display: none;
     }
 

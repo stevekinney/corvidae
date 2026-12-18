@@ -251,6 +251,29 @@ describe('DatePicker', () => {
     expect(input?.getAttribute('aria-describedby')?.split(' ')).toContain('dp-description');
   });
 
+  test('with no description the field names its format, which stays once a value hides the placeholder', () => {
+    const day = render(DatePicker, { id: 'dp', value: '2026-06-29' });
+    expect(day.container.querySelector('#dp-description')?.textContent).toBe('Format: YYYY-MM-DD');
+    expect(
+      day.container.querySelector('#dp')?.getAttribute('aria-describedby')?.split(' '),
+    ).toContain('dp-description');
+    cleanup();
+    const time = render(DatePicker, { id: 'dp', granularity: 'minute' });
+    expect(time.container.querySelector('#dp-description')?.textContent).toBe(
+      'Format: YYYY-MM-DDTHH:mm, with a T between the date and the time',
+    );
+  });
+
+  test('a custom placeholder or description replaces the default format hint', () => {
+    const custom = render(DatePicker, { id: 'dp', placeholder: 'Pick a day' });
+    expect(custom.container.querySelector('#dp-description')).toBeNull();
+    cleanup();
+    const described = render(DatePicker, { id: 'dp', description: 'Use ISO format.' });
+    expect(described.container.querySelector('#dp-description')?.textContent).toBe(
+      'Use ISO format.',
+    );
+  });
+
   test('error renders a linked paragraph included in the input aria-describedby', () => {
     const { container } = render(DatePicker, {
       id: 'dp',
@@ -374,5 +397,44 @@ describe('DatePicker labelVisible', () => {
     expect(label).not.toBeNull();
     expect(label?.textContent?.trim()).toBe('Since');
     expect(label?.classList.contains('cinder-sr-only')).toBe(true);
+  });
+});
+
+const datePickerCss = await Bun.file(new URL('./date-picker.css', import.meta.url)).text();
+
+describe('DatePicker calendar button CSS contract (layout cannot run here)', () => {
+  test('the calendar button answers a hover and a press', () => {
+    expect(datePickerCss).toMatch(
+      /__trigger:not\(:disabled\):hover \{[^}]*background: var\(--cinder-surface-hover\)/,
+    );
+    expect(datePickerCss).toMatch(
+      /__trigger:not\(:disabled\):active \{[^}]*background: var\(--cinder-surface-pressed\)/,
+    );
+  });
+});
+
+describe('DatePicker disabled frame', () => {
+  test('the frame, not only the button, takes the disabled fill and edge', async () => {
+    const css = await Bun.file(new URL('./date-picker.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__control:has\(\.cinder-date-picker__input:disabled\) \{[^}]*background: var\(--cinder-control-background-disabled\);[^}]*border-color: var\(--cinder-control-border-disabled\)/,
+    );
+    expect(css).toMatch(/__input:disabled \{[^}]*color: var\(--cinder-text-disabled\)/);
+  });
+});
+
+describe('DatePicker calendar placement and button corners (layout cannot run here)', () => {
+  test('the calendar panel lines its end edge up with the field, not past it', async () => {
+    const source = await Bun.file(new URL('./date-picker.svelte', import.meta.url)).text();
+    expect(source).toMatch(/placement="bottom-end"/);
+  });
+
+  test('the calendar button follows the field’s rounded inline end', () => {
+    expect(datePickerCss).toMatch(
+      /\.cinder-date-picker__trigger:where\(\s*:not\([^{]*\{[^}]*border-top-right-radius[^}]*border-bottom-right-radius/,
+    );
+    expect(datePickerCss).toMatch(
+      /\.cinder-date-picker__trigger:where\(\s*:is\(\[dir='rtl'\][^{]*\{[^}]*border-top-left-radius[^}]*border-bottom-left-radius/,
+    );
   });
 });

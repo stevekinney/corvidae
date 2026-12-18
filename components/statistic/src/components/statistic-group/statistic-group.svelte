@@ -2,6 +2,7 @@
   export type {
     StatisticGroupColumns,
     StatisticGroupProps,
+    StatisticGroupSize,
     StatisticGroupVariant,
   } from './statistic-group.types.ts';
 </script>
@@ -14,6 +15,7 @@
     columns = 'auto',
     variant = 'default',
     edge = 'border',
+    size = 'default',
     children,
     class: customClassName,
     label,
@@ -43,6 +45,7 @@
   class={classNames('cinder-statistic-group', customClassName)}
   data-cinder-variant={variant}
   data-cinder-edge={variant === 'cards' && edge === 'shadow' ? 'shadow' : undefined}
+  data-cinder-size={size === 'display' ? 'display' : undefined}
   data-cinder-columns={String(columns)}
 >
   <div class="cinder-statistic-group__grid">

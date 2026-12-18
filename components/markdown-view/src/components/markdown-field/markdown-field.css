@@ -27,7 +27,7 @@
   .cinder-markdown-field__preview {
     min-block-size: 6rem;
     padding: var(--cinder-space-3);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface);
     overflow-wrap: anywhere;

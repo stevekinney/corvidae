@@ -13,13 +13,17 @@
 
   .cinder-status-dot {
     display: inline-flex;
-    align-items: center;
+    /* The word sets the baseline, so the dot and its word sit on the line of the text beside
+       them: with the dot as the first item the box would take its baseline from the dot, which has
+       none, and the word would ride a few pixels off the body text in the same row. The dot
+       centres itself on the word below. */
+    align-items: baseline;
     gap: var(--cinder-space-1-5);
     font-size: var(--cinder-text-sm);
     line-height: 1.25;
     /* The status word is muted unless its status is one of the toned words (see the mapping below). */
     color: var(--_cinder-status-dot-word-color, var(--cinder-text-muted));
-    vertical-align: middle;
+    vertical-align: baseline;
   }
 
   .cinder-status-dot[data-cinder-state] {
@@ -49,6 +53,7 @@
   .cinder-status-dot__indicator {
     display: inline-block;
     flex-shrink: 0;
+    align-self: center;
     inline-size: var(--cinder-status-dot-size);
     block-size: var(--cinder-status-dot-size);
     border-radius: var(--cinder-radius-full);
@@ -80,13 +85,16 @@
  * Size variants
  * ---------------------------------------- */
 
+  /* Four pixels apart, so the two sizes read as two sizes: at 8 and 10 the steps looked the same
+     dot and the `size` prop looked inert. The smaller is never under 8px: a 6px dot cannot show
+     a hollow pending ring or a filled dot apart from a speck in a dense list. */
   .cinder-status-dot[data-cinder-size='sm'] {
     --cinder-status-dot-size: 0.5rem; /* 8px */
     font-size: var(--cinder-text-xs);
   }
 
   .cinder-status-dot[data-cinder-size='md'] {
-    --cinder-status-dot-size: 0.625rem; /* 10px */
+    --cinder-status-dot-size: 0.75rem; /* 12px */
   }
 
   /* ----------------------------------------
@@ -136,6 +144,14 @@
   .cinder-status-dot[data-cinder-word-tone='status'][data-cinder-status='success'],
   .cinder-status-dot[data-cinder-word-tone='status'][data-cinder-status='online'] {
     --_cinder-status-dot-word-color: var(--cinder-status-success-text);
+  }
+
+  /* In progress (Running, Live) is the one grey dot that is going on right now, so it wears a halo
+     in its own colour: a person scanning a column of dots tells a run in flight from a Canceled or
+     Off one without reading each word, and with no motion for a still screenshot or a person who
+     asked for less of it to lose. */
+  .cinder-status-dot[data-cinder-status='info'] .cinder-status-dot__indicator {
+    box-shadow: 0 0 0 0.125rem color-mix(in srgb, var(--cinder-status-dot-color) 35%, transparent);
   }
 
   .cinder-status-dot[data-cinder-status='pending'] .cinder-status-dot__indicator {

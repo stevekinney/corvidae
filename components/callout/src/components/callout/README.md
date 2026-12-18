@@ -10,7 +10,8 @@ Inline note for tips, warnings, or contextual notes within content flow. It is q
 </script>
 
 <Callout title="Note">
-  This setting applies to all projects in your organization and cannot be overridden per-project.
+  This setting applies to all projects in your organization and cannot be changed for a single
+  project.
 </Callout>
 ```
 
@@ -81,7 +82,7 @@ A callout is a note beside the content it qualifies. Do not wrap a form control 
 | `variant` | `"neutral"` \| `"info"` \| `"success"` \| `"warning"` \| `"danger"` | no | — | Visual + semantic variant. Default `'neutral'`, a quiet note of an icon and muted text with no tint; the status variants are tinted, so keep them for a warning or a blocking condition. |
 | `action` | `(opaque)` | no | — | Optional action rendered under the message, usually one `Link` or `Button`, such as "Open attempt 5". Several actions sit in a row that wraps, and a button label never wraps. It is interactive content, so it is the one part of a callout a person can act on; the callout itself stays static. Not expressible in JSON Schema; see the component types for the signature. |
 | `children` | `(opaque)` | yes | — | Callout body content. Not expressible in JSON Schema; see the component types for the signature. |
-| `icon` | `(opaque)` | no | — | Optional decorative icon rendered inside an `aria-hidden` wrapper. The icon is a second visual channel alongside variant color — it helps satisfy WCAG 1.4.1 (Use of Color) by ensuring the variant is conveyed by more than color alone. The accessible meaning still lives in `title` and/or `children`; the icon must not be the only carrier of information. Not expressible in JSON Schema; see the component types for the signature. |
+| `icon` | `(opaque)` | no | — | Decorative icon rendered inside an `aria-hidden` wrapper. The icon is a second visual channel alongside variant color — it helps satisfy WCAG 1.4.1 (Use of Color) by ensuring the variant is conveyed by more than color alone. Every status variant (`info`, `success`, `warning`, `danger`) draws its own glyph by default: pass a snippet to draw another, or `false` to draw none. A `neutral` callout draws an icon only when given one. The accessible meaning still lives in `title` and/or `children`; the icon must not be the only carrier of information. Not expressible in JSON Schema; see the component types for the signature. |
 | `onDismiss` | `(opaque)` | no | — | When set, a compact dismiss button renders at the trailing end and calls this on activation. The callout stays static: the caller removes it. Not expressible in JSON Schema; see the component types for the signature. |
 | `progress` | `(opaque)` | no | — | Optional progress line rendered under the message inside the content column, usually a small `Progress`. It is decorative to the callout: give the Progress its own accessible name. Not expressible in JSON Schema; see the component types for the signature. |
 

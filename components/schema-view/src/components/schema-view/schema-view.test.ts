@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
@@ -291,14 +292,16 @@ describe('SchemaView', () => {
       container.querySelector(`[id="${more.getAttribute('aria-controls')}"]`),
       HTMLElement,
     );
-    expect(text.textContent).toBe('The work to do, in order.');
+    // The controlled element is the revealed text itself, and it is really hidden while collapsed.
+    expect(text.hidden).toBe(true);
+    expect(text.textContent?.trim()).toBe(
+      'Each step is an activity or a wait. Steps run top to bottom.',
+    );
 
     await fireEvent.click(more);
     expect(more.textContent).toBe('Less');
     expect(more.getAttribute('aria-expanded')).toBe('true');
-    expect(text.textContent).toBe(
-      'The work to do, in order. Each step is an activity or a wait. Steps run top to bottom.',
-    );
+    expect(text.hidden).toBe(false);
     // It stays in the description cell, beside the link.
     expect(more.parentElement).toBe(text.parentElement);
     expect(more.parentElement?.getAttribute('role')).toBe('cell');
@@ -310,7 +313,7 @@ describe('SchemaView', () => {
 
     await fireEvent.click(more);
     expect(more.textContent).toBe('More');
-    expect(text.textContent).toBe('The work to do, in order.');
+    expect(text.hidden).toBe(true);
   });
 
   test('a field with no model-facing text has no More link', () => {
@@ -342,7 +345,7 @@ describe('SchemaView', () => {
     );
   });
 
-  test('a long label truncates to one line with the full label as its tooltip, dot after it', () => {
+  test('a long label wraps rather than truncating, keeps the full label as its tooltip, and the dot stays after it', () => {
     const { container } = render(SchemaView, { schema: longValuesSchema });
     const field = requiredInstance(
       container.querySelector('.cinder-schema-view__field'),
@@ -351,8 +354,24 @@ describe('SchemaView', () => {
     const label = requiredInstance(field.querySelector('.cinder-schema-view__label'), HTMLElement);
     expect(label.title).toBe(label.textContent);
     expect(label.textContent?.length).toBeGreaterThan(40);
-    // The dot is a sibling after the label, so truncating the label never removes it.
-    expect(label.nextElementSibling?.getAttribute('aria-label')).toBe('Required');
+    // The dot ends the label's own text flow, so a long label never strands it on the first line.
+    expect(label.lastElementChild?.getAttribute('aria-label')).toBe('Required');
+    const css = readFileSync(new URL('./schema-view.css', import.meta.url), 'utf8');
+    const labelRule = /\.cinder-schema-view__label\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
+    expect(labelRule).toContain('overflow-wrap: break-word');
+    expect(labelRule).not.toContain('text-overflow');
+  });
+
+  test('the table carries a key to the required dot, and a table with no required field has none', () => {
+    const { container } = render(SchemaView, { schema: longValuesSchema });
+    expect(container.querySelector('.cinder-schema-view__legend')?.textContent?.trim()).toBe(
+      'Required',
+    );
+    cleanup();
+    const optional = render(SchemaView, {
+      schema: { type: 'object', properties: { note: { type: 'string' } } },
+    });
+    expect(optional.container.querySelector('.cinder-schema-view__legend')).toBeNull();
   });
 
   test('a value with no spaces is the cell’s text, which the stylesheet lets break anywhere', async () => {
@@ -365,15 +384,20 @@ describe('SchemaView', () => {
     const cell = /\.cinder-schema-view__cell\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
     expect(cell).toContain('overflow-wrap: anywhere');
     const grid = /\.cinder-schema-view__grid\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
-    // Every track may shrink to nothing, so no cell can widen the grid past its frame.
-    expect(grid).not.toMatch(/minmax\((?!0,)/);
+    // Only the Field column has a floor, a name's worth past its indent, fold slot and dot; every
+    // other track may shrink to nothing, so no cell can widen the grid past its frame.
+    expect(grid).toContain('minmax(14rem, 1.2fr)');
+    expect(grid).not.toMatch(/minmax\((?!0,|14rem,)/);
   });
 
   test('restacks the columns on a narrow view by its own width, not the viewport', async () => {
     const css = await Bun.file(new URL('./schema-view.css', import.meta.url)).text();
     const root = /\.cinder-schema-view\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
     expect(root).toContain('container-type: inline-size');
-    expect(css).toMatch(/@container \(max-inline-size: 30rem\)/);
+    // The table restacks before its 14rem Field floor could be squeezed, by its own frame's width.
+    expect(css).toMatch(/@container \(max-inline-size: 44rem\)/);
+    const frame = /\.cinder-schema-view__frame\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
+    expect(frame).toContain('container-type: inline-size');
     expect(css).not.toMatch(/@media \([^)]*(?:max|min)-width/);
     const narrow = css.slice(css.indexOf('@container'));
     expect(narrow).toContain("'field kind'");
@@ -407,6 +431,13 @@ describe('SchemaView', () => {
     expect(viewer?.textContent).toContain('required');
   });
 
+  test('the JSON schema toggle is the footer of its table frame, not a line under it', () => {
+    const { container } = render(SchemaView, { schema: refundSchema });
+    const frame = container.querySelector('.cinder-schema-view__frame');
+    expect(frame?.querySelector(':scope > .cinder-schema-view__raw')).not.toBeNull();
+    expect(container.querySelector('.cinder-schema-view > .cinder-schema-view__raw')).toBeNull();
+  });
+
   test('the raw schema keeps the file order although the rows put required fields first', async () => {
     const before = Object.keys(workflowSchema.properties);
     const { container, getByRole } = render(SchemaView, { schema: workflowSchema });
@@ -423,7 +454,10 @@ describe('SchemaView', () => {
 
   test('the required dot is red from a status token, never a raw colour', async () => {
     const css = await Bun.file(new URL('./schema-view.css', import.meta.url)).text();
-    const rule = /\.cinder-schema-view__required\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
+    const rule =
+      /\.cinder-schema-view__required,\s*\.cinder-schema-view__legend-dot\s*\{([^}]*)\}/s.exec(
+        css,
+      )?.[1] ?? '';
     expect(rule).toContain('background: var(--cinder-status-danger-solid)');
     expect(rule).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
   });
@@ -576,5 +610,23 @@ describe('SchemaView on a tool page', () => {
         startsOptional: true,
       },
     ]);
+  });
+});
+
+describe('SchemaView required marker flow', () => {
+  test('the required dot sits inside the label, so a wrapped name keeps it after the last word', () => {
+    const { container } = render(SchemaView, {
+      schema: {
+        type: 'object',
+        required: ['name'],
+        properties: { name: { type: 'string' }, other: { type: 'string' } },
+      },
+    });
+    const labels = [...container.querySelectorAll('.cinder-schema-view__label')];
+    const required = labels.filter((label) => label.querySelector('.cinder-schema-view__required'));
+    expect(required).toHaveLength(1);
+    expect(
+      container.querySelectorAll('.cinder-schema-view__field > .cinder-schema-view__required'),
+    ).toHaveLength(0);
   });
 });

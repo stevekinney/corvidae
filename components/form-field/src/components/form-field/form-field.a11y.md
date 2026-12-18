@@ -8,9 +8,13 @@ The `<label>` element is given an id of `${id}-label` so that grouped-control pa
 
 ## Required marker
 
-When `required` is set, FormField renders an empty `<span aria-hidden="true">` after the label text, drawn as a small red dot. The dot is hidden from assistive technology because the `required` attribute (or `aria-required`) is the machine-readable signal. Opted-in controls (Input in PR-A) receive `required: true` through context and set the native `required` attribute, which screen readers announce as "required".
+When `required` is set, FormField renders an asterisk after the label text, in the label's own color rather than the error color. The asterisk is `aria-hidden`; the word "required" follows it as visually hidden text, so a screen reader hears "required" (not "star") as part of the field's name. Opted-in controls receive `required: true` through context and set the native `required` attribute as the machine-readable signal.
 
-Convention: place a "fields marked with a red dot are required" legend near the form so sighted users understand the dot convention. FormField and FormSection do not auto-render this legend.
+Convention: place a "fields marked with an asterisk are required" legend near the form so sighted users understand the convention. FormField and FormSection do not auto-render this legend.
+
+## Label association
+
+FormField looks up the element that carries its `id` once mounted. A labelable element (an input, select, textarea, button, meter, output or progress) is named by `<label for>`. When the element is missing or cannot be labelled, such as a Slider's `role="slider"` div, the label is drawn as a caption (a `span` with the same id) and the control is named through `aria-labelledby` pointing at it, so the label never points at nothing. Set `labelAsCaption` to force either rendering.
 
 ## Error semantics
 

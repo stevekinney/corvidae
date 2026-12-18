@@ -37,7 +37,7 @@
   import type { DiffHunk, LineDiff } from '@lostgradient/markdown';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import { Button, RotateCcw, Surface } from '@lostgradient/cinder';
+  import { Button, RotateCcw, scrollEdgeFade, Surface } from '@lostgradient/cinder';
   import {
     composeDisplayedDocument,
     formatComputedUnifiedDiff,
@@ -113,6 +113,36 @@
   }
 
   const instanceId = $props.id();
+
+  // Whether the diff pane has lines past its edge. Only then is it a labelled, focusable region,
+  // so a bounded pane can be scrolled from the keyboard and a pane that fits adds no tab stop.
+  let contentScrollable = $state(false);
+  // How many whole lines lie below the pane's bottom edge, so a pane cut mid-line says so in words:
+  // a faded last line alone reads as the end of the diff.
+  let linesBelow = $state(0);
+  function trackScrollable(node: HTMLElement): (() => void) | undefined {
+    const measure = (): void => {
+      contentScrollable =
+        node.scrollHeight - node.clientHeight > 1 || node.scrollWidth - node.clientWidth > 1;
+      const hiddenBlockSize = node.scrollHeight - node.clientHeight - node.scrollTop;
+      const lineBlockSize = node.querySelector<HTMLElement>('.diff-line')?.offsetHeight ?? 0;
+      linesBelow =
+        hiddenBlockSize > 1 && lineBlockSize > 0 ? Math.ceil(hiddenBlockSize / lineBlockSize) : 0;
+    };
+    node.addEventListener('scroll', measure, { passive: true });
+    measure();
+    const resizeObserver =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    resizeObserver?.observe(node);
+    const mutationObserver =
+      typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(measure);
+    mutationObserver?.observe(node, { childList: true, subtree: true, characterData: true });
+    return () => {
+      node.removeEventListener('scroll', measure);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+    };
+  }
 
   let {
     original,
@@ -763,7 +793,15 @@
   {/if}
 
   <!-- Content -->
-  <div class="diff-content">
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (A pane that scrolls must be reachable by keyboard.) -->
+  <div
+    class="diff-content"
+    role={contentScrollable ? 'region' : undefined}
+    aria-label={contentScrollable ? 'Diff' : undefined}
+    tabindex={contentScrollable ? 0 : undefined}
+    {@attach trackScrollable}
+    {@attach scrollEdgeFade('block')}
+  >
     <!-- Front Matter Section (DEP-61) -->
     {#if hasFrontMatter}
       <DiffFrontMatter
@@ -813,6 +851,12 @@
       />
     {/each}
   </div>
+  {#if linesBelow > 0}
+    <!-- The pane is already a labelled, focusable region, so this is a sighted cue only. -->
+    <div class="diff-more-below" aria-hidden="true">
+      {linesBelow} more {linesBelow === 1 ? 'line' : 'lines'} below
+    </div>
+  {/if}
 </Surface>
 
 <style>
@@ -826,10 +870,31 @@
   .diff-content {
     flex: 1;
     overflow: auto;
+    /* Styling the scrollbar makes it a drawn one, not an overlay that appears only while
+     * scrolling, so a pane cut mid-row always shows that it scrolls. */
+    scrollbar-width: thin;
+    scrollbar-color: var(--cinder-border-control) transparent;
     padding: 0;
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
     line-height: 1.5;
+  }
+
+  /* The footer under a pane that is cut mid-line: how many lines are still below. */
+  .diff-more-below {
+    flex: none;
+    padding: var(--cinder-space-1) var(--cinder-space-3);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border);
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
+    background: var(--cinder-surface-inset);
+    text-align: center;
+  }
+
+  /* The pane clips its children, so its focus ring is drawn inside it. */
+  .diff-content:focus-visible {
+    outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
+    outline-offset: calc(var(--cinder-ring-width) * -1);
   }
 
   /* ─────────────────────────────────────────────────────────────────────────────

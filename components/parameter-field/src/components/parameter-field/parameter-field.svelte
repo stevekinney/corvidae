@@ -65,6 +65,9 @@
     <div class="cinder-parameter-field__editor" aria-labelledby={labelId}>
       {#if children}
         {@render children({ labelledBy: labelId, value, overridden, setOverride })}
+        <!-- The unit follows a custom editor too, so an overridden "120" reads "120 seconds" as the
+             default row does, and the editor never has to repeat it. -->
+        {#if unit}<span class="cinder-parameter-field__unit">{unit}</span>{/if}
       {:else}
         <output id={`${id}-value`} class="cinder-parameter-field__value" aria-labelledby={labelId}>
           {value}{#if unit}<span class="cinder-parameter-field__unit">{' '}{unit}</span>{/if}
@@ -74,10 +77,14 @@
   </Grid>
 
   {#if overridden}
-    <Tooltip text={`Reset to default (${formattedBase})`}>
-      <button type="button" class="cinder-parameter-field__reset" onclick={reset}>
-        Reset to default
-      </button>
-    </Tooltip>
+    <div class="cinder-parameter-field__footer">
+      <Tooltip text={`Reset to default (${formattedBase})`}>
+        <button type="button" class="cinder-parameter-field__reset" onclick={reset}>
+          Reset to default
+        </button>
+      </Tooltip>
+      <!-- The value a reset returns to, in plain sight: the tooltip cannot be opened by touch. -->
+      <span class="cinder-parameter-field__default">Default: {formattedBase}</span>
+    </div>
   {/if}
 </div>

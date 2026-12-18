@@ -1,0 +1,14 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /*
+   * A visible chart table fills a narrow chart's width and stops at a readable measure on a wide
+   * one, so a row's label and its figure stay within reach of each other. Its figures are
+   * end-aligned (see `chart-data-table.svelte`).
+   */
+  .cinder-chart-data-table {
+    inline-size: 100%;
+    /* A readable measure: a two or three column table never stretches across a wide chart, which
+       left a row's label a thousand pixels from its number. */
+    max-inline-size: 40rem;
+  }
+}

@@ -28,7 +28,41 @@
     margin-block-end: var(--cinder-space-2);
   }
 
+  /* Inside a FormField the field owns the label above the slider, so the header would hold only the
+     value, alone on a row of its own under the label. The value moves onto the track's line, at its
+     inline end, so label, track and value read as one row group like every other slider. */
+  .cinder-slider[data-cinder-in-field] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--cinder-space-3);
+  }
+
+  .cinder-slider[data-cinder-in-field] > .cinder-slider__header {
+    grid-column: 2;
+    grid-row: 1;
+    margin-block-end: 0;
+  }
+
+  .cinder-slider[data-cinder-in-field] > .cinder-slider__track {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  /* The label is set in the form-field label's style (small, medium weight, default colour), so a
+     slider's name reads the same as every other field's, in or out of a FormField. */
+  .cinder-slider__label {
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+    line-height: var(--cinder-leading-snug);
+    color: var(--cinder-text-default);
+  }
+
   .cinder-slider__value {
+    /* At the inline end whether or not a label stands before it: inside a FormField the label is
+       the field's, so the value would otherwise sit alone at the start. */
+    margin-inline-start: auto;
+    font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
     font-variant-numeric: tabular-nums;
   }
@@ -37,8 +71,9 @@
     cursor: not-allowed;
   }
 
+  /* A disabled slider's value is quieter than an enabled one's, never louder. */
   .cinder-slider[data-cinder-disabled] .cinder-slider__value {
-    color: var(--cinder-text-default);
+    color: var(--cinder-text-disabled);
   }
 
   .cinder-slider__track {
@@ -56,19 +91,25 @@
     position: relative;
     width: 100%;
     height: var(--_cinder-slider-track-thickness);
-    background: var(--cinder-surface-inset);
+    background: var(--cinder-border-control);
     border-radius: var(--cinder-radius-full);
     touch-action: none;
     cursor: pointer;
   }
 
+  /* Disabled: the unfilled track is the disabled control fill inside the disabled edge, the filled
+     part is the disabled fill, and the thumb below takes the same pair, so the whole control reads
+     as one inert piece in both themes with the filled part still distinguishable from the rest. */
   .cinder-slider[data-cinder-disabled] .cinder-slider__track {
-    background: var(--cinder-fill-disabled);
+    background: var(--cinder-control-background-disabled);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled);
     cursor: not-allowed;
   }
 
+  /* A disabled range takes the shared disabled fill: the disabled text grey was darker than the
+     enabled rail in light and nearly the page in dark (Loupe audit round two, 2026-12-16). */
   .cinder-slider[data-cinder-disabled] .cinder-slider__range {
-    background: var(--cinder-text-disabled);
+    background: var(--cinder-fill-disabled);
   }
 
   .cinder-slider__range {
@@ -93,8 +134,10 @@
     inset-inline: 0;
   }
 
+  /* A single thumb's fill starts at the track's own edge, not half a thumb in: the travel inset
+     places the thumb's centre, and it left an 9px grey stub before the fill. */
   .cinder-slider:not(.cinder-slider--range) .cinder-slider__range {
-    margin-inline: calc(var(--_cinder-slider-thumb-size) / 2)
+    margin-inline: 0
       calc(
         100% -
           (
@@ -123,6 +166,10 @@
     width: 2px;
     height: 0.5rem;
     background: var(--cinder-border-contrast, currentColor);
+    /* A tick sits over the accent fill on one side of the thumb and the pale or dark rail on the
+       other, and no single grey clears both. A hairline of the raised surface around it keeps the
+       stop visible over either (Loupe round three). */
+    box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-surface-raised);
     transform: translate(-50%, -50%);
     border-radius: var(--cinder-radius-full);
     margin-inline: calc(
@@ -159,6 +206,20 @@
     inset-inline: 0;
   }
 
+  /* The painted thumb is 18px; its hit area is a larger invisible box around it, 30px, and the
+     44px touch target on a coarse pointer, so a small thumb is never a small target. */
+  .cinder-slider__thumb::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--cinder-space-1-5));
+  }
+
+  @media (any-pointer: coarse) {
+    .cinder-slider__thumb::before {
+      inset: calc((var(--_cinder-slider-thumb-size) - var(--cinder-touch-target-min)) / 2);
+    }
+  }
+
   .cinder-slider__tick:is([dir='rtl'], [dir='rtl'] *):where(
       :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
     ),
@@ -182,9 +243,12 @@
     z-index: 2;
   }
 
+  /* The ring stands off the thumb as its own halo, the filled-control formula: a page-coloured gap,
+     then the ring. Drawn tight, it merged with the thumb's accent border and read as a thicker
+     border, hard to tell from the thumbs beside it. */
   .cinder-slider__thumb:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    box-shadow: var(--_cinder-focus-ring-filled-shadow), var(--cinder-shadow-sm);
   }
 
   @media (forced-colors: active) {
@@ -195,6 +259,9 @@
   }
 
   .cinder-slider[data-cinder-disabled] .cinder-slider__thumb {
+    background: var(--cinder-control-background-disabled);
+    border-color: var(--cinder-control-border-disabled);
+    box-shadow: none;
     cursor: not-allowed;
   }
 

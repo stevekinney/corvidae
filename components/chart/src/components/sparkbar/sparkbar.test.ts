@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -95,6 +96,26 @@ describe('Sparkbar', () => {
     expect(style).toContain('--_cinder-chart-muted: currentColor');
     expect(style).toContain('--_cinder-chart-background: transparent');
     expect(style).toContain('--_cinder-chart-accent: var(--cinder-chart-series-1)');
+  });
+
+  // Loupe audit round three, 2026-12-16: the stylesheet reads `--cinder-fill-track` for the track,
+  // but this inline property overrode it with the inset (1.05:1 in dark, 1.1:1 in light), so the
+  // round-two fix never reached the page. With no themed background the track is left to the
+  // stylesheet.
+  test('leaves the track to the stylesheet fill unless a theme background is given', () => {
+    const plain = render(Sparkbar, { value: 0.5, label: 'Usage' });
+    const plainStyle = plain.container.querySelector('[role="meter"]')?.getAttribute('style') ?? '';
+    expect(plainStyle).not.toContain('--_cinder-sparkbar-track-background');
+    expect(plainStyle).not.toContain('--cinder-surface-inset');
+
+    const themed = render(Sparkbar, {
+      value: 0.5,
+      label: 'Usage',
+      theme: { background: 'Canvas' },
+    });
+    const themedStyle =
+      themed.container.querySelector('[role="meter"]')?.getAttribute('style') ?? '';
+    expect(themedStyle).toContain('--_cinder-sparkbar-track-background: Canvas');
   });
 
   test('uses custom theme colors for foreground, background, and accent', () => {
@@ -271,11 +292,12 @@ describe('Sparkbar line arm (COR-2010, row 76n)', () => {
 });
 
 describe('Sparkbar line colour (COR-2010, row 76n)', () => {
-  test('the line and its end dot are the accent, unless a theme palette names a colour', () => {
-    const { container, unmount } = render(Sparkbar, { points: [1, 2, 3], label: 'Trend' });
-    const root = container.querySelector<HTMLElement>('.cinder-sparkbar');
-    expect(root?.style.getPropertyValue('--_cinder-sparkbar-line-color')).toBe('');
-    unmount();
+  test('the line and its end dot take the bar arm colour, which a theme palette sets', () => {
+    const css = readFileSync(new URL('./sparkbar.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.cinder-sparkbar__path \{[^}]*stroke: var\(--_cinder-chart-accent/);
+    expect(css).toMatch(
+      /\.cinder-sparkbar__endpoint \{[^}]*background: var\(--_cinder-chart-accent/,
+    );
 
     const themed = render(Sparkbar, {
       points: [1, 2, 3],
@@ -285,7 +307,7 @@ describe('Sparkbar line colour (COR-2010, row 76n)', () => {
     expect(
       themed.container
         .querySelector<HTMLElement>('.cinder-sparkbar')
-        ?.style.getPropertyValue('--_cinder-sparkbar-line-color'),
+        ?.style.getPropertyValue('--_cinder-chart-accent'),
     ).toBe('rebeccapurple');
   });
 });

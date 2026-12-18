@@ -8,6 +8,7 @@ import {
   branchOutcomeSummary,
   branchStartsCollapsed,
   describeSegments,
+  formatDuration,
   hasProgress,
   hiddenNestedStepLabel,
   isCurrent,
@@ -15,6 +16,7 @@ import {
   laneOutcomeBadgeVariant,
   laneOutcomeLabel,
   metadataItems,
+  progressPercent,
   railConnections,
   safeStepLinkHref,
   statusDotStatus,
@@ -91,7 +93,7 @@ describe('status mapping', () => {
     const map = Object.fromEntries(ALL_STATUSES.map((s) => [s, statusDotStatus(s)]));
     expect(map).toEqual({
       pending: 'pending',
-      running: 'online',
+      running: 'info',
       succeeded: 'success',
       failed: 'danger',
       'timed-out': 'danger',
@@ -374,5 +376,49 @@ describe('describeSegments', () => {
       { text: ' and ', code: false },
       { text: 'b', code: true },
     ]);
+  });
+});
+
+describe('time metadata and progress figure', () => {
+  test('an ISO start and end read in the viewer format and keep the ISO string', () => {
+    const items = metadataItems({
+      id: 'a',
+      label: 'A',
+      status: 'succeeded',
+      startTime: '2026-06-01T11:00:00Z',
+      endTime: 'last Tuesday',
+    });
+    expect(items[0]?.iso).toBe('2026-06-01T11:00:00Z');
+    expect(items[0]?.definition).not.toContain('2026-06-01T');
+    expect(items[1]).toEqual({ term: 'Ended', definition: 'last Tuesday' });
+  });
+
+  test('progress is a whole percentage clamped to 0 to 100', () => {
+    const base = { id: 'a', label: 'A', status: 'running' } as const;
+    expect(progressPercent({ ...base, progress: 40, progressMax: 100 })).toBe(40);
+    expect(progressPercent({ ...base, progress: 1, progressMax: 3 })).toBe(33);
+    expect(progressPercent({ ...base, progress: 500, progressMax: 100 })).toBe(100);
+    expect(progressPercent({ ...base, progress: 5, progressMax: 0 })).toBe(0);
+  });
+});
+
+describe('formatDuration', () => {
+  test('writes every duration in one spaced form', () => {
+    expect(formatDuration('4s')).toBe('4 s');
+    expect(formatDuration('5m')).toBe('5 min');
+    expect(formatDuration('1m 30s')).toBe('1 min 30 s');
+    expect(formatDuration('4 min 18 s')).toBe('4 min 18 s');
+    expect(formatDuration('1.2 s')).toBe('1.2 s');
+    expect(formatDuration('250ms')).toBe('250 ms');
+  });
+
+  test('returns text that is not a number and a unit as it came', () => {
+    expect(formatDuration('about a minute')).toBe('about a minute');
+    expect(formatDuration('')).toBe('');
+  });
+
+  test('the metadata line applies it', () => {
+    const items = metadataItems({ id: 'a', label: 'A', status: 'succeeded', duration: '22s' });
+    expect(items[0]?.definition).toBe('22 s');
   });
 });

@@ -5,6 +5,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
+  import { Button, Textarea } from '@lostgradient/cinder';
+
   import type {
     DiffReviewAnchor,
     DiffReviewComment,
@@ -55,7 +57,8 @@
   let draftsOpen = $state(false);
   /** Set by `openDraft`; the effect below focuses the composer once it is in the DOM. */
   let composerFocusRequested = $state(false);
-  let composerTextareaElement = $state<HTMLTextAreaElement | undefined>(undefined);
+  const instanceId = $props.id();
+  const composerTextareaId = `diff-review-composer-${instanceId}`;
   let rendererRef = $state<DiffReviewRendererRef | undefined>(undefined);
   let rendererFailed = $state(false);
   /** Non-null while a comment-navigation focus attempt found no target to focus. */
@@ -190,6 +193,8 @@
     resetToken += 1;
   }
 
+  let saveAnnouncement = $state('');
+
   function saveComposer(): void {
     if (!activeDraftId) return;
     const outcome = dispatchDiffReviewAction(
@@ -198,7 +203,13 @@
       onStateChange,
       { readonly },
     );
-    if (outcome.ok) closeComposer();
+    if (outcome.ok) {
+      closeComposer();
+      // The composer closes on save, so a screen reader would otherwise hear nothing. The words
+      // alternate with a no-break space so saving twice in a row announces again.
+      saveAnnouncement =
+        saveAnnouncement === 'Comment saved' ? 'Comment saved\u00A0' : 'Comment saved';
+    }
   }
 
   /**
@@ -308,8 +319,10 @@
   // textarea is actually in the DOM (it renders inside `{#if activeDraft}`,
   // so on a first open the element does not exist yet in the same tick).
   $effect(() => {
-    if (!composerFocusRequested || !composerTextareaElement) return;
-    composerTextareaElement.focus();
+    if (!composerFocusRequested) return;
+    const composerTextarea = document.getElementById(composerTextareaId);
+    if (!composerTextarea) return;
+    composerTextarea.focus();
     composerFocusRequested = false;
   });
 </script>
@@ -322,6 +335,18 @@
       valid view.
     </p>
   {/if}
+
+  {#if readonly}
+    <!-- The Reviewed checkboxes and the review note are disabled in this mode; say so once, in
+         words, rather than leaving them greyed with no reason. -->
+    <p class="diff-review-readonly-caption" role="note">
+      Read only: reviewed marks and comments cannot be changed until editing is turned on.
+    </p>
+  {/if}
+
+  <div class="cinder-sr-only" role="status" aria-live="polite" aria-atomic="true">
+    {saveAnnouncement}
+  </div>
 
   <DiffReviewToolbar
     {filterQuery}
@@ -345,9 +370,9 @@
 
     <main class="diff-review-diff" aria-label="Diff">
       {#if !readonly}
-        <button type="button" onclick={addFileComment} disabled={rendererFailed}>
+        <Button variant="secondary" size="sm" onclick={addFileComment} disabled={rendererFailed}>
           Add file comment
-        </button>
+        </Button>
       {/if}
       {#if navigationUnavailable}
         <p class="diff-review-navigation-unavailable" role="status">
@@ -389,21 +414,25 @@
               Enable editing to change or save this draft.
             </p>
           {/if}
-          <textarea
+          <Textarea
+            id={composerTextareaId}
             aria-label="Comment"
             value={activeDraft.body}
             {readonly}
-            bind:this={composerTextareaElement}
-            oninput={(event) => updateComposerBody(event.currentTarget.value)}></textarea>
+            oninput={(event) => updateComposerBody(event.currentTarget.value)}
+          />
           <div class="diff-review-composer-actions">
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               onclick={saveComposer}
               disabled={readonly || activeDraft.body.trim().length === 0}
             >
               Save
-            </button>
-            <button type="button" onclick={closeComposer}>{readonly ? 'Close' : 'Cancel'}</button>
+            </Button>
+            <Button variant="secondary" size="sm" onclick={closeComposer}>
+              {readonly ? 'Close' : 'Cancel'}
+            </Button>
           </div>
         </div>
       {/if}

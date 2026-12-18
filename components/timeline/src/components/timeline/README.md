@@ -161,7 +161,7 @@ Marker snippets are decorative. Do not place focusable or interactive content in
 | `groupBy` | `"none"` \| `"day"` \| `"week"` | no | `"none"` | Optional adjacent UTC day/week grouping mode. |
 | `groupHeaderLevel` | `1` \| `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | Heading level applied to rendered group headers. |
 | `label` | `string` | no | — | Fallback accessible label used only when aria-label and aria-labelledby are absent. |
-| `orientation` | `"vertical"` \| `"horizontal"` | no | `"vertical"` | Layout orientation. |
+| `orientation` | `"vertical"` \| `"horizontal"` | no | `"vertical"` | Layout orientation. A horizontal timeline in a box narrower than 30rem draws vertically, so no step is cut off on a phone. |
 | `variant` | `"rail"` \| `"list"` \| `"rows"` | no | `"rail"` | Rail with connectors, compact rows with none, or a rail whose rows `children` draws whole. |
 | `weekStartsOn` | `"sunday"` \| `"monday"` | no | `"monday"` | Week start used for UTC week grouping. |
 | `actions` | `(opaque)` | no | — | Optional per-entry controls, drawn at the inline end of the entry's row (a "Skip" button on an upcoming run). Unlike `marker`, they are interactive and in the tab order. Not drawn for a `now` or `separator` entry. Not expressible in JSON Schema; see the component types for the signature. |

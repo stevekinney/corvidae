@@ -7,15 +7,13 @@
 <script lang="ts">
   import { Button, CallToAction, Link } from '@lostgradient/cinder';
 
-  const rows = [0, 1, 2, 3, 4]
-    .map(
-      (index) =>
-        `<rect x='196' y='${64 + index * 40}' width='380' height='28' rx='4' fill='#eef0f4'/><circle cx='212' cy='${78 + index * 40}' r='5' fill='${index === 2 ? '#d14343' : '#2f9e6b'}'/>`,
-    )
-    .join('');
-  const screen = `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='600' height='300'><rect width='600' height='300' fill='#ffffff'/><rect width='172' height='300' fill='#f6f7f9'/><rect x='20' y='24' width='96' height='10' rx='5' fill='#4537c9'/><rect x='196' y='24' width='160' height='14' rx='7' fill='#1b2433'/>${rows}</svg>`,
-  )}`;
+  const releases = [
+    { name: 'v2.14.0', color: 'var(--cinder-status-success-solid)' },
+    { name: 'v2.13.2', color: 'var(--cinder-status-success-solid)' },
+    { name: 'v2.13.1', color: 'var(--cinder-status-danger-solid)' },
+    { name: 'v2.13.0', color: 'var(--cinder-status-success-solid)' },
+    { name: 'v2.12.4', color: 'var(--cinder-status-success-solid)' },
+  ];
 </script>
 
 <CallToAction
@@ -25,15 +23,30 @@
   description="One screen for what shipped, where it went, and who can undo it."
 >
   {#snippet actions()}
-    <Button variant="primary">Start a project</Button>
+    <Button variant="primary" size="lg">Start a project</Button>
     <Link href="#tour">Take the tour</Link>
   {/snippet}
   {#snippet media()}
-    <img
-      src={screen}
-      width="600"
-      height="300"
-      alt="The deploys screen, listing five recent releases, one of them failed"
-    />
+    <!-- A mock drawn from tokens, so it follows the theme. A real app swaps in a themed screenshot. -->
+    <div
+      role="img"
+      aria-label="The deploys screen, listing five recent releases, one of them failed"
+      style="display: grid; min-block-size: 12rem; border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-md); background: var(--cinder-surface-raised); overflow: hidden;"
+    >
+      <div
+        style="display: grid; align-content: start; gap: var(--cinder-space-2); padding: var(--cinder-space-3);"
+      >
+        {#each releases as release (release.name)}
+          <div
+            style="display: flex; align-items: center; gap: var(--cinder-space-2); padding: var(--cinder-space-2); border-radius: var(--cinder-radius-sm); background: var(--cinder-surface-inset); color: var(--cinder-text-muted); font-size: var(--cinder-text-sm); font-weight: var(--cinder-font-medium);"
+          >
+            <span
+              style="inline-size: var(--cinder-space-2); block-size: var(--cinder-space-2); border-radius: 999px; background: {release.color};"
+            ></span>
+            {release.name}
+          </div>
+        {/each}
+      </div>
+    </div>
   {/snippet}
 </CallToAction>

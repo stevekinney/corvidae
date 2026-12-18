@@ -39,7 +39,8 @@ const computePositionSpy = mock(async () => {
       deferredResolvers.push(resolve);
     });
   }
-  return computePositionResult;
+  // Floating UI always reports `middlewareData`; the arrow middleware's entry is read from it.
+  return { middlewareData: {}, ...computePositionResult };
 });
 
 const autoUpdateTeardown = mock(() => {});
@@ -81,6 +82,12 @@ const triggerSnippet = createRawSnippet(() => ({
 const popoverTriggerSnippet = createRawSnippet(() => ({
   render: () =>
     '<div class="cinder-popover__trigger" data-cinder-portal-owner="test-popover-scope"><button type="button">Hover me</button></div>',
+  setup: () => {},
+}));
+
+const popoverPanelTriggerSnippet = createRawSnippet(() => ({
+  render: () =>
+    '<div class="cinder-popover" data-cinder-portal-owner="test-popover-scope"><button type="button">Hover me</button></div>',
   setup: () => {},
 }));
 
@@ -229,11 +236,49 @@ describe('Tooltip', () => {
     expect(queryTooltip()?.parentElement).toBe(document.body);
   });
 
+  test('a shown tooltip carries a decorative arrow that does not change its text', async () => {
+    const { container } = render(Tooltip, {
+      props: { text: 'Tooltip content', children: triggerSnippet },
+    });
+    const wrapper = requiredInstance(
+      container.querySelector('.cinder-tooltip-wrapper'),
+      HTMLElement,
+    );
+
+    await triggerDelayedTooltipShow(wrapper);
+    flushSync();
+    const tooltip = requiredInstance(queryTooltip(), HTMLElement);
+    const arrow = tooltip.querySelector('.cinder-tooltip__arrow');
+    expect(arrow?.getAttribute('aria-hidden')).toBe('true');
+    expect(tooltip.textContent?.trim()).toBe('Tooltip content');
+    await waitFor(() => {
+      expect(arrowSpy).toHaveBeenCalled();
+    });
+  });
+
   test('elevates only a visible tooltip whose trigger belongs to an open popover', async () => {
     const { container } = render(Tooltip, {
       props: {
         text: 'Tooltip content',
         children: popoverTriggerSnippet,
+      },
+    });
+    const wrapper = requiredInstance(
+      container.querySelector('.cinder-tooltip-wrapper'),
+      HTMLElement,
+    );
+
+    await triggerDelayedTooltipShow(wrapper);
+    flushSync();
+
+    expect(queryTooltip()?.hasAttribute('data-cinder-over-popover')).toBe(true);
+  });
+
+  test('elevates a visible tooltip whose trigger sits inside the open popover panel', async () => {
+    const { container } = render(Tooltip, {
+      props: {
+        text: 'Tooltip content',
+        children: popoverPanelTriggerSnippet,
       },
     });
     const wrapper = requiredInstance(
@@ -1027,7 +1072,7 @@ describe('Tooltip', () => {
     const staleResolvers = [...deferredResolvers];
     deferredResolvers = [];
     for (const resolve of staleResolvers) {
-      resolve({ x: 5, y: 6, placement: 'bottom' });
+      resolve({ x: 5, y: 6, placement: 'bottom', middlewareData: {} });
     }
 
     await waitFor(() => {

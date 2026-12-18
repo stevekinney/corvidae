@@ -84,10 +84,12 @@
      * .cinder-footer__link's overflow-wrap: anywhere plus the dedicated
      * long-label Playwright case in footer-layout.playwright.ts.
      *
-     * Conclusion: 12rem does not force awkward mid-phrase wrapping for
-     * any representative or realistic label. Kept as-is.
+     * Conclusion: a column a quarter of the row wide does not force awkward
+     * mid-phrase wrapping for any representative or realistic label. The
+     * columns share the groups region equally instead of sitting at a fixed
+     * pitch in its first half, which left the rest of the row empty.
      */
-    max-inline-size: 12rem;
+    min-inline-size: 0;
   }
 
   .cinder-footer__group-title {
@@ -105,6 +107,24 @@
   .cinder-footer__link {
     text-decoration: none;
     overflow-wrap: anywhere;
+    /* Room around the words for the focus ring, so it never touches the glyphs. The negative margin
+       keeps the words on the column's edge. */
+    padding-inline: var(--cinder-space-1);
+    margin-inline: calc(var(--cinder-space-1) * -1);
+    /* The same room above and below: an inline box adds no layout height, so the ring clears the
+       letters' tops and bottoms without moving anything. */
+    padding-block: var(--cinder-space-0-5);
+    border-radius: var(--cinder-radius-sm);
+  }
+
+  /* On a touch screen a link's row reaches 44px, so a stacked column of links is tappable. The link
+     grows its box rather than the list's gap, so the visual rhythm of a pointer layout is kept. */
+  @media (any-pointer: coarse) {
+    .cinder-footer__list .cinder-footer__link {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--cinder-touch-target-min);
+    }
   }
 
   @media (hover: hover) {
@@ -133,10 +153,23 @@
     display: flex;
     gap: var(--cinder-space-4);
     justify-content: space-between;
+    /* The copyright, the links and the icon row share one centre line: the icon row is a 40px row
+       of hit areas, so a baseline row left the text hanging 10px above the icons. */
     align-items: center;
     flex-wrap: wrap;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
+    /* The links read `cinder-_value-text`'s leading, so the copyright beside them must too: with the
+       row's inherited leading the two boxes differed by two pixels and the text sat off the links'
+       centre line. */
+    line-height: var(--cinder-leading-normal);
+  }
+
+  /* A long copyright line wraps inside the row instead of pushing it past a 320px screen. */
+  .cinder-footer__legal > .cinder-footer__copyright,
+  .cinder-footer__legal-links {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   /*
@@ -165,6 +198,13 @@
     flex-wrap: wrap;
   }
 
+  /* The foundation gives every list item a bottom margin. In this row it made the links' box four
+     pixels taller than the copyright's, so the centred row put the links two pixels above the
+     copyright. The row's gap spaces the items; the items carry no margin of their own. */
+  .cinder-footer__legal-links > li {
+    margin: 0;
+  }
+
   /* A logo sits above the brand text, kept to a legible height. */
   .cinder-footer__logo {
     display: flex;
@@ -188,7 +228,9 @@
   .cinder-footer__social {
     list-style: none;
     margin: 0;
-    margin-inline-start: auto;
+    /* The icon sits centred in a square hit area, so the last glyph ends short of the content's edge;
+       pulling the row out by that gap lines the glyph up with the rule and the links above. */
+    margin-inline-end: calc(var(--cinder-space-2-5) * -1);
     padding: 0;
     display: flex;
     flex-wrap: wrap;
@@ -244,7 +286,7 @@
 
   .cinder-footer__centered .cinder-footer__social {
     justify-content: center;
-    margin-inline-start: 0;
+    margin-inline: 0;
   }
 
   .cinder-footer__center-links {
@@ -260,6 +302,22 @@
   .cinder-footer__copyright {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
+  }
+
+  /* The icon row ends the legal row when it shares it. Wrapped onto a line of its own on a narrow
+     footer it stays with the legal words at the start, not detached at the far edge. */
+  @container cinder-footer (min-width: 40rem) {
+    .cinder-footer__legal > .cinder-footer__social {
+      margin-inline-start: auto;
+    }
+  }
+
+  /* Wrapped onto its own line, the icon row's first hit area is inset from the text's edge by the
+     same gap its last one is from the far edge; pull the start out too so the first glyph aligns. */
+  @container cinder-footer (width < 40rem) {
+    .cinder-footer__legal > .cinder-footer__social {
+      margin-inline-start: calc(var(--cinder-space-2-5) * -1);
+    }
   }
 
   @container cinder-footer (min-width: 48rem) {

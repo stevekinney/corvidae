@@ -473,7 +473,7 @@ describe('the hooks list', () => {
     const cleanup = row(view.container, 'cleanup')!;
     await waitFor(() =>
       expect(cleanup.querySelector('[data-status-word]')?.getAttribute('data-status-word')).toBe(
-        "Can't load",
+        'Can’t load',
       ),
     );
     expect(cleanup.textContent).toContain('When a run fails, start the Weekly cleanup workflow');

@@ -393,12 +393,25 @@ test.describe('CIN-606: other CSS-triangle-arrow components', () => {
       }
     });
 
-    test(`${theme}: Tooltip has no arrow element to be affected`, async ({ browser }) => {
+    test(`${theme}: Tooltip's arrow is the chip's own opaque colour, so it occludes the backdrop`, async ({
+      browser,
+    }) => {
       const page = await openOverlayPage(browser, 'tooltip', theme);
       try {
         await page.getByRole('button', { name: 'Hover me' }).hover();
         await expect(page.getByRole('tooltip')).toBeVisible();
-        await expect(page.locator('.cinder-tooltip__arrow')).toHaveCount(0);
+        // The Tooltip points at its trigger with an arrow: a square turned 45 degrees that
+        // inherits the chip's background, so no backdrop shows through it (CIN-606).
+        const paint = await page.locator('.cinder-tooltip:visible').evaluate((chip) => {
+          const arrow = chip.querySelector('.cinder-tooltip__arrow');
+          if (!arrow) throw new Error('Expected the tooltip arrow');
+          return {
+            chip: getComputedStyle(chip).backgroundColor,
+            arrow: getComputedStyle(arrow).backgroundColor,
+          };
+        });
+        expect(paint.arrow).toBe(paint.chip);
+        expect(paint.chip).not.toMatch(/rgba\(.*,\s*0(\.\d+)?\)$/u);
       } finally {
         await page.context().close();
       }

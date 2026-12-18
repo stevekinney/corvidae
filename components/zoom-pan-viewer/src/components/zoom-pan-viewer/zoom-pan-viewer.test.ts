@@ -154,6 +154,45 @@ describe('ZoomPanViewer', () => {
     expect(viewport.getAttribute('style')).toContain('translate(0px, 0px)');
   });
 
+  test('keeps the point under the wheel fixed when the content is wider than the viewer', async () => {
+    const { container } = render(ZoomPanViewer, { children: textSnippet('diagram') });
+    const viewer = requiredInstance(container.querySelector('[role="region"]'), HTMLDivElement);
+    const viewport = requiredInstance(
+      container.querySelector('.cinder-zoom-pan-viewer__viewport'),
+      HTMLElement,
+    );
+    const rect = (left: number, top: number, width: number, height: number) => () => ({
+      x: left,
+      y: top,
+      left,
+      top,
+      right: left + width,
+      bottom: top + height,
+      width,
+      height,
+      toJSON: () => ({}),
+    });
+    // A 320px viewer with a 40px controls bar, holding 640px content that starts at its edge.
+    viewer.getBoundingClientRect = rect(0, 0, 320, 240);
+    viewport.getBoundingClientRect = rect(0, 40, 640, 200);
+
+    // The pointer is 160px left of the content's centre (320, 140), level with it.
+    // happy-dom's WheelEvent ignores the pointer position in its init, so set it on the event.
+    const wheel = createEvent.wheel(viewer, { deltaY: -100 });
+    Object.defineProperties(wheel, { clientX: { value: 160 }, clientY: { value: 140 } });
+    await fireEvent(viewer, wheel);
+
+    const match = /translate\(([-\d.e]+)px, ([-\d.e]+)px\) scale\(([\d.]+)\)/.exec(
+      viewport.getAttribute('style') ?? '',
+    );
+    expect(match).not.toBeNull();
+    const [x, y, scale] = match!.slice(1).map(Number) as [number, number, number];
+    expect(scale).toBeCloseTo(1.1);
+    // The content point under the pointer, -160px from the centre, stays at -160px on screen.
+    expect(x + scale * -160).toBeCloseTo(-160);
+    expect(y).toBeCloseTo(0);
+  });
+
   test('anchors pinch zoom at the gesture midpoint', async () => {
     const { container } = render(ZoomPanViewer, { children: textSnippet('diagram') });
     const viewer = requiredInstance(container.querySelector('[role="region"]'), HTMLDivElement);
@@ -161,7 +200,7 @@ describe('ZoomPanViewer', () => {
       container.querySelector('.cinder-zoom-pan-viewer__viewport'),
       HTMLElement,
     );
-    viewer.getBoundingClientRect = () => ({
+    viewport.getBoundingClientRect = () => ({
       x: 0,
       y: 0,
       left: 0,
@@ -191,5 +230,101 @@ describe('ZoomPanViewer', () => {
     await fireEvent.pointerUp(viewer, { pointerId: 2, clientX: 30, clientY: 30 });
     await fireEvent.pointerMove(viewer, { pointerId: 1, clientX: 40, clientY: 10 });
     expect(viewport.getAttribute('style')).toContain('translate(30px, 0px)');
+  });
+});
+
+describe('ZoomPanViewer bounds', () => {
+  test('draws its own edge and corners so it is visible on a page of the same colour', () => {
+    const css = readFileSync(new URL('./zoom-pan-viewer.css', import.meta.url), 'utf8');
+    const rule = css.slice(css.indexOf('.cinder-zoom-pan-viewer {'), css.indexOf('}'));
+    expect(rule).toContain('border: var(--cinder-border-width) solid var(--cinder-border-control)');
+    expect(rule).toContain('border-radius: var(--cinder-radius-surface)');
+  });
+});
+
+describe('ZoomPanViewer controls and rendering', () => {
+  const css = readFileSync(new URL('./zoom-pan-viewer.css', import.meta.url), 'utf8');
+
+  test('the controls are a bar above the stage, not an overlay on the content', () => {
+    const { container } = render(ZoomPanViewer, {
+      ariaLabel: 'Diagram',
+      children: createRawSnippet(() => ({ render: () => '<p>Content</p>' })),
+    });
+    const root = container.querySelector('.cinder-zoom-pan-viewer')!;
+    const bar = root.querySelector(':scope > .cinder-zoom-pan-viewer__controls');
+    const stage = root.querySelector(':scope > .cinder-zoom-pan-viewer__stage');
+    expect(bar).not.toBeNull();
+    expect(stage?.querySelector('.cinder-zoom-pan-viewer__viewport')).not.toBeNull();
+    // Document order is visual order: the bar comes first, so a keyboard reaches it first.
+    expect(bar!.compareDocumentPosition(stage!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(css).not.toMatch(/__controls \{[^}]*position: absolute/);
+  });
+
+  test('the zoomed content is not promoted to a fixed-scale layer', () => {
+    expect(css).not.toContain('will-change');
+  });
+});
+
+describe('ZoomPanViewer round four', () => {
+  const css = readFileSync(new URL('./zoom-pan-viewer.css', import.meta.url), 'utf8');
+
+  test('the controls bar is a labelled group, so its label is exposed', () => {
+    const { container } = render(ZoomPanViewer, {
+      children: createRawSnippet(() => ({ render: () => '<p>Content</p>' })),
+    });
+    const bar = container.querySelector('.cinder-zoom-pan-viewer__controls');
+    expect(bar?.getAttribute('role')).toBe('group');
+    expect(bar?.getAttribute('aria-label')).toBe('Zoom controls');
+  });
+
+  test('content wider than the stage fades the stage out at its inline end', () => {
+    expect(css).toMatch(
+      /__stage\[data-cinder-clipped\]\s*\{[^}]*mask-image: linear-gradient\(to right/s,
+    );
+    expect(css).toMatch(/__stage\[data-cinder-clipped\]:is\(\[dir='rtl'\][^{]*\{[^}]*to left/s);
+  });
+
+  test('a coarse pointer gets 44px controls', () => {
+    expect(css).toMatch(/@media \(pointer: coarse\)\s*\{[^}]*min-block-size: 2\.75rem/s);
+  });
+});
+
+describe('ZoomPanViewer fit', () => {
+  /** Gives every element the layout widths happy-dom lacks: a 640px content in a 320px stage. */
+  function withLayout<T>(run: () => T): T {
+    const offset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    const client = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get: () => 640,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get: () => 320,
+    });
+    try {
+      return run();
+    } finally {
+      if (offset) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', offset);
+      if (client) Object.defineProperty(HTMLElement.prototype, 'clientWidth', client);
+    }
+  }
+
+  const children = createRawSnippet(() => ({ render: () => '<p>Content</p>' }));
+
+  test('fit scales content wider than the stage down to the stage, starting at its edge', () => {
+    const { container } = withLayout(() => render(ZoomPanViewer, { children, fit: true }));
+    const style = container
+      .querySelector('.cinder-zoom-pan-viewer__viewport')
+      ?.getAttribute('style');
+    expect(style).toContain('scale(0.5)');
+    expect(style).toContain('translate(-160px, 0px)');
+  });
+
+  test('without fit the content keeps its own size', () => {
+    const { container } = withLayout(() => render(ZoomPanViewer, { children }));
+    expect(
+      container.querySelector('.cinder-zoom-pan-viewer__viewport')?.getAttribute('style'),
+    ).toContain('scale(1)');
   });
 });

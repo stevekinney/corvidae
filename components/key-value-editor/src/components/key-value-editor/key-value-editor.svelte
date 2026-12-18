@@ -125,6 +125,7 @@
           label={keyLabel}
           labelVisible={false}
           variant={monospace ? 'code' : 'default'}
+          placeholder={pending ? `Add ${keyLabel.toLowerCase()}` : undefined}
           aria-describedby={pending ? `${instanceId}-add` : undefined}
           value={row.key}
           onValueChange={(next) => update(row.id, 'key', next)}
@@ -134,6 +135,7 @@
           label={valueLabel}
           labelVisible={false}
           variant={monospace ? 'code' : 'default'}
+          placeholder={pending ? `Add ${valueLabel.toLowerCase()}` : undefined}
           aria-describedby={pending ? `${instanceId}-add` : undefined}
           type={secret?.(row.key) ? 'password' : 'text'}
           value={row.value}
@@ -141,9 +143,8 @@
         />
         {#if !pending}
           <Button
-            variant="ghost"
+            variant="ghost-danger"
             iconOnly
-            quiet
             class="cinder-key-value-editor__remove"
             aria-label={removeLabel(row.key)}
             onclick={() => removeRow(index)}

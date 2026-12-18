@@ -226,7 +226,9 @@ describe('ConfirmDialog', () => {
     expect(list).toContain('list-style: none');
     expect(list).not.toMatch(/background|box-shadow|border-radius/u);
     const row = css.match(/\.cinder-confirm-dialog__options > ul > li \{[^}]*\}/u)?.[0] ?? '';
-    expect(row).toContain('border-block-start: 1px solid var(--cinder-border-muted)');
+    expect(row).toContain(
+      'border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted)',
+    );
     expect(row).toContain('overflow-wrap: anywhere');
     // Rows are small text a space-1 apart, so a list of ids does not push the field below the fold.
     expect(row).toContain('font-size: var(--cinder-text-sm)');
@@ -768,5 +770,14 @@ describe('ConfirmDialog focus trap', () => {
     expect(result).toBe(false);
     // Focus wrapped to the last tabbable (the close button).
     expect(document.activeElement).toBe(closeButton);
+  });
+});
+
+describe('ConfirmDialog footer rhythm', () => {
+  test('the typed confirmation sits a body step (20px) above the actions it gates', async () => {
+    const css = await Bun.file(new URL('./confirm-dialog.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__footer > \.cinder-input-field \{\s*margin-block-end: var\(--cinder-space-5\);/,
+    );
   });
 });

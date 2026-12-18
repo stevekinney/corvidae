@@ -5,6 +5,11 @@
  * ======================================== */
 
   .cinder-accordion-item {
+    /* The accordion's rounded border takes up one border width, so the trigger inside it follows
+     * the inner curve, which is the outer radius less the border; the inset focus ring then meets
+     * the container's corner instead of poking square into it (round four). */
+    --_cinder-accordion-inner-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     background: var(--cinder-surface);
   }
@@ -61,6 +66,15 @@
     }
   }
 
+  /* However tightly a caller compacts the padding and type (the public trigger variables), a touch
+   * screen keeps a full 44px header row: the whole row is the target, and a dense inspector
+   * measured 36px. */
+  @media (any-pointer: coarse) {
+    .cinder-accordion-item__trigger {
+      min-block-size: var(--cinder-touch-target-min);
+    }
+  }
+
   /* Sticky-hover suppression on touch. */
   @media (hover: hover) {
     .cinder-accordion-item__trigger:hover:not(:disabled) {
@@ -80,6 +94,9 @@
      contrasts with the panel border below, so the bottom edge reads as focus
      rather than blending into the chrome. */
     outline: var(--cinder-ring-width) solid transparent;
+    /* The (transparent) outline is drawn inside the border box too, so nothing of the focus
+       treatment, visible or not, reaches past the accordion's clip. */
+    outline-offset: calc(var(--cinder-ring-width) * -1);
     box-shadow: inset 0 0 0 var(--cinder-ring-width)
       var(--_cinder-accordion-item-trigger-ring, var(--cinder-ring-color));
   }
@@ -91,16 +108,16 @@
  * Only the corners that touch the accordion's edge are rounded. The
  * trigger is otherwise full-width with sharp corners on the inner edges. */
   .cinder-accordion-item:first-child .cinder-accordion-item__trigger {
-    border-top-left-radius: var(--cinder-radius-lg);
-    border-top-right-radius: var(--cinder-radius-lg);
+    border-top-left-radius: var(--_cinder-accordion-inner-radius);
+    border-top-right-radius: var(--_cinder-accordion-inner-radius);
   }
 
   /* Last-item trigger only rounds bottom corners when its panel is collapsed —
  * an expanded panel renders below, so the trigger's bottom must remain square
  * to abut the panel cleanly. */
   .cinder-accordion-item:last-child:not([data-cinder-expanded]) .cinder-accordion-item__trigger {
-    border-bottom-left-radius: var(--cinder-radius-lg);
-    border-bottom-right-radius: var(--cinder-radius-lg);
+    border-bottom-left-radius: var(--_cinder-accordion-inner-radius);
+    border-bottom-right-radius: var(--_cinder-accordion-inner-radius);
   }
 
   @media (forced-colors: active) {
@@ -132,6 +149,15 @@
     align-items: baseline;
     gap: var(--cinder-space-1) var(--cinder-space-2);
     min-inline-size: 0;
+  }
+
+  /* A neutral chip on the trigger takes a fill a step off the raised header. Its own fill is the
+     page's neutral tint, which in dark is the same grey as the raised header, so the chip vanished
+     into it. */
+  .cinder-accordion-item__meta .cinder-badge[data-cinder-variant='neutral'],
+  .cinder-accordion-item__meta .cinder-badge[data-cinder-variant='info'] {
+    background: color-mix(in oklab, var(--cinder-surface-raised), var(--cinder-text-default) 14%);
+    border-color: color-mix(in oklab, var(--cinder-surface-raised), var(--cinder-text-default) 14%);
   }
 
   .cinder-accordion-item__label > .cinder-accordion-item__title {

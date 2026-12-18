@@ -415,8 +415,8 @@ describe('InvocationRuleBuilder', () => {
     test('displays rule label in the header', () => {
       const { container } = renderBuilder([makeRule()]);
       expect(
-        container.querySelector<HTMLInputElement>(
-          'input[aria-label="Rule name for PR Review Rule"]',
+        container.querySelector<HTMLTextAreaElement>(
+          'textarea[aria-label="Rule name for PR Review Rule"]',
         )?.value,
       ).toBe('PR Review Rule');
     });
@@ -442,6 +442,35 @@ describe('InvocationRuleBuilder', () => {
       expect(actions?.getAttribute('role')).toBe('list');
       expect(conditions?.querySelectorAll('[role="listitem"]').length).toBe(1);
       expect(actions?.querySelectorAll('[role="listitem"]').length).toBe(1);
+    });
+
+    test('a rule card lays its conditions on the same column grid as the conditions-only list', () => {
+      const rule = makeRule({ conditions: [makeCondition({ field: 'label' })] });
+      const { container } = renderBuilder([rule]);
+      expect(
+        container
+          .querySelector('.cinder-invocation-rule-builder__conditions')
+          ?.hasAttribute('data-cinder-columns'),
+      ).toBe(true);
+    });
+
+    test('remove reads as destructive at rest and a disabled move button reads as disabled', () => {
+      expect(stylesheet).toMatch(
+        /\[data-irb-rule-remove\]:not\(:disabled\),[^{]*\{\s*color: var\(--cinder-status-danger-text\);/,
+      );
+      expect(stylesheet).toMatch(
+        /__icon-btn:disabled \{[^}]*background: var\(--cinder-control-background-disabled\);/,
+      );
+    });
+
+    test('every select is a Cinder Select, so it wears the same chrome as the other fields', () => {
+      const rule = makeRule({ conditions: [makeCondition({ field: 'label' })] });
+      const { container } = renderBuilder([rule]);
+      const selects = container.querySelectorAll('select');
+      expect(selects.length).toBeGreaterThan(0);
+      for (const select of selects) {
+        expect(select.classList.contains('cinder-select')).toBe(true);
+      }
     });
 
     test('condition field select reflects the current field value from props', () => {
@@ -493,6 +522,7 @@ describe('InvocationRuleBuilder', () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
       const removeBtn = container.querySelector<HTMLElement>('[data-irb-rule-remove]')!;
 
+      await fireEvent.click(removeBtn);
       await fireEvent.click(removeBtn);
 
       expect(onValueChange).toHaveBeenCalledTimes(1);
@@ -1022,6 +1052,15 @@ describe('InvocationRuleBuilder', () => {
       expect(valueInput.tagName).toBe('INPUT');
       expect(valueInput.type).toBe('checkbox');
       expect(valueInput.checked).toBe(true);
+    });
+
+    test('a boolean value states what a ticked box means, with a visible "True" label', () => {
+      const rule = makeRule({ conditions: [makeCondition({ field: 'enabled', value: 'true' })] });
+      const { container } = renderConditionsOnlyBuilder([rule]);
+      const wrapper = container.querySelector(
+        '.cinder-invocation-rule-builder__condition-value-boolean',
+      );
+      expect(wrapper?.textContent?.trim()).toBe('True');
     });
 
     test('a boolean row says its operator as plain text instead of offering a select (COR-2535)', () => {
@@ -1762,11 +1801,118 @@ describe('InvocationRuleBuilder', () => {
   });
 
   describe('CSS snapshot', () => {
+    test('icon button glyphs follow the button colour, so they stay visible in dark', () => {
+      expect(stylesheet).toMatch(/__icon-btn svg \{\s*fill: currentcolor;/);
+    });
+
+    test('icon buttons and fields share one control height; fields grow with the text', () => {
+      expect(stylesheet).toMatch(
+        /__icon-btn \{[^}]*inline-size: var\(--cinder-control-height-sm[^}]*block-size: var\(--cinder-control-height-sm/,
+      );
+      expect(stylesheet).not.toMatch(
+        /\n\s+block-size: var\(--cinder-control-height-sm, 1\.75rem\);\n\s+padding-inline/,
+      );
+      expect(stylesheet).not.toMatch(/block-size: 2rem/);
+    });
+
+    test('the rule remove button sits apart from the reorder pair', () => {
+      expect(stylesheet).toMatch(
+        /\[data-irb-rule-remove\] \{\s*margin-inline-start: var\(--cinder-space-3\)/,
+      );
+    });
+
+    test('a narrow condition row keeps DOM order and gives the operator the full width', () => {
+      const narrow = stylesheet.slice(
+        stylesheet.indexOf('@container cinder-invocation-rule-builder-rule'),
+      );
+      expect(narrow).toContain('grid-template-columns: minmax(0, 1fr) auto;');
+      expect(narrow).not.toMatch(/grid-row:/);
+    });
+
     test('CSS file exists and is non-empty', async () => {
       const { readFileSync } = await import('node:fs');
       const css = readFileSync(new URL('./invocation-rule-builder.css', import.meta.url), 'utf8');
       expect(css).toContain('cinder-invocation-rule-builder');
       expect(css).toContain('@layer cinder.components');
     });
+  });
+});
+
+describe('InvocationRuleBuilder narrow layout and rule removal (round three)', () => {
+  test('removing a whole rule is a labelled button, not the bare X that removes one condition', () => {
+    const { container } = renderBuilder([makeRule()]);
+    const ruleRemove = container.querySelector('[data-irb-rule-remove]');
+    expect(ruleRemove?.textContent?.trim()).toBe('Remove');
+    expect(ruleRemove?.getAttribute('aria-label')).toBe('Remove PR Review Rule');
+    const conditionRemove = container.querySelector('[data-irb-condition-remove]');
+    expect(conditionRemove?.textContent?.trim()).toBe('');
+    expect(stylesheet).toMatch(
+      /\.cinder-invocation-rule-builder__icon-btn\[data-irb-rule-remove\] \{[^}]*inline-size: auto;/,
+    );
+  });
+
+  test('the rule name takes its own row on a narrow rule and grows to wrap a long name, with a title', () => {
+    const { container } = renderBuilder([makeRule()]);
+    const input = container.querySelector('.cinder-invocation-rule-builder__rule-label-input');
+    expect(input?.tagName).toBe('TEXTAREA');
+    expect(input?.getAttribute('title')).toBe('PR Review Rule');
+    expect(stylesheet).toMatch(
+      /max-inline-size: 28rem\) \{\s*\.cinder-invocation-rule-builder__rule-label-field \{\s*flex-basis: 100%;/,
+    );
+    expect(stylesheet).toMatch(/__rule-label-input \{[^}]*field-sizing: content;/);
+    expect(stylesheet).not.toMatch(/__rule-label-input \{[^}]*text-overflow: ellipsis;/);
+  });
+
+  test('a rule name never holds a line break', async () => {
+    const { container } = renderBuilder([makeRule()]);
+    const input = container.querySelector<HTMLTextAreaElement>(
+      '.cinder-invocation-rule-builder__rule-label-input',
+    )!;
+    await fireEvent.input(input, { target: { value: 'Long\nname' } });
+    expect(input.value).toBe('Long name');
+  });
+
+  test('a disabled move arrow draws the dashed disabled edge', () => {
+    expect(stylesheet).toMatch(/__icon-btn:disabled \{[^}]*border-style: dashed;/);
+  });
+
+  test('removing a rule that holds conditions needs a second, confirming press', async () => {
+    const { container, onValueChange } = renderBuilder([makeRule()]);
+    const removeBtn = container.querySelector<HTMLElement>('[data-irb-rule-remove]')!;
+    await fireEvent.click(removeBtn);
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(removeBtn.textContent?.trim()).toBe('Confirm');
+    await fireEvent.keyDown(removeBtn, { key: 'Escape' });
+    expect(removeBtn.textContent?.trim()).toBe('Remove');
+    await fireEvent.click(removeBtn);
+    await fireEvent.click(removeBtn);
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(onValueChange.mock.calls[0]![1].type).toBe('remove-rule');
+  });
+
+  test('an empty rule is removed with one press', async () => {
+    const { container, onValueChange } = renderBuilder([makeRule({ conditions: [], actions: [] })]);
+    await fireEvent.click(container.querySelector<HTMLElement>('[data-irb-rule-remove]')!);
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+  });
+
+  test('stacked conditions are parted by a hairline, not by a gap alone', () => {
+    expect(stylesheet).toMatch(
+      /__condition\s*\+\s*\.cinder-invocation-rule-builder__condition \{\s*padding-block-start: var\(--cinder-space-3\);\s*border-block-start: var\(--cinder-border-width\) solid var\(--cinder-border-muted\);/,
+    );
+  });
+
+  test('the fixed "is" operator is drawn as a field of the same height, not loose text', () => {
+    expect(stylesheet).toMatch(
+      /__condition-fixed-operator \{[^}]*min-block-size: var\(--cinder-control-height-sm, 1\.75rem\);[^}]*background: var\(--cinder-surface-inset\);/,
+    );
+    // The dashed edge of a disabled field, so it is not a stray label; the disabled move buttons take the
+    // disabled colour tokens and are never faded with an opacity (COR-2303).
+    expect(stylesheet).toMatch(
+      /__condition-fixed-operator \{[^}]*border: var\(--cinder-border-width\) dashed var\(--cinder-control-border-disabled\);/,
+    );
+    const disabledButton = /__icon-btn:disabled \{([^}]*)\}/.exec(stylesheet)?.[1] ?? '';
+    expect(disabledButton).toContain('color: var(--cinder-text-disabled);');
+    expect(disabledButton).not.toContain('opacity');
   });
 });

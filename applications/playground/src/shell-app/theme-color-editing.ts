@@ -163,7 +163,11 @@ export function alphaStepsOf(envelope: ThemeEnvelope, path: string): AlphaStep[]
   for (const document of Object.values(envelope.base.documents)) visit(document, []);
   return [...steps]
     .map(([stepPath, alpha]) => ({ path: stepPath, alpha }))
-    .toSorted((left, right) => left.alpha - right.alpha);
+    .toSorted(
+      // Steps of equal weight are ordered by path, so the order never depends on which token
+      // document declares a step first.
+      (left, right) => left.alpha - right.alpha || left.path.localeCompare(right.path),
+    );
 }
 
 const BACKGROUND_PATH = /^(surface|fill|overlay)\.|\.background$/;

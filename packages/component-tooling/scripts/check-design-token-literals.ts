@@ -3,7 +3,7 @@
  *
  * Backs the themeability policy: a consumer overrides a documented set of design
  * tokens and the whole library follows. That contract breaks when component CSS
- * hard-codes values that already have Cinder tokens. This script detects three
+ * hard-codes values that already have Cinder tokens. This script detects four
  * classes of bypass:
  *
  *   1. Transition/animation timing literals in `transition:` or `animation:`
@@ -19,8 +19,19 @@
  *      or `box-shadow: 0 0 0 4px` in focus-visible and selection contexts — which
  *      should use `var(--cinder-ring-width)` with `calc()` where needed.
  *
+ *   4. Raw border widths: a `1px` (or `0.0625rem`) in a `border*`, `outline` or
+ *      edge `box-shadow` declaration, which should be `var(--cinder-border-width)`
+ *      so a theme that thickens edges reaches every component. `outline-offset`
+ *      is a gap, not a width, so it is out of scope. A declaration whose value
+ *      names a system colour (`CanvasText`, `Highlight`, `ButtonText`, ...) is a
+ *      forced-colors override and is exempt, matching the ring policy above. An
+ *      edge `box-shadow` is a comma segment with zero blur and a 1px offset or
+ *      spread; a soft drop shadow such as `0 1px 2px` is elevation, not an edge,
+ *      and is left alone. This class catches a hand-written 1px edge in new CSS;
+ *      review it on 2027-03-15 and keep it only if it has caught one by then.
+ *
  * Scope: component `.css` sidecars AND `<style>` blocks of `.svelte` files under
- * `src/components`. Foundation/token files and test files are excluded.
+ * `src/components`, plus `src/styles/utilities.css` and `src/styles/components`. Foundation/token files and test files are excluded.
  *
  * Two modes:
  *   - default: print the per-file inventory grouped by violation class. Exits 0.
@@ -44,6 +55,8 @@ import { cinderSourceRoots, componentsDirectoriesOf } from './lib/component-fami
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
 const tokensRoot = resolve(scriptDirectory, '../../../components/tokens');
+/** The foundation workspace's `src/styles`: the shared surface partials and utility classes (COR-2084). */
+const stylesSource = join(resolve(componentsRoot, '..', 'foundation'), 'src', 'styles');
 /**
  * Cinder's `src/components`, the foundation workspace's (the shared components moved there,
  * COR-2084) and each Cinder family's.
@@ -243,6 +256,64 @@ export const FONT_WEIGHT_LITERAL_PATTERN = new RegExp(
 export const RING_WIDTH_LITERAL_PATTERN =
   /^\s*outline\s*:\s*2px\s+solid\s+transparent\b|0\s+0\s+0\s+(?:2|4)px\s+var\(--cinder-ring/m;
 
+/**
+ * Declarations whose value can carry a border width: `border`, its logical and
+ * physical side forms, `border-width`, `outline` and `box-shadow`. Not
+ * `outline-offset` (a gap), `border-radius`, `border-spacing` or `border-image`.
+ */
+export const BORDER_DECLARATION_PATTERN =
+  /(?:^|[;{\s])((?:border(?:-(?:block|inline|top|right|bottom|left)(?:-(?:start|end))?)?(?:-width)?|outline|box-shadow))\s*:\s*([^;{}]*)/g;
+
+/** A forced-colors override names a system colour; its hairline is exempt. */
+const SYSTEM_COLOUR_PATTERN =
+  /\b(?:Canvas|CanvasText|Highlight|HighlightText|ButtonText|ButtonBorder|ButtonFace|LinkText|GrayText|Mark|MarkText|SelectedItem|SelectedItemText)\b/;
+
+const RAW_ONE_PIXEL = /^(?:1px|0?\.0625rem|-1px|-0?\.0625rem)$/;
+
+/** Removes every parenthesised group, innermost first, so colour functions drop out. */
+function stripGroups(value: string): string {
+  let previous: string;
+  let stripped = value;
+  do {
+    previous = stripped;
+    stripped = stripped.replace(/\([^()]*\)/g, ' ');
+  } while (stripped !== previous);
+  return stripped;
+}
+
+/** True when one box-shadow layer is an edge: zero blur and a one-pixel offset or spread. */
+function isEdgeShadowLayer(layer: string): boolean {
+  const lengths = stripGroups(layer)
+    .split(/\s+/)
+    .filter((token) => /^-?[\d.]+(?:px|rem)?$/.test(token));
+  if (lengths.length < 3 || lengths.length > 4) return false;
+  const [offsetX, offsetY, blur, spread] = lengths;
+  if (!/^0(?:px)?$/.test(blur ?? '')) return false;
+  return [offsetX, offsetY, spread].some((length) => RAW_ONE_PIXEL.test(length ?? ''));
+}
+
+/**
+ * Every declaration in a CSS surface that draws a border, outline or edge shadow
+ * with a hard-coded one-pixel width instead of `var(--cinder-border-width)`.
+ * The surface should already have comments and var() fallbacks stripped.
+ */
+export function rawBorderWidthDeclarations(surface: string): string[] {
+  const found: string[] = [];
+  for (const match of surface.matchAll(BORDER_DECLARATION_PATTERN)) {
+    const property = match[1] ?? '';
+    const value = match[2] ?? '';
+    if (SYSTEM_COLOUR_PATTERN.test(value)) continue;
+    const flagged =
+      property === 'box-shadow'
+        ? value.split(/,(?![^(]*\))/).some(isEdgeShadowLayer)
+        : stripGroups(value)
+            .split(/\s+/)
+            .some((token) => /^(?:1px|0?\.0625rem)$/.test(token));
+    if (flagged) found.push(`${property}: ${value.trim()}`);
+  }
+  return found;
+}
+
 // ── Allowlist ─────────────────────────────────────────────────────────────────
 
 /**
@@ -251,6 +322,13 @@ export const RING_WIDTH_LITERAL_PATTERN =
  * Use sparingly — the goal is zero entries.
  */
 export const LITERAL_ALLOWLIST: Array<{ path: string; pattern: RegExp; reason: string }> = [
+  // theme-switch.css is being moved onto the border-width token by the integration
+  // lane. Remove this entry once that lands; it exists only so this check can ship first.
+  {
+    path: 'theme-switch/theme-switch.css',
+    pattern: BORDER_DECLARATION_PATTERN,
+    reason: 'migrated by the integration lane',
+  },
   // image-lightbox: the CSS close/nav `outline: 2px solid white` is a documented
   // exception (documentation/focus-ring-policy.md § Deviations — white-over-photo contrast).
   // It is not a token bypass but a deliberate literal white ring over a dark photo.
@@ -299,7 +377,7 @@ function isTestPath(relativePath: string): boolean {
 
 // ── Violation type ────────────────────────────────────────────────────────────
 
-export type LiteralClass = 'timing' | 'font-weight' | 'ring-width';
+export type LiteralClass = 'timing' | 'font-weight' | 'ring-width' | 'border-width';
 
 export type LiteralViolation = {
   /** Source-relative POSIX path from src/components. */
@@ -328,36 +406,64 @@ export async function scan(): Promise<LiteralViolation[]> {
   const violations: LiteralViolation[] = [];
   const glob = new Glob('**/*.{css,svelte}');
 
-  for (const root of cinderComponentSources())
+  const sources: Array<{ relativePath: string; absolutePath: string; reportedPath: string }> = [];
+  for (const root of cinderComponentSources()) {
     for await (const relativePath of glob.scan({ cwd: root })) {
-      if (isTestPath(relativePath)) continue;
-
-      const isSvelte = relativePath.endsWith('.svelte');
-      const rawSource = await Bun.file(join(root, relativePath)).text();
-      // Strip comments and var() fallbacks before checking for literals.
-      // This prevents `var(--cinder-duration-fast, 150ms)` from being flagged
-      // (the 150ms is a legitimate token fallback, not a raw literal bypass).
-      const surface = stripVarCalls(stripCssComments(extractStyleSurface(rawSource, isSvelte)));
-
-      // Check allowlist
-      const isAllowed = (pattern: RegExp) =>
-        LITERAL_ALLOWLIST.some(
-          (entry) => entry.path === relativePath && entry.pattern.source === pattern.source,
-        );
-
-      if (!isAllowed(TIMING_LITERAL_PATTERN) && TIMING_LITERAL_PATTERN.test(surface)) {
-        violations.push({ filePath: `src/components/${relativePath}`, literalClass: 'timing' });
-      }
-      if (!isAllowed(FONT_WEIGHT_LITERAL_PATTERN) && FONT_WEIGHT_LITERAL_PATTERN.test(surface)) {
-        violations.push({
-          filePath: `src/components/${relativePath}`,
-          literalClass: 'font-weight',
-        });
-      }
-      if (!isAllowed(RING_WIDTH_LITERAL_PATTERN) && RING_WIDTH_LITERAL_PATTERN.test(surface)) {
-        violations.push({ filePath: `src/components/${relativePath}`, literalClass: 'ring-width' });
-      }
+      sources.push({
+        relativePath,
+        absolutePath: join(root, relativePath),
+        reportedPath: `src/components/${relativePath}`,
+      });
     }
+  }
+  // The shared surface partials and utility classes draw borders for every component.
+  for (const relativePath of ['utilities.css']) {
+    sources.push({
+      relativePath,
+      absolutePath: join(stylesSource, relativePath),
+      reportedPath: `src/styles/${relativePath}`,
+    });
+  }
+  for await (const relativePath of new Glob('components/*.css').scan({ cwd: stylesSource })) {
+    sources.push({
+      relativePath,
+      absolutePath: join(stylesSource, relativePath),
+      reportedPath: `src/styles/${relativePath}`,
+    });
+  }
+
+  for (const { relativePath, absolutePath, reportedPath } of sources) {
+    if (isTestPath(relativePath)) continue;
+
+    const isSvelte = relativePath.endsWith('.svelte');
+    const rawSource = await Bun.file(absolutePath).text();
+    // Strip comments and var() fallbacks before checking for literals.
+    // This prevents `var(--cinder-duration-fast, 150ms)` from being flagged
+    // (the 150ms is a legitimate token fallback, not a raw literal bypass).
+    const surface = stripVarCalls(stripCssComments(extractStyleSurface(rawSource, isSvelte)));
+
+    // Check allowlist
+    const isAllowed = (pattern: RegExp) =>
+      LITERAL_ALLOWLIST.some(
+        (entry) => entry.path === relativePath && entry.pattern.source === pattern.source,
+      );
+
+    if (!isAllowed(TIMING_LITERAL_PATTERN) && TIMING_LITERAL_PATTERN.test(surface)) {
+      violations.push({ filePath: reportedPath, literalClass: 'timing' });
+    }
+    if (!isAllowed(FONT_WEIGHT_LITERAL_PATTERN) && FONT_WEIGHT_LITERAL_PATTERN.test(surface)) {
+      violations.push({
+        filePath: reportedPath,
+        literalClass: 'font-weight',
+      });
+    }
+    if (!isAllowed(RING_WIDTH_LITERAL_PATTERN) && RING_WIDTH_LITERAL_PATTERN.test(surface)) {
+      violations.push({ filePath: reportedPath, literalClass: 'ring-width' });
+    }
+    if (!isAllowed(BORDER_DECLARATION_PATTERN) && rawBorderWidthDeclarations(surface).length > 0) {
+      violations.push({ filePath: reportedPath, literalClass: 'border-width' });
+    }
+  }
 
   return violations;
 }
@@ -384,6 +490,8 @@ function renderReport(violations: LiteralViolation[]): string {
     'font-weight': `Font-weight literals — use the matching token: ${describeFontWeightMapping()}.`,
     'ring-width':
       'Ring-width literals (outline: 2px / 0 0 0 2px / 0 0 0 4px) — use var(--cinder-ring-width) with calc() where needed.',
+    'border-width':
+      'Raw 1px border, outline or edge box-shadow width — use var(--cinder-border-width) (calc(var(--cinder-border-width) * -1) for a negative offset).',
   };
 
   for (const [literalClass, files] of byClass) {
@@ -416,7 +524,8 @@ async function main(): Promise<void> {
       `\nFound ${violations.length} raw design-token literal(s) in component CSS.\n` +
         `Replace timing literals with var(--cinder-duration-*) tokens,\n` +
         `font-weight literals with the matching token (${describeFontWeightMapping()}),\n` +
-        `and ring-width literals with var(--cinder-ring-width) (using calc() for offsets).\n`,
+        `ring-width literals with var(--cinder-ring-width) (using calc() for offsets),\n` +
+        `and a raw 1px border, outline or edge box-shadow with var(--cinder-border-width).\n`,
     );
     process.exitCode = 1;
     return;

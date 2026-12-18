@@ -113,7 +113,56 @@ describe('Toggle read-only and description (row 72r)', () => {
     expect(css).toMatch(
       /--_cinder-toggle-track-readonly: color-mix\(\s*in oklch,\s*var\(--cinder-accent-solid\)/,
     );
-    // Not the full accent an editable switch uses.
+    // Not the full accent an editable switch uses, but softened only a little: a track mixed 45%
+    // toward the surface measured 2.37:1 against it, under the 3:1 an enabled control needs.
     expect(block).not.toContain('var(--cinder-accent-solid)');
+    expect(css).toMatch(/var\(--cinder-surface\) 12%/);
+  });
+});
+
+describe('Toggle read-only lock', () => {
+  test('a read-only switch draws a lock in its thumb; an ordinary and a disabled one do not', () => {
+    const readonly = render(Toggle, { props: { id: 'locked', label: 'Active', readonly: true } });
+    expect(readonly.container.querySelector('.cinder-toggle__thumb svg')).not.toBeNull();
+    cleanup();
+    const ordinary = render(Toggle, { props: { id: 'plain', label: 'Active' } });
+    expect(ordinary.container.querySelector('.cinder-toggle__thumb svg')).toBeNull();
+    cleanup();
+    const disabled = render(Toggle, { props: { id: 'off', label: 'Active', disabled: true } });
+    expect(disabled.container.querySelector('.cinder-toggle__thumb svg')).toBeNull();
+  });
+});
+
+describe('Toggle disabled and inert track', () => {
+  // A disabled or inert switch used to keep the full accent track under a grey filter, so it read as
+  // live. The track takes the disabled tokens, on or off, and a pending switch keeps its colour.
+  test('repaints the track with the disabled tokens, on and off, never for a pending switch', async () => {
+    const css = await Bun.file(new URL('./toggle.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*var\(--cinder-fill-disabled\);/,
+    );
+    // The off track is not the disabled control surface (it equals the page in dark), and the on
+    // track is a step past the off one.
+    expect(css).not.toMatch(
+      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*var\(--cinder-control-background-disabled\)/,
+    );
+    expect(css).toMatch(
+      /\.cinder-toggle\[data-cinder-checked\]:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*color-mix\([^;]*--cinder-text-disabled/,
+    );
+    const { container } = render(Toggle, {
+      props: { id: 'locked', label: 'Active', disabled: true },
+    });
+    expect(switchOf(container).disabled).toBe(true);
+  });
+});
+
+describe('Toggle label type', () => {
+  // The inline label is the answer a switch gives, so it matches a Checkbox's option label: body
+  // size in regular weight, not the 12px bold of supporting text (Loupe round 4).
+  test('draws the label at body size in regular weight', async () => {
+    const css = await Bun.file(new URL('./toggle.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-toggle-field__label,\s*\.cinder-toggle-field__state\s*\{[^}]*font-size:\s*var\(--cinder-text-sm\);[^}]*font-weight:\s*var\(--cinder-font-normal\);/,
+    );
   });
 });

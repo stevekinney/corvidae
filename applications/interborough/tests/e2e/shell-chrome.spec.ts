@@ -329,7 +329,8 @@ test.describe('on a desktop', () => {
     const boxes = [];
     for (const row of rows) {
       boxes.push(await boxOf(row));
-      await expect(row).toHaveCSS('line-height', '20px');
+      // A unitless 1.5385 on 13px text, so the line grows with the text: 20px to a rounding.
+      await expect(row).toHaveCSS('line-height', /^20(\.\d+)?px$/);
     }
     expect(boxes.map((box) => box.height)).toEqual([30, 30, 30]);
     expect((boxes[1]?.y ?? 0) - (boxes[0]?.y ?? 0)).toBe(32);

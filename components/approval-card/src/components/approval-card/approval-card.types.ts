@@ -156,7 +156,7 @@ export type ApprovalResolving = 'approve' | 'deny';
 
 /**
  * Why an answer did not go through. Written as a red-toned inline message with the summary in
- * bold and the detail after it: "Couldn't approve. Interborough couldn't reach the agent."
+ * bold and the detail after it: "Couldn't approve. The server couldn't reach the agent."
  *
  * @schemaObject
  */
@@ -263,7 +263,7 @@ export type ApprovalCardProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'chi
     decisionNote?: string;
     /** The pending note in the row layout. Providing a draft opens its field, even when empty. */
     draftNote?: string | undefined;
-    /** Why Deny and Approve are off while the approval is still pending, such as `Approving is off until Interborough is reachable`. Written above the actions and named by both buttons. */
+    /** Why Deny and Approve are off while the approval is still pending, such as `Approving is off until the server is reachable`. Written above the actions and named by both buttons. */
     disabledReason?: string;
     /** Why an `unavailable` approval cannot be answered now, written beneath it. */
     unavailableReason?: string;

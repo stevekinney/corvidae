@@ -174,17 +174,22 @@
     <div class="cinder-schedule-builder__zone">{@render timeZoneField()}</div>
   {/if}
   {#if repeats === 'custom-days' && !namesWeekday}
-    <div class="cinder-schedule-builder__weekday-group" role="group" aria-label="Days of week">
-      {#each WEEKDAYS as day (day.value)}
-        <Chip
-          mode="toggle"
-          density="toolbar"
-          label={day.short}
-          aria-label={day.long}
-          pressed={draft.days.includes(day.value)}
-          onPressedChange={() => onToggleDay(day.value)}
-        />
-      {/each}
+    <!-- The day toggles are the one control here that named itself only to assistive technology: a
+         visible "Days" says what the seven chips choose, as "Time zone" does for its field. -->
+    <div class="cinder-schedule-builder__days">
+      <span class="cinder-schedule-builder__section-label" aria-hidden="true">Days</span>
+      <div class="cinder-schedule-builder__weekday-group" role="group" aria-label="Days of week">
+        {#each WEEKDAYS as day (day.value)}
+          <Chip
+            mode="toggle"
+            density="toolbar"
+            label={day.short}
+            aria-label={day.long}
+            pressed={draft.days.includes(day.value)}
+            onPressedChange={() => onToggleDay(day.value)}
+          />
+        {/each}
+      </div>
     </div>
   {/if}
 </div>

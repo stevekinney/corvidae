@@ -19,6 +19,7 @@ import { componentSources, exampleDirectory, type ComponentSource } from './comp
 import {
   COMPOSE_ONLY_COMPONENTS,
   COMPOUND_COMPONENT_FAMILIES,
+  COMPOUND_COMPONENT_PARENTS,
 } from './shell-app/compound-families.generated.ts';
 
 export { COMPOSE_ONLY_COMPONENTS, COMPOUND_COMPONENT_FAMILIES };
@@ -212,6 +213,22 @@ export async function discoverExamples(componentName: string): Promise<string[]>
   }
 
   return scenarios.toSorted();
+}
+
+/**
+ * The component whose examples a snapshot of `componentName` shows. A compound part with no
+ * example of its own (a Tab, a Table.Cell, a Dropdown.Item) is only ever used inside its root, so
+ * its snapshot shows the root's examples, where the part appears in use. Every other component
+ * shows its own. Returns `componentName` itself when it has examples or its root has none.
+ */
+export async function discoverExampleOwner(componentName: string): Promise<string> {
+  const ownExamples = await discoverExamples(componentName);
+  if (ownExamples.length > 0) return componentName;
+  if (!Object.hasOwn(COMPOUND_COMPONENT_PARENTS, componentName)) return componentName;
+  const parent = COMPOUND_COMPONENT_PARENTS[componentName];
+  if (parent === undefined) return componentName;
+  const parentExamples = await discoverExamples(parent);
+  return parentExamples.length > 0 ? parent : componentName;
 }
 
 /**

@@ -52,6 +52,22 @@
     return result;
   });
 
+  // A price written with its period ('$9/mo') is split into the amount and the period, so every
+  // card in a row sets its unit in the same small muted type whichever way its price was written.
+  const pricePeriodPattern = /^([^/]+?)\s*(\/\s*[^/]{1,12})$/;
+  const priceParts = $derived.by(() => {
+    if (period) return { amount: price, unit: period };
+    const match = pricePeriodPattern.exec(price.trim());
+    return match
+      ? { amount: match[1] ?? price, unit: match[2]?.replace(/\s+/g, '') ?? '' }
+      : { amount: price, unit: '' };
+  });
+
+  // The recommended tier's action is the strongest on the card, unless this is the visitor's own
+  // plan: a "Current plan" action has nothing left to push, and the Selected flag, the accent
+  // border and the tint already carry the state, so it never shouts like "Choose Pro".
+  const ctaVariant = $derived(featured && !selected ? 'primary' : 'secondary');
+
   /**
    * Compose `rel` for the CTA anchor (mirrors grid-list-item.svelte).
    * When target matches "_blank" (case-insensitive), merge "noopener" and
@@ -95,7 +111,9 @@
       <p class="cinder-pricing-card__description">{description}</p>
     {/if}
     <p class="cinder-pricing-card__price">
-      {price}{#if period}<span class="cinder-pricing-card__period">{period}</span>{/if}
+      {priceParts.amount}{#if priceParts.unit}<span class="cinder-pricing-card__period"
+          >{priceParts.unit}</span
+        >{/if}
     </p>
   </div>
 
@@ -122,7 +140,7 @@
     {#if href !== undefined}
       <Button
         label={callToActionLabel}
-        variant={selected || featured ? 'primary' : 'secondary'}
+        variant={ctaVariant}
         fullWidth
         {href}
         {target}
@@ -130,12 +148,7 @@
         onclick={onPlanSelect}
       />
     {:else}
-      <Button
-        label={callToActionLabel}
-        variant={selected || featured ? 'primary' : 'secondary'}
-        fullWidth
-        onclick={onPlanSelect}
-      />
+      <Button label={callToActionLabel} variant={ctaVariant} fullWidth onclick={onPlanSelect} />
     {/if}
   </div>
 </div>

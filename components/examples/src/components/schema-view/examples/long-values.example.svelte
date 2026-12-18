@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Long names and unbroken values';
   export const description =
-    'A long field name truncates on one line and its full name is its tooltip, with the required dot after it. A value with no spaces breaks inside its cell and never widens the grid.';
+    'A long field name wraps in its cell, so it is always read whole, with the required dot after it. A value with no spaces breaks inside its cell and never widens the grid. Shown here in a 36rem column on purpose: below 44rem of its own width the table restacks to the label and type on one line with the description below, and a wider container keeps three columns.';
 </script>
 
 <script lang="ts">
@@ -16,7 +16,7 @@
         description: 'Free text the agent reads before it answers.',
       },
       trackingCode: {
-        enum: ['QmVkS3Jvbm9zUHJpbWVWZXJ0ZXhDb250cm9sbGVyU2Vzc2lvblRva2VuQmFzZTY0…', 'other'],
+        enum: ['QmVkS3Jvbm9zUHJpbWVWZXJ0ZXhDb250cm9sbGVyU2Vzc2lvblRva2VuQmFzZTY0', 'other'],
         description: 'A carrier’s tracking code, kept exactly as given.',
       },
     },

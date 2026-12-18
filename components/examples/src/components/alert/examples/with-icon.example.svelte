@@ -1,26 +1,17 @@
 <script lang="ts" module>
-  export const title = 'Alert with icon';
-  export const description = 'Custom icon slot alongside the alert message.';
+  export const title = 'Alert with a custom icon';
+  export const description =
+    'A custom icon replaces the tone’s own glyph when the glyph itself carries meaning, here a rocket for a deployment. Pick an icon that is not a second status mark: a check on a success alert would draw one tone with two different checks.';
 </script>
 
 <script lang="ts">
   import { Alert } from '@lostgradient/cinder';
+  import { Rocket } from '@lucide/svelte';
 </script>
 
 <Alert variant="success">
   {#snippet icon()}
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      aria-hidden="true"
-    >
-      <polyline points="20 6 9 17 4 12"></polyline>
-    </svg>
+    <Rocket size={16} aria-hidden="true" />
   {/snippet}
   Deployment complete — all systems nominal.
 </Alert>

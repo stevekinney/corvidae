@@ -16,8 +16,17 @@
        ignored and the padding alone spaces it. */
     min-block-size: 100%;
     box-sizing: border-box;
-    padding-block: var(--cinder-space-2) var(--cinder-space-4);
+    /* The same block padding as the empty state, so the two read as one family and a state placed
+       in a page body does not hug its neighbours: 32px above, 80px below, lifting the stack a
+       little above the true middle. */
+    padding-block: var(--cinder-space-8) var(--cinder-space-20);
     padding-inline: var(--cinder-space-6);
+  }
+
+  /* A phone has less height to spare, so the padding is shallower, as the empty state's is. The
+   * mark is set by the component from the shared `phoneViewport`. Later variants override it. */
+  .cinder-error-state[data-cinder-phone] {
+    padding-block: var(--cinder-space-6) var(--cinder-space-12);
   }
 
   /* An opt-in readable width: the state stops at about 70 characters, so a row in a wide column
@@ -68,6 +77,10 @@
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-status-danger-background);
     color: var(--cinder-status-danger-text);
+    /* The same faint halo in the glyph's own colour as the empty state's disc, so the two read as
+       one family of emblems. */
+    outline: var(--cinder-space-2) solid color-mix(in srgb, currentColor 7%, transparent);
+    outline-offset: 0;
   }
 
   .cinder-error-state-icon > svg {
@@ -83,9 +96,13 @@
   .cinder-error-state[data-cinder-tone='warning'] .cinder-error-state-icon {
     background: var(--cinder-status-warning-background);
     color: var(--cinder-status-warning-text);
+    /* The halo takes the amber of the disc, as the danger halo takes the red: the warning glyph is
+       brown, and a mix of brown at 7% rings the disc in grey. */
+    outline-color: color-mix(in srgb, var(--cinder-status-warning-background) 60%, transparent);
   }
 
-  /* Compact fits a list pane: less padding, a smaller neutral disc, and quieter type. */
+  /* Compact fits a list pane: less padding, a smaller disc, and quieter type. The disc keeps the
+   * state's own tone (red for a failure), so a failure in a list pane does not read as a note. */
   .cinder-error-state[data-cinder-size='compact'] {
     padding-block: var(--cinder-space-6);
     padding-inline: var(--cinder-space-4);
@@ -94,8 +111,6 @@
   .cinder-error-state[data-cinder-size='compact'] .cinder-error-state-icon {
     inline-size: var(--cinder-space-10);
     block-size: var(--cinder-space-10);
-    background: var(--cinder-surface-inset);
-    color: var(--cinder-text-muted);
   }
 
   .cinder-error-state[data-cinder-size='compact'] .cinder-error-state-icon > svg {
@@ -108,8 +123,10 @@
     font-size: var(--cinder-text-base);
   }
 
+  /* The retry is separated from the words by the same space as in every other size, so a compact
+   * state does not crowd its one action against the sentence. */
   .cinder-error-state[data-cinder-size='compact'] .cinder-error-state-action {
-    margin-block-start: var(--cinder-space-2);
+    margin-block-start: var(--cinder-space-3);
   }
 
   .cinder-error-state-title {
@@ -119,6 +136,7 @@
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
+    text-wrap: balance;
   }
 
   .cinder-error-state[data-cinder-variant='flat'] .cinder-error-state-title {
@@ -147,6 +165,14 @@
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
+    /* Centred lines are balanced, as the empty state's are, so a two-line sentence never ends on
+       a lone word. A flat or row state reads from the start and keeps its own wrapping. */
+    text-wrap: balance;
+  }
+
+  .cinder-error-state:is([data-cinder-variant='flat'], [data-cinder-variant='row'])
+    :is(.cinder-error-state-description, .cinder-error-state-remediation) {
+    text-wrap: pretty;
   }
 
   /* The next step reads as its own line, a little apart from the sentence that says what failed. */
@@ -164,7 +190,9 @@
     margin-block-start: var(--cinder-space-2);
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-normal);
-    color: var(--cinder-text-subtle);
+    /* What happens next sits in the same muted tone as the sentence above it, not the quietest
+       one: it is the line that says whether the page is trying again. */
+    color: var(--cinder-text-muted);
     font-variant-numeric: tabular-nums;
   }
 
@@ -175,6 +203,23 @@
     justify-content: center;
     gap: var(--cinder-space-2);
     margin-block-start: var(--cinder-space-4);
+  }
+
+  /* A button label here is words the page wrote, and a long one at a large text size wraps inside
+   * its button instead of running past the button and the screen, as in the empty state. */
+  .cinder-error-state-action .cinder-button {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: var(--cinder-leading-tight);
+  }
+
+  .cinder-error-state-action .cinder-button__label {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
   }
 
   /* The flat state reads from the start, but its action row spans the state and ends at the
@@ -194,6 +239,21 @@
     margin-block-start: var(--cinder-space-3);
     max-inline-size: 23.75rem;
     font-size: var(--cinder-text-xs);
+    /* A narrow pane never lets the disclosure's words run out of the state (UI-001). */
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    /* Room inside the box for the trigger's focus ring, which is drawn outside the trigger and
+       would otherwise sit past the state's own edge (UI-169). */
+    padding-inline: var(--cinder-space-1);
+    box-sizing: border-box;
+  }
+
+  /* The disclosure answers a pointer with a colour change as well as the underline, so the one
+     line of small text in a state reads as a control. */
+  @media (hover: hover) {
+    .cinder-error-state-details-summary:hover {
+      color: var(--cinder-accent-text);
+    }
   }
 
   /* Retry comes before Details. Keep the shared disclosure target out of Retry's press area by
@@ -207,15 +267,29 @@
     max-inline-size: none;
   }
 
+  /* The revealed fault text is a small inset block, centred under the disclosure in the centred
+   * layouts and read from the start inside it, so a bare code is not left hanging at one edge of
+   * a centred stack. */
   .cinder-error-state-detail {
     margin: 0;
-    margin-block-start: var(--cinder-space-1);
+    margin-block-start: var(--cinder-space-2);
+    margin-inline: auto;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    padding: var(--cinder-space-2) var(--cinder-space-3);
+    border-radius: var(--cinder-radius-md);
+    background: var(--cinder-surface-inset);
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
     overflow-wrap: anywhere;
     text-align: start;
+  }
+
+  .cinder-error-state[data-cinder-variant='flat'] .cinder-error-state-detail,
+  .cinder-error-state[data-cinder-variant='row'] .cinder-error-state-detail {
+    margin-inline: 0;
   }
 
   /* A row is the failure of one card among cards that are live: a small glyph, the title and the

@@ -62,7 +62,7 @@ SpectrumChart uses SVG and derives guide margins from its formatted frequency an
 | `dataTableCaption` | `string` | no | — | Custom data table caption; falls back to `label`. |
 | `dataTableVisibility` | `"screen-reader-only"` \| `"visible"` \| `"hidden"` | no | — | Controls data table visibility. Default `screen-reader-only`. |
 | `description` | `string` | no | — | Optional description rendered below the label. |
-| `height` | `number` | no | — | Pixel height of the chart. Default `160`. |
+| `height` | `number` | no | — | Pixel height of the chart. Defaults to a third of its width, between 240 and 320. |
 | `label` | `string` | yes | — | Accessible label for the chart. Required for screen readers. |
 | `loading` | `boolean` | no | — | Whether the chart is in a loading state. Default `false`. |
 | `theme` | { background?: `string`; foreground?: `string`; grid?: `string`; muted?: `string`; palette?: `string`[] } | no | — | Partial visual theme override. Omitted fields inherit the surrounding application. |

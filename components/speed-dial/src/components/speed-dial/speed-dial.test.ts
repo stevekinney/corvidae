@@ -7,6 +7,7 @@ import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { cleanup, fireEvent, render, screen, waitFor } = await import('@testing-library/svelte');
+const { flushSync } = await import('svelte');
 const { default: SpeedDialFixture } = await import('./speed-dial.fixture.svelte');
 const { waitForSpeedDialExit } = await import('./speed-dial-exit.ts');
 const { createQueuedFocusRestoration, getFocusTargetBeforeSpeedDial } =
@@ -486,6 +487,26 @@ describe('SpeedDial', () => {
     expect(speedDialStyles).toMatch(
       /\.cinder-speed-dial__actions:not\(\[data-cinder-open\]\)\s+\.cinder-speed-dial-action\s*\{[^}]*pointer-events:\s*none;/s,
     );
+  });
+
+  test('a trigger whose glyph swaps on open stays open: the click is judged by its path, not its detached target', async () => {
+    // A real click drains microtasks between listeners, so the glyph swap renders before the
+    // dial's document listener runs and `event.target` is already detached. Reproduce that here
+    // with a document listener registered first that flushes the pending render.
+    const flushBeforeDialListener = () => flushSync();
+    document.addEventListener('click', flushBeforeDialListener);
+    try {
+      render(SpeedDialFixture);
+      const glyph = screen.getByText('+');
+      await fireEvent.click(glyph);
+      await flushQueuedFocus();
+      expect(screen.getByTestId('open-state').textContent).toBe('open');
+      expect(
+        screen.getByRole('toolbar', { name: 'Actions' }).hasAttribute('data-cinder-open'),
+      ).toBe(true);
+    } finally {
+      document.removeEventListener('click', flushBeforeDialListener);
+    }
   });
 
   test('open and post-close settled states keep the surface mounted and unavailable when closed', async () => {
@@ -1587,5 +1608,39 @@ describe('getFocusTargetBeforeSpeedDial', () => {
     });
 
     expect(result).toBeNull();
+  });
+});
+
+describe('SpeedDial open example', () => {
+  // SpeedDial.Action only renders inside an open cluster, so its page needs an example that
+  // mounts the cluster open and shows the label placements and the disabled state.
+  test('an example mounts the cluster open with every label on one side and a disabled action', async () => {
+    const source = await Bun.file(
+      new URL(
+        '../../../../examples/src/components/speed-dial/examples/open-actions.example.svelte',
+        import.meta.url,
+      ),
+    ).text();
+    expect(source).toContain('let open = $state(true)');
+    // Mixed placements zigzag the circles and leave an unlabelled icon beside labelled ones.
+    const placements = [...source.matchAll(/labelPlacement="(\w+)"/g)].map((match) => match[1]);
+    expect(placements).toHaveLength(4);
+    expect(new Set(placements)).toEqual(new Set(['start']));
+    expect(source).toContain('disabled>');
+  });
+
+  // The direction rules `.actions[data-cinder-direction] .action` out-ranked the bare placement
+  // rule, so `labelPlacement="start"` had no visible effect under direction="up".
+  test('an explicit label placement outranks the direction rule that orders the row', async () => {
+    const css = await Bun.file(new URL('./speed-dial.css', import.meta.url)).text();
+    const flat = css.replace(/\s+/g, ' ');
+    for (const [placement, order] of [
+      ['start', 'row-reverse'],
+      ['end', 'row'],
+    ] as const) {
+      expect(flat).toContain(
+        `.cinder-speed-dial__actions[data-cinder-direction] .cinder-speed-dial-action[data-cinder-label-placement='${placement}'] { flex-direction: ${order}; }`,
+      );
+    }
   });
 });

@@ -17,7 +17,7 @@
   let {
     avatars = [],
     maxVisible = defaultMaxVisible,
-    overlap = '0.75rem',
+    overlap,
     zOrder = 'last-on-top',
     size = 'md',
     shape = 'circle',
@@ -67,7 +67,9 @@
   const normalizedOverlap = $derived(normalizeOverlap(overlap));
   const identityCounts = $derived(countAvatarIdentities(avatars));
   const rootStyle = $derived(
-    [style, `--cinder-avatar-group-overlap: ${normalizedOverlap}`].filter(Boolean).join('; '),
+    [style, normalizedOverlap ? `--cinder-avatar-group-overlap: ${normalizedOverlap}` : undefined]
+      .filter(Boolean)
+      .join('; '),
   );
 
   const visibleAvatars = $derived(
@@ -86,12 +88,13 @@
     return Math.max(0, Math.floor(value));
   }
 
-  function normalizeOverlap(value: string): string {
-    const trimmed = value.trim();
-    if (/^(?:0|(?:\d*\.)?\d+(?:px|rem|em|ch|ex|vw|vh|vmin|vmax|%))$/.test(trimmed)) {
+  /** A valid caller length, or `undefined` so the stylesheet's size-relative default applies. */
+  function normalizeOverlap(value: string | undefined): string | undefined {
+    const trimmed = value?.trim();
+    if (trimmed && /^(?:0|(?:\d*\.)?\d+(?:px|rem|em|ch|ex|vw|vh|vmin|vmax|%))$/.test(trimmed)) {
       return trimmed;
     }
-    return '0.75rem';
+    return undefined;
   }
 
   function countAvatarIdentities(items: AvatarGroupProps['avatars']): Map<string, number> {

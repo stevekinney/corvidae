@@ -35,7 +35,7 @@ type SnapshotAlertProps = Omit<
   class?: string;
   heading?: string;
   children: Snippet;
-  icon?: Snippet;
+  icon?: Snippet | false;
   actions?: Snippet;
 };
 

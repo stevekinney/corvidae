@@ -51,6 +51,25 @@ describe('AspectRatio', () => {
     expect(root?.style.getPropertyValue('aspect-ratio')).toBe('1 / 1');
   });
 
+  test('caps the box width when maxInlineSize is set, and leaves it unset otherwise', () => {
+    const capped = render(AspectRatio, {
+      ratio: '1 / 1',
+      maxInlineSize: '16rem',
+      children: textSnippet('body'),
+    });
+    expect(
+      capped.container
+        .querySelector<HTMLElement>('.cinder-aspect-ratio')
+        ?.style.getPropertyValue('max-inline-size'),
+    ).toBe('16rem');
+    const open = render(AspectRatio, { children: textSnippet('body') });
+    expect(
+      open.container
+        .querySelector<HTMLElement>('.cinder-aspect-ratio')
+        ?.style.getPropertyValue('max-inline-size'),
+    ).toBe('');
+  });
+
   test('serializes positive finite numeric ratios', () => {
     const value = 4 / 3;
     const { container } = render(AspectRatio, {

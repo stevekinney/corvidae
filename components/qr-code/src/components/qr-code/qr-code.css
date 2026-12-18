@@ -8,6 +8,9 @@
     color: #000; /* cinder-allow-raw-color: structural-pattern — QR requires fixed dark-on-light polarity for scanner reliability across all themes */
     background: #fff; /* cinder-allow-raw-color: structural-pattern — QR requires fixed dark-on-light polarity for scanner reliability across all themes */
     overflow: hidden;
+    /* The tile is white in both themes, so on a white page it needs an edge of its own to read as a
+       tile and not as a gap. The hairline sits outside the box, so it takes none of the quiet zone. */
+    box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-strong);
   }
 
   .cinder-qr-code svg {
@@ -28,7 +31,7 @@
 
   .cinder-qr-code__placeholder[data-cinder-state='error'] {
     color: var(--cinder-status-danger-text);
-    border: 1px solid var(--cinder-status-danger-border);
+    border: var(--cinder-border-width) solid var(--cinder-status-danger-border);
     background: var(--cinder-status-danger-background, var(--cinder-surface-inset));
   }
 

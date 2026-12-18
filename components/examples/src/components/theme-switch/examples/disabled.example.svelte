@@ -8,4 +8,9 @@
   import { ThemeSwitch } from '@lostgradient/cinder';
 </script>
 
-<ThemeSwitch value="dark" label="Color theme" disabled />
+<div style="display: grid; gap: var(--cinder-space-1-5); justify-items: start;">
+  <ThemeSwitch value="dark" label="Color theme" disabled />
+  <span style="font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);">
+    Dark, locked by your administrator
+  </span>
+</div>

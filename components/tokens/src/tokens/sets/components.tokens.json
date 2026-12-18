@@ -681,8 +681,8 @@
   "avatar-group": {
     "overlap": {
       "$type": "dimension",
-      "$value": "{space.3}",
-      "$description": "Horizontal overlap between stacked avatars.",
+      "$value": "{space.one}",
+      "$description": "Horizontal overlap between stacked avatars. The group declares its own default on itself, 12% of the avatar size, so the overlap follows the size and never exceeds the 15% cap, and this root value (4px, the 12% of a 40px medium avatar) only stands where a group has not declared one. It was 10px (25% of a medium avatar) until the Loupe audit round three, 2026-12-16, which clipped the second letter of every initials pair. Set it on one group through the group's `overlap` prop.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-avatar-group-overlap",
@@ -1061,22 +1061,6 @@
             "category": "color",
             "component": "kanban-board",
             "cssRecipe": null
-          }
-        }
-      }
-    },
-    "board": {
-      "scroll-edge": {
-        "$type": "color",
-        "$value": "{scroll-shadow.color}",
-        "$description": "Horizontal scroll-edge fade gradient color -- the scroll-shadow color, black in both themes, so the edge darkens what is under it instead of glowing.",
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssProperty": "--cinder-kanban-board-scroll-edge",
-            "public": true,
-            "category": "color",
-            "component": "kanban-board",
-            "cssRecipe": "var(--cinder-scroll-shadow-color)"
           }
         }
       }
@@ -1519,6 +1503,42 @@
           }
         }
       }
+    },
+    "trend": {
+      "width": {
+        "$type": "dimension",
+        "$value": {
+          "value": 5,
+          "unit": "rem"
+        },
+        "$description": "Width of the trend sparkline when it shares the value row.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-statistic-trend-width",
+            "public": true,
+            "category": "size",
+            "component": "statistic",
+            "cssRecipe": null
+          }
+        }
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": {
+          "value": 2,
+          "unit": "rem"
+        },
+        "$description": "Height of the trend sparkline.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-statistic-trend-height",
+            "public": true,
+            "category": "size",
+            "component": "statistic",
+            "cssRecipe": null
+          }
+        }
+      }
     }
   },
   "statistic-group": {
@@ -1782,7 +1802,7 @@
   },
   "theme-switch": {
     "$type": "color",
-    "$description": "ThemeSwitch's sky and night swatches. The track of the switch is a pale sky while Light is selected and a deep night while Dark is, whichever theme the page is in, so these are fixed values with no dark arm; System uses the page's own surface and text tokens.",
+    "$description": "ThemeSwitch's sky and night swatches. The track of the switch is a pale sky while Light is selected and a deep night while Dark is, whichever theme the page is in. The night swatches are fixed. The sky track, edge and thumb carry a toned dark arm (70%, 60% and 92% lightness against 93%, 84% and 100%) so a Light selection does not glare at 15:1 against a dark page (7:1 now) (Loupe audit round three, 2026-12-16); the sky icons keep their dark values, which clear 4.5:1 on the toned track. System uses the page's own surface and text tokens.",
     "sky": {
       "track": {
         "$value": {
@@ -1796,7 +1816,7 @@
             "public": true,
             "category": "color",
             "component": "theme-switch",
-            "cssRecipe": "oklch(93% 0.04 235)"
+            "cssRecipe": "light-dark(oklch(93% 0.04 235), oklch(70% 0.09 235))"
           }
         }
       },
@@ -1812,7 +1832,7 @@
             "public": true,
             "category": "color",
             "component": "theme-switch",
-            "cssRecipe": "oklch(84% 0.05 235)"
+            "cssRecipe": "light-dark(oklch(84% 0.05 235), oklch(60% 0.1 235))"
           }
         }
       },
@@ -1876,7 +1896,7 @@
             "public": true,
             "category": "color",
             "component": "theme-switch",
-            "cssRecipe": "oklch(100% 0 255)"
+            "cssRecipe": "light-dark(oklch(100% 0 255), oklch(92% 0.01 245))"
           }
         }
       }
@@ -1976,6 +1996,23 @@
             "component": "theme-switch",
             "cssRecipe": "oklch(42% 0.06 265)"
           }
+        }
+      }
+    },
+    "system-thumb": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [1, 0, 255]
+      },
+      "$description": "The thumb behind the selected icon when System is selected, on the neutral inset track. Light arm: the raised surface (white). Dark arm: `fill.track`, because the raised surface sits only 1.06:1 from the inset track there and the selected segment did not read as lifted.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-theme-switch-system-thumb",
+          "public": true,
+          "category": "color",
+          "component": "theme-switch",
+          "cssRecipe": "light-dark(var(--cinder-surface-raised), var(--cinder-fill-track))"
         }
       }
     },

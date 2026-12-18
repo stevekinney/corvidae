@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Sizing — size vs. toolbar density';
   export const description =
-    'Compares the three sizes (sm/md/lg) against `density="toolbar"`. Toolbar density resolves to the same compact visual size as `size="sm"` and ignores any explicit `size` value, so the toolbar-with-md and toolbar-with-lg controls render identically to the toolbar-without-size control and to `size="sm"`.';
+    'Compares the three sizes (sm/md/lg) against `density="toolbar"`. Toolbar density is the same compact visual size as `size="sm"`, and the types refuse a `size` beside it, so the two are alternatives and never a pair.';
 </script>
 
 <script lang="ts">
@@ -18,8 +18,6 @@
   let mdValue = $state<View>('rendered');
   let lgValue = $state<View>('rendered');
   let toolbarValue = $state<View>('rendered');
-  let toolbarMdValue = $state<View>('rendered');
-  let toolbarLgValue = $state<View>('rendered');
 </script>
 
 <div style="display: grid; gap: 1rem; justify-items: start;">
@@ -65,32 +63,6 @@
     density="toolbar"
     bind:value={toolbarValue}
     label="density=toolbar (no size)"
-  >
-    <Segment value="source">Source</Segment>
-    <Segment value="rendered">Rendered</Segment>
-    <Segment value="diff" disabled>Diff</Segment>
-  </SegmentedControl>
-
-  <SegmentedControl
-    id="segmented-sizing-toolbar-md"
-    selectionMode="single"
-    size="md"
-    density="toolbar"
-    bind:value={toolbarMdValue}
-    label="density=toolbar + size=md (size is ignored)"
-  >
-    <Segment value="source">Source</Segment>
-    <Segment value="rendered">Rendered</Segment>
-    <Segment value="diff" disabled>Diff</Segment>
-  </SegmentedControl>
-
-  <SegmentedControl
-    id="segmented-sizing-toolbar-lg"
-    selectionMode="single"
-    size="lg"
-    density="toolbar"
-    bind:value={toolbarLgValue}
-    label="density=toolbar + size=lg (size is ignored)"
   >
     <Segment value="source">Source</Segment>
     <Segment value="rendered">Rendered</Segment>

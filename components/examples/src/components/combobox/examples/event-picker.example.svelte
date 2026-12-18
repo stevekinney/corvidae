@@ -43,18 +43,20 @@
   ];
 </script>
 
-<Combobox
-  id={fieldId}
-  label="Event"
-  presentation="picker"
-  placeholder="Pick an event"
-  searchPlaceholder="Search events"
-  options={events}
-  selectedIndicator="start"
-  matchCountVisible
-  value="run.error"
->
-  {#snippet footer(context)}
-    Showing {context.matchCount} of {context.totalCount} events.
-  {/snippet}
-</Combobox>
+<div style="max-inline-size: 24rem;">
+  <Combobox
+    id={fieldId}
+    label="Event"
+    presentation="picker"
+    placeholder="Pick an event"
+    searchPlaceholder="Search events"
+    options={events}
+    selectedIndicator="start"
+    matchCountVisible
+    value="run.error"
+  >
+    {#snippet footer(context)}
+      Showing {context.matchCount} of {context.totalCount} events.
+    {/snippet}
+  </Combobox>
+</div>

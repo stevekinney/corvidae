@@ -42,15 +42,17 @@
   let model = $state('sonnet');
 </script>
 
-<Select
-  id="model-picker"
-  label="Model"
-  presentation="listbox"
-  options={models}
-  groups={[
-    { name: 'anthropic', heading: 'Anthropic' },
-    { name: 'openai', heading: 'OpenAI, not connected', divided: true, message: gptMessage },
-    { name: 'gemini', heading: 'Gemini, not connected', divided: true, message: geminiMessage },
-  ]}
-  bind:value={model}
-/>
+<div style="max-inline-size: 28rem;">
+  <Select
+    id="model-picker"
+    label="Model"
+    presentation="listbox"
+    options={models}
+    groups={[
+      { name: 'anthropic', heading: 'Anthropic' },
+      { name: 'openai', heading: 'OpenAI, not connected', divided: true, message: gptMessage },
+      { name: 'gemini', heading: 'Gemini, not connected', divided: true, message: geminiMessage },
+    ]}
+    bind:value={model}
+  />
+</div>

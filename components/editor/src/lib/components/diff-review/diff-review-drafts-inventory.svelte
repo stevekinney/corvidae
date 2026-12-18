@@ -11,6 +11,8 @@
 </script>
 
 <script lang="ts">
+  import { Button } from '@lostgradient/cinder';
+
   let {
     drafts,
     readonly = false,
@@ -36,16 +38,19 @@
             {draft.body.trim().length > 0 ? draft.body : '(empty draft)'}
           </span>
           <div class="diff-review-drafts-inventory-actions">
-            <button type="button" onclick={() => onopen(draft)}>Open</button>
+            <Button variant="secondary" size="xs" onclick={() => onopen(draft)}>Open</Button>
             {#if !readonly}
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="xs"
                 disabled={!isPending(draft)}
                 onclick={() => onsave(draft.draftId)}
               >
                 Save
-              </button>
-              <button type="button" onclick={() => ondiscard(draft.draftId)}>Discard</button>
+              </Button>
+              <Button variant="soft-danger" size="xs" onclick={() => ondiscard(draft.draftId)}>
+                Discard
+              </Button>
             {/if}
           </div>
         </li>

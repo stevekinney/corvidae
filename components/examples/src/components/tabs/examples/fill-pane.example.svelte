@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Fill pane tabs';
   export const description =
-    'Tabs can fill a bounded flex pane so the active panel takes the remaining height.';
+    "Tabs can fill a bounded flex pane so the active panel takes the remaining height. The 15rem pane is this demonstration's own bound; the panel sizes to its pane, not to a minimum of its own.";
 </script>
 
 <script lang="ts">
@@ -11,7 +11,7 @@
 </script>
 
 <div
-  style="display: flex; flex-direction: column; block-size: 20rem; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-md); padding: var(--cinder-space-3);"
+  style="display: flex; flex-direction: column; block-size: 15rem; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-md); padding: var(--cinder-space-3);"
 >
   <Tabs bind:value={active} fill>
     <Tabs.List label="Run inspector">
@@ -21,9 +21,7 @@
     </Tabs.List>
 
     <Tabs.Panel value="timeline">
-      <div
-        style="block-size: 100%; overflow: auto; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-sm); padding: var(--cinder-space-3);"
-      >
+      <div style="block-size: 100%; overflow: auto; padding-block: var(--cinder-space-3);">
         <p>Queued</p>
         <p>Provisioned runner</p>
         <p>Installed dependencies</p>
@@ -34,9 +32,7 @@
     </Tabs.Panel>
 
     <Tabs.Panel value="logs">
-      <div
-        style="block-size: 100%; overflow: auto; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-sm); padding: var(--cinder-space-3);"
-      >
+      <div style="block-size: 100%; overflow: auto; padding-block: var(--cinder-space-3);">
         <p>10:01:22 Starting worker</p>
         <p>10:01:25 Restoring cache</p>
         <p>10:01:31 Running validation</p>
@@ -45,9 +41,7 @@
     </Tabs.Panel>
 
     <Tabs.Panel value="metadata">
-      <div
-        style="block-size: 100%; overflow: auto; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-sm); padding: var(--cinder-space-3);"
-      >
+      <div style="block-size: 100%; overflow: auto; padding-block: var(--cinder-space-3);">
         <p>The panel body fills the same bounded pane.</p>
         <p>Scrollable content can stay inside the active panel.</p>
         <p>The Tabs root owns the flex behavior through the fill prop.</p>

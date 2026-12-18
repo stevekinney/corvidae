@@ -37,6 +37,7 @@
     mutating = false,
     children,
     onclick,
+    onkeydown,
     style: consumerStyle,
     'aria-describedby': consumerDescribedBy,
     ...rest
@@ -136,6 +137,23 @@
       setOpen(!context.isOpen);
     }
   }
+
+  /**
+   * ArrowDown on a closed trigger opens the menu, as the menu button pattern requires. A native
+   * popover menu is opened through the platform so its light dismiss and focus return keep working.
+   */
+  function handleKeydown(
+    event: KeyboardEvent & { currentTarget: EventTarget & HTMLButtonElement },
+  ): void {
+    if (typeof onkeydown === 'function') onkeydown(event);
+    if (event.defaultPrevented || event.key !== 'ArrowDown' || staleInert || context.isOpen) return;
+    event.preventDefault();
+    if (context.supportsPopover) {
+      event.currentTarget.ownerDocument.getElementById(context.menuId)?.showPopover?.();
+    } else {
+      setOpen(true);
+    }
+  }
 </script>
 
 <button
@@ -159,6 +177,7 @@
   aria-disabled={staleInert ? 'true' : undefined}
   aria-describedby={describedBy}
   onclick={handleClick}
+  onkeydown={handleKeydown}
   {...rest}
 >
   {#if children}

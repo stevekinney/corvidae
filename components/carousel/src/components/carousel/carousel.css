@@ -14,9 +14,15 @@
     scroll-snap-type: x mandatory;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-raised);
+  }
+
+  /* The viewport is an inline-size container: a multi-slide row sizes its slides against the row
+     itself (100cqi), not a percentage that resolved to the 16rem floor on a phone. */
+  .cinder-carousel__viewport {
+    container-type: inline-size;
   }
 
   .cinder-carousel__viewport::-webkit-scrollbar {
@@ -86,6 +92,9 @@
     border-radius: var(--cinder-radius-md);
     object-fit: cover;
     aspect-ratio: var(--cinder-carousel-aspect-ratio, 16 / 9);
+    /* In a wide container the 16 / 9 box would be taller than the screen and push the slide's
+     * words out of sight; past this height the picture crops (object-fit) instead of growing. */
+    max-block-size: 24rem;
     background: var(--cinder-surface-inset);
   }
 
@@ -140,7 +149,7 @@
     inline-size: 2rem;
     block-size: 2rem;
     padding: 0;
-    border: 1px solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-surface-raised);
     color: inherit;
@@ -210,9 +219,19 @@
     padding: 0;
     border: 0;
     border-radius: var(--cinder-radius-full);
-    background: color-mix(in oklch, currentColor 30%, transparent);
+    /* An inactive dot carries state, so it is painted from the control border tier that holds 3:1
+     * against the card in both themes. */
+    background: var(--cinder-border-control);
     color: inherit;
     cursor: pointer;
+  }
+
+  /* An inactive dot answers the pointer: it darkens to the muted text tone, so the row reads as
+     pressable before the click. */
+  @media (hover: hover) {
+    .cinder-carousel__dot:not([aria-current='true']):hover {
+      background: var(--cinder-text-muted);
+    }
   }
 
   .cinder-carousel__dot[aria-current='true'] {
@@ -264,7 +283,7 @@
     }
 
     .cinder-carousel__dot:hover:not([aria-current='true']) {
-      background: color-mix(in oklch, currentColor 55%, transparent);
+      background: var(--cinder-text-muted);
     }
   }
 

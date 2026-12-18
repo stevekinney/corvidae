@@ -8,9 +8,10 @@
   import { Card, Grid } from '@lostgradient/cinder';
 </script>
 
+<!-- A card on the page background draws a border, so its edge shows in both themes. -->
 <Grid minItemWidth="14rem" gap="var(--cinder-space-4)">
-  <Card>Analytics</Card>
-  <Card>Integrations</Card>
-  <Card>Billing</Card>
-  <Card>Audit log</Card>
+  <Card edge="border">Analytics</Card>
+  <Card edge="border">Integrations</Card>
+  <Card edge="border">Billing</Card>
+  <Card edge="border">Audit log</Card>
 </Grid>

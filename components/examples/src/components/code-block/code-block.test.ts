@@ -11,7 +11,7 @@ const { cleanup, fireEvent, render, waitFor } = await import('@testing-library/s
 const { default: CodeBlock } =
   await import('@lostgradient/code-block/components/code-block/code-block.svelte');
 const { default: CodeHighlighterContextFixture } =
-  await import('@lostgradient/cinder/test/fixtures/code-highlighter-context-fixture.svelte');
+  await import('@lostgradient/code-block/test/fixtures/code-highlighter-context-fixture.svelte');
 
 // CodeBlock emits a dev warning when a highlighter throws / fails to load (it
 // then falls back to escaped plain code). Several tests exercise that path on
@@ -450,7 +450,7 @@ describe('CodeBlock — static structure', () => {
     // So the viewport fades its own end edge (a mask, over the block's same surface) while code
     // lies past it, in either direction, and stops at the scrollport edge the rail margin sets.
     expect(css).toMatch(
-      /\.cinder-code-block__viewport\[data-cinder-overflows-inline-end\] \{ mask-image: linear-gradient\( to right, black calc\(100% - var\(--cinder-space-6\)\), transparent 100% \); \}/,
+      /\.cinder-code-block__viewport\[data-cinder-overflows-inline-end\] \{ mask-image: linear-gradient\( to right, black calc\(100% - var\(--cinder-space-16\)\), transparent 100% \); \}/,
     );
     expect(css).toMatch(
       /\.cinder-code-block__viewport\[data-cinder-overflows-inline-end\]:is\([^{}]*\)[^{}]*\{ mask-image: linear-gradient\( to left,/,
@@ -478,9 +478,9 @@ describe('CodeBlock — static structure', () => {
     expect(focusSelectors).toHaveLength(2);
     for (const selector of focusSelectors) expect(selector).toEndWith(':focus-visible');
     expect(focusSelectors.some((selector) => selector.includes("[dir='rtl']"))).toBe(true);
-    // The ring's own rules are not touched: the plain one draws the inset shadow.
+    // The ring's own rule draws an inset outline, which paints above the code.
     expect(source).toMatch(
-      /\.cinder-code-block__viewport:focus-visible \{[^}]*box-shadow: inset 0 0 0 var\(--cinder-ring-width\) var\(--cinder-ring-color\);/,
+      /\.cinder-code-block__viewport:focus-visible \{[^}]*outline: var\(--cinder-ring-width\) solid var\(--cinder-ring-color\);/,
     );
   });
 
@@ -841,7 +841,9 @@ describe('CodeBlock — static structure', () => {
     // One surface: the root (and so the bar) takes the code's own fill, the inset well, and its
     // edge token is transparent unless a consumer sets it.
     expect(css).not.toContain('background: var(--cinder-surface-inset);');
-    expect(css).toContain('box-shadow: inset 0 0 0 1px var(--cinder-code-block-edge);');
+    expect(css).toContain(
+      'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-code-block-edge);',
+    );
     expect(css).toContain('background: var(--cinder-code-block-background);');
     expect(css).toContain('background: var(--cinder-code-block-background) !important;');
   });
@@ -854,14 +856,13 @@ describe('CodeBlock — static structure', () => {
       new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url),
     ).text();
     expect(css).toContain('.cinder-code-block__viewport:focus-visible');
-    // The rule must use an inset box-shadow (not an outset ring that would be clipped).
+    // The ring is an outline pulled inside the box (a negative offset), so it cannot be clipped by
+    // the shell, and it paints above the opaque <pre>: an inset box-shadow on the viewport was
+    // covered by that <pre> and showed only at the corners.
     expect(css).toMatch(
-      /\.cinder-code-block__viewport:focus-visible[\s\S]*?box-shadow:\s*inset\s+0\s+0\s+0\s+var\(--cinder-ring-width\)\s+var\(--cinder-ring-color\)/,
+      /\.cinder-code-block__viewport:focus-visible \{[^}]*outline:\s*var\(--cinder-ring-width\)\s+solid\s+var\(--cinder-ring-color\);\s*outline-offset:\s*calc\(var\(--cinder-ring-width\) \* -1\);/,
     );
-    // The outline must be set to transparent so the inset shadow is the visible ring.
-    expect(css).toMatch(
-      /\.cinder-code-block__viewport:focus-visible[\s\S]*?outline:\s*var\(--cinder-ring-width\)\s+solid\s+transparent/,
-    );
+    expect(css).not.toMatch(/\.cinder-code-block__viewport:focus-visible \{[^}]*box-shadow: inset/);
   });
 });
 
@@ -1179,5 +1180,41 @@ describe('CodeBlock — stale-async cancellation (no trusted-HTML leak)', () => 
 
     expect(container.querySelector('.stale-token')).toBeNull();
     expect(container.querySelector('.latest-token')?.textContent).toBe('x');
+  });
+});
+
+describe('CodeBlock — long lines and notes stay readable', () => {
+  // Layout cannot run here, so the stylesheet contract is pinned.
+  test('a note is as wide as the viewport and sticks to its start edge, never as wide as the code', async () => {
+    const css = await Bun.file(new URL('./code-block.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-code-block__annotation {');
+    const note = css.slice(start, css.indexOf('}', start));
+    expect(note).toContain('position: sticky');
+    expect(note).toContain('inset-inline: 0');
+    expect(note).toContain('inline-size: 100cqi');
+    expect(note).not.toContain('min-inline-size');
+  });
+
+  test('the viewport is the size container the note measures against', async () => {
+    const css = await Bun.file(new URL('./code-block.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-code-block__viewport {');
+    const viewport = css.slice(start, css.indexOf('}', start));
+    expect(viewport).toContain('container-type: inline-size');
+  });
+
+  test('the block may shrink below its longest line inside a flex or grid parent', async () => {
+    const css = await Bun.file(new URL('./code-block.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-code-block {');
+    const root = css.slice(start, css.indexOf('}', start));
+    expect(root).toContain('min-inline-size: 0');
+  });
+});
+
+describe('CodeBlock stylesheet: header spacing', () => {
+  test('code sits one small step under a header row, except when the row floats over it', async () => {
+    const css = await Bun.file(new URL('./code-block.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-code-block:not\(\.cinder-code-block--floating-meta\)\s*> \.cinder-code-block__meta\s*\+ \.cinder-code-block__viewport\s*:where\(\.cinder-code-block__pre, pre\.shiki\) \{\s*padding-block-start: var\(--cinder-space-2\) !important;/,
+    );
   });
 });

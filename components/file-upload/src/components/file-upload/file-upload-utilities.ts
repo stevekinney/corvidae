@@ -239,6 +239,14 @@ export function constrainFileUploadEntries(entries: FileUploadEntry[], limit: nu
   });
 }
 
+/**
+ * Joins a size and its unit with a no-break space, so a hint that wraps never leaves "5" at the end
+ * of one line and "MB each" at the start of the next.
+ */
+export function keepSizesTogether(text: string): string {
+  return text.replace(/(\d)\s+(B|KB|MB|GB|TB)\b/g, '$1 $2');
+}
+
 export function formatAcceptDescription(accept: string | undefined): string {
   if (!accept?.trim()) return 'Any file type';
   const labels = accept

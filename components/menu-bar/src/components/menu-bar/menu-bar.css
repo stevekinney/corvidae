@@ -11,6 +11,12 @@
     gap: var(--cinder-space-1);
     position: relative;
     inline-size: fit-content;
+    /* A bar of its own, so File, Edit and View read as one set of menus rather than loose words:
+       a surface, a hairline border and a little room around the triggers. */
+    padding: var(--cinder-space-1);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-radius: var(--cinder-radius-md);
+    background: var(--cinder-surface);
   }
 
   .cinder-menu-bar__menu {
@@ -19,19 +25,23 @@
 
   .cinder-menu-bar__trigger {
     appearance: none;
-    border: 1px solid transparent;
+    border: var(--cinder-border-width) solid transparent;
     border-radius: var(--cinder-radius-sm);
     background: transparent;
     color: var(--cinder-text-default);
     cursor: pointer;
     font: inherit;
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
     line-height: var(--cinder-leading-tight);
-    padding: var(--cinder-space-1) var(--cinder-space-2);
+    padding: var(--cinder-space-1) var(--cinder-space-3);
   }
 
   .cinder-menu-bar__trigger[data-cinder-state='open'] {
     border-color: var(--cinder-border);
-    background: var(--cinder-surface-raised);
+    /* A tint, not the raised surface: that is the page's own colour in light mode, so an open menu's
+       trigger read as a plain outlined button once focus had moved into its submenu. */
+    background: var(--cinder-surface-hover);
   }
 
   @media (hover: hover) {
@@ -64,7 +74,11 @@
     }
   }
 
-  .cinder-menu-bar__access-key {
+  /* The mnemonic is underlined only while the person is using the keyboard on the bar, as menu bars
+   * do: always-on underlines read as a stray link style on every menu name. */
+  .cinder-menu-bar:focus-within .cinder-menu-bar__access-key,
+  .cinder-menu-bar:has(.cinder-menu-bar__trigger[data-cinder-state='open'])
+    .cinder-menu-bar__access-key {
     text-decoration: underline;
     text-underline-offset: 0.125em;
   }

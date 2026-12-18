@@ -7,9 +7,13 @@
   .cinder-parameter-field {
     display: grid;
     gap: var(--cinder-space-2);
+    /* The body draws a 3px rail and a gap before the control; the label and the footer start at
+       the control's edge so one field has one left edge. */
+    --_cinder-parameter-field-inset: calc(0.1875rem + var(--cinder-space-2));
   }
 
   .cinder-parameter-field__header {
+    padding-inline-start: var(--_cinder-parameter-field-inset);
     display: flex;
     gap: var(--cinder-space-2);
     align-items: center;
@@ -50,6 +54,20 @@
     display: flex;
     min-width: 0;
     align-items: center;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-parameter-field__footer {
+    padding-inline-start: var(--_cinder-parameter-field-inset);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--cinder-space-3);
+  }
+
+  .cinder-parameter-field__default {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
 
   .cinder-parameter-field__value {
@@ -57,8 +75,11 @@
     font-family: var(--cinder-font-mono);
   }
 
+  /* The unit sits inside the monospace value when read-only and beside the editor when editable;
+     one face for both so the same unit never changes typeface between modes. */
   .cinder-parameter-field__unit {
     color: var(--cinder-text-muted);
+    font-family: var(--cinder-font-sans);
   }
 
   .cinder-parameter-field__reset {
@@ -70,5 +91,25 @@
     cursor: pointer;
     font: inherit;
     font-size: var(--cinder-text-sm);
+    /* A 24px target that still reads as a text link. */
+    min-block-size: 1.5rem;
+    border-radius: var(--cinder-radius-sm);
+  }
+
+  /* The reset answers hover and press, so it reads as the button it is. */
+  @media (hover: hover) {
+    .cinder-parameter-field__reset:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .cinder-parameter-field__reset:active {
+    text-decoration: underline;
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-parameter-field__reset:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
   }
 }

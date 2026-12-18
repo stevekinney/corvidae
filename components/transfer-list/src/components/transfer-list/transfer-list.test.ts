@@ -39,7 +39,7 @@ const items: TransferListItem[] = [
 describe('TransferList', () => {
   test('renders one labelled multiselect listbox with a selection count', () => {
     render(TransferList, {
-      props: { items, value: ['read'], leftLabel: 'Permissions', rightLabel: 'selected' },
+      props: { items, value: ['read'], label: 'Permissions' },
     });
 
     const list = screen.getByRole('listbox', { name: 'Permissions' });
@@ -53,19 +53,34 @@ describe('TransferList', () => {
 
   test('reuses the ratified label/value ramp for the header', () => {
     render(TransferList, {
-      props: { items, value: ['read'], leftLabel: 'Permissions', rightLabel: 'selected' },
+      props: { items, value: ['read'], label: 'Permissions' },
     });
 
     expect(screen.getByText('Permissions').className).toContain('cinder-_label-text');
     expect(screen.getByText('1 item selected').className).toContain('cinder-_value-text');
   });
 
-  test('preserves consumer-provided selection-label casing', () => {
-    render(TransferList, {
-      props: { items, value: ['read'], rightLabel: 'Granted Permissions' },
-    });
+  test('draws the one label it is given and no second pane heading', () => {
+    render(TransferList, { props: { items, value: ['read'], label: 'Granted Permissions' } });
 
-    expect(screen.getByText('1 item Granted Permissions')).toBeTruthy();
+    // The count describes the one list on screen; the component takes no label for a second pane.
+    expect(screen.getByText('1 item selected')).toBeTruthy();
+    expect(screen.getAllByText(/Granted Permissions/)).toHaveLength(1);
+  });
+
+  test('shows the reason a disabled item cannot be chosen, in the muted text colour', async () => {
+    render(TransferList, {
+      props: {
+        items: [{ id: 'billing', label: 'Billing', description: 'Only owners', disabled: true }],
+      },
+    });
+    const option = screen.getByRole('option', { name: /Billing/ });
+    expect(option.getAttribute('aria-disabled')).toBe('true');
+    expect(within(option).getByText('Only owners')).toBeTruthy();
+    const css = await Bun.file(new URL('./transfer-list.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-transfer-list__description\s*\{[^}]*color:\s*var\(--cinder-text-muted\);/,
+    );
   });
 
   test('selecting an option updates value and count', async () => {
@@ -189,5 +204,42 @@ describe('TransferList', () => {
     expect(screen.getAllByRole('option')).toHaveLength(1);
     expect(screen.queryByText('Duplicate read')).toBeNull();
     expect(screen.getByText('1 item selected')).toBeTruthy();
+  });
+});
+
+describe('TransferList layout', () => {
+  test('is held to a readable measure and hugs a short list', async () => {
+    const css = await Bun.file(new URL('./transfer-list.css', import.meta.url)).text();
+    expect(/\.cinder-transfer-list \{([^}]*)\}/.exec(css)?.[1]).toContain('max-inline-size: 28rem');
+    expect(/\.cinder-transfer-list__list \{([^}]*)\}/.exec(css)?.[1]).toContain(
+      'min-block-size: 6rem',
+    );
+  });
+
+  test('with an option active the list draws no ring of its own, so keyboard focus is one indicator', async () => {
+    const css = await Bun.file(new URL('./transfer-list.css', import.meta.url)).text();
+    const rule =
+      /\.cinder-transfer-list__list:focus-visible:has\(> \[data-cinder-active\]\) \{([^}]*)\}/.exec(
+        css,
+      )?.[1] ?? '';
+    expect(rule).toContain('box-shadow: var(--_cinder-transfer-list-scroll-shadow, none)');
+    expect(rule).toContain('outline-color: transparent');
+  });
+});
+
+test('the default label names the one list without promising a source pane', () => {
+  render(TransferList, { props: { items } });
+  expect(screen.getByRole('listbox', { name: 'Items' })).toBeTruthy();
+});
+
+describe('TransferList selected and disabled rows', () => {
+  test('a selected row draws a start bar and a disabled label sits above the disabled ink', async () => {
+    const css = await Bun.file(new URL('./transfer-list.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__option\[aria-selected='true'\]::before \{[^}]*background: var\(--cinder-accent-solid\);/,
+    );
+    expect(css).toMatch(
+      /__option\[aria-disabled='true'\] \{\s*color: color-mix\(in oklab, var\(--cinder-text-disabled\), var\(--cinder-text-muted\) 50%\);/,
+    );
   });
 });

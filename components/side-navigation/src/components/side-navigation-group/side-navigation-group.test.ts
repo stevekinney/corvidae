@@ -27,6 +27,19 @@ function itemSnippet() {
 }
 
 describe('SideNavigationGroup', () => {
+  test('a header with no icon carries a hidden initial that an icon rail draws, so the rail is never blank', async () => {
+    const { container } = render(SideNavigationGroup, {
+      props: { label: 'projects', children: itemSnippet() },
+    });
+    const monogram = container.querySelector('.cinder-side-navigation-group__monogram');
+    expect(monogram?.textContent).toBe('P');
+    expect(monogram?.getAttribute('aria-hidden')).toBe('true');
+    const sidebarCss = await Bun.file(new URL('../sidebar/sidebar.css', import.meta.url)).text();
+    expect(sidebarCss).toMatch(
+      /\.cinder-sidebar\[data-cinder-collapsed\] \.cinder-side-navigation-group__monogram\s*\{[^}]*display:\s*inline-flex;/,
+    );
+  });
+
   test('empty label does not throw and renders the trigger without an aria-label attribute or literal "undefined" text', () => {
     const { container } = render(SideNavigationGroup, {
       props: { label: '', children: itemSnippet() },

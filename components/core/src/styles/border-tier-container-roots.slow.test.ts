@@ -33,6 +33,8 @@ describe('COR-2311: container roots draw no structural border unless allowlisted
     'accordion-item': 'the rule between items is its structure',
     avatar: 'a small identity chip, not a container',
     badge: 'a small label chip, not a container',
+    'badge-group': 'a small pill chip holding badges, not a container',
+    'menu-bar': 'application chrome; the bar is what makes its menus read as one set',
     callout: 'a status role; the border carries the tone',
     'capability-gate': 'a status panel',
     collapsible: 'a real panel with a disclosure',

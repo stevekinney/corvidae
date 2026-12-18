@@ -275,7 +275,9 @@ describe('Steps checklist variant', () => {
       stepsCss,
       ".cinder-steps[data-cinder-variant='checklist'] .cinder-steps__item:not(:last-child)::after",
     );
-    expect(separator.get('border-block-end')).toBe('1px solid var(--cinder-border-faint)');
+    expect(separator.get('border-block-end')).toBe(
+      'var(--cinder-border-width) solid var(--cinder-border-faint)',
+    );
     expect(separator.get('margin-inline-start')).toBe(
       'calc(var(--cinder-space-4) + var(--_marker-size) + var(--cinder-space-3))',
     );
@@ -304,7 +306,9 @@ describe('Steps checklist variant', () => {
       stepsCss,
       ".cinder-steps[data-cinder-variant='checklist'] [data-cinder-state='upcoming'] .cinder-steps__marker",
     );
-    expect(upcoming.get('box-shadow')).toBe('inset 0 0 0 1px var(--cinder-border-control)');
+    expect(upcoming.get('box-shadow')).toBe(
+      'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control)',
+    );
     const { container } = render(Steps, { steps: checklistSteps, variant: 'checklist' });
     const markers = itemsOf(container).map((item) => item.querySelector('.cinder-steps__marker'));
     expect(
@@ -471,5 +475,16 @@ test('the unknown ring matches the pending ring size and uses a static currentCo
     border: '2px solid currentColor',
     'border-inline-end-color': 'transparent',
     animation: 'cinder-steps-spin var(--cinder-duration-spin) linear infinite',
+  });
+});
+
+describe('Steps horizontal width', () => {
+  test('a wide stepper stops growing each step, and the stacked layout lifts the cap', () => {
+    expect(stepsCss).toMatch(
+      /\.cinder-steps\[data-cinder-orientation='horizontal'\] \.cinder-steps__item\s*\{[^}]*max-inline-size:\s*14rem;/,
+    );
+    expect(stepsCss).toMatch(
+      /@container cinder-steps \(max-width: 32rem\)\s*\{[\s\S]*?\.cinder-steps__item\s*\{\s*flex:\s*none;\s*max-inline-size:\s*none;/,
+    );
   });
 });

@@ -12,7 +12,18 @@
   let source = $state<string | null>('mcp');
 </script>
 
-<ChoiceGrid variant="card" columns={2} ariaLabel="What are you connecting?" bind:value={source}>
+<p
+  id="choice-grid-source-label"
+  style="margin: 0 0 var(--cinder-space-2); font-size: var(--cinder-text-sm); font-weight: var(--cinder-font-medium);"
+>
+  What are you connecting?
+</p>
+<ChoiceGrid
+  variant="card"
+  columns={2}
+  ariaLabelledby="choice-grid-source-label"
+  bind:value={source}
+>
   <ChoiceGrid.Item
     value="mcp"
     description="A server that offers tools, such as GitHub or a database."

@@ -41,9 +41,23 @@ export type VideoThumbnailProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' |
   previewOnHover?: boolean;
   /**
    * CSS aspect-ratio applied to the wrapper (e.g. `'16 / 9'`) so layout is stable while the
-   * video loads.
+   * video loads and the unavailable fallback has a frame to fill.
+   * @default "16 / 9"
    */
   ratio?: string;
+  /**
+   * Draw a play mark over the frame so the thumbnail reads as a video and not a still picture. It
+   * steps aside while a hover preview is playing. Turn it off where the card around the
+   * thumbnail already carries its own play control.
+   * @default true
+   */
+  playGlyph?: boolean;
+  /**
+   * The video's length as the text to show in the corner, already formatted for the page (for
+   * example `"3:20"`). Decoration only: the wrapper's `label` is the name, so put the length in
+   * the `label` too if a screen reader should hear it.
+   */
+  duration?: string;
   /**
    * How the video fills its box, mapped onto CSS `object-fit`. Omitted, the video covers the box
    * (`cover`).

@@ -48,7 +48,7 @@
         <Button
           type="button"
           size="xs"
-          variant="ghost"
+          variant="ghost-danger"
           iconOnly
           label={`Remove quote: ${preview}`}
           data-quote-remove

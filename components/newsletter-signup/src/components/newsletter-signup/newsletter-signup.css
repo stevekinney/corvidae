@@ -1,6 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/button/components/button/button.css';
-@import '@lostgradient/input/components/input/input.css';
 @layer cinder.components {
   /* An email field, a submit button, a privacy line and the form's outcome. It wraps by its own
      width, not the viewport's, so it fits a footer column as well as a closing section. */
@@ -10,17 +8,65 @@
     align-items: stretch;
     gap: var(--cinder-space-2);
     box-sizing: border-box;
+    /* The room there is, up to a form's comfortable width. A definite width here would count in full
+       toward a shrink-to-fit parent's minimum size (its percentage cap is ignored when the parent
+       sizes itself), so on a phone the form pushed its parent, and the page, wider than the
+       screen. A percentage width counts as nothing toward that size, so the form can only ever be
+       as wide as the room it is given. */
     inline-size: 100%;
     max-inline-size: 26rem;
     color: var(--cinder-text-default);
     font-family: var(--cinder-font-sans);
   }
 
+  /* A call to action sizes its actions to their content, so a form that asked for 100% of them
+     would be only as wide as its own content. A sign-up as the actions takes the whole row it is
+     given, and the form's own cap then stops it at a comfortable width. */
+  .cinder-call-to-action__actions:has(> .cinder-newsletter-signup) {
+    align-self: stretch;
+    /* Stretch only fills a flex column; in a grid the row would size to its content, and the field
+       ended short of the banner's text column on a phone. A percentage counts as nothing toward
+       the parent's own size, so this cannot widen the banner. */
+    justify-self: stretch;
+    inline-size: 100%;
+  }
+
+  /* Stacked: the hint explains the field, so it follows the field and the button comes last. The
+     form's box is dropped so the field, hint and button order as one column. */
+  .cinder-newsletter-signup[data-cinder-layout='stacked'] .cinder-newsletter-signup__form {
+    display: contents;
+  }
+
+  .cinder-newsletter-signup[data-cinder-layout='stacked'] .cinder-newsletter-signup__field {
+    order: 1;
+  }
+
+  .cinder-newsletter-signup[data-cinder-layout='stacked'] .cinder-newsletter-signup__note {
+    order: 2;
+  }
+
+  .cinder-newsletter-signup[data-cinder-layout='stacked']
+    .cinder-newsletter-signup__form
+    > .cinder-button {
+    order: 3;
+    align-self: flex-start;
+  }
+
+  .cinder-newsletter-signup[data-cinder-layout='stacked'] .cinder-newsletter-signup__error {
+    order: 4;
+  }
+
   .cinder-newsletter-signup__form {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    /* The button lines up with the field's bottom edge, not with its label. */
+    align-items: flex-end;
     gap: var(--cinder-space-2);
+  }
+
+  /* A stacked button sits under the field and starts where it does. */
+  .cinder-newsletter-signup[data-cinder-layout='stacked'] .cinder-newsletter-signup__form {
+    align-items: flex-start;
   }
 
   /* Inline: the field takes the room the button leaves, and the button drops below it when the
@@ -50,10 +96,22 @@
     color: var(--cinder-status-danger-text);
   }
 
+  /* The outcome is a success: a check and the success text colour, not neutral body copy. */
   .cinder-newsletter-signup__success {
-    color: var(--cinder-text-default);
+    display: flex;
+    align-items: flex-start;
+    gap: var(--cinder-space-2);
+    color: var(--cinder-status-success-text);
     font-size: var(--cinder-text-base);
     font-weight: var(--cinder-font-medium);
+  }
+
+  .cinder-newsletter-signup__success-icon {
+    flex-shrink: 0;
+    /* Centre the icon on the first line of the message. */
+    margin-block-start: calc(
+      (var(--cinder-text-base) * var(--cinder-leading-normal) - var(--cinder-space-4)) / 2
+    );
   }
 
   /* The live region draws nothing until the form succeeds. */

@@ -681,3 +681,82 @@ describe('VideoThumbnail pointer and focus together', () => {
     expect(calls).toEqual(['play', 'play', 'pause']);
   });
 });
+
+describe('VideoThumbnail reads as a video with a stable frame', () => {
+  test('the ratio defaults to 16 / 9 so the frame has a height before the video loads', () => {
+    const { container } = render(VideoThumbnail, { src: SOURCE, label: LABEL });
+    expect(wrapperOf(container).style.aspectRatio).toBe('16 / 9');
+  });
+
+  test('a passed ratio still wins over the default', () => {
+    const { container } = render(VideoThumbnail, { src: SOURCE, label: LABEL, ratio: '4 / 3' });
+    expect(wrapperOf(container).style.aspectRatio).toBe('4 / 3');
+  });
+
+  test('a playable thumbnail draws a decorative play mark, and playGlyph={false} removes it', () => {
+    const shown = render(VideoThumbnail, { src: SOURCE, label: LABEL });
+    const mark = shown.container.querySelector('.cinder-video-thumbnail__play');
+    expect(mark?.getAttribute('aria-hidden')).toBe('true');
+    shown.unmount();
+    const hidden = render(VideoThumbnail, { src: SOURCE, label: LABEL, playGlyph: false });
+    expect(hidden.container.querySelector('.cinder-video-thumbnail__play')).toBeNull();
+  });
+
+  test('an unavailable thumbnail draws no play mark, since there is nothing to play', () => {
+    const { container } = render(VideoThumbnail, { src: 'javascript:alert(1)', label: LABEL });
+    expect(container.querySelector('.cinder-video-thumbnail__play')).toBeNull();
+  });
+
+  test('the mark steps aside while a preview plays and returns when it pauses', async () => {
+    const { container } = render(VideoThumbnail, { src: SOURCE, label: LABEL });
+    const media = videoOf(container);
+    await fireEvent(media, new Event('play'));
+    expect(
+      container.querySelector('.cinder-video-thumbnail__play')?.hasAttribute('data-cinder-playing'),
+    ).toBe(true);
+    await fireEvent(media, new Event('pause'));
+    expect(
+      container.querySelector('.cinder-video-thumbnail__play')?.hasAttribute('data-cinder-playing'),
+    ).toBe(false);
+  });
+
+  test('a duration shows in the corner as decoration', () => {
+    const { container } = render(VideoThumbnail, { src: SOURCE, label: LABEL, duration: '3:20' });
+    const badge = container.querySelector('.cinder-video-thumbnail__duration');
+    expect(badge?.textContent).toBe('3:20');
+    expect(badge?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  test('the frame has an edge so a dark corner does not dissolve into the page', async () => {
+    const css = await Bun.file(new URL('./video-thumbnail.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-video-thumbnail \{[^}]*outline: var\(--cinder-border-width\) solid var\(--cinder-border-muted\);[^}]*outline-offset: calc\(-1 \* var\(--cinder-border-width\)\);/s,
+    );
+  });
+
+  test('the play mark grows on hover of the thumbnail or of the card link over it', async () => {
+    const css = await Bun.file(new URL('./video-thumbnail.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /@media \(hover: hover\) \{\s*\.cinder-video-thumbnail:hover \.cinder-video-thumbnail__play,\s*\.cinder-grid-list__item:has\(\.cinder-grid-list__link:hover\) \.cinder-video-thumbnail__play \{\s*scale: 1\.12;/,
+    );
+  });
+
+  test('the frame is rounded by default, overridable by a card, and square where a card bleeds it to its edge', async () => {
+    const css = await Bun.file(new URL('./video-thumbnail.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-video-thumbnail \{[^}]*border-radius: var\(--cinder-video-thumbnail-radius, var\(--cinder-radius-md\)\);/s,
+    );
+    expect(css).toMatch(
+      /\.cinder-grid-list__item\[data-cinder-media-bleed\] \.cinder-video-thumbnail \{[^}]*border-radius: 0;/s,
+    );
+  });
+});
+
+describe('VideoThumbnail hover cue', () => {
+  test('the picture edge steps up on hover, a cue that holds once the play mark is hidden', async () => {
+    const css = await Bun.file(new URL('./video-thumbnail.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-video-thumbnail:hover,\s*\.cinder-grid-list__item:has\(\.cinder-grid-list__link:hover\) \.cinder-video-thumbnail \{\s*outline-color: var\(--cinder-border-control\);/,
+    );
+  });
+});

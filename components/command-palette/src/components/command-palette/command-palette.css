@@ -58,7 +58,7 @@
     display: flex;
     flex-direction: column;
     background: var(--cinder-surface-raised);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
     overflow: hidden;
     max-height: 60vh;
@@ -108,7 +108,7 @@
     border: none;
     background: transparent;
     color: var(--cinder-text-default);
-    font-size: var(--cinder-text-base);
+    font-size: max(var(--cinder-text-base), var(--_cinder-field-text-floor));
     line-height: var(--cinder-leading-normal);
     padding-block: var(--cinder-space-2-5);
     border-radius: var(--cinder-control-radius);
@@ -148,10 +148,13 @@
     margin: 0;
     padding: var(--cinder-space-1) var(--cinder-space-1-5) var(--cinder-space-2);
     /* The hairline under the search field (row 03c). */
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-gutter: stable;
+    /* No reserved gutter: `stable` held back about 15px for a scrollbar that was not there, so the
+       active row sat 6px from the panel's start edge and 22px from its end. A classic scrollbar
+       takes its width only when the list overflows. */
+    scrollbar-gutter: auto;
     flex: 1;
   }
 
@@ -198,7 +201,7 @@
     align-items: center;
     gap: var(--cinder-space-3-5);
     padding: var(--cinder-space-2) var(--cinder-space-3-5);
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     background: var(--cinder-surface);
     flex-shrink: 0;
     font-size: var(--cinder-text-xs);
@@ -265,9 +268,13 @@
 
   .cinder-command-palette[data-cinder-sheet='docked'] .cinder-command-palette__panel {
     max-height: calc(90dvh - var(--_cinder-keyboard-inset, 0px));
+    /* A fixed height, not the content's: the sheet is anchored to the bottom edge, so a panel that
+       shrinks to its results moves the search field under the person's finger on every keystroke
+       (714px with three results, 762 with none, 538 grouped). Only the listbox changes. */
+    block-size: min(32rem, calc(90dvh - var(--_cinder-keyboard-inset, 0px)));
     padding: var(--cinder-space-2) var(--cinder-space-2)
       max(var(--cinder-space-4), env(safe-area-inset-bottom));
-    border-width: 1px 0 0;
+    border-width: var(--cinder-border-width) 0 0;
     border-radius: var(--cinder-radius-lg) var(--cinder-radius-lg) 0 0;
   }
 
@@ -285,7 +292,7 @@
     gap: var(--cinder-space-2);
     padding-inline: var(--cinder-space-3) var(--cinder-space-1);
     margin-block-end: var(--cinder-space-1);
-    border: 1px solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-md);
   }
 
@@ -296,7 +303,7 @@
 
   .cinder-command-palette[data-cinder-sheet='docked'] .cinder-command-palette__input {
     min-inline-size: 0;
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
   }
 
   .cinder-command-palette[data-cinder-sheet='docked'] .cinder-command-palette__listbox {

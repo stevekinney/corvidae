@@ -54,6 +54,7 @@
   }
 
   .cinder-toast-region[data-cinder-phone] .cinder-toast {
+    inline-size: auto;
     min-inline-size: 0;
     max-inline-size: none;
   }
@@ -115,14 +116,17 @@
     display: flex;
     align-items: center;
     gap: var(--cinder-space-3);
-    min-width: 18rem;
-    max-width: 28rem;
+    /* Every toast in a region is the same width, whatever its words, icon or action, so a stack
+     * reads as one column and a short message never makes a narrower chip beside a longer one. The
+     * viewport caps it where the region has no phone layout. */
+    inline-size: 24rem;
+    max-inline-size: calc(100vw - 2 * var(--cinder-space-4));
     min-block-size: var(--cinder-touch-target-min);
     box-sizing: border-box;
     padding-block: 0;
     padding-inline: var(--cinder-space-4) var(--cinder-space-3);
     background: var(--_cinder-toast-surface);
-    border: 1px solid var(--cinder-border-inverse);
+    border: var(--cinder-border-width) solid var(--cinder-border-inverse);
     border-radius: var(--cinder-radius-lg);
     box-shadow: 0 8px 24px oklch(0% 0 0 / 0.25);
     font-size: var(--cinder-text-sm);
@@ -168,13 +172,31 @@
     }
   }
 
-  /* The variants differ in tone only where it carries meaning: a danger toast is a dark red chip.
-   * Info, success and warning share the inverse chip, so a page words them rather than tints them. */
+  /* A danger toast is a dark red chip; success and warning are tinted more lightly below. Info
+   * keeps the plain inverse chip. */
   .cinder-toast[data-cinder-variant='danger'] {
     --_cinder-toast-surface: color-mix(
       in oklab,
       var(--cinder-surface-inverse) 65%,
       var(--cinder-status-danger-solid)
+    );
+  }
+
+  /* Success and warning take a lighter tint of their own hue, so the tones are told apart by the
+   * chip and not by a small glyph alone. */
+  .cinder-toast[data-cinder-variant='success'] {
+    --_cinder-toast-surface: color-mix(
+      in oklab,
+      var(--cinder-surface-inverse) 80%,
+      var(--cinder-status-success-solid)
+    );
+  }
+
+  .cinder-toast[data-cinder-variant='warning'] {
+    --_cinder-toast-surface: color-mix(
+      in oklab,
+      var(--cinder-surface-inverse) 80%,
+      var(--cinder-status-warning-solid)
     );
   }
 
@@ -189,8 +211,10 @@
   .cinder-toast__spinner {
     display: inline-block;
     flex-shrink: 0;
-    width: var(--cinder-spinner-size-sm, 1rem);
-    height: var(--cinder-spinner-size-sm, 1rem);
+    /* One line of the toast's text: the 1rem a never-declared spinner-size-sm token always fell
+       back to. */
+    width: var(--cinder-space-4);
+    height: var(--cinder-space-4);
     border: 1.5px solid color-mix(in srgb, currentColor 25%, transparent);
     border-top-color: currentColor;
     border-radius: 50%;
@@ -214,15 +238,14 @@
     min-block-size: var(--cinder-control-height-md);
     font: inherit;
     font-weight: var(--cinder-font-semibold);
-    color: color-mix(in oklab, var(--cinder-accent-solid) 35%, var(--cinder-text-inverse));
+    /* One action style on every tone: the chip's own text colour, underlined, so a View on a success
+     * toast and a Try again on a danger toast read as the same control. */
+    color: var(--cinder-text-inverse);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
     cursor: pointer;
     border-radius: var(--cinder-radius-sm);
     flex-shrink: 0;
-  }
-
-  .cinder-toast[data-cinder-variant='danger'] .cinder-toast__action {
-    color: var(--cinder-text-inverse);
-    text-decoration: underline;
   }
 
   /* On touch and on a phone the action keeps its painted height; its 44px target is a hit area
@@ -268,10 +291,14 @@
     appearance: none;
     background: none;
     border: none;
+    /* A real 32px box, not a 20px one with a larger invisible area: the box is what a person aims
+     * at, and it cannot overflow itself at a large text size. The glyph's strength comes from the
+     * colour, not from an opacity that thins it. */
+    min-inline-size: var(--cinder-space-8);
+    min-block-size: var(--cinder-space-8);
     padding: var(--cinder-space-0-5);
     margin: 0;
-    color: currentColor;
-    opacity: 0.8;
+    color: color-mix(in oklab, var(--cinder-text-inverse) 85%, transparent);
     cursor: pointer;
     border-radius: var(--cinder-radius-sm);
     flex-shrink: 0;
@@ -291,18 +318,20 @@
  * Expand the interactive hit area to 44×44 px (WCAG 2.5.5) without affecting
  * layout. Mirrors the alert dismiss treatment.
  */
-  .cinder-toast__dismiss::after {
-    content: '';
-    position: absolute;
-    inset: 50% auto auto 50%;
-    width: 44px;
-    height: 44px;
-    transform: translate(-50%, -50%);
+  @media (any-pointer: coarse) {
+    .cinder-toast__dismiss::after {
+      content: '';
+      position: absolute;
+      inset: 50% auto auto 50%;
+      inline-size: var(--cinder-touch-target-min);
+      block-size: var(--cinder-touch-target-min);
+      transform: translate(-50%, -50%);
+    }
   }
 
   @media (hover: hover) {
     .cinder-toast__dismiss:hover {
-      opacity: 1;
+      color: var(--cinder-text-inverse);
       background: color-mix(in oklch, currentColor 16%, transparent);
     }
   }

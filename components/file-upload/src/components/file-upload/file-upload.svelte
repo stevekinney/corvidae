@@ -32,6 +32,7 @@
     dataTransferHasFiles,
     fileUploadLimit,
     formatAcceptDescription,
+    keepSizesTogether,
     installFilePickerReturnFallback,
     installFileUploadSurfaceActivation,
     synchronizeNativeFileInput,
@@ -52,7 +53,7 @@
     summary,
     rejectionMessage,
     cancelLabel = 'Cancel upload',
-    title = 'Click to upload or drop files',
+    title = 'Drop files here',
     description,
     draggingLabel = 'Drop to add',
     browseLabel = 'Browse files',
@@ -113,7 +114,9 @@
   onDestroy(() => cancelPickerReturnFallback());
   const isDragActive = $derived(dragDepth > 0);
   const renderedEntries = $derived(files ?? internalEntries);
-  const resolvedDescription = $derived(description ?? formatAcceptDescription(accept));
+  const resolvedDescription = $derived(
+    keepSizesTogether(description ?? formatAcceptDescription(accept)),
+  );
   // The compact and button variants say a local rejection as an alert of its own, so those entries
   // leave the rows. The default dropzone keeps them as rows that name the file.
   const alertsForRejections = $derived(variant !== 'dropzone');
@@ -515,6 +518,7 @@
       disabled={field.disabled}
       required={field.required}
       {...rest}
+      tabindex="-1"
       aria-label={inputLabel}
       aria-labelledby={inputLabelledBy}
       aria-describedby={field.describedBy}

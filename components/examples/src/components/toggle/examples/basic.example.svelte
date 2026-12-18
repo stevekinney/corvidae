@@ -15,6 +15,8 @@
 </script>
 
 <Toggle id={fieldId} bind:checked={emailNotifications} label="Email notifications" />
-<p style="margin-top: 0.5rem; color: var(--cinder-text-muted);">
+<p
+  style="margin-block: var(--cinder-space-2) 0; font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);"
+>
   {emailNotifications ? 'Notifications enabled' : 'Notifications disabled'}
 </p>

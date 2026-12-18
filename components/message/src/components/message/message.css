@@ -12,8 +12,11 @@
     padding: var(--cinder-space-3) var(--cinder-space-4);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface);
-    border: 1px solid var(--cinder-border);
-    max-width: 48rem;
+    border: var(--cinder-border-width) solid var(--cinder-border);
+    /* Every role takes the same width rule: as wide as its text, up to a readable maximum. A user
+       message only differs by sitting at the inline end. */
+    inline-size: fit-content;
+    max-inline-size: min(48rem, 100%);
   }
 
   .cinder-message[data-cinder-role='user'] {
@@ -29,6 +32,9 @@
 
   .cinder-message[data-cinder-role='system'] {
     background: var(--cinder-surface-inset);
+    /* A dashed edge is mostly gaps, so it takes the heavier structural tier to stay visible on a
+       dark page (Loupe audit round two, 2026-12-16). */
+    border-color: var(--cinder-border-strong);
     border-style: dashed;
     font-size: var(--cinder-text-sm);
   }

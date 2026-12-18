@@ -16,6 +16,33 @@ describe('createChartGeometry', () => {
     expect(geometry.marginTop).toBeGreaterThan(geometry.marginBottom);
   });
 
+  test('the end margin is no wider than the start margin when the last label is short', () => {
+    const geometry = createChartGeometry(640, 280, {
+      xTickLabels: ['Jan', 'Mar'],
+      yTickLabels: ['0', '20', '40', '60'],
+    });
+    expect(geometry.marginRight).toBeLessThanOrEqual(geometry.marginLeft);
+    expect(geometry.marginRight).toBeLessThan(40);
+  });
+
+  test('a cell chart can fix its end margin so the plot runs to the container edge', () => {
+    const labels = { xTickLabels: ['0 ms', '160 ms'] };
+    const plain = createChartGeometry(640, 280, labels);
+    const fixed = createChartGeometry(640, 280, { ...labels, endMargin: 16 });
+    expect(fixed.marginRight).toBe(16);
+    expect(fixed.plotWidth).toBeGreaterThan(plain.plotWidth);
+  });
+
+  test('an x-axis title does not add outer padding under itself', () => {
+    const labels = { xTickLabels: ['Jan', 'Mar'] };
+    const plain = createChartGeometry(640, 280, labels);
+    const titled = createChartGeometry(640, 280, { ...labels, xAxis: { label: 'Week' } });
+    // The title's own height and gap are added, but not the 16px outer padding as well.
+    const growth = titled.marginBottom - plain.marginBottom;
+    expect(growth).toBeLessThan(26 + 12);
+    expect(growth).toBeGreaterThan(0);
+  });
+
   test('rejects non-finite tick rotations', () => {
     expect(() =>
       createChartGeometry(640, 280, {

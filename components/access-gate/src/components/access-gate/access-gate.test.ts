@@ -427,8 +427,9 @@ describe('AccessGate', () => {
     const runtimeProps = {
       granted: false,
       variant: 'section',
-      reason: 'Requires scope: storage:admin',
+      reason: 'Ask an administrator for access.',
       requirement: 'storage:admin',
+      actions: markupSnippet('<a href="/scopes">See your scopes</a>'),
       role: 'presentation',
       'aria-describedby': 'consumer-description',
       'aria-labelledby': 'consumer-label',
@@ -451,8 +452,9 @@ describe('AccessGate', () => {
     const { container, queryByText, getByText } = render(AccessGate, {
       granted: false,
       variant: 'section',
-      reason: 'Requires scope: storage:admin',
+      reason: 'Ask an administrator for access.',
       requirement: 'storage:admin',
+      actions: markupSnippet('<a href="/scopes">See your scopes</a>'),
       children: markupSnippet('<button type="button">Delete bucket</button>'),
     });
 
@@ -461,7 +463,7 @@ describe('AccessGate', () => {
 
     expect(queryByText('Delete bucket')).toBeNull();
     expect(getByText('Section locked')).not.toBeNull();
-    expect(getByText('Requires scope: storage:admin')).not.toBeNull();
+    expect(getByText('Ask an administrator for access.')).not.toBeNull();
     expect(getByText('requires storage:admin')).not.toBeNull();
     expect(requirement).not.toBeNull();
     expect(section).not.toBeNull();

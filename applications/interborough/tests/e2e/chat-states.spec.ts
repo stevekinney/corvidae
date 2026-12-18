@@ -1266,7 +1266,7 @@ if (CAPTURING) {
       await openStatesChat(page, request, 'reversible-with-why');
       const approval = page.locator('[data-chat-approval-open]');
       await expect(approval).toBeVisible();
-      await expect(approval).not.toContainText("Can't be undone");
+      await expect(approval).not.toContainText('Can’t be undone');
       await expect(approval.getByText('Changes things', { exact: true })).toBeVisible();
       const why = approval.getByRole('button', { name: /Why the agent wants to do this/ });
       await expect(why).toHaveAttribute('aria-expanded', 'false');
@@ -1322,7 +1322,7 @@ if (CAPTURING) {
             'Changes things',
           );
           await expect(approval.locator('.cinder-approval-card__irreversible')).toHaveText(
-            "Can't be undone",
+            'Can’t be undone',
           );
         }
       };

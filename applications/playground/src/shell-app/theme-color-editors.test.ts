@@ -524,7 +524,7 @@ describe('dependent roles', () => {
 });
 
 describe('the border-ink editor previews every tier it drives', () => {
-  // The skeleton fill is a 12% step of the same ink (light sweep L#2), so the ink editor
+  // The skeleton fill is a 16% step of the same ink (light sweep L#2), so the ink editor
   // previews it with the border tiers.
   test('alphaStepsOf finds every step of the border ink, lightest first', () => {
     // The light tiers Cinder ships since light mode stopped reading faded (owner, 2026-11-19).
@@ -532,10 +532,11 @@ describe('the border-ink editor previews every tier it drives', () => {
     expect(alphaStepsOf(summaryEnvelope, 'border.ink')).toEqual([
       { path: 'modal.edge', alpha: 0.05 },
       { path: 'border.muted', alpha: 0.09 },
-      { path: 'skeleton.background', alpha: 0.12 },
       { path: 'border', alpha: 0.16 },
-      { path: 'control.border.disabled', alpha: 0.16 },
+      { path: 'skeleton.background', alpha: 0.16 },
       { path: 'border.strong', alpha: 0.24 },
+      // The disabled control edge rose from 16% to 28% (Loupe audit round three, 2026-12-16).
+      { path: 'control.border.disabled', alpha: 0.28 },
       { path: 'border.control.quiet', alpha: 0.48 },
       { path: 'border.control', alpha: 0.5 },
       { path: 'border.control.hover', alpha: 0.6 },
@@ -543,7 +544,11 @@ describe('the border-ink editor previews every tier it drives', () => {
       { path: 'border.contrast.hover', alpha: 0.76 },
     ]);
     // Not border-specific: any alpha step over the edited color is previewed.
+    // The soft accent fills are steps of the solid accent too (Loupe audit round two, 2026-12-16).
     expect(alphaStepsOf(summaryEnvelope, 'accent.solid')).toEqual([
+      { path: 'accent.soft.background', alpha: 0.16 },
+      { path: 'accent.soft.background.hover', alpha: 0.2 },
+      { path: 'accent.soft.background.active', alpha: 0.26 },
       { path: 'accent.border', alpha: 0.4 },
     ]);
     expect(alphaStepsOf(summaryEnvelope, 'surface.raised')).toEqual([]);
@@ -592,10 +597,10 @@ describe('the border-ink editor previews every tier it drives', () => {
     expect(shipped.map((step) => step.path)).toEqual([
       'modal.edge',
       'border.muted',
-      'skeleton.background',
       'border',
-      'control.border.disabled',
+      'skeleton.background',
       'border.strong',
+      'control.border.disabled',
       'border.control.quiet',
       'border.control',
       'border.control.hover',

@@ -21,6 +21,7 @@
   } from '../../_internal/chart/chart-focus-ring.ts';
   import { ChartInteraction } from '../../_internal/chart/chart-interaction.svelte.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
+  import ChartState from '../_chart-state/chart-state.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { LineChartProps } from './line-chart.types.ts';
@@ -70,6 +71,16 @@
     if (!rootElement) return;
     return interaction.observeResize(rootElement);
   });
+
+  // With more than one series, each line after the first is drawn dashed in a distinct pattern,
+  // so two series differ by more than hue (colour-blind readers, greyscale prints). A single
+  // series stays solid.
+  const SERIES_DASH_PATTERNS = [undefined, '7 4', '2 4'] as const;
+  function lineDash(seriesId: string): string | undefined {
+    if (series.length < 2) return undefined;
+    const index = series.findIndex((candidate) => candidate.id === seriesId);
+    return SERIES_DASH_PATTERNS[index % SERIES_DASH_PATTERNS.length];
+  }
 
   const model = $derived(
     createCartesianModel({
@@ -179,6 +190,7 @@
   style:--_cinder-chart-background={model.theme.background}
   aria-label={label}
   aria-describedby={descriptionId}
+  aria-busy={loading || undefined}
 >
   {#if description}
     <p id={descriptionId} class="cinder-line-chart__description">{description}</p>
@@ -187,14 +199,22 @@
   {#if legendVisible(legendPosition, series.length) && legendPosition === 'top'}
     <div class="cinder-line-chart__legend" aria-label="Series">
       {#each series as item, index (item.id)}
-        <button
-          type="button"
-          aria-pressed={!hiddenSeriesIds.includes(item.id)}
-          onclick={() => (hiddenSeriesIds = interaction.toggleSeries(hiddenSeriesIds, item.id))}
-        >
-          <span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
-          ></span>{item.label}
-        </button>
+        {#if series.length === 1}
+          <!-- Hiding the only series would blank the chart, so it is a plain key, not a toggle. -->
+          <div class="cinder-line-chart__legend-key">
+            <span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
+            ></span>{item.label}
+          </div>
+        {:else}
+          <button
+            type="button"
+            aria-pressed={!hiddenSeriesIds.includes(item.id)}
+            onclick={() => (hiddenSeriesIds = interaction.toggleSeries(hiddenSeriesIds, item.id))}
+          >
+            <span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
+            ></span>{item.label}
+          </button>
+        {/if}
       {/each}
     </div>
   {/if}
@@ -205,13 +225,9 @@
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
-      <div class="cinder-line-chart__state">
-        {#if loadingContent}{@render loadingContent()}{:else}Loading chart…{/if}
-      </div>
+      <ChartState kind="loading" message="Loading chart…" content={loadingContent} />
     {:else if model.empty}
-      <div class="cinder-line-chart__state">
-        {#if empty}{@render empty()}{:else}No chart data{/if}
-      </div>
+      <ChartState kind="empty" message="No chart data" content={empty} />
     {/if}
     <svg
       viewBox={`0 0 ${interaction.measuredWidth} ${height}`}
@@ -292,6 +308,7 @@
                   class="cinder-line-chart__line"
                   d={item.path}
                   stroke={item.color}
+                  stroke-dasharray={lineDash(item.id)}
                   aria-hidden="true"
                   data-cinder-series={item.id}
                 />
@@ -334,13 +351,14 @@
             {#if keyboardEnabled}
               {#each model.targets as target (target.id)}
                 <!-- Line charts use circle focus targets centered on the data point. -->
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (A data point takes focus so a keyboard reader reaches its value and tooltip; it does nothing when pressed, so it is an image, not a button.) -->
                 <circle
                   class="cinder-line-chart__focus-target"
                   cx={target.x}
                   cy={target.y}
                   r="8"
                   tabindex="0"
-                  role="button"
+                  role="img"
                   data-cinder-target-id={target.id}
                   data-cinder-series-id={target.seriesId}
                   data-cinder-focus-ring-active={pointFocusRing && focusRingTarget?.id === target.id
@@ -422,6 +440,7 @@
         id={`${rootId}-tooltip`}
         target={interaction.activeTarget}
         geometry={model.geometry}
+        targets={model.targets}
         content={tooltip}
       />
     {/if}
@@ -440,7 +459,7 @@
         model.tableRows.length,
         model.targets.length,
       )}
-      headers={['Series', 'X', 'Value']}
+      headers={['Series', xAxis?.label ?? 'Category', 'Value']}
       rows={model.tableRows.map((row) => ({
         id: row.id,
         header: row.seriesLabel,
@@ -454,14 +473,22 @@
   {#if legendVisible(legendPosition, series.length) && legendPosition === 'bottom'}
     <div class="cinder-line-chart__legend" aria-label="Series">
       {#each series as item, index (item.id)}
-        <button
-          type="button"
-          aria-pressed={!hiddenSeriesIds.includes(item.id)}
-          onclick={() => (hiddenSeriesIds = interaction.toggleSeries(hiddenSeriesIds, item.id))}
-        >
-          <span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
-          ></span>{item.label}
-        </button>
+        {#if series.length === 1}
+          <!-- Hiding the only series would blank the chart, so it is a plain key, not a toggle. -->
+          <div class="cinder-line-chart__legend-key">
+            <span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
+            ></span>{item.label}
+          </div>
+        {:else}
+          <button
+            type="button"
+            aria-pressed={!hiddenSeriesIds.includes(item.id)}
+            onclick={() => (hiddenSeriesIds = interaction.toggleSeries(hiddenSeriesIds, item.id))}
+          >
+            <span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
+            ></span>{item.label}
+          </button>
+        {/if}
       {/each}
     </div>
   {/if}

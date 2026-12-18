@@ -6,7 +6,8 @@
   "tags": ["layout", "separator"],
   "useWhen": [
     "Visually separating sections of a card, list, or toolbar without adding heading-level structure.",
-    "Splitting a row of inline controls (e.g. a button-group toolbar) with a vertical rule."
+    "Splitting a row of inline controls (e.g. a button-group toolbar) with a vertical rule.",
+    "Labelling a break (such as a date) or placing an inline action such as Add in the line, via children."
   ],
   "avoidWhen": [
     { "reason": "The split between sections deserves a heading — use section-heading instead." },

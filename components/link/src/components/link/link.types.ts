@@ -33,10 +33,12 @@ export type LinkProps = Omit<HTMLAnchorAttributes, 'class' | 'href' | 'target' |
   href?: string;
   /**
    * Controls text-decoration behavior.
-   * - `'always'` — underline is always visible.
-   * - `'hover'` — underline appears on hover and focus (default).
-   * - `'none'` — underline is never shown.
-   * @default "hover"
+   * - `'always'` — underline is always visible (default).
+   * - `'hover'` — underline appears on hover and focus, for a link whose position or chevron already
+   *   marks it as one; the default of the `more` variant.
+   * - `'none'` — underline is never shown. Use it only where the surrounding layout (a card, a
+   *   tag) is the cue; colour alone does not mark a link.
+   * @default "always" ("hover" for `variant="more"`)
    */
   underline?: LinkUnderline;
   /**

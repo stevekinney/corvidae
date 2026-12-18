@@ -279,6 +279,13 @@
   // The Done detail is the record of a decision: eyebrow, question, who decided and when, the input
   // and the result. What the tool is and what approving would do are asked only while it is open.
   const detailDone = $derived(layout === 'detail' && isDecidedState && showCardOutcome);
+  // An approval that expired, was canceled or is unavailable will never run, so a line warning that
+  // approving "can't be undone" would contradict the notice beside it ("Nothing was refunded").
+  const approvalWillNotRun = $derived(
+    effectiveState === 'expired' ||
+      effectiveState === 'cancelled' ||
+      effectiveState === 'unavailable',
+  );
   // A read-only approval says why only when there is something to say: the outcome line already
   // names a decision, so a sentence repeating the state would just be noise.
   const readonlySummary = $derived(
@@ -302,7 +309,7 @@
     }
     return describeCountdown(expirationTimestamp, currentTime);
   });
-  // The same deadline as a narrow card writes it, so it shares a line with "Can't be undone".
+  // The same deadline as a narrow card writes it, so it shares a line with "Can’t be undone".
   const expirationTextShort = $derived(
     expirationText === undefined || expirationTimestamp === undefined || currentTime === undefined
       ? undefined
@@ -830,11 +837,11 @@
       {@render filesTouchedSection()}
       {@render argumentsPreviewSection()}
 
-      {#if !detailDone && (tool.irreversible || consequence !== undefined)}
+      {#if !detailDone && !approvalWillNotRun && (tool.irreversible || consequence !== undefined)}
         <p class="cinder-approval-card__detail-risk">
           <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />
           <span>
-            {#if tool.irreversible}<span class="cinder-approval-card__undone">Can't be undone.</span
+            {#if tool.irreversible}<span class="cinder-approval-card__undone">Can’t be undone.</span
               >{' '}{/if}{#if consequence !== undefined}<span
                 class="cinder-approval-card__consequence"
                 dir="auto">{consequence}</span
@@ -852,6 +859,7 @@
           requestKey={idempotencyKey}
           toolName={tool.label ?? tool.name}
           irreversible={tool.irreversible === true}
+          dangerous={tool.risk === 'high'}
           {rememberScope}
           bind:reason
           {noteInitiallyOpen}
@@ -938,7 +946,7 @@
               {/if}
             </svelte:element>
             <!-- One line says what runs and how risky it is: "Issue refund issue-refund, Dangerous,
-                 Can't be undone". A title without a question already names the tool. -->
+                 Can’t be undone". A title without a question already names the tool. -->
             <p class="cinder-approval-card__risk-line">
               {#if question !== undefined}<span class="cinder-approval-card__keep"
                   >{#if tool.label !== undefined}<span class="cinder-approval-card__tool-label"
@@ -947,7 +955,7 @@
                   ></span
                 >{' '}{/if}<span class="cinder-approval-card__risk-word">{riskWord}</span
               >{#if tool.irreversible}{' '}
-                <span class="cinder-approval-card__undone">Can't be undone</span>
+                <span class="cinder-approval-card__undone">Can’t be undone</span>
               {/if}
             </p>
             {#if consequence !== undefined}
@@ -1048,6 +1056,8 @@
             idBase={rootId}
             requestKey={idempotencyKey}
             toolName={tool.label ?? tool.name}
+            irreversible={tool.irreversible === true}
+            dangerous={tool.risk === 'high'}
             {rememberScope}
             bind:reason
             {noteInitiallyOpen}

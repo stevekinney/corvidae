@@ -65,12 +65,14 @@ A source that is not `https:`, `http:` or `blob:`, or that fails to load, replac
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional class names merged with `.cinder-video-thumbnail`. |
+| `duration` | `string` | no | — | The video's length as the text to show in the corner, already formatted for the page (for example `"3:20"`). Decoration only: the wrapper's `label` is the name, so put the length in the `label` too if a screen reader should hear it. |
 | `fit` | `"contain"` \| `"cover"` \| `"fill"` \| `"none"` \| `"scale-down"` | no | — | How the video fills its box, mapped onto CSS `object-fit`. Omitted, the video covers the box (`cover`). |
 | `label` | `string` | yes | — | Accessible name of the video, the counterpart of `Image`'s `alt`. Pass `label=""` for a decorative thumbnail whose card already names the video. |
+| `playGlyph` | `boolean` | no | `true` | Draw a play mark over the frame so the thumbnail reads as a video and not a still picture. It steps aside while a hover preview is playing. Turn it off where the card around the thumbnail already carries its own play control. |
 | `poster` | `string` | no | — | Image shown until playback starts. With it set, `posterTime` does not seek. |
 | `posterTime` | `number` | no | — | Second of the video to show, once its length is known, when no `poster` is set; also where a preview rests when hover or focus ends. Defaults to the start for the resting position. A negative, `NaN` or infinite value is ignored: nothing seeks and a preview rests on the start. A value past the end of the video shows the last frame. |
 | `previewOnHover` | `boolean` | no | — | Play the video while the pointer or focus is on the preview host, and pause it, back on `posterTime`, when neither the pointer nor focus is on it. Touch never starts a preview. The host is the closest `GridListItem` (the whole card, since its stretched link takes the pointer over the thumbnail), else the closest link or button, else the thumbnail itself. Nothing plays under `prefers-reduced-motion: reduce`. |
-| `ratio` | `string` | no | — | CSS aspect-ratio applied to the wrapper (e.g. `'16 / 9'`) so layout is stable while the video loads. |
+| `ratio` | `string` | no | `"16 / 9"` | CSS aspect-ratio applied to the wrapper (e.g. `'16 / 9'`) so layout is stable while the video loads and the unavailable fallback has a frame to fill. |
 | `src` | `string` | yes | — | Media source. Only `https:`, `http:`, and `blob:` URLs load; any other scheme shows the unavailable glyph, or `fallback`. No `#t=` fragment is added: use `posterTime` to choose the frame. |
 | `fallback` | `(opaque)` | no | — | Rendered in place of the `<video>` when the source is unavailable: a scheme other than `https:`, `http:` or `blob:`, or a load error. Omitted, the inset shows a muted video-off glyph. The wrapper keeps the `label` either way. Not expressible in JSON Schema; see the component types for the signature. |
 

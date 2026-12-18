@@ -698,7 +698,7 @@ describe('Combobox filtering', () => {
       expect(container.querySelector('[role="option"]')?.outerHTML ?? null).toBeNull();
       const emptyState = container.querySelector('.cinder-combobox__empty');
       const panel = emptyState?.closest('.cinder-popover') as HTMLElement | null;
-      expect(emptyState?.textContent?.trim()).toBe('No results');
+      expect(emptyState?.textContent?.trim()).toBe('No results for “zzz”');
       expect(emptyState?.hasAttribute('role')).toBe(false);
       expect(emptyState?.hasAttribute('aria-selected')).toBe(false);
       expect(emptyState?.hasAttribute('aria-disabled')).toBe(false);
@@ -734,7 +734,7 @@ describe('Combobox filtering', () => {
     expect(statusElement).not.toBeNull();
     expect(ids).toContain(statusElement!.id);
     expect(statusElement?.getAttribute('role')).toBe('status');
-    expect(statusElement?.textContent?.trim()).toBe('No results');
+    expect(statusElement?.textContent?.trim()).toBe('No results for “zzz”');
     // Exactly one status region announces "No results" — it must not also be
     // nested inside the `role="listbox"` panel (that panel's fake option was
     // the COR-499 defect: two elements duplicating the same announcement).
@@ -1486,5 +1486,36 @@ describe('Combobox — required', () => {
     expect(marker?.textContent).toBe('');
     const input = container.querySelector('#req-combobox');
     expect(input?.getAttribute('aria-required')).toBe('true');
+  });
+});
+
+describe('Combobox trigger and list styling (layout cannot run here)', () => {
+  async function css(): Promise<string> {
+    return Bun.file(new URL('./combobox.css', import.meta.url)).text();
+  }
+
+  test('a picker value wraps instead of truncating, so it never leaves the field at 200% text', async () => {
+    const source = await css();
+    const rule = /\.cinder-combobox__trigger-value \{([^}]*)\}/.exec(source)?.[1] ?? '';
+    expect(rule).toContain('overflow-wrap: anywhere');
+    expect(rule).not.toContain('nowrap');
+    expect(rule).not.toContain('ellipsis');
+  });
+
+  test('a docked sheet lets its content shrink to the sheet cap so the list scrolls', async () => {
+    const source = await css();
+    expect(source).toMatch(
+      /\[data-cinder-sheet='docked'\] \.cinder-combobox__content \{[^}]*max-block-size: none/,
+    );
+  });
+
+  test('a list that scrolls shades the edge where more rows wait', async () => {
+    const source = await css();
+    const rule = /\.cinder-combobox__listbox \{([^}]*)\}/.exec(source)?.[1] ?? '';
+    expect(rule).toContain('local');
+    expect(rule).toContain('scroll-shade');
+    // A thin line, never a band that covers the next row: the shade is shorter than its cover.
+    expect(rule).toContain('0.25rem scroll');
+    expect(rule).not.toContain('0.5rem scroll');
   });
 });

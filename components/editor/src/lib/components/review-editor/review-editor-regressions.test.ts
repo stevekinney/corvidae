@@ -428,3 +428,11 @@ describe('comment sidebar clear-all focus', () => {
     expect(commentSidebarSource).toContain('id={documentCommentTriggerId}');
   });
 });
+
+describe('the comments toggle names an element when the sidebar is closed too', () => {
+  test('a closed sidebar leaves an empty hidden element under the id the toggle controls', () => {
+    expect(implementationSource).toMatch(
+      /\{:else\}\s*<!--[^>]*-->\s*<div id="\{id\}-sidebar" hidden><\/div>/,
+    );
+  });
+});

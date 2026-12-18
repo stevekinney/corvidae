@@ -474,6 +474,7 @@
   wireTriggerAria={false}
   closeOnEscape={false}
   widthMode="match-anchor"
+  sheetBelow={false}
   class="cinder-autocomplete__panel"
 >
   {#if loading}

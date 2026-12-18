@@ -22,6 +22,31 @@ The canonical use case is **vertical dividers between toolbar groups**—for exa
 </div>
 ```
 
+### With content
+
+Pass `children` to draw a label or an action in the line. The line runs on both sides of the content by default; `labelAlign="start"` puts the content first, and `labelAlign="end"` puts it last. Children are ignored on a vertical divider.
+
+```svelte
+<script lang="ts">
+  import { Button, Divider } from '@lostgradient/cinder';
+</script>
+
+<!-- A text label -->
+<Divider>
+  {#snippet children()}Today{/snippet}
+</Divider>
+
+<!-- A button in the line -->
+<Divider>
+  {#snippet children()}<Button variant="secondary" size="sm" label="Add" />{/snippet}
+</Divider>
+
+<!-- A start-aligned section label -->
+<Divider labelAlign="start">
+  {#snippet children()}Notifications{/snippet}
+</Divider>
+```
+
 ## Props
 
 <!-- generated:props:start -->
@@ -31,8 +56,10 @@ The canonical use case is **vertical dividers between toolbar groups**—for exa
 | `class` | `string` | no | — | Additional class names merged with `.cinder-divider`. |
 | `decorative` | `boolean` | no | `true` | When `true` the element is hidden from assistive technology. |
 | `inset` | `boolean` | no | `false` | Shortens the rule by `--cinder-space-2` on the perpendicular axis. |
+| `labelAlign` | `"center"` \| `"start"` \| `"end"` | no | `"center"` | Where the content sits along the line. Only used with `children`. |
 | `orientation` | `"horizontal"` \| `"vertical"` | no | `"horizontal"` | Layout axis the rule spans. |
 | `tone` | `"subtle"` \| `"strong"` | no | `"subtle"` | Visual weight of the divider line. |
+| `children` | `(opaque)` | no | — | Content drawn in the line, such as a text label or a Button. Horizontal only. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

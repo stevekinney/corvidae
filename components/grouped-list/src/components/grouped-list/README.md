@@ -44,6 +44,7 @@ When the group shows only part of a set (the latest events of a run, the first f
 | --- | --- | --- | --- | --- |
 | `addLabel` | `string` | no | `"Add an item"` | Accessible name of the quick-add input. |
 | `addPlaceholder` | `string` | no | — | Placeholder text of the quick-add input. Left unset, it shows the label. |
+| `addSubmitLabel` | `string` | no | `"Add"` | Label of the button that commits the quick-add text. It shows only while the field holds text, so a person on a phone, with no visible Enter key, can see how to add the entry. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-grouped-list`. |
 | `footer` | `string` | no | — | A note drawn under the group, outside its surface and on its edge, in small muted text. |
 | `header` | `string` | no | — | A header drawn above the group, outside its surface and on its edge, in small muted text. It also names the list. |

@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "segment",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "inside-segmented-control",
+      "title": "Segments inside a segmented control",
+      "description": "A Segment is one option of a SegmentedControl and renders only inside one. Each carries its own value, and a disabled segment stays quiet next to the chosen one.",
+      "code": "<script lang=\"ts\">\n  import { Segment, SegmentedControl } from '@lostgradient/cinder';\n\n  let period = $state('monthly');\n</script>\n\n<SegmentedControl id=\"segment-billing\" selectionMode=\"single\" bind:value={period} label=\"Billing period\">\n  <Segment value=\"monthly\">Monthly</Segment>\n  <Segment value=\"annual\">Annual</Segment>\n  <Segment value=\"lifetime\" disabled>Lifetime</Segment>\n</SegmentedControl>\n"
+    }
+  ]
+}

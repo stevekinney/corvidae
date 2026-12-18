@@ -267,7 +267,7 @@
     padding-inline-end: calc(5rem + var(--cinder-space-3));
     padding-block-end: calc(var(--cinder-space-3) + 1.5rem + var(--cinder-space-3));
     font-family: inherit;
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
     background: var(--cinder-control-background);

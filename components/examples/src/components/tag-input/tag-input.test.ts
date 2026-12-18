@@ -1156,3 +1156,75 @@ describe('TagInput flat', () => {
     ).toBe(false);
   });
 });
+
+describe('TagInput remove target, empty list and read-only treatment', () => {
+  test('the remove button is at least 24px and grows with the text size', async () => {
+    const css = await Bun.file(
+      new URL('../../../../tag-input/src/components/tag-input/tag-input.css', import.meta.url),
+    ).text();
+    const remove = declarationsFor(css, '.cinder-tag-input__remove');
+    expect(remove.get('inline-size')).toBe('max(1.5rem, 1.5em)');
+    expect(remove.get('block-size')).toBe('max(1.5rem, 1.5em)');
+    expect(remove.get('flex')).toBe('none');
+  });
+
+  test('an empty chip list takes no room, so the placeholder starts at the field inset', async () => {
+    const css = await Bun.file(
+      new URL('../../../../tag-input/src/components/tag-input/tag-input.css', import.meta.url),
+    ).text();
+    expect(
+      declarationsFor(css, '.cinder-tag-input__listbox:not(:has(> .cinder-tag-input__chip))').get(
+        'display',
+      ),
+    ).toBe('none');
+  });
+
+  test('a read-only field is marked and drawn without a box', async () => {
+    const { container } = render(TagInput, { value: ['One'], readonly: true });
+    expect(container.querySelector('.cinder-tag-input')?.hasAttribute('data-readonly')).toBe(true);
+    const css = await Bun.file(
+      new URL('../../../../tag-input/src/components/tag-input/tag-input.css', import.meta.url),
+    ).text();
+    const readonly = declarationsFor(
+      css,
+      '.cinder-tag-input[data-readonly] .cinder-tag-input__control',
+    );
+    expect(readonly.get('background')).toBe('transparent');
+    expect(readonly.get('border-color')).toBe('transparent');
+  });
+
+  test('a field with a max shows how many of them are used, and one without shows no count', () => {
+    const capped = render(TagInput, { value: ['One'], max: 3 });
+    expect(capped.container.querySelector('.cinder-tag-input__count')?.textContent?.trim()).toBe(
+      '1 of 3 added',
+    );
+    cleanup();
+    const open = render(TagInput, { value: ['One'] });
+    expect(open.container.querySelector('.cinder-tag-input__count')).toBeNull();
+  });
+
+  test('a long chip wraps in full, never clamped, and keeps the whole tag in its title', async () => {
+    const long = 'x'.repeat(120);
+    const { container } = render(TagInput, { value: [long] });
+    expect(container.querySelector('.cinder-tag-input__chip-label')?.getAttribute('title')).toBe(
+      long,
+    );
+    const css = await Bun.file(
+      new URL('../../../../tag-input/src/components/tag-input/tag-input.css', import.meta.url),
+    ).text();
+    const label = declarationsFor(css, '.cinder-tag-input__chip-label');
+    expect(label.get('-webkit-line-clamp')).toBeUndefined();
+    expect(label.get('overflow')).toBeUndefined();
+    expect(label.get('overflow-wrap')).toBe('anywhere');
+    expect(label.get('white-space')).toBeUndefined();
+  });
+});
+
+test('a chip yields width and keeps a fixed radius so a long tag wraps inside it', async () => {
+  const css = await Bun.file(
+    new URL('../../../../tag-input/src/components/tag-input/tag-input.css', import.meta.url),
+  ).text();
+  const rule = css.match(/^\s*\.cinder-tag-input__chip\s*\{([^}]*)\}/m)?.[1] ?? '';
+  expect(rule).toContain('min-inline-size: 0;');
+  expect(rule).toContain('border-radius: var(--cinder-radius-lg);');
+});

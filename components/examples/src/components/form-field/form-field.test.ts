@@ -132,7 +132,7 @@ describe('FormField rendering', () => {
     expect(container.querySelector('[id$="-error"]')).toBeNull();
   });
 
-  test('renders required marker with aria-hidden when required is set', () => {
+  test('renders an asterisk, hidden from assistive technology, when required is set', () => {
     const { container } = render(FormField, {
       props: { id: 'name', label: 'Name', required: true, children: emptySnippet },
     });
@@ -356,5 +356,74 @@ describe('FormField context via probe', () => {
     expect(probe?.getAttribute('data-label-id')).toBeNull();
     expect(probe?.getAttribute('data-described-by')).toBeNull();
     expect(probe?.getAttribute('data-invalid')).toBeNull();
+  });
+});
+
+describe('FormField label association', () => {
+  const sliderLike = createRawSnippet(() => ({
+    render: () => `<div role="slider" id="quality-thumb" tabindex="0"></div>`,
+    setup: () => {},
+  }));
+  const inputChild = createRawSnippet(() => ({
+    render: () => `<input id="name" />`,
+    setup: () => {},
+  }));
+  const idCarryingSlider = createRawSnippet(() => ({
+    render: () => `<div role="slider" id="quality" tabindex="0"></div>`,
+    setup: () => {},
+  }));
+
+  test('a labelable child keeps a <label for> pointing at it', async () => {
+    const { container } = render(FormField, {
+      props: { id: 'name', label: 'Name', children: inputChild },
+    });
+    await Promise.resolve();
+    const label = container.querySelector('.cinder-form-field__label');
+    expect(label?.localName).toBe('label');
+    expect(label?.getAttribute('for')).toBe('name');
+  });
+
+  test('a child that cannot be labelled gets a caption tied by aria-labelledby, never a for', async () => {
+    const { container } = render(FormField, {
+      props: { id: 'quality', label: 'Quality', children: idCarryingSlider },
+    });
+    await Promise.resolve();
+    const caption = container.querySelector('.cinder-form-field__label');
+    expect(caption?.localName).toBe('span');
+    expect(caption?.hasAttribute('for')).toBe(false);
+    expect(caption?.id).toBe('quality-label');
+    expect(container.querySelector('#quality')?.getAttribute('aria-labelledby')).toBe(
+      'quality-label',
+    );
+  });
+
+  test('a field whose id matches no element is drawn as a caption rather than a dangling label', async () => {
+    const { container } = render(FormField, {
+      props: { id: 'quality', label: 'Quality', children: sliderLike },
+    });
+    await Promise.resolve();
+    const caption = container.querySelector('.cinder-form-field__label');
+    expect(caption?.localName).toBe('span');
+    expect(caption?.hasAttribute('for')).toBe(false);
+  });
+
+  test('labelAsCaption false forces the label even for a non-labelable child', async () => {
+    const { container } = render(FormField, {
+      props: { id: 'quality', label: 'Quality', labelAsCaption: false, children: idCarryingSlider },
+    });
+    await Promise.resolve();
+    expect(container.querySelector('.cinder-form-field__label')?.localName).toBe('label');
+  });
+
+  test('a child that names itself keeps its own aria-labelledby', async () => {
+    const named = createRawSnippet(() => ({
+      render: () => `<div role="slider" id="quality" aria-labelledby="other" tabindex="0"></div>`,
+      setup: () => {},
+    }));
+    const { container } = render(FormField, {
+      props: { id: 'quality', label: 'Quality', children: named },
+    });
+    await Promise.resolve();
+    expect(container.querySelector('#quality')?.getAttribute('aria-labelledby')).toBe('other');
   });
 });

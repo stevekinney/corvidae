@@ -34,6 +34,7 @@
   import { buildComponentHref, readFocusModeFromSearch } from './shell-app/routing.ts';
   import { persistScrollPosition } from './shell-app/sidebar-scroll.ts';
   import { createEventSource } from './shell-app/event-source.svelte.ts';
+  import { openFirstOwnerPopup } from './snapshot-open-owner-menu.ts';
   import { readAdvertisedLiveReloadUrl } from './shell-app/live-reload-advertisement.ts';
   import { splitReadmeHtml } from './split-readme-html.ts';
   import StaticCodeBlock from './component-page-static-code-block.svelte';
@@ -114,6 +115,12 @@
      */
     componentName?: string;
     examples?: CinderExampleDescriptor[];
+    /**
+     * The root component whose examples `examples` lists, when this page documents a compound part
+     * with no example of its own. A snapshot then shows the part in use through its root's
+     * examples and says so, instead of showing its name alone.
+     */
+    exampleOwner?: string | undefined;
     snapshotMode?: boolean;
     documentation?: ComponentDocumentationPayload | null;
     documentationError?: string | null;
@@ -152,6 +159,7 @@
     previewOnly = false,
     componentName: componentNameProp,
     examples: examplesProp,
+    exampleOwner,
     snapshotMode: snapshotModeProp,
     documentation: documentationProp,
     documentationError: documentationErrorProp,
@@ -981,6 +989,7 @@
       debounceMs: 100,
       events: liveReloadEvents,
     })}
+    {@attach exampleOwner === undefined ? undefined : openFirstOwnerPopup()}
   >
     {#if examples.length === 0}
       <!-- Components without `*.example.svelte` files have nothing to mount. The
@@ -990,6 +999,13 @@
            deterministic, contrast-safe content. -->
       <h1 class="snapshot-empty-heading">{humanizeComponentName(componentName)}</h1>
     {:else}
+      {#if exampleOwner !== undefined}
+        <p class="snapshot-owner-note" data-snapshot-owner-note>
+          {humanizeComponentName(componentName)} is a part of {humanizeComponentName(exampleOwner)}
+          and has no examples of its own. The first {humanizeComponentName(exampleOwner)} example is drawn
+          open so the part is visible in use.
+        </p>
+      {/if}
       {#each examples as { scenario } (scenario)}
         <div
           class="example-preview"
@@ -3294,6 +3310,13 @@
     font-weight: var(--cinder-font-weight-semibold);
     /* Explicit token (not `inherit`) so contrast is computed against the white
        snapshot surface, keeping axe's color-contrast check green. */
+    color: var(--cinder-text-default);
+  }
+
+  .snapshot-owner-note {
+    margin: 0;
+    font-family: var(--cinder-font-sans);
+    font-size: var(--cinder-text-sm);
     color: var(--cinder-text-default);
   }
 

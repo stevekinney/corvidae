@@ -186,6 +186,8 @@ describe('KeyValueEditor', () => {
     expect(remove.classList).toContain('cinder-button');
     expect(remove.hasAttribute('data-cinder-icon-only')).toBe(true);
     expect(remove.textContent?.trim()).toBe('');
+    // It rests with its own fill and rule, so a person can see where to press.
+    expect(remove.hasAttribute('data-cinder-quiet')).toBe(false);
     // Three grid cells, key field, value field, Remove: the narrow layout places them by position.
     expect(remove.parentElement?.children).toHaveLength(3);
     expect(remove.parentElement?.lastElementChild).toBe(remove);
@@ -248,7 +250,9 @@ describe('KeyValueEditor', () => {
     expect(css).toContain(
       'grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) var(--cinder-control-height-md);',
     );
-    expect(css).toContain('@container cinder-key-value-editor (max-width: 20rem)');
+    // 24rem, not 20rem: side by side in a 23rem editor each box cut a masked token short (Loupe
+    // audit round four, 2026-12-17).
+    expect(css).toContain('@container cinder-key-value-editor (max-width: 24rem)');
     expect(css).toMatch(/__row > :nth-child\(3\) \{\s*grid-column: 2;\s*grid-row: 1;/);
     const source = readFileSync(
       new URL(
@@ -474,5 +478,35 @@ describe('KeyValueEditor as a labelled group (row 33q)', () => {
         'code',
       );
     }
+  });
+});
+
+describe('KeyValueEditor stylesheet contract', () => {
+  const css = readFileSync(new URL('./key-value-editor.css', import.meta.url), 'utf8');
+
+  test('a bare editor is bounded instead of stretching its boxes across a wide form', () => {
+    expect(css).toMatch(/\.cinder-key-value-editor \{[^}]*max-inline-size: 40rem/);
+  });
+
+  test('a phone-width editor gives the name box as much room as the value box', () => {
+    expect(css).toMatch(
+      /@container cinder-key-value-editor \(max-width: 30rem\) \{[^@]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\) var\(--cinder-control-height-md\)/,
+    );
+  });
+});
+
+describe('KeyValueEditor spare row', () => {
+  test('the empty last row invites a new pair in the column names, and filled rows have no placeholder', () => {
+    const { container } = render(KeyValueEditor, {
+      entries: [{ id: 'a', key: 'PORT', value: '80' }],
+      keyLabel: 'Name',
+    });
+    const inputs = [...container.querySelectorAll('input')];
+    expect(inputs.map((input) => input.getAttribute('placeholder'))).toEqual([
+      null,
+      null,
+      'Add name',
+      'Add value',
+    ]);
   });
 });

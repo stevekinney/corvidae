@@ -30,7 +30,7 @@ const { default: ActionRendererFixture } =
   await import('@lostgradient/approval-card/components/approval-card/approval-card-action-renderer.fixture.svelte');
 const approvalCardSchema = readComponentSchema('approval-card');
 const { default: CodeHighlighterContextFixture } =
-  await import('@lostgradient/cinder/test/fixtures/code-highlighter-context-fixture.svelte');
+  await import('@lostgradient/code-block/test/fixtures/code-highlighter-context-fixture.svelte');
 
 afterEach(() => {
   cleanup();
@@ -540,9 +540,13 @@ describe('ApprovalCard', () => {
 
     const editToggle = getByRole('button', { name: 'Approve with edits' });
     expect(editToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(queryByRole('button', { name: 'Approve' })).not.toBeNull();
 
     await fireEvent.click(editToggle);
     expect(editToggle.getAttribute('aria-expanded')).toBe('true');
+    // The edit panel's own confirm is the one way to approve while it is open, so a second Approve
+    // beside it cannot send the original arguments by mistake.
+    expect(queryByRole('button', { name: 'Approve' })).toBeNull();
 
     const textarea = requiredInstance(getByLabelText('Edited arguments JSON'), HTMLTextAreaElement);
     expect(textarea.value).toContain('"force": false');
@@ -1398,7 +1402,7 @@ describe('ApprovalCard card layout anatomy', () => {
     );
     expect(container.querySelector('.cinder-approval-card__tool-line')).toBeNull();
     expect(squash(container.querySelector('.cinder-approval-card__risk-line')?.textContent)).toBe(
-      "Issue refund issue-refund Dangerous Can't be undone",
+      'Issue refund issue-refund Dangerous Can’t be undone',
     );
     expect(container.querySelector('.cinder-approval-card__consequence')?.textContent).toBe(
       'Sends $42.00 back to the original card',
@@ -1418,6 +1422,16 @@ describe('ApprovalCard card layout anatomy', () => {
     expect(queryByRole('checkbox')).toBeNull();
   });
 
+  test('keeps the read-only summary flat: no border, radius, padding or fill of its own', () => {
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8');
+    const rules = [...css.matchAll(/\.cinder-approval-card__readonly-summary[^{]*\{([^}]*)\}/g)];
+
+    expect(rules.length).toBeGreaterThan(0);
+    for (const [, body] of rules) {
+      expect(body).not.toMatch(/(^|[\s;])(border[a-z-]*|padding[a-z-]*|background[a-z-]*)\s*:/);
+    }
+  });
+
   test('never fills the header with a warning or danger colour', () => {
     const css = readFileSync(
       new URL(
@@ -1430,7 +1444,7 @@ describe('ApprovalCard card layout anatomy', () => {
     expect(css).not.toMatch(/\[data-cinder-risk='high'\] \.cinder-approval-card__header/);
     expect(css).not.toMatch(/readonly-summary\[data-cinder-state='denied'\]/);
     // Only the inline failure message is red-toned; no surface or header ever is.
-    // The facts line's "Can't be undone" is the one other danger text, never a fill.
+    // The facts line's "Can’t be undone" is the one other danger text, never a fill.
     expect(
       css
         .replace(/\.cinder-approval-card__failure \{[^}]*\}/, '')
@@ -1522,7 +1536,7 @@ describe('ApprovalCard row layout', () => {
     );
     expect(
       squash(container.querySelector('.cinder-approval-card__irreversible')?.textContent),
-    ).toBe("Can't be undone");
+    ).toBe('Can’t be undone');
     expect(squash(container.querySelector('.cinder-approval-card__line')?.textContent)).toBe(
       'Issue refund issue-refund Dangerous Approval from Tool runner 4 min ago',
     );
@@ -1633,7 +1647,7 @@ describe('ApprovalCard row layout', () => {
       'Dangerous',
     );
     expect(container.querySelector('.cinder-approval-card__irreversible')?.textContent).toBe(
-      "Can't be undone",
+      'Can’t be undone',
     );
     expect(container.querySelector('.cinder-approval-card__undone')).toBeNull();
     expect(container.querySelector('.cinder-approval-card__tool-label')?.textContent).toBe(
@@ -1679,7 +1693,9 @@ describe('ApprovalCard row layout', () => {
   });
 
   test('Deny is secondary and Approve is the only primary action', () => {
-    const { getByRole, container } = render(ApprovalCard, { props: refundRow() });
+    const { getByRole, container } = render(ApprovalCard, {
+      props: refundRow({ tool: { name: 'issue-refund', label: 'Issue refund', risk: 'medium' } }),
+    });
 
     expect(
       getByRole('button', { name: 'Deny' }).classList.contains('button-variant-secondary'),
@@ -1688,6 +1704,15 @@ describe('ApprovalCard row layout', () => {
       getByRole('button', { name: 'Approve' }).classList.contains('button-variant-primary'),
     ).toBe(true);
     expect(container.querySelectorAll('.button-variant-primary')).toHaveLength(1);
+  });
+
+  test('Approve on an action that cannot be undone wears the danger face from the start', () => {
+    const { getByRole, container } = render(ApprovalCard, { props: refundRow() });
+
+    expect(
+      getByRole('button', { name: 'Approve' }).classList.contains('button-variant-danger'),
+    ).toBe(true);
+    expect(container.querySelectorAll('.button-variant-primary')).toHaveLength(0);
   });
 
   test('approve and deny forward resolutions without a note', async () => {
@@ -1927,7 +1952,7 @@ describe('ApprovalCard row layout', () => {
     await fireEvent.click(getByRole('button', { name: 'Add note' }));
 
     const field = requiredInstance(getByLabelText('Note Optional'), HTMLTextAreaElement);
-    expect(field.placeholder).toBe('Add a note for the agent or the record');
+    expect(field.placeholder).toBe('Add a note');
     expect(
       getByText('Saved with your decision. If you deny, the agent reads it as the reason.'),
     ).not.toBeNull();
@@ -2054,7 +2079,7 @@ describe('ApprovalCard row layout', () => {
         consequence: undefined,
         state: 'unavailable',
         unavailableReason:
-          "Release helper is unavailable, so this can't be answered now. It returns when the Demo plugin is enabled.",
+          'Release helper is unavailable, so this can’t be answered now. It returns when the Demo plugin is enabled.',
       }),
     });
 
@@ -2072,7 +2097,7 @@ describe('ApprovalCard row layout', () => {
     ).toEqual(['Version 2.4', 'Changes 12']);
     expect(
       getByText(
-        "Release helper is unavailable, so this can't be answered now. It returns when the Demo plugin is enabled.",
+        'Release helper is unavailable, so this can’t be answered now. It returns when the Demo plugin is enabled.',
       ),
     ).not.toBeNull();
     expect(queryByRole('button', { name: 'Deny' })).toBeNull();
@@ -2084,7 +2109,7 @@ describe('ApprovalCard row layout', () => {
 
   test('the decision layout keeps unavailable requester context distinct and puts its input before the reason', () => {
     const reason =
-      "Release helper is unavailable, so this can't be answered now. It returns when the Demo plugin is enabled.";
+      'Release helper is unavailable, so this can’t be answered now. It returns when the Demo plugin is enabled.';
     const { container, getByText, queryByRole } = render(ApprovalCard, {
       props: refundRow({
         layout: 'decision',
@@ -2253,7 +2278,7 @@ describe('ApprovalCard decision risk', () => {
 });
 
 describe('ApprovalCard detail consequence and Done record', () => {
-  test("sets Can't be undone. in semibold in the consequence line", () => {
+  test('sets Can’t be undone. in semibold in the consequence line', () => {
     const css = readFileSync(
       new URL(
         '../../../../approval-card/src/components/approval-card/approval-card.css',
@@ -2283,7 +2308,7 @@ describe('ApprovalCard detail consequence and Done record', () => {
 
     expect(container.querySelector('.cinder-approval-card__detail-tool')).toBeNull();
     expect(container.querySelector('.cinder-approval-card__detail-risk')).toBeNull();
-    expect(container.textContent).not.toContain("Can't be undone");
+    expect(container.textContent).not.toContain('Can’t be undone');
     expect(container.querySelector('.cinder-approval-card__detail-eyebrow')).not.toBeNull();
     expect(container.querySelector('.cinder-payload-inspector')).not.toBeNull();
     expect(squash(container.querySelector('.cinder-approval-card__result')?.textContent)).toBe(
@@ -2296,7 +2321,7 @@ describe('ApprovalCard detail consequence and Done record', () => {
       props: refundRow({
         layout: 'detail',
         onResolve: mock(),
-        failure: { summary: "Couldn't deny.", detail: "Interborough couldn't reach the agent." },
+        failure: { summary: 'Couldn’t deny.', detail: 'Interborough couldn’t reach the agent.' },
       }),
     });
 
@@ -2307,8 +2332,8 @@ describe('ApprovalCard detail consequence and Done record', () => {
 
 describe('ApprovalCard answers in flight, failed and read-only', () => {
   const approveFailure = {
-    summary: "Couldn't approve.",
-    detail: "Interborough couldn't reach the agent. Nothing was refunded.",
+    summary: 'Couldn’t approve.',
+    detail: 'Interborough couldn’t reach the agent. Nothing was refunded.',
   };
 
   describe('a row decided on another page while it was shown waiting (Chat frame r)', () => {
@@ -2442,25 +2467,23 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
 
         const alert = getByRole('alert');
         expect(squash(alert.textContent)).toBe(
-          "Couldn't approve. Interborough couldn't reach the agent. Nothing was refunded.",
+          'Couldn’t approve. Interborough couldn’t reach the agent. Nothing was refunded.',
         );
-        expect(alert.querySelector('strong')?.textContent).toBe("Couldn't approve.");
+        expect(alert.querySelector('strong')?.textContent).toBe('Couldn’t approve.');
         expect(queryByRole('button', { name: /try again/i })).toBeNull();
         expect(getByRole('article').getAttribute('data-cinder-state')).toBe('pending');
 
         await fireEvent.click(getByRole('button', { name: 'Approve' }));
-        if (layout === 'row' || layout === 'detail') {
-          expect(onResolve).not.toHaveBeenCalled();
-          await fireEvent.click(getByRole('button', { name: /Press again to approve/i }));
-        }
+        expect(onResolve).not.toHaveBeenCalled();
+        await fireEvent.click(getByRole('button', { name: /Press again to approve/i }));
         expect(onResolve).toHaveBeenCalledWith({ decision: 'approve', remember: false });
       });
 
       test('a failure with only a summary writes just the summary', () => {
         const { getByRole } = render(ApprovalCard, {
-          props: refundRow({ layout, failure: { summary: "Couldn't deny." } }),
+          props: refundRow({ layout, failure: { summary: 'Couldn’t deny.' } }),
         });
-        expect(squash(getByRole('alert').textContent)).toBe("Couldn't deny.");
+        expect(squash(getByRole('alert').textContent)).toBe('Couldn’t deny.');
       });
 
       test('an expired approval is read-only and says when it expired', () => {
@@ -2649,7 +2672,7 @@ describe('ApprovalCard detail layout', () => {
       'It wants to run Issue refund issue-refund Dangerous',
     );
     expect(squash(container.querySelector('.cinder-approval-card__detail-risk')?.textContent)).toBe(
-      "Can't be undone. Sends $42.00 back to the original card",
+      'Can’t be undone. Sends $42.00 back to the original card',
     );
 
     const order = [
@@ -2697,8 +2720,8 @@ describe('ApprovalCard detail layout', () => {
     const { container, getByRole } = render(ApprovalCard, {
       props: detailProps({
         failure: {
-          summary: "Couldn't approve.",
-          detail: "Interborough couldn't reach the agent. Nothing was refunded.",
+          summary: 'Couldn’t approve.',
+          detail: 'Interborough couldn’t reach the agent. Nothing was refunded.',
         },
         onResolve: mock(),
       }),
@@ -2839,7 +2862,7 @@ describe('ApprovalCard line wrapping', () => {
       'utf8',
     );
 
-    // The facts line may wrap between its pieces, so a phone never clips "Can't be undone" at the
+    // The facts line may wrap between its pieces, so a phone never clips "Can’t be undone" at the
     // card's edge; each piece stays whole and keeps the comma that follows it.
     expect(css).not.toMatch(/\.cinder-approval-card__line-facts \{[^}]*white-space: nowrap/);
     expect(css).toMatch(/\.cinder-approval-card__keep \{\s*white-space: nowrap;/);
@@ -3055,7 +3078,7 @@ describe('ApprovalCard failure message', () => {
       const { getByRole } = render(ApprovalCard, {
         props: refundRow({
           layout,
-          failure: { summary: "Couldn't deny.", detail: "Interborough couldn't reach the agent." },
+          failure: { summary: 'Couldn’t deny.', detail: 'Interborough couldn’t reach the agent.' },
         }),
       });
 
@@ -3063,9 +3086,9 @@ describe('ApprovalCard failure message', () => {
       expect(alert.classList.contains('cinder-alert')).toBe(true);
       expect(alert.classList.contains('cinder-approval-card__failure')).toBe(true);
       expect(alert.getAttribute('data-cinder-variant')).toBe('danger');
-      expect(alert.querySelector('strong')?.textContent).toBe("Couldn't deny.");
+      expect(alert.querySelector('strong')?.textContent).toBe('Couldn’t deny.');
       expect(squash(alert.textContent)).toBe(
-        "Couldn't deny. Interborough couldn't reach the agent.",
+        'Couldn’t deny. Interborough couldn’t reach the agent.',
       );
     });
   }
@@ -3346,6 +3369,56 @@ describe('ApprovalCard receipt details', () => {
     // Outside the details the note stays muted.
     expect(css).toMatch(
       /\.cinder-approval-card__decision-note \{[^}]*color: var\(--cinder-text-muted\);/u,
+    );
+  });
+});
+
+describe('ApprovalCard sizing', () => {
+  test('the action buttons share one height floor, and the file copy glyph is a full icon', () => {
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\.cinder-approval-card__action-buttons \.cinder-button \{\s*min-block-size: var\(--cinder-control-height-md\);/,
+    );
+    const copy = css.slice(
+      css.indexOf('.cinder-approval-card__file .cinder-approval-card__file-copy {'),
+    );
+    const body = copy.slice(0, copy.indexOf('}'));
+    expect(body).toContain('font-size: 1rem');
+    expect(body).not.toMatch(/\n\s*padding:/);
+  });
+});
+
+describe('ApprovalCard round three', () => {
+  test('an expired detail does not warn that approving cannot be undone', () => {
+    const { container } = render(ApprovalCard, {
+      props: refundRow({
+        layout: 'detail',
+        state: 'expired',
+        notice: 'This approval expired, so nothing was refunded.',
+      }),
+    });
+
+    expect(container.querySelector('.cinder-approval-card__detail-risk')).toBeNull();
+    expect(container.textContent).not.toContain('Can’t be undone');
+  });
+
+  test('a pending detail still warns that approving cannot be undone', () => {
+    const { container } = render(ApprovalCard, { props: refundRow({ layout: 'detail' }) });
+
+    expect(container.textContent).toContain('Can’t be undone');
+  });
+
+  test('the edit panel draws no box of its own around the JSON editor', () => {
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8');
+    const rule = css.match(/\n {2}\.cinder-approval-card__editor \{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('display: flex');
+    expect(rule).not.toMatch(/border:|background:|padding:/);
+  });
+
+  test('the note toggle draws its focus ring inside the button, clear of the clipping surface', () => {
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\.cinder-button\.cinder-approval-card__note-toggle:focus-visible \{[^}]*outline-offset: calc\(-1 \* var\(--cinder-ring-width\)\);[^}]*box-shadow: inset 0 0 0 var\(--cinder-ring-width\)/s,
     );
   });
 });

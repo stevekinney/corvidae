@@ -101,6 +101,30 @@ describe('JsonSchemaEditor — Diff tab source contract', () => {
     expect(disclosureSource.match(/<Collapsible/g)?.length).toBe(3);
   });
 
+  test('every disclosure is a flat row on the card, so frames never nest inside the editor card', async () => {
+    const sources = await Promise.all(
+      [
+        './property-editor.svelte',
+        './property-editor-constraints.svelte',
+        './property-list.svelte',
+      ].map((file) => Bun.file(new URL(file, import.meta.url)).text()),
+    );
+    const source = sources.join('\n');
+    // A framed Collapsible inside the card put a third and fourth border inside the editor card.
+    const collapsibles = source.match(/<Collapsible[^>]*>/g) ?? [];
+    expect(collapsibles.length).toBe(4);
+    for (const tag of collapsibles) expect(tag).toContain('variant="flat"');
+  });
+
+  test('the Add $ref button is the same size and shape as every other Add button', async () => {
+    const source = await Bun.file(new URL('./property-editor.svelte', import.meta.url)).text();
+    const addRef =
+      /<Button\s+variant="secondary"\s+size="sm"[^]*?\{#snippet leadingIcon\(\)\}<Plus[^]*?Add \$ref/.exec(
+        source,
+      );
+    expect(addRef).not.toBeNull();
+  });
+
   test('json-schema-editor-impl.svelte scopes form validation count to the form view', async () => {
     const source = await Bun.file(
       new URL('./json-schema-editor-impl.svelte', import.meta.url),
@@ -1499,5 +1523,55 @@ describe('JsonSchemaEditor — the fields form (COR-2432, row 65s)', () => {
     expect(narrow).toMatch(/\.cinder-jse-property-row__menu \{\s*display: inline-flex;/);
     expect(narrow).toMatch(/\.cinder-jse-property-row__key-meta \{\s*display: flex;/);
     expect(narrow).toContain('.cinder-jse-property-row__type,');
+  });
+});
+
+describe('JsonSchemaEditor — unknown type and column tracks', () => {
+  test('a schema naming a type that is not a JSON Schema type shows it, not a blank select', () => {
+    const { container } = render(JsonSchemaEditorImplementation, {
+      props: { id: 'unknown-type', defaultSchema: { type: 'not-a-real-type' } as never },
+    });
+    const select = container.querySelector<HTMLSelectElement>('select[id$="-type-select"]');
+    expect(select?.selectedOptions[0]?.textContent).toContain('not-a-real-type');
+  });
+
+  test('the property table has fixed column tracks so its headings never shift between schemas', async () => {
+    const css = await Bun.file(new URL('./json-schema-editor.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-table\.cinder-jse-property-table \{\s*table-layout: fixed;/);
+    expect(css).toMatch(/__type-heading \{\s*inline-size: 7rem;/);
+  });
+});
+
+describe('JsonSchemaEditor round-three layout', () => {
+  test('the property table is frameless inside the editor card, so no box nests in a box', async () => {
+    const source = await Bun.file(new URL('./property-list.svelte', import.meta.url)).text();
+    expect(source).toMatch(/<Table\s+frameless\b/);
+    const css = await Bun.file(new URL('./json-schema-editor.css', import.meta.url)).text();
+    expect(css).not.toMatch(
+      /\.cinder-table-scroll:not\(\[data-cinder-frameless\]\) \{\s*border: var/,
+    );
+  });
+
+  test('the row expander answers hover and press, and a narrow Required column leaves Field its room', async () => {
+    const css = await Bun.file(new URL('./json-schema-editor.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-jse-property-row__trigger:hover \.cinder-jse-property-row__name \{\s*text-decoration: underline;/,
+    );
+    expect(css).toMatch(
+      /\.cinder-jse-property-row__trigger:active \.cinder-jse-property-row__name \{\s*text-decoration: underline;/,
+    );
+    expect(css).toMatch(/max-width: 36rem\)[^]*?__required-heading \{\s*inline-size: 5rem;/);
+  });
+
+  test('a compile warning is written out under the badge, not only in a tooltip touch cannot open', async () => {
+    const source = await Bun.file(new URL('./json-schema-toolbar.svelte', import.meta.url)).text();
+    expect(source).toContain('cinder-jse-toolbar__compile-warning');
+    expect(source).toContain('{editorState.validationResult.compileError}');
+  });
+
+  test('a compile warning that restates a listed error is printed once, with no second badge', async () => {
+    const source = await Bun.file(new URL('./json-schema-toolbar.svelte', import.meta.url)).text();
+    expect(source).toContain('{#if compileWarningIsNew}');
+    expect(source).toMatch(/compileError\.includes\(validationError\.message\)/);
   });
 });

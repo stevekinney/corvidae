@@ -28,5 +28,7 @@
   yField="actual"
   valueField="count"
   colorScale="sequential"
+  legendLabel="Count"
+  rowHeader="Actual"
   dataTableVisibility="visible"
 />

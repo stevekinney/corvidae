@@ -93,6 +93,7 @@
     branchOutcomeSummary,
     branchStartsCollapsed,
     hasProgress,
+    progressPercent,
     hiddenNestedStepLabel,
     isCurrent,
     isTerminal,
@@ -518,7 +519,7 @@
           {#if !narrative}
             <Badge
               class="cinder-run-step-timeline__status"
-              variant={badgeVariant(step.status)}
+              variant={step.rewound ? 'neutral' : badgeVariant(step.status)}
               size="xs"
               aria-label={`Status: ${statusLabel(step.status)}`}
             >
@@ -593,7 +594,7 @@
             {#each note.lines as line, index (index)}
               <p class="cinder-run-step-timeline__note-line">
                 {#if index === 0 && note.label !== undefined && note.label !== ''}<span
-                    class="cinder-run-step-timeline__note-label">{note.label}{', '}</span
+                    class="cinder-run-step-timeline__note-label">{note.label}{': '}</span
                   >{/if}{line}{#if note.streaming && index === note.lines.length - 1}<span
                     class="cinder-run-step-timeline__cursor"
                     aria-hidden="true"
@@ -611,6 +612,9 @@
               size="sm"
               ariaLabel={`${step.label} progress`}
             />
+            <span class="cinder-run-step-timeline__progress-value" aria-hidden="true"
+              >{progressPercent(step)}%</span
+            >
           </div>
         {/if}
 
@@ -619,7 +623,11 @@
             {#each metadata as item (item.term)}
               <div class="cinder-run-step-timeline__meta-row">
                 <dt class="cinder-run-step-timeline__meta-term">{item.term}</dt>
-                <dd class="cinder-run-step-timeline__meta-definition">{item.definition}</dd>
+                <dd class="cinder-run-step-timeline__meta-definition">
+                  {#if item.iso !== undefined}<time datetime={item.iso} title={item.iso}
+                      >{item.definition}</time
+                    >{:else}{item.definition}{/if}
+                </dd>
               </div>
             {/each}
           </dl>
@@ -631,6 +639,7 @@
               <Collapsible
                 idBase={runStepDetailIdBase(row, detail)}
                 trigger={detail.label}
+                variant="flat"
                 open={detail.open ?? false}
                 {...detail.onToggle ? { onToggle: detail.onToggle } : {}}
               >

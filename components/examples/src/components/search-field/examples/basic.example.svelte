@@ -11,9 +11,11 @@
   let fieldId = $derived(`${mountIdPrefix ?? uid}-field`);
 </script>
 
-<SearchField
-  id={fieldId}
-  aria-label="Search components"
-  value="cinder"
-  placeholder="Filter by name"
-/>
+<div style="max-inline-size: 24rem;">
+  <SearchField
+    id={fieldId}
+    aria-label="Search components"
+    value="cinder"
+    placeholder="Filter by name"
+  />
+</div>

@@ -5,13 +5,22 @@
  * Image with initials fallback. Sizes: xs|sm|md|lg|xl. Shapes: circle|square.
  * ======================================== */
 
+  /* The size token is a minimum, never a fixed box: initials that grow under larger text or user
+   * text-spacing overrides push the box out (aspect-ratio keeps it square) instead of being clipped
+   * (UI-223). The image is the one child that fills the box exactly, so it takes the token size. */
   .cinder-avatar {
+    --_cinder-avatar-size: 2.5rem;
+
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
+    min-inline-size: var(--_cinder-avatar-size);
+    min-block-size: var(--_cinder-avatar-size);
+    aspect-ratio: 1;
     overflow: hidden;
     background: var(--cinder-surface-inset);
-    border: 1px solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     color: var(--cinder-text-muted);
     font-weight: var(--cinder-font-medium);
     user-select: none;
@@ -27,49 +36,65 @@
   }
 
   .cinder-avatar[data-cinder-size='xs'] {
-    width: 1.5rem;
-    height: 1.5rem;
+    --_cinder-avatar-size: 1.5rem;
+
     font-size: var(--cinder-text-xs);
   }
 
   .cinder-avatar[data-cinder-size='sm'] {
-    width: 2rem;
-    height: 2rem;
+    --_cinder-avatar-size: 2rem;
+
     font-size: var(--cinder-text-xs);
   }
 
   .cinder-avatar[data-cinder-size='md'] {
-    width: 2.5rem;
-    height: 2.5rem;
+    --_cinder-avatar-size: 2.5rem;
+
     font-size: var(--cinder-text-sm);
   }
 
   .cinder-avatar[data-cinder-size='lg'] {
-    width: 3rem;
-    height: 3rem;
+    --_cinder-avatar-size: 3rem;
+
     font-size: var(--cinder-text-base);
   }
 
   .cinder-avatar[data-cinder-size='xl'] {
-    width: 4rem;
-    height: 4rem;
+    --_cinder-avatar-size: 4rem;
+
     font-size: var(--cinder-text-lg);
   }
 
   .cinder-avatar__image {
-    width: 100%;
-    height: 100%;
+    flex: none;
+    inline-size: calc(var(--_cinder-avatar-size) - 2 * var(--cinder-border-width));
+    block-size: calc(var(--_cinder-avatar-size) - 2 * var(--cinder-border-width));
     object-fit: cover;
     display: block;
   }
 
   .cinder-avatar__initials {
+    padding-inline: var(--cinder-space-0-5);
+    /* The box is square from its width (aspect-ratio), so a line box taller than the glyphs, which
+     * is what doubled text produces, would overflow it by a few pixels (UI-223, round four). */
+    line-height: 1;
     text-transform: uppercase;
     letter-spacing: var(--cinder-tracking-wide);
   }
 
+  /* A 24px disc has about 22px inside its edge, which the two letters plus the wide tracking and the
+   * side padding crowded against the border. The smallest size drops the tracking and the padding
+   * (the type stays at the 12px step, never smaller), so the pair sits inside the circle with room. */
+  .cinder-avatar[data-cinder-size='xs'] .cinder-avatar__initials {
+    padding-inline: 0;
+    letter-spacing: 0;
+  }
+
+  /* The person glyph shown when there is neither an image nor a name, so an avatar is never a blank disc. */
   .cinder-avatar__placeholder {
-    width: 100%;
-    height: 100%;
+    display: block;
+    flex: none;
+    inline-size: calc(var(--_cinder-avatar-size) * 0.6);
+    block-size: calc(var(--_cinder-avatar-size) * 0.6);
   }
 }

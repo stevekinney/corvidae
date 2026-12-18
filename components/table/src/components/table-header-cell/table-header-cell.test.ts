@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -73,6 +73,20 @@ describe('TableHeaderCell', () => {
     expect(container.querySelector('th')?.getAttribute('data-cinder-align')).toBe('left');
   });
 
+  test('a header with no align takes the alignment its column cells declare', async () => {
+    const { flushSync } = await import('svelte');
+    const { container } = render(Fixture, { cellAlign: 'right' });
+    flushSync();
+    expect(container.querySelector('th')?.getAttribute('data-cinder-align')).toBe('right');
+  });
+
+  test('an explicit header align wins over its column cells', async () => {
+    const { flushSync } = await import('svelte');
+    const { container } = render(Fixture, { cellAlign: 'right', align: 'left' });
+    flushSync();
+    expect(container.querySelector('th')?.getAttribute('data-cinder-align')).toBe('left');
+  });
+
   test('align="right" reflects on the header cell', () => {
     const { container } = render(Fixture, { align: 'right' });
     expect(container.querySelector('th')?.getAttribute('data-cinder-align')).toBe('right');
@@ -123,5 +137,27 @@ describe('TableHeaderCell', () => {
     expect(headerCell?.getAttribute('aria-sort')).toBe('none');
     // The cinder class must always be present.
     expect(headerCell?.classList.contains('cinder-table__header-cell')).toBe(true);
+  });
+
+  // Round 4: a sorted column at a scroll edge had its caret under the fade.
+  test('sorting a column scrolls its header into view, clear of the scroll fade', async () => {
+    const { fireEvent } = await import('@testing-library/svelte');
+    const calls: unknown[] = [];
+    const restoreScrollIntoView = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'scrollIntoView',
+      function (this: HTMLElement, options?: unknown) {
+        calls.push([this.tagName, options]);
+      },
+    );
+    try {
+      const { container } = render(Fixture, { sortable: true });
+      await fireEvent.click(container.querySelector('button.cinder-table__sort-button')!);
+      expect(calls).toEqual([['TH', { inline: 'nearest', block: 'nearest' }]]);
+    } finally {
+      restoreScrollIntoView();
+    }
+    const tableCss = readFileSync(new URL('../table/table.css', import.meta.url), 'utf8');
+    expect(tableCss).toContain('scroll-margin-inline: var(--cinder-space-4);');
   });
 });

@@ -195,3 +195,70 @@ describe('KeyboardShortcuts', () => {
     expect(intro?.textContent).toBe('Press ? anytime to view this list.');
   });
 });
+
+describe('KeyboardShortcuts key tokens', () => {
+  const tokenGroups = [
+    {
+      label: 'General',
+      shortcuts: [
+        { action: 'Open command palette', keys: ['mod', 'K'] },
+        { action: 'Go back', keys: ['Alt', 'left'] },
+      ],
+    },
+  ];
+
+  function platformIs(platform: string): void {
+    Object.defineProperty(globalThis.navigator, 'platform', {
+      value: platform,
+      configurable: true,
+    });
+    Object.defineProperty(globalThis.navigator, 'userAgentData', {
+      value: undefined,
+      configurable: true,
+    });
+  }
+
+  test('on an Apple platform mod draws Command and speaks it', async () => {
+    platformIs('MacIntel');
+    const { container } = render(KeyboardShortcuts, { groups: tokenGroups });
+    await Promise.resolve();
+    expect(container.querySelector('kbd')?.textContent?.trim()).toBe('⌘');
+    expect(container.querySelector('.cinder-sr-only')?.textContent).toBe('Command plus K');
+  });
+
+  test('mod and arrow names draw platform glyphs and derive the spoken label', () => {
+    platformIs('Linux x86_64');
+    const { container } = render(KeyboardShortcuts, { groups: tokenGroups });
+    const chips = Array.from(container.querySelectorAll('kbd')).map((chip) => chip.textContent);
+    // An arrow is drawn as an icon, so its chip has no text and names its direction instead.
+    expect(chips.map((text) => text?.trim())).toEqual(['Ctrl', 'K', 'Alt', '']);
+    const arrowChip = container.querySelector('kbd[data-cinder-arrow]');
+    expect(arrowChip?.getAttribute('data-cinder-arrow')).toBe('left');
+    expect(arrowChip?.querySelector('svg.cinder-kbd__arrow')).not.toBeNull();
+    const spoken = Array.from(container.querySelectorAll('.cinder-sr-only')).map(
+      (node) => node.textContent,
+    );
+    expect(spoken).toEqual(['Control plus K', 'Alt plus Left arrow']);
+  });
+
+  test('a literal key and an explicit keysLabel are left as written', () => {
+    const { container } = render(KeyboardShortcuts, {
+      groups: [
+        { label: 'G', shortcuts: [{ action: 'Save', keys: ['Ctrl', 'S'], keysLabel: 'Custom' }] },
+      ],
+    });
+    expect(container.querySelector('.cinder-sr-only')?.textContent).toBe('Custom');
+    expect(container.querySelector('kbd')?.textContent?.trim()).toBe('Ctrl');
+  });
+});
+
+describe('KeyboardShortcuts row padding', () => {
+  test('a row keeps a clear step of padding inside the list border', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { declarationsFor } = await import('@lostgradient/component-tooling/test/css.ts');
+    const css = readFileSync(new URL('./keyboard-shortcuts.css', import.meta.url), 'utf8');
+    expect(declarationsFor(css, '.cinder-keyboard-shortcuts__row').get('padding')).toBe(
+      'var(--cinder-space-2) var(--cinder-space-3)',
+    );
+  });
+});

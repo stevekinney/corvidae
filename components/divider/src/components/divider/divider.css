@@ -47,6 +47,44 @@
 
   /* The default (subtle) tone uses the muted border token already set on the base rule. */
 
+  /* ---- With content (a label or action drawn in the line) ---- */
+
+  .cinder-divider[data-cinder-orientation='horizontal'][data-cinder-content] {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-3);
+    height: auto;
+    background-color: transparent;
+  }
+
+  .cinder-divider__line {
+    flex: 1 1 0;
+    min-inline-size: var(--cinder-space-4);
+    block-size: var(--cinder-border-width);
+    background-color: var(--cinder-border-muted);
+  }
+
+  .cinder-divider[data-cinder-tone='strong'] .cinder-divider__line {
+    background-color: var(--cinder-border-strong);
+  }
+
+  .cinder-divider__content {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    min-inline-size: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
+    line-height: var(--cinder-leading-none);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-divider__line {
+      background-color: CanvasText;
+    }
+  }
+
   /* ---- Reset <hr> browser defaults ---- */
 
   hr.cinder-divider {

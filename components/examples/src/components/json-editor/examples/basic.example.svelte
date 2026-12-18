@@ -13,10 +13,12 @@
   let value = $state('{\n  "region": "us-west-2",\n  "dryRun": true\n}');
 </script>
 
-<JsonEditor
-  id={fieldId}
-  label="Request payload"
-  description="Enter the JSON body sent with the request."
-  {value}
-  onValueChange={(nextValue) => (value = nextValue)}
-/>
+<div style="max-inline-size: 36rem;">
+  <JsonEditor
+    id={fieldId}
+    label="Request payload"
+    description="Enter the JSON body sent with the request."
+    {value}
+    onValueChange={(nextValue) => (value = nextValue)}
+  />
+</div>

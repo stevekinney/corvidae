@@ -17,7 +17,32 @@
     background: var(--cinder-surface-inset);
     border-radius: var(--cinder-radius-md);
     padding: var(--cinder-space-3);
+    /* The rows answer to the viewer's own width, so a long key stacks its value beneath it in a
+     * narrow viewer instead of wrapping into a column a few characters wide. */
+    container-type: inline-size;
+  }
+
+  /* A comparison of hundreds of changes scrolls inside the viewer instead of making the page
+   * thousands of pixels tall. The scroller is focusable (see the component), so the keyboard
+   * reaches the scroll. It paints nothing itself: its edge fade is a mask, which would fade a
+   * surface along with the rows, so the frame around it paints the surface. */
+  .cinder-json-diff-viewer__scroller {
     overflow: auto;
+    max-block-size: 40rem;
+    outline: none;
+  }
+
+  /* A mask clips its own box-shadow, so the ring is drawn on the frame around the scroller. */
+  .cinder-json-diff-viewer:has(> .cinder-json-diff-viewer__scroller:focus-visible) {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  /* The identical-values state sits in a small box of its own, so it is centred in it: the shared
+   * state's deeper bottom padding, which lifts it in a tall page, would leave it riding high. */
+  .cinder-json-diff-viewer .cinder-empty-state,
+  .cinder-json-diff-viewer .cinder-empty-state[data-cinder-phone] {
+    padding-block: var(--cinder-space-6);
   }
 
   .cinder-json-diff-viewer__list {
@@ -30,7 +55,7 @@
   .cinder-json-diff-viewer__row > .cinder-json-diff-viewer__list {
     grid-column: 1 / -1;
     padding-inline-start: var(--cinder-space-4);
-    border-inline-start: 1px dashed var(--cinder-border-muted);
+    border-inline-start: var(--cinder-border-width) dashed var(--cinder-border-muted);
   }
 
   /* A short key keeps its own width; a long key is held to half the row and wraps inside it, so it
@@ -43,6 +68,35 @@
     align-items: baseline;
     border-radius: var(--cinder-radius-sm);
     padding-inline: var(--cinder-space-1);
+  }
+
+  /* A row that holds a nested list has no inline padding of its own, so every tinted row, at any
+   * depth, ends at the same inline edge. */
+  .cinder-json-diff-viewer__row:has(> .cinder-json-diff-viewer__list) {
+    padding-inline: 0;
+  }
+
+  /* In a narrow viewer the key takes the whole row beside the marker and the value drops beneath
+   * it, so no key is squeezed into a sliver. A long key (the component marks it) stacks its value
+   * the same way at every width, so the value never floats beside the key's first line. */
+  @container (width < 30rem) {
+    .cinder-json-diff-viewer__row {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .cinder-json-diff-viewer__row
+      > :is(.cinder-json-diff-viewer__value, .cinder-json-diff-viewer__button) {
+      grid-column: 2;
+    }
+  }
+
+  .cinder-json-diff-viewer__row[data-cinder-long-key] {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .cinder-json-diff-viewer__row[data-cinder-long-key]
+    > :is(.cinder-json-diff-viewer__value, .cinder-json-diff-viewer__button) {
+    grid-column: 2;
   }
 
   .cinder-json-diff-viewer__marker {
@@ -101,10 +155,33 @@
     text-align: start;
   }
 
-  .cinder-json-diff-viewer__button {
+  /* Button's link variant sets `min-height: 0` with two classes, which a one-class rule loses to
+   * (a measured 22px control), so this names Button's own class as well. The label wraps at a
+   * narrow width or a large text size instead of overflowing its box. */
+  .cinder-json-diff-viewer .cinder-json-diff-viewer__button.cinder-button {
+    /* A control is never shorter than the 24px target floor, whatever the button size. */
+    min-block-size: 1.5rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     justify-self: start;
-    white-space: nowrap;
+    white-space: normal;
     text-align: start;
+  }
+
+  /* A link-variant button answers a pointer and a press: a tint and an underline, so the control
+   * looks pressable and a click shows it took the input. */
+  @media (hover: hover) {
+    .cinder-json-diff-viewer .cinder-json-diff-viewer__button.cinder-button:hover {
+      background: var(--cinder-surface-hover);
+      text-decoration: underline;
+      text-underline-offset: 0.15em;
+    }
+  }
+
+  .cinder-json-diff-viewer .cinder-json-diff-viewer__button.cinder-button:active {
+    background: var(--cinder-surface-pressed);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
   }
 
   /* On a coarse pointer each control's 44px hit region is Button's pseudo-element, which takes no

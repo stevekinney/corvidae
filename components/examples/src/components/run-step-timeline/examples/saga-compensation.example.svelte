@@ -19,12 +19,13 @@
       label: 'Reserve seat',
       status: 'failed',
       duration: '2s',
+      note: { tone: 'danger', lines: ['Seat 14C was taken before the reservation committed.'] },
       details: [
         {
           type: 'text',
           id: 'err',
-          label: 'Error',
-          content: 'Seat 14C was taken before the reservation committed.',
+          label: 'Error output',
+          content: 'ReservationConflict: seat 14C, flight QX204\n  at reserve (booking.ts:88)',
         },
       ],
     },

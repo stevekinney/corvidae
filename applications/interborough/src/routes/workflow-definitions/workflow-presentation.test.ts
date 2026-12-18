@@ -260,7 +260,7 @@ describe('a row of the list', () => {
     const [row] = joinCatalog([], [listingOf(invalidFile('order-refund'))]);
     if (row === undefined) throw new Error('No row for order-refund.');
     const model = workflowListRow(row, undefined, NOW, ZONE);
-    expect(model.statusWord).toBe("Can't load");
+    expect(model.statusWord).toBe('Can’t load');
     expect(model.title).toBeNull();
     expect(textsOf(model.line)).toEqual(['order-refund.json', 'The document is not a workflow.']);
     expect(model.line[1]?.testId).toBe('workflow-problem');
@@ -317,8 +317,8 @@ describe('a row of the list', () => {
     );
     if (row === undefined) throw new Error('No row for flaky.');
     const model = workflowListRow(row, undefined, NOW, ZONE);
-    // A failed source is Can't load before it is Paused.
-    expect(model.statusWord).toBe("Can't load");
+    // A failed source is Can’t load before it is Paused.
+    expect(model.statusWord).toBe('Can’t load');
     expect(textsOf(model.line)).toEqual([WORKFLOW_COPY.sourceFailed('resource'), '2 steps']);
   });
 

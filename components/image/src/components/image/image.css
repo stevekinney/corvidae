@@ -11,6 +11,16 @@
     background-repeat: no-repeat;
   }
 
+  /* A strong-border hairline (the muted one vanishes on dark) over the picture's edge, so an image whose colours match the page (a dark picture on
+   * a dark page) keeps its bounds on either theme. It is an overlay, so it takes no layout. */
+  .cinder-image:not([data-cinder-size='icon'])::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: var(--cinder-border-width) solid var(--cinder-border-strong);
+    pointer-events: none;
+  }
+
   /* Pixelated placeholder only while the real image hasn't resolved.
  * Exclude the errored state too — a broken-image icon should render at the
  * browser's native fidelity, not pixel-snapped. */
@@ -32,11 +42,31 @@
     opacity: 1;
   }
 
-  /* Errored without a fallback snippet: reveal the <img> so the browser's
- * native broken-image / alt-text rendering shows through, rather than
- * leaving a permanently-blank wrapper. */
-  .cinder-image[data-cinder-errored]:not([data-cinder-fallback]) .cinder-image__img {
-    opacity: 1;
+  /* A source that fails to load with no fallback snippet shows its alt text on the muted surface
+   * instead of the browser's broken-image glyph, and keeps the box the image would have had. With
+   * no ratio or dimensions to hold the box open it keeps a 3:2 one; an inline `aspect-ratio` (from
+   * `ratio`, or from `width` and `height`) and a named `size` still win. */
+  .cinder-image:has(> .cinder-image__fallback):not([data-cinder-size]) {
+    aspect-ratio: 3 / 2;
+  }
+
+  .cinder-image__fallback {
+    display: grid;
+    place-items: center;
+    block-size: 100%;
+    padding: var(--cinder-space-2);
+    overflow: hidden;
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-tight);
+    color: var(--cinder-text-muted);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  /* Icon and avatar boxes are too small to read a sentence in; the wrapper's label names them. */
+  .cinder-image[data-cinder-size='icon'] .cinder-image__fallback,
+  .cinder-image[data-cinder-size='avatar'] .cinder-image__fallback {
+    visibility: hidden;
   }
 
   /* Component clears the inline `style:background-image` after the image

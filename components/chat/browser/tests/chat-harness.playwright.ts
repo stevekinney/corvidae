@@ -504,7 +504,9 @@ test('selected conversations and transcript boundaries use one flat divider syst
           const style = getComputedStyle(element);
           return {
             borderBlockStartWidth: style.borderBlockStartWidth,
-            borderColor: style.borderColor,
+            // The open row also carries its accent bar as the inline-start border, so the divider
+            // edge is read from the block start, where the flat transparent hairline is.
+            borderColor: style.borderBlockStartColor,
             borderRadius: style.borderRadius,
           };
         });
@@ -1323,7 +1325,9 @@ test.describe('chat harness — streaming presentation', () => {
         await expect(message).not.toHaveAttribute('aria-busy', 'true');
         const finalBox = await renderedBox(message, 'final assistant message');
         const finalWidth = finalBox.width;
-        expect(Math.abs(partialWidth - finalWidth)).toBeLessThanOrEqual(1);
+        // An assistant card hugs its text up to the message cap, so the finished message is as wide
+        // as its words and never narrower than the partial one: the progress surface adds no width.
+        expect(finalWidth).toBeGreaterThanOrEqual(partialWidth - 1);
         await expect
           .poll(() =>
             page.evaluate(() =>
@@ -3630,14 +3634,21 @@ test.describe('chat harness — attachments', () => {
         [0, -21],
         [0, 21],
       ] as const) {
-        const owner = await page.evaluate(
-          ([x, y]) =>
-            document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label') ?? null,
+        const hit = await page.evaluate(
+          ([x, y]) => {
+            const element = document.elementFromPoint(x, y);
+            return {
+              owner: element?.closest('button')?.getAttribute('aria-label') ?? null,
+              under: `${element?.tagName.toLowerCase()}.${element?.getAttribute('class')} ${JSON.stringify(element?.getBoundingClientRect())}`,
+            };
+          },
           [center.x + dx, center.y + dy] as const,
         );
-        expect(owner, `point (${dx}, ${dy}) from the remove control centre`).toBe(
-          'Remove coarse-remove-target.png',
-        );
+        const owner = hit.owner;
+        expect(
+          owner,
+          `point (${dx}, ${dy}) from the remove control centre ${JSON.stringify(center)} is over ${hit.under}`,
+        ).toBe('Remove coarse-remove-target.png');
       }
     } finally {
       await dispose();

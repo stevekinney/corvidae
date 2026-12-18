@@ -7,7 +7,7 @@
       "id": "basic",
       "title": "Basic modal region",
       "description": "Mount application content inside the modal coordination region.",
-      "code": "<script lang=\"ts\">\n  import { Button } from '@lostgradient/cinder';\n  import { ModalRegion, useModal } from '@lostgradient/cinder';\n</script>\n\n<ModalRegion>\n  {#snippet children()}\n    {@const modal = useModal()}\n    <Button onclick={() => modal.confirm({ title: 'Confirm action' })}>Open confirmation</Button>\n  {/snippet}\n</ModalRegion>\n"
+      "code": "<script lang=\"ts\">\n  import { Button, ModalRegion, useModal } from '@lostgradient/cinder';\n</script>\n\n<ModalRegion>\n  {#snippet children()}\n    {@const modal = useModal()}\n    <Button\n      variant=\"soft-danger\"\n      onclick={() =>\n        modal.confirm({\n          title: 'Delete project',\n          description: 'The project and its runs are removed for everyone on your team.',\n          confirmLabel: 'Delete project',\n          cancelLabel: 'Keep project',\n          destructive: true,\n        })}>Delete project…</Button\n    >\n  {/snippet}\n</ModalRegion>\n"
     }
   ]
 }

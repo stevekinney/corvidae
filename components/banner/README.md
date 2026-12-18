@@ -7,5 +7,4 @@ The Cinder `banner` family: `banner`. `@lostgradient/cinder` depends on this pri
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

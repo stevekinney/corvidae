@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Basic backdrop';
   export const description =
-    'A full-viewport scrim that dims content behind it. Click the backdrop to dismiss it.';
+    'A full-viewport scrim that dims content behind it and makes that content inert, so focus cannot reach it. Click the backdrop, or press Escape, to dismiss it: Escape dismisses only a backdrop that has an onclick.';
 </script>
 
 <script lang="ts">
@@ -31,7 +31,7 @@
 
 <Backdrop {open} {invisible} onclick={() => (open = false)}>
   <div
-    style="display: flex; flex-direction: column; align-items: center; gap: 1rem; color: white; pointer-events: none;"
+    style="display: flex; flex-direction: column; align-items: center; gap: 1rem; pointer-events: none;"
   >
     <Spinner size="lg" label="Loading" />
     <span style="font-size: 1rem; font-weight: 500;">Loading… click anywhere to dismiss</span>

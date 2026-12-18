@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Editor states';
   export const description =
-    'The editor in its frame, with the status and Format in its top corner: empty with a muted example, valid, invalid with the line marked, read only, and disabled.';
+    'The editor in its frame, with the status and Format in a toolbar row above the code: empty with a muted example, valid, invalid with the line marked, read only, and disabled.';
 </script>
 
 <script lang="ts">

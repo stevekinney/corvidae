@@ -11,49 +11,87 @@
     position: relative;
   }
 
+  /* A strip that scrolls sideways fades out at both ends, so a word is never cut mid-letter at the
+     edge. The gradient is symmetric, so a right-to-left page needs no flipped copy. */
+  .cinder-marquee:not([data-cinder-direction='vertical']) .cinder-marquee__viewport {
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      canvas var(--cinder-space-6),
+      canvas calc(100% - var(--cinder-space-6)),
+      transparent 100%
+    );
+  }
+
+  /* A mask would also cut the focus ring drawn outside the viewport. */
+  .cinder-marquee .cinder-marquee__viewport:focus-visible {
+    mask-image: none;
+  }
+
+  /* The pause button is drawn: moving text that runs for more than five seconds needs a way to stop
+     it that a pointer or touch user can find (WCAG 2.2.2). It sits in its own row above the
+     viewport at the inline end, outside the clip, so it never paints over the scrolling content and
+     its focus ring is never cut. The label is the accessible name. */
   .cinder-marquee__control {
+    display: flex;
+    align-items: center;
+    inline-size: fit-content;
+    min-block-size: var(--_cinder-compact-control-height);
+    /* At the inline start, above the first words: the strip fills its container, and a control
+       pushed to the far end sat a container's width from the text it stops. */
+    margin: 0 0 var(--cinder-space-2);
+    padding: var(--cinder-space-1) var(--cinder-space-3);
+    border: var(--cinder-border-width) solid var(--cinder-border-strong, currentColor);
+    /* Fallbacks retained: this rule is forced-colors-defensive throughout (--cinder-surface,
+       Canvas / --cinder-text-default, CanvasText). Radius value tracks --cinder-radius-sm. */
+    border-radius: var(--cinder-radius-sm, 0.25rem);
+    background: var(--cinder-surface, Canvas);
+    color: var(--cinder-text-default, CanvasText);
+    font: inherit;
+    font-size: var(--cinder-text-sm);
+    line-height: 1.2;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .cinder-marquee__control:hover {
+      background: var(--cinder-surface-hover, Canvas);
+    }
+  }
+
+  .cinder-marquee__control:active {
+    background: var(--cinder-surface-inset, Canvas);
+  }
+
+  .cinder-marquee__control:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-marquee__control:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      box-shadow: none;
+    }
+  }
+
+  /* `pauseControl="focus"`: for a purely decorative strip the button is hidden until a keyboard
+     user focuses it, and then takes its own row (a focused control painting over the clipped strip
+     would be cut by it). */
+  .cinder-marquee[data-cinder-pause-control='focus'] .cinder-marquee__control:not(:focus-visible) {
     position: absolute;
     z-index: 1;
     inline-size: 1px;
     block-size: 1px;
+    min-block-size: 0;
     padding: 0;
     margin: -1px;
     overflow: hidden;
     clip-path: inset(50%);
     border: 0;
     white-space: nowrap;
-  }
-
-  .cinder-marquee__control:focus-visible {
-    inset-block-start: 0.5rem;
-    inline-size: auto;
-    block-size: auto;
-    margin: 0;
-    padding: 0.375rem 0.625rem;
-    clip-path: none;
-    border: 1px solid var(--cinder-border-strong, currentColor);
-    /* Fallback retained: this rule is forced-colors-defensive throughout
-       (--cinder-surface, Canvas / --cinder-text-default, CanvasText), so the radius keeps
-       one too. Value tracks --cinder-radius-sm. */
-    border-radius: var(--cinder-radius-sm, 0.25rem);
-    background: var(--cinder-surface, Canvas);
-    color: var(--cinder-text-default, CanvasText);
-    font: inherit;
-    line-height: 1.2;
-  }
-
-  .cinder-marquee__control:focus-visible:where(
-      :not([dir='rtl'], [dir='rtl'] *),
-      [dir='rtl'] [dir='ltr'],
-      [dir='rtl'] [dir='ltr'] *
-    ) {
-    left: 0.5rem;
-  }
-
-  .cinder-marquee__control:focus-visible:where(
-      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
-    ) {
-    right: 0.5rem;
   }
 
   .cinder-marquee__viewport:focus-visible {
@@ -98,8 +136,10 @@
     animation-name: cinder-marquee-vertical;
   }
 
+  /* The window is eight lines of the marquee's own text size, never less than 8rem, so text
+     enlarged past the root size is not cut to a sliver of a line. */
   .cinder-marquee[data-cinder-direction='vertical'] .cinder-marquee__viewport {
-    block-size: 8rem;
+    block-size: max(8rem, 8em);
   }
 
   .cinder-marquee[data-cinder-direction='vertical'] .cinder-marquee__item {
@@ -136,6 +176,7 @@
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
       .cinder-marquee__viewport {
       overflow: auto;
+      mask-image: none;
     }
 
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
@@ -153,6 +194,7 @@
   :root:is([data-cinder-reduced-motion='true'], [data-reduced-motion='on'])
     .cinder-marquee__viewport {
     overflow: auto;
+    mask-image: none;
   }
 
   :root:is([data-cinder-reduced-motion='true'], [data-reduced-motion='on']) .cinder-marquee__track {

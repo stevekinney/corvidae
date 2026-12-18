@@ -97,6 +97,9 @@ function roundedEndOf(
   return side === 'positive' ? 'right' : 'left';
 }
 
+/** The widest a category's bars may be together, in pixels, so a sparse chart never draws slabs. */
+const MAXIMUM_CATEGORY_BAND_WIDTH = 120;
+
 function createBarScales(options: BarRenderingOptions): BarScales {
   const { valueDomain, categories, visibleSeries, orientation, geometry } = options;
   const value = createLinearScale(
@@ -107,6 +110,7 @@ function createBarScales(options: BarRenderingOptions): BarScales {
     categories.map((item) => item.key),
     orientation === 'vertical' ? [0, geometry.plotWidth] : [0, geometry.plotHeight],
     0.18,
+    MAXIMUM_CATEGORY_BAND_WIDTH,
   );
   const group = createBandScale(
     visibleSeries.map((item) => item.id),

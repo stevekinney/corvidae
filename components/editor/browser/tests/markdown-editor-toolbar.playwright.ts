@@ -86,10 +86,21 @@ for (const theme of THEMES) {
       expect(wrapperMetrics.paddingInlineStart).toBe(wrapperMetrics.expectedPaddingInlineStart);
       expect(wrapperMetrics.paddingInlineEnd).toBe(wrapperMetrics.expectedPaddingInlineEnd);
 
-      await expect(toolbar).toHaveCSS('padding-top', '0px');
-      await expect(toolbar).toHaveCSS('padding-right', '0px');
-      await expect(toolbar).toHaveCSS('padding-bottom', '0px');
-      await expect(toolbar).toHaveCSS('padding-left', '0px');
+      // The scroller keeps the room a button's focus ring needs on every side as padding and hands
+      // it back as a matching negative margin, so the buttons stay where they were.
+      const ringRoom = await toolbar.evaluate((element) => {
+        const computed = getComputedStyle(element);
+        return ['top', 'right', 'bottom', 'left'].map((side) => ({
+          padding: computed.getPropertyValue(`padding-${side}`),
+          margin: computed.getPropertyValue(`margin-${side}`),
+        }));
+      });
+      const room = Number.parseFloat(ringRoom[0]!.padding);
+      expect(room).toBeGreaterThan(0);
+      for (const side of ringRoom) {
+        expect(Number.parseFloat(side.padding)).toBe(room);
+        expect(Number.parseFloat(side.margin)).toBe(-room);
+      }
 
       const toolbarBox = await toolbar.boundingBox();
       const modeToggleBox = await modeToggle.boundingBox();
@@ -101,7 +112,16 @@ for (const theme of THEMES) {
         right: wrapperMetrics.right - parseFloat(wrapperMetrics.paddingInlineEnd),
       };
 
-      expectInsideContentBox(toolbarMetrics, contentBox);
+      // The scroller's box reaches `room` past its buttons on every side; the buttons are what must
+      // sit inside the wrapper's content box.
+      expectInsideContentBox(
+        {
+          ...toolbarMetrics,
+          x: toolbarMetrics.x + room,
+          width: toolbarMetrics.width - 2 * room,
+        },
+        contentBox,
+      );
       expectInsideContentBox(modeToggleMetrics, contentBox);
       expect(wrapperMetrics.scrollWidth).toBeLessThanOrEqual(wrapperMetrics.clientWidth + 1);
 
@@ -135,7 +155,8 @@ test('MarkdownEditor settings card keeps toolbar and raw mode usable in a constr
   const modeToggle = toolbarWrapper.getByRole('radiogroup', { name: 'Editor mode' });
   const sourceTextarea = editorWrapper.locator('textarea.markdown-editor.source-mode');
 
-  await expect(toolbar).toBeVisible();
+  // Raw mode draws only the mode switch, not a row of formatting buttons that would do nothing.
+  await expect(toolbar).toHaveCount(0);
   await expect(modeToggle).toBeVisible();
   await expect(sourceTextarea).toBeVisible();
 
@@ -154,17 +175,17 @@ test('MarkdownEditor settings card keeps toolbar and raw mode usable in a constr
   expect(metrics.width).toBeLessThanOrEqual(900);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
 
-  const toolbarBox = await toolbar.boundingBox();
   const modeToggleBox = await modeToggle.boundingBox();
   const textareaBox = await sourceTextarea.boundingBox();
 
-  const toolbarMetrics = requireBox(toolbarBox, 'Toolbar');
   const modeToggleMetrics = requireBox(modeToggleBox, 'Mode toggle');
   const textareaMetrics = requireBox(textareaBox, 'Source textarea');
 
-  expectInsideContentBox(toolbarMetrics, metrics);
   expectInsideContentBox(modeToggleMetrics, metrics);
-  expect(modeToggleMetrics.y - (toolbarMetrics.y + toolbarMetrics.height)).toBeLessThanOrEqual(12);
+  // The switch sits above the text with no more than a small gap between them.
+  expect(textareaMetrics.y - (modeToggleMetrics.y + modeToggleMetrics.height)).toBeLessThanOrEqual(
+    24,
+  );
   expect(textareaMetrics.height).toBeGreaterThanOrEqual(256);
 });
 

@@ -112,11 +112,12 @@
   );
 </script>
 
-{#snippet annotationControl(target: DiffLineAnnotationTarget)}
+{#snippet annotationControl(target: DiffLineAnnotationTarget, secondary: boolean = false)}
   <button
     type="button"
     id={target.id}
     class="diff-annotation-control"
+    data-cinder-annotation-secondary={secondary ? '' : undefined}
     data-cinder-annotation-control
     data-cinder-side={target.side}
     data-cinder-line={target.line}
@@ -143,7 +144,10 @@
     <div class={classNames('diff-line', className)}>
       <span class="diff-gutter"></span>
       <span class="diff-text">{diff.text || '\u00A0'}</span>
-      {#if oldTarget}{@render annotationControl(oldTarget)}{/if}
+      <!-- An unchanged line is one line of text with two numbers, so it draws one "+": the new
+           side's, or the old side's when there is no new one. The other stays in the document, in
+           the tab order and reachable by `focusAnchor`, and is drawn only while it has focus. -->
+      {#if oldTarget}{@render annotationControl(oldTarget, newTarget !== undefined)}{/if}
       {#if newTarget}{@render annotationControl(newTarget)}{/if}
     </div>
   {:else if diff.type === 'added'}
@@ -338,26 +342,130 @@
    * predictable place next to its row.
    */
   .diff-row {
-    display: contents;
+    display: flex;
+    flex-wrap: wrap;
+    inline-size: 100%;
   }
 
+  /* The row's own button takes the room the annotation control leaves, so the control sits at the
+   * row's end instead of dropping onto a line of its own. */
+  .diff-row > .diff-line {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
+  /* The add-comment control is a fixed 24px gutter cell at the row's start, beside the +/- marker
+   * and next to the code it comments on (at the row's end it sat over 1000px from the line at
+   * desktop width). It is drawn while the row is hovered or holds focus, and always on a touch
+   * screen, which has no hover; a row at rest shows only its text. It stays in the tab order, and
+   * is not display:none, so a keyboard user and `focusAnchor` always reach it. */
   .diff-annotation-control {
-    flex-shrink: 0;
-    width: 1.5rem;
-    color: var(--cinder-text-muted);
+    order: -1;
+    flex: 0 0 auto;
+    inline-size: 1.5rem;
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    padding: 0;
+    /* The glyph is hidden at rest, not the cell: fading the whole cell would also hide the row tint
+     * it carries, leaving an untinted 24px notch at the start of every changed row. */
+    color: transparent;
     background: transparent;
     border: none;
     cursor: pointer;
     font-family: var(--cinder-font-mono);
   }
 
+  /* The cell carries its row's tint, so a changed row's band runs the whole width of the viewer
+   * instead of ending a cell short of its edge. */
+  .diff-line-added > .diff-annotation-control,
+  .diff-row:has(> .diff-line-added) > .diff-annotation-control,
+  .diff-line-modified-final > .diff-annotation-control,
+  .diff-row:has(> .diff-line-modified-final) > .diff-annotation-control {
+    background: var(--cinder-status-success-background);
+  }
+
+  .diff-line-removed > .diff-annotation-control,
+  .diff-row:has(> .diff-line-removed) > .diff-annotation-control,
+  .diff-line-removed-original > .diff-annotation-control,
+  .diff-row:has(> .diff-line-removed-original) > .diff-annotation-control,
+  .diff-line-modified-original > .diff-annotation-control,
+  .diff-row:has(> .diff-line-modified-original) > .diff-annotation-control {
+    background: var(--cinder-status-danger-background);
+  }
+
+  /* A button face on hover and focus: a bare glyph on a tinted row did not read as pressable. */
+  .diff-line:hover > .diff-annotation-control:not(:disabled),
+  .diff-row:hover > .diff-annotation-control:not(:disabled),
+  .diff-annotation-control:focus-visible {
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-surface-raised);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);
+  }
+
+  .diff-line:hover > .diff-annotation-control:not(:disabled),
+  .diff-line:focus-within > .diff-annotation-control:not(:disabled),
+  .diff-row:hover > .diff-annotation-control:not(:disabled),
+  .diff-row:focus-within > .diff-annotation-control:not(:disabled),
+  .diff-annotation-control:focus-visible {
+    color: var(--cinder-text-muted);
+  }
+
+  .diff-line:hover > .diff-annotation-control:disabled,
+  .diff-line:focus-within > .diff-annotation-control:disabled,
+  .diff-row:hover > .diff-annotation-control:disabled,
+  .diff-row:focus-within > .diff-annotation-control:disabled {
+    color: color-mix(in oklab, var(--cinder-text-muted) 50%, transparent);
+  }
+
+  @media (hover: none) {
+    .diff-annotation-control:not(:disabled) {
+      color: var(--cinder-text-muted);
+    }
+
+    .diff-annotation-control:disabled {
+      color: color-mix(in oklab, var(--cinder-text-muted) 50%, transparent);
+    }
+  }
+
   .diff-annotation-control:hover:not(:disabled) {
     color: var(--cinder-accent-solid);
   }
 
+  .diff-annotation-control:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: inset 0 0 0 var(--cinder-ring-width)
+      var(--_cinder-diff-line-ring, var(--cinder-ring-color));
+  }
+
+  @media (forced-colors: active) {
+    .diff-annotation-control:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: calc(var(--cinder-ring-width) * -1);
+    }
+  }
+
   .diff-annotation-control:disabled {
     cursor: not-allowed;
-    opacity: 0.5;
+  }
+
+  /* The second control of an unchanged line is drawn only while it has focus. */
+  .diff-annotation-control[data-cinder-annotation-secondary]:not(:focus-visible) {
+    position: absolute;
+    inline-size: 1px;
+    min-block-size: 0;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    opacity: 0;
+  }
+
+  /* While the hidden second control holds focus it is the one that is drawn, so the primary one
+   * steps aside: one "+" per line, never two side by side. It keeps its place in the tab order. */
+  .diff-line:focus-within:has(
+      > .diff-annotation-control[data-cinder-annotation-secondary]:focus-visible
+    )
+    > .diff-annotation-control:not([data-cinder-annotation-secondary]) {
+    color: transparent;
   }
 
   .diff-annotation-disabled-hint {
@@ -389,11 +497,27 @@
     }
   }
 
+  /* The active change is a tint and a bar on the row's inline-start edge. A box around the row
+   * stopped short of the annotation control's cell and read as a focus ring on a page at rest. */
   .diff-line[data-selected='true'] {
-    outline: var(--cinder-ring-width) solid var(--cinder-accent-solid);
-    outline-offset: calc(var(--cinder-ring-width) * -1);
+    position: relative;
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
     z-index: 1;
+  }
+
+  .diff-line[data-selected='true']::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: calc(var(--cinder-ring-width) * 2);
+    background: var(--cinder-accent-solid);
+  }
+
+  @media (forced-colors: active) {
+    .diff-line[data-selected='true']::before {
+      background: Highlight;
+    }
   }
 
   .diff-gutter {
@@ -440,13 +564,14 @@
     opacity: 0.8;
   }
 
-  /* Removed lines in original view: render as plain text (baseline content) */
+  /* Removed lines in the original view take the same red as in the unified view: with no tint,
+   * the removals read as near-white rows next to a coloured modified one. */
   .diff-line-removed-original .diff-text {
-    background: transparent;
+    background: var(--cinder-status-danger-background);
   }
 
   .diff-line-removed-original .diff-gutter {
-    color: var(--cinder-text-muted);
+    color: var(--cinder-status-danger-text);
   }
 
   /* Modified lines (unified view) */
@@ -467,12 +592,33 @@
     color: var(--cinder-status-info-text);
   }
 
-  /* Modified in original view (highlight subtly) */
+  /* A modified line in the original view is the removed side of the change, so it takes the removed
+   * red like every other removal there, not a lavender of its own. */
   .diff-line-modified-original .diff-text {
-    background: color-mix(in oklch, var(--cinder-status-info-background), transparent 85%);
+    background: var(--cinder-status-danger-background);
   }
 
   .diff-line-modified-original .diff-gutter {
-    color: var(--cinder-status-info-text);
+    color: var(--cinder-status-danger-text);
+  }
+
+  /* A modified line in the unified view is drawn as a removed row and an added row, and each also
+   * carries the modified class. Those two rows read as a removal and an addition, so the red and
+   * green tints win over the blue modified tint above; with the blue one winning, both rows were
+   * the same colour and only the glyph told them apart. */
+  .diff-line-modified.diff-line-removed .diff-text {
+    background: var(--cinder-status-danger-background);
+  }
+
+  .diff-line-modified.diff-line-removed .diff-gutter {
+    color: var(--cinder-status-danger-text);
+  }
+
+  .diff-line-modified.diff-line-added .diff-text {
+    background: var(--cinder-status-success-background);
+  }
+
+  .diff-line-modified.diff-line-added .diff-gutter {
+    color: var(--cinder-status-success-text);
   }
 </style>

@@ -167,6 +167,24 @@ describe('EmptyState rendering', () => {
   });
 });
 
+describe('EmptyState details lists', () => {
+  test('a list in the details is centred as a block and read from the start', () => {
+    const rule = declarationsFor(emptyStateCss, '.cinder-empty-state-details :is(ol, ul)');
+    expect(rule.get('text-align')).toBe('start');
+    expect(rule.get('inline-size')).toBe('fit-content');
+    expect(rule.get('margin-inline')).toBe('auto');
+  });
+});
+
+describe('EmptyState details type', () => {
+  test('slotted children take the description type, not the page body size', () => {
+    const rule = declarationsFor(emptyStateCss, '.cinder-empty-state-details');
+    expect(rule.get('font-size')).toBe('var(--cinder-text-sm)');
+    expect(rule.get('color')).toBe('var(--cinder-text-muted)');
+    expect(rule.get('line-height')).toBe('var(--cinder-leading-normal)');
+  });
+});
+
 describe('EmptyState native attribute passthrough', () => {
   test('forwards id to the root div', () => {
     const { container } = render(EmptyState, {
@@ -394,6 +412,46 @@ describe('EmptyState kind', () => {
     }
   });
 
+  test('a blocked state with no action warns in development; one with an action does not', async () => {
+    const originalWarn = console.warn;
+    const warnings: string[] = [];
+    console.warn = (message?: unknown) => {
+      warnings.push(String(message));
+    };
+    try {
+      render(EmptyState, { props: { title: 'Connect a provider', kind: 'blocked' } });
+      await Promise.resolve();
+      expect(warnings.some((message) => message.includes('`blocked` state has no action'))).toBe(
+        true,
+      );
+      warnings.length = 0;
+      cleanup();
+      render(EmptyState, {
+        props: { title: 'Connect a provider', kind: 'blocked', action: actionSnippet },
+      });
+      await Promise.resolve();
+      expect(warnings).toEqual([]);
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
+
+  test('an action button wraps a long label inside itself instead of overflowing', () => {
+    expect(declarationsFor(emptyStateCss, '.cinder-empty-state-action .cinder-button')).toEqual(
+      new Map([
+        ['max-inline-size', '100%'],
+        ['white-space', 'normal'],
+        ['overflow-wrap', 'anywhere'],
+        ['line-height', 'var(--cinder-leading-tight)'],
+      ]),
+    );
+    expect(
+      declarationsFor(emptyStateCss, '.cinder-empty-state-action .cinder-button__label').get(
+        'white-space',
+      ),
+    ).toBe('normal');
+  });
+
   test('an unknown kind falls back to first-use', () => {
     const { container } = render(EmptyState, {
       props: { title: 'Empty', kind: 'bogus' as never, action: actionSnippet },
@@ -438,7 +496,9 @@ describe('EmptyState default glyphs', () => {
 
   test('every kind except first-use shows a glyph in its disc when no icon is passed', () => {
     for (const kind of glyphKinds) {
-      const { container } = render(EmptyState, { props: { title: 'State', kind } });
+      const { container } = render(EmptyState, {
+        props: { title: 'State', kind, action: actionSnippet },
+      });
       const disc = container.querySelector('.cinder-empty-state-icon');
       expect(disc, kind).not.toBeNull();
       expect(disc?.getAttribute('aria-hidden')).toBe('true');
@@ -455,7 +515,9 @@ describe('EmptyState default glyphs', () => {
   test('the glyphs are distinct per kind', () => {
     const markup = new Set<string>();
     for (const kind of glyphKinds) {
-      const { container } = render(EmptyState, { props: { title: 'State', kind } });
+      const { container } = render(EmptyState, {
+        props: { title: 'State', kind, action: actionSnippet },
+      });
       markup.add(container.querySelector('.cinder-empty-state-icon svg')?.innerHTML ?? '');
       cleanup();
     }

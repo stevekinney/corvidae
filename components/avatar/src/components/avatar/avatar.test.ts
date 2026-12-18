@@ -109,7 +109,17 @@ describe('Avatar', () => {
     const placeholderBlock = css.match(/\.cinder-avatar__placeholder\s*\{[^}]*\}/)?.[0] ?? '';
     expect(placeholderBlock).not.toContain('linear-gradient');
     expect(placeholderBlock).not.toContain('background: var(--cinder-surface-inset)');
-    expect(placeholderBlock).not.toContain('border: 1px solid var(--cinder-border-muted)');
+    expect(placeholderBlock).not.toContain(
+      'border: var(--cinder-border-width) solid var(--cinder-border-muted)',
+    );
+  });
+
+  test('the smallest size gives its initials room inside the 24px disc', async () => {
+    const css = await Bun.file(new URL('./avatar.css', import.meta.url)).text();
+    const rule =
+      css.match(/\[data-cinder-size='xs'\] \.cinder-avatar__initials \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('padding-inline: 0;');
+    expect(rule).toContain('letter-spacing: 0;');
   });
 
   test('falls back to initials when the image fails to load', async () => {
@@ -150,6 +160,32 @@ describe('Avatar', () => {
     await rerender({ src: '/missing.jpg', name: 'Alice Smith' });
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('.cinder-avatar__initials')?.textContent).toBe('AS');
+  });
+
+  test('with neither a name nor an image it draws a person glyph instead of a blank disc', () => {
+    const { container } = render(Avatar, {});
+    const glyph = container.querySelector('svg.cinder-avatar__placeholder');
+    expect(glyph).not.toBeNull();
+    expect(glyph?.getAttribute('aria-hidden')).toBe('true');
+    expect(glyph?.querySelector('circle')).not.toBeNull();
+    expect(glyph?.querySelector('path')).not.toBeNull();
+  });
+
+  // Layout cannot run here, so the CSS rules that stop enlarged text clipping initials are pinned.
+  test('the size token is a minimum so initials push the box out instead of clipping', async () => {
+    const css = await Bun.file(new URL('./avatar.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-avatar {');
+    const root = css.slice(start, css.indexOf('}', start));
+    expect(root).toContain('min-inline-size: var(--_cinder-avatar-size)');
+    expect(root).toContain('min-block-size: var(--_cinder-avatar-size)');
+    expect(root).toContain('aspect-ratio: 1');
+    expect(root).not.toMatch(/\n\s*(width|height|inline-size|block-size):/);
+  });
+
+  test('initials use a one-line line box so enlarged text cannot overflow the square box', async () => {
+    const css = await Bun.file(new URL('./avatar.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-avatar__initials \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('line-height: 1;');
   });
 
   test('sr-only span exposes accessible name to AT when falling back to initials', () => {

@@ -316,6 +316,12 @@ const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, stri
     title: 'Ready to ship on Friday?',
     description: 'Start a project in a minute. Every release ships behind a switch.',
   },
+  // A pill reading "badge message" reads as a placeholder, not an announcement.
+  'badge-group': {
+    badge: 'New',
+    message: 'We just shipped audit logs',
+  },
+  'pricing-comparison': { caption: 'Feature comparison of the Starter and Team plans' },
   // A hero titled "Hero" with no description reads as a broken page, not a headline.
   hero: {
     title: 'Deploys you can take back',
@@ -324,6 +330,16 @@ const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, stri
   // A testimonial quoting the word "quote" reads as a broken page, not a customer.
   testimonial: {
     quote: 'We moved forty services onto it in a quarter and never once paged the platform team.',
+  },
+  // A post card titled "ArticleCard" reads as a broken blog, not a post.
+  'article-card': {
+    title: 'Shipping a design system in a week',
+    excerpt: 'What we cut, what we kept, and the three decisions that made the rest easy.',
+  },
+  // An article titled "ArticleHeader" reads as a broken page, not an article.
+  'article-header': {
+    title: 'Shipping a design system in a week',
+    description: 'What we cut, what we kept, and the three decisions that made the rest easy.',
   },
   image: {
     // An inline SVG data URI rather than a remote placeholder service: the docs
@@ -433,6 +449,35 @@ const COMPONENT_VALUE_SEEDS: Readonly<Record<string, Readonly<Record<string, unk
         id: 'preview',
         title: 'Preview every branch',
         description: 'Each pull request gets its own URL with its own data.',
+      },
+    ],
+  },
+  // An icon is a component, which a seed cannot carry, so the methods draw without their tiles.
+  'contact-methods': {
+    items: [
+      {
+        id: 'email',
+        title: 'Email',
+        description: 'We answer within a day.',
+        value: 'hello@example.com',
+        href: 'mailto:hello@example.com',
+      },
+      { id: 'office', title: 'Office', value: '100 Market Street, Springfield' },
+    ],
+  },
+  'pricing-comparison': {
+    tiers: [
+      { id: 'starter', name: 'Starter', price: '$0', period: '/month' },
+      { id: 'team', name: 'Team', price: '$29', period: '/month', featured: true },
+    ],
+    groups: [
+      {
+        id: 'core',
+        label: 'Core',
+        features: [
+          { id: 'projects', label: 'Projects', values: { starter: '3', team: 'Unlimited' } },
+          { id: 'domains', label: 'Custom domains', values: { starter: false, team: true } },
+        ],
       },
     ],
   },

@@ -20,6 +20,7 @@
   } from '../../_internal/chart/chart-focus-ring.ts';
   import { ChartInteraction } from '../../_internal/chart/chart-interaction.svelte.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
+  import ChartState from '../_chart-state/chart-state.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { BarChartProps } from './bar-chart.types.ts';
@@ -42,7 +43,7 @@
     dataTableVisibility = 'screen-reader-only',
     maximumInteractivePoints = 500,
     theme,
-    tooltip = false,
+    tooltip = true,
     mark,
     class: customClassName,
     empty,
@@ -199,6 +200,7 @@
   style:--_cinder-chart-background={model.theme.background}
   aria-label={label}
   aria-describedby={descriptionId}
+  aria-busy={loading || undefined}
   data-cinder-orientation={orientation}
   data-cinder-mode={mode}
 >
@@ -224,13 +226,9 @@
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
-      <div class="cinder-bar-chart__state">
-        {#if loadingContent}{@render loadingContent()}{:else}Loading chart…{/if}
-      </div>
+      <ChartState kind="loading" message="Loading chart…" content={loadingContent} />
     {:else if model.empty}
-      <div class="cinder-bar-chart__state">
-        {#if empty}{@render empty()}{:else}No chart data{/if}
-      </div>
+      <ChartState kind="empty" message="No chart data" content={empty} />
     {/if}
     <svg
       viewBox={`0 0 ${interaction.measuredWidth} ${height}`}
@@ -379,6 +377,7 @@
                 Circles are suitable for point-based charts (line/area); rects match the
                 bar geometry and produce better hit areas for bar-shaped data points.
               -->
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (A data point takes focus so a keyboard reader reaches its value and tooltip; it does nothing when pressed, so it is an image, not a button.) -->
                 <rect
                   class="cinder-bar-chart__focus-target"
                   x={(target.x ?? 0) - 6}
@@ -386,7 +385,7 @@
                   width="12"
                   height="12"
                   tabindex="0"
-                  role="button"
+                  role="img"
                   data-cinder-target-id={target.id}
                   data-cinder-series-id={target.seriesId}
                   data-cinder-focus-ring-active={barFocusRing && focusRingTarget?.id === target.id

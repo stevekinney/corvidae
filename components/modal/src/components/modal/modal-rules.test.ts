@@ -46,7 +46,11 @@ describe('Modal close control touch target (COR-2403)', () => {
   test('keeps its 36px painted face and reaches 44px out of flow only on a coarse pointer', () => {
     expect(declared('.cinder-modal__close', 'width')).toBe('2.25rem');
     expect(declared('.cinder-modal__close', 'height')).toBe('2.25rem');
-    expect(declared('.cinder-modal__close', 'inset-block-start')).toBe('var(--cinder-space-2)');
+    // The 36px face is centred on the title's first line, and a docked sheet clears the grabber.
+    const closeTop = declared('.cinder-modal__close', 'inset-block-start') ?? '';
+    expect(closeTop).toContain('var(--cinder-text-lg) * var(--cinder-leading-snug)');
+    expect(closeTop).toContain('var(--_cinder-modal-grabber-height, 0px)');
+    expect(css).toContain('--_cinder-modal-grabber-height: calc(');
     expect(declared('.cinder-modal__close', 'margin-inline')).toBe('auto var(--cinder-space-2)');
     expect(declared('.cinder-modal__panel', 'overflow')).toBe('hidden');
 
@@ -96,8 +100,16 @@ describe('Modal header and footer rules (COR-2448 AC4)', () => {
   // same 12px above it, so it is centred over the rule when the rule is drawn. No padding follows
   // `data-cinder-scrollable` (that attribute is measured from the body's overflow, so padding that
   // followed it could flip whether the body scrolls).
-  test('the title sits 12px above the body padding and 12px below the top, unconditionally', () => {
-    expect(declared('.cinder-modal__header', 'padding-block')).toBe('var(--cinder-space-3)');
+  // Round three (2026-12-16): the title's top inset is the card's side inset (20px), not 12px, so
+  // it no longer reads as jammed against the top edge; a docked sheet with a grabber sets the
+  // variable to 12px because the grabber supplies the rest.
+  test('the title sits 12px above the body padding and a card-inset below the top, unconditionally', () => {
+    expect(declared('.cinder-modal__header', 'padding-block')).toBe(
+      'var(--_cinder-modal-header-top, var(--cinder-space-5)) var(--cinder-space-3)',
+    );
+    expect(css).toMatch(
+      /\[data-cinder-sheet='docked'\]\s*\{[^}]*--_cinder-modal-header-top:\s*var\(--cinder-space-3\)/,
+    );
     expect(declared('.cinder-modal__body', 'padding')).toBe(
       'var(--cinder-space-3) var(--cinder-space-5) var(--cinder-space-4)',
     );

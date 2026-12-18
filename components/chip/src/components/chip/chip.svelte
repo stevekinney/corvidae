@@ -14,6 +14,7 @@
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check';
   import Sparkles from '@lucide/svelte/icons/sparkles';
+  import X from '@lucide/svelte/icons/x';
   import type { ChipProps, ChipRemovableProps, ChipToggleProps } from './chip.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
@@ -196,7 +197,7 @@
         if (!disabled) onRemove?.();
       }}
     >
-      <span aria-hidden="true">×</span>
+      <X class="cinder-chip__remove-icon" aria-hidden="true" />
     </button>
   </span>
 {:else}

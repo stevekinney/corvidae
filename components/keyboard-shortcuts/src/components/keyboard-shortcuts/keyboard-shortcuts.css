@@ -44,7 +44,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--cinder-space-1) var(--cinder-space-2);
+    padding: var(--cinder-space-2) var(--cinder-space-3);
     gap: var(--cinder-space-3);
   }
 
@@ -68,7 +68,7 @@
   }
 
   .cinder-keyboard-shortcuts__separator {
-    font-size: var(--cinder-text-xs);
+    font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
     line-height: 1;
     user-select: none;

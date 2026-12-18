@@ -1,5 +1,8 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '@lostgradient/table/components/table/table.css';
+@import '../_internal/chart-data-table.css';
+@import '@lostgradient/spinner/components/spinner/spinner.css';
+@import '../_chart-state/chart-state.css';
 @layer cinder.components {
   .cinder-matrix-chart {
     display: grid;
@@ -24,10 +27,40 @@
     block-size: 100%;
   }
 
+  /* The colour key under the chart: the lowest value, the ramp, the highest value. */
+  .cinder-matrix-chart__legend {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-2);
+    color: var(--_cinder-chart-muted, var(--cinder-text-muted));
+    font-size: var(--cinder-text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cinder-matrix-chart__legend-label {
+    color: var(--_cinder-chart-foreground, currentColor);
+    font-weight: var(--cinder-font-medium);
+  }
+
+  .cinder-matrix-chart__legend-ramp {
+    flex: 1 1 auto;
+    min-inline-size: 4rem;
+    max-inline-size: 16rem;
+    block-size: var(--cinder-space-2);
+    border-radius: var(--cinder-radius-full);
+    /* The gradient is set inline, from the same fills the cells use. */
+    background: var(--_cinder-legend-gradient);
+    /* The low end of the ramp is a faint tint; a control border keeps the key's whole length
+       visible on a white page. */
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
+    box-sizing: content-box;
+  }
+
   .cinder-matrix-chart__cell {
     rx: 2;
-    stroke: var(--_cinder-chart-grid, currentColor);
-    stroke-width: 1.5;
+    /* A faint gap between cells, not a solid ink outline that outweighs the fills. */
+    stroke: color-mix(in oklch, var(--_cinder-chart-grid, currentColor), transparent 70%);
+    stroke-width: 1;
   }
 
   /* A cell with no value is the page canvas inside a hairline, so it never reads as the lowest
@@ -53,15 +86,5 @@
   .cinder-matrix-chart__tick-label {
     fill: var(--_cinder-chart-muted, currentColor);
     font-size: var(--cinder-text-xs);
-  }
-
-  .cinder-matrix-chart__state {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    color: var(--_cinder-chart-muted, currentColor);
-    background: var(--_cinder-chart-background, transparent);
-    z-index: 1;
   }
 }

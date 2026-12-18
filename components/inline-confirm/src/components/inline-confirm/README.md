@@ -1,6 +1,6 @@
 # InlineConfirm
 
-`InlineConfirm` keeps a confirmation in document flow for reversible actions. It uses a labelled `role="group"` that reads prompt, then a quiet icon-only X, then the confirm action, the strip's one labelled button, at the trailing edge. The X dismisses; `cancelLabel` (default `'Cancel'`) is its accessible name, not visible text, so a consumer can name it ("Keep editing"). The strip focuses the X on open and restores focus to the trigger when dismissed.
+`InlineConfirm` keeps a confirmation in document flow for reversible actions. It uses a labelled `role="group"` that reads prompt, then an icon-only secondary X, then the confirm action, the strip's one labelled button, at the trailing edge. The X dismisses; `cancelLabel` (default `'Cancel'`) is its accessible name, not visible text, so a consumer can name it ("Keep editing"). The strip focuses the X on open and restores focus to the trigger when dismissed.
 
 Use `presentation="two-press"` for an irreversible action. It renders one named action, arms on the first press, resets after three seconds or Escape, and never renders a competing Cancel action. The action is primary at rest and danger once armed; with `destructive` it is solid danger at rest, the region's one primary and plainly dangerous. Once armed it also draws a danger ring, so arming is a visible step.
 

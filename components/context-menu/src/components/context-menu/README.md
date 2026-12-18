@@ -6,13 +6,15 @@ Right-click and long-press menu positioned at the user's pointer while reusing d
 
 ```svelte
 <script lang="ts">
-  import { Button } from '@lostgradient/cinder';
   import { ContextMenu } from '@lostgradient/cinder';
 </script>
 
 <ContextMenu>
   <ContextMenu.Trigger>
-    <Button variant="ghost">Right-click this region</Button>
+    <!-- The trigger wraps a visible, focusable region; it draws nothing of its own. -->
+    <div role="button" tabindex="0" aria-label="Quarterly report, right-click for actions">
+      <strong>Quarterly report.pdf</strong>
+    </div>
   </ContextMenu.Trigger>
 
   <ContextMenu.Menu>

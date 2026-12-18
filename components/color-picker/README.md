@@ -7,5 +7,4 @@ The Cinder `color-picker` family: `color-picker`. `@lostgradient/cinder` depends
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

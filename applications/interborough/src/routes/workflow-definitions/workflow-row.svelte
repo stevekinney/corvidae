@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * One row of the list on `/workflows`: Cinder's status-first two-line row. Line one is the status
-   * word (only Paused and Can't load have one), the title with its identifier small and monospaced
+   * word (only Paused and Can’t load have one), the title with its identifier small and monospaced
    * beside it once, and at the right edge when the workflow last ran ("Never run" when it has not).
    * Line two carries the outcome and the counts: the file and its problem for a workflow that
    * cannot load, else the current run, the steps, total runs, and latest outcome. A file with no

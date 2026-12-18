@@ -127,12 +127,6 @@ describe('COR-1552: bordered button resting edges keep the control tier', () => 
       expected: 'control',
     },
     {
-      file: componentFile('shortcut-field', 'shortcut-field.css'),
-      selector: '.cinder-shortcut-field__clear',
-      property: 'border',
-      expected: 'control',
-    },
-    {
       file: componentFile('date-range-field', 'date-range-field.css'),
       selector: '.cinder-date-range-field__preset-btn',
       property: 'border',

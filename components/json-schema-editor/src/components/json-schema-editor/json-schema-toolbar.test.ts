@@ -377,3 +377,61 @@ describe('JsonSchemaToolbar — tabindex recomputation on state change', () => {
     expect(actionButtons[0]?.classList.contains('cinder-copy-button')).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Validation status text and messages
+// ---------------------------------------------------------------------------
+describe('JsonSchemaToolbar — validation messages', () => {
+  function invalidState(errorCount: number) {
+    return makeFakeState({
+      validationStatus: 'invalid',
+      validationResult: {
+        status: 'invalid',
+        valid: false,
+        errors: Array.from({ length: errorCount }, (_, index) => ({
+          path: `/properties/field${index}`,
+          message: `must be valid ${index}`,
+          keyword: 'type',
+        })),
+        compilable: null,
+      },
+    });
+  }
+
+  test('one error is counted as "1 error", not "1 errors"', () => {
+    const { container } = render(JsonSchemaToolbar, { props: { state: invalidState(1) } });
+    const badge = container.querySelector('.cinder-jse-toolbar__left')?.textContent ?? '';
+    expect(badge).toContain('Invalid — 1 error');
+    expect(badge).not.toContain('1 errors');
+  });
+
+  test('the badge count is followed by each message and its path', () => {
+    const { container } = render(JsonSchemaToolbar, { props: { state: invalidState(2) } });
+    const items = container.querySelectorAll('.cinder-jse-toolbar__errors li');
+    expect(items).toHaveLength(2);
+    expect(items[0]?.textContent).toContain('/properties/field0');
+    expect(items[0]?.textContent).toContain('must be valid 0');
+  });
+
+  test('a valid schema lists no messages', () => {
+    const { container } = render(JsonSchemaToolbar, { props: { state: makeFakeState() } });
+    expect(container.querySelector('.cinder-jse-toolbar__errors')).toBeNull();
+  });
+
+  test('the copy control takes the size of the icon buttons beside it', async () => {
+    const css = await Bun.file(new URL('./json-schema-editor.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-jse-toolbar__right \.cinder-copy-button\[data-cinder-icon-only\] \{\s*inline-size: var\(--cinder-control-height-sm\);\s*block-size: var\(--cinder-control-height-sm\);/,
+    );
+  });
+
+  test('delete sits apart from the move pair and the property table keeps room for focus rings', async () => {
+    const css = await Bun.file(new URL('./json-schema-editor.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__inline-actions > :last-child \{\s*margin-inline-start: var\(--cinder-space-2\);/,
+    );
+    expect(css).toMatch(
+      /\.cinder-jse-property-list \.cinder-table-scroll \{\s*padding: var\(--cinder-ring-width\);/,
+    );
+  });
+});

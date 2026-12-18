@@ -212,50 +212,79 @@ describe('ScrollArea', () => {
 });
 
 describe('ScrollArea scrollFadeVisible', () => {
-  test('is off by default — no scroll-fade class', () => {
+  test('is on by default, so an overflowing region always shows it continues', () => {
     const { container } = render(ScrollArea, { children: textSnippet('body') });
     const root = container.querySelector('.cinder-scroll-area');
-    expect(root?.classList.contains('cinder-_scroll-fade')).toBe(false);
-    expect(root?.classList.contains('cinder-_scroll-fade-inline-end')).toBe(false);
+    expect(root?.getAttribute('data-cinder-scroll-fade')).toBe('block');
   });
 
-  test('vertical direction gets the block-end fade class', () => {
+  test('scrollFadeVisible={false} opts out of the fade', () => {
     const { container } = render(ScrollArea, {
-      scrollFadeVisible: true,
+      scrollFadeVisible: false,
+      children: textSnippet('body'),
+    });
+    const root = container.querySelector('.cinder-scroll-area');
+    expect(root?.hasAttribute('data-cinder-scroll-fade')).toBe(false);
+  });
+
+  test('vertical direction fades the block axis', () => {
+    const { container } = render(ScrollArea, {
       direction: 'vertical',
       children: textSnippet('body'),
     });
     const root = container.querySelector('.cinder-scroll-area');
-    expect(root?.classList.contains('cinder-_scroll-fade')).toBe(true);
-    expect(root?.classList.contains('cinder-_scroll-fade-inline-end')).toBe(false);
+    expect(root?.getAttribute('data-cinder-scroll-fade')).toBe('block');
   });
 
-  test('horizontal direction gets the inline-end fade class', () => {
+  test('horizontal direction fades the inline axis', () => {
     const { container } = render(ScrollArea, {
-      scrollFadeVisible: true,
       direction: 'horizontal',
       children: textSnippet('body'),
     });
     const root = container.querySelector('.cinder-scroll-area');
-    expect(root?.classList.contains('cinder-_scroll-fade-inline-end')).toBe(true);
-    expect(root?.classList.contains('cinder-_scroll-fade')).toBe(false);
+    expect(root?.getAttribute('data-cinder-scroll-fade')).toBe('inline');
   });
 
-  test('direction="both" never gets a fade class — no single trailing edge on two axes at once', () => {
+  test('direction="both" fades both axes, so a clipped wide table still shows it continues', () => {
     const { container } = render(ScrollArea, {
-      scrollFadeVisible: true,
       direction: 'both',
       children: textSnippet('body'),
     });
     const root = container.querySelector('.cinder-scroll-area');
-    expect(root?.classList.contains('cinder-_scroll-fade')).toBe(false);
-    expect(root?.classList.contains('cinder-_scroll-fade-inline-end')).toBe(false);
+    expect(root?.getAttribute('data-cinder-scroll-fade')).toBe('both');
   });
 
-  test('scroll-area.css sets a default --_cinder-scroll-fade-color since ScrollArea paints no background', async () => {
+  test('the fade is a mask, so it follows the background behind it in both themes', async () => {
     const cssPath = new URL('./scroll-area.css', import.meta.url);
     const source = await Bun.file(cssPath).text();
-    expect(source).toMatch(/--_cinder-scroll-fade-color:\s*var\(--cinder-surface\)/);
+    expect(source).not.toContain('--_cinder-scroll-fade-color');
+    expect(source).toMatch(/\[data-cinder-scroll-fade='both'\]\s*\{[^}]*mask-composite: intersect/);
+    expect(source).toMatch(
+      /\[data-cinder-scroll-fade\]:focus-visible\s*\{\s*mask-image: none;\s*\}/,
+    );
+  });
+});
+
+describe('ScrollArea shows its bounds', () => {
+  test('draws a hairline inset edge while content lies past any edge', async () => {
+    const source = await Bun.file(new URL('./scroll-area.css', import.meta.url)).text();
+    for (const attribute of [
+      'data-cinder-overflows',
+      'data-cinder-overflows-start',
+      'data-cinder-overflows-inline-start',
+      'data-cinder-overflows-inline-end',
+    ]) {
+      expect(source).toContain(`[${attribute}]`);
+    }
+    expect(source).toMatch(
+      /box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-muted\)/,
+    );
+  });
+
+  test('keeps content off the box edge and caps the fade relative to the box', async () => {
+    const source = await Bun.file(new URL('./scroll-area.css', import.meta.url)).text();
+    expect(source).toMatch(/\.cinder-scroll-area\s*\{[^}]*padding:\s*var\(--cinder-space-3\)/);
+    expect(source).toMatch(/--_cinder-scroll-fade-size:\s*min\(var\(--cinder-space-8\), 12\.5%\)/);
   });
 });
 

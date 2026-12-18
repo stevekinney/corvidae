@@ -7,5 +7,4 @@ The Cinder `autocomplete` family: `autocomplete`. `@lostgradient/cinder` depends
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

@@ -11,7 +11,7 @@
 <div style="max-inline-size: 22rem;">
   <PricingCard
     name="Pro"
-    price="$29/mo"
+    price="$29/month"
     features={['Unlimited projects', '50 GB storage', 'Priority support']}
     callToActionLabel="Continue to checkout"
     href="/checkout?plan=pro"

@@ -23,11 +23,17 @@ export type NewsletterSignupProps = Omit<
    */
   onSubmit?: (email: string) => void | Promise<void>;
   /**
-   * The email field's accessible name. It is visually hidden but present, because the placeholder
-   * and the button beside the field say what it is for.
+   * The email field's name.
    * @default "Email address"
    */
   label?: string;
+  /**
+   * Whether the label is drawn above the field. Visible by default, because a placeholder that
+   * vanishes on typing is not a name; pass `false` only where the surrounding copy and the button
+   * already say what the field is, and the label stays as the field's accessible name.
+   * @default true
+   */
+  labelVisible?: boolean;
   /** Example text shown in the empty field, such as `you@example.com`. */
   placeholder?: string;
   /**

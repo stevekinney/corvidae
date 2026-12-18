@@ -181,7 +181,21 @@ describe('Waveform', () => {
       data: sineData,
     });
 
-    expect(container.querySelector('.cinder-sr-only > table')).not.toBeNull();
+    expect(container.querySelector('.cinder-sr-only table')).not.toBeNull();
+    // A visually hidden table has no scroll box, so there is no zero-size tab stop.
+    expect(container.querySelector('[tabindex="0"]')).toBeNull();
+  });
+
+  test('folds a dense buffer into bars at least four pixels apart', () => {
+    const dense = Array.from({ length: 1000 }, (_, index) => Math.sin(index / 10));
+    const { container } = render(Waveform, {
+      label: 'Dense waveform',
+      data: dense,
+      renderMode: 'bars',
+    });
+
+    // The default measured width is 400px, so at most 100 bars each 4px wide.
+    expect(container.querySelectorAll('.cinder-waveform__bar').length).toBeLessThanOrEqual(100);
   });
 
   test('clamps samples outside [-1, 1] range', () => {

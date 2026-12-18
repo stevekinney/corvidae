@@ -73,6 +73,27 @@ describe('Portal', () => {
     expect(originalPath).not.toContain(authoredRoot);
   });
 
+  test('lets a click keep bubbling to document so delegated handlers run, but stops keydown', () => {
+    const authoredRoot = document.createElement('div');
+    const control = document.createElement('button');
+    // The authored root stays detached so only the original event can reach `document`.
+    document.body.append(control);
+    const seenAtDocument: string[] = [];
+    const record = (event: Event) => {
+      if (event.target === control) seenAtDocument.push(event.type);
+    };
+    document.addEventListener('click', record);
+    document.addEventListener('keydown', record);
+    control.addEventListener('click', (event) => redispatchPortaledEvent(event, authoredRoot));
+    control.addEventListener('keydown', (event) => redispatchPortaledEvent(event, authoredRoot));
+    control.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    control.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    document.removeEventListener('click', record);
+    document.removeEventListener('keydown', record);
+
+    expect(seenAtDocument).toEqual(['click']);
+  });
+
   test('bridges pointer and mouse families with native-parity delivery', () => {
     const authoredRoot = document.createElement('div');
     const control = document.createElement('button');

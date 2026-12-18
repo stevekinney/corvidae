@@ -28,6 +28,10 @@ Use the public props and documented examples to provide accessible names, descri
 
 When StatisticGroup accepts snippets or arbitrary children, the caller owns the semantics inside those children. Prefer native elements first, and add ARIA only when it matches the rendered behavior.
 
+## Display size
+
+With `size="display"` each cell draws its value above its label, but the document order stays label, value, caption, change, and the cell keeps `role="group"` named from the label and the value. A screen reader therefore announces "Projects completed 400+", the same name as at the default size, and reading order follows the document rather than the visual order. The value colour is the accent text token, which meets the text contrast floor, and falls back to `CanvasText` under forced colors.
+
 ## Verification
 
 - Render StatisticGroup in the playground or a focused test fixture.

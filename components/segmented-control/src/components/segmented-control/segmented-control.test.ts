@@ -205,10 +205,10 @@ describe('SegmentedControl — single mode', () => {
   test('group-level disabled: the track and the chosen segment take the disabled look', () => {
     const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
     expect(css).toMatch(
-      /\.cinder-segmented-control\[aria-disabled='true'\]:not\(\[data-cinder-variant='tablist'\]\):not\(\s*\[data-cinder-detached\]\s*\) \{\s*background: transparent;\s*box-shadow: inset 0 0 0 1px var\(--cinder-control-border-disabled\);/,
+      /\.cinder-segmented-control\[aria-disabled='true'\]:not\(\[data-cinder-variant='tablist'\]\):not\(\s*\[data-cinder-detached\]\s*\) \{\s*background: transparent;\s*box-shadow: inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-control-border-disabled\);/,
     );
     expect(css).toMatch(
-      /\[data-cinder-pressed\]\s*\) \{\s*background: var\(--cinder-fill-disabled\);\s*box-shadow: inset 0 0 0 1px var\(--cinder-control-border-disabled\);/,
+      /\[data-cinder-pressed\]\s*\) \{\s*background: var\(--cinder-fill-disabled\);\s*box-shadow: inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-control-border-disabled\);/,
     );
   });
 
@@ -1267,6 +1267,22 @@ describe('SegmentedControl — child API regression', () => {
   });
 });
 
+describe('SegmentedControl — pressed neighbours and the focused selected pill', () => {
+  test('a multiple-selection strip keeps a 2px gap so two pressed options never fuse', () => {
+    const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\.cinder-segmented-control\[data-cinder-selection-mode='multiple'\]:not\(\[data-cinder-detached\]\) \{\s*gap: var\(--cinder-space-0-5\);/,
+    );
+  });
+
+  test('the focus ring of a chosen option keeps the resting inset contrast edge under it', () => {
+    const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\[data-cinder-current\]:focus-visible \{[^}]*box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-contrast\),/s,
+    );
+  });
+});
+
 // ── Selected segment surface ────────────────────────────────────────────────
 
 describe('SegmentedControl — the selected segment is a raised surface pill', () => {
@@ -1291,7 +1307,7 @@ describe('SegmentedControl — the selected segment is a raised surface pill', (
     const declarations = await declarationsOf(selector);
     const rules = declarations.join('\n');
 
-    expect(rules).toContain('background: var(--cinder-surface-raised);');
+    expect(rules).toContain('background: var(--_cinder-segmented-control-pill);');
     expect(rules).toContain('color: var(--cinder-text-default);');
     expect(rules).not.toContain('--cinder-accent-solid');
     expect(rules).not.toContain('--cinder-accent-contrast');
@@ -1480,11 +1496,12 @@ describe('SegmentedControl — spacing', () => {
 describe('SegmentedControl — disabled option face', () => {
   const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
 
-  test('only idle disabled options in horizontal radio and toggle controls use the disabled fill', () => {
+  test('only idle disabled options in horizontal radio and toggle controls drop to regular weight, with no chip fill', () => {
     const selector =
       ".cinder-segmented-control:not([aria-disabled='true']):not([data-cinder-variant='tablist']):not( [data-cinder-variant='navigation'] )[data-cinder-orientation='horizontal'] .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):not( [data-cinder-selected] ):not([data-cinder-current]):not([data-cinder-pressed])";
 
-    expect(declarationsFor(css, selector).get('background')).toBe('var(--cinder-fill-disabled)');
+    expect(declarationsFor(css, selector).get('font-weight')).toBe('var(--cinder-font-normal)');
+    expect(declarationsFor(css, selector).has('background')).toBe(false);
     expect(declarationsFor(css, '.cinder-segmented-control-option').get('background')).toBe(
       'transparent',
     );
@@ -1583,5 +1600,41 @@ describe('SegmentedControl — the stacked rows keep RadioGroup’s rhythm', () 
     );
     expect(block).toContain('@media (pointer: coarse)');
     expect(block).toContain('block-size: max(100%, 44px);');
+  });
+});
+
+describe('SegmentedControl forced colors (pinned CSS; the media query cannot run here)', () => {
+  const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+
+  test('the chosen segment takes the system selection colours, so it differs from the rest', () => {
+    const block = css
+      .split('@media (forced-colors: active)')
+      .find((section) => section.includes('background: Highlight;'));
+    expect(block, 'expected a forced-colors rule for the chosen segment').toBeDefined();
+    expect(block).toContain('[data-cinder-selected]');
+    expect(block).toMatch(/background:\s*Highlight;/);
+    expect(block).toMatch(/color:\s*HighlightText;/);
+  });
+});
+
+describe('SegmentedControl — forced colors and vertical tablist alignment', () => {
+  const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+
+  test('forced colors give the chosen segment a system fill and an idle segment an edge', () => {
+    const block = css.match(
+      /@media \(forced-colors: active\) \{\s*\.cinder-segmented-control:not\(\[data-cinder-variant='tablist'\]\)[\s\S]*?\n  \}\n/,
+    );
+    expect(block?.[0]).toContain('background: Highlight');
+    expect(block?.[0]).toContain('color: HighlightText');
+    expect(block?.[0]).toContain('outline: 1px solid ButtonText');
+  });
+
+  test('a vertical tablist stretches its rows and starts every label at the same edge', () => {
+    const rows = declarationsFor(
+      css,
+      ".cinder-segmented-control[data-cinder-variant='tablist'][data-cinder-orientation='vertical'] .cinder-segmented-control-option",
+    );
+    expect(rows.get('justify-content')).toBe('flex-start');
+    expect(rows.get('text-align')).toBe('start');
   });
 });

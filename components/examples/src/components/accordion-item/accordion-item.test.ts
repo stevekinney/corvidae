@@ -505,3 +505,31 @@ describe('AccordionItem', () => {
     expect(css).toContain('font-size: var(--cinder-accordion-item-panel-font-size,');
   });
 });
+
+describe('AccordionItem focus treatment inside the accordion clip', () => {
+  test('the focus outline is drawn inside the trigger, so nothing reaches past overflow: clip', async () => {
+    const css = await Bun.file(new URL('./accordion-item.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-accordion-item__trigger:focus-visible {');
+    const block = css.slice(start, css.indexOf('}', start));
+    expect(block).toContain('outline-offset: calc(var(--cinder-ring-width) * -1)');
+    expect(block).toContain('box-shadow: inset');
+  });
+
+  // Loupe audit round three: a caller compacting the public padding variables got a 36px header on
+  // a phone, under the 44px touch target.
+  test('a touch screen keeps a full-height header row however tightly the caller compacts it', async () => {
+    const css = await Bun.file(new URL('./accordion-item.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /@media \(any-pointer: coarse\) \{\s*\.cinder-accordion-item__trigger \{\s*min-block-size: var\(--cinder-touch-target-min\);/,
+    );
+  });
+});
+
+describe('AccordionItem trigger chips', () => {
+  test('a neutral chip in the trigger takes a fill a step off the raised header', async () => {
+    const css = await Bun.file(new URL('./accordion-item.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__meta \.cinder-badge\[data-cinder-variant='neutral'\],\s*\.cinder-accordion-item__meta \.cinder-badge\[data-cinder-variant='info'\] \{\s*background: color-mix\(in oklab, var\(--cinder-surface-raised\), var\(--cinder-text-default\) 14%\);/,
+    );
+  });
+});

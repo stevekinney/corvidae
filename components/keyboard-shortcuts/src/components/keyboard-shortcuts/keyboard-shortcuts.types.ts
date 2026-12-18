@@ -5,9 +5,15 @@ import type { HTMLAttributes } from 'svelte/elements';
 export type KeyboardShortcutEntry = {
   /** Human-readable action description (e.g. "Save document"). */
   action: string;
-  /** The key sequence, rendered via Kbd (e.g. ["Ctrl", "S"] or ["Space"]). */
+  /**
+   * The key sequence, rendered via Kbd. Write the main modifier as `"mod"` and an arrow as
+   * `"left"`, `"right"`, `"up"` or `"down"`: the chip then shows the platform's own glyph (`⌘` on
+   * Apple platforms, `Ctrl` elsewhere, `←` for left) and the spoken label is derived with it, so
+   * a Mac never shows `Ctrl`. Any other string is a literal key shown as written (e.g.
+   * `["mod", "S"]`, `["Shift", "Tab"]` or `["Space"]`).
+   */
   keys: string[];
-  /** Optional accessible label for the key combo, e.g. "Control plus S". Defaults to joining keys with plus. */
+  /** Optional accessible label for the key combo, e.g. "Control plus S". Defaults to the keys' spoken names joined with plus. */
   keysLabel?: string;
 };
 

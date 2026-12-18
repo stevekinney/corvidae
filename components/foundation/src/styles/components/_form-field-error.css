@@ -45,4 +45,49 @@
     white-space: nowrap;
     border: 0;
   }
+
+  /* The error leads with a glyph (a triangle for a value to fix, a circle for a conflict) and may
+     end with an action such as a link or a quiet Retry. It lives here, not in core's
+     form-field.css, because FormFieldFrame renders it for every field and a field whose stylesheet
+     did not import form-field.css (a date picker, a combobox, a checkbox) drew the glyph stacked
+     above the message. The screen-reader-only rule above still wins for an errorless node, because
+     it sets `position: absolute` at higher specificity (Loupe audit round four, 2026-12-17). */
+  .cinder-form-field__error {
+    display: flex;
+    align-items: flex-start;
+    column-gap: var(--cinder-space-1-5);
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-normal);
+    color: var(--cinder-status-danger-text);
+    margin: 0;
+  }
+
+  /* The message and its action share one block beside the glyph, so a narrow container wraps the
+     words and never leaves the glyph alone on a line of its own. */
+  .cinder-form-field__error-body {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    /* A two-line message breaks into even lines, never one word left alone on the second. */
+    text-wrap: pretty;
+  }
+
+  /* The action is a link in the accent colour, not the error's red: the message is the problem and
+     the action is the way out of it. */
+  .cinder-form-field__error :where(a, button) {
+    color: var(--cinder-accent-text);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  .cinder-form-field__error :where(a) {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  /* Glyph beside the error and managed lines: it takes the first line's height and never shrinks. */
+  .cinder-form-field__glyph {
+    flex: none;
+    block-size: 1lh;
+    inline-size: 0.875rem;
+  }
 }

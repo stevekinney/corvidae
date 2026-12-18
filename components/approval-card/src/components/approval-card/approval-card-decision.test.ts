@@ -85,7 +85,7 @@ describe('ApprovalCard decision layout', () => {
     );
     expect(
       squash(container.querySelector('.cinder-approval-card__irreversible')?.textContent),
-    ).toBe("Can't be undone");
+    ).toBe('Can’t be undone');
     expect(container.querySelector('.cinder-approval-card__pause')).toBeNull();
     const facts = Array.from(container.querySelectorAll('.cinder-approval-card__fact'), (fact) => [
       squash(fact.querySelector('dt')?.textContent),
@@ -119,6 +119,31 @@ describe('ApprovalCard decision layout', () => {
     expect(tool?.querySelector('dd')?.hasAttribute('data-cinder-monospace')).toBe(true);
     expect(container.textContent).not.toContain('Reversible');
     expect(container.querySelector('.cinder-approval-card__irreversible')).toBeNull();
+  });
+
+  test('a high-risk approval that can be undone still wears the danger face, in every layout', () => {
+    const tool = { name: 'apply_patch', risk: 'high' } as const;
+    const decision = render(ApprovalCard, { props: decisionCard({ tool }) });
+    expect(
+      decision
+        .getByRole('button', { name: 'Refund $42.00' })
+        .classList.contains('button-variant-danger'),
+    ).toBe(true);
+    cleanup();
+    const card = render(ApprovalCard, {
+      props: {
+        question: 'Apply this patch?',
+        tool,
+        operation: { kind: 'other', argsPreview: {} },
+        policyVersion: 'policy-2026-06',
+        idempotencyKey: 'high-risk-card',
+        state: 'pending',
+        onResolve: () => undefined,
+      },
+    });
+    expect(
+      card.getByRole('button', { name: 'Approve' }).classList.contains('button-variant-danger'),
+    ).toBe(true);
   });
 
   test('lists the Tool row first and states the command once, in the open (M6, COR-2728)', () => {
@@ -206,8 +231,10 @@ describe('ApprovalCard decision layout', () => {
     expect(
       getByRole('button', { name: 'Deny' }).classList.contains('button-variant-secondary'),
     ).toBe(true);
+    // A refund that cannot be undone is no benign "Approve": the button wears the danger face from
+    // the start, not only once armed (round two of the design audit).
     expect(
-      getByRole('button', { name: 'Refund $42.00' }).classList.contains('button-variant-primary'),
+      getByRole('button', { name: 'Refund $42.00' }).classList.contains('button-variant-danger'),
     ).toBe(true);
   });
 
@@ -1086,7 +1113,7 @@ describe('ApprovalCard decision layout stylesheet', () => {
     const line = container.querySelector('.cinder-approval-card__facts-line');
     expect(line).not.toBeNull();
     expect(container.querySelectorAll('.cinder-approval-card__facts-line')).toHaveLength(1);
-    // "Can't be undone" is a status word, so it is the one soft danger Badge (COR-2728, M6).
+    // "Can’t be undone" is a status word, so it is the one soft danger Badge (COR-2728, M6).
     expect(container.querySelectorAll('.cinder-badge')).toHaveLength(1);
     expect(container.querySelector('.cinder-badge')?.getAttribute('data-cinder-variant')).toBe(
       'danger',
@@ -1095,7 +1122,7 @@ describe('ApprovalCard decision layout stylesheet', () => {
       squash(
         container.querySelector('.cinder-badge .cinder-approval-card__irreversible')?.textContent,
       ),
-    ).toBe("Can't be undone");
+    ).toBe('Can’t be undone');
     expect(container.querySelector('.cinder-approval-card__countdown')).toBeNull();
     const facts = [...(line?.querySelectorAll('.cinder-approval-card__facts-line-fact') ?? [])];
     // The last child is the visible words; the glyph's tooltip panel sits beside the glyph.
@@ -1106,7 +1133,7 @@ describe('ApprovalCard decision layout stylesheet', () => {
             ?.textContent,
         ),
       ),
-    ).toEqual([expect.stringMatching(/^Expires in \d+s$/), "Can't be undone"]);
+    ).toEqual([expect.stringMatching(/^Expires in \d+s$/), 'Can’t be undone']);
     expect(facts.map((fact) => fact.querySelectorAll('svg').length)).toEqual([1, 1]);
     expect(line?.previousElementSibling?.className).toContain(
       'cinder-approval-card__decision-title',

@@ -86,15 +86,37 @@ describe('AttemptsIndicator', () => {
     expect(filledCount(container)).toBe(50);
   });
 
+  test('the inline bar grows with its segments and keeps clear of the label', () => {
+    const stylesheet = readFileSync(new URL('./attempts-indicator.css', import.meta.url), 'utf8');
+    const root = stylesheet.slice(
+      stylesheet.indexOf('.cinder-attempts-indicator {'),
+      stylesheet.indexOf('}', stylesheet.indexOf('.cinder-attempts-indicator {')),
+    );
+    expect(root).not.toMatch(/\n\s*inline-size:/);
+    expect(root).toContain('margin-inline: var(--cinder-space-1)');
+    // A definite width that cannot shrink: a flex-basis alone collapsed to the minimum.
+    expect(stylesheet).toMatch(
+      /__segment \{[^}]*flex: none;[^}]*inline-size: 0\.5rem;[^}]*block-size: 0\.5rem;/,
+    );
+  });
+
   test('the stylesheet draws neutral by default with a forced-colors fallback', () => {
     const stylesheet = readFileSync(new URL('./attempts-indicator.css', import.meta.url), 'utf8');
-    expect(stylesheet).toContain(
-      '--_cinder-attempts-indicator-fill: var(--cinder-border-contrast)',
-    );
+    expect(stylesheet).toContain('--_cinder-attempts-indicator-fill: var(--cinder-text-default)');
     expect(stylesheet).toContain("[data-cinder-tone='accent']");
-    expect(stylesheet).toMatch(/__segment \{[^}]*background: var\(--cinder-border-faint\);/);
+    expect(stylesheet).toMatch(/__segment \{[^}]*background: transparent;/);
     expect(stylesheet).not.toMatch(/__segment \{[^}]*--cinder-surface-inset/);
     expect(stylesheet).toContain('forced-colors: active');
     expect(stylesheet).toContain('Highlight');
+  });
+
+  // Loupe audit round three: the track fill alone is about 1.8:1 on white, so an empty segment
+  // draws a contrast edge, and a filled segment covers it.
+  test('an empty segment is outlined to 3:1 and a filled one drops the outline', () => {
+    const stylesheet = readFileSync(new URL('./attempts-indicator.css', import.meta.url), 'utf8');
+    expect(stylesheet).toMatch(
+      /__segment \{[^}]*box-shadow: inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-contrast\);/,
+    );
+    expect(stylesheet).toMatch(/__segment\[data-cinder-filled\] \{[^}]*box-shadow: none;/);
   });
 });

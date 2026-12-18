@@ -16,7 +16,7 @@ TransferList renders one compact multiselect listbox for assigning items from a 
   let value = $state(['read']);
 </script>
 
-<TransferList {items} bind:value leftLabel="Available permissions" rightLabel="Granted" />
+<TransferList {items} bind:value label="Permissions" />
 ```
 
 ## Props
@@ -26,9 +26,8 @@ TransferList renders one compact multiselect listbox for assigning items from a 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Custom class merged with `.cinder-transfer-list`. |
-| `items` | { disabled?: `boolean`; id: `string`; label: `string` }[] | yes | — | Full item pool. Item IDs must be unique; duplicate IDs after the first are ignored. The component never mutates this array. |
-| `leftLabel` | `string` | no | `"Available"` | Accessible and visible label for the compact selection list. |
-| `rightLabel` | `string` | no | `"Selected"` | Label used in the selection count and transfer announcements. |
+| `items` | { description?: `string`; disabled?: `boolean`; id: `string`; label: `string` }[] | yes | — | Full item pool. Item IDs must be unique; duplicate IDs after the first are ignored. The component never mutates this array. |
+| `label` | `string` | no | `"Items"` | Accessible and visible label for the one list drawn. The component has a single list, so it has a single label; the announcement after a change reads "Read selected. 1 item selected." |
 | `value` | `string`[] | no | — | Unique IDs currently selected in the list. Supports `bind:value`. Unknown IDs are ignored and dropped on the next update. |
 | `onValueChange` | `(opaque)` | no | — | Called with the next selected value after an option is toggled. Not expressible in JSON Schema; see the component types for the signature. |
 

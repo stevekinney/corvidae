@@ -37,7 +37,7 @@ describe('Kbd inside a Button', () => {
       'border-radius: var(--cinder-radius-sm);',
       'box-shadow: none;',
       'padding: 0 0.4em;',
-      'height: 1.6em;',
+      'min-block-size: 1.6em;',
       'font-size: var(--cinder-text-2xs);',
       'font-family: inherit;',
     ]) {
@@ -56,7 +56,7 @@ describe('Kbd inside a Button', () => {
     const media = kbdCss.lastIndexOf('@media (forced-colors: active)');
     expect(media).not.toBe(-1);
     expect(block(kbdCss.slice(media), '.cinder-button .cinder-kbd[data-cinder-size] {')).toContain(
-      'border: 1px solid currentColor;',
+      'border: var(--cinder-border-width) solid currentColor;',
     );
   });
 

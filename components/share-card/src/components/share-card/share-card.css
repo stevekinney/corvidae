@@ -2,7 +2,7 @@
 /* ShareCard's value field composes Input, so its sidecar has to travel with this one.
    Without this, a consumer importing only `@lostgradient/cinder/share-card` à la carte
    gets an unstyled input. Same chaining search-field.css does for the same reason. */
-@import '@lostgradient/input/components/input/input.css';
+@import '@lostgradient/textarea/components/textarea/textarea.css';
 @layer cinder.components {
   .cinder-share-card {
     display: flex;
@@ -44,14 +44,31 @@
      copy/share actions as its `trailing` addon), so the bordered/inset well, the
      monospace metrics, and the focus ring all come from the primitive — hand-rolling
      any of those here would just fight it (the mistake CIN-328 flagged on Kanban).
-     Truncation is the exception: `variant="code"` changes font metrics only and
-     supplies no overflow behaviour, so without these three declarations a value wider
-     than the field ends in a hard clip with no signal that it continues. An earlier
-     revision dropped them on the assumption `Input` provided them; it does not. */
-  .cinder-share-card__value {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+     The value is a read-only `Textarea` so a link wider than the row WRAPS: an ellipsis hides
+     the tail of a URL, which is the part that tells two links apart. `anywhere` lets an
+     unbreakable URL break at any character, and the resize handle is dropped because the field
+     is sized to its content and never edited. */
+  /* Doubled class: the Textarea's own sheet (6rem minimum height, vertical resize) sits in this
+     same layer and loads in whichever order a bundle imports it, so a single class tied with it
+     and lost (round four: a one-line URL sat in a four-line box with a resize grip). The extra
+     class wins in every import order. `text-wrap: pretty` keeps a wrapped URL from ending in a
+     lone character where the engine has a choice. */
+  .cinder-textarea.cinder-share-card__value {
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+    min-block-size: 0;
+    resize: none;
+    cursor: text;
+  }
+
+  /* The shared read-only look (a darkened fill and a dashed edge) tells an editable value from a
+     locked one inside a form. Here nothing is ever editable and the value sits above its own
+     Copy button, so the dashed grey read as a disabled field (round four). The link shows as a
+     plain, solid-edged value on the inset surface. The extra attribute and pseudo-class match
+     the read-only rule's specificity so this wins in every import order. */
+  .cinder-textarea.cinder-share-card__value[readonly]:not(:disabled) {
+    background: var(--cinder-surface-inset);
+    border-style: solid;
   }
 
   .cinder-share-card__actions {
@@ -59,19 +76,17 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-1);
   }
-
-  /* Matches component-page.svelte's `.dx-import__copy`: a comfortable square
-     icon-only hit target. `action.label` still carries the accessible name
-     via `aria-label` in the markup — this is a purely visual change. */
+  /* Every action shows its label beside its icon: a row of bare glyphs forces a hover to find out
+     what each does. `action.label` is also the accessible name via `aria-label`. The block size is
+     the shared control height, which becomes the 44px touch target under a coarse pointer. */
   .cinder-share-card__action {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: var(--cinder-space-1);
-    inline-size: 2.25rem;
-    min-block-size: 2.25rem;
-    padding: 0 var(--cinder-space-2);
-    border: 1px solid var(--cinder-border-control);
+    min-block-size: var(--cinder-control-height-md);
+    padding: 0 var(--cinder-space-3);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-sm);
     background-color: var(--cinder-surface);
     color: var(--cinder-text-default);
@@ -82,14 +97,6 @@
       background-color var(--cinder-duration-fast) var(--cinder-ease-standard),
       border-color var(--cinder-duration-fast) var(--cinder-ease-standard);
     white-space: nowrap;
-  }
-
-  /* A consumer-supplied `labelSnippet` renders visible rich content next to
-     the icon (the CIN-358-ratified escape hatch) — let the button grow to
-     fit it instead of clipping to the icon-only square. */
-  .cinder-share-card__action[data-cinder-has-label] {
-    inline-size: auto;
-    padding: var(--cinder-space-1) var(--cinder-space-2);
   }
 
   @media (hover: hover) {
@@ -120,6 +127,12 @@
   .cinder-share-card__action[data-cinder-copied] {
     color: var(--cinder-status-success-text);
     border-color: var(--cinder-status-success-border);
+  }
+
+  /* A copy that failed shows an error face for the same window the copied face shows. */
+  .cinder-share-card__action[data-cinder-failed] {
+    color: var(--cinder-status-danger-text);
+    border-color: var(--cinder-status-danger-border);
   }
 
   .cinder-share-card__action-icon {

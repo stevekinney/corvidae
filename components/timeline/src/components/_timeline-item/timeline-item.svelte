@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { ChevronRight } from '@lucide/svelte';
+  import { Check, ChevronRight, X } from '@lucide/svelte';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import StackedListItem from '@lostgradient/data-list/components/stacked-list-item/stacked-list-item.svelte';
@@ -152,6 +152,14 @@
       <span class="cinder-timeline-item__marker" aria-hidden="true" inert>
         {#if marker}
           {@render marker()}
+        {:else if tone === 'success'}
+          <Check class="cinder-timeline-item__marker-glyph" size={8} strokeWidth={4} />
+        {:else if tone === 'error'}
+          <X class="cinder-timeline-item__marker-glyph" size={8} strokeWidth={4} />
+        {:else if tone === 'warning'}
+          <!-- A bar and a dot: an exclamation mark that reads at 8px, where a glyph's strokes blur. -->
+          <span class="cinder-timeline-item__marker-glyph cinder-timeline-item__marker-alert"
+          ></span>
         {/if}
       </span>
       <div class="cinder-timeline-item__content">

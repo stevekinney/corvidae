@@ -258,7 +258,9 @@
     display: inline-flex;
     flex: none;
     align-items: center;
-    margin-inline-start: var(--cinder-space-1);
+    /* A chip's name and its remove control stand 8px apart, not 4px, so the control reads as its own
+     * target and a thumb aimed at the name does not land on it. */
+    margin-inline-start: var(--cinder-space-2);
     padding-inline-end: var(--cinder-space-0-5, 0.125rem);
   }
 

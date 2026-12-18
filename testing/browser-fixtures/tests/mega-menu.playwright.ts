@@ -55,7 +55,7 @@ test('nested submenu keyboard navigation stays scoped inside a shadow root', asy
   await expect(page.locator('.cinder-mega-menu__content')).toHaveCount(0);
 });
 
-test('mobile submenu layout preserves lateral navigation without overflowing', async ({
+test('mobile submenu layout wraps the flyout beneath its list without overflowing', async ({
   componentPage,
 }) => {
   const page = await componentPage.open({
@@ -80,10 +80,11 @@ test('mobile submenu layout preserves lateral navigation without overflowing', a
       ?.getBoundingClientRect();
     if (!list || !panel) throw new Error('Missing nested submenu layout regions.');
     return {
-      panelIsLateral: panel.left >= list.right,
+      // On a phone the flyout wraps beneath its list instead of being squeezed beside it.
+      panelIsBeneath: panel.top >= list.bottom - 1,
       viewportOverflows:
         document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
     };
   });
-  expect(layout).toEqual({ panelIsLateral: true, viewportOverflows: false });
+  expect(layout).toEqual({ panelIsBeneath: true, viewportOverflows: false });
 });

@@ -13,11 +13,48 @@ describe('DiffLine CSS contract', () => {
     const modifiedGutterBlocks =
       source.match(/\.diff-line-modified(?:-final|-original)? \.diff-gutter\s*\{[^}]*\}/g) ?? [];
 
+    // The original view's modified row is the removed side, so it takes the removed red instead.
     expect(modifiedGutterBlocks.length).toBe(3);
-    for (const block of modifiedGutterBlocks) {
+    for (const block of modifiedGutterBlocks.filter(
+      (candidate) => !candidate.includes('-original'),
+    )) {
       expect(block).toContain('color: var(--cinder-status-info-text)');
       expect(block).not.toContain('color: var(--cinder-status-info-background)');
     }
+  });
+
+  test('the original view tints every removed row the removed red, modified or not', async () => {
+    const source = await Bun.file(new URL('./diff-line.svelte', import.meta.url)).text();
+    for (const selector of ['.diff-line-removed-original', '.diff-line-modified-original']) {
+      const text = new RegExp(`\\${selector} \\.diff-text \\{[^}]*\\}`).exec(source)?.[0] ?? '';
+      expect(text).toContain('background: var(--cinder-status-danger-background)');
+    }
+  });
+
+  test('the add-comment cell sits at the row start and carries its row tint, so a band spans the full width', async () => {
+    const source = await Bun.file(new URL('./diff-line.svelte', import.meta.url)).text();
+    const control = /\.diff-annotation-control \{[^}]*\}/.exec(source)?.[0] ?? '';
+    expect(control).toContain('order: -1');
+    expect(source).toContain('.diff-row:has(> .diff-line-added) > .diff-annotation-control');
+    expect(source).toContain('.diff-row:has(> .diff-line-removed) > .diff-annotation-control');
+  });
+
+  test('a modified line drawn as a removed row and an added row keeps the red and green tints', async () => {
+    const source = await Bun.file(new URL('./diff-line.svelte', import.meta.url)).text();
+    // Both rows also carry the modified class, whose blue tint is declared first: without these
+    // rules after it, removed and added rows were the same colour.
+    expect(source).toContain('.diff-line-modified.diff-line-removed .diff-text {');
+    expect(source).toContain('.diff-line-modified.diff-line-added .diff-text {');
+    expect(source.indexOf('.diff-line-modified.diff-line-removed .diff-text')).toBeGreaterThan(
+      source.indexOf('.diff-line-modified .diff-text {'),
+    );
+  });
+
+  test('the active change is an edge bar and a tint, not an outline that stops short', async () => {
+    const source = await Bun.file(new URL('./diff-line.svelte', import.meta.url)).text();
+    const rule = /\.diff-line\[data-selected='true'\] \{[^}]*\}/.exec(source)?.[0] ?? '';
+    expect(rule).not.toContain('outline');
+    expect(source).toContain(".diff-line[data-selected='true']::before");
   });
 
   test('modified unified lines render paired removed and added rows', () => {
@@ -105,5 +142,17 @@ describe('DiffLine CSS contract', () => {
     expect(removedOriginal.getByRole('group', { name: 'Removed line: removed value' })).toBe(
       removedOriginalRow,
     );
+  });
+});
+
+describe('annotation cell at rest', () => {
+  test('hides its glyph, not the cell, so the row tint reaches the viewer edge', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('./diff-line.svelte', import.meta.url), 'utf8');
+    const rule = /\n {2}\.diff-annotation-control \{([^}]*)\}/.exec(source);
+    expect(rule).not.toBeNull();
+    expect(rule?.[1]).toContain('color: transparent;');
+    expect(rule?.[1]).not.toContain('opacity');
+    expect(rule?.[1]).toContain('min-inline-size: 1.5rem;');
   });
 });

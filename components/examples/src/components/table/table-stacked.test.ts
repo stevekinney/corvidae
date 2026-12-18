@@ -21,7 +21,7 @@ setupHappyDom();
 const { render, fireEvent } = await import('@testing-library/svelte');
 const { stubCutLayout } = await import('@lostgradient/foundation/_internal/cut-layout-stub.ts');
 const { default: Wrapper } =
-  await import('@lostgradient/cinder/test/fixtures/table-fixture.svelte');
+  await import('@lostgradient/table/test/fixtures/table-fixture.svelte');
 const { default: CardFixture } =
   await import('@lostgradient/table/components/table/table-card.fixture.svelte');
 const { default: DescriptionList } =
@@ -194,6 +194,14 @@ describe('Table stackBelow', () => {
         css,
         'control',
         " .cinder-table__body .cinder-table__cell[data-cinder-controls='fit'][data-cinder-stack-label]::before",
+      ).get('content'),
+    ).toBe('attr(data-cinder-stack-label)');
+    // A control that fills its cell is named by its column too, so a select is never a bare box.
+    expect(
+      stackDeclarations(
+        css,
+        'control',
+        " .cinder-table__body .cinder-table__cell[data-cinder-controls]:not([data-cinder-controls='fit'])[data-cinder-stack-label]::before",
       ).get('content'),
     ).toBe('attr(data-cinder-stack-label)');
     // The scroll box rule's table half: `.cinder-table-scroll > ` before the form's table.
@@ -820,7 +828,9 @@ describe('Table fit stacks into cards', () => {
     expect(tint.get('margin-inline-start')).toBe('calc(var(--cinder-space-3) * -1)');
     expect(tint.get('z-index')).toBe('-1');
     expect(
-      card(`${row}:is([data-cinder-open], [data-cinder-current])::after`).get('background'),
+      card(
+        `${row}:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])::after`,
+      ).get('background'),
     ).toBe('color-mix(in oklch, var(--cinder-accent-solid), transparent 82%)');
     expect(
       card(`${row}:has(.cinder-table__cell[data-cinder-stack-title] a:focus-visible)::after`).get(
@@ -829,7 +839,9 @@ describe('Table fit stacks into cards', () => {
     ).toBe('inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color)');
     // The row itself paints no tint and no ring.
     expect(
-      card(`${row}:is(:hover, [data-cinder-open], [data-cinder-current])`).get('background'),
+      card(
+        `${row}:is(:hover, [data-cinder-open], [data-cinder-current], [data-cinder-selected])`,
+      ).get('background'),
     ).toBe('transparent');
     expect(
       card(`${row}:has(.cinder-table__cell[data-cinder-stack-title] a:focus-visible)`).size,

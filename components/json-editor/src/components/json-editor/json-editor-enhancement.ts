@@ -110,8 +110,34 @@ const highlightStyle = HighlightStyle.define([
   },
 ]);
 
-/** The editor's content height for `rows` lines: each is 1.5em tall, plus the content's own padding. */
-const contentHeight = (rows: string): string => `calc(${rows} * 1.5em + 2 * var(--cinder-space-2))`;
+/**
+ * The editor's content height for `rows` lines: each is 1.5em tall, plus the one top padding. A
+ * capped editor then shows whole lines at rest and the line after them wholly out of view, not a
+ * sliver of the next line cut through its glyphs. The bottom edge needs no padding of its own: the
+ * last line's leading is the breathing room.
+ */
+const contentHeight = (rows: string): string => `calc(${rows} * 1.5em + var(--cinder-space-1))`;
+
+// A shadow on each edge that has more content beyond it, painted whatever the platform does with
+// scrollbars (an overlay bar hides, and a headless or touch browser paints none), so a body that
+// scrolls always says so. Each shadow is covered by a surface-coloured gradient that scrolls with
+// the content (`local`), which uncovers the shadow only while there is content past that edge.
+const editorSurface = 'var(--_cinder-json-editor-surface, var(--cinder-control-background))';
+const edgeShadow = 'color-mix(in oklab, var(--cinder-text-default) 22%, transparent)';
+const scrollEdgeShadows = {
+  backgroundImage: [
+    `linear-gradient(${editorSurface} 30%, transparent)`,
+    `linear-gradient(transparent, ${editorSurface} 70%)`,
+    `linear-gradient(to left, ${editorSurface} 30%, transparent)`,
+    `linear-gradient(to bottom, ${edgeShadow}, transparent)`,
+    `linear-gradient(to top, ${edgeShadow}, transparent)`,
+    `linear-gradient(to left, ${edgeShadow}, transparent)`,
+  ].join(', '),
+  backgroundRepeat: 'no-repeat',
+  backgroundPosition: 'left top, left bottom, right top, left top, left bottom, right top',
+  backgroundSize: '100% 1.5rem, 100% 1.5rem, 1.5rem 100%, 100% 0.5rem, 100% 0.5rem, 0.5rem 100%',
+  backgroundAttachment: 'local, local, local, scroll, scroll, scroll',
+};
 
 // CodeMirror injects its own rules without a cascade layer, and an unlayered rule beats anything
 // inside `@layer cinder.components`, so the editor is themed here and not in `json-editor.css`.
@@ -132,6 +158,7 @@ const theme = EditorView.theme({
     fontFamily: 'inherit',
     lineHeight: editorLineHeight,
     overflow: 'auto',
+    ...scrollEdgeShadows,
   },
   // One line of text in the editor's font, never seen: its height is the line height.
   [`.${metricsProbeClass}`]: {
@@ -168,12 +195,14 @@ const theme = EditorView.theme({
   // Three rows is the least an editor shows, so an empty one still reads as an editor.
   '.cm-content, .cm-gutter': { minHeight: contentHeight('3') },
   '.cm-content': {
-    padding: 'var(--cinder-space-2) 0',
+    padding: 'var(--cinder-space-1) 0 0',
     caretColor: 'var(--cinder-text-default)',
   },
   '.cm-line': { padding: '0 var(--cinder-space-2)' },
   '.cm-gutters': {
-    backgroundColor: 'var(--cinder-surface-raised)',
+    // A disabled editor sets `--_cinder-json-editor-gutter` so the gutter takes the same surface
+    // as the frame instead of a lighter strip beside it.
+    backgroundColor: 'var(--_cinder-json-editor-gutter, var(--cinder-surface-raised))',
     color: 'var(--cinder-text-muted)',
     border: 'none',
     borderRight: '1px solid var(--cinder-control-border)',

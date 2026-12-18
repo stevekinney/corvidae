@@ -1,11 +1,13 @@
 <script lang="ts" module>
   export const title = 'Chip modes';
-  export const description = 'Display, toggle, and removable chip modes.';
+  export const description =
+    'A display chip is a label. A toggle chip is outlined while off and tinted with a check while on. A removable chip ends in a remove button.';
 </script>
 
 <script lang="ts">
   import { Chip } from '@lostgradient/cinder';
   let pressed = $state(false);
+  let selected = $state(true);
   let tags = $state(['JavaScript', 'TypeScript', 'Svelte']);
 </script>
 
@@ -15,10 +17,19 @@
 
   <Chip
     mode="toggle"
-    label={pressed ? 'Active' : 'Inactive'}
+    label="Mute thread"
     {pressed}
     onPressedChange={(value) => {
       pressed = value;
+    }}
+  />
+
+  <Chip
+    mode="toggle"
+    label="Follow thread"
+    pressed={selected}
+    onPressedChange={(value) => {
+      selected = value;
     }}
   />
 

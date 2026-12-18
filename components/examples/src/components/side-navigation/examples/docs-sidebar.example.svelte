@@ -13,6 +13,15 @@
     SIDEBAR_MOBILE_MEDIA_QUERY,
     SideNavigation,
   } from '@lostgradient/cinder';
+  import BookOpen from '@lucide/svelte/icons/book-open';
+  import Braces from '@lucide/svelte/icons/braces';
+  import Download from '@lucide/svelte/icons/download';
+  import FileText from '@lucide/svelte/icons/file-text';
+  import MousePointerClick from '@lucide/svelte/icons/mouse-pointer-click';
+  import Palette from '@lucide/svelte/icons/palette';
+  import PanelLeft from '@lucide/svelte/icons/panel-left';
+  import TextCursorInput from '@lucide/svelte/icons/text-cursor-input';
+  import Zap from '@lucide/svelte/icons/zap';
   import { MediaQuery } from 'svelte/reactivity';
 
   const mobile = new MediaQuery(SIDEBAR_MOBILE_MEDIA_QUERY, false);
@@ -37,20 +46,49 @@
     <Sidebar bind:collapsed label="Documentation">
       {#snippet navigation()}
         <SideNavigation ariaLabel="Documentation sections">
-          <SideNavigation.Group label="Getting Started">
-            <SideNavigation.Item href="#introduction" active>Introduction</SideNavigation.Item>
-            <SideNavigation.Item href="#installation">Installation</SideNavigation.Item>
-            <SideNavigation.Item href="#quick-start">Quick start</SideNavigation.Item>
+          <!-- Every row has an icon: on the folded rail an icon is what tells rows apart, and rows
+               that share a first letter (Introduction, Installation) would otherwise share an initial. -->
+          <SideNavigation.Group label="Getting Started" collapsible={false}>
+            <SideNavigation.Item href="#introduction" label="Introduction" active>
+              {#snippet icon()}<BookOpen size={16} />{/snippet}
+              Introduction
+            </SideNavigation.Item>
+            <SideNavigation.Item href="#installation" label="Installation">
+              {#snippet icon()}<Download size={16} />{/snippet}
+              Installation
+            </SideNavigation.Item>
+            <SideNavigation.Item href="#quick-start" label="Quick start">
+              {#snippet icon()}<Zap size={16} />{/snippet}
+              Quick start
+            </SideNavigation.Item>
           </SideNavigation.Group>
-          <SideNavigation.Group label="Components">
-            <SideNavigation.Item href="#button">Button</SideNavigation.Item>
-            <SideNavigation.Item href="#form-section">FormSection</SideNavigation.Item>
-            <SideNavigation.Item href="#side-navigation">SideNavigation</SideNavigation.Item>
+          <SideNavigation.Group label="Components" collapsible={false}>
+            <SideNavigation.Item href="#button" label="Button">
+              {#snippet icon()}<MousePointerClick size={16} />{/snippet}
+              Button
+            </SideNavigation.Item>
+            <SideNavigation.Item href="#form-section" label="FormSection">
+              {#snippet icon()}<TextCursorInput size={16} />{/snippet}
+              FormSection
+            </SideNavigation.Item>
+            <SideNavigation.Item href="#side-navigation" label="SideNavigation">
+              {#snippet icon()}<PanelLeft size={16} />{/snippet}
+              SideNavigation
+            </SideNavigation.Item>
           </SideNavigation.Group>
-          <SideNavigation.Group label="API Reference">
-            <SideNavigation.Item href="#props">Props</SideNavigation.Item>
-            <SideNavigation.Item href="#types">Types</SideNavigation.Item>
-            <SideNavigation.Item href="#css-variables">CSS variables</SideNavigation.Item>
+          <SideNavigation.Group label="API Reference" collapsible={false}>
+            <SideNavigation.Item href="#props" label="Props">
+              {#snippet icon()}<Braces size={16} />{/snippet}
+              Props
+            </SideNavigation.Item>
+            <SideNavigation.Item href="#types" label="Types">
+              {#snippet icon()}<FileText size={16} />{/snippet}
+              Types
+            </SideNavigation.Item>
+            <SideNavigation.Item href="#css-variables" label="CSS variables">
+              {#snippet icon()}<Palette size={16} />{/snippet}
+              CSS variables
+            </SideNavigation.Item>
           </SideNavigation.Group>
         </SideNavigation>
       {/snippet}
@@ -58,8 +96,9 @@
 
     <main style="flex: 1; padding: 1.5rem;">
       <p style="margin: 0; color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);">
-        Main content area. Resize the browser viewport below 640px to see the navigation collapse
-        into a mobile drawer.
+        Main content area. Use the button above to fold the navigation to a rail: each row then
+        shows its icon and names itself in a tooltip. Below 640px the navigation is a drawer that
+        the same button opens.
       </p>
     </main>
   </div>

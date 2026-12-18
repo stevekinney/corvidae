@@ -3,16 +3,16 @@
 </script>
 
 <script lang="ts">
-  import type { Snippet } from 'svelte';
-
   import Check from '@lucide/svelte/icons/check';
+  import X from '@lucide/svelte/icons/x';
   import Copy from '@lucide/svelte/icons/copy';
   import Share2 from '@lucide/svelte/icons/share-2';
 
-  import { default as Input } from '@lostgradient/input/components/input/index.ts';
+  import { createAttachmentKey } from 'svelte/attachments';
+
+  import { default as Textarea } from '@lostgradient/textarea/components/textarea/index.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { copyToClipboard } from '@lostgradient/foundation/utilities/clipboard.ts';
-  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
   import type { ShareCardAction, ShareCardProps } from './share-card.types.ts';
   import { createShareCardField } from './share-card-field.ts';
@@ -36,33 +36,17 @@
   // `aria-label`), so generate a stable one per instance.
   const valueFieldId = $props.id();
 
-  const { attachment: valueFieldAttachment, oncopy: handleFieldCopy } = createShareCardField(
-    () => value,
-  );
-
-  // Whether any consumer-supplied action carries a `labelSnippet`. The
-  // compact icon-only layout rides inside `Input`'s `trailing` addon, whose
-  // slot (`.cinder-input-group__trailing`) is sized for a small icon-only
-  // control (`max-inline-size: 40%`, tight padding). A `labelSnippet`
-  // renders rich, potentially wide visible content — cramming that into the
-  // same constrained slot would clip or overflow it, so when it's present
-  // the actions render OUTSIDE the field instead, as a normal full-width
-  // sibling row (the pre-existing layout this redesign started from).
-  const hasLabelSnippetAction = $derived(!!actions?.some((action) => !!action.labelSnippet));
-
-  // The value field's addon, typed against the `InputProps` leading/trailing
-  // union so it can be spread onto ONE `<Input>` (see the template comment).
-  // Takes the actions row as a parameter because template snippets are not in
-  // scope here.
-  type ValueFieldAddon =
-    | { trailing: Snippet; trailingInteractive: true }
-    | { trailing?: never; trailingInteractive?: never };
-  function valueFieldAddon(row: Snippet): ValueFieldAddon {
-    return hasLabelSnippetAction ? {} : { trailing: row, trailingInteractive: true };
-  }
+  // The field is a textarea, not a single-line input: a link that does not fit the row wraps onto
+  // a second line instead of ending in an ellipsis that hides the part that tells links apart.
+  // The attachment reaches the native element through the field's own spread props.
+  const { attachment: valueFieldAttachment } = createShareCardField(() => value);
+  const valueFieldProps = { [createAttachmentKey()]: valueFieldAttachment };
 
   // Track which action is in the "copied" state by its key.
   let copiedKey = $state<string | null>(null);
+  // The action whose copy just failed. A sighted person sees the button turn to an error face for
+  // the same window the copied face shows, so a failed copy is never silent.
+  let failedKey = $state<string | null>(null);
   let resetTimer: ReturnType<typeof setTimeout> | undefined;
   let announcement = $state('');
 
@@ -127,10 +111,15 @@
       // failure re-announces (the live region only fires on a change).
       clearTimer();
       copiedKey = null;
+      failedKey = key;
       announce('Copy failed');
+      resetTimer = setTimeout(() => {
+        failedKey = null;
+      }, confirmDuration);
       return;
     }
     clearTimer();
+    failedKey = null;
     copiedKey = key;
     // The success message is overridable so a fallback copy (after a failed
     // native share) announces the full story rather than overwriting the
@@ -185,31 +174,6 @@
   // the value actually looks like a URL, otherwise "Text to share".
   const valueRegionLabel = $derived(looksLikeUrl(value) ? 'Link to share' : 'Text to share');
 
-  // Dev-only signal that `value` contains a line break. The field's DISPLAY
-  // still collapses it (native single-line `<input>` rendering) — that's a
-  // visual limitation of the compact single-line layout, not data loss (see
-  // `handleFieldCopy` above and `ShareCardProps.value`'s doc comment) — but a
-  // consumer should still hear about it rather than the truncated display
-  // being silent and easy to miss in review.
-  // Edge-triggered on the VALUE, not merely reactive to it. `utilities/dev-warn.ts`
-  // cautions against effects kept alive only to log: this one re-runs on every change
-  // to `value`, and without the guard below it re-warned for a value it had already
-  // warned about (and re-warned on any unrelated re-render that reassigned the same
-  // string). Tracking the last-warned string collapses that to one warning per distinct
-  // multi-line value, which is the signal a consumer actually needs.
-  let lastWarnedMultilineValue: string | null = null;
-  $effect(() => {
-    if (!/[\r\n]/.test(value)) {
-      lastWarnedMultilineValue = null;
-      return;
-    }
-    if (lastWarnedMultilineValue === value) return;
-    lastWarnedMultilineValue = value;
-    devWarn(
-      '[cinder/ShareCard] `value` contains a line break, but the value field renders as a single-line control — line breaks are not visible there (hover the field to preview the full text via its `title` tooltip). Copying, via the action buttons or by selecting the field and pressing Ctrl/Cmd-C, still sends the exact, unmodified `value`.',
-    );
-  });
-
   $effect(() => {
     // clearTimer() clears BOTH resetTimer and announceTimer.
     return () => clearTimer();
@@ -250,62 +214,33 @@
     </div>
   {/if}
 
-  <!-- Value display: composes the canonical `Input` primitive instead of a
-       raw `<input>`, per the component-authoring rule that form controls are
-       built from `Input`, not hand-rolled. `variant="code"` gives it the
-       shared MONOSPACE metrics already used for URIs elsewhere in this
-       library — the same code-well look the old hand-rolled CSS tried to
-       recreate. Truncation is NOT part of that variant; `.cinder-share-card__value`
-       supplies the overflow/ellipsis rules itself (see share-card.css). `readonly` plus the `onfocus` select-all makes the
-       value keyboard-reachable (Tab focuses it) and easy to copy (Tab, then
-       Ctrl/Cmd-C selects everything), which the previous non-focusable
-       `<div>` could not do. `inputAttachment` guards against an ambient
-       form's reset silently reverting this read-only display field (see
-       `valueFieldAttachment`'s comment above). `oncopy` guards a multi-line
-       `value` against the browser's own single-line sanitization (see
-       `handleFieldCopy` above).
+  <!-- Value display: composes the canonical `Textarea` primitive (`variant="code"`, one row to
+       start) rather than a raw element. A textarea wraps, so a link wider than the row breaks onto
+       a second line instead of ending in an ellipsis that hides the tail that tells links apart
+       (`.cinder-share-card__value` adds `overflow-wrap: anywhere` and drops the resize handle).
+       `readonly` plus the `onfocus` select-all makes the value keyboard-reachable and easy to
+       copy, and a multi-line `value` stays intact on screen and in a native copy. The attachment
+       keeps an ambient form's reset from silently reverting this read-only display field.
 
-       Two render paths for the actions: when every action uses only the
-       icon-only default (no `labelSnippet`), they ride along as the field's
-       `trailing` addon (`trailingInteractive` keeps them in the a11y tree)
-       for the compact, merged `.dx-import`-style look. When a `labelSnippet`
-       is present, `Input`'s trailing slot is too narrow for rich content
-       (`max-inline-size: 40%`), so the actions render OUTSIDE the field as
-       a normal full-width row instead of being clipped inside it. -->
-  <!-- One `Input` call site. `Input` keeps its native element when an addon
-       appears or disappears (CIN-500), so moving the actions between the trailing
-       addon and the sibling row is a prop update on the same instance, and a parent
-       reactively changing `actions` across the `labelSnippet` boundary no longer
-       drops the user's focus and selection in the value field. The addon is built by
-       `valueFieldAddon`, whose return type is already narrowed to the `InputProps`
-       leading/trailing union; a conditional spread written inline would widen
-       `trailing` to optional first and fail `exactOptionalPropertyTypes`. -->
-  <Input
+       The actions sit in a row of their own below the field, so the value keeps the whole row. -->
+  <Textarea
     id={valueFieldId}
     {value}
+    rows={1}
     readonly
     variant="code"
     class="cinder-share-card__value"
     title={value}
     aria-label={valueRegionLabel}
-    inputAttachment={valueFieldAttachment}
-    oncopy={handleFieldCopy}
-    onfocus={(event) => event.currentTarget.select()}
-    {...valueFieldAddon(actionsRow)}
+    onfocus={(event: FocusEvent & { currentTarget: HTMLTextAreaElement }) =>
+      event.currentTarget.select()}
+    {...valueFieldProps}
   />
-  {#if hasLabelSnippetAction}
-    {@render actionsRow()}
-  {/if}
+  {@render actionsRow()}
 </div>
 
 {#snippet actionsRow()}
-  <!-- A `<span>`, not a `<div>`: when the icon-only path renders this inside
-       `Input`'s `trailing` addon, that addon is `.cinder-input-group__trailing`
-       — a `<span>`, which is phrasing content and cannot legally contain a
-       `<div>` (flow content). Using a `<span>` here keeps the markup valid in
-       BOTH render paths; `display: flex` in the CSS gives it block-level flex
-       layout regardless of the tag. -->
-  <span class="cinder-share-card__actions" role="group" aria-label="Share actions">
+  <div class="cinder-share-card__actions" role="group" aria-label="Share actions">
     {#each resolvedActions as action (action.key)}
       {#if action.key === 'native-share' || action.nativeShareEnabled}
         {@render shareButton(action)}
@@ -321,7 +256,7 @@
     {#if !actions && canNativeShare}
       {@render shareButton({ key: 'native-share', label: shareLabel, nativeShareEnabled: true })}
     {/if}
-  </span>
+  </div>
 {/snippet}
 
 <!-- Native-share button. Reflects the `share-fallback` copied state visually
@@ -343,7 +278,7 @@
     class="cinder-share-card__action"
     data-cinder-action={action.key}
     data-cinder-copied={shareCopied ? '' : undefined}
-    data-cinder-has-label={action.labelSnippet ? '' : undefined}
+    data-cinder-failed={failedKey === 'share-fallback' ? '' : undefined}
     onclick={() => {
       // Honour a consumer onclick (analytics/side-effects) on the native share
       // action too, then run the share. `void` marks the floating promise as
@@ -353,23 +288,25 @@
     }}
     aria-label={action.label}
   >
-    <!-- Icon-only by default: `aria-label` above carries the accessible name,
-         so no visible text is required. `action.labelSnippet`, when present,
-         is the CIN-358-ratified escape hatch for rich VISIBLE content — it
-         still renders next to the icon, per that contract. -->
+    <!-- The visible text is the label, always: an icon alone never says what a button does.
+         `action.labelSnippet`, when present, replaces the plain text with rich visible content. -->
     <span class="cinder-share-card__action-icon" aria-hidden="true">
       {#if shareCopied}
         <Check class="cinder-share-card__icon" />
+      {:else if failedKey === 'share-fallback'}
+        <X class="cinder-share-card__icon" />
       {:else}
         <Share2 class="cinder-share-card__icon" />
       {/if}
     </span>
-    {#if action.labelSnippet}
-      {#if shareCopied}
-        {copiedLabel}
-      {:else}
-        {@render action.labelSnippet()}
-      {/if}
+    {#if shareCopied}
+      {copiedLabel}
+    {:else if failedKey === 'share-fallback'}
+      Copy failed
+    {:else if action.labelSnippet}
+      {@render action.labelSnippet()}
+    {:else}
+      {action.label}
     {/if}
   </button>
 {/snippet}
@@ -386,7 +323,7 @@
     class="cinder-share-card__action"
     data-cinder-action={action.key}
     data-cinder-copied={copiedKey === action.key ? '' : undefined}
-    data-cinder-has-label={action.labelSnippet ? '' : undefined}
+    data-cinder-failed={failedKey === action.key ? '' : undefined}
     onclick={() => {
       action.onclick?.();
       if (action.copyValue !== undefined) {
@@ -395,23 +332,27 @@
     }}
     aria-label={action.label}
   >
-    <!-- Icon-only by default: `aria-label` above carries the accessible name,
-         so no visible text is required. `action.labelSnippet`, when present,
-         is the CIN-358-ratified escape hatch for rich VISIBLE content — it
-         still renders next to the icon, per that contract. -->
+    <!-- The visible text is the label, always: an icon alone never says what a button does.
+         `action.labelSnippet`, when present, replaces the plain text with rich visible content. -->
     <span class="cinder-share-card__action-icon" aria-hidden="true">
       {#if copiedKey === action.key}
         <Check class="cinder-share-card__icon" />
+      {:else if failedKey === action.key}
+        <X class="cinder-share-card__icon" />
+      {:else if action.icon}
+        {@render action.icon()}
       {:else}
         <Copy class="cinder-share-card__icon" />
       {/if}
     </span>
-    {#if action.labelSnippet}
-      {#if copiedKey === action.key}
-        {copiedLabel}
-      {:else}
-        {@render action.labelSnippet()}
-      {/if}
+    {#if copiedKey === action.key}
+      {copiedLabel}
+    {:else if failedKey === action.key}
+      Copy failed
+    {:else if action.labelSnippet}
+      {@render action.labelSnippet()}
+    {:else}
+      {action.label}
     {/if}
   </button>
 {/snippet}

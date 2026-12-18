@@ -1,4 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '@lostgradient/featured-icon/components/featured-icon/featured-icon.css';
 @import '@lostgradient/link/components/link/link.css';
 @layer cinder.components {
   /* A set of product features. It lays out by its own width through a container query, so it has
@@ -32,8 +33,9 @@
     overflow-wrap: break-word;
   }
 
-  /* The icon, in an accent tint tile above the title or inline before it. */
-  .cinder-feature-list__icon {
+  /* The tile above the title is a FeaturedIcon. The icon before the title, inline, is a small accent
+     glyph of its own. */
+  .cinder-feature-list[data-cinder-icon-style='inline'] .cinder-feature-list__icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -41,16 +43,9 @@
     color: var(--cinder-accent-text);
   }
 
-  .cinder-feature-list__icon :where(svg) {
+  .cinder-feature-list[data-cinder-icon-style='inline'] .cinder-feature-list__icon :where(svg) {
     inline-size: var(--cinder-space-5);
     block-size: var(--cinder-space-5);
-  }
-
-  .cinder-feature-list:not([data-cinder-icon-style='inline']) .cinder-feature-list__icon {
-    inline-size: var(--cinder-space-10);
-    block-size: var(--cinder-space-10);
-    border-radius: var(--cinder-radius-md);
-    background: color-mix(in oklch, var(--cinder-accent-solid) 12%, var(--cinder-surface-canvas));
   }
 
   .cinder-feature-list[data-cinder-icon-style='inline'] .cinder-feature-list__title {
@@ -82,6 +77,14 @@
     font-size: var(--cinder-text-base);
   }
 
+  /* The link's focus ring is drawn around its box, which hugs the glyphs and crosses the
+     underline. A little padding, cancelled by an equal negative margin so layout does not move,
+     lets the ring clear the text. */
+  .cinder-feature-list__link .cinder-link {
+    padding: var(--cinder-space-0-5) var(--cinder-space-1);
+    margin: calc(-1 * var(--cinder-space-0-5)) calc(-1 * var(--cinder-space-1));
+  }
+
   /* List: compact, the title run in before the description on one line. */
   .cinder-feature-list[data-cinder-presentation='list'] .cinder-feature-list__list {
     gap: var(--cinder-space-6);
@@ -91,6 +94,22 @@
     flex-direction: row;
     align-items: flex-start;
     gap: var(--cinder-space-4);
+  }
+
+  /* The run-in text sets its own type size and line height, so the line box and the 1lh below are
+     the first line's own: the title and the description share one line height. */
+  .cinder-feature-list[data-cinder-presentation='list'] .cinder-feature-list__text {
+    font-size: var(--cinder-text-base);
+    line-height: var(--cinder-leading-relaxed);
+  }
+
+  /* The tile is 40px tall and the text's first line is shorter, so the text drops by half the
+     difference: the first line is centred on the tile instead of riding above it. The floor is a
+     length (0rem), because max() cannot compare a bare 0 with a length: the declaration was
+     invalid, so the padding never applied. */
+  .cinder-feature-list[data-cinder-presentation='list']:not([data-cinder-icon-style='inline'])
+    .cinder-feature-list__text {
+    padding-block-start: max(0rem, calc((var(--cinder-space-10) - 1lh) / 2));
   }
 
   .cinder-feature-list[data-cinder-presentation='list'] .cinder-feature-list__title {

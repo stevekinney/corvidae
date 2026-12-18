@@ -82,7 +82,8 @@ describe('empty and ready (C1, C2)', () => {
     const ready = /\.chat-input\[data-ready\]\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
     expect(ready).toContain('border-color: var(--cinder-accent-solid);');
     expect(ready).toContain('calc(var(--cinder-ring-width) * 1.5)');
-    expect(ready).toContain('0 0 0 var(--_chat-input-ready-ring) var(--_chat-input-ready-tint)');
+    // Unfocused, a ready composer draws no ring: a ring always means focus.
+    expect(ready).not.toContain('box-shadow');
     expect(source).toMatch(
       /:global\(\.chat-input-send:disabled\)\s*\{[^}]*background: transparent;/,
     );
@@ -97,15 +98,12 @@ describe('empty and ready (C1, C2)', () => {
     expect(source).toContain('align-items: center;');
   });
 
-  test('the strip takes its hit-area room above back from the layout, and a chip scrolled in stops short of the edge', async () => {
+  test('the strip wraps, so no chip is ever clipped and none needs a scroll fade', async () => {
     const source = await Bun.file(new URL('./chat-input.svelte', import.meta.url)).text();
-    expect(source).toMatch(
-      /@media \(any-pointer: coarse\)\s*\{\s*\.chat-input-attachments\s*\{[^}]*padding-block:\s*var\(--cinder-space-2\);[^}]*margin-block-start:\s*calc\(var\(--cinder-space-2\) \* -1\);/s,
-    );
-    // The strip fades where chips are cut off by Cinder's mask attachment, whose scroll padding is
-    // the fade's size, so a chip scrolled to an edge stops clear of the fade; Chat sets no padding of its own.
-    expect(source).toContain("{@attach scrollEdgeFade('inline')}");
-    expect(source).not.toMatch(/\.chat-input-attachments\s*\{[^}]*scroll-padding-inline/s);
+    const strip = /\.chat-input-attachments\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
+    expect(strip).toContain('flex-flow: row wrap;');
+    expect(strip).not.toContain('overflow');
+    expect(source).not.toContain('scrollEdgeFade');
   });
 });
 
@@ -422,5 +420,15 @@ describe('the draft-restored drawer (C7)', () => {
     const editor = await editorOf(container);
     expect(editor.textContent).toBe('');
     expect(discarded).toBe(1);
+  });
+});
+
+describe('a phone-width composer never types below 16px (round three)', () => {
+  test('a container query raises the editor and its markdown overlay to 1rem on a narrow composer', async () => {
+    const source = await Bun.file(new URL('./chat-input.svelte', import.meta.url)).text();
+    const block = /@container \(max-width: 30rem\) \{([^@]*?)\n  \}/s.exec(source)?.[1] ?? '';
+    expect(block).toContain('.chat-input-editor :global(.ProseMirror)');
+    expect(block).toContain('.chat-input-placeholder');
+    expect(block).toContain('font-size: max(1rem, var(--cinder-text-base));');
   });
 });

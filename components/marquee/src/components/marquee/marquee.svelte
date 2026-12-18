@@ -14,6 +14,7 @@
     label,
     pauseOnHover = true,
     pauseOnFocus = true,
+    pauseControl = 'visible',
     class: customClassName,
     children,
     ...rest
@@ -238,6 +239,7 @@
   data-cinder-manual-paused={manuallyPaused ? 'true' : 'false'}
   data-cinder-manual-resumed={manualResumeRequested ? 'true' : 'false'}
   data-cinder-ready={duplicateReady ? 'true' : 'false'}
+  data-cinder-pause-control={pauseControl}
   aria-label={normalizedLabel}
   {role}
   style:--cinder-marquee-duration={duration}
@@ -245,6 +247,17 @@
   onfocusout={clearManualResumeRequestAfterFocusLeaves}
   onpointerleave={clearManualResumeRequestAfterPointerLeaves}
 >
+  <!-- The pause control is drawn by default: moving text that runs for more than five seconds needs
+       a way to stop it that a pointer or touch user can find, not only a keyboard user (WCAG 2.2.2).
+       It sits outside the clipped viewport, so a focus ring and a hover state are never cut. -->
+  <button
+    type="button"
+    class="cinder-marquee__control"
+    aria-pressed={manuallyPaused}
+    onclick={toggleManualPausedState}
+  >
+    {pauseControlLabel}
+  </button>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (Reduced-motion mode exposes native overflow scrolling, which needs a keyboard focus target.) -->
   <div
     class="cinder-marquee__viewport"
@@ -252,14 +265,6 @@
     aria-label={normalizedLabel ? `${normalizedLabel} scroll area` : 'Marquee content'}
     tabindex="0"
   >
-    <button
-      type="button"
-      class="cinder-marquee__control"
-      aria-pressed={manuallyPaused}
-      onclick={toggleManualPausedState}
-    >
-      {pauseControlLabel}
-    </button>
     <div class="cinder-marquee__track">
       <div class="cinder-marquee__item" bind:this={primaryTrackItem}>
         {@render children()}

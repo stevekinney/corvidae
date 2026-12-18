@@ -1,7 +1,9 @@
 import { setupHappyDom } from '@lostgradient/testing';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import type { Message } from '../chat/conversation-model.ts';
+import { getMessageText } from '../chat/utilities/utilities.ts';
 import {
   clampNavigationIndex,
   navigationIndexFromPointer,
@@ -113,6 +115,54 @@ describe('chat navigation rail mechanics', () => {
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
+  test('shows what each numeral jumps to, hidden from assistive technology, and folds in a narrow container', async () => {
+    const { container } = render(ChatNavigationRail, {
+      props: {
+        messages: [userMessage('one', 'First message'), userMessage('two', 'Second message')],
+        preview: (message: Message) => `Turn: ${getMessageText(message)}`,
+      },
+    });
+    const excerpts = [
+      ...container.querySelectorAll<HTMLElement>('.chat-navigation-rail-excerpt'),
+    ].map((node) => [node.textContent, node.getAttribute('aria-hidden')]);
+    expect(excerpts).toEqual([
+      ['Turn: First message', 'true'],
+      ['Turn: Second message', 'true'],
+    ]);
+    const stylesheet = await readFile(
+      new URL('./chat-navigation-rail.css', import.meta.url),
+      'utf8',
+    );
+    expect(stylesheet).toContain('@container (max-inline-size: 30rem)');
+    expect(stylesheet).toContain('text-overflow: ellipsis');
+  });
+
+  test('draws rows that differ from the page, an active fill, an inside focus ring and a top-layer preview', async () => {
+    const source = await readFile(
+      new URL('./chat-navigation-rail.svelte', import.meta.url),
+      'utf8',
+    );
+    const stylesheet = await readFile(
+      new URL('./chat-navigation-rail.css', import.meta.url),
+      'utf8',
+    );
+    // A resting row on the page's own colour vanished in light mode.
+    expect(stylesheet).toContain('background: var(--cinder-surface-inset)');
+    expect(stylesheet).not.toContain(
+      'background: var(--cinder-surface-raised);\n    color: var(--cinder-text-muted)',
+    );
+    // The active row is a fill, not a transform the scrolling rail clips.
+    expect(stylesheet).toContain(
+      "[aria-current='true'] {\n    border-color: var(--cinder-accent-border);",
+    );
+    expect(stylesheet).not.toContain('scaleX');
+    // The ring is drawn inside the row so the scrolling rail cannot clip it.
+    expect(stylesheet).toContain('outline-offset: calc(var(--cinder-ring-width) * -1)');
+    // The preview lives in the top layer, so a container host cannot displace it.
+    expect(source).toContain('popover="manual"');
+    expect(source).toContain('element.showPopover()');
+  });
+
   test('keeps the visual contracts in CSS and markup', async () => {
     const source = await readFile(
       new URL('./chat-navigation-rail.svelte', import.meta.url),
@@ -135,7 +185,9 @@ describe('chat navigation rail mechanics', () => {
     expect(stylesheet).toContain(':has(+ .chat-navigation-rail-row[data-scrub-target])');
     expect(stylesheet).toContain(':has(~ .chat-navigation-rail-row[data-scrub-target])');
     expect(stylesheet).toContain('prefers-reduced-motion');
-    expect(stylesheet).toContain('font-size: var(--cinder-text-2xs)');
+    // The numeral reads at body size, never the 11px caption size (round three).
+    expect(stylesheet).toContain('font-size: var(--cinder-text-sm)');
+    expect(stylesheet).not.toContain('--cinder-text-2xs');
     expect(stylesheet).not.toContain('--cinder-text-3xs');
     expect(source).toContain('setPointerCapture');
     expect(source).toContain(
@@ -148,7 +200,7 @@ describe('chat navigation rail mechanics', () => {
     expect(source).toContain("querySelectorAll<HTMLElement>('[data-message-id]')");
     expect(source).toContain("!row.closest('.chat-sub-session')");
     expect(source).toContain('visibleMessageIds.delete(removedId)');
-    expect(source).toContain('!visibleMessageIds.has(activeMessageId)');
+    expect(source).toContain('const activeNow = untrack(() => activeMessageId);');
     expect(source).toContain('const visibleMessageIds = new Set<string>()');
     expect(source).not.toContain('new Set(activeIds)');
     expect(source).toContain('cinder-_floating-surface');
@@ -195,5 +247,59 @@ describe('chat navigation rail mechanics', () => {
     expect(source).toContain('if (!pointerMoved)');
     expect(source).toContain('suppressNextClick = false;');
     expect(source.indexOf('</nav>')).toBeLessThan(source.indexOf('chat-navigation-rail-preview'));
+  });
+});
+
+describe('chat navigation rail current row', () => {
+  test('settles on one current row and builds one observer, with no scrolling', async () => {
+    const created: unknown[] = [];
+    const original = globalThis.IntersectionObserver;
+    // Reports every observed row as fully visible, the way a new observer first does, so two rows
+    // tie for the current one.
+    class VisibleObserver {
+      constructor(private readonly callback: IntersectionObserverCallback) {
+        created.push(this);
+      }
+      observe(target: Element): void {
+        queueMicrotask(() =>
+          this.callback(
+            [{ target, isIntersecting: true } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          ),
+        );
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+    }
+    globalThis.IntersectionObserver = VisibleObserver as unknown as typeof IntersectionObserver;
+    try {
+      const viewport = document.createElement('div');
+      for (const id of ['one', 'two']) {
+        const row = document.createElement('article');
+        row.dataset['messageId'] = id;
+        viewport.append(row);
+      }
+      document.body.append(viewport);
+      const { container } = render(ChatNavigationRail, {
+        props: { messages: [userMessage('one', 'First'), userMessage('two', 'Second')], viewport },
+      });
+      const changes: string[] = [];
+      new MutationObserver((records) => {
+        for (const record of records) changes.push(String(record.attributeName));
+      }).observe(container, { attributes: true, attributeFilter: ['aria-current'], subtree: true });
+
+      await waitUntil(() => container.querySelectorAll('[aria-current="true"]').length === 1, {
+        message: 'one current row',
+      });
+
+      expect(created.length).toBe(1);
+      expect(container.querySelectorAll('[aria-current="true"]').length).toBe(1);
+      expect(changes.length).toBeLessThanOrEqual(2);
+    } finally {
+      globalThis.IntersectionObserver = original;
+    }
   });
 });

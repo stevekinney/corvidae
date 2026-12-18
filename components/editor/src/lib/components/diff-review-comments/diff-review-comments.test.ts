@@ -2,6 +2,7 @@
 import { describe, expect, mock, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import type { DiffReviewState } from '../../diff-review-state/index.ts';
 import { createDiffReviewState, reduceDiffReviewState } from '../../diff-review-state/index.ts';
 
@@ -136,6 +137,24 @@ describe('DiffReview component comments panel: readonly rejects mutation at the 
   });
 });
 
+describe('DiffReview component comments panel: a disabled note says why', () => {
+  test('a read-only panel explains its disabled review note; an editable one carries no such line', () => {
+    const readonlyPanel = render(DiffReviewComments, {
+      state: stateWithTwoComments(),
+      onStateChange: () => {},
+      readonly: true,
+    });
+    expect(readonlyPanel.container.textContent).toContain('Read only: turn editing on');
+    readonlyPanel.unmount();
+
+    const editablePanel = render(DiffReviewComments, {
+      state: stateWithTwoComments(),
+      onStateChange: () => {},
+    });
+    expect(editablePanel.container.textContent).not.toContain('Read only');
+  });
+});
+
 describe('DiffReview component comments panel: multiple instances', () => {
   test('two mounted instances never share a review-note label/input id', () => {
     // Regression: the review-note field used a hardcoded id, so two
@@ -156,5 +175,45 @@ describe('DiffReview component comments panel: multiple instances', () => {
     expect(firstTextarea?.id).not.toBe(secondTextarea?.id);
     // Each label still resolves to its own instance's textarea, scoped by container.
     expect(first.container.querySelector(`label[for="${firstTextarea?.id}"]`)).not.toBeNull();
+  });
+});
+
+describe('DiffReview component comments panel: edit focus and announcements', () => {
+  test('Edit moves focus into the field, and closing it returns focus to Edit', async () => {
+    const state = stateWithTwoComments();
+    const { container, getAllByText } = render(DiffReviewComments, {
+      state,
+      onStateChange: () => {},
+    });
+    await fireEvent.click(getAllByText('Edit')[0]!);
+    await waitUntil(() => document.activeElement?.tagName === 'TEXTAREA');
+    expect(document.activeElement?.closest('.diff-review-comment-item')).not.toBeNull();
+
+    await fireEvent.click(getAllByText('Cancel')[0]!);
+    await waitUntil(() => document.activeElement?.textContent?.trim() === 'Edit');
+    expect(container.querySelector('textarea[aria-label="Edit comment"]')).toBeNull();
+  });
+
+  test('resolving a comment announces it in a polite live region', async () => {
+    const state = stateWithTwoComments();
+    const { container, getAllByText } = render(DiffReviewComments, {
+      state,
+      onStateChange: () => {},
+    });
+    const region = container.querySelector('[role="status"]')!;
+    expect(region.textContent?.trim()).toBe('');
+    await fireEvent.click(getAllByText('Resolve')[0]!);
+    expect(region.textContent?.trim()).toBe('Comment resolved');
+    expect(region.getAttribute('aria-live')).toBe('polite');
+  });
+
+  test('the unselected filter is a bordered control, not plain text', async () => {
+    const { getByText } = render(DiffReviewComments, {
+      state: stateWithTwoComments(),
+      onStateChange: () => {},
+    });
+    expect(getByText('Unresolved only').closest('button')?.className).toContain(
+      'button-variant-secondary',
+    );
   });
 });

@@ -65,6 +65,7 @@
       description: 'Refunds an order to the original card',
       group: 'Built in',
       meta: 'Dangerous',
+      metaTone: 'danger',
       detail: 'Always (default)',
     },
     {
@@ -101,6 +102,7 @@
       description: 'Deletes a branch from a GitHub repository',
       group: 'GitHub',
       meta: 'Dangerous',
+      metaTone: 'danger',
       detail: 'Always (default)',
     },
     {
@@ -130,7 +132,20 @@
   );
 </script>
 
-<Button variant="secondary" onclick={() => (open = true)}>Add tools and skills</Button>
-<p>{labels.length === 0 ? 'No tools chosen.' : `Chosen: ${labels.join(', ')}.`}</p>
+<div
+  style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--cinder-space-2);"
+>
+  <Button variant="secondary" onclick={() => (open = true)}>Add grouped tools and skills</Button>
+  <p style="margin: 0; color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);">
+    {labels.length === 0 ? 'No tools chosen.' : `Chosen: ${labels.join(', ')}.`}
+  </p>
+</div>
 
-<ToolPicker bind:open bind:selected {items} {groups} />
+<ToolPicker
+  bind:open
+  bind:selected
+  {items}
+  {groups}
+  metaHeading="Risk"
+  detailHeading="Asks first"
+/>

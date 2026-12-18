@@ -20,12 +20,13 @@
     align-items: center;
     gap: var(--cinder-space-2);
     min-height: 2rem;
-    padding-inline: var(--cinder-space-3);
+    /* The same inset as a row, so a group's label starts on the rows' edge. */
+    padding-inline: var(--cinder-space-2);
     padding-block: var(--cinder-space-1-5);
 
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-semibold);
-    line-height: var(--cinder-leading-none);
+    line-height: 1.5385;
     text-align: start;
 
     color: var(--cinder-text-muted);
@@ -44,7 +45,9 @@
   @media (hover: hover) {
     .cinder-side-navigation-group__trigger:hover:not(:disabled) {
       color: var(--cinder-text-default);
-      background-color: var(--cinder-surface-hover);
+      /* The same neutral ink tint as a navigation row's hover, not `--cinder-surface-hover`: in dark
+         that fill is 1.09:1 from the selected row's, so hovering a group read as selecting it. */
+      background-color: color-mix(in oklch, var(--cinder-border-ink), transparent 96%);
     }
   }
 
@@ -104,6 +107,12 @@
   /* ----------------------------------------
  * Icon
  * ---------------------------------------- */
+
+  /* An initial that stands in for the icon of a header that has none; only an icon rail draws it
+   * (`sidebar.css`). */
+  .cinder-side-navigation-group__monogram {
+    display: none;
+  }
 
   .cinder-side-navigation-group__icon {
     display: flex;
@@ -190,12 +199,15 @@
   .cinder-side-navigation-group__panel {
     list-style: none;
     margin: 0;
-    padding-block: 0;
+    /* One row gap between the trigger and its first row, so the trigger's focus ring and the
+       selected fill of a first child never touch and read as one block. */
+    padding-block: var(--cinder-space-1) 0;
     padding-inline-start: var(--cinder-space-3);
     padding-inline-end: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--cinder-space-1);
+    /* The same row gap as the top level, so nested rows are never looser than their parents. */
+    gap: var(--cinder-side-navigation-list-gap, var(--cinder-space-1));
   }
 
   /* ----------------------------------------
@@ -217,6 +229,7 @@
   }
 
   .cinder-side-navigation-group[data-cinder-static] > .cinder-side-navigation-group__panel {
+    padding-block-start: 0;
     padding-inline-start: 0;
     gap: var(--cinder-side-navigation-list-gap, var(--cinder-space-1));
   }

@@ -7,7 +7,13 @@
       "id": "details",
       "title": "Details trigger",
       "description": "A compact labelled trigger controls detail owned by its host.",
-      "code": "<script lang=\"ts\">\n  import { DisclosureTrigger } from '@lostgradient/cinder';\n\n  let open = $state(false);\n</script>\n\n<DisclosureTrigger open={open} controls=\"details\" onclick={() => (open = !open)}>Details</DisclosureTrigger>\n{#if open}<p id=\"details\">More detail.</p>{/if}\n"
+      "code": "<script lang=\"ts\">\n  import { DisclosureTrigger } from '@lostgradient/cinder';\n\n  const detailsId = $props.id();\n  let open = $state(true);\n</script>\n\n<DisclosureTrigger {open} controls={detailsId} onclick={() => (open = !open)}\n  >Details</DisclosureTrigger\n>\n<p id={detailsId} hidden={!open}>The sync ran 14 jobs, and every one finished.</p>\n"
+    },
+    {
+      "id": "basic",
+      "title": "Reveal details",
+      "description": "Use the trigger to reveal a related region.",
+      "code": "<script lang=\"ts\">\n  import { DisclosureTrigger } from '@lostgradient/cinder';\n\n  const detailsId = $props.id();\n  let open = $state(false);\n</script>\n\n<DisclosureTrigger {open} controls={detailsId} onclick={() => (open = !open)}>\n  Details\n</DisclosureTrigger>\n<p id={detailsId} hidden={!open}>The next sync is scheduled for 09:00.</p>\n"
     }
   ]
 }

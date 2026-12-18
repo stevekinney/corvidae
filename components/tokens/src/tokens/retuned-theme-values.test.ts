@@ -107,14 +107,23 @@ const LIGHT_VALUES: readonly ExpectedColor[] = [
 /**
  * The structural tiers and the control tiers, as alpha steps over the border ink. COR-2308 gives
  * the dark arm its own structural steps (8% and 12% of a white ink) and keeps the light ones.
+ * Loupe audit decisions, 2026-12-15: the dark `border` rose from 12% to 16% (matching light, since
+ * eight components lost their edge in dark) and `border.strong` from 15% to 20% to stay heavier.
+ * Loupe audit round two, 2026-12-16: four reviewers still read the dark edges as missing, so the
+ * dark tiers are now 10% (muted), 20% (border) and 26% (strong): 1.85:1 on the page for `border`
+ * (it was 1.60:1), still short of a control edge, which stays 38%.
+ * Loupe audit round three, 2026-12-16: reviewers read a default card, a stale region, a pill and a
+ * map marker's idle edge as borderless once more, so the tiers are 14%, 24% and 32%: `border` is
+ * 2.1:1 and `strong` 2.9:1 on the dark surface (1.85:1 and 2.3:1 before), both still under the
+ * 36% control edge.
  */
 // Owner, 2026-11-19: light mode read faded, its borders barely showing. The light tiers step up:
 // 9%, 16% and 24% structural, 50% and 60% for a control's edge (3:1 on every panel), 66% and 76%
 // for the contrast tier above it.
 const INK_TIERS = [
-  ['--cinder-border-muted', { light: 0.09, dark: 0.08 }],
-  ['--cinder-border', { light: 0.16, dark: 0.12 }],
-  ['--cinder-border-strong', { light: 0.24, dark: 0.15 }],
+  ['--cinder-border-muted', { light: 0.09, dark: 0.14 }],
+  ['--cinder-border', { light: 0.16, dark: 0.24 }],
+  ['--cinder-border-strong', { light: 0.24, dark: 0.32 }],
   ['--cinder-border-control', { light: 0.5, dark: 0.38 }],
   ['--cinder-border-control-quiet', { light: 0.48, dark: 0.36 }],
   ['--cinder-border-control-hover', { light: 0.6, dark: 0.44 }],
@@ -132,11 +141,19 @@ const DARK_VALUES: readonly ExpectedColor[] = [
   // carries an indigo tint, chroma 0.022 to 0.028 where it was 0.012 to 0.014.
   ['--cinder-surface', [0.185, 0.024, 265]],
   ['--cinder-surface-raised', [0.235, 0.028, 265]],
-  ['--cinder-surface-raised-hover', [0.25413, 0.0273, 265]],
-  ['--cinder-surface-raised-pressed', [0.2809, 0.02632, 265]],
-  ['--cinder-surface-hover', [0.2502, 0.02208, 265]],
-  ['--cinder-surface-pressed', [0.2828, 0.02112, 265]],
-  ['--cinder-surface-upcoming-marker', [0.185, 0.024, 265]],
+  // Loupe audit round two, 2026-12-16: hover rose from a 2.5% to a 5% white mix and pressed from
+  // 6% to 9%, because a hovered accordion trigger differed from its rest by four levels of 255.
+  // Loupe audit round three, 2026-12-16: five more reviewers could not see a hovered dropdown
+  // trigger, calendar day, theme-switch segment or mega-menu row, so the raised washes are 9% and
+  // 13% of white and the surface washes 10% and 15% (8% and 12% before). The surface hover stays
+  // under the selected row's fill (29.2%), so a hovered row is never read as the current one.
+  ['--cinder-surface-raised-hover', [0.30385, 0.02548, 265]],
+  ['--cinder-surface-raised-pressed', [0.33445, 0.02436, 265]],
+  ['--cinder-surface-hover', [0.2665, 0.0216, 265]],
+  ['--cinder-surface-pressed', [0.30725, 0.0204, 265]],
+  // Loupe audit round two, 2026-12-16: the upcoming-step disc was the surface (18.5%) and vanished
+  // into it; it is the surface mixed 20% toward white, 1.6:1 from the surface, muted text 5.7:1.
+  ['--cinder-surface-upcoming-marker', [0.348, 0.0192, 265]],
   ['--cinder-surface-canvas', [0.145, 0.022, 265]],
   ['--cinder-border-ink', [1, 0, 0]],
   ['--cinder-border-control', [1, 0, 0], 0.38],
@@ -195,7 +212,9 @@ const DARK_VALUES: readonly ExpectedColor[] = [
   ['--cinder-status-info-border', [0.45, 0.08, 230]],
   ['--cinder-status-info-subtle', [0.8412, 0.05, 231.373]],
   ['--cinder-status-info-muted', [0.5658, 0.05, 233.142]],
-  ['--cinder-status-neutral-background', [0.268, 0.012, 265]],
+  // Loupe audit round three, 2026-12-16: 26.8% sat 1.1:1 from a raised accordion trigger, so a
+  // neutral badge lost its pill shape; 31% is 1.3:1 and the label keeps 11:1.
+  ['--cinder-status-neutral-background', [0.31, 0.014, 265]],
   ['--cinder-status-neutral-text', [0.95, 0.01, 265]],
   ['--cinder-status-dot-color', [0.78, 0.01, 265]],
 ];
@@ -250,8 +269,11 @@ describe('COR-1552 and COR-2308: the structural and control border tiers', () =>
 });
 
 describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and skeleton', () => {
-  test('the inset band sits between the surface and raised (COR-2308: 21%)', () => {
-    expectColor('dark', ['--cinder-surface-inset', [0.21, 0.026, 265]]);
+  // COR-2308 set the inset at 21%. Loupe audit round 4, 2026-12-17: the filled field appearance
+  // drew the inset 1.06:1 from the raised field it replaces and a disabled field the same, so
+  // the inset is 19.5% (1.10:1 under raised, still above the 18.5% page).
+  test('the inset band sits between the surface and raised (19.5%)', () => {
+    expectColor('dark', ['--cinder-surface-inset', [0.195, 0.026, 265]]);
   });
 
   test('the inverse chip is the light text ink, so a tooltip separates from raised popovers', () => {
@@ -269,24 +291,61 @@ describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and
 
   // L#3 (light sweep): the disabled field fill aliased `fill.disabled` (86%) in light, darker than
   // the white enabled control beside it. It is now the inset, the fill a disabled Button uses.
-  test('the disabled control fill is the inset in light and fill.disabled in dark', () => {
-    expectColor('light', ['--cinder-control-background-disabled', [0.955, 0.002, 265]]);
-    expectColor('dark', ['--cinder-control-background-disabled', [0.3, 0.015, 265]]);
+  // In dark the fill was `fill.disabled` (30%), lighter than the 23.5% raised field beside it, so a
+  // disabled field read as raised and active. It was the inset (21%) there too, which steps below it.
+  // Loupe audit round two, 2026-12-16: five reviewers still could not tell a dark disabled field
+  // from an enabled one (the inset is 1.1:1 from raised), so the dark fill is the page mixed 19% toward black (oklch(15% .019 265)),
+  // 1.2:1 under the raised field and below the page; disabled text keeps 7:1 on it.
+  test('the disabled control fill is the inset in light and a step below the page in dark', () => {
+    // Loupe audit round three, 2026-12-16: a filled Combobox, Input or Select draws the inset
+    // (95.5%), pixel for pixel the disabled fill, so a live field read as disabled. The light
+    // disabled fill is the inset mixed 3% toward black (92.6%), a visible step under the filled
+    // fill; its text stays 4.8:1.
+    expectColor('light', ['--cinder-control-background-disabled', [0.92635, 0.00194, 265]]);
+    // Loupe audit round three follow-up, 2026-12-16: 19% toward black (1.06:1 against the page) was
+    // still read as no fill, so the dark fill is the page mixed 38% toward black (oklch(11.5% .015
+    // 265)), 1.09:1 against the page and 1.22:1 against the raised field.
+    // Loupe audit round four, 2026-12-17: two reviewers read every dark disabled field, checkbox
+    // and switch track as a black hole darker than the page (the fill was 11.5%). The dark fill is
+    // the inset (21%) again, above the page; the dashed edge and the dimmed text carry the cue.
+    // Loupe audit round 4 (second wave), 2026-12-17: the inset itself is 19.5%.
+    expectColor('dark', ['--cinder-control-background-disabled', [0.195, 0.026, 265]]);
+    expectColor('dark', ['--cinder-surface-raised', [0.235, 0.028, 265]]);
+  });
+
+  // Loupe audit round three follow-up, 2026-12-16: the sky track of a ThemeSwitch set to Light was
+  // 93% lightness in both themes (15:1 against the dark page), so it glared. Dark tones it to 70%
+  // (7:1); the unselected sky icon still clears 4.5:1 on it (4.8:1). The sequential chart ramp
+  // starts at 92% rather than 96.5% so the low end of a Spectrogram shows on a white page.
+  test('the sky track is toned in dark and the chart ramp starts visibly in light', () => {
+    expectColor('light', ['--cinder-theme-switch-sky-track', [0.93, 0.04, 235]]);
+    expectColor('dark', ['--cinder-theme-switch-sky-track', [0.7, 0.09, 235]]);
+    expectColor('dark', ['--cinder-theme-switch-sky-border', [0.6, 0.1, 235]]);
+    expectColor('dark', ['--cinder-theme-switch-sky-thumb', [0.92, 0.01, 245]]);
+    expectColor('light', ['--cinder-chart-ramp-low', [0.92, 0.045, 265]]);
   });
 
   // Dark disabled controls were grey on grey: text 64% (4.0:1 on the fill) and a 12% edge (1.1 to
   // 2.3:1). Text is 72% (5.5:1 on the fill) and the edge a 36% step of the ink (3.1:1 or more on
-  // every surface). Light keeps its values.
+  // every surface). Light keeps its values. Loupe audit round two, 2026-12-16: 72% was lighter than
+  // `text.subtle` (68%), so a disabled label read brighter than a quiet one; it is 62% (5.4:1 on the
+  // disabled fill, 4.6:1 on the raised surface), still above the 4.5:1 floor.
   test('the disabled text and edge are lifted in dark and unchanged in light', () => {
-    expectColor('dark', ['--cinder-text-disabled', [0.72, 0.02, 265]]);
+    expectColor('dark', ['--cinder-text-disabled', [0.62, 0.02, 265]]);
     expectColor('dark', ['--cinder-control-border-disabled', [1, 0, 0], 0.36]);
-    expectColor('light', ['--cinder-text-disabled', [0.52, 0.01, 245]]);
-    expectColor('light', ['--cinder-control-border-disabled', [0.2, 0.02, 255], 0.16]);
+    // Loupe audit round three, 2026-12-16: the light text is 50% (it was 52%) because the light
+    // disabled fill is now 3% darker than the inset (below), and 50% keeps 4.8:1 on it.
+    expectColor('light', ['--cinder-text-disabled', [0.5, 0.01, 245]]);
+    // Round three follow-up, 2026-12-16: the light edge is border ink at 28% (it was 16%, 1.4:1), so
+    // a disabled field's edge shows as an edge; the fill and the dashed rule carry the rest.
+    expectColor('light', ['--cinder-control-border-disabled', [0.2, 0.02, 255], 0.28]);
   });
 
-  test('the skeleton fill is a 12% step of the border ink in both arms, never an opaque surface', () => {
-    expectColor('light', ['--cinder-skeleton-background', [0.2, 0.02, 255], 0.12]);
-    expectColor('dark', ['--cinder-skeleton-background', [1, 0, 0], 0.12]);
+  // Loupe audit decisions, 2026-12-15: the step rose from 12% to 16% because reviewers read the
+  // bars as empty space.
+  test('the skeleton fill is a 16% step of the border ink in both arms, never an opaque surface', () => {
+    expectColor('light', ['--cinder-skeleton-background', [0.2, 0.02, 255], 0.16]);
+    expectColor('dark', ['--cinder-skeleton-background', [1, 0, 0], 0.16]);
   });
 
   test('the focus ring is the accent hue at 62% lightness in both arms', () => {
@@ -336,7 +395,10 @@ describe('COR-2308: the dark arm ships the neutral ladder', () => {
   });
 
   test('the neutral status border follows the structural border tier in each arm', () => {
-    expect(contexts.dark.get('--cinder-status-neutral-border')?.alpha).toBe(0.12);
+    // Dark was 12% under COR-2308; the Loupe audit decisions (2026-12-15) raised it to 16% and
+    // the Loupe audit round two (2026-12-16) to 20%, and the Loupe audit round three, 2026-12-16,
+    // to 24%, following `border`.
+    expect(contexts.dark.get('--cinder-status-neutral-border')?.alpha).toBe(0.24);
     expect(contexts.light.get('--cinder-status-neutral-border')?.alpha).toBe(0.16);
   });
 });
@@ -399,7 +461,13 @@ describe('COR-2440 AC15: the retuned dark border ladder and prefers-contrast: mo
       '--cinder-border-strong',
       '--cinder-status-neutral-border',
     ].map((property) => contexts.dark.get(property)?.alpha);
-    expect(alphas).toEqual([0.08, 0.12, 0.15, 0.12]);
+    // Muted 14%, border 24%, strong 32%, neutral status border 24% (the border and strong tiers
+    // rose from 12% and 15% in the Loupe audit decisions, 2026-12-15, and again, with muted from
+    // 8%, in the Loupe audit round two, 2026-12-16; Loupe audit round three, 2026-12-16, raised
+    // them once more from 10%, 20% and 26% because reviewers still saw a card, a stale region, a
+    // pill and a well as one fill with no edge. `strong` stays under the 36% control edge and
+    // under 3:1, so the owner's rule that only controls reach 3:1 still holds).
+    expect(alphas).toEqual([0.14, 0.24, 0.32, 0.24]);
   });
 
   test('more contrast keeps a stronger border than the resting control edge', async () => {

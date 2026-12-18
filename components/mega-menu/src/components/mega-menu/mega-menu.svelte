@@ -6,10 +6,12 @@
     MegaMenuLink,
     MegaMenuProps,
     MegaMenuSection,
+    MegaMenuViewportPlacement,
   } from './mega-menu.types.ts';
 </script>
 
 <script lang="ts">
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import { tick } from 'svelte';
   import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
   import {
@@ -28,6 +30,7 @@
     items,
     openOnHover = false,
     viewportVisible = true,
+    viewportPlacement = 'inline',
     indicatorVisible = true,
     label = 'Main navigation',
     dir: providedDirection,
@@ -46,6 +49,9 @@
   // Tracks the id of the item that hover-opened; cleared once the click path runs,
   // preventing the immediately-following synthesised click from closing what hover opened.
   let hoverOpenedId = $state<string | null>(null);
+  // True between a pointer press inside the nav and its release, so the focus change a press
+  // causes (to nothing, in Safari) is not mistaken for focus leaving the menu.
+  let pointerPressedInside = false;
   const directionElement = $derived(
     providedDirection === 'auto' ? navElement : (navElement?.parentElement ?? navElement),
   );
@@ -334,13 +340,20 @@
         break;
       case 'ArrowDown':
       case 'Enter':
-      case ' ':
+      case ' ': {
         event.preventDefault();
         const target = items[index];
         if (!target) return;
+        // Enter and Space are a disclosure toggle: on an open trigger they close it again, so the
+        // trigger's aria-expanded never sticks at "true". ArrowDown always opens and moves in.
+        if (event.key !== 'ArrowDown' && openItemId === target.id) {
+          closeMenu();
+          break;
+        }
         openItemByIndex(index);
         void focusPanelContent(target.id);
         break;
+      }
       case 'Escape':
         event.preventDefault();
         closeMenu();
@@ -350,9 +363,23 @@
     }
   }
 
+  function onRootPointerDown() {
+    pointerPressedInside = true;
+    const release = () => {
+      pointerPressedInside = false;
+      document.removeEventListener('pointerup', release, true);
+      document.removeEventListener('pointercancel', release, true);
+    };
+    document.addEventListener('pointerup', release, true);
+    document.addEventListener('pointercancel', release, true);
+  }
+
   function onRootFocusOut(event: FocusEvent) {
     if (!navElement) return;
     if (event.relatedTarget instanceof Node && navElement.contains(event.relatedTarget)) return;
+    // Safari does not focus a button on click, so pressing a trigger sends focus to nothing
+    // (relatedTarget null). A press that began inside the nav is a move within it, not a leave.
+    if (pointerPressedInside) return;
     closeMenu();
   }
 
@@ -447,6 +474,7 @@
   class={classNames('cinder-mega-menu', className)}
   aria-label={label}
   onfocusout={onRootFocusOut}
+  onpointerdowncapture={onRootPointerDown}
 >
   <ul class="cinder-mega-menu__list">
     {#each items as item, index (item.id)}
@@ -462,6 +490,7 @@
           onkeydown={(event) => onTriggerKeydown(event, index)}
         >
           {item.label}
+          <ChevronDown class="cinder-mega-menu__chevron" aria-hidden="true" />
         </button>
       </li>
     {/each}
@@ -474,7 +503,10 @@
   {/if}
 
   {#if openItem}
-    <div class={viewportVisible ? 'cinder-mega-menu__viewport' : undefined}>
+    <div
+      class={viewportVisible ? 'cinder-mega-menu__viewport' : undefined}
+      data-cinder-viewport-placement={viewportPlacement === 'overlay' ? 'overlay' : undefined}
+    >
       {#key openItem.id}
         <MegaMenuContent
           item={openItem}

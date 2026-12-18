@@ -1,7 +1,11 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
-/** Visual style of the badge. */
+/**
+ * Visual style of the badge. `info` is an alias of `neutral` and paints identically (COR-2314:
+ * information is not a tone that needs attention); it exists so status mappings can name the
+ * meaning, not so a page can have two different greys.
+ */
 export type BadgeVariant = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'accent';
 
 /** Size of the badge. */

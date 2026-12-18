@@ -13,7 +13,7 @@
       "id": "variants",
       "title": "Badge variants",
       "description": "All five semantic variant styles.",
-      "code": "<script lang=\"ts\">\n  import { Badge } from '@lostgradient/cinder';\n</script>\n\n<div class=\"example-preview-row\">\n  <Badge variant=\"neutral\">Neutral</Badge>\n  <Badge variant=\"success\">Success</Badge>\n  <Badge variant=\"warning\">Warning</Badge>\n  <Badge variant=\"danger\">Danger</Badge>\n  <Badge variant=\"info\">Info</Badge>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Badge } from '@lostgradient/cinder';\n</script>\n\n<div class=\"example-preview-row\">\n  <Badge variant=\"neutral\">Neutral</Badge>\n  <Badge variant=\"success\">Success</Badge>\n  <Badge variant=\"warning\">Warning</Badge>\n  <Badge variant=\"danger\">Danger</Badge>\n  <Badge variant=\"accent\">Accent</Badge>\n</div>\n"
     }
   ]
 }

@@ -14,7 +14,7 @@ Set `hideBelow` to hide a column below its table container's width threshold in 
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `align` | `"left"` \| `"center"` \| `"right"` | no | `"left"` | Horizontal alignment for the header cell content. Defaults to `'left'`. |
+| `align` | `"left"` \| `"center"` \| `"right"` | no | `"left"` | Horizontal alignment for the header cell content. Left out, the header takes the alignment its column's body cells declare (`Table.Cell align="right"`), so a numeric heading sits over its numbers; with none declared it is `'left'`. |
 | `class` | `string` | no | — | Additional class names merged with `.cinder-table__header-cell`. |
 | `column` | `string` | no | — | Column key. Required when `sortable=true` so the parent Table can track which column the user activated. |
 | `hideBelow` | `"sm"` \| `"md"` \| `"lg"` | no | — | Hide the column in the table form below its container's width threshold. Use `sm` for 40rem, `md` for 56rem and `lg` for 72rem. The field remains in stacked rows. |

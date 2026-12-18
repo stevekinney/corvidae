@@ -40,7 +40,7 @@ Measured splitter layout for editor-style panes. The component keeps sizing stat
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional class merged onto the `.cinder-resizable-panels` root element. |
-| `collapseOnDoubleClick` | `boolean` | no | — | When true, double-clicking a separator collapses or expands the adjacent collapsible pane. Default `false`. |
+| `collapseOnDoubleClick` | `boolean` | no | — | When true, double-clicking a separator, or pressing Enter on it, collapses or expands the adjacent collapsible pane. Default `false`. |
 | `collapseTarget` | `"leading"` \| `"trailing"` \| `"nearest-collapsible"` | no | — | Which pane to collapse when double-clicking a separator: `'leading'`, `'trailing'`, or `'nearest-collapsible'` (default). |
 | `orientation` | `"horizontal"` \| `"vertical"` | no | — | Direction the panes are arranged. `'horizontal'` (default) places them side by side; `'vertical'` stacks them. |
 | `children` | `(opaque)` | yes | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |

@@ -40,6 +40,19 @@ describe('AudioPlayer', () => {
     const button = getByRole('button', { hidden: true });
     expect(button.getAttribute('data-cinder-state')).toBe('unavailable');
     expect(button.getAttribute('aria-disabled')).toBe('true');
+    // The state names the player and gives a reason, not only the control's one word.
+    expect(container.querySelector('.cinder-audio-player__unavailable')?.textContent).toContain(
+      `${LABEL} isn’t available right now`,
+    );
+    // The layout holds still: the seek track stays, disabled, at the start.
+    const seek = container.querySelector<HTMLInputElement>('.cinder-media-controls__seek');
+    expect(seek?.getAttribute('aria-disabled')).toBe('true');
+    expect(seek?.value).toBe('0');
+  });
+
+  test('a playable source shows no unavailable line', () => {
+    const { container } = render(AudioPlayer, { src: 'https://example.com/clip', label: LABEL });
+    expect(container.querySelector('.cinder-audio-player__unavailable')).toBeNull();
   });
 
   test.each(['https://example.com/clip', 'http://example.com/clip', 'blob:https://example.com/id'])(
@@ -81,7 +94,9 @@ describe('AudioPlayer', () => {
       src: SOURCE,
       label: LABEL,
     });
-    expect(queryByRole('slider')).toBeNull();
+    // The track is drawn from the first paint (at zero), so the player never collapses to a lone
+    // button; the length arrives with the metadata.
+    expect(queryByRole('slider')).not.toBeNull();
     const media = mediaElement(container);
     Object.defineProperty(media, 'duration', { configurable: true, value: 200 });
     Object.defineProperty(media, 'currentTime', { configurable: true, writable: true, value: 50 });
@@ -154,5 +169,20 @@ describe('AudioPlayer', () => {
     expect(group.classList.contains('cinder-audio-player')).toBe(true);
     expect(group.classList.contains('custom')).toBe(true);
     expect(group.getAttribute('data-testid')).toBe('player');
+  });
+});
+
+describe('AudioPlayer before metadata', () => {
+  test('draws the seek track from the first paint, so the player is not a lone Play button', () => {
+    const { container } = render(AudioPlayer, { src: 'https://example.com/clip', label: LABEL });
+    expect(container.querySelector('.cinder-media-controls__seek')).not.toBeNull();
+  });
+
+  test('stops at a reading width and dims the slider of a failed source', async () => {
+    const css = await Bun.file(new URL('./audio-player.css', import.meta.url)).text();
+    expect(css).toContain('max-inline-size: min(100%, 40rem)');
+    expect(css).toMatch(
+      /\[data-cinder-unavailable\] \.cinder-media-controls__seek \{[^}]*opacity: 0\.4/,
+    );
   });
 });

@@ -7,8 +7,11 @@
   import { Card } from '@lostgradient/cinder';
 </script>
 
-<Card edgeToEdgeOnMobile>
-  <div
-    style="min-block-size: 8rem; border: 1px dashed var(--cinder-border-muted); border-radius: var(--cinder-radius-sm); background: repeating-linear-gradient(-45deg, transparent, transparent 0.5rem, color-mix(in oklch, var(--cinder-border-muted), transparent 70%) 0.5rem, color-mix(in oklch, var(--cinder-border-muted), transparent 70%) 0.5625rem);"
-  ></div>
-</Card>
+<!-- The page's side padding is at least the card's bleed, so the card reaches the edge and no further. -->
+<div style="padding-inline: var(--cinder-card-mobile-bleed);">
+  <Card edgeToEdgeOnMobile>
+    <div
+      style="min-block-size: 8rem; border: var(--cinder-border-width) dashed var(--cinder-border); border-radius: var(--cinder-radius-sm);"
+    ></div>
+  </Card>
+</div>

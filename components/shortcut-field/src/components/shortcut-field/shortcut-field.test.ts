@@ -12,7 +12,10 @@ describe('ShortcutField', () => {
     expect(field.getAttribute('aria-readonly')).toBe('true');
     await fireEvent.focus(field);
     await fireEvent.keyDown(field, { key: 's', metaKey: true, shiftKey: true });
-    expect(container.querySelector('kbd')?.textContent).toBe('Meta');
+    // The stored name is the DOM's `Meta`; the chip draws what a keyboard prints (Command on an
+    // Apple machine, Windows elsewhere) and speaks the full word.
+    expect(container.querySelector('kbd')?.textContent).toMatch(/Command|Windows/);
+    expect(container.querySelector('kbd')?.textContent).not.toContain('Meta');
     expect(container.textContent).toContain('Shift');
     expect(container.textContent).toContain('S');
   });
@@ -158,7 +161,29 @@ describe('ShortcutField', () => {
     await fireEvent.focus(field);
     await fireEvent.keyDown(field, { key: 'j', ctrlKey: true });
     expect(calls).toBe(0);
-    expect(container.querySelector('kbd')?.textContent).toBe('Control');
+    expect(container.querySelector('kbd')?.textContent).toContain('Ctrl');
+    // The rejected entry marks the field itself, not only the message under it.
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  test('a field that already holds a shortcut says it is listening when focused', async () => {
+    const { container } = render(ShortcutField, { value: ['Control', 'K'] });
+    const field = container.querySelector('[role="textbox"]')!;
+    expect(container.querySelector('.cinder-shortcut-field__placeholder')).toBeNull();
+    await fireEvent.focus(field);
+    expect(container.querySelector('.cinder-shortcut-field__placeholder')?.textContent).toBe(
+      'Press a new combination',
+    );
+  });
+
+  test('stylesheet marks an invalid field with the danger border and shares one corner with Clear', async () => {
+    const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-shortcut-field__control\[aria-invalid='true'\]\s*\{[^}]*border-color:\s*var\(--cinder-control-border-invalid\)/s,
+    );
+    expect(css).toMatch(
+      /\.cinder-button\.cinder-shortcut-field__clear\s*\{[^}]*border-radius:\s*var\(--cinder-control-radius\)/s,
+    );
   });
 
   test('Clear sets value to [], calls onValueChange([]) once, clears the invalid state, and announces (COR-443)', async () => {
@@ -189,5 +214,55 @@ describe('ShortcutField', () => {
     expect(css).toContain(
       "@import '@lostgradient/form-field/components/form-field/form-field.css';",
     );
+  });
+});
+
+describe('ShortcutField label, Clear button and locked state', () => {
+  test('the label is a caption, not a label for a div, and the textbox is named by it', () => {
+    const { container } = render(ShortcutField, { id: 'named-shortcut', label: 'Open palette' });
+    expect(container.querySelector('label')).toBeNull();
+    const field = container.querySelector('[role="textbox"]')!;
+    const labelId = field.getAttribute('aria-labelledby');
+    expect(container.querySelector(`#${labelId}`)?.textContent).toContain('Open palette');
+  });
+
+  test('Clear is a Button, so it shares the control height and text size of every Button', () => {
+    const { container } = render(ShortcutField, { value: ['Control', 'B'] });
+    const clear = container.querySelector('[aria-label="Clear shortcut"]')!;
+    expect(clear.classList.contains('cinder-button')).toBe(true);
+  });
+
+  test('a locked field draws a lock glyph', () => {
+    const { container } = render(ShortcutField, { value: ['Control', 'L'], disabled: true });
+    expect(container.querySelector('.cinder-shortcut-field__lock')).not.toBeNull();
+  });
+
+  test('the field is an Input tall and fills its row from a 17rem basis so stacked fields align', async () => {
+    const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
+    const rule = /\.cinder-shortcut-field__control \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain('min-block-size: var(--_cinder-painted-height-md)');
+    expect(rule).toContain('flex: 1 1 17rem');
+    expect(css).toContain("@import '../button/button.css';");
+  });
+
+  test('an invalid field that has focus keeps its danger border under the focus ring', async () => {
+    const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
+    const rule =
+      /\.cinder-shortcut-field__control\[aria-invalid='true'\]:focus-visible\s*\{([^}]*)\}/.exec(
+        css,
+      )?.[1] ?? '';
+    expect(rule).toContain('border-color: var(--cinder-control-border-invalid)');
+    expect(rule).not.toContain('transparent');
+  });
+});
+
+describe('ShortcutField width while listening', () => {
+  // The "Press a new combination" hint made the field grow about 42px on focus and moved Clear.
+  test('reserves room for the hint, so focus never changes its width', async () => {
+    const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-shortcut-field__control\s*\{[^}]*min-inline-size:\s*min\(17rem, 100%\);/,
+    );
+    expect(css).toMatch(/\.cinder-shortcut-field__row\s*\{[^}]*flex-wrap:\s*wrap;/);
   });
 });

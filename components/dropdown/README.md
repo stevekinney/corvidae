@@ -7,5 +7,4 @@ The Cinder `dropdown` family: `dropdown`, `dropdown-group`, `dropdown-item`, `dr
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

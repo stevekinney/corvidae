@@ -5,13 +5,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
+    axisLabelStride,
     chartPaletteColor,
     createChartGeometry,
+    createNiceTicks,
     dataTableClass,
     formatNumericValue,
     observeChartFontLoading,
     resolveChartTheme,
   } from '../../_internal/chart/chart-utilities.ts';
+  import ChartDataTable from '../_internal/chart-data-table.svelte';
+  import ChartState from '../_chart-state/chart-state.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
   import type { SpectrumChartProps } from './spectrum-chart.types.ts';
@@ -20,7 +24,7 @@
     label,
     description,
     bins,
-    height = 160,
+    height,
     loading = false,
     dataTableVisibility = 'screen-reader-only',
     dataTableCaption,
@@ -37,6 +41,11 @@
   const descriptionId = $derived(description ? `${rootId}-description` : undefined);
 
   let measuredWidth = $state(400);
+  // The plot loses about this much to the magnitude labels and padding, before they are measured.
+  const ESTIMATED_AXIS_MARGIN = 56;
+  const MINIMUM_DEFAULT_HEIGHT = 240;
+  const MINIMUM_BAR_HEIGHT = 2;
+  const MAXIMUM_DEFAULT_HEIGHT = 320;
 
   const observeResize = useResizeObserver((entries) => {
     const entry = entries[0];
@@ -44,6 +53,16 @@
     // width is kept rather than collapsing the geometry.
     if (entry && entry.contentRect.width > 0) measuredWidth = entry.contentRect.width;
   });
+
+  // Without a `height` the plot keeps a third of its width, between 240 and 320px, so a wide chart
+  // is never a 9:1 strip of crushed bars and a narrow one is still tall enough to read.
+  const resolvedHeight = $derived(
+    height ??
+      Math.min(
+        MAXIMUM_DEFAULT_HEIGHT,
+        Math.max(MINIMUM_DEFAULT_HEIGHT, Math.round(measuredWidth / 3)),
+      ),
+  );
 
   const isEmpty = $derived(bins.length === 0);
   const resolvedTheme = $derived(resolveChartTheme(theme));
@@ -75,17 +94,27 @@
     return max;
   });
 
-  // Y-axis ticks (5 ticks from 0 to maxValue)
-  const tickCount = 5;
-  const yTicks = $derived.by(() => {
-    if (maxValue <= 0) return [0];
-    return Array.from({ length: tickCount }, (_, index) => (maxValue * index) / (tickCount - 1));
-  });
+  // Y-axis ticks on round numbers (0, 0.25, 0.5 …), and the axis runs up to the top tick rather
+  // than stopping at the data's own maximum.
+  const niceScale = $derived(
+    maxValue <= 0
+      ? { domain: [0, 1] as [number, number], ticks: [0] }
+      : createNiceTicks([0, maxValue], 5),
+  );
+  const yTicks = $derived(niceScale.ticks);
+  const axisMaximum = $derived(niceScale.domain[1]);
 
   // Feed the actual guide labels into the shared geometry calculator so long
   // numeric/frequency labels receive enough room without fixed margins.
-  const maxXLabels = 8;
-  const xLabelStep = $derived(Math.max(1, Math.ceil(bins.length / maxXLabels)));
+  // The stride follows the measured width and the longest label, so '1.1 kHz 1.76 kHz' never
+  // touches on a phone: labels thin out until each has clear space, and on a wide chart every bar
+  // keeps its label rather than every second one.
+  const xLabelStep = $derived(
+    axisLabelStride(
+      bins.map((bin) => bin.label),
+      measuredWidth - ESTIMATED_AXIS_MARGIN,
+    ),
+  );
   const xTickLabels = $derived(
     bins.filter((_, index) => index % xLabelStep === 0).map((bin) => bin.label),
   );
@@ -93,9 +122,11 @@
     yTicks.map((tick, index) => formatNumericValue(tick, undefined, undefined, { index })),
   );
   const geometry = $derived(
-    createChartGeometry(measuredWidth, height, {
+    createChartGeometry(measuredWidth, resolvedHeight, {
       xTickLabels,
       yTickLabels,
+      // Frequency labels are centred on bars inside the plot, so the bars run to the edge.
+      endMargin: 16,
       measureText,
       measurementElement: rootElement,
       measurementVersion,
@@ -106,7 +137,7 @@
 
   function scaleY(value: number): number {
     if (maxValue <= 0) return plotHeight;
-    return plotHeight - (value / maxValue) * plotHeight;
+    return plotHeight - (value / axisMaximum) * plotHeight;
   }
 
   const barWidth = $derived(bins.length > 0 ? plotWidth / bins.length : 0);
@@ -122,9 +153,14 @@
   const spectrumBars = $derived.by((): SpectrumBar[] => {
     return bins.map((bin, index) => {
       const magnitude = sanitizeMagnitude(bin.value);
-      // Scale against the real maxValue (with a zero guard) — NOT Math.max(maxValue, 1),
+      // Scale against the axis's own top tick (with a zero guard) — NOT Math.max(maxValue, 1),
       // which would prevent data whose max is < 1 from ever reaching the top tick.
-      const barHeight = maxValue > 0 ? (magnitude / maxValue) * plotHeight : 0;
+      // A bar with any value stays at least two pixels tall, so a small bin is not mistaken for a
+      // missing one.
+      const barHeight =
+        maxValue > 0 && magnitude > 0
+          ? Math.max(MINIMUM_BAR_HEIGHT, (magnitude / axisMaximum) * plotHeight)
+          : 0;
       return {
         x: index * barWidth + 1,
         y: plotHeight - barHeight,
@@ -134,6 +170,25 @@
         value: magnitude,
       };
     });
+  });
+
+  // The labels that are drawn: every stride-th bin, plus the tallest bin and the last one. The bar
+  // a spectrum is about must be named whatever the stride; a stepped label closer than a stride to
+  // one of them gives way to it, so no two labels touch.
+  const labelledBins = $derived.by(() => {
+    const last = bins.length - 1;
+    let peak = 0;
+    bins.forEach((bin, index) => {
+      if (sanitizeMagnitude(bin.value) > sanitizeMagnitude(bins[peak]?.value ?? 0)) peak = index;
+    });
+    const pinned = xLabelStep > 1 ? [peak, last] : [];
+    const shown = new Set<number>(pinned);
+    for (let index = 0; index <= last; index += xLabelStep) {
+      if (pinned.every((pin) => pin === index || Math.abs(pin - index) >= xLabelStep)) {
+        shown.add(index);
+      }
+    }
+    return shown;
   });
 
   const hasDataTable = $derived(dataTableVisibility !== 'hidden');
@@ -158,21 +213,17 @@
   {/if}
   <div
     class="cinder-spectrum-chart__viewport"
-    style:height="{height}px"
+    style:height="{resolvedHeight}px"
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
-      <div class="cinder-spectrum-chart__state">
-        {#if loadingContent}{@render loadingContent()}{:else}Loading…{/if}
-      </div>
+      <ChartState kind="loading" message="Loading…" content={loadingContent} />
     {:else if isEmpty}
-      <div class="cinder-spectrum-chart__state">
-        {#if empty}{@render empty()}{:else}No spectrum data{/if}
-      </div>
+      <ChartState kind="empty" message="No spectrum data" content={empty} />
     {/if}
     <svg
       role="img"
-      viewBox={`0 0 ${measuredWidth} ${height}`}
+      viewBox={`0 0 ${measuredWidth} ${resolvedHeight}`}
       aria-hidden={loading || isEmpty ? 'true' : undefined}
       aria-labelledby={!loading && !isEmpty ? `${rootId}-svg-title` : undefined}
     >
@@ -220,11 +271,11 @@
           {/each}
           <!-- X-axis frequency labels (sampled to avoid overlap) -->
           {#each spectrumBars as bar, index (index)}
-            {#if index % xLabelStep === 0}
+            {#if labelledBins.has(index)}
               <text
                 class="cinder-spectrum-chart__tick-label"
                 x={bar.x + bar.barWidth / 2}
-                y={plotHeight + 16}
+                y={plotHeight + 20}
                 text-anchor="middle"
                 dominant-baseline="auto">{bar.label}</text
               >
@@ -235,27 +286,16 @@
     </svg>
   </div>
   {#if hasDataTable}
-    <!-- The hidden class goes on a wrapper: a table ignores width and height, so hiding the table
-         itself would leave it full size and stretch a scroll box around the chart. -->
-    <div class={dataTableClass(dataTableVisibility)}>
-      <table>
-        <caption>{dataTableCaption ?? label}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Frequency</th>
-            <th scope="col">Magnitude</th>
-          </tr>
-        </thead>
-        <tbody>
-          <!-- Keyed by index, not label: frequency-bin labels are not guaranteed unique. -->
-          {#each spectrumBars as bar, index (index)}
-            <tr>
-              <td>{bar.label}</td>
-              <td>{formatNumericValue(bar.value, undefined, undefined, { index })}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+    <!-- Keyed by index, not label: frequency-bin labels are not guaranteed unique. -->
+    <ChartDataTable
+      caption={dataTableCaption ?? label}
+      headers={['Frequency', 'Magnitude']}
+      rows={spectrumBars.map((bar, index) => ({
+        id: String(index),
+        header: bar.label,
+        cells: [formatNumericValue(bar.value, undefined, undefined, { index })],
+      }))}
+      visibilityClass={dataTableClass(dataTableVisibility)}
+    />
   {/if}
 </figure>

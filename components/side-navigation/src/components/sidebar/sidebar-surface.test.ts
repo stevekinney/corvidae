@@ -91,7 +91,7 @@ describe('Sidebar surface', () => {
     // none, so the two never share an edge.
     expect(selected.has('box-shadow')).toBe(false);
     expect(buttonShadow).toBeUndefined();
-    expect(button).toContain('border: 1px solid var(--cinder-border);');
+    expect(button).toContain('border: var(--cinder-border-width) solid var(--cinder-border);');
     expect(selected.get('border')).toBeUndefined();
     expect(selected.get('border-bottom-color')).toBe('transparent');
   });
@@ -101,6 +101,15 @@ describe('Sidebar surface', () => {
       /border-inline-end: var\(--cinder-border-width\) solid var\(--_cinder-page-edge\);/,
     );
     expect(sidebarCss).not.toMatch(/border-inline-end:\s*1px/);
+  });
+
+  test('a rail group trigger contains its clipped label, so a long label cannot widen it', () => {
+    expect(
+      declarationsFor(
+        sidebarCss,
+        '.cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation-group__trigger',
+      ).get('position'),
+    ).toBe('relative');
   });
 
   test('the collapsed rail keeps the primary action as its accent plus alone', () => {

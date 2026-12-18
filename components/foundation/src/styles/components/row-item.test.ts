@@ -9,6 +9,25 @@ function componentSource(component: string): string {
   return cinderSource('components', component, `${component}.svelte`);
 }
 
+// Loupe audit round three, 2026-12-16: the cursor ring was 1px over a near-white selected fill.
+describe('shared row-item selection and cursor', () => {
+  const shared = readFileSync(resolve(import.meta.dir, '_row-item.css'), 'utf8');
+
+  test('the cursor ring is the focus ring width', () => {
+    expect(shared).toContain(
+      'box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);',
+    );
+    expect(shared).not.toContain('inset 0 0 0 var(--cinder-border-width)');
+  });
+
+  test('a selected row takes the selected fill, not the hover tint', () => {
+    const rule = shared.slice(shared.indexOf(".cinder-_row-item[aria-selected='true'],"));
+    expect(rule.slice(0, rule.indexOf('}'))).toContain(
+      'background: var(--cinder-selected-background);',
+    );
+  });
+});
+
 describe('shared row-item boundary', () => {
   test('suppresses a divider on both sides of a hovered row', () => {
     const shared = readFileSync(resolve(import.meta.dir, '_row-item.css'), 'utf8');

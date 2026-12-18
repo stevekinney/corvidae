@@ -66,6 +66,32 @@ const multipleNavigation: SegmentedControlProps<'a' | 'b'> = {
   children,
 };
 
+const sizeAlone: SegmentedControlProps<'a' | 'b'> = {
+  id: 'test',
+  label: 'Test',
+  size: 'lg',
+  children,
+};
+
+const densityAlone: SegmentedControlProps<'a' | 'b'> = {
+  id: 'test',
+  label: 'Test',
+  density: 'toolbar',
+  children,
+};
+
+const sizeWithToolbarDensity: SegmentedControlProps<'a' | 'b'> = {
+  id: 'test',
+  label: 'Test',
+  size: 'md',
+  // @ts-expect-error - density="toolbar" fixes the size, so a `size` beside it could only be ignored
+  density: 'toolbar',
+  children,
+};
+
+void sizeAlone;
+void densityAlone;
+void sizeWithToolbarDensity;
 void singleValid;
 void singleDefault;
 void navigationValid;

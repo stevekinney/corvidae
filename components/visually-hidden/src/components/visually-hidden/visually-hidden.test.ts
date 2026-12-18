@@ -145,3 +145,20 @@ describe('VisuallyHidden — omitted children (runtime safety net)', () => {
     expect(container.querySelector('.cinder-sr-only')).not.toBeNull();
   });
 });
+
+describe('VisuallyHidden — the description-list example', () => {
+  test('keeps visible terms where context does not supply them and resets the default dd margin', async () => {
+    const example = await Bun.file(
+      new URL(
+        '../../../../examples/src/components/visually-hidden/examples/as-prop.example.svelte',
+        import.meta.url,
+      ),
+    ).text();
+    // Two dates still have a visible term; only the self-naming byline hides its term.
+    expect(example).toContain('<dt>Created</dt>');
+    expect(example).toContain('<dt>Updated</dt>');
+    expect(example).toContain('<VisuallyHidden as="dt">Author</VisuallyHidden>');
+    // Every dd drops the browser's 40px start margin so it lines up with sibling examples.
+    expect(example.match(/<dd style="[^"]*margin: 0;/g)).toHaveLength(3);
+  });
+});

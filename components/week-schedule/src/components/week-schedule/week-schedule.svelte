@@ -10,6 +10,7 @@
     days,
     label,
     liveLabel = 'On now',
+    closedLabel = 'Closed',
     class: className,
     ...rest
   }: WeekScheduleProps = $props();
@@ -23,11 +24,15 @@
       aria-current={entry.today ? 'date' : undefined}
     >
       <span class="cinder-week-schedule__day">{entry.day}</span>
-      <span class="cinder-week-schedule__times"
-        ><time>{entry.start}</time>{' – '}<time>{entry.end}</time>{#if entry.endsNextDay}<span
-            class="cinder-week-schedule__next-day">{' next day'}</span
-          >{/if}</span
-      >
+      {#if entry.closed}
+        <span class="cinder-week-schedule__times cinder-week-schedule__closed">{closedLabel}</span>
+      {:else}
+        <span class="cinder-week-schedule__times"
+          ><time>{entry.start}</time>{' – '}<time>{entry.end}</time>{#if entry.endsNextDay}<span
+              class="cinder-week-schedule__next-day">{' next day'}</span
+            >{/if}</span
+        >
+      {/if}
       <span class="cinder-week-schedule__description">
         {#if entry.live}<span class="cinder-week-schedule__live">{liveLabel}</span>{/if}
         {#if entry.description}{entry.description}{/if}

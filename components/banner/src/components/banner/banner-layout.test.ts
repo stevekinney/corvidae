@@ -30,6 +30,18 @@ function atRuleDeclarations(name: string, params: string, selector: string): Map
 }
 
 describe('Banner layout', () => {
+  test('a stacked feature banner puts its dismiss button in the top trailing corner', () => {
+    // The dismiss button is last in the document (UI-118) and the grid places it on the title's
+    // line, in a column of its own, so it is not detached from the title on a phone.
+    const dismiss = atRuleDeclarations(
+      'container',
+      'cinder-banner (max-width: 34.99rem)',
+      ".cinder-banner[data-cinder-variant='feature'] > .cinder-banner__dismiss",
+    );
+    expect(dismiss.get('grid-row')).toBe('1');
+    expect(dismiss.get('grid-column')).toBe('3');
+  });
+
   test('the glyph, the message, the actions and the dismiss button share the first row', () => {
     const root = declarationsFor(css, '.cinder-banner');
     expect(root.get('display')).toBe('grid');
@@ -124,7 +136,7 @@ describe('Banner layout', () => {
     const outside = css.replace(/@container cinder-banner[^{]*\{[\s\S]*?\n {2}\}\n/g, '');
     expect(outside).not.toContain("[data-cinder-variant='feature'] > .cinder-banner__actions");
     expect(css).toMatch(
-      /@container cinder-banner \(max-width: 34\.99rem\)\s*\{[\s\S]*?\.cinder-banner\[data-cinder-variant='feature'\] > \.cinder-banner__actions\s*\{[^}]*grid-column: 1 \/ 3;/,
+      /@container cinder-banner \(max-width: 34\.99rem\)\s*\{[\s\S]*?\.cinder-banner\[data-cinder-variant='feature'\] > \.cinder-banner__actions\s*\{[^}]*grid-column: 1 \/ -1;/,
     );
   });
 
@@ -155,13 +167,22 @@ describe('Banner layout', () => {
     expect(bare.get('padding-block-end')).toBe(
       'calc(var(--_cinder-banner-inset) - var(--_cinder-banner-last-air))',
     );
+  });
 
-    expect(
-      declarationsFor(
-        css,
-        ".cinder-banner:not([data-cinder-variant='feature']) > .cinder-banner__dismiss",
-      ).get('margin-block-start'),
-    ).toBe('var(--_cinder-banner-first-air)');
+  // The dismiss control is a 24px target (UI-121) centred on the first line of text, not dropped
+  // by the first-air offset that put its centre 3 to 6px under the text's.
+  test('the dismiss button is at least 24px and centred on the first line of text', () => {
+    const base = declarationsFor(css, '.cinder-banner__dismiss');
+    expect(base.get('--_cinder-dismiss-size')).toBe('1.5rem');
+    expect(base.get('min-inline-size')).toBe('var(--_cinder-dismiss-size)');
+    expect(base.get('min-block-size')).toBe('var(--_cinder-dismiss-size)');
+    const placed = declarationsFor(
+      css,
+      ".cinder-banner:not([data-cinder-variant='feature']) > .cinder-banner__dismiss",
+    );
+    expect(placed.get('align-self')).toBe('start');
+    expect(placed.get('margin-block')).toContain('var(--_cinder-dismiss-size)');
+    expect(placed.get('margin-block-start')).toBeUndefined();
   });
 
   // A Banner that ends in a text link ("Change retention") has leading under the link's letters,

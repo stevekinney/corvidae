@@ -32,6 +32,11 @@
   const fieldId = $props.id();
 
   let revealed = $state(untrack(() => initiallyRevealed));
+
+  // The prefix and suffix only identify a masked value. Once the value is shown and already
+  // carries them, drawing them again would print the same text twice.
+  const showPrefix = $derived(!revealed || !value.startsWith(prefix ?? ''));
+  const showSuffix = $derived(!revealed || !value.endsWith(suffix ?? ''));
   // Plain `let` — not reactive, so the resync effect below depends only on the
   // `value` prop, not on its own write to this guard (the self-dependency
   // footgun `phone-input.svelte` and `schedule-builder.svelte` avoid the same way).
@@ -93,7 +98,7 @@
   <!-- Value display row -->
   <div class="cinder-secret-value-field__row" role="group" aria-labelledby={fieldId}>
     <!-- Prefix metadata (e.g. "example_live_") — does not contain the secret -->
-    {#if prefix}
+    {#if prefix && showPrefix}
       <span class="cinder-secret-value-field__prefix" aria-hidden="true">{prefix}</span>
     {/if}
 
@@ -107,7 +112,7 @@
     >
 
     <!-- Suffix metadata (e.g. last 4 chars) — does not contain the secret -->
-    {#if suffix}
+    {#if suffix && showSuffix}
       <span class="cinder-secret-value-field__suffix" aria-hidden="true">{suffix}</span>
     {/if}
 
@@ -119,7 +124,7 @@
           type="button"
           class="cinder-secret-value-field__toggle"
           aria-pressed={revealed}
-          aria-label={revealed ? `Hide ${label}` : `Reveal ${label}`}
+          aria-label={`Reveal ${label}`}
           onclick={handleRevealToggle}
         >
           {#if revealed}

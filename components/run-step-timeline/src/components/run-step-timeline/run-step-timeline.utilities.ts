@@ -1,4 +1,5 @@
 import { planFold } from '@lostgradient/foundation/utilities/fold-middle.ts';
+import { formatDateTime } from '@lostgradient/foundation/utilities/format-date.ts';
 import type { StatusDotStatus } from '@lostgradient/status-dot/components/status-dot/status-dot.types.ts';
 import type {
   RunStep,
@@ -146,7 +147,9 @@ export function statusDotStatus(status: RunStepStatus): StatusDotStatus {
     case 'timed-out':
       return 'danger';
     case 'running':
-      return 'online';
+      // StatusDot's `info` is the in-flight dot (a halo around a solid dot); `online` is the green
+      // of a finished success, so a running step is never drawn as one.
+      return 'info';
     case 'retrying':
       return 'warning';
     case 'waiting_approval':
@@ -248,22 +251,74 @@ export function hasProgress(step: RunStep): boolean {
   return step.progress !== undefined && isCurrent(step.status);
 }
 
+/** A running step's progress as a whole percentage from 0 to 100, for the figure beside its bar. */
+export function progressPercent(step: RunStep): number {
+  const max = step.progressMax ?? 100;
+  if (max <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round(((step.progress ?? 0) / max) * 100)));
+}
+
+const DURATION_UNITS: ReadonlyMap<string, string> = new Map([
+  ['ms', 'ms'],
+  ['s', 's'],
+  ['m', 'min'],
+  ['min', 'min'],
+  ['h', 'h'],
+  ['d', 'd'],
+]);
+
+/**
+ * One spaced form for a duration, whatever form the caller wrote it in: `4s` reads "4 s", `5m`
+ * reads "5 min" and `1m 30s` reads "1 min 30 s", so a list never mixes "4s" with "1 min 30 s".
+ * Text that is not made of number-and-unit pieces ("about a minute") is returned as it came.
+ */
+export function formatDuration(duration: string): string {
+  const pieces = duration.trim().split(/\s+/);
+  const parts: string[] = [];
+  for (let index = 0; index < pieces.length; index += 1) {
+    const piece = pieces[index] ?? '';
+    const joined = /^(\d+(?:\.\d+)?)(ms|min|s|m|h|d)$/.exec(piece);
+    if (joined !== null) {
+      parts.push(`${joined[1]} ${DURATION_UNITS.get(joined[2] ?? '') ?? joined[2]}`);
+      continue;
+    }
+    const next = pieces[index + 1];
+    if (/^\d+(?:\.\d+)?$/.test(piece) && next !== undefined && DURATION_UNITS.has(next)) {
+      parts.push(`${piece} ${DURATION_UNITS.get(next)}`);
+      index += 1;
+      continue;
+    }
+    return duration;
+  }
+  return parts.join(' ');
+}
+
 /** Metadata items for a step, as term/definition pairs. */
-export function metadataItems(step: RunStep): { term: string; definition: string }[] {
-  const items: { term: string; definition: string }[] = [];
-  if (step.startTime !== undefined) {
-    items.push({ term: 'Started', definition: step.startTime });
-  }
-  if (step.endTime !== undefined) {
-    items.push({ term: 'Ended', definition: step.endTime });
-  }
+export function metadataItems(step: RunStep): { term: string; definition: string; iso?: string }[] {
+  const items: { term: string; definition: string; iso?: string }[] = [];
+  if (step.startTime !== undefined) items.push(timeItem('Started', step.startTime));
+  if (step.endTime !== undefined) items.push(timeItem('Ended', step.endTime));
   if (step.duration !== undefined) {
-    items.push({ term: 'Duration', definition: step.duration });
+    items.push({ term: 'Duration', definition: formatDuration(step.duration) });
   }
   if (step.attemptCount !== undefined && step.attemptCount > 1) {
     items.push({ term: 'Attempts', definition: String(step.attemptCount) });
   }
   return items;
+}
+
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
+/**
+ * A start or end time as a metadata item. An ISO 8601 timestamp reads in the viewer's own format
+ * ("Mon Jun 1, 11:00 AM") and keeps the original as `iso`, for the `<time>` element; any other
+ * text is shown as written.
+ */
+function timeItem(term: string, value: string): { term: string; definition: string; iso?: string } {
+  if (!ISO_TIMESTAMP.test(value) || Number.isNaN(new Date(value).getTime())) {
+    return { term, definition: value };
+  }
+  return { term, definition: formatDateTime(value, { dayWords: false }), iso: value };
 }
 
 /** Pluralized "N action(s)" label. */

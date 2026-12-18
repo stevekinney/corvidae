@@ -20,7 +20,7 @@
       var(--cinder-status-neutral-background) 60%,
       var(--cinder-surface-raised)
     );
-    border-block: 1px solid var(--cinder-status-neutral-border);
+    border-block: var(--cinder-border-width) solid var(--cinder-status-neutral-border);
   }
   /*
    * `flush`: the strip sits inside a bordered container, where its own rule at
@@ -54,6 +54,29 @@
     /* On its own line the pair still ends at the trailing edge: the quiet dismissing X, then the
        confirming action last. */
     margin-inline-start: auto;
+  }
+
+  /* The way out of a destructive prompt must not be missed: the X is a 16px glyph in the strip's
+   * own tone, not a faint mark in the default text colour. Button wraps an icon in
+   * `.cinder-button__icon`, so the glyph is that span's child, not the button's; the wider
+   * selector outranks the Button's size-based glyph rule. */
+  .cinder-inline-confirm
+    .cinder-inline-confirm__actions
+    .cinder-button[data-cinder-inline-cancel]
+    .cinder-button__icon
+    > svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  .cinder-inline-confirm .cinder-inline-confirm__actions .cinder-button[data-cinder-inline-cancel] {
+    color: var(--cinder-status-neutral-text);
+  }
+
+  .cinder-inline-confirm[data-cinder-destructive]
+    .cinder-inline-confirm__actions
+    .cinder-button[data-cinder-inline-cancel] {
+    color: var(--cinder-status-danger-text);
   }
 
   /* Confirmation words must remain readable inside a narrow in-flow strip. Button's default
@@ -138,6 +161,9 @@
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-tight);
     text-align: center;
+    /* A space between the armed button's ring and its caption, so the only cue that the button
+       reverts is not crammed against it. */
+    margin-block-start: var(--cinder-space-1);
   }
 
   @media (any-pointer: coarse) {

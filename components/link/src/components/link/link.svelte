@@ -11,7 +11,7 @@
 
   let {
     href,
-    underline = 'hover',
+    underline,
     color = 'primary',
     variant = 'inline',
     touchTarget = false,
@@ -73,6 +73,10 @@
   const resolvedClass = $derived(classNames('cinder-link', className));
   // An unknown variant behaves as an inline link rather than a root attribute no rule matches.
   const more = $derived(variant === 'more');
+  // A link is underlined unless a page asks otherwise: colour alone does not mark a link (WCAG
+  // 1.4.1), so the resting default carries a non-colour cue. The `more` form has its chevron as
+  // that cue and keeps the quieter underline-on-hover.
+  const resolvedUnderline = $derived(underline ?? (more ? 'hover' : 'always'));
 </script>
 
 <!-- The "more" form ends in a chevron, which says the link leads on to a page of its own. It has
@@ -85,7 +89,7 @@
     class={resolvedClass}
     aria-disabled="true"
     data-cinder-link
-    data-underline={underline}
+    data-underline={resolvedUnderline}
     data-color={color}
     data-variant="more"
     data-cinder-touch-target={undefined}
@@ -104,7 +108,7 @@
     rel={resolvedRel}
     class={resolvedClass}
     data-cinder-link
-    data-underline={underline}
+    data-underline={resolvedUnderline}
     data-color={color}
     data-variant="more"
     data-cinder-touch-target={undefined}
@@ -124,7 +128,7 @@
     class={resolvedClass}
     aria-disabled="true"
     data-cinder-link
-    data-underline={underline}
+    data-underline={resolvedUnderline}
     data-color={color}
     data-cinder-touch-target={touchTarget === true ? '' : undefined}
     data-disabled
@@ -140,7 +144,7 @@
     rel={resolvedRel}
     class={resolvedClass}
     data-cinder-link
-    data-underline={underline}
+    data-underline={resolvedUnderline}
     data-color={color}
     data-cinder-touch-target={touchTarget === true ? '' : undefined}
   >

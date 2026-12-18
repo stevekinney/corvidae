@@ -1,4 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '@lostgradient/spinner/components/spinner/spinner.css';
 @layer cinder.components {
   .cinder-capability-gate {
     display: flex;
@@ -27,12 +28,47 @@
     background-color: var(--cinder-status-success-background);
   }
 
-  /* Banner presentation — full width, less rounding */
+  /* Banner presentation — full width, less rounding. One arrangement whatever the gate holds: the
+   * status row first, the body (when there is one) under it at the full width, and the actions
+   * always at the trailing edge, on the status row when there is no body and under it when there
+   * is, so three banners in a stack never put their words and buttons in three different places. */
   .cinder-capability-gate[data-cinder-presentation='banner'] {
     border-radius: var(--cinder-radius-sm);
     flex-direction: row;
     align-items: center;
     flex-wrap: wrap;
+  }
+
+  /* The state's glyph: a shape beside the word, so a denied or limited gate is not told apart by
+   * its tint alone. */
+  .cinder-capability-gate__glyph {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-self: center;
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  /* The loading cue: the spinner's own ring, drawn beside the words in place of a state glyph. */
+  .cinder-capability-gate__progress {
+    align-self: center;
+  }
+
+  .cinder-capability-gate__glyph > svg {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .cinder-capability-gate[data-cinder-variant='error'] .cinder-capability-gate__glyph {
+    color: var(--cinder-status-danger-text);
+  }
+
+  .cinder-capability-gate[data-cinder-variant='warning'] .cinder-capability-gate__glyph {
+    color: var(--cinder-status-warning-text);
+  }
+
+  .cinder-capability-gate[data-cinder-variant='success'] .cinder-capability-gate__glyph {
+    color: var(--cinder-status-success-text);
   }
 
   .cinder-capability-gate__status {
@@ -74,5 +110,37 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-2);
     align-items: center;
+  }
+
+  .cinder-capability-gate[data-cinder-presentation='banner'] > .cinder-capability-gate__content {
+    flex: 1 1 100%;
+    order: 1;
+  }
+
+  .cinder-capability-gate[data-cinder-presentation='banner'] > .cinder-capability-gate__actions {
+    margin-inline-start: auto;
+    justify-content: flex-end;
+  }
+
+  .cinder-capability-gate[data-cinder-presentation='banner']:has(> .cinder-capability-gate__content)
+    > .cinder-capability-gate__actions {
+    order: 2;
+  }
+
+  /* An action label is words the page wrote: at a large text size it wraps inside its button
+   * instead of running out of it. */
+  .cinder-capability-gate__actions .cinder-button {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: var(--cinder-leading-tight);
+  }
+
+  .cinder-capability-gate__actions .cinder-button__label {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
   }
 }

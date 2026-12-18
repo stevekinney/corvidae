@@ -65,6 +65,27 @@ describe('FileUpload compact variant: uploading (row 43b)', () => {
     onFilesChange: () => {},
   };
 
+  test('a name that may be cut short on a narrow row can still be read in full', () => {
+    const { container } = render(FileUpload, { props });
+    const names = [...container.querySelectorAll('.cinder-file-upload__file-name')];
+    expect(names.map((name) => name.getAttribute('title'))).toEqual([
+      'Refund policy.md',
+      'Returns policy.pdf',
+    ]);
+  });
+
+  test('a name keeps a readable least width before the progress bar and actions wrap under it', async () => {
+    const css = await Bun.file(new URL('./file-upload.css', import.meta.url)).text();
+    const rule =
+      /\.cinder-file-upload__compact-row \.cinder-file-upload__file-name,\s*\.cinder-file-upload__upload-row \.cinder-file-upload__file-name \{([^}]*)\}/.exec(
+        css,
+      )?.[1] ?? '';
+    expect(rule).toMatch(/flex:\s*1 1 8rem/);
+    expect(css).toMatch(
+      /\.cinder-file-upload__button:not\(:disabled\):hover \{[^}]*--cinder-accent-solid-hover/,
+    );
+  });
+
   test('a settled file is a row with its name, its size and a remove button', () => {
     const { container } = render(FileUpload, { props });
     const row = requiredInstance(
@@ -112,7 +133,7 @@ describe('FileUpload compact variant: uploading (row 43b)', () => {
     expect(rows.compareDocumentPosition(zone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(zone.textContent).toContain('Add a document');
     expect(zone.textContent).toContain(
-      'or drop files here, PDF, Markdown or text, up to 5 MB each',
+      'or drop files here, PDF, Markdown or text, up to 5 MB each',
     );
     expect(zone.querySelector('.cinder-file-upload__title')).toBeNull();
     expect(zone.getAttribute('data-variant')).toBe('compact');
@@ -269,5 +290,19 @@ describe('FileUpload button variant (row 33s)', () => {
     expect(screen.getByRole('alert').textContent?.trim()).toBe(
       'huge.yaml is 2 MB; maximum is 1 MB',
     );
+  });
+});
+
+describe('FileUpload compact upload row (layout cannot run here)', () => {
+  test('the worded Cancel and the icon Remove are the same outlined button, and no drop zone dashes heavier', async () => {
+    const css = await Bun.file(new URL('./file-upload.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-file-upload \.cinder-file-upload__row-action \{\s*border: var\(--cinder-border-width\) solid var\(--cinder-border\);/,
+    );
+    expect(css).not.toContain('row-action[data-cinder-icon-only] {');
+    expect(css).toMatch(
+      /\.cinder-file-upload__dropzone \{[^}]*border: var\(--cinder-border-width\) dashed var\(--cinder-file-upload-border-color\)/,
+    );
+    expect(css).not.toContain('2px dashed');
   });
 });

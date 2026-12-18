@@ -514,3 +514,34 @@ describe('Collapsible variant', () => {
     expect(trigger(container).getAttribute('aria-expanded')).toBe('true');
   });
 });
+
+describe('Collapsible disabled trigger', () => {
+  test('the disabled label takes the trigger colour instead of the shared label colour', async () => {
+    const css = await Bun.file(new URL('./collapsible.css', import.meta.url)).text();
+    const rule = declarationsFor(
+      css,
+      '.cinder-collapsible__trigger:disabled > .cinder-collapsible__label',
+    );
+    expect(rule.get('color')).toBe('inherit');
+    expect(declarationsFor(css, '.cinder-collapsible__trigger:disabled').get('color')).toBe(
+      'var(--cinder-text-disabled)',
+    );
+  });
+});
+
+describe('Collapsible flat variant at a narrow width', () => {
+  test('the narrow trigger keeps its own box and draws its ring as an outline, so nothing overflows', async () => {
+    // A trigger pulled outward by a negative margin reached past the Collapsible's end edge and
+    // made narrow columns scroll sideways. The trigger now keeps its box, and the focus ring is an
+    // outline on a layer inside it, which paints without taking room.
+    const css = await Bun.file(new URL('./collapsible.css', import.meta.url)).text();
+    const rule = css.match(
+      /@container \(width < 640px\) \{\s*\.cinder-collapsible\[data-cinder-variant='flat'\] > \.cinder-collapsible__trigger \{([^}]*)\}/,
+    )?.[1];
+    expect(rule).toContain('position: relative');
+    expect(rule).not.toMatch(/margin-inline|inline-size/);
+    const ring = css.match(/> \.cinder-collapsible__trigger:focus-visible::after \{([^}]*)\}/)?.[1];
+    expect(ring).toContain('outline: var(--cinder-ring-width) solid var(--cinder-ring-color)');
+    expect(ring).toContain('inset-inline: 0');
+  });
+});

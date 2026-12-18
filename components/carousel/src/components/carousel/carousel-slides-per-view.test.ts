@@ -37,6 +37,32 @@ describe('slidesPerView', () => {
     expectActiveSlide(container, 0);
   });
 
+  test('a slide never shrinks below 16rem, so a phone shows fewer slides rather than cut-off words', () => {
+    const { container } = render(Carousel, { slides: fiveSlides, slidesPerView: 2.5 });
+    const size = container
+      .querySelector<HTMLElement>('.cinder-carousel')
+      ?.style.getPropertyValue('--cinder-carousel-slide-size');
+
+    expect(size).toContain('max(calc(');
+    // The floor leaves a 3rem peek of the next slide on a narrow row (Loupe round 4).
+    expect(size).toContain('min(calc(100cqi - 3rem), 16rem)');
+    expect(size).not.toContain('100%');
+  });
+
+  test('the viewport is an inline-size container so a slide can size against the row itself', async () => {
+    const css = await Bun.file(new URL('./carousel.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-carousel__viewport\s*\{[^}]*container-type:\s*inline-size;/);
+  });
+
+  test('a single slide, or a fraction below one, keeps the plain share', () => {
+    const { container } = render(Carousel, { slides: fiveSlides, slidesPerView: 0.8 });
+    const size = container
+      .querySelector<HTMLElement>('.cinder-carousel')
+      ?.style.getPropertyValue('--cinder-carousel-slide-size');
+
+    expect(size).not.toContain('max(');
+  });
+
   test('makes a fixed number of slides active and non-inert at once', () => {
     const { container } = render(Carousel, { slides: fiveSlides, slidesPerView: 2 });
     const articles = [...container.querySelectorAll<HTMLElement>('article.cinder-carousel__slide')];
@@ -138,5 +164,14 @@ describe('slidesPerView', () => {
     } finally {
       console.warn = original;
     }
+  });
+});
+
+describe('carousel dots', () => {
+  test('an inactive dot changes colour on hover', async () => {
+    const css = await Bun.file(new URL('./carousel.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /@media \(hover: hover\)\s*\{\s*\.cinder-carousel__dot:not\(\[aria-current='true'\]\):hover\s*\{[^}]*background:\s*var\(--cinder-text-muted\)/,
+    );
   });
 });

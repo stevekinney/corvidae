@@ -3,7 +3,7 @@ import type { Attachment } from 'svelte/attachments';
 /** A focusable element a cut value can hold, such as the link a table cell wraps its text in. */
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]';
 
-type Axis = 'inline' | 'block';
+type Axis = 'inline' | 'block' | 'both';
 
 interface Measurement {
   cut: boolean;
@@ -32,9 +32,8 @@ let flushQueued = false;
 function readMeasurement(node: HTMLElement, axis: Axis): Measurement {
   return {
     cut:
-      axis === 'inline'
-        ? node.scrollWidth > node.clientWidth + 1
-        : node.scrollHeight > node.clientHeight + 1,
+      (axis !== 'block' && node.scrollWidth > node.clientWidth + 1) ||
+      (axis !== 'inline' && node.scrollHeight > node.clientHeight + 1),
     inner: node.querySelector<HTMLElement>(FOCUSABLE_SELECTOR),
   };
 }
@@ -81,12 +80,57 @@ function observeResize(node: HTMLElement, entry: PendingMeasure): () => void {
 }
 
 /**
+ * Measures `node` on mount, on every resize, when its content changes and when web fonts finish
+ * loading, always in the shared batch, and reports each measurement to `write`. Returns the stop
+ * function.
+ */
+function observeCut(
+  node: HTMLElement,
+  axis: Axis,
+  write: (measurement: Measurement) => void,
+): () => void {
+  const entry: PendingMeasure = { axis, write };
+  scheduleMeasure(node, entry);
+  const mutations = new MutationObserver(() => scheduleMeasure(node, entry));
+  mutations.observe(node, { childList: true, characterData: true, subtree: true });
+  const stopResizes = observeResize(node, entry);
+  const fonts = typeof document === 'undefined' ? undefined : document.fonts;
+  const remeasure = (): void => scheduleMeasure(node, entry);
+  fonts?.addEventListener('loadingdone', remeasure);
+  return () => {
+    mutations.disconnect();
+    stopResizes();
+    fonts?.removeEventListener('loadingdone', remeasure);
+    pending.delete(node);
+  };
+}
+
+/**
+ * An attachment that keeps an element's `title` in step with whether its text is cut. Text wider
+ * than its box ends in an ellipsis, and text taller than its box ends in a line clamp; either way
+ * the full words are put on the element as a `title` (a pointer reader gets them on hover). Text
+ * that fits carries no `title`, so a short value never shows its own words twice. It measures in the
+ * same batch as `createCutText`, so a long list pays for one layout pass, not one per row. Without
+ * layout (server rendering, a test DOM) nothing is ever measured as cut, so no `title` is written.
+ *
+ * Rows whose text a narrow container cuts (a list item's lines, a tree's labels) use it, so a
+ * consumer never has to remember to pass a tooltip for a long value.
+ */
+export const exposeCutTitle: Attachment<HTMLElement> = (node) =>
+  observeCut(node, 'both', ({ cut }) => {
+    const words = node.textContent?.trim() ?? '';
+    if (cut && words.length > 0) node.title = words;
+    else node.removeAttribute('title');
+  });
+
+/**
  * Tracks whether an element's content is actually cut off, so a value that fits has no tab stop and
  * no tooltip. The element is measured on mount, on every resize and when its content changes, in a
  * batch with every other cut element (see `flushMeasurements`).
  *
  * - `axis: 'inline'` (default) is a one-line ellipsis: cut when `scrollWidth > clientWidth + 1`.
  * - `axis: 'block'` is a line clamp: cut when `scrollHeight > clientHeight + 1`.
+ * - `axis: 'both'` is cut when either is.
  *
  * `trigger` is the element the full-text tooltip anchors to while the value is cut: a focusable
  * element inside the value (a link) when there is one, otherwise the element itself. `tabbable`
@@ -100,22 +144,13 @@ export function createCutText(axis: Axis = 'inline') {
 
   const attach: Attachment<HTMLElement> = (node) => {
     element = node;
-    const entry: PendingMeasure = {
-      axis,
-      write: (measurement) => {
-        if (element !== node) return;
-        cut = measurement.cut;
-        inner = measurement.inner;
-      },
-    };
-    scheduleMeasure(node, entry);
-    const mutations = new MutationObserver(() => scheduleMeasure(node, entry));
-    mutations.observe(node, { childList: true, characterData: true, subtree: true });
-    const stopResizes = observeResize(node, entry);
+    const stop = observeCut(node, axis, (measurement) => {
+      if (element !== node) return;
+      cut = measurement.cut;
+      inner = measurement.inner;
+    });
     return () => {
-      mutations.disconnect();
-      stopResizes();
-      pending.delete(node);
+      stop();
       if (element === node) {
         element = null;
         inner = null;

@@ -1164,11 +1164,28 @@ describe('ScheduleBuilder', () => {
     test('the seven day toggles shrink to the width they have, so none runs off a narrow screen', async () => {
       const { readFileSync } = await import('node:fs');
       const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+      // Seven equal tracks, 3rem each at most, none narrower than its label: a flex group was only as
+      // wide as its labels, which left each day a 25px sliver.
       expect(css).toMatch(
-        /\.cinder-schedule-builder__weekday-group \{[^}]*flex-wrap: nowrap;[^}]*max-inline-size: 100%;/,
+        /\.cinder-schedule-builder__weekday-group \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(7, minmax\(min-content, 1fr\)\);[^}]*inline-size: min\(100%, 21rem\);/,
       );
       expect(css).toMatch(
-        /\.cinder-schedule-builder__weekday-group > \.cinder-chip \{[^}]*inline-size: 3rem;[^}]*flex: 0 1 auto;[^}]*min-inline-size: 0;/,
+        /\.cinder-schedule-builder__weekday-group > \.cinder-chip \{[^}]*min-inline-size: min-content;/,
+      );
+    });
+
+    test('a chosen day is a solid accent fill with no second ring, and focus is a separate outer ring', async () => {
+      const { readFileSync } = await import('node:fs');
+      const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+      expect(css).toMatch(
+        /\.cinder-chip\[aria-pressed='true'\]\[data-cinder-variant\] \{[^}]*background-color: var\(--cinder-accent-solid\);[^}]*color: var\(--cinder-accent-contrast\);[^}]*box-shadow: none;/,
+      );
+      // `background-color`, never the shorthand, so the chip's hover and press film still shows.
+      expect(css).not.toMatch(
+        /\.cinder-chip\[aria-pressed='true'\]\[data-cinder-variant\] \{[^}]*[^-]background:/,
+      );
+      expect(css).toMatch(
+        /button\.cinder-chip\[aria-pressed\]\[data-cinder-variant\]:focus-visible \{\s*box-shadow: var\(--_cinder-focus-ring-filled-shadow\);/,
       );
     });
 
@@ -1236,5 +1253,70 @@ describe('ScheduleBuilder', () => {
         expect(at).toBeLessThan(css.indexOf('@layer cinder.components'));
       }
     });
+  });
+});
+
+describe('ScheduleBuilder layout rules (audit)', () => {
+  const stylesheet = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+
+  test('the weekday segments leave the label the whole segment: no check inside the joined group', () => {
+    expect(stylesheet).toMatch(
+      /__weekday-group > \.cinder-chip \.cinder-chip__check \{\s*display: none;/,
+    );
+  });
+
+  test('Repeats and Time zone share one 17.5rem column in every mode', () => {
+    expect(stylesheet).toMatch(
+      /\.cinder-schedule-builder__zone \{\s*min-inline-size: 0;\s*inline-size: 17\.5rem;\s*max-inline-size: 100%;/,
+    );
+    expect(stylesheet).toMatch(/\.cinder-schedule-builder__repeats \{\s*flex: 0 1 17\.5rem;/);
+    // No mode stretches Repeats across the whole row: a cron or an interval kept it at 490px
+    // beside a 215px Repeats in another mode.
+    expect(stylesheet).not.toMatch(
+      /data-cinder-time-of-day\]\)\s*>\s*\.cinder-schedule-builder__repeats/,
+    );
+  });
+
+  test('no example labels a run "Fire 1 — <cron>"', () => {
+    for (const name of ['basic', 'cron', 'default', 'interval']) {
+      const example = readFileSync(
+        new URL(
+          `../../../../examples/src/components/schedule-builder/examples/${name}.example.svelte`,
+          import.meta.url,
+        ),
+        'utf8',
+      );
+      expect(example).not.toContain('Fire ${');
+    }
+  });
+});
+
+describe('layout rules that keep the form from breaking', () => {
+  test('five cron fields never wrap four over one, and a day never shrinks below its label', async () => {
+    const css = await Bun.file(new URL('./schedule-builder.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__cron-fields \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/s,
+    );
+    expect(css).toMatch(
+      /__cron-fields \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/s,
+    );
+    expect(css).toMatch(/__weekday-group > \.cinder-chip \{[^}]*min-inline-size: min-content;/s);
+    expect(css).toMatch(/\.cinder-schedule-builder \{[^}]*max-inline-size: 40rem;/s);
+  });
+});
+
+describe('ScheduleBuilder Days label, hover and heading spacing', () => {
+  test('the day toggles carry a visible Days label, answer hover, and headings sit nearer their lines', () => {
+    const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/__weekday-group\s*>\s*\.cinder-chip:hover:not\(:disabled\)/);
+    expect(css).toMatch(
+      /\.cinder-schedule-builder__preview \{[^}]*margin-block-start: var\(--cinder-space-3\)/s,
+    );
+    const source = readFileSync(
+      new URL('./schedule-builder-fields.svelte', import.meta.url),
+      'utf8',
+    );
+    expect(source).toContain('cinder-schedule-builder__days');
+    expect(source).toContain('aria-label="Days of week"');
   });
 });

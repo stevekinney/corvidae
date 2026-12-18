@@ -13,6 +13,7 @@
   let {
     ratio = '16/9',
     overflow = 'hidden',
+    maxInlineSize,
     as = 'div',
     class: className,
     children,
@@ -34,6 +35,7 @@
   class={classNames('cinder-aspect-ratio', className)}
   data-cinder-overflow={overflow}
   style:aspect-ratio={ratioValue}
+  style:max-inline-size={maxInlineSize}
 >
   {@render children()}
 </svelte:element>

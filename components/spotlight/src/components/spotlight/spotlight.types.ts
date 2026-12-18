@@ -10,8 +10,15 @@ export type SpotlightProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
   status?: StatusDotStatus;
   /** The word beside the status dot, such as "Live" or "Paused". Left unset, a `status` draws the word its tone implies. */
   statusLabel?: string;
-  /** Staleness or a caution, such as "Updated 12 min ago", drawn in warning text directly under the value. */
+  /** A caution or a note on the value, drawn directly under it. Warning text by default; see `caveatTone` for a plain note such as "Updated 12 min ago". */
   caveat?: Snippet;
+  /**
+   * What the caveat says. `warning` draws it in warning text, for a real caution such as "Data may
+   * be incomplete". `neutral` draws it in muted text, for a plain note such as "Updated 12 min
+   * ago", so amber is kept for what needs attention.
+   * @default "warning"
+   */
+  caveatTone?: 'warning' | 'neutral';
   /**
    * The value's action, such as a `Link` in its `more` form to the page that holds the rest
    * ("Open Reviews"), when the value is the title of what follows it. It sits at the end of the

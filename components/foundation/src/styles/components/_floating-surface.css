@@ -8,7 +8,10 @@
     padding: var(--cinder-space-1);
     overflow: visible;
     overscroll-behavior: contain;
-    border: 1px solid var(--cinder-border);
+    /* The strong edge: a popup sits on the raised fill a field below it also uses, and the shadow
+       does not show on a dark page, so the edge is what parts the two (Loupe audit round three,
+       2026-12-16). */
+    border: var(--cinder-border-width) solid var(--cinder-border-strong);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
@@ -17,9 +20,13 @@
 
   .cinder-_floating-surface:where([role='listbox'], [role='menu']) {
     overflow: auto;
-    scrollbar-gutter: stable;
   }
 
+  /* Neither a menu nor a listbox reserves a scrollbar gutter. On a platform with classic
+     scrollbars `stable` left about 15px of dead space beside a list that never scrolled and pushed
+     its active row off-centre; the shift it prevented (options moving when a filter changes how
+     many there are) is the smaller defect, as the command palette and the drawer already decided
+     (Loupe audit rounds two and four, 2026-12-16 and 2026-12-17). */
   .cinder-_floating-surface[data-cinder-position-ready='false'] {
     visibility: hidden;
     pointer-events: none;
@@ -63,7 +70,7 @@
     max-block-size: var(--_cinder-sheet-max-height);
     overflow: auto;
     padding-bottom: max(var(--cinder-space-1), env(safe-area-inset-bottom));
-    border-width: 1px 0 0;
+    border-width: var(--cinder-border-width) 0 0;
     border-radius: var(--cinder-radius-lg) var(--cinder-radius-lg) 0 0;
     transform: none;
   }

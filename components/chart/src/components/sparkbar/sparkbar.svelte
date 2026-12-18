@@ -83,7 +83,6 @@
     style:--_cinder-chart-muted={resolvedTheme.muted}
     style:--_cinder-chart-background={resolvedTheme.background}
     style:--_cinder-chart-accent={chartPaletteColor(0, resolvedTheme.palette)}
-    style:--_cinder-sparkbar-line-color={theme?.palette?.[0]}
   >
     <div class="cinder-sparkbar__plot" aria-hidden="true">
       <svg class="cinder-sparkbar__line" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -122,7 +121,7 @@
     style:--_cinder-chart-muted={resolvedTheme.muted}
     style:--_cinder-chart-background={resolvedTheme.background}
     style:--_cinder-chart-accent={chartPaletteColor(0, resolvedTheme.palette)}
-    style:--_cinder-sparkbar-track-background={theme?.background ?? 'var(--cinder-surface-inset)'}
+    style:--_cinder-sparkbar-track-background={theme?.background}
   >
     <div class="cinder-sparkbar__row">
       <span class="cinder-sparkbar__label">{label}</span>

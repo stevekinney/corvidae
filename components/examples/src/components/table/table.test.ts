@@ -21,7 +21,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 const { default: Wrapper } =
-  await import('@lostgradient/cinder/test/fixtures/table-fixture.svelte');
+  await import('@lostgradient/table/test/fixtures/table-fixture.svelte');
 const { stubCutLayout } = await import('@lostgradient/foundation/_internal/cut-layout-stub.ts');
 
 // Strip the @layer wrapper: happy-dom does not apply layer-nested rules to
@@ -59,7 +59,8 @@ test('marks only the current row as current', () => {
 });
 
 test('open and current rows keep their accent tint on hover', () => {
-  const row = '.cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current])';
+  const row =
+    '.cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])';
   const tint = 'color-mix(in oklch, var(--cinder-accent-solid), transparent 82%)';
   expect(declarationsFor(tableCss, row).get('background')).toBe(tint);
   expect(declarationsFor(tableCss, `${row}:hover`).get('background')).toBe(tint);
@@ -98,17 +99,17 @@ describe('Table attached rows (cinder#1635)', () => {
     expect(
       declarationsFor(
         tableCss,
-        '.cinder-table__body .cinder-table__row:not([data-cinder-open], [data-cinder-current]):has( + .cinder-table__row[data-cinder-attached]:hover )',
+        '.cinder-table__body .cinder-table__row:not([data-cinder-open], [data-cinder-current], [data-cinder-selected]):has( + .cinder-table__row[data-cinder-attached]:hover )',
       ).get('background'),
     ).toBe(hover);
     expect(
       declarationsFor(
         tableCss,
-        '.cinder-table__body .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]',
+        '.cinder-table__body .cinder-table__row:hover:not( [data-cinder-open], [data-cinder-current], [data-cinder-selected] ) + .cinder-table__row[data-cinder-attached]',
       ).get('background'),
     ).toBe(hover);
     const pair =
-      '.cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]';
+      '.cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected]) + .cinder-table__row[data-cinder-attached]';
     expect(declarationsFor(tableCss, pair).get('background')).toBe(tint);
     expect(declarationsFor(tableCss, `${pair}:hover`).get('background')).toBe(tint);
   });
@@ -132,19 +133,19 @@ describe('Table attached rows (cinder#1635)', () => {
       );
     expect(
       background(
-        '.cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(+ .cinder-table__row[data-cinder-attached]:hover)::after',
+        '.cinder-table__row:not([data-cinder-open], [data-cinder-current], [data-cinder-selected]):has(+ .cinder-table__row[data-cinder-attached]:hover)::after',
         '(hover: hover)',
       ),
     ).toBe('var(--_cinder-table-row-hover)');
     expect(
       background(
-        '.cinder-table__row:hover:not([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]::after',
+        '.cinder-table__row:hover:not([data-cinder-open], [data-cinder-current], [data-cinder-selected]) + .cinder-table__row[data-cinder-attached]::after',
         '(hover: hover)',
       ),
     ).toBe('var(--_cinder-table-row-hover)');
     expect(
       background(
-        '.cinder-table__row:is([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]::after',
+        '.cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected]) + .cinder-table__row[data-cinder-attached]::after',
       ),
     ).toBe('color-mix(in oklch, var(--cinder-accent-solid), transparent 82%)');
   });
@@ -1264,12 +1265,14 @@ describe('CSS rule assertions — sort indicator and focus ring', () => {
     );
   });
 
-  test('inactive sort chevron remains visible', () => {
+  test('a sorted column shows one chevron: the direction, with the other half of the glyph gone', () => {
+    // A 0.4 opacity on the idle half read the same as the unsorted double chevron at 16px, so the
+    // sorted direction was a 4px difference nobody saw.
     const rule = injectTableCssAndFindContaining(
       ".cinder-table__sort-indicator[data-cinder-direction='ascending'] .cinder-table__sort-chevron-down",
       ".cinder-table__sort-indicator[data-cinder-direction='descending'] .cinder-table__sort-chevron-up",
     );
-    expect(rule?.style.opacity).toBe('0.4');
+    expect(rule?.style.opacity).toBe('0');
   });
 
   test('.cinder-table__sort-button declares position: relative', () => {

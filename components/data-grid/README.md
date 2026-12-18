@@ -7,6 +7,4 @@ The Cinder `data-grid` family: `data-grid`. `@lostgradient/cinder` depends on th
 ```bash
 bun run lint
 bun run typecheck
-bun run test
-bun run test:slow
 ```

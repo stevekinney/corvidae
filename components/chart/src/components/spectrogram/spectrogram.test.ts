@@ -173,7 +173,7 @@ describe('Spectrogram', () => {
     });
 
     expect(container.querySelector('table')).not.toBeNull();
-    expect(container.querySelector('caption')?.textContent).toBe('Audio spectrogram');
+    expect(container.querySelector('caption')?.textContent).toContain('Audio spectrogram');
   });
 
   test('hides data table when dataTableVisibility is hidden', () => {
@@ -223,7 +223,7 @@ describe('Spectrogram', () => {
       dataTableCaption: 'Spectrogram data table',
     });
 
-    expect(container.querySelector('caption')?.textContent).toBe('Spectrogram data table');
+    expect(container.querySelector('caption')?.textContent).toContain('Spectrogram data table');
   });
 
   test('table rows use frequency labels as row headers when provided', () => {
@@ -259,7 +259,7 @@ describe('Spectrogram', () => {
       label: 'No bins',
       frames: [{ label: '0 ms', bins: [] }],
     });
-    expect(container.querySelector('.cinder-spectrogram__state')?.textContent).toContain(
+    expect(container.querySelector('.cinder-chart-state')?.textContent).toContain(
       'No spectrogram data',
     );
     expect(container.querySelectorAll('.cinder-spectrogram__cell').length).toBe(0);

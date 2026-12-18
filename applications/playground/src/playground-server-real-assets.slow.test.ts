@@ -12,10 +12,11 @@
  * PRECONDITION: none beyond `bun install`. The route tests build the Velveteen generation from workspace sources.
  */
 
+import { dataMediaType } from '@lostgradient/velveteen/server';
 import { describe, expect, it } from 'bun:test';
 
 import { CINDER_COMPONENT_SOURCE, examplePath } from './component-sources.ts';
-import { COMPOSE_ONLY_COMPONENTS } from './discover.ts';
+import { COMPOSE_ONLY_COMPONENTS, discoverExamples } from './discover.ts';
 import { PORT, handleRequest } from './playground-server.ts';
 import type { ComponentManifest } from './types.ts';
 
@@ -126,6 +127,40 @@ describe('/styles/* (path traversal guard)', () => {
 });
 
 describe('/page/:name over the real core', () => {
+  it('shows a compound part with no example of its own through its root in a snapshot', async () => {
+    const snapshot = await handleRequest(req('/page/tab?snapshot=1'));
+    expect(snapshot.status).toBe(200);
+    const html = await snapshot.text();
+    expect(html).toContain('data-snapshot-owner-note');
+    expect(html).not.toContain('<h1 class="snapshot-empty-heading');
+
+    const data = await handleRequest(
+      req('/page/tab?snapshot=1', { headers: { accept: dataMediaType } }),
+    );
+    const payload = await data.text();
+    expect(payload).toContain('exampleOwner');
+    expect(payload).toContain('tabs');
+
+    // The documentation page keeps its own, unborrowed examples.
+    const documentation = await handleRequest(
+      req('/page/tab', { headers: { accept: dataMediaType } }),
+    );
+    expect(await documentation.text()).not.toContain('exampleOwner');
+  });
+
+  it('serves the terminal package page and its examples', async () => {
+    for (const query of ['?snapshot=1', '']) {
+      const response = await handleRequest(req(`/page/terminal${query}`));
+      expect(response.status).toBe(200);
+      expect(await response.text()).not.toContain('Component not found');
+    }
+    expect(await discoverExamples('terminal')).toEqual([
+      'basic',
+      'links-and-titles',
+      'read-only-owner-grid',
+    ]);
+  });
+
   it('loads stylesheet sidecars for Cinder primitives composed by documentation examples', async () => {
     const response = await handleRequest(req('/page/checkbox-group'));
     const html = await response.text();

@@ -253,7 +253,11 @@ function readableInterpreterMessage(error: InterpreterError, schema: JsonSchemaO
   );
 
   if (error.code === 'required-property-error') return `${label} is required.`;
-  if (error.code === 'min-length-error') return `${label} is too short.`;
+  if (error.code === 'min-length-error') {
+    // An empty value is a missing one, whatever the minimum: "is too short" for a blank required
+    // field sends a person looking for what to add.
+    return error.data['length'] === 0 ? `${label} is required.` : `${label} is too short.`;
+  }
   if (error.code === 'max-length-error') return `${label} is too long.`;
   if (error.code === 'minimum-error') {
     return `${label} must be at least ${boundValue(error, schema, error.data['minimum'])}.`;

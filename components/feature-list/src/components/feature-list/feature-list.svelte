@@ -12,6 +12,7 @@
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import FeaturedIcon from '@lostgradient/featured-icon/components/featured-icon/featured-icon.svelte';
   import Link from '@lostgradient/link/components/link/link.svelte';
   import VisuallyHidden from '@lostgradient/visually-hidden/components/visually-hidden/visually-hidden.svelte';
 
@@ -79,7 +80,9 @@
     {#each renderableItems as item (item.id)}
       <li class="cinder-feature-list__item">
         {#if item.icon && iconStyle !== 'inline'}
-          <span class="cinder-feature-list__icon" aria-hidden="true">{@render item.icon()}</span>
+          <FeaturedIcon class="cinder-feature-list__icon" size="md"
+            >{@render item.icon()}</FeaturedIcon
+          >
         {/if}
         <div class="cinder-feature-list__text">
           <svelte:element this={tag} class="cinder-feature-list__title">

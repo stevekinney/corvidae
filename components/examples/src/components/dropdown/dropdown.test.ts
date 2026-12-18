@@ -170,6 +170,20 @@ describe('Dropdown', () => {
     expect(container.textContent).toContain('Open Menu');
   });
 
+  test('ArrowDown on the closed trigger opens the menu', async () => {
+    const { container } = render(Dropdown, {
+      props: { open: false, trigger: triggerSnippet, children: textSnippet('Menu item') },
+    });
+    const button = requiredInstance(container.querySelector('button'), HTMLElement);
+
+    await fireEvent.keyDown(button, { key: 'ArrowDown' });
+
+    await waitFor(() => {
+      expect(container.querySelector('[role="menu"]')).not.toBeNull();
+    });
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+  });
+
   test('menu is absent when open=false', () => {
     const { container } = render(Dropdown, {
       props: {
@@ -474,8 +488,8 @@ describe('Dropdown', () => {
 
     expect(triggerBlock).toContain('gap: var(--cinder-space-2);');
     expect(navigationItemBlock).toContain('gap: var(--cinder-space-2);');
-    expect(caretBlock).toContain('inline-size: 0.75em;');
-    expect(caretBlock).toContain('block-size: 0.75em;');
+    expect(caretBlock).toContain('inline-size: 1em;');
+    expect(caretBlock).toContain('block-size: 1em;');
 
     for (const propertyName of [
       'border-inline-end',

@@ -299,3 +299,12 @@ describe('Markdown node spacing', () => {
     expect(nodeRule?.[1]).toBe(paragraphRule?.[1]);
   });
 });
+
+describe('Markdown math', () => {
+  // Cinder ships no KaTeX stylesheet, so KaTeX's HTML layer would print each equation a second time
+  // with flattened exponents beside the MathML layer that is already right.
+  test('draws only the MathML layer of an equation', async () => {
+    const css = await Bun.file(new URL('./markdown.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-markdown \.katex-html \{\s*display: none;/);
+  });
+});

@@ -19,6 +19,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-4);
+    /* A schedule is a few short fields: it never stretches across a wide page. */
+    max-inline-size: 40rem;
   }
 
   /* ----------------------------------------
@@ -53,13 +55,6 @@
     }
   }
 
-  /* With no At beside it (an interval, a cron), Repeats takes the whole row. */
-  .cinder-schedule-builder:not([data-cinder-variant='compact'])
-    .cinder-schedule-builder__field-row:not([data-cinder-time-of-day])
-    > .cinder-schedule-builder__repeats {
-    flex: 1 1 100%;
-  }
-
   .cinder-schedule-builder__time {
     flex: 0 0 8rem;
   }
@@ -77,8 +72,13 @@
     max-inline-size: 100%;
   }
 
+  /* A zone name ("America/Los_Angeles") is short, and Repeats and Time zone are the same kind of
+     field: both are the one 17.5rem column in every mode, so their edges line up whether At sits
+     beside Repeats or not, and a cron or an interval does not stretch Repeats across the form. */
   .cinder-schedule-builder__zone {
     min-inline-size: 0;
+    inline-size: 17.5rem;
+    max-inline-size: 100%;
   }
 
   .cinder-schedule-builder[data-cinder-variant='compact'] .cinder-schedule-builder__zone {
@@ -108,13 +108,13 @@
    * Custom days: seven toggles joined into one group
    * ---------------------------------------- */
 
-  /* The seven toggles share the group's width, so on a narrow screen they shrink together
-     instead of pushing Sun past the edge; given room, each is 3rem wide. The width (not the flex
-     basis) is what the group's own size is measured from. */
+  /* Seven equal tracks, each 3rem when there is room and never narrower than its own label, so on a
+     narrow screen they shrink together instead of pushing Sun past the edge. A grid, not a flex
+     row: a flex group is only as wide as its labels, which left each day a 25px sliver. */
   .cinder-schedule-builder__weekday-group {
-    display: inline-flex;
-    flex-wrap: nowrap;
-    max-inline-size: 100%;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(min-content, 1fr));
+    inline-size: min(100%, 21rem);
     min-inline-size: 0;
   }
 
@@ -123,11 +123,11 @@
   .cinder-schedule-builder__weekday-group > .cinder-chip {
     box-sizing: border-box;
     min-block-size: var(--cinder-control-height-md);
-    inline-size: 3rem;
-    flex: 0 1 auto;
+    /* A day never shrinks below its own label, so large text widens a segment and does not clip
+       it. */
     border-radius: 0;
     justify-content: center;
-    min-inline-size: 0;
+    min-inline-size: min-content;
     padding-inline: var(--cinder-space-1);
     font-size: var(--cinder-text-sm);
   }
@@ -183,20 +183,40 @@
     font-weight: var(--cinder-font-medium);
   }
 
-  /* A chosen day is filled in the accent tint, and paints over its neighbours' shared edge so
-     its accent edge is whole. */
+  /* A chosen day is a solid accent fill with the contrast label, and paints over its neighbours'
+     shared edge so its edge is whole. The fill is the whole signal: no second inset ring, which
+     drew a thick square-cornered outline over the group's rounded ends. `background-color` (not the
+     shorthand) leaves the chip's hover and press film alone, so a chosen day answers a pointer
+     too. */
   .cinder-schedule-builder__weekday-group > .cinder-chip[aria-pressed='true'][data-cinder-variant] {
-    background: var(--cinder-accent-background);
-    color: var(--cinder-accent-text);
+    background-color: var(--cinder-accent-solid);
+    color: var(--cinder-accent-contrast);
     border-color: var(--cinder-accent-solid);
+    box-shadow: none;
     font-weight: var(--cinder-font-semibold);
     position: relative;
     z-index: 1;
   }
 
+  /* The seven days are fixed 3rem segments, and a short weekday name in semibold fills one with
+     little to spare, so the check a standalone toggle chip shows would push the label against the
+     segment's edge. In this joined group a chosen day is the filled accent segment with its accent
+     edge and heavier weight; the check is left out so the label keeps the whole segment. */
+  .cinder-schedule-builder__weekday-group > .cinder-chip .cinder-chip__check {
+    display: none;
+  }
+
   .cinder-schedule-builder__weekday-group > .cinder-chip:focus-visible {
     position: relative;
     z-index: 2;
+  }
+
+  /* Focus is an outer ring with a page-coloured gap, so a focused day reads as focused and not as
+     chosen (a chosen day is a solid fill; an unchosen one has a plain edge), and the ring never
+     sits on the accent fill it would otherwise match. */
+  .cinder-schedule-builder__weekday-group
+    > button.cinder-chip[aria-pressed][data-cinder-variant]:focus-visible {
+    box-shadow: var(--_cinder-focus-ring-filled-shadow);
   }
 
   /* ----------------------------------------
@@ -211,9 +231,16 @@
 
   .cinder-schedule-builder__cron-fields {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+    /* Five fields: all in one row where they fit, otherwise three over two, never four over one. */
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: var(--cinder-space-3);
     min-inline-size: 0;
+  }
+
+  @container cinder-schedule-builder (max-width: 34rem) {
+    .cinder-schedule-builder__cron-fields {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 
   /* The error is the form field's own error line, so it reads the same as any other. With no
@@ -235,11 +262,34 @@
     padding: 0;
   }
 
+  /* A heading sits nearer the lines it introduces than the block above it: the gap above the Runs
+     and Next runs groups is wider than the gap under their labels. */
   .cinder-schedule-builder__preview {
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-1);
     margin: 0;
+    margin-block-start: var(--cinder-space-3);
+  }
+
+  .cinder-schedule-builder__panel {
+    row-gap: var(--cinder-space-1);
+  }
+
+  /* The day toggles carry a visible label above them, like the Time zone field does. */
+  .cinder-schedule-builder__days {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-1);
+    min-inline-size: 0;
+  }
+
+  /* A day answers the pointer, so the group reads as seven buttons and not seven flat labels. */
+  @media (hover: hover) {
+    .cinder-schedule-builder__weekday-group
+      > .cinder-chip:hover:not(:disabled):not([aria-pressed='true']) {
+      background: var(--cinder-surface-hover);
+    }
   }
 
   .cinder-schedule-builder__section-label {
@@ -275,11 +325,6 @@
     margin: 0;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
-  }
-
-  /* The compact block has no panel, so its Next runs list reads as quiet text. */
-  .cinder-schedule-builder[data-cinder-variant='compact'] .cinder-schedule-builder__section-label {
-    font-weight: var(--cinder-font-normal);
   }
 
   /* ----------------------------------------

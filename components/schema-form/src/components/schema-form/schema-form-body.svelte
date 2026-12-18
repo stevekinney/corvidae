@@ -6,6 +6,7 @@
   This component is NOT part of the public API. Import SchemaForm instead.
 -->
 <script lang="ts">
+  import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import { tick, untrack, type Snippet } from 'svelte';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
@@ -624,7 +625,7 @@
   <legend class="cinder-schema-form__legend">
     {textOf(field)}
     {#if field.required}
-      <span class="cinder-_required-marker" aria-hidden="true"></span>
+      <RequiredMarker />
     {/if}
   </legend>
   {#if field.description}
@@ -882,6 +883,7 @@
     </div>
   {:else if field.kind === 'tags'}
     <TagInput
+      {id}
       aria-label={rowLabel(field)}
       value={stringArrayValue(field)}
       placeholder={field.nullable && holdsNull(field) ? 'Not set' : 'Add a value'}
@@ -1073,7 +1075,7 @@
             <span class="cinder-schema-form__legend">
               {textOf(field)}
               {#if field.required}
-                <span class="cinder-_required-marker" aria-hidden="true"></span>
+                <RequiredMarker />
               {/if}
             </span>
           {/if}
@@ -1102,7 +1104,7 @@
         <span class="cinder-schema-form__group-label cinder-group-label">
           {field.label}
           {#if field.required}
-            <span class="cinder-_required-marker" aria-hidden="true"></span>
+            <RequiredMarker />
           {/if}
         </span>
         {#if !open}
@@ -1156,6 +1158,7 @@
     <div
       class="cinder-schema-form__field"
       data-cinder-span={span}
+      data-cinder-measure={WIDE_KINDS.has(field.kind) ? undefined : 'short'}
       oninput={(event) => formState.handleFieldInput(field, event)}
     >
       {#if field.kind === 'string'}

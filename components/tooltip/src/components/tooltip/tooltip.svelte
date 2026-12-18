@@ -115,6 +115,7 @@
   let releasePendingEscapeListener: (() => void) | undefined;
   let wrapperElement: HTMLSpanElement | undefined = $state();
   let tooltipElement: HTMLSpanElement | undefined = $state();
+  let arrowElement: HTMLSpanElement | undefined = $state();
   let anchorElement = $state<HTMLElement | null>(null);
 
   function releasePendingEscape() {
@@ -374,6 +375,9 @@
     open: () => exitState.renderPanel,
     anchor: () => anchorElement,
     panel: () => tooltipElement,
+    // The arrow points at the trigger, so a tooltip clamped against the viewport edge still says
+    // which control it describes.
+    arrow: () => arrowElement,
     placement: () => placement as Placement,
     offset: () => 8,
     widthMode: () => 'none',
@@ -403,11 +407,15 @@
   // A tooltip normally sits below popovers. Its trigger can itself belong to an open popover,
   // though, where the contextual chip is deliberately shown with that panel. Keep this elevation
   // limited to that composition so unrelated tooltips preserve the ordinary overlay ordering and
-  // modal backdrops still remain above both.
+  // modal backdrops still remain above both. The trigger belongs to an open popover either as the
+  // popover's own trigger (the wrapper) or as a control inside its panel; both carry the owner
+  // attribute, and the panel case is the one a quick-settings chip lives in.
   const isAboveOpenPopover = $derived(
     visible &&
       anchorElement !== null &&
-      anchorElement.closest('.cinder-popover__trigger[data-cinder-portal-owner]') !== null,
+      anchorElement.closest(
+        '.cinder-popover__trigger[data-cinder-portal-owner], .cinder-popover[data-cinder-portal-owner]',
+      ) !== null,
   );
 
   onDestroy(clearPendingShow);
@@ -456,7 +464,12 @@
       style={resolvedPositionStyle}
       {@attach tooltipPortalAttachment}
     >
-      {text}
+      {text}<span
+        bind:this={arrowElement}
+        class="cinder-tooltip__arrow"
+        aria-hidden="true"
+        style={anchoredOverlay.arrowStyle}
+      ></span>
     </span>
   {/if}
 {:else}
@@ -486,7 +499,12 @@
         style={resolvedPositionStyle}
         {@attach tooltipPortalAttachment}
       >
-        {text}
+        {text}<span
+          bind:this={arrowElement}
+          class="cinder-tooltip__arrow"
+          aria-hidden="true"
+          style={anchoredOverlay.arrowStyle}
+        ></span>
       </span>
     {/if}
   </span>

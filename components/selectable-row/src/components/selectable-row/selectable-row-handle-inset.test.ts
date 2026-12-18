@@ -3,6 +3,17 @@ import { describe, expect, test } from 'bun:test';
 const source = await Bun.file(new URL('./selectable-row.css', import.meta.url)).text();
 const css = source.replace(/\/\*.*?\*\//gs, '').replace(/\s+/g, ' ');
 
+describe('SelectableRow with trailing actions on a narrow row', () => {
+  test('the actions drop to their own line under the words instead of squeezing them', () => {
+    expect(css).toContain(
+      '.cinder-selectable-row--has-trailing-actions { container: cinder-selectable-row / inline-size; }',
+    );
+    expect(css).toMatch(
+      /@container cinder-selectable-row \(inline-size < 28rem\) \{ \.cinder-selectable-row--has-trailing-actions > \.cinder-selectable-row__trailing-actions \{[^}]*grid-column: 1 \/ -1;[^}]*flex-wrap: wrap;/,
+    );
+  });
+});
+
 describe('SelectableRow beside a ListDetail handle', () => {
   test('keeps its text and trailing actions clear of the handle, by the inset the list names', () => {
     // The row's own padding grows by the inset (`--_cinder-list-detail-handle-inset`, unset outside a

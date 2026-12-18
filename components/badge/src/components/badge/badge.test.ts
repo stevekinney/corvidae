@@ -97,12 +97,26 @@ describe('Badge', () => {
     const xsRule = cssRule(".cinder-badge[data-cinder-size='xs']");
     const smRule = cssRule(".cinder-badge[data-cinder-size='sm']");
 
-    // Both are 11px, the type floor (R10-01): no badge sets its word at 10px.
-    expect(xsRule).toContain('font-size: var(--cinder-text-2xs)');
+    // A word is 12px (Loupe audit decisions, 2026-12-15; it was the 11px type floor of R10-01, which
+    // a count keeps): no badge sets its word at 10px or 11px.
+    expect(xsRule).toContain('font-size: var(--cinder-text-xs)');
     expect(xsRule).not.toContain('0.625rem');
-    expect(xsRule).toContain('line-height: 0.875rem');
-    expect(smRule).toContain('font-size: var(--cinder-text-2xs');
-    expect(smRule).toContain('line-height: 1rem');
+    expect(smRule).toContain('font-size: var(--cinder-text-xs)');
+  });
+
+  // Loupe audit round two, 2026-12-16: a fixed rem line height clipped a count at 200% text
+  // (scrollHeight 21 over 14). The line height is unitless; a rem minimum keeps the resting height.
+  test('xs and sm badges grow with the text and never fix their line height in rem', () => {
+    for (const size of ['xs', 'sm']) {
+      const rule = cssRule(`.cinder-badge[data-cinder-size='${size}']`);
+      expect(rule).toMatch(/line-height: \d+(\.\d+)?;/);
+      expect(rule).toMatch(/min-block-size: calc\(/);
+    }
+  });
+
+  test('a count-only badge keeps 11px through data-cinder-count', () => {
+    const countRule = cssRule(".cinder-badge[data-cinder-count][data-cinder-size='sm']");
+    expect(countRule).toContain('font-size: var(--cinder-text-2xs)');
   });
 });
 
@@ -388,5 +402,25 @@ describe('Badge — the info variant is neutral (COR-2314)', () => {
 
   test('no rule paints a badge with the info status tokens', () => {
     expect(badgeCss).not.toContain('--cinder-status-info');
+  });
+});
+
+describe('Badge — the variants example', () => {
+  test('shows no pill that paints the same as another (info is an alias of neutral)', async () => {
+    const example = await Bun.file(
+      new URL(
+        '../../../../examples/src/components/badge/examples/variants.example.svelte',
+        import.meta.url,
+      ),
+    ).text();
+    expect(example).not.toContain('variant="info"');
+    expect(example).toContain('variant="accent"');
+  });
+});
+
+describe('Badge size steps', () => {
+  test('the small badge takes more inline padding than the extra-small one', async () => {
+    const css = await Bun.file(new URL('./badge.css', import.meta.url)).text();
+    expect(css).toMatch(/\[data-cinder-size='sm'\] \{[^}]*padding: 0 var\(--cinder-space-1-5\);/s);
   });
 });

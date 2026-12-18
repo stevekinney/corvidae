@@ -22,19 +22,22 @@ test('compiles without reactive-state or other Svelte warnings', async () => {
   expect(result.warnings).toEqual([]);
 });
 
-test('seeds an unresolved comment and keeps filter and resolution changes reactive', async () => {
+test('seeds an open and a resolved comment so the filter visibly hides one, and keeps changes reactive', async () => {
   render(UnresolvedOnlyExample);
 
   const comment = 'Please double check this paragraph.';
+  const resolvedComment = 'The typo in the intro is fixed.';
   expect(screen.getByText(comment)).toBeTruthy();
+  expect(screen.getByText(resolvedComment)).toBeTruthy();
 
   await fireEvent.click(screen.getByRole('button', { name: 'Unresolved only' }));
   expect(screen.getByText(comment)).toBeTruthy();
+  expect(screen.queryByText(resolvedComment)).toBeNull();
 
   await fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
   expect(screen.getByText('No unresolved comments.')).toBeTruthy();
 
   await fireEvent.click(screen.getByRole('button', { name: 'All comments' }));
   expect(screen.getByText(comment)).toBeTruthy();
-  expect(screen.getByText('Resolved')).toBeTruthy();
+  expect(screen.getAllByText('Resolved')).toHaveLength(2);
 });

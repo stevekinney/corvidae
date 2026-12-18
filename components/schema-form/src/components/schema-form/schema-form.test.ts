@@ -419,7 +419,8 @@ describe('SchemaForm', () => {
 
     await submit(formFrom(container));
 
-    expect(screen.getByText(/User name is too short/i)).toBeTruthy();
+    expect(screen.getByText(/User name is required/i)).toBeTruthy();
+    expect(screen.queryByText(/too short/i)).toBeNull();
   });
 
   test('validates number fields on blur', async () => {
@@ -993,5 +994,14 @@ describe('SchemaForm — initialization without write-back $effect', () => {
 
     // The replacement: {#key schema} should be present in the template to handle remount.
     expect(source).toContain('{#key schema}');
+  });
+});
+
+describe('SchemaForm submit spacing', () => {
+  test('the submit button opens a gap above itself so it reads as the end of the form', async () => {
+    const css = await Bun.file(new URL('./schema-form.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-schema-form__submit\s*\{[^}]*margin-block-start:\s*var\(--cinder-space-4\);/,
+    );
   });
 });

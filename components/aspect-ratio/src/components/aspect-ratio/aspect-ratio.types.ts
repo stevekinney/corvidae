@@ -33,6 +33,12 @@ export type AspectRatioProps = Omit<
   ratio?: string | number;
   /** Overflow behavior for content that bleeds outside the ratio box. */
   overflow?: AspectRatioOverflow;
+  /**
+   * The widest the box may grow, as any CSS length such as `'20rem'`. The box fills its parent's
+   * width, so a square or a tall ratio in a wide parent is taller than the screen; set this to keep
+   * it to the size the content needs. Unset, the box takes the full width.
+   */
+  maxInlineSize?: string;
   /** Element tag to render. Defaults to `'div'`. */
   as?: AspectRatioElement;
   /** Additional classes merged onto the root element. */
@@ -46,6 +52,8 @@ export interface AspectRatioSchemaProps {
   ratio?: string | number;
   /** Overflow behavior for overflowing content. @default "hidden" */
   overflow?: AspectRatioOverflow;
+  /** The widest the box may grow, as a CSS length. Unset, the box takes the full width. */
+  maxInlineSize?: string;
   /** Element tag to render. @default "div" */
   as?: AspectRatioElement;
   /** Additional classes merged onto the root element. */

@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { default as Button } from '@lostgradient/button/components/button/index.ts';
   import Plus from '@lucide/svelte/icons/plus';
   import Minus from '@lucide/svelte/icons/minus';
@@ -13,6 +14,7 @@
     class: customClassName,
     children,
     scale = $bindable(1),
+    fit = false,
     onTransformChange,
     ariaLabel = 'Zoomable viewer',
     onkeydown: consumerOnkeydown,
@@ -41,6 +43,53 @@
     y = nextY;
     onTransformChange?.({ scale, x, y });
   }
+  let viewportElement: HTMLDivElement | undefined = $state();
+  // True while the content is wider than the stage, so the stage fades its inline end: content cut
+  // off at the edge with nothing to say so reads as a broken layout, not as something to pan to.
+  let clipped = $state(false);
+  // The transform the viewer rests at and Reset returns to: the content at its own size, or, with
+  // `fit`, scaled down so a diagram wider than the stage starts whole.
+  let home = { scale: 1, x: 0 };
+  let fitted = false;
+  function watchClipping(stage: HTMLDivElement) {
+    const measure = () => {
+      const content = stage.querySelector<HTMLElement>('.cinder-zoom-pan-viewer__viewport');
+      clipped = content !== null && content.offsetWidth > stage.clientWidth + 1;
+      if (fit && content !== null && content.offsetWidth > 0 && stage.clientWidth > 0) {
+        const fitScale = clampScale(Math.min(1, stage.clientWidth / content.offsetWidth));
+        home = { scale: fitScale, x: (-content.offsetWidth * (1 - fitScale)) / 2 };
+        // Once, before the reader has touched the view: a later resize never undoes their zoom.
+        if (!fitted) {
+          fitted = true;
+          if (scale === 1 && x === 0 && y === 0 && home.scale !== 1) {
+            update(home.scale, home.x, 0);
+          }
+        }
+        clipped = clipped && home.scale === 1;
+      }
+    };
+    // Untracked: the first measure writes the view it reads, which would re-run this attachment.
+    untrack(measure);
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    const content = stage.querySelector('.cinder-zoom-pan-viewer__viewport');
+    if (content) observer.observe(content);
+    return () => observer.disconnect();
+  }
+  /**
+   * A screen point as an offset from the content's transform origin, its untransformed centre. The
+   * transform scales about that centre and then translates, so the rendered box's centre sits at
+   * the origin plus the current translation; the origin is not the viewer's centre once the
+   * controls bar sits above the content or the content is wider than the viewer.
+   */
+  function anchorAt(clientX: number, clientY: number) {
+    if (!viewportElement) return { x: 0, y: 0 };
+    const rect = viewportElement.getBoundingClientRect();
+    return {
+      x: clientX - (rect.left + rect.width / 2 - x),
+      y: clientY - (rect.top + rect.height / 2 - y),
+    };
+  }
   function zoomAt(factor: number, anchor?: { x: number; y: number }) {
     const px = anchor?.x ?? 0;
     const py = anchor?.y ?? 0;
@@ -61,7 +110,7 @@
       zoomAt(1 / 1.2);
     } else if (event.key === '0') {
       event.preventDefault();
-      update(1, 0, 0);
+      update(home.scale, home.x, 0);
     } else if (event.key === 'ArrowLeft') {
       event.preventDefault();
       panBy(-32, 0);
@@ -130,11 +179,10 @@
       }
       const distance = Math.hypot(first.x - second.x, first.y - second.y);
       if (pinchDistance) {
-        const rect = event.currentTarget.getBoundingClientRect();
-        zoomAt(distance / pinchDistance, {
-          x: (first.x + second.x) / 2 - rect.left - rect.width / 2,
-          y: (first.y + second.y) / 2 - rect.top - rect.height / 2,
-        });
+        zoomAt(
+          distance / pinchDistance,
+          anchorAt((first.x + second.x) / 2, (first.y + second.y) / 2),
+        );
       }
       pinchDistance = distance;
     } else if (dragging)
@@ -183,11 +231,7 @@
       return;
     }
     event.preventDefault();
-    const rect = event.currentTarget.getBoundingClientRect();
-    zoomAt(event.deltaY < 0 ? 1.1 : 1 / 1.1, {
-      x: event.clientX - rect.left - rect.width / 2,
-      y: event.clientY - rect.top - rect.height / 2,
-    });
+    zoomAt(event.deltaY < 0 ? 1.1 : 1 / 1.1, anchorAt(event.clientX, event.clientY));
     consumerOnwheel?.(event);
   }}
   onpointerdown={pointerdown}
@@ -196,27 +240,31 @@
   onpointercancel={pointercancel}
   {...rest}
 >
-  <div
-    class="cinder-zoom-pan-viewer__viewport"
-    style={`transform: translate(${x}px, ${y}px) scale(${normalizedScale})`}
-  >
-    {@render children()}
-  </div>
-  <div class="cinder-zoom-pan-viewer__controls" aria-label="Zoom controls">
-    <Button size="sm" variant="secondary" iconOnly aria-label="Zoom in" onclick={() => zoomAt(1.2)}
+  <!-- The controls are a bar of their own above the stage, never laid over the content: the stage
+       clips the zoomed content, so a panned or zoomed diagram cannot slide under a button. -->
+  <div class="cinder-zoom-pan-viewer__controls" role="group" aria-label="Zoom controls">
+    <Button variant="secondary" iconOnly aria-label="Zoom in" onclick={() => zoomAt(1.2)}
       ><Plus /></Button
     ><Button
-      size="sm"
       variant="secondary"
       iconOnly
       aria-label="Reset zoom"
-      onclick={() => update(1, 0, 0)}><RotateCcw /></Button
-    ><Button
-      size="sm"
-      variant="secondary"
-      iconOnly
-      aria-label="Zoom out"
-      onclick={() => zoomAt(1 / 1.2)}><Minus /></Button
+      onclick={() => update(home.scale, home.x, 0)}><RotateCcw /></Button
+    ><Button variant="secondary" iconOnly aria-label="Zoom out" onclick={() => zoomAt(1 / 1.2)}
+      ><Minus /></Button
     >
+  </div>
+  <div
+    class="cinder-zoom-pan-viewer__stage"
+    data-cinder-clipped={clipped || undefined}
+    {@attach watchClipping}
+  >
+    <div
+      bind:this={viewportElement}
+      class="cinder-zoom-pan-viewer__viewport"
+      style={`transform: translate(${x}px, ${y}px) scale(${normalizedScale})`}
+    >
+      {@render children()}
+    </div>
   </div>
 </div>

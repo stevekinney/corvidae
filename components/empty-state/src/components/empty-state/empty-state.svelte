@@ -9,6 +9,7 @@
   import Button from '@lostgradient/button/components/button/button.svelte';
   import { phoneViewport } from '@lostgradient/foundation/_internal/phone-viewport.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
 
   // One centred layout wherever the state sits (owner, 2026-11-19 and 2026-12-14): there is no
   // size, alignment, border or row prop to pick, so a page, a tab and a panel all draw the same state.
@@ -59,6 +60,15 @@
   const safePlacement = $derived(placement === 'page' ? 'page' : 'content');
   const showClearFilters = $derived(safeKind === 'filtered' && onClearFilters !== undefined);
   const showAction = $derived(action !== undefined || actions.length > 0);
+  // A blocked state names a problem that stops the person's work; without a button it is a dead
+  // end, however well the sentence says what to do.
+  $effect(() => {
+    if (safeKind === 'blocked' && !showAction) {
+      devWarn(
+        '[cinder/EmptyState] a `blocked` state has no action. It names something that stops the work, so give it the button that clears the block (`actions` or `action`).',
+      );
+    }
+  });
   // First use shows the view's own icon, so it has no default glyph; every other kind is a state
   // with a glyph of its own, used when the consumer does not pass one. An illustration is a larger
   // picture that stands in for the disc.

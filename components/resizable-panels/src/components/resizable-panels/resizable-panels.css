@@ -18,6 +18,10 @@
     flex: 1 1 0;
     min-inline-size: 0;
     min-block-size: 0;
+    /* A pane never paints outside its own box. When the container is too narrow for the panes'
+       minimums the sizes are scaled down, and content that no longer fits is cut at the pane's
+       edge instead of printing over the next pane. */
+    overflow: clip;
   }
 
   .cinder-resizable-panels__pane[style] {
@@ -63,6 +67,8 @@
    * shows clears 3:1 in both arms.
    */
   .cinder-resizable-panels__handle-line {
+    /* Positioned so the grip paints over the divider hairline behind it. */
+    position: relative;
     display: block;
     border-radius: var(--cinder-radius-full);
     background: currentColor;
@@ -70,14 +76,91 @@
 
   .cinder-resizable-panels__handle[data-cinder-orientation='horizontal']
     .cinder-resizable-panels__handle-line {
-    inline-size: 2px;
+    inline-size: 0.25rem;
     block-size: 2.5rem;
   }
 
   .cinder-resizable-panels__handle[data-cinder-orientation='vertical']
     .cinder-resizable-panels__handle-line {
     inline-size: 2.5rem;
-    block-size: 2px;
+    block-size: 0.25rem;
+  }
+
+  /* A collapsed pane leaves nothing but its handle, so the grip becomes an expand tab: a wider pill
+     with an arrow cut into it that points the way the pane will open. The handle's name also says
+     which pane is folded away. */
+  .cinder-resizable-panels__handle[data-cinder-collapsed-side][data-cinder-orientation='horizontal']
+    .cinder-resizable-panels__handle-line {
+    inline-size: 0.75rem;
+    block-size: 2.5rem;
+  }
+
+  .cinder-resizable-panels__handle[data-cinder-collapsed-side][data-cinder-orientation='vertical']
+    .cinder-resizable-panels__handle-line {
+    inline-size: 2.5rem;
+    block-size: 0.75rem;
+  }
+
+  .cinder-resizable-panels__handle[data-cinder-collapsed-side]
+    .cinder-resizable-panels__handle-line::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    background: var(--cinder-surface);
+  }
+
+  .cinder-resizable-panels__handle[data-cinder-collapsed-side='leading'][data-cinder-orientation='horizontal']
+    .cinder-resizable-panels__handle-line::after {
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+
+  .cinder-resizable-panels__handle[data-cinder-collapsed-side='trailing'][data-cinder-orientation='horizontal']
+    .cinder-resizable-panels__handle-line::after {
+    clip-path: polygon(100% 0, 0 50%, 100% 100%);
+  }
+
+  .cinder-resizable-panels__handle[data-cinder-collapsed-side='leading'][data-cinder-orientation='vertical']
+    .cinder-resizable-panels__handle-line::after {
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
+
+  .cinder-resizable-panels__handle[data-cinder-collapsed-side='trailing'][data-cinder-orientation='vertical']
+    .cinder-resizable-panels__handle-line::after {
+    clip-path: polygon(0 100%, 100% 100%, 50% 0);
+  }
+
+  /* The arrow's shape is physical, so a right-to-left page mirrors the sideways ones. */
+  :is([dir='rtl'], [dir='rtl'] *):where(:not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *))
+    .cinder-resizable-panels__handle[data-cinder-collapsed-side][data-cinder-orientation='horizontal']
+    .cinder-resizable-panels__handle-line::after {
+    scale: -1 1;
+  }
+
+  /* The divider: a hairline the whole length of the handle, with the grip drawn on top of it, so
+     the seam between two panes is readable without content beside it. */
+  .cinder-resizable-panels__handle::before {
+    content: '';
+    position: absolute;
+    background: var(--cinder-border);
+  }
+
+  /* Both insets at zero with auto margins centres the line without a physical offset, so it is the
+     same in a right-to-left page. */
+  .cinder-resizable-panels__handle[data-cinder-orientation='horizontal']::before {
+    inset-block: 0;
+    inset-inline: 0;
+    margin-inline: auto;
+    inline-size: var(--cinder-border-width);
+  }
+
+  .cinder-resizable-panels__handle[data-cinder-orientation='vertical']::before {
+    inset-block: 0;
+    inset-inline: 0;
+    margin-block: auto;
+    block-size: var(--cinder-border-width);
   }
 
   .cinder-resizable-panels__handle::after {
@@ -89,15 +172,37 @@
     transform: translate(-50%, -50%);
   }
 
+  /* The ring wraps the grip, not the whole handle: a rounded pill around the grip stays inside
+     the handle's own box, so no ancestor's clip or the container's border can cut it. */
   .cinder-resizable-panels__handle:focus-visible {
+    outline: none;
+  }
+
+  .cinder-resizable-panels__handle:focus-visible .cinder-resizable-panels__handle-line {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
+  /* The divider itself lights up along its whole length, so a focused handle is found from across
+     the screen and not only by a ring around a 40px grip. */
+  .cinder-resizable-panels__handle:focus-visible[data-cinder-orientation='horizontal']::before {
+    inline-size: var(--cinder-ring-width);
+    background: var(--cinder-ring-color);
+  }
+
+  .cinder-resizable-panels__handle:focus-visible[data-cinder-orientation='vertical']::before {
+    block-size: var(--cinder-ring-width);
+    background: var(--cinder-ring-color);
+  }
+
   @media (forced-colors: active) {
-    .cinder-resizable-panels__handle:focus-visible {
+    .cinder-resizable-panels__handle:focus-visible::before {
+      background: ButtonText;
+    }
+
+    .cinder-resizable-panels__handle:focus-visible .cinder-resizable-panels__handle-line {
       outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: 3px;
+      outline-offset: 1px;
       box-shadow: none;
     }
   }

@@ -4,6 +4,7 @@
 
 <KeyFacts
   label="Venue details"
+  labelsVisible
   items={[
     { label: 'Hours', value: 'Open until 2:00 am' },
     { label: 'Neighborhood', value: 'Lower East Side' },

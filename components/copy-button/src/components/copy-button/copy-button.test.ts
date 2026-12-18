@@ -215,13 +215,20 @@ describe('CopyButton', () => {
 
     const source = await Bun.file(new URL('./copy-button.css', import.meta.url)).text();
     const css = source.replace(/\s+/g, ' ');
-    expect(css).toContain('border: 1px solid var(--cinder-border-control);');
+    expect(css).toContain('border: var(--cinder-border-width) solid var(--cinder-border-control);');
     expect(css).toContain('font-size: var(--cinder-text-xs);');
+    // A real 24px box that grows with the text (min-*, never a fixed size), around a one-em glyph.
     expect(css).toMatch(
-      /\.cinder-copy-button\[data-cinder-icon-only\] \{[^}]*inline-size: 1em;[^}]*block-size: 1em;[^}]*border-width: 0;/s,
+      /\.cinder-copy-button\[data-cinder-icon-only\] \{[^}]*min-inline-size: 1\.5rem;[^}]*min-block-size: 1\.5rem;[^}]*border-width: 0;/s,
+    );
+    expect(css).not.toMatch(
+      /\.cinder-copy-button\[data-cinder-icon-only\] \{[^}]*[^-]inline-size: 1em;/s,
     );
     expect(css).toMatch(
-      /\.cinder-copy-button\[data-cinder-icon-only\] \.cinder-copy-button__icon \{[^}]*inline-size: 1em;[^}]*block-size: 1em;/s,
+      /\.cinder-copy-button\[data-cinder-icon-only\] \.cinder-copy-button__icon \{[^}]*inline-size: 1rem;[^}]*block-size: 1rem;/s,
+    );
+    expect(css).toMatch(
+      /\.cinder-copy-button:active:not\(:disabled\) \{[^}]*--cinder-surface-pressed/s,
     );
     expect(css).toMatch(
       /\.cinder-copy-button \{[^}]*padding: var\(--cinder-space-1\) var\(--cinder-space-2\);/,
@@ -233,9 +240,6 @@ describe('CopyButton', () => {
     // A coarse pointer reaches it through a pseudo-element that takes no layout space.
     expect(css).toMatch(
       /@media \(any-pointer: coarse\) \{ \.cinder-copy-button \{ position: relative; \} \.cinder-copy-button::before \{[^}]*--cinder-touch-target-min/,
-    );
-    expect(css).toMatch(
-      /@media \(pointer: fine\) and \(not \(any-pointer: coarse\)\) \{ \.cinder-copy-button\[data-cinder-icon-only\] \{ position: relative; \} \.cinder-copy-button\[data-cinder-icon-only\]::before \{[^}]*1\.5rem/,
     );
   });
 
@@ -402,5 +406,40 @@ describe('CopyButton', () => {
     await fireEvent.click(button);
 
     await waitFor(() => expect(button.hasAttribute('data-cinder-copied')).toBe(false));
+  });
+});
+
+describe('CopyButton inline appearance target size', () => {
+  test('the inline face keeps a 24px box and hands the extra room back with negative margins', async () => {
+    const source = await Bun.file(new URL('./copy-button.css', import.meta.url)).text();
+    const css = source.replace(/\/\*.*?\*\//gs, '').replace(/\s+/g, ' ');
+    const rule = /\.cinder-copy-button\[data-cinder-appearance='inline'\] \{([^}]*)\}/.exec(
+      css,
+    )?.[1];
+    expect(rule).toBeDefined();
+    expect(rule).toContain('min-inline-size: 1.5rem;');
+    expect(rule).toContain('min-block-size: 1.5rem;');
+    expect(rule).toContain('margin-block: calc(-1 * var(--cinder-space-1));');
+    // The old 0.1em padding and zero minimums made the control as small as its 14px glyph.
+    expect(rule).not.toContain('min-inline-size: 0');
+  });
+});
+
+describe('CopyButton icon-only glyph strength', () => {
+  test('the icon-only face reads at full text strength, and the inline appearance stays muted', async () => {
+    const source = await Bun.file(new URL('./copy-button.css', import.meta.url)).text();
+    const css = source.replace(/\s+/g, ' ');
+    expect(css).toMatch(
+      /\.cinder-copy-button\[data-cinder-icon-only\] \{[^}]*color: var\(--cinder-text-default\);/,
+    );
+    expect(css).toMatch(
+      /:where\(\.cinder-copy-button\[data-cinder-appearance='inline'\]\[data-cinder-icon-only\]\) \{[^}]*color: var\(--cinder-text-muted\);/,
+    );
+    // The muted colour adds no specificity, so hover, pressed and copied can still override it, and
+    // the inline face no longer forces a transparent hover or pressed fill.
+    expect(css).not.toMatch(/\[data-cinder-appearance='inline'\]:hover \{[^}]*transparent/);
+    expect(css).not.toMatch(
+      /\[data-cinder-appearance='inline'\]:active:not\(:disabled\) \{[^}]*transparent/,
+    );
   });
 });

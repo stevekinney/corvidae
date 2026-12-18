@@ -45,6 +45,20 @@ describe('shared _form-field-error.css', () => {
     expect(declarationBlock).toContain('clip: rect(0, 0, 0, 0);');
   });
 
+  test('lays the glyph beside the message in the shared partial, not a per-component file', async () => {
+    // Loupe audit round four, 2026-12-17: the flex row lived in form-field.css, which only some
+    // fields import, so a date picker or combobox error drew its glyph above the message.
+    const formFieldCss = await Bun.file(
+      new URL('../../../../form-field/src/components/form-field/form-field.css', import.meta.url),
+    ).text();
+    const rule = sharedErrorCss.match(/\.cinder-form-field__error \{([^}]*)\}/)?.[1];
+
+    expect(rule).toContain('display: flex');
+    expect(rule).toContain('column-gap: var(--cinder-space-1-5)');
+    expect(sharedErrorCss).toContain('.cinder-form-field__glyph {');
+    expect(formFieldCss).not.toMatch(/\.cinder-form-field__error \{/);
+  });
+
   test('removes the errorless live region from layout while keeping it exposed to assistive technology', () => {
     const removeStyles = injectStrippedStyles(sharedErrorCss);
     try {

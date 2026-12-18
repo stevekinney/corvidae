@@ -19,7 +19,7 @@
   description="A small team that has carried the pager for a decade, writing the tools they wanted."
 >
   {#snippet actions()}
-    <Button variant="primary">Meet the team</Button>
+    <Button variant="primary" size="lg">Meet the team</Button>
   {/snippet}
   {#snippet media()}
     <img src={photo} alt="" />

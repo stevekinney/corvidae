@@ -507,7 +507,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await open(page, 390, `/chats/${SAMPLE_WORLD_THREADS.refund}`, 844);
     const approval = page.locator('[data-chat-approval-open]');
     await expect(approval.getByRole('button', { name: 'Refund $42.00' })).toBeVisible();
-    await expect(approval).toContainText("Can't be undone");
+    await expect(approval).toContainText('Can’t be undone');
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'waiting approval at 390',

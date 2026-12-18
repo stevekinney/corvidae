@@ -191,6 +191,15 @@ describe('Citation', () => {
     expect(document.querySelector('section')?.textContent).not.toContain('↗');
   });
 
+  test('a relative path stays on the site, so its row has no open-in-new glyph', async () => {
+    const { container } = render(Citation, {
+      sources: [{ label: 'Guide', url: '/docs/components' }],
+    });
+    await fireEvent.click(container.querySelector('.cinder-citation__marker')!);
+    await waitFor(() => expect(document.querySelector('section ol > li > a')).not.toBeNull());
+    expect(document.querySelector('section ol > li > a svg')).toBeNull();
+  });
+
   test('says why a source has no link, and is not a link', async () => {
     const { container } = render(Citation, {
       sources: [
@@ -412,7 +421,7 @@ describe('Citation', () => {
     expect(marker).toContain('background: none;');
     expect(marker).toContain('border: 0;');
     expect(marker).toContain('border-radius: 0;');
-    expect(marker).toContain('padding: 0;');
+    expect(marker).toContain('padding: 0 var(--cinder-space-0-5);');
     expect(marker).toContain('vertical-align: baseline;');
     expect(css).toMatch(
       /@media \(any-pointer: coarse\) \{\s*\.cinder-citation__marker-hit-target \{[^}]*var\(--cinder-touch-target-min\)/s,
@@ -452,12 +461,40 @@ describe('Citation', () => {
       '.cinder-popover__sheet:has(.cinder-citation__panel) .cinder-drawer__body',
     );
     expect(css).not.toContain('.cinder-popover__sheet .cinder-drawer__header');
-    expect(css).toContain('padding: var(--cinder-space-2) var(--cinder-space-3);');
+    // The sheet body keeps the 12px edge for the words: 2px of padding plus the row's own 10px.
+    expect(css).toContain('calc(var(--cinder-space-3) - (var(--cinder-space-2) + 2px))');
   });
 
   test('composes Popover styles through the citation entry point', () => {
     expect(stylesheet()).toContain(
       "@import '@lostgradient/popover/components/popover/popover.css';",
+    );
+  });
+});
+
+describe('Citation marker states and size', () => {
+  test('the marker underlines on hover, tints while pressed, and keeps a minimum width', () => {
+    const css = readFileSync(new URL('./citation.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /@media \(hover: hover\) \{\s*\.cinder-citation__marker:hover:not\(:disabled\) \{[^}]*text-decoration: underline;/,
+    );
+    expect(css).toMatch(
+      /\.cinder-citation__marker:active:not\(:disabled\) \{[^}]*background: var\(--cinder-accent-background\);/,
+    );
+    const start = css.indexOf('.cinder-citation__marker {');
+    const marker = css.slice(start, css.indexOf('}', start));
+    expect(marker).toContain('min-inline-size: 1.25rem');
+    expect(marker).toContain('padding: 0 var(--cinder-space-0-5)');
+  });
+});
+
+describe('Citation sheet', () => {
+  // Layout cannot run here: pin that the sheet never pulls the panel out by a negative margin.
+  test('the sheet panel has no negative margin; the body gives up its padding instead', async () => {
+    const css = await Bun.file(new URL('./citation.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-popover__sheet \.cinder-citation__panel \{\s*margin-inline: 0;/);
+    expect(css).toMatch(
+      /\.cinder-drawer__body \{\s*padding: var\(--cinder-space-2\)\s*calc\(var\(--cinder-space-3\) - \(var\(--cinder-space-2\) \+ 2px\)\);/,
     );
   });
 });

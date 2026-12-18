@@ -37,7 +37,12 @@
     display: flex;
     flex-direction: column;
     flex: 1;
-    min-block-size: 0;
+    /* A floor in rem, so enlarged text cannot collapse the screen to a sliver; the fit measures
+       whatever height it is given, so a taller floor only means more rows. */
+    min-block-size: 6rem;
+    /* The console is a bounded surface of its own: the screen shares the frame's surface token (the
+       engine paints with it), so a hairline above and below is what sets it off from the frame. */
+    border-block: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-terminal__viewport {
@@ -90,18 +95,33 @@
     gap: var(--cinder-space-2);
   }
 
+  /* Clear history and Reset terminal discard output for good: they stay together and wrap as one
+   * unit, after the other tools and starting at the inline start like them, so a narrow toolbar
+   * never strands them right-aligned under left-aligned rows. */
+  .cinder-terminal__inspection-destructive {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2);
+  }
+
   /* On a phone the five tools keep the 8px inline padding small buttons had before COR-2289 widened
-   * it, so the toolbar takes three rows at 375 px, not four (COR-2440). */
+   * it, so the toolbar takes three rows at 375 px, not four (COR-2440). The read-only tools share
+   * the first row, the Clear screen action has the second to itself, and the destructive pair takes
+   * the third. A grid draws that: each row's button keeps its natural width, so the one on a row
+   * of its own is not stretched into a full-width bar. */
   @media (max-width: 479.98px) {
     .cinder-terminal__inspection {
       /* @runtime-state */
       --cinder-button-padding-x-sm: var(--cinder-space-2);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, max-content));
+      justify-content: start;
     }
 
-    /* Keep the destructive clear action on its own line: the short read-only tools remain quick
-     * to scan, and Reset stays beside Clear history instead of becoming a fourth line. */
-    .cinder-terminal__inspection > :nth-child(3) {
-      flex-basis: 100%;
+    .cinder-terminal__inspection > :nth-child(3),
+    .cinder-terminal__inspection > .cinder-terminal__inspection-destructive {
+      grid-column: 1 / -1;
+      justify-self: start;
     }
   }
 

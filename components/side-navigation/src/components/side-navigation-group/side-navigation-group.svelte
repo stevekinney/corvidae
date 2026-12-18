@@ -50,6 +50,13 @@
 
   function toggle(): void {
     if (disabled || !collapsible) return;
+    // On the icon rail the group's items have no room to show, so the header opens the sidebar and
+    // the group together instead of toggling a panel nobody can see.
+    if (sidebar?.collapsed) {
+      sidebar.expand();
+      expanded = true;
+      return;
+    }
     expanded = !expanded;
   }
 
@@ -114,13 +121,19 @@
       type="button"
       id={headerId}
       class="cinder-side-navigation-group__trigger"
-      aria-expanded={expanded}
+      aria-expanded={expanded && !sidebar?.collapsed}
       aria-controls={panelId}
       {disabled}
       onclick={toggle}
     >
       {#if icon}
         <span class="cinder-side-navigation-group__icon" aria-hidden="true">{@render icon()}</span>
+      {:else}
+        <!-- Drawn only on an icon rail (sidebar.css), where a header with no icon would otherwise
+             be a blank square. -->
+        <span class="cinder-side-navigation-group__monogram" aria-hidden="true"
+          >{Array.from((validatedLabel ?? '').trim())[0]?.toUpperCase() ?? ''}</span
+        >
       {/if}
       <span class="cinder-side-navigation-group__label">{validatedLabel}</span>
       {#if badge}

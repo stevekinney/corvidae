@@ -126,8 +126,9 @@ describe('FileUpload rendering', () => {
     expect(container.querySelector('.cinder-file-upload__button')?.textContent).toBe(
       'Browse files',
     );
+    // One call to action each: the title says where to drop, the button is how to browse.
     expect(container.querySelector('.cinder-file-upload__title')?.textContent).toBe(
-      'Click to upload or drop files',
+      'Drop files here',
     );
     expect(container.querySelector('.cinder-file-upload__description')?.textContent).toBe(
       'Any file type',
@@ -1416,11 +1417,26 @@ describe('FileUpload drag state and accessibility', () => {
     });
   });
 
-  test('the input remains keyboard-focusable', () => {
+  test('the input stays focusable by script but is not a second tab stop beside Browse', () => {
     const { container } = render(FileUpload, { props: { id: 'upload' } });
     const input = requiredInstance(container.querySelector('#upload'), HTMLInputElement);
+    expect(input.getAttribute('tabindex')).toBe('-1');
     input.focus();
     expect(document.activeElement).toBe(input);
+    const button = requiredInstance(
+      container.querySelector('.cinder-file-upload__button'),
+      HTMLButtonElement,
+    );
+    expect(button.hasAttribute('tabindex')).toBe(false);
+  });
+
+  test('a size in the description keeps its number and unit together', () => {
+    const { container } = render(FileUpload, {
+      props: { id: 'upload', description: 'PDF, up to 5 MB each' },
+    });
+    expect(container.querySelector('.cinder-file-upload__description')?.textContent).toContain(
+      '5 MB',
+    );
   });
 
   test('native input activation clears the previous selected file value', async () => {
@@ -1559,7 +1575,7 @@ describe('FileUpload file list rendering', () => {
     ).text();
     const rowBlock = css.match(/\.cinder-file-upload__row\s*\{[^}]*\}/)?.[0] ?? '';
 
-    expect(rowBlock).toContain('border: 1px solid var(--cinder-border)');
+    expect(rowBlock).toContain('border: var(--cinder-border-width) solid var(--cinder-border)');
     expect(rowBlock).not.toContain('var(--cinder-border-muted)');
   });
 

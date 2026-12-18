@@ -181,6 +181,73 @@ describe('CapabilityGate', () => {
     expect(contentBody).not.toContain('font-weight:');
   });
 
+  test.each([
+    ['permission-denied', true],
+    ['unsupported', true],
+    ['permission-needed', true],
+    ['permission-limited', true],
+    ['supported', true],
+    ['unavailable', true],
+    ['loading', false],
+  ] as const)('a %s gate draws a glyph beside its word: %s', (state, hasGlyph) => {
+    const { container } = render(CapabilityGate, { feature: 'Camera', state });
+    const glyph = container.querySelector('.cinder-capability-gate__status svg');
+    expect(glyph !== null).toBe(hasGlyph);
+  });
+
+  test('denied and limited gates draw different shapes, so the tint is not the only cue', () => {
+    const shapes = (['permission-denied', 'permission-limited', 'supported'] as const).map(
+      (state) => {
+        const { container } = render(CapabilityGate, { feature: 'Camera', state });
+        const markup = container.querySelector('.cinder-capability-gate__glyph svg')?.innerHTML;
+        cleanup();
+        return markup;
+      },
+    );
+    expect(new Set(shapes).size).toBe(3);
+  });
+
+  test('a banner puts its body under the status row and its actions at the trailing edge', () => {
+    expect(
+      cssRuleBody(
+        ".cinder-capability-gate[data-cinder-presentation='banner'] > .cinder-capability-gate__content",
+      ),
+    ).toContain('flex: 1 1 100%');
+    expect(
+      cssRuleBody(
+        ".cinder-capability-gate[data-cinder-presentation='banner'] > .cinder-capability-gate__actions",
+      ),
+    ).toContain('margin-inline-start: auto');
+  });
+
+  test('a denied gate with no body of its own says how to recover', () => {
+    const { container } = render(CapabilityGate, {
+      feature: 'Microphone',
+      state: 'permission-denied',
+    });
+    expect(container.querySelector('.cinder-capability-gate__content')?.textContent).toContain(
+      'site settings',
+    );
+  });
+
+  test('a denied gate keeps the page’s own body instead of the default recovery copy', () => {
+    const { container } = render(CapabilityGate, {
+      feature: 'Microphone',
+      state: 'permission-denied',
+      children: snippet('Ask your administrator'),
+    });
+    const content = container.querySelector('.cinder-capability-gate__content');
+    expect(content?.textContent).toContain('Ask your administrator');
+    expect(content?.textContent).not.toContain('site settings');
+  });
+
+  test('a loading gate draws a decorative spinner beside its words', () => {
+    const { container } = render(CapabilityGate, { feature: 'Camera', state: 'loading' });
+    const spinner = container.querySelector('.cinder-capability-gate__progress');
+    expect(spinner?.getAttribute('aria-hidden')).toBe('true');
+    expect(spinner?.classList.contains('cinder-spinner')).toBe(true);
+  });
+
   test('omits the content wrapper entirely when no children are passed', () => {
     const { container } = render(CapabilityGate, {
       feature: 'MIDI',
@@ -206,6 +273,20 @@ describe('CapabilityGate', () => {
     });
     const root = container.querySelector('.cinder-capability-gate');
     expect(root?.getAttribute('data-cinder-variant')).toBe('error');
+  });
+
+  test('an unsupported gate is neutral info, not an error', () => {
+    const { container } = render(CapabilityGate, {
+      feature: 'Offline storage',
+      state: 'unsupported',
+    });
+    const root = container.querySelector('.cinder-capability-gate');
+    expect(root?.getAttribute('data-cinder-variant')).toBe('info');
+  });
+
+  test("the entry point loads the spinner's stylesheet, so a loading gate draws its ring alone", async () => {
+    const entry = await Bun.file(new URL('./index.ts', import.meta.url)).text();
+    expect(entry).toContain("import '@lostgradient/spinner/components/spinner/spinner.css';");
   });
 
   test('status region has role=status and aria-live=polite', () => {
@@ -272,5 +353,12 @@ describe('CapabilityGate', () => {
     // Gate is gone and focus is no longer stranded on the detached button.
     expect(container.querySelector('.cinder-capability-gate')).toBeNull();
     expect(document.activeElement).not.toBe(dismiss);
+  });
+});
+
+describe('CapabilityGate loading ring stylesheet', () => {
+  test("capability-gate.css imports the spinner's stylesheet itself, so the ring draws wherever only the CSS is loaded", async () => {
+    const css = await Bun.file(new URL('./capability-gate.css', import.meta.url)).text();
+    expect(css).toContain("@import '@lostgradient/spinner/components/spinner/spinner.css';");
   });
 });

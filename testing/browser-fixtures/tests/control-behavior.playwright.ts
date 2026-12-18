@@ -60,13 +60,14 @@ async function ancestor(locator: Locator): Promise<string> {
     return getComputedStyle(document.body).backgroundColor;
   });
 }
-async function chrome(locator: Locator, contrast = true): Promise<Styles> {
+// A disabled icon-only ghost button keeps its edge but drops its fill, so `filled` is false for it.
+async function chrome(locator: Locator, contrast = true, filled = true): Promise<Styles> {
   const value = await styles(locator);
   const background = await ancestor(locator);
   expect(value.borderTopWidth).toBe('1px');
   expect(value.borderTopStyle).toBe('solid');
   expect(visible(value.borderTopColor)).toBe(true);
-  expect(visible(value.backgroundColor)).toBe(true);
+  if (filled) expect(visible(value.backgroundColor)).toBe(true);
   expect(value.borderTopColor).not.toBe(background);
   if (contrast) expect(value.backgroundColor).not.toBe(background);
   return value;
@@ -130,7 +131,7 @@ test.describe('Button ghost icon-only affordance', () => {
           'button-ghost-icon-only-aria-disabled-link',
           'button-ghost-danger-icon-only-aria-disabled-link',
         ]) {
-          const disabled = await chrome(page.getByTestId(id));
+          const disabled = await chrome(page.getByTestId(id), true, false);
           expect(disabled.cursor).toBe('not-allowed');
         }
       } finally {

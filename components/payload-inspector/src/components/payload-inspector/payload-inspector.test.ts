@@ -215,7 +215,8 @@ describe('PayloadInspector', () => {
         container.querySelector('.cinder-payload-inspector__inline'),
         HTMLElement,
       );
-      expect(inline.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe(
+      // Each comma ends the pair before it, so it can never begin a wrapped line.
+      expect(inline.textContent?.replaceAll('\u2060', '').replaceAll(/\s+/g, ' ').trim()).toBe(
         'Order ID 4471, Amount $42.00',
       );
       expect(
@@ -226,7 +227,7 @@ describe('PayloadInspector', () => {
       );
       const rule = declarationsFor(readCss(), '.cinder-payload-inspector__inline');
       expect(rule.get('white-space')).toBe('normal');
-      expect(rule.get('overflow-wrap')).toBe('anywhere');
+      expect(rule.get('overflow-wrap')).toBe('break-word');
       expect(rule.has('text-overflow')).toBe(false);
       expect(rule.has('overflow')).toBe(false);
       expect(rule.get('margin')).toBe('0');
@@ -952,20 +953,44 @@ describe('PayloadInspector', () => {
       trackingCode: 'Qm9keU9mVGhlTWVzc2FnZQ'.repeat(40),
     };
 
-    test('truncates a long key to one line and gives it a focusable label that carries a tooltip', () => {
+    test('wraps a long key inside its column and gives it a focusable label that carries a tooltip', () => {
       const { container } = renderInspector({ value });
       const key = requiredInstance(
         container.querySelector('.cinder-payload-inspector__long-key'),
         HTMLElement,
       );
-      expect(key.getAttribute('tabindex')).toBe('0');
-      expect(key.closest('.cinder-tooltip-wrapper')).not.toBeNull();
-      expect(readCss()).toMatch(
-        /__long-key\s*\{[^}]*text-overflow:\s*ellipsis[^}]*white-space:\s*nowrap/s,
-      );
+      // A real button: focusable for the tooltip, and it opens the whole key in place on a touch screen.
+      expect(key.tagName).toBe('BUTTON');
+      expect(key.getAttribute('aria-expanded')).toBe('false');
+      // The length is a native title, never a floating panel that could cover the card's header.
+      expect(key.closest('.cinder-tooltip-wrapper')).toBeNull();
+      expect(key.getAttribute('title')).toMatch(/characters/);
+      expect(readCss()).toMatch(/__long-key\s*\{[^}]*overflow-wrap:\s*anywhere/s);
       expect(container.querySelector('.cinder-payload-inspector__size')?.textContent).toMatch(
         /^3 fields/,
       );
+    });
+
+    test('pressing a long key opens it in full, and pressing it again cuts it back', async () => {
+      const { container } = renderInspector({ value });
+      const key = requiredInstance(
+        container.querySelector('.cinder-payload-inspector__long-key'),
+        HTMLElement,
+      );
+      await fireEvent.click(key);
+      expect(key.getAttribute('aria-expanded')).toBe('true');
+      expect(key.hasAttribute('data-cinder-open')).toBe(true);
+      await fireEvent.click(key);
+      expect(key.getAttribute('aria-expanded')).toBe('false');
+      expect(key.hasAttribute('data-cinder-open')).toBe(false);
+    });
+
+    test('the header Copy icon is drawn at 16px, and the size count never breaks inside itself', () => {
+      expect(readCss()).toMatch(
+        /__header \.cinder-copy-button\[data-cinder-icon-only\]\s*\{[^}]*font-size:\s*var\(--cinder-text-base\)/s,
+      );
+      expect(readCss()).not.toMatch(/__header \.cinder-copy-button\s*\{[^}]*padding/s);
+      expect(readCss()).toMatch(/__size\s*\{[^}]*white-space:\s*nowrap/s);
     });
 
     test('a long key asks for at most 10rem of the shared key column, so it never pushes every value away', () => {
@@ -1148,7 +1173,7 @@ describe('PayloadInspector', () => {
       const scroll = requiredInstance(container.querySelector('.cinder-table-scroll'), HTMLElement);
       expect(scroll.classList.contains('cinder-_scroll-fade-inline-end')).toBe(true);
       expect(scroll.querySelector('table')).not.toBeNull();
-      expect(readCss()).toMatch(/__table-element\s*\{[^}]*min-inline-size:\s*22rem/s);
+      expect(readCss()).toMatch(/__table-element\s*\{[^}]*min-inline-size:\s*16rem/s);
       expect(readCss()).toMatch(/__panel\s*\{[^}]*overflow:\s*auto/s);
     });
 
@@ -1472,7 +1497,7 @@ describe('PayloadInspector tree styling', () => {
     const css = readCss();
 
     expect(css).toMatch(
-      /__fields\[data-cinder-layout='rows'\]\s*\{[^}]*grid-template-columns: fit-content\(40%\) minmax\(0, 1fr\)/,
+      /__fields\[data-cinder-layout='rows'\]\s*\{[^}]*grid-template-columns: minmax\(min\(7rem, 40%\), fit-content\(40%\)\) minmax\(0, 1fr\)/,
     );
     expect(css).toMatch(/> \.cinder-payload-inspector__field\s*\{[^}]*subgrid/);
   });

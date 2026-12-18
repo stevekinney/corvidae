@@ -167,3 +167,24 @@ describe('command-palette.css sheet form', () => {
     expect(cssText).toContain(":root[data-reduced-motion='on']");
   });
 });
+
+describe('CommandPalette listbox gutter', () => {
+  // `scrollbar-gutter: stable` reserved about 15px for a scrollbar that was absent, leaving the
+  // active row 6px from the panel's start edge and 22px from its end.
+  test('reserves no scrollbar gutter, so the rows are inset evenly', () => {
+    const rule = /\.cinder-command-palette__listbox\s*\{([^}]*)\}/.exec(cssText)?.[1] ?? '';
+    expect(rule).toMatch(/scrollbar-gutter:\s*auto;/);
+    expect(rule).not.toContain('scrollbar-gutter: stable');
+  });
+});
+
+describe('CommandPalette sheet height', () => {
+  test('the docked panel has a fixed block size, so typing never moves the search field', () => {
+    const flat = cssText.replace(/\s+/g, ' ');
+    const rule =
+      /\.cinder-command-palette\[data-cinder-sheet='docked'\] \.cinder-command-palette__panel \{([^}]*)\}/.exec(
+        flat,
+      )?.[1] ?? '';
+    expect(rule).toMatch(/block-size: min\(32rem, calc\(90dvh - var\(--_cinder-keyboard-inset/);
+  });
+});

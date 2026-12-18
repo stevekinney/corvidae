@@ -35,7 +35,7 @@
   count="12 results"
   {triggerRef}
 >
-  <GroupedList header="Runs">
+  <GroupedList header="Nightly">
     {#each runs as run (run.id)}
       <GroupedListItem>
         {#snippet title()}{run.name}{/snippet}
@@ -45,6 +45,6 @@
   </GroupedList>
 
   {#snippet footer()}
-    <Button label="Show 12 results" onclick={() => (open = false)} />
+    <Button variant="primary" label="Show 12 results" onclick={() => (open = false)} />
   {/snippet}
 </Drawer>

@@ -207,18 +207,18 @@ describe('ToolPicker', () => {
       ),
     ).toHaveLength(3);
     expect(headings()).toEqual([
-      'Built in, 6',
-      'GitHub, 3, none chosen',
-      'Skills, 2, they follow the tools they use',
+      'Built in, 6 tools',
+      'GitHub, 3 tools, none chosen',
+      'Skills, 2 tools, they follow the tools they use',
     ]);
   });
 
   test('draws no "none chosen" until something is chosen', () => {
     renderPicker({ selected: [] });
     expect(headings()).toEqual([
-      'Built in, 6',
-      'GitHub, 3',
-      'Skills, 2, they follow the tools they use',
+      'Built in, 6 tools',
+      'GitHub, 3 tools',
+      'Skills, 2 tools, they follow the tools they use',
     ]);
     expect(counter()).toBe('0 of 9 tools chosen');
   });
@@ -274,7 +274,7 @@ describe('ToolPicker', () => {
     await fireEvent.click(checkbox('List issues'));
     expect(checkbox('List issues').checked).toBe(true);
     expect(counter()).toBe('4 of 9 tools chosen');
-    expect(headings()[1]).toBe('GitHub, 3');
+    expect(headings()[1]).toBe('GitHub, 3 tools');
   });
 
   test('the counter is a polite live region', () => {
@@ -320,7 +320,7 @@ describe('ToolPicker search', () => {
   test('narrows the list to what matches and the group counts follow', async () => {
     renderPicker();
     await search('issue');
-    expect(headings()).toEqual(['Built in, 1', 'GitHub, 2, none chosen']);
+    expect(headings()).toEqual(['Built in, 1 tools', 'GitHub, 2 tools, none chosen']);
     expect(dialog().querySelector('input[aria-label="Issue refund"]')).not.toBeNull();
     expect(dialog().querySelector('input[aria-label="Lookup order"]')).toBeNull();
     expect(counter()).toBe('3 of 9 tools chosen');
@@ -665,5 +665,79 @@ describe('ToolPicker styles', () => {
     expect(css).toMatch(/\.cinder-tool-picker__group-heading \{[^}]*position: sticky/);
     expect(css).toMatch(/\.cinder-tool-picker__list \{[^}]*overflow-y: auto/);
     expect(css).toContain("@import '@lostgradient/modal/components/modal/modal.css'");
+  });
+});
+
+describe('ToolPicker round-two fixes', () => {
+  test('the search field is the autofocus target, so opening the picker lands focus on it', () => {
+    renderPicker();
+    const search = requiredInstance(
+      dialog().querySelector('input[type="search"]'),
+      HTMLInputElement,
+    );
+    expect(search.autofocus).toBe(true);
+  });
+
+  test('column headings are drawn once and read before each value', () => {
+    renderPicker({ metaHeading: 'Risk', detailHeading: 'Asks first' });
+    const columns = dialog().querySelector('.cinder-tool-picker__columns');
+    expect(columns?.getAttribute('aria-hidden')).toBe('true');
+    expect(columns?.textContent).toContain('Risk');
+    expect(columns?.textContent).toContain('Asks first');
+    const row = rowOf('Delete branch');
+    expect(row.querySelector('.cinder-tool-picker__meta .cinder-sr-only')?.textContent).toBe(
+      'Risk:',
+    );
+  });
+
+  // At a phone width the column names are hidden, so each value carries a visible prefix of its
+  // own ("Risk: Reads"); at a wide width that prefix is hidden because the columns name them.
+  test('each value carries a visible heading prefix that only the narrow layout shows', async () => {
+    renderPicker({ metaHeading: 'Risk', detailHeading: 'Asks first' });
+    const row = rowOf('Delete branch');
+    const prefixes = [...row.querySelectorAll('.cinder-tool-picker__fact-label')];
+    // No trailing whitespace: the gap to the value is a margin, so it cannot collapse away.
+    expect(prefixes.map((node) => node.textContent)).toEqual(['Risk:', 'Asks first:']);
+    for (const node of prefixes) expect(node.getAttribute('aria-hidden')).toBe('true');
+    const source = await Bun.file(new URL('./tool-picker.css', import.meta.url)).text();
+    const css = source.replace(/\s+/g, ' ');
+    expect(css).toMatch(
+      /__fact-label \{ display: none; margin-inline-end: var\(--cinder-space-1\);/,
+    );
+    const narrow = css.slice(css.indexOf('@container (max-width: 30rem)'));
+    expect(narrow).toMatch(/__fact-label \{ display: inline; \}/);
+  });
+
+  test('no column headings are drawn unless the page names them', () => {
+    renderPicker();
+    expect(dialog().querySelector('.cinder-tool-picker__columns')).toBeNull();
+  });
+
+  test('a dangerous risk word is drawn apart from the plain ones', () => {
+    renderPicker({
+      items: items.map((item) =>
+        item.meta === 'Dangerous' ? { ...item, metaTone: 'danger' } : item,
+      ),
+    });
+    expect(dialog().querySelector('[data-cinder-tone="danger"]')?.textContent).toBe('Dangerous');
+  });
+
+  test('supporting text is regular weight and a danger risk word is semibold', async () => {
+    const css = await Bun.file(new URL('./tool-picker.css', import.meta.url)).text();
+    expect(declarationsFor(css, '.cinder-tool-picker__description').get('font-weight')).toBe(
+      'var(--cinder-font-normal)',
+    );
+    expect(
+      declarationsFor(css, ".cinder-tool-picker__meta[data-cinder-tone='danger']").get('color'),
+    ).toBe('var(--cinder-status-danger-text)');
+  });
+});
+
+describe('ToolPicker sheet width', () => {
+  test('caps the dialog width only while it is not docked as a sheet', async () => {
+    const css = await Bun.file(new URL('./tool-picker.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-modal\.cinder-tool-picker:not\(\[data-cinder-sheet='docked'\]\) \{\s*max-width: min\(90vw/,
+    );
   });
 });

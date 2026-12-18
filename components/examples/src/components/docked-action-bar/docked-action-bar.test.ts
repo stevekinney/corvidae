@@ -129,6 +129,12 @@ describe('DockedActionBar', () => {
     ).toBe('strip');
   });
 
+  test('keeps its 16px inline inset at every width, with no zero-inset phone mode', () => {
+    expect(cssText).toMatch(
+      /padding-inline:\s*var\(--cinder-docked-action-bar-inline-inset,\s*var\(--cinder-space-4\)\)/,
+    );
+  });
+
   test('has no equal-actions mode: the actions keep their compact width and end at the trailing edge', async () => {
     const { container } = render(DockedActionBar, { actions: textSnippet('buttons') });
     expect(
@@ -294,11 +300,10 @@ describe('docked-action-bar.css', () => {
     );
   });
 
-  test("on a phone the flush strip adds no inset of its own, so its content sits on the page's edges", () => {
+  test('on a phone the strip keeps its 16px inset, so a bar in a bordered panel never touches the panel edge', () => {
     const flat = cssText.replaceAll(/\s+/g, ' ');
-    expect(flat).toContain(
-      "@container (width < 640px) { .cinder-docked-action-bar:not([data-cinder-variant='card']) :is(.cinder-docked-action-bar__row, .cinder-docked-action-bar__status) { padding-inline: var(--cinder-docked-action-bar-inline-inset, 0px);",
-    );
+    expect(flat).not.toContain('(width < 640px)');
+    expect(flat).not.toMatch(/inline-inset,\s*0px/);
   });
 
   test('docks to the bottom of a short page: the bar pushes itself down, with no fixed space above it (row 04u)', () => {
@@ -335,6 +340,19 @@ describe('docked-action-bar.css', () => {
     const narrow = cssText.slice(cssText.indexOf('@container (inline-size < 40rem)'));
     const actions = narrow.slice(narrow.indexOf('.cinder-docked-action-bar__actions {'));
     expect(actions.slice(0, actions.indexOf('}'))).toContain('flex-wrap: wrap;');
+  });
+
+  test('shades the content scrolled under a flush bar, and keeps an off field edge strong', () => {
+    expect(cssText).toMatch(
+      /\.cinder-docked-action-bar:not\(\[data-cinder-variant='card'\]\)::before \{[^}]*inset-block-end:\s*100%;[^}]*linear-gradient\(to top, var\(--cinder-docked-action-bar-shadow-color\)/s,
+    );
+    // The shade is hidden at rest and only a scroll timeline shows it, so a bar with nothing
+    // scrolled under it draws no smudge.
+    expect(cssText).toMatch(/not\(\[data-cinder-variant='card'\]\)::before \{[^}]*opacity:\s*0;/s);
+    expect(cssText).toMatch(/animation-timeline:\s*scroll\(nearest block\)/);
+    expect(cssText).toMatch(
+      /\[data-cinder-off\] \.cinder-input\.cinder-input,[^{]*\{[^}]*border-color:\s*var\(--cinder-border-strong\)/s,
+    );
   });
 
   test('is a container, and puts a narrow bar actions on their own shared row', () => {

@@ -12,6 +12,10 @@ export const COLOR_DOC_SECTIONS: readonly DocSection[] = ([] = [
       '--cinder-accent-solid-hover',
       '--cinder-accent-solid-active',
       '--cinder-accent-solid-active-on-fill',
+      '--cinder-accent-soft-background',
+      '--cinder-accent-soft-background-hover',
+      '--cinder-accent-soft-background-active',
+      '--cinder-accent-soft-text',
     ],
   },
   {

@@ -10,7 +10,10 @@
   ],
   "avoidWhen": [
     { "reason": "The floating content contains focusable controls — use popover." },
-    { "reason": "The trigger needs a short accessible description — use tooltip." }
+    { "reason": "The trigger needs a short accessible description — use tooltip." },
+    {
+      "reason": "The information is needed only inside the card; touch has no hover, so the trigger's own destination must show it too."
+    }
   ],
   "related": ["tooltip", "popover"]
 }

@@ -188,7 +188,7 @@ describe('createBarFocusRingGeometry', () => {
       plotHeight: 120,
     });
 
-    expect(geometry).toEqual({ kind: 'bar', x: 45, y: 8, width: 30, height: 80, radius: 4 });
+    expect(geometry).toEqual({ kind: 'bar', x: 45, y: 0, width: 30, height: 80, radius: 4 });
   });
 
   test('uses minimum dimensions for zero-height and zero-width bars', () => {
@@ -207,14 +207,25 @@ describe('createBarFocusRingGeometry', () => {
     expect(zeroWidth).toEqual({ kind: 'bar', x: 34, y: 66, width: 12, height: 28, radius: 4 });
   });
 
-  test('clamps bar rings inside the drawable plot area', () => {
+  test('clamps bar rings inside the plot area', () => {
     const geometry = createBarFocusRingGeometry({
       target: target({ x: 0, y: 0, width: 40, height: 30 }),
       plotWidth: 120,
       plotHeight: 100,
     });
 
-    expect(geometry).toEqual({ kind: 'bar', x: 8, y: 8, width: 40, height: 30, radius: 4 });
+    expect(geometry).toEqual({ kind: 'bar', x: 0, y: 0, width: 40, height: 30, radius: 4 });
+  });
+
+  test('a bar on the baseline keeps its ring on the bar, not lifted off its base', () => {
+    const geometry = createBarFocusRingGeometry({
+      target: target({ x: 60, y: 80, width: 30, height: 40 }),
+      plotWidth: 140,
+      plotHeight: 100,
+    });
+
+    // The bar spans y 60 to 100, the plot's bottom edge.
+    expect(geometry).toMatchObject({ kind: 'bar', y: 60, height: 40 });
   });
 
   test('shrinks to the largest drawable clipped rectangle before using the plot-frame fallback', () => {
@@ -224,7 +235,7 @@ describe('createBarFocusRingGeometry', () => {
       plotHeight: 30,
     });
 
-    expect(geometry).toEqual({ kind: 'bar', x: 8, y: 8, width: 12, height: 14, radius: 4 });
+    expect(geometry).toEqual({ kind: 'bar', x: 6, y: 5, width: 12, height: 14, radius: 4 });
   });
 
   test('falls back to the plot frame when the drawable bar rectangle cannot fit', () => {

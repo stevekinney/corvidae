@@ -48,8 +48,9 @@
   .cinder-decision-deck__progress-track {
     block-size: 4px;
     border-radius: var(--cinder-radius-full);
-    /* The same track fill as Progress: a border tier here would be a translucent area, not a rule. */
-    background: var(--cinder-surface-inset);
+    /* The same track fill as Progress, which holds its contrast against the page in both themes
+       (the inset surface it replaced was a near-invisible grey on a dark page). */
+    background: var(--cinder-fill-track);
     overflow: hidden;
   }
 
@@ -91,6 +92,13 @@
     touch-action: pan-y;
     user-select: none;
     -webkit-user-select: none;
+  }
+
+  /* A deck whose cards are all title-only has no body to make room for. The stack takes its height
+     from the tallest card, so the full minimum stays for any deck with a description and the card
+     follows its content for a deck without one (about 150px of empty card otherwise). */
+  .cinder-decision-deck__stack:not(:has(.cinder-decision-card__description)) .cinder-decision-card {
+    min-block-size: 0;
   }
 
   .cinder-decision-card[data-depth='0'] {
@@ -249,7 +257,7 @@
   }
 
   /* ----------------------------------------
-   * Round actions: reject and accept are the same size and weight; later is smaller.
+   * Round actions: reject, later and accept are the same size.
    * Host-composed layouts use the smaller painted faces to keep room for their content.
    * Button supplies the 44px coarse-pointer target in both layouts.
    * ---------------------------------------- */
@@ -286,32 +294,15 @@
     border-radius: var(--cinder-radius-full);
   }
 
-  /* The glyph is 20px for reject and accept and 16px for Later, so the clock reads lighter than
-     the decisions. */
+  /* All three glyphs are 20px. Later once drew a smaller circle and a 16px clock, which left a row
+     of three controls visibly unbalanced and a smaller target for a legitimate answer (round
+     four); it is told apart by its quieter colour, not its size. */
   .cinder-decision-deck
     .cinder-decision-deck__action.cinder-button[data-cinder-icon-only]
     .cinder-button__icon
     > svg {
     inline-size: 1.25rem;
     block-size: 1.25rem;
-  }
-
-  /* Drawn compact, reaching the 44px touch target through Button's own hit area (its
-     `data-cinder-hit-target` pseudo-element on a coarse pointer), as every phone control does. */
-  .cinder-decision-deck
-    .cinder-decision-deck__action.cinder-button[data-cinder-icon-only][data-decision-action='later'] {
-    inline-size: 2rem;
-    block-size: 2rem;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-  }
-
-  .cinder-decision-deck
-    .cinder-decision-deck__action.cinder-button[data-cinder-icon-only][data-decision-action='later']
-    .cinder-button__icon
-    > svg {
-    inline-size: 1rem;
-    block-size: 1rem;
   }
 
   .cinder-decision-deck
@@ -333,7 +324,13 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--cinder-space-3);
-    padding-inline: var(--cinder-space-1);
+  }
+
+  /* The ghost Undo draws no edge, so its padding pushed the word about 13px inside the card and the
+     progress bar. Its inline end steps out by exactly that padding, so the word ends on the deck's
+     edge while the press target keeps its full width. */
+  .cinder-decision-deck__undo > .cinder-button {
+    margin-inline-end: calc(-1 * var(--_cinder-button-padding-x, 0px));
   }
 
   .cinder-decision-deck__undo-text {

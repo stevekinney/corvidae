@@ -25,7 +25,9 @@
     --_cinder-theme-switch-icon: var(--cinder-text-muted);
     --_cinder-theme-switch-icon-hover: var(--cinder-text-default);
     --_cinder-theme-switch-icon-selected: var(--cinder-text-default);
-    --_cinder-theme-switch-thumb: var(--cinder-surface-raised);
+    /* The raised surface in light and a lifted fill in dark, where the raised surface sits only
+       1.06:1 from the inset track and the selected segment did not read as lifted. */
+    --_cinder-theme-switch-thumb: var(--cinder-theme-switch-system-thumb);
 
     position: relative;
     display: inline-grid;
@@ -79,7 +81,12 @@
     inline-size: var(--_cinder-theme-switch-segment-inline);
     border-radius: var(--cinder-radius-full);
     background-color: var(--_cinder-theme-switch-thumb);
-    box-shadow: 0 1px 2px var(--cinder-theme-switch-thumb-shadow-color);
+    /* Every selected position carries the same edge, in the selected icon's own colour, so a thumb
+       on the sky or the night track is outlined like the one on System. */
+    box-shadow:
+      0 1px 2px var(--cinder-theme-switch-thumb-shadow-color),
+      inset 0 0 0 var(--cinder-border-width)
+        color-mix(in oklch, var(--_cinder-theme-switch-icon-selected), transparent 65%);
     pointer-events: none;
     transition: margin-inline-start var(--cinder-duration-fast, 150ms)
       var(--cinder-ease-standard, ease);
@@ -89,6 +96,15 @@
       )
       auto;
     inset-inline: 0;
+  }
+
+  /* On the neutral System track the raised thumb sits a hair from its track in dark, so the
+     chosen position also draws a 1px ring in the contrast tier inside its edge, the same mark a
+     selected SegmentedControl option carries. Sky and night keep their own tinted thumbs. */
+  .cinder-theme-switch[data-cinder-value='system'] .cinder-theme-switch__thumb {
+    box-shadow:
+      0 1px 2px var(--cinder-theme-switch-thumb-shadow-color),
+      inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
   /* ----------------------------------------
@@ -108,7 +124,9 @@
     background: transparent;
     color: var(--_cinder-theme-switch-icon);
     cursor: pointer;
-    transition: color var(--cinder-duration-fast, 150ms) var(--cinder-ease-standard, ease);
+    transition:
+      color var(--cinder-duration-fast, 150ms) var(--cinder-ease-standard, ease),
+      background-color var(--cinder-duration-fast, 150ms) var(--cinder-ease-standard, ease);
   }
 
   /* The selected icon sits on the thumb: the raised page surface on Light and System, a lifted
@@ -124,8 +142,13 @@
   }
 
   @media (hover: hover) {
+    /* The icon darkens and the segment takes a soft wash of its own colour, so the change is
+       visible on the sky and night tracks too, where a 15px icon alone barely moved. */
     .cinder-theme-switch__option[aria-checked='false']:hover:not(:disabled) {
       color: var(--_cinder-theme-switch-icon-hover);
+      /* A fifth of the icon colour: the 12% wash sat nearly on the dark track, so hover showed
+         nothing (Loupe round three). */
+      background-color: color-mix(in oklch, currentColor, transparent 80%);
     }
   }
 
@@ -141,8 +164,22 @@
  * Disabled
  * ---------------------------------------- */
 
+  /* A disabled switch is repainted with the disabled tokens whatever it is set to: the sky and
+     night tints would otherwise make it look the same as a live Light or Dark (UI-040). The
+     selection stays readable from the thumb's place and the darker selected icon. */
   .cinder-theme-switch[data-cinder-disabled] {
-    filter: grayscale(0.4);
+    --_cinder-theme-switch-track: var(--cinder-control-background-disabled);
+    --_cinder-theme-switch-track-border: var(--cinder-control-border-disabled);
+    --_cinder-theme-switch-icon: var(--cinder-text-disabled);
+    --_cinder-theme-switch-icon-hover: var(--cinder-text-disabled);
+    --_cinder-theme-switch-icon-selected: var(--cinder-text-muted);
+    --_cinder-theme-switch-thumb: var(--cinder-surface-raised);
+  }
+
+  /* The locked thumb is the raised surface on the inset track and keeps a one-border-width ring, so
+     the chosen position stays readable instead of a grey disc on a grey track. */
+  .cinder-theme-switch[data-cinder-disabled] .cinder-theme-switch__thumb {
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
   .cinder-theme-switch__option:disabled {

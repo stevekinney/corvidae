@@ -246,7 +246,7 @@
             },
             "label": {
               "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
-              "description": "Accessible name applied directly to the progressbar element when no\nvisible label element is present in the page. Required unless\n`ariaLabelledby` is supplied. Accessible name (Cinder `ariaLabel`)."
+              "description": "Accessible name applied directly to the progressbar element. Accessible name (Cinder `ariaLabel`)."
             },
             "max": {
               "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicNumber",

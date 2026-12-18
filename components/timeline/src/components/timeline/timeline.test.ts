@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { expectSharedGroupLabelTypography } from '@lostgradient/component-tooling/test/group-label-typography.test-support.ts';
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
@@ -32,6 +33,25 @@ const items: [TestTimelineEntry, TestTimelineEntry] = [
     body: 'Step ran',
   },
 ];
+
+/** Makes every element read as `width` pixels wide, on top of the cut-layout stub, and returns the undo for both. */
+function stubWidth(restoreCut: () => void, width: number, contentWidth: number): () => void {
+  const originals = new Map<string, PropertyDescriptor | undefined>();
+  for (const [name, value] of [
+    ['clientWidth', width],
+    ['scrollWidth', contentWidth],
+  ] as const) {
+    originals.set(name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name));
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
+  }
+  return () => {
+    for (const [name, original] of originals) {
+      if (original === undefined) Reflect.deleteProperty(HTMLElement.prototype, name);
+      else Object.defineProperty(HTMLElement.prototype, name, original);
+    }
+    restoreCut();
+  };
+}
 
 describe('Timeline', () => {
   test('renders an ordered list with one item per entry', () => {
@@ -136,6 +156,54 @@ describe('Timeline', () => {
     expect(container.querySelector('ol.cinder-timeline')?.getAttribute('tabindex')).toBe('0');
   });
 
+  test('a horizontal timeline that fits is no tab stop, and one that scrolls is', async () => {
+    const { stubCutLayout } = await import('@lostgradient/foundation/_internal/cut-layout-stub.ts');
+    const restoreFits = stubWidth(stubCutLayout(false), 900, 900);
+    try {
+      const { container } = render(Wrapper, { items, orientation: 'horizontal' });
+      expect(container.querySelector('ol.cinder-timeline')?.hasAttribute('tabindex')).toBe(false);
+    } finally {
+      restoreFits();
+    }
+    const restoreCut = stubWidth(stubCutLayout(true), 900, 1400);
+    try {
+      const { container } = render(Wrapper, { items, orientation: 'horizontal' });
+      expect(container.querySelector('ol.cinder-timeline')?.getAttribute('tabindex')).toBe('0');
+    } finally {
+      restoreCut();
+    }
+  });
+
+  test('a horizontal timeline in a box under 30rem draws vertically, so no step is cut at 375px', async () => {
+    const { stubCutLayout } = await import('@lostgradient/foundation/_internal/cut-layout-stub.ts');
+    const restoreNarrow = stubWidth(stubCutLayout(true), 343, 700);
+    try {
+      const { container } = render(Wrapper, { items, orientation: 'horizontal' });
+      const list = container.querySelector('ol.cinder-timeline');
+      expect(list?.getAttribute('data-cinder-orientation')).toBe('vertical');
+      expect(list?.hasAttribute('data-cinder-collapsed')).toBe(true);
+      expect(list?.hasAttribute('tabindex')).toBe(false);
+    } finally {
+      restoreNarrow();
+    }
+    const restoreWide = stubWidth(stubCutLayout(true), 640, 1000);
+    try {
+      const { container } = render(Wrapper, { items, orientation: 'horizontal' });
+      const list = container.querySelector('ol.cinder-timeline');
+      expect(list?.getAttribute('data-cinder-orientation')).toBe('horizontal');
+      expect(list?.hasAttribute('data-cinder-collapsed')).toBe(false);
+    } finally {
+      restoreWide();
+    }
+  });
+
+  test('the horizontal list pads its inline edges and fades wide enough to read at 375px', () => {
+    const css = readFileSync(new URL('./timeline.css', import.meta.url), 'utf8');
+    const rule = declarationsFor(css, ".cinder-timeline[data-cinder-orientation='horizontal']");
+    expect(rule.get('padding-inline')).toBe('var(--cinder-space-2)');
+    expect(css).toContain('--_cinder-timeline-fade-size: var(--cinder-space-12);');
+  });
+
   test('vertical timeline ol does not carry a tabindex', () => {
     const { container } = render(Wrapper, { items, orientation: 'vertical' });
     expect(container.querySelector('ol.cinder-timeline')?.hasAttribute('tabindex')).toBe(false);
@@ -186,7 +254,11 @@ describe('Timeline', () => {
       'bottom: calc( -1 * ( var(--_cinder-timeline-item-gap) + var(--_cinder-timeline-marker-offset) + var(--_cinder-timeline-marker-center-y) ) )',
     );
     expect(flat).toContain('--_cinder-timeline-item-gap: var(--cinder-space-4)');
-    expect(flat).toContain('--_cinder-timeline-marker-offset: var(--cinder-space-1)');
+    // The marker is centred on the title's first line, not parked a fixed 4px below the top: a 14px
+    // marker beside a 19.5px line sat 1.25px low.
+    expect(flat).toContain(
+      '--_cinder-timeline-marker-offset: calc( (var(--cinder-text-sm) * var(--cinder-leading-normal) - var(--_cinder-timeline-marker-size)) / 2 )',
+    );
     expect(css).not.toContain('.cinder-timeline-item::before {');
   });
 
@@ -407,5 +479,71 @@ describe('Timeline event with no timestamp', () => {
   test('draws the time when only the datetime is empty', () => {
     const { container } = render(Wrapper, { items: [{ ...items[0], datetime: '' }] });
     expect(container.querySelector('.cinder-timeline-item__time')?.textContent).toBe('10:00');
+  });
+});
+
+describe('Timeline horizontal scroll cue', () => {
+  const css = readFileSync(new URL('./timeline.css', import.meta.url), 'utf8');
+
+  test('fades the edge that has more entries past it', () => {
+    expect(css).toMatch(
+      /\[data-cinder-orientation='horizontal'\]\[data-cinder-overflows-inline-end\]\s*\{\s*mask-image/,
+    );
+    expect(css).toMatch(
+      /\[data-cinder-orientation='horizontal'\]\[data-cinder-overflows-inline-start\]\s*\{\s*mask-image/,
+    );
+  });
+});
+
+describe('Timeline round three', () => {
+  function horizontalList(container: HTMLElement): HTMLOListElement {
+    const list = container.querySelector('ol.cinder-timeline');
+    if (!(list instanceof HTMLOListElement)) throw new Error('no timeline list');
+    Object.defineProperty(list, 'scrollWidth', { configurable: true, value: 900 });
+    Object.defineProperty(list, 'clientWidth', { configurable: true, value: 300 });
+    return list;
+  }
+
+  test('End scrolls a focused horizontal timeline to its last entry, and Home back to the first', () => {
+    const { container } = render(Wrapper, { items, orientation: 'horizontal' });
+    const list = horizontalList(container);
+    const scrolls: ScrollToOptions[] = [];
+    list.scrollTo = ((options: ScrollToOptions) => {
+      scrolls.push(options);
+    }) as typeof list.scrollTo;
+
+    const end = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true });
+    list.dispatchEvent(end);
+    const home = new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true });
+    list.dispatchEvent(home);
+
+    expect(end.defaultPrevented).toBe(true);
+    expect(home.defaultPrevented).toBe(true);
+    expect(scrolls).toEqual([{ left: 600 }, { left: 0 }]);
+  });
+
+  test('a vertical timeline leaves Home and End to the browser', () => {
+    const { container } = render(Wrapper, { items });
+    const list = horizontalList(container);
+    const end = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true });
+    list.dispatchEvent(end);
+    expect(end.defaultPrevented).toBe(false);
+  });
+
+  test('a focused horizontal timeline drops its edge mask so the ring is not faded', () => {
+    const css = readFileSync(new URL('./timeline.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\[data-cinder-orientation='horizontal'\]:focus-visible:not\(\[data-cinder-masked\]\) \{[^}]*mask-image: none;/s,
+    );
+  });
+
+  test('a list-variant marker is 12px so the glyph it draws fits, and sits level with a header that has a body', () => {
+    const css = readFileSync(new URL('./timeline.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\[data-cinder-variant='list'\] \{[^}]*--_cinder-timeline-marker-size: 0\.75rem;/s,
+    );
+    expect(css).toMatch(
+      /\.cinder-timeline-item__event:has\(\.cinder-timeline-item__body\)\s*\.cinder-timeline-item__marker \{[^}]*align-self: start;/s,
+    );
   });
 });

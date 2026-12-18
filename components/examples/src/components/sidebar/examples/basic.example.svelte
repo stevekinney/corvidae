@@ -27,13 +27,19 @@
 <div style="display: flex; flex-direction: column; gap: 1rem;">
   <div>
     <Button
-      label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+      label={mobile.current
+        ? collapsed
+          ? 'Open navigation'
+          : 'Close navigation'
+        : collapsed
+          ? 'Expand sidebar'
+          : 'Collapse sidebar'}
       onclick={() => (collapsed = !collapsed)}
     />
   </div>
 
   <div
-    style="display: flex; min-height: 24rem; border: 1px solid #e5e7eb; border-radius: 0.5rem; overflow: hidden;"
+    style="display: flex; min-height: 24rem; border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-lg); overflow: hidden;"
   >
     <Sidebar bind:collapsed label="Workspace">
       {#snippet navigation()}
@@ -68,7 +74,7 @@
 
     <main style="flex: 1; padding: 1rem;">
       <p>Main content area.</p>
-      <p>Resize the viewport below 640px to see the mobile drawer behavior.</p>
+      <p>Below 640px of viewport width the navigation becomes a drawer.</p>
     </main>
   </div>
 </div>

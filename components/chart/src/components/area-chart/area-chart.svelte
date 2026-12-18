@@ -22,6 +22,7 @@
   } from '../../_internal/chart/chart-focus-ring.ts';
   import { ChartInteraction } from '../../_internal/chart/chart-interaction.svelte.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
+  import ChartState from '../_chart-state/chart-state.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { AreaChartProps } from './area-chart.types.ts';
@@ -83,6 +84,9 @@
       xAxis,
       yAxis,
       stackedArea: mode === 'stacked',
+      // An area runs edge to edge: it spans the whole axis instead of starting and stopping
+      // half a step in, which would misstate the range it covers.
+      pointPadding: 0,
       theme,
       measureText,
       measurementElement: rootElement,
@@ -182,6 +186,7 @@
   style:--_cinder-chart-background={model.theme.background}
   aria-label={label}
   aria-describedby={descriptionId}
+  aria-busy={loading || undefined}
   data-cinder-mode={mode}
 >
   {#if description}<p id={descriptionId} class="cinder-area-chart__description">
@@ -190,14 +195,27 @@
   {#if legendVisible(legendPosition, series.length) && legendPosition === 'top'}
     <div class="cinder-area-chart__legend" aria-label="Series">
       {#each series as item, index (item.id)}
-        <button
-          type="button"
-          aria-pressed={!hiddenSeriesIds.includes(item.id)}
-          onclick={() => (hiddenSeriesIds = interaction.toggleSeries(hiddenSeriesIds, item.id))}
-          ><span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
-          ></span>{item.label}</button
-        >
+        {#if series.length === 1}
+          <!-- Hiding the only series would blank the chart, so it is a plain key, not a toggle. -->
+          <div class="cinder-area-chart__legend-key">
+            <span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
+            ></span>{item.label}
+          </div>
+        {:else}
+          <button
+            type="button"
+            aria-pressed={!hiddenSeriesIds.includes(item.id)}
+            onclick={() => (hiddenSeriesIds = interaction.toggleSeries(hiddenSeriesIds, item.id))}
+            ><span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
+            ></span>{item.label}</button
+          >
+        {/if}
       {/each}
+      {#if mode === 'stacked'}
+        <small class="cinder-area-chart__legend-note"
+          >Stacked: each band adds to the one below.</small
+        >
+      {/if}
     </div>
   {/if}
   <div
@@ -206,13 +224,9 @@
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
-      <div class="cinder-area-chart__state">
-        {#if loadingContent}{@render loadingContent()}{:else}Loading chart…{/if}
-      </div>
+      <ChartState kind="loading" message="Loading chart…" content={loadingContent} />
     {:else if model.empty}
-      <div class="cinder-area-chart__state">
-        {#if empty}{@render empty()}{:else}No chart data{/if}
-      </div>
+      <ChartState kind="empty" message="No chart data" content={empty} />
     {/if}
     <svg
       viewBox={`0 0 ${interaction.measuredWidth} ${height}`}
@@ -253,7 +267,7 @@
               transform="rotate(-90)">{yAxis.label}</text
             >
           {/if}
-          {#each model.xTicks as tick (tick.label)}
+          {#each model.xTicks as tick, tickIndex (tick.label)}
             <text
               class="cinder-area-chart__tick-label"
               x={tick.x}
@@ -261,7 +275,11 @@
               transform={xAxis?.tickLabelRotation
                 ? `rotate(${xAxis.tickLabelRotation} ${tick.x} ${model.geometry.plotHeight + 20})`
                 : undefined}
-              text-anchor="middle">{tick.label}</text
+              text-anchor={tickIndex === 0 && model.xTicks.length > 1
+                ? 'start'
+                : tickIndex === model.xTicks.length - 1 && model.xTicks.length > 1
+                  ? 'end'
+                  : 'middle'}>{tick.label}</text
             >
           {/each}
           {#if xAxis?.label}
@@ -358,13 +376,14 @@
             {#if keyboardEnabled}
               {#each model.targets as target (target.id)}
                 <!-- Area charts use circle focus targets centered on the data point. -->
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (A data point takes focus so a keyboard reader reaches its value and tooltip; it does nothing when pressed, so it is an image, not a button.) -->
                 <circle
                   class="cinder-area-chart__focus-target"
                   cx={target.x}
                   cy={target.y}
                   r="8"
                   tabindex="0"
-                  role="button"
+                  role="img"
                   data-cinder-target-id={target.id}
                   data-cinder-series-id={target.seriesId}
                   data-cinder-focus-ring-active={pointFocusRing && focusRingTarget?.id === target.id
@@ -446,6 +465,7 @@
         id={`${rootId}-tooltip`}
         target={interaction.activeTarget}
         geometry={model.geometry}
+        targets={model.targets}
         content={tooltip}
       />
     {/if}
@@ -460,7 +480,7 @@
         model.tableRows.length,
         model.targets.length,
       )}
-      headers={['Series', 'X', 'Value']}
+      headers={['Series', xAxis?.label ?? 'Category', 'Value']}
       rows={model.tableRows.map((row) => ({
         id: row.id,
         header: row.seriesLabel,
@@ -473,14 +493,27 @@
   {#if legendVisible(legendPosition, series.length) && legendPosition === 'bottom'}
     <div class="cinder-area-chart__legend" aria-label="Series">
       {#each series as item, index (item.id)}
-        <button
-          type="button"
-          aria-pressed={!hiddenSeriesIds.includes(item.id)}
-          onclick={() => (hiddenSeriesIds = interaction.toggleSeries(hiddenSeriesIds, item.id))}
-          ><span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
-          ></span>{item.label}</button
-        >
+        {#if series.length === 1}
+          <!-- Hiding the only series would blank the chart, so it is a plain key, not a toggle. -->
+          <div class="cinder-area-chart__legend-key">
+            <span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
+            ></span>{item.label}
+          </div>
+        {:else}
+          <button
+            type="button"
+            aria-pressed={!hiddenSeriesIds.includes(item.id)}
+            onclick={() => (hiddenSeriesIds = interaction.toggleSeries(hiddenSeriesIds, item.id))}
+            ><span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
+            ></span>{item.label}</button
+          >
+        {/if}
       {/each}
+      {#if mode === 'stacked'}
+        <small class="cinder-area-chart__legend-note"
+          >Stacked: each band adds to the one below.</small
+        >
+      {/if}
     </div>
   {/if}
 </figure>

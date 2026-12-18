@@ -14,7 +14,7 @@ import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 // so we register happy-dom's globals first and then dynamic-import testing-library below.
 setupHappyDom();
 
-const { render, fireEvent, waitFor, cleanup } = await import('@testing-library/svelte');
+const { render, fireEvent, waitFor, cleanup, within } = await import('@testing-library/svelte');
 
 // Unmount renders between tests; the shared document.body otherwise leaks
 // activeElement and nodes into later files (check:test-cleanup).
@@ -1097,7 +1097,13 @@ describe('Input — required marker', () => {
     const marker = container.querySelector('.cinder-_required-marker');
     expect(marker).not.toBeNull();
     expect(marker?.getAttribute('aria-hidden')).toBe('true');
+    // The asterisk is generated content, so the marker adds nothing to the label's text or the
+    // field's name: a consumer finds the field by its label alone, and the control's own required
+    // state is what a screen reader announces.
     expect(marker?.textContent).toBe('');
+    expect(container.querySelector('input')?.required).toBe(true);
+    expect(within(container).getByRole('textbox', { name: 'Name' })).not.toBeNull();
+    expect(within(container).getByLabelText('Name')).not.toBeNull();
   });
 
   test('omits the marker when not required', () => {
@@ -1292,5 +1298,59 @@ describe('Input keeps its native element across addon toggles', () => {
       expect(input.selectionStart).toBe(1);
       expect(input.selectionEnd).toBe(4);
     });
+  });
+});
+
+describe('Input accessible name', () => {
+  test('warns in development when a placeholder is the only name', () => {
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(Input, { props: { id: 'unnamed', value: '', placeholder: 'Enter a token' } });
+      expect(warnSpy.mock.calls.map((call) => String(call[0])).join('\n')).toContain(
+        'id="unnamed" has a placeholder but no accessible name',
+      );
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  test('stays quiet for a label, an aria-label or an aria-labelledby', () => {
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(Input, { props: { id: 'labelled', value: '', label: 'Token', placeholder: 'x' } });
+      render(Input, {
+        props: { id: 'aria-labelled', value: '', 'aria-label': 'Token', placeholder: 'x' },
+      });
+      render(Input, {
+        props: { id: 'aria-by', value: '', 'aria-labelledby': 'somewhere', placeholder: 'x' },
+      });
+      expect(warnSpy).not.toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+});
+
+describe('Input bare variant resting edge', () => {
+  test('an editable bare input keeps a quiet underline at rest', async () => {
+    const css = await Bun.file(new URL('./input.css', import.meta.url)).text();
+    const rule = css.match(
+      /\.cinder-input\[data-cinder-variant='bare'\]:not\(:disabled\):not\(\[readonly\]\)[^{]*\{([^}]*)\}/,
+    );
+    // A gradient line inset by the padding, so it never reaches past the container's edge the way
+    // the box's own border does (the title's negative margin pulls that box out by the padding).
+    expect(rule?.[1]).toContain('var(--cinder-border-control-quiet)');
+    expect(rule?.[1]).toContain('background-size: calc(100% - 2 * var(--cinder-space-2))');
+    expect(rule?.[1]).not.toContain('border-block-end-color');
+  });
+});
+
+describe('Input bare variant text edge', () => {
+  // The title's padding put its text 9px inside the edge the labels and fields around it share.
+  test('is pulled back by its padding and border so its text sits on the container edge', async () => {
+    const css = await Bun.file(new URL('./input.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-input\[data-cinder-variant='bare'\]\s*\{[^}]*margin-inline-start:\s*calc\(\s*-1 \* \(var\(--cinder-space-2\) \+ var\(--cinder-border-width\)\)\s*\);/,
+    );
   });
 });

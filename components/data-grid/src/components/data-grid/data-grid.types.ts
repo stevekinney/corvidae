@@ -55,7 +55,11 @@ type DataGridBaseColumnDef<TRow> = {
   minWidth?: number;
   /** Maximum pixel width used by sizing resolution. */
   maxWidth?: number;
-  /** Pin this column to the left or right edge of the horizontal scroller. */
+  /**
+   * Pin this column to the left or right edge of the horizontal scroller. Pinned columns may take
+   * half of the grid's width together; when they would take more (a phone), none pins and every
+   * column scrolls, so the unpinned columns stay reachable.
+   */
   pin?: DataGridColumnPin;
   /**
    * Render body cells in this column as row headers (`role="rowheader"`).
@@ -63,6 +67,12 @@ type DataGridBaseColumnDef<TRow> = {
    * value returned by `getRowId`.
    */
   rowHeader?: boolean;
+  /**
+   * Inline alignment of the header and the body cells. Set `'end'` for numbers, amounts and
+   * durations: the text aligns to the end edge and uses tabular figures, so digits line up by
+   * place. Defaults to `'start'`.
+   */
+  align?: 'start' | 'end';
   /** Enables header-click sorting for this column. */
   sortable?: boolean;
   /**

@@ -7,6 +7,7 @@
 <script lang="ts">
   import Button from '@lostgradient/button/components/button/button.svelte';
   import ErrorState from '@lostgradient/error-state/components/error-state/error-state.svelte';
+  import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import Link from '@lostgradient/link/components/link/link.svelte';
   import Select from '@lostgradient/select/components/select/select.svelte';
   import type { SelectOption } from '@lostgradient/select/components/select/select.types.ts';
@@ -88,11 +89,11 @@
   data-cinder-secret-state={failed ? 'failed' : empty ? 'empty' : 'ready'}
 >
   {#if failed}
-    <!-- The field's label as every other state draws it, required dot included. -->
+    <!-- The field's label as every other state draws it, required marker included. -->
     <p class="cinder-form-field__label cinder-schema-form__secret-label">
       {label}
       {#if required}
-        <span class="cinder-_required-marker" aria-hidden="true"></span>
+        <RequiredMarker />
       {/if}
     </p>
     <!-- The keys failed to load: Cinder's one-row failure, its glyph, the words and its own retry. -->

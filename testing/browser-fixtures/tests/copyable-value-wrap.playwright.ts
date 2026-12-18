@@ -64,7 +64,7 @@ test('separator hints wrap an address as a unit and keep the button on its last 
   await expect(control).toHaveCSS('user-select', 'none');
   await expect(page.getByTestId('address')).toHaveCSS('user-select', 'auto');
 
-  const { lines, buttonTop, lineHeight } = await value.evaluate((element) => {
+  const { lines, buttonCentre, lineHeight } = await value.evaluate((element) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) =>
         node.parentElement?.closest('.cinder-copyable-value__control')
@@ -89,9 +89,12 @@ test('separator hints wrap an address as a unit and keep the button on its last 
         previous = rect;
       }
     }
+    const buttonBox = element.querySelector('button')!.getBoundingClientRect();
     return {
       lines,
-      buttonTop: element.querySelector('button')!.getBoundingClientRect().top,
+      // The inline button is a 24px box that hands its extra room back through negative margins,
+      // so it is read by its centre, which sits on the line it ends.
+      buttonCentre: buttonBox.top + buttonBox.height / 2,
       lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
     };
   });
@@ -100,6 +103,6 @@ test('separator hints wrap an address as a unit and keep the button on its last 
   const last = lines.at(-1)!;
   // Range bounds describe the text; the line also includes the CSS leading around it.
   const halfLeading = Math.max(0, lineHeight - (last.bottom - last.top)) / 2;
-  expect(buttonTop).toBeGreaterThanOrEqual(last.top - halfLeading);
-  expect(buttonTop).toBeLessThan(last.bottom + halfLeading);
+  expect(buttonCentre).toBeGreaterThanOrEqual(last.top - halfLeading);
+  expect(buttonCentre).toBeLessThan(last.bottom + halfLeading);
 });

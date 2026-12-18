@@ -211,7 +211,7 @@ Arrow Up, Arrow Down, Home, End, Enter and Escape behave as they do for a text f
 | `listboxId` | `string` | no | — | Stable listbox id. Defaults to a generated component id. |
 | `offset` | `number` | no | — | Distance in px between the caret and menu. Default `6`. |
 | `open` | `boolean` | no | — | Open state. Bindable. Default `false`. |
-| `placement` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` \| `"top-start"` \| `"top-end"` \| `"bottom-start"` \| `"bottom-end"` | no | — | Caret-relative placement. Default `'bottom-start'`. |
+| `placement` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` \| `"top-start"` \| `"top-end"` \| `"bottom-start"` \| `"bottom-end"` \| `"right-start"` \| `"right-end"` \| `"left-start"` \| `"left-end"` | no | — | Caret-relative placement. Default `'bottom-start'`. |
 | `query` | `string` | no | — | Query text after the trigger character. Bindable. Default `''`. |
 | `anchor` | `(opaque)` | yes | — | The caret-position anchor: a text field, or a caret source (`{ element, getCaretRect }`) for a `contenteditable` or any host that measures its own caret. `caretIndex` and `onComplete` are for text fields only. Not expressible in JSON Schema; see the component types for the signature. |
 | `empty` | `(opaque)` | no | — | Optional empty state rendered after item registration settles. Not expressible in JSON Schema; see the component types for the signature. |

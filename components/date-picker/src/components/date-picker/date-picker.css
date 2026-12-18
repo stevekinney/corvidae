@@ -24,13 +24,29 @@
     grid-template-columns: 1fr auto;
     align-items: center;
     min-height: var(--cinder-control-height-md);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     background: var(--cinder-surface-raised);
   }
 
   .cinder-date-picker__control[data-invalid] {
     border-color: var(--cinder-control-border-invalid);
+  }
+
+  /* The frame, the value and the button all go quiet together: a disabled field is recognisable
+     from the frame alone, not only from a dimmed icon. */
+  .cinder-date-picker__control:has(.cinder-date-picker__input:disabled) {
+    background: var(--cinder-control-background-disabled);
+    border-color: var(--cinder-control-border-disabled);
+  }
+
+  .cinder-date-picker__input:disabled {
+    color: var(--cinder-text-disabled);
+    cursor: not-allowed;
+  }
+
+  .cinder-date-picker__input:disabled::placeholder {
+    color: var(--cinder-text-disabled);
   }
 
   .cinder-date-picker__input {
@@ -51,12 +67,46 @@
   .cinder-date-picker__trigger {
     appearance: none;
     border: 0;
-    border-inline-start: 1px solid var(--cinder-border-muted);
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     background: transparent;
     color: var(--cinder-text-muted);
     block-size: 100%;
     inline-size: 2.25rem;
     cursor: pointer;
+  }
+
+  /* The button's fill (hover, press, open) stops at the field's rounded inline end instead of
+     painting a square corner over its border. */
+  .cinder-date-picker__trigger:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    border-top-right-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
+    border-bottom-right-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
+  }
+
+  .cinder-date-picker__trigger:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    border-top-left-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
+    border-bottom-left-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
+  }
+
+  /* The calendar button answers a pointer and a press, as an icon Button does. */
+  .cinder-date-picker__trigger:not(:disabled):hover {
+    background: var(--cinder-surface-hover);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-date-picker__trigger:not(:disabled):active {
+    background: var(--cinder-surface-pressed);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-date-picker__trigger:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
   @media (any-pointer: coarse) {
@@ -96,17 +146,26 @@
 
   .cinder-date-picker__time-input {
     min-height: var(--cinder-control-height-sm);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     background: var(--cinder-control-background);
     color: var(--cinder-text-default);
     padding: var(--cinder-space-1) var(--cinder-space-2);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
   }
 
   .cinder-date-picker__description {
     margin: 0;
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
+  }
+
+  /* The glyph and the message sit on one line: this restates the shared error layout on the
+     component's own class so no ancestor display rule can stack the glyph above the words. */
+  .cinder-date-picker__error.cinder-form-field__error {
+    display: flex;
+    align-items: flex-start;
+    column-gap: var(--cinder-space-1-5);
   }
 
   .cinder-date-picker__error {

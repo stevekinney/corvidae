@@ -23,8 +23,8 @@
   idempotencyKey="card-failed"
   state="pending"
   failure={{
-    summary: "Couldn't deny.",
-    detail: "Interborough couldn't reach the agent. Nothing changed.",
+    summary: 'Couldn’t deny.',
+    detail: 'The server couldn’t reach the agent. Nothing changed.',
   }}
   onResolve={() => undefined}
 />

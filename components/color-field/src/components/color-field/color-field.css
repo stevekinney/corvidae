@@ -45,6 +45,24 @@
     cursor: not-allowed;
   }
 
+  /* The swatch is a button, so it answers a pointer and a press: a ring that thickens on hover
+     and a nudge in on press, drawn on the swatch so the button needs no face of its own. */
+  .cinder-color-field__swatch-button:not(:disabled):hover .cinder-color-field__swatch {
+    box-shadow:
+      inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),
+      0 0 0 var(--cinder-border-width) var(--cinder-border-control-hover);
+  }
+
+  /* The same answer on the button itself, so the control reports a hover on the element that
+     takes the click, not only on the swatch it holds. */
+  .cinder-color-field__swatch-button:not(:disabled):hover {
+    box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-control-hover);
+  }
+
+  .cinder-color-field__swatch-button:not(:disabled):active .cinder-color-field__swatch {
+    transform: scale(0.92);
+  }
+
   .cinder-color-field__swatch-button:focus-visible {
     outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
     outline-offset: 1px;
@@ -57,8 +75,34 @@
     block-size: 100%;
     border-radius: inherit;
     background-color: var(--cinder-color-field-swatch, transparent);
+    /* A hairline ring drawn over the colour, so a white swatch on a light field, or a near-black
+       one on a dark field, still has an edge whatever value the field holds. */
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
     pointer-events: none;
   }
+
+  /* A disabled field dims its swatch with the rest of the control, so the colour never reads as
+     live, but it keeps its hue: the swatch is the preview and must still match the value text. A
+     grey swatch beside "#ef4444" contradicted the field. A read-only field is not disabled and
+     keeps its colour undimmed (its swatch button is only inert, not greyed). */
+  .cinder-color-field__swatch-button:disabled:not([data-cinder-readonly])
+    .cinder-color-field__swatch {
+    /* A filter, not an opacity: a disabled state is never faded (COR-2303). */
+    filter: saturate(0.55);
+  }
+
+  /* The popover sizes to its content, which measures the picker's percentage width as zero and
+     wraps every readout, so the picker inside it takes a definite width. */
+  .cinder-color-field__picker.cinder-color-picker {
+    inline-size: 20rem;
+  }
+
+  .cinder-color-field__swatch-button[data-cinder-readonly] {
+    cursor: default;
+  }
+
+  /* The hover and press cues sit on the inner swatch (the button has no face), so they are
+     guarded by `:not(:disabled)` above and a disabled swatch never answers a pointer. */
 
   .cinder-color-field__swatch[data-cinder-empty] {
     /* "No color" affordance: a diagonal hatch reads as "nothing selected"

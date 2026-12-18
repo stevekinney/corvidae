@@ -1,5 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '@lostgradient/grid/components/grid/grid.css';
+@import '@lostgradient/checkbox/components/checkbox/checkbox.css';
 @layer cinder.components {
   /* ========================================
  * GRID LIST
@@ -167,9 +168,9 @@
   /* ----------------------------------------
  * Selection — a selectable item draws a corner checkbox and, once selected, an outline.
  * The checkbox wrapper carries `data-cinder-stretched-link-escape`, so a press on it
- * toggles selection instead of following the link. It is hidden at rest and shown on
- * hover, on focus, under a coarse pointer, and on every item while the list has a
- * selection (`data-cinder-selecting`, set by GridList).
+ * toggles selection instead of following the link. It is always drawn: a box hidden until
+ * hover left every card with a blank gutter and no sign it could be selected. (GridList still
+ * sets `data-cinder-selecting` while any item is selected, as a styling hook.)
  * ---------------------------------------- */
 
   /* Where the box sits follows what it overlays, so it never covers the title:
@@ -204,7 +205,6 @@
     inline-size: fit-content;
     margin-inline: var(--cinder-space-4) auto;
     z-index: 1;
-    opacity: 0;
   }
 
   /* A block-level field, so the wrapper's line box adds no strut above or below the box. */
@@ -243,19 +243,6 @@
     line-height: var(--cinder-leading-normal);
   }
 
-  .cinder-grid-list__item:hover .cinder-grid-list__select,
-  .cinder-grid-list__item:focus-within .cinder-grid-list__select,
-  .cinder-grid-list__item[data-cinder-selected] .cinder-grid-list__select,
-  .cinder-grid-list[data-cinder-selecting] .cinder-grid-list__select {
-    opacity: 1;
-  }
-
-  @media (any-pointer: coarse) {
-    .cinder-grid-list__item .cinder-grid-list__select {
-      opacity: 1;
-    }
-  }
-
   /* ----------------------------------------
  * Highlighted — marks an item that wants attention, such as one just uploaded. It colors the
  * border from the accent and is never the only signal: pair it with text or a badge.
@@ -268,8 +255,34 @@
     border-color: var(--cinder-accent-border);
   }
 
-  /* The outline sits over the item's border, so a selected item keeps its size. */
+  /* A colour alone is no signal (on dark, a pale accent border is nearly the plain one), so a
+     highlighted card also wears a solid accent bar across its top edge: a shape cue that survives
+     greyscale and colour-blindness. It takes no layout, sits over the border and any bleeding
+     image, and never takes a press. */
+  .cinder-grid-list__item[data-cinder-highlighted]::before {
+    content: '';
+    position: absolute;
+    /* The overlay is the whole card's border box with the card's own radius, and the bar is a strip
+       painted along its top edge, so the bar is clipped to the card's rounded corners instead of
+       squaring them off. */
+    inset: calc(var(--cinder-border-width) * -1);
+    z-index: 1;
+    border-radius: var(--cinder-radius-lg);
+    background: linear-gradient(var(--cinder-accent-solid) 0 0) no-repeat top / 100%
+      var(--cinder-space-1);
+    pointer-events: none;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-grid-list__item[data-cinder-highlighted]::before {
+      background: linear-gradient(Highlight 0 0) no-repeat top / 100% var(--cinder-space-1);
+    }
+  }
+
+  /* The outline sits over the item's border, so a selected item keeps its size. Its fill is tinted
+     too, so selection survives without the outline and stays distinct from a focused card. */
   .cinder-grid-list .cinder-grid-list__item[data-cinder-selected] {
+    background: var(--cinder-accent-soft-background);
     border-color: var(--cinder-accent-solid);
     outline: var(--cinder-ring-width) solid var(--cinder-accent-solid);
     outline-offset: calc(var(--cinder-border-width) * -1);

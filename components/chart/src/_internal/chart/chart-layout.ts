@@ -6,6 +6,14 @@ import type { ChartGeometry } from './chart-model-utilities.ts';
 const CHART_OUTER_PADDING = 16;
 const CHART_GUIDE_GAP = 8;
 const CHART_AXIS_TITLE_GAP = 12;
+/**
+ * The least inline-end room a chart keeps beyond its plot: the same outer padding the inline-start
+ * side keeps, so the plot never sits visibly off-centre in its container. A last tick label wider
+ * than this grows it, because that label is centred on the plot's end.
+ */
+const CHART_END_GUTTER = CHART_OUTER_PADDING;
+/** Space left under an x-axis title: the title already sits clear of the ticks above it. */
+const CHART_AXIS_TITLE_BOTTOM_PADDING = 4;
 export const HORIZONTAL_CATEGORY_LABEL_GAP = 8;
 const HORIZONTAL_CATEGORY_LABEL_OUTER_PADDING = 8;
 const MAXIMUM_HORIZONTAL_CATEGORY_LABEL_FRACTION = 0.4;
@@ -24,6 +32,12 @@ export type ChartGeometryOptions = {
   /** Invalidates cached measurements after web-font loading changes. */
   measurementVersion?: number | undefined;
   xTickPosition?: 'top' | 'bottom';
+  /**
+   * A fixed inline-end margin in place of the end gutter and the last tick label's overhang. For a
+   * cell chart (a heatmap) whose labels are centred on cells inside the plot, so the plot can run
+   * to the edge of its container.
+   */
+  endMargin?: number | undefined;
 };
 
 export function createChartGeometry(
@@ -77,7 +91,7 @@ export function createChartGeometry(
     Math.ceil(firstXTickWidth / 2) + CHART_GUIDE_GAP,
   );
   const endpointRightMargin = Math.max(
-    CHART_OUTER_PADDING,
+    CHART_END_GUTTER,
     Math.ceil(lastXTickWidth / 2) + CHART_GUIDE_GAP,
   );
   const marginLeft = Math.min(
@@ -91,13 +105,16 @@ export function createChartGeometry(
           CHART_OUTER_PADDING + xTickHeight + CHART_GUIDE_GAP + xAxisTitleHeight,
         )
       : CHART_OUTER_PADDING;
-  const marginRight = endpointRightMargin;
+  const marginRight = options.endMargin ?? endpointRightMargin;
   const marginBottom =
     options.xTickPosition === 'top'
       ? CHART_OUTER_PADDING
       : Math.min(
           Math.max(CHART_OUTER_PADDING, Math.floor(height * 0.45)),
-          CHART_OUTER_PADDING + xTickHeight + CHART_GUIDE_GAP + xAxisTitleHeight,
+          (xAxisTitleHeight > 0 ? CHART_AXIS_TITLE_BOTTOM_PADDING : CHART_OUTER_PADDING) +
+            xTickHeight +
+            CHART_GUIDE_GAP +
+            xAxisTitleHeight,
         );
   return {
     plotWidth: Math.max(1, width - marginLeft - marginRight),
@@ -154,6 +171,25 @@ export function createHorizontalCategoryLabelLayout(
       truncateHorizontalCategoryLabel(label, availableLabelWidth, measurementFor),
     ),
   };
+}
+
+/** Estimated width of one glyph of an axis label, in pixels (the `xs` size at 0.6 em). */
+const ESTIMATED_AXIS_GLYPH_WIDTH = 7.2;
+/** Least clear space kept between two neighbouring axis labels, in pixels. */
+const MINIMUM_AXIS_LABEL_GAP = 12;
+
+/**
+ * The stride that keeps every shown axis label clear of its neighbours: `1` shows every label,
+ * `2` every second one, and so on. `count` evenly spaced labels share `availableWidth`, so a
+ * narrow chart or long labels thin the axis out instead of printing them edge to edge.
+ */
+export function axisLabelStride(labels: readonly string[], availableWidth: number): number {
+  if (labels.length <= 1) return 1;
+  let widest = 0;
+  for (const label of labels) widest = Math.max(widest, label.length);
+  const slotWidth = Math.max(1, availableWidth) / labels.length;
+  const needed = widest * ESTIMATED_AXIS_GLYPH_WIDTH + MINIMUM_AXIS_LABEL_GAP;
+  return Math.max(1, Math.ceil(needed / slotWidth));
 }
 
 export function observeChartFontLoading(onFontsChanged: () => void): () => void {

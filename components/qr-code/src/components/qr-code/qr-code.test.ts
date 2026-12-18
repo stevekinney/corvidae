@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { join } from 'node:path';
 
 import { setupHappyDom } from '@lostgradient/testing';
@@ -52,6 +52,13 @@ describe('QrCode', () => {
     expect(css).not.toContain('--cinder-qr-code-');
   });
 
+  test('the white tile has a hairline edge outside its box, so it reads as a tile on a white page', async () => {
+    const css = await Bun.file(qrCodeCssPath).text();
+    expect(css).toMatch(
+      /\.cinder-qr-code \{[^}]*box-shadow: 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-strong\)/s,
+    );
+  });
+
   test('generated svg uses currentColor fills for themeable rendering', () => {
     const { container } = render(QrCode, { props: { value: 'https://example.com' } });
     const svgMarkup = container.querySelector('.cinder-qr-code svg')?.outerHTML ?? '';
@@ -79,7 +86,7 @@ describe('QrCode', () => {
     const oversizedButValidPayload = 'a'.repeat(1273);
 
     const { container } = render(QrCode, {
-      props: { value: oversizedButValidPayload, errorCorrectionLevel: 'H' },
+      props: { value: oversizedButValidPayload, errorCorrectionLevel: 'H', size: 480 },
     });
 
     const element = container.querySelector('.cinder-qr-code');
@@ -101,5 +108,36 @@ describe('QrCode', () => {
     const errorMark = element?.querySelector('.cinder-qr-code__error-mark');
     expect(errorMark).not.toBeNull();
     expect(errorMark?.textContent).toBe('!');
+  });
+});
+
+describe('QrCode quiet zone', () => {
+  const viewBoxFor = (margin: number): string => {
+    const { container } = render(QrCode, { props: { value: 'https://example.com', margin } });
+    return container.querySelector('svg')?.getAttribute('viewBox') ?? '';
+  };
+
+  test('a margin below four modules is raised to the four scanners need', () => {
+    expect(viewBoxFor(0)).toBe(viewBoxFor(4));
+    expect(viewBoxFor(2)).toBe(viewBoxFor(4));
+  });
+
+  test('a wider margin is kept', () => {
+    const side = (viewBox: string): number => Number(viewBox.split(' ')[2]);
+    expect(side(viewBoxFor(6))).toBe(side(viewBoxFor(4)) + 4);
+  });
+});
+
+describe('QrCode module size', () => {
+  test('warns in development when the size would draw modules too small to scan', () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(QrCode, { props: { value: 'a'.repeat(1273), errorCorrectionLevel: 'H' } });
+      expect(warn.mock.calls.some((call) => String(call[0]).includes('[cinder/QrCode]'))).toBe(
+        true,
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

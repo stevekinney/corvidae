@@ -41,3 +41,17 @@ describe('the terminal stylesheet', () => {
     expect(css).not.toMatch(/\.cinder-terminal__viewport:focus-within/);
   });
 });
+
+describe('the terminal toolbar and screen (round three)', () => {
+  test('the destructive tools wrap as one unit and start at the inline start like the other tools', () => {
+    const rule = declarations('.cinder-terminal__inspection-destructive');
+    expect(rule).toContain('flex-wrap: wrap');
+    expect(rule).not.toContain('margin-inline-start');
+  });
+
+  test('the screen is set off from the frame by a hairline above and below', () => {
+    expect(declarations('.cinder-terminal__screen')).toContain(
+      'border-block: var(--cinder-border-width) solid var(--cinder-border-muted)',
+    );
+  });
+});

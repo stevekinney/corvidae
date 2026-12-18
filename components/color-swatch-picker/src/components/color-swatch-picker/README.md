@@ -38,6 +38,7 @@ Presents a fixed palette of color swatches for constrained color selection.
 | `class` | `string` | no | — | Additional classes merged into the listbox `<ul>`. |
 | `disabled` | `boolean` | no | — | Disables the entire listbox. Keyboard activation and clicks are ignored. |
 | `label` | `string` | yes | — | Accessible name for the listbox. Required — `role="listbox"` needs a label so screen readers can announce the control's purpose. |
+| `labelVisible` | `boolean` | no | `false` | Draw `label` as visible text above the swatches, so a person can see what the palette chooses; the listbox is named by it. Leave it off where a heading or a field label beside the picker already says so. |
 | `layout` | `"grid"` \| `"stack"` | no | — | Layout direction. Default `'grid'`. Note: grid layout uses one-dimensional DOM-order navigation for both ArrowLeft/Right and ArrowUp/Down. True column-aware navigation is not implemented in v1 — see a11y memo. |
 | `shape` | `"circle"` \| `"square"` | no | — | Visual shape of each swatch. Default `'circle'`. |
 | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` | no | — | Swatch dimension token. Default `'md'`. |

@@ -1,6 +1,10 @@
 /// <reference lib="dom" />
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 
+import {
+  DEFAULT_TEST_VIEWPORT,
+  setTestViewportWidth,
+} from '@lostgradient/component-tooling/test/viewport.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 import type {
   ChartMarkContext,
@@ -52,6 +56,8 @@ describe('AreaChart', () => {
     const { container } = render(AreaChart, { label: 'Usage trend', series });
 
     expect(container.querySelector('.cinder-area-chart__area')).not.toBeNull();
+    // The wrapper clips the table: sr-only on a display:table box alone widened the page.
+    expect(container.querySelector('table')?.className).not.toContain('cinder-sr-only');
     expect(container.querySelector('.cinder-sr-only table')).not.toBeNull();
   });
 
@@ -216,7 +222,7 @@ describe('AreaChart', () => {
     // interactive descendants (nested-interactive axe violation).
     expect(svg?.getAttribute('role')).toBeNull();
     // The interactive buttons must still be present and focusable.
-    const buttons = container.querySelectorAll('[role="button"][tabindex="0"]');
+    const buttons = container.querySelectorAll('[role="img"][tabindex="0"]');
     expect(buttons.length).toBeGreaterThan(0);
   });
 
@@ -241,7 +247,7 @@ describe('AreaChart', () => {
 
     // The svg itself is aria-hidden while loading; nothing inside it may be
     // reachable by keyboard, or a Tab press lands on a hidden focus target.
-    expect(container.querySelectorAll('[role="button"][tabindex="0"]').length).toBe(0);
+    expect(container.querySelectorAll('[role="img"][tabindex="0"]').length).toBe(0);
     expect(container.querySelectorAll('.cinder-area-chart__area').length).toBe(0);
   });
 
@@ -261,7 +267,7 @@ describe('AreaChart', () => {
       series,
     });
 
-    await fireEvent.focus(getByRole('button', { name: 'Usage, Jan, 30' }));
+    await fireEvent.focus(getByRole('img', { name: 'Usage, Jan, 30' }));
     expect(queryByText('Jan: 30')).toBeTruthy();
 
     await rerender({ label: 'Usage trend', loading: true, tooltip: true, series });
@@ -284,7 +290,7 @@ describe('AreaChart', () => {
       tooltip: true,
       series,
     });
-    const target = getByRole('button', { name: 'Usage, Jan, 30' });
+    const target = getByRole('img', { name: 'Usage, Jan, 30' });
 
     await fireEvent.focus(target);
     expect(queryByText('Jan: 30')).toBeTruthy();
@@ -293,9 +299,23 @@ describe('AreaChart', () => {
     expect(queryByText('Jan: 30')).toBeNull();
   });
 
+  test('a point tooltip stays a floating label on a phone, never a docked sheet', async () => {
+    setTestViewportWidth(375);
+    try {
+      const { getByRole } = render(AreaChart, { label: 'Usage trend', tooltip: true, series });
+      await fireEvent.focus(getByRole('img', { name: 'Usage, Jan, 30' }));
+      const tooltip = document.body.querySelector('[role="tooltip"]');
+      expect(tooltip).not.toBeNull();
+      expect(tooltip?.closest('[data-cinder-sheet]')).toBeNull();
+      expect(document.body.querySelector('dialog.cinder-drawer')).toBeNull();
+    } finally {
+      setTestViewportWidth(DEFAULT_TEST_VIEWPORT.width);
+    }
+  });
+
   test('keyboard focus renders one visual-only SVG focus-ring layer', async () => {
     const { container, getByRole } = render(AreaChart, { label: 'Usage trend', series });
-    const target = getByRole('button', { name: 'Usage, Jan, 30' });
+    const target = getByRole('img', { name: 'Usage, Jan, 30' });
 
     await fireEvent.focus(target);
     expect(container.querySelector('.cinder-area-chart__focus-ring-layer')).toBeNull();
@@ -322,7 +342,7 @@ describe('AreaChart', () => {
       tooltip: true,
       series,
     });
-    const target = getByRole('button', { name: 'Usage, Jan, 30' });
+    const target = getByRole('img', { name: 'Usage, Jan, 30' });
 
     await fireEvent.keyDown(window, { key: 'Tab' });
     await fireEvent.focus(target);
@@ -343,7 +363,7 @@ describe('AreaChart', () => {
       tooltip: true,
       series,
     });
-    const target = getByRole('button', { name: 'Usage, Jan, 30' });
+    const target = getByRole('img', { name: 'Usage, Jan, 30' });
 
     await fireEvent.keyDown(window, { key: 'Tab' });
     await fireEvent.focus(target);
@@ -363,7 +383,7 @@ describe('AreaChart', () => {
       tooltip: true,
       series,
     });
-    const target = getByRole('button', { name: 'Usage, Jan, 30' });
+    const target = getByRole('img', { name: 'Usage, Jan, 30' });
 
     await fireEvent.keyDown(window, { key: 'Tab' });
     await fireEvent.focus(target);
@@ -384,8 +404,8 @@ describe('AreaChart', () => {
       tooltip: true,
       series,
     });
-    const firstTarget = getByRole('button', { name: 'Usage, Jan, 30' });
-    const secondTarget = getByRole('button', { name: 'Storage, Jan, 15' });
+    const firstTarget = getByRole('img', { name: 'Usage, Jan, 30' });
+    const secondTarget = getByRole('img', { name: 'Storage, Jan, 15' });
 
     await fireEvent.focus(firstTarget);
     expect(container.querySelector('.cinder-area-chart__focus-ring-layer')).toBeNull();
@@ -404,8 +424,8 @@ describe('AreaChart', () => {
       tooltip: true,
       series,
     });
-    const focusedTarget = getByRole('button', { name: 'Usage, Jan, 30' });
-    const hoveredTarget = getByRole('button', { name: 'Storage, Jan, 15' });
+    const focusedTarget = getByRole('img', { name: 'Usage, Jan, 30' });
+    const hoveredTarget = getByRole('img', { name: 'Storage, Jan, 15' });
     const hitSurface = container.querySelector('.cinder-area-chart__hit-surface');
 
     await fireEvent.focus(focusedTarget);
@@ -449,5 +469,30 @@ describe('AreaChart', () => {
     await fireEvent.click(getByRole('button', { name: 'Usage' }));
     await fireEvent.click(getByRole('button', { name: 'Storage' }));
     expect(getByText('No chart data')).toBeTruthy();
+  });
+});
+
+describe('AreaChart tooltip placement', () => {
+  test('the readout for a point at the plot start opens toward the plot, clear of the y axis', async () => {
+    const { getByRole } = render(AreaChart, { label: 'Usage trend', tooltip: true, series });
+    await fireEvent.focus(getByRole('img', { name: 'Usage, Jan, 30' }));
+    const panel = document.body.querySelector('[data-cinder-placement]');
+    // Beside the point on the plot side, lined up below a rising series: never over the axis.
+    expect(panel?.getAttribute('data-cinder-placement')).toBe('right-start');
+  });
+});
+
+describe('AreaChart legend', () => {
+  test('a stacked chart says its bands add up', () => {
+    const { container } = render(AreaChart, { label: 'Usage trend', mode: 'stacked', series });
+    expect(container.querySelector('.cinder-area-chart__legend-note')?.textContent).toContain(
+      'Stacked',
+    );
+  });
+
+  test('a one-series legend is a plain key with nothing to press', () => {
+    const { container } = render(AreaChart, { label: 'Usage trend', series: [series[0]!] });
+    expect(container.querySelector('.cinder-area-chart__legend-key')).not.toBeNull();
+    expect(container.querySelector('.cinder-area-chart__legend button')).toBeNull();
   });
 });

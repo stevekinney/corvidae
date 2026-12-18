@@ -59,11 +59,35 @@ describe('Alert rendering', () => {
     },
   );
 
-  test('an alert without a heading draws no glyph of its own and no heading or body wrapper', () => {
+  test.each(['info', 'success', 'warning', 'danger'] as const)(
+    'a %s alert without a heading still draws its glyph, so severity is not tint alone',
+    (variant) => {
+      const { container } = render(Alert, { props: { variant, children: textSnippet('x') } });
+      expect(container.querySelector('.cinder-alert__icon svg')).not.toBeNull();
+    },
+  );
+
+  test('the four variants draw four different glyphs', () => {
+    const shapes = (['info', 'success', 'warning', 'danger'] as const).map((variant) => {
+      const { container } = render(Alert, { props: { variant, children: textSnippet('x') } });
+      const markup = container.querySelector('.cinder-alert__icon svg')?.innerHTML;
+      cleanup();
+      return markup;
+    });
+    expect(new Set(shapes).size).toBe(4);
+  });
+
+  test('icon={false} opts out of the glyph', () => {
+    const { container } = render(Alert, {
+      props: { variant: 'danger', icon: false, children: textSnippet('429') },
+    });
+    expect(container.querySelector('.cinder-alert__icon')).toBeNull();
+  });
+
+  test('an alert without a heading has no heading or body wrapper', () => {
     const { container } = render(Alert, {
       props: { variant: 'danger', children: textSnippet('429') },
     });
-    expect(container.querySelector('.cinder-alert__icon')).toBeNull();
     expect(container.querySelector('.cinder-alert__heading')).toBeNull();
     expect(container.querySelector('.cinder-alert__body')).toBeNull();
   });
@@ -82,7 +106,12 @@ describe('Alert rendering', () => {
 
   test('actions render at the right edge, after the content and before the dismiss button', () => {
     const { container } = render(Alert, {
-      props: { dismissible: true, actions: textSnippet('Try again'), children: textSnippet('x') },
+      props: {
+        dismissible: true,
+        icon: false,
+        actions: textSnippet('Try again'),
+        children: textSnippet('x'),
+      },
     });
     const root = container.querySelector('.cinder-alert')!;
     const order = [...root.children].map((child) => child.className.split(' ')[0]);
@@ -232,11 +261,11 @@ describe('Alert rendering', () => {
     expect(bare.container.querySelector('.cinder-alert__actions')).toBeNull();
   });
 
-  test('icon slot is absent when icon prop is not provided', () => {
+  test('the default glyph is drawn when icon prop is not provided', () => {
     const { container } = render(Alert, {
       props: { children: emptySnippet },
     });
-    expect(container.querySelector('.cinder-alert__icon')).toBeNull();
+    expect(container.querySelector('.cinder-alert__icon svg')).not.toBeNull();
   });
 
   test('has role="alert" on root element and does not set an explicit aria-live', () => {

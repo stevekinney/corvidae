@@ -86,6 +86,44 @@ describe('SchemaForm setting-rows variant', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  test('a plain form spaces its fields on the scale and caps a short answer', async () => {
+    const css = await Bun.file(new URL('./schema-form.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-schema-form__fields \{\s*display: grid;\s*gap: var\(--cinder-space-5\);/,
+    );
+    expect(css).toMatch(
+      /\.cinder-schema-form__field\[data-cinder-measure='short'\] \{\s*max-inline-size: 32rem;/,
+    );
+    const view = render(SchemaForm, {
+      props: {
+        schema: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            sites: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        onSubmit: () => {},
+      },
+    });
+    await flush();
+    const measures = [...view.container.querySelectorAll('.cinder-schema-form__field')].map(
+      (field) => field.getAttribute('data-cinder-measure'),
+    );
+    expect(measures).toContain('short');
+    expect(measures).toContain(null);
+  });
+
+  test('ties the tags row label to the tag input it names', async () => {
+    const view = await mount(plugin);
+    const input = requiredInstance(
+      rowOf(view, 'blockedSites').querySelector('input'),
+      HTMLInputElement,
+    );
+    expect(input.labels?.length).toBe(1);
+    expect(input.labels?.[0]?.textContent).toContain('Blocked sites');
+  });
+
   test('keeps the setting row and nullable boolean group labels distinct', async () => {
     const view = await mount({
       type: 'object',
@@ -631,5 +669,13 @@ describe('SchemaForm setting rows with a lone choice', () => {
     expect(row.querySelectorAll('.cinder-setting-row')).toHaveLength(1);
     expect(row.querySelector('.cinder-setting-row__field [role="radiogroup"]')).not.toBeNull();
     expect(row.querySelector('.cinder-schema-form__choice-header')).toBeNull();
+  });
+
+  test('the list of rows is held to the same reading width as one SettingRow', async () => {
+    const css = await Bun.file(new URL('./schema-form.css', import.meta.url)).text();
+    const rule = /\.cinder-schema-form__setting-rows \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain(
+      'max-inline-size: var(--cinder-setting-row-max-inline-size, var(--cinder-content-width-reading))',
+    );
   });
 });

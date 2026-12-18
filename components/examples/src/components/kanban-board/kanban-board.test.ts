@@ -20,9 +20,6 @@ const { default: KanbanBoard } =
 const kanbanBoardCss = await Bun.file(
   new URL('../../../../kanban-board/src/components/kanban-board/kanban-board.css', import.meta.url),
 ).text();
-const tokensBaseCss = await Bun.file(
-  new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')),
-).text();
 const sortableListCss = await Bun.file(
   new URL(
     '../../../../sortable-list/src/components/sortable-list/sortable-list.css',
@@ -221,13 +218,12 @@ describe('kanban board styles', () => {
     expect(sortableListCss).toMatch(dragPreviewShadow);
   });
 
-  test('scroll edges use the black scroll shadow color, never text ink', () => {
-    expect(tokensBaseCss).toContain(
-      '--cinder-kanban-board-scroll-edge: var(--cinder-scroll-shadow-color)',
-    );
-    expect(kanbanBoardCss).toContain('var(--cinder-kanban-board-scroll-edge)');
-    expect(kanbanBoardCss).not.toMatch(
-      /linear-gradient\([^)]*var\(--cinder-surface-raised\), transparent\)/,
+  test('the board paints no edge gradients and cues scrolling with a snapping peek of the next column', () => {
+    expect(kanbanBoardCss).not.toContain('linear-gradient');
+    expect(kanbanBoardCss).toMatch(/scroll-snap-type:\s*inline/);
+    expect(kanbanBoardCss).toMatch(/min\(var\(--cinder-kanban-column-width\),\s*75cqi\)/);
+    expect(kanbanBoardCss).toMatch(
+      /\.cinder-kanban-board__column\s*\{[^}]*scroll-snap-align:\s*start/,
     );
   });
 });

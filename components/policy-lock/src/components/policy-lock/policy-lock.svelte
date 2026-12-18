@@ -8,16 +8,45 @@
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { PolicyLockProps } from './policy-lock.types.ts';
-  let { id, reason, source, scope, class: className, ...rest }: PolicyLockProps = $props();
-  const description = $derived(source ? `${reason} Source: ${source}.` : reason);
+  let {
+    id,
+    reason,
+    source,
+    scope,
+    label = 'Policy details',
+    reasonVisible = false,
+    class: className,
+    ...rest
+  }: PolicyLockProps = $props();
+  // The reason and the source are joined by a full stop the component supplies, whatever
+  // punctuation the caller's reason ends with ("Managed by your organization. Source: ...").
+  const description = $derived(
+    source ? `${reason.trim().replace(/[.!?:;,\s]+$/, '')}. Source: ${source}.` : reason,
+  );
 </script>
 
 <span {...rest} {id} class={classNames('cinder-policy-lock', className)}>
-  <Tooltip text={description}>
-    <button type="button" class="cinder-policy-lock__explanation" aria-label="Policy details">
-      <Lock size={14} aria-hidden="true" />
+  {#snippet lock()}
+    <button
+      type="button"
+      class="cinder-policy-lock__explanation"
+      aria-label={label}
+      aria-describedby={`${id}-description`}
+    >
+      <Lock size={16} aria-hidden="true" />
     </button>
-  </Tooltip>
-  <span id={`${id}-description`} class="cinder-sr-only">{description}</span>
+  {/snippet}
+  <!-- A reason already written out beside the lock needs no bubble repeating it. -->
+  {#if reasonVisible}
+    {@render lock()}
+  {:else}
+    <Tooltip text={description}>
+      {@render lock()}
+    </Tooltip>
+  {/if}
+  <span
+    id={`${id}-description`}
+    class={reasonVisible ? 'cinder-policy-lock__reason' : 'cinder-sr-only'}>{description}</span
+  >
   {#if scope}<Badge variant="neutral" size="xs">{scope}</Badge>{/if}
 </span>

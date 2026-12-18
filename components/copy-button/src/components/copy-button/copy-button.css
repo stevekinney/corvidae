@@ -18,7 +18,7 @@
     font-weight: var(--cinder-font-medium);
     color: var(--cinder-text-muted);
     background: transparent;
-    border: 1px solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-sm);
     cursor: pointer;
     transition:
@@ -46,17 +46,20 @@
     visibility: hidden;
   }
 
-  /* The icon-only face is a one-em, borderless ghost beside the value it copies. Its interaction
-   * target stays separate below, so this paint box can match the surrounding text. */
+  /* The icon-only face is a borderless ghost beside the value it copies. Its box is a real 24px
+   * square (the WCAG 2.5.8 floor), so the hover and pressed fills have a surface to paint and the
+   * focus ring wraps the control, not a 14px glyph; the glyph inside stays one em. The box grows
+   * with the text (`min-*`, never a fixed size), so it cannot clip at a large text size. */
   .cinder-copy-button[data-cinder-icon-only] {
     justify-content: center;
     font-size: inherit;
-    inline-size: 1em;
-    block-size: 1em;
-    min-inline-size: 1em;
-    min-block-size: 1em;
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
     padding: 0;
     border-width: 0;
+    /* A bare 14px glyph in the muted text colour read as decoration. At full text strength it
+       reads as the control it is; hover still adds the surface behind it. */
+    color: var(--cinder-text-default);
   }
 
   /* The label gives way to a long value, never the icon. */
@@ -67,8 +70,7 @@
   }
 
   .cinder-copy-button[data-cinder-icon-only] .cinder-copy-button__icon {
-    inline-size: 1em;
-    block-size: 1em;
+    flex-shrink: 0;
   }
 
   /* Sticky-hover suppression on touch: wrap hover-only chrome so it doesn't
@@ -125,19 +127,9 @@
     }
   }
 
-  /* A mouse still gets the 24px target floor, while the glyph keeps its one-em paint box. The
-   * pseudo-element participates in the button's hit testing without taking layout space. */
-  @media (pointer: fine) and (not (any-pointer: coarse)) {
-    .cinder-copy-button[data-cinder-icon-only] {
-      position: relative;
-    }
-
-    .cinder-copy-button[data-cinder-icon-only]::before {
-      content: '';
-      position: absolute;
-      inset-block: min(0px, calc((100% - 1.5rem) / 2));
-      inset-inline: min(0px, calc((100% - 1.5rem) / 2));
-    }
+  /* Pressed: a deeper fill than hover, so the control answers a press on touch too. */
+  .cinder-copy-button:active:not(:disabled) {
+    background: var(--cinder-surface-pressed);
   }
 
   .cinder-copy-button[data-cinder-copied] {
@@ -149,11 +141,17 @@
     border-width: 0;
   }
 
+  /* The inline face sits in running text but is still a control: its box keeps the 24px floor
+     (WCAG 2.5.8) even though the glyph is one em. The negative margins hand the extra room back, so
+     the box adds no height to the line and the glyph clears the text by about 5px, not 3px. */
   .cinder-copy-button[data-cinder-appearance='inline'] {
-    padding: 0.1em;
-    min-inline-size: 0;
-    min-block-size: 0;
-    margin-inline-start: 0.2em;
+    justify-content: center;
+    padding: 0;
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    margin-block: calc(-1 * var(--cinder-space-1));
+    margin-inline-start: 0;
+    margin-inline-end: calc(-1 * var(--cinder-space-1));
     font-size: inherit;
     vertical-align: middle;
     border-width: 0;
@@ -161,19 +159,22 @@
     user-select: none;
   }
 
-  .cinder-copy-button[data-cinder-appearance='inline'][data-cinder-icon-only] {
-    padding: 0;
+  /* Inline sits in running text, where the quiet glyph stays quiet. The selector is wrapped in
+     `:where` so it adds no specificity: at (0,3,0) it out-ranked the hover, pressed and copied
+     colours and the inline glyph never answered a pointer (round four, UI-058). */
+  :where(.cinder-copy-button[data-cinder-appearance='inline'][data-cinder-icon-only]) {
+    color: var(--cinder-text-muted);
   }
 
-  .cinder-copy-button[data-cinder-appearance='inline'][data-cinder-icon-only]
-    .cinder-copy-button__icon {
-    inline-size: 1em;
-    block-size: 1em;
+  /* The glyph is one rem in every icon-only face, so it never shrinks with the surrounding text. */
+  .cinder-copy-button[data-cinder-icon-only] .cinder-copy-button__icon {
+    inline-size: 1rem;
+    block-size: 1rem;
   }
 
-  @media (hover: hover) {
-    .cinder-copy-button[data-cinder-appearance='inline']:hover {
-      background: transparent;
-    }
+  /* Hover and press give the inline face a surface like every other copy button; only the
+     text-colour hover from the base rule applies on top. */
+  .cinder-copy-button[data-cinder-appearance='inline']:active:not(:disabled) {
+    background: var(--cinder-surface-pressed);
   }
 }

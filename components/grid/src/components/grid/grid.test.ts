@@ -170,6 +170,25 @@ describe('Grid', () => {
     expect(root.style.getPropertyValue('--cinder-grid-column-gap')).toBe('1rem');
   });
 
+  test('splits a two-value gap into a row gap and a column gap, keeping var() whole', () => {
+    const { container } = render(Grid, {
+      props: {
+        gap: 'var(--cinder-space-4) calc(var(--cinder-space-8) + 1px)',
+        children: textSnippet('content'),
+      },
+    });
+    const root = requiredInstance(container.querySelector('.cinder-grid'), HTMLElement);
+    expect(root.style.getPropertyValue('--cinder-grid-row-gap')).toBe('var(--cinder-space-4)');
+    expect(root.style.getPropertyValue('--cinder-grid-column-gap')).toBe(
+      'calc(var(--cinder-space-8) + 1px)',
+    );
+  });
+
+  test('a lone child of a grid item fills the area the item spans', () => {
+    expect(gridCss).toMatch(/\.cinder-grid-item > :only-child\s*\{[^}]*block-size:\s*100%/);
+    expect(gridCss).toMatch(/\.cinder-grid-item\s*\{[^}]*min-inline-size:\s*0/);
+  });
+
   test('rowGap and columnGap override the uniform gap independently', () => {
     const { container } = render(Grid, {
       props: {

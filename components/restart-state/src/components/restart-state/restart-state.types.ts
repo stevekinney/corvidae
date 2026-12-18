@@ -21,8 +21,14 @@ export type RestartStateProps = {
   /** Which of the three states to show. */
   phase: RestartStatePhase;
   /**
-   * Heading of the state. Defaults to the phase's own words: "Restarting Interborough", "Waiting
-   * for Interborough", "Interborough didn’t come back".
+   * What the restarting thing is called in the default heading and steps: "Interborough" gives
+   * "Restarting Interborough", "Waiting for Interborough" and "Interborough didn’t come back".
+   * @default "the server"
+   */
+  productName?: string | undefined;
+  /**
+   * Heading of the state. Defaults to the phase's own words, built from `productName`:
+   * "Restarting the server", "Waiting for the server", "The server didn’t come back".
    */
   title?: string | undefined;
   /**
@@ -34,7 +40,7 @@ export type RestartStateProps = {
   description?: string | undefined;
   /**
    * The labels of the steps, in order, for `restarting`.
-   * @default ["Saved your choice", "Stopped the server", "Starting Interborough", "Checking plugins"]
+   * @default ["Saved your choice", "Stopped the server", "Starting the server", "Checking that it answers"]
    */
   steps?: readonly string[];
   /**
@@ -58,7 +64,10 @@ export type RestartStateProps = {
    * @default "Try again"
    */
   retryLabel?: string;
-  /** Fired when the person asks to try at once. The button shows only when this is set. */
+  /**
+   * Fired when the person asks to try at once, in `reconnecting` and in `failed`. The button shows
+   * only when this is set; in `failed` it is the primary action and Keep waiting is secondary.
+   */
   onRetry?: (() => void) | undefined;
   /**
    * Heading of the checklist in `failed`.
@@ -97,7 +106,7 @@ export type RestartStateProps = {
    */
   copyLabel?: string;
   /**
-   * Label of the primary button in `failed`. There is no restart-again action, because the route
+   * Label of the Keep waiting button in `failed`. There is no restart-again action, because the route
    * that restarts lives on the host that is not answering.
    * @default "Keep waiting"
    */

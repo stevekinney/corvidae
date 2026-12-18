@@ -18,6 +18,6 @@
   id={fieldId}
   bind:value={message}
   label="Message"
-  description="This field is required."
+  description="We reply within one business day."
   required
 />

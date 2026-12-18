@@ -309,6 +309,20 @@
         '[cinder/Button] iconOnly=true requires a visible icon — pass leadingIcon, trailingIcon, or children.',
       );
     }
+
+    // Guard 4 — a destructive icon-only button has nothing but its glyph to say so, so an icon
+    // named delete, remove or discard that is not in a danger variant sits beside an Edit icon
+    // looking identical (Loupe audit round four).
+    const iconName = (resolvedAriaLabel ?? (typeof label === 'string' ? label : '')).trim();
+    if (
+      iconOnly &&
+      /\b(delete|remove|discard)\b/i.test(iconName) &&
+      !['danger', 'soft-danger', 'ghost-danger'].includes(resolvedVariant)
+    ) {
+      devWarn(
+        `[cinder/Button] the icon-only button "${iconName}" is destructive: use variant="ghost-danger", "soft-danger" or "danger" so it reads differently from its neighbours.`,
+      );
+    }
   });
 </script>
 
@@ -328,9 +342,9 @@
   {:else if children}
     {@render children()}
   {:else if label}
-    <!-- The words sit in their own box so a long label truncates with an ellipsis inside the
-         button instead of widening it; the text is still the button's content, so the accessible
-         name keeps every word. -->
+    <!-- The words sit in their own box so a long label wraps inside the button instead of
+         widening it; the text is still the button's content, so the accessible name keeps every
+         word. -->
     <span class="cinder-button__label">{label}</span>
   {/if}
   {#if trailingIcon}

@@ -166,7 +166,7 @@ describe('color picker thumb contrast outline', () => {
       'var(--_cinder-color-picker-thumb-shadow-support-dark)',
     ]);
     expect(shadow).toBe(
-      '0 0 0 1px var(--_cinder-color-picker-thumb-shadow-edge), 0 0 0 2px var(--_cinder-color-picker-thumb-shadow-support)',
+      '0 0 0 var(--cinder-border-width) var(--_cinder-color-picker-thumb-shadow-edge), 0 0 0 2px var(--_cinder-color-picker-thumb-shadow-support)',
     );
   });
 });
@@ -209,17 +209,123 @@ describe('color field swatch trigger', () => {
 });
 
 describe('color picker text hierarchy', () => {
-  test('copy formats and the fallback hex value use the declared muted text token', () => {
+  test('readouts are 13px body text in the default colour, with only the format label muted', () => {
+    for (const selector of [
+      '.cinder-color-picker .cinder-color-picker__format',
+      '.cinder-color-picker__hex-value',
+    ]) {
+      expect(ruleDeclarationValue(colorPickerCss, selector, 'color')).toBe(
+        'var(--cinder-text-default)',
+      );
+      expect(ruleDeclarationValue(colorPickerCss, selector, 'font-size')).toBe(
+        'var(--cinder-text-sm)',
+      );
+    }
+    expect(
+      ruleDeclarationValue(colorPickerCss, '.cinder-color-picker__format-label', 'color'),
+    ).toBe('var(--cinder-text-muted)');
+    expect(colorPickerCss).not.toContain('--cinder-text-secondary');
+  });
+
+  test('a copy row never underlines itself like a link', () => {
+    expect(colorPickerCss).not.toContain('text-decoration: underline');
+  });
+
+  test('a coarse pointer gets 44px format rows and a 44px grab area on the rails', () => {
+    expect(colorPickerCss).toMatch(
+      /@media \(pointer: coarse\) \{\s*\.cinder-color-picker__footer \{\s*--_cinder-color-picker-row-height: var\(--cinder-touch-target-min\);/,
+    );
+    expect(colorPickerCss).toMatch(
+      /@media \(pointer: coarse\) \{\s*\.cinder-color-picker__hue::before,\s*\.cinder-color-picker__alpha::before \{\s*inset-block: calc\(\(100% - var\(--cinder-touch-target-min\)\) \/ 2\);/,
+    );
+  });
+});
+
+describe('color picker format rows', () => {
+  test('a long value wraps inside its column instead of being cut off', () => {
+    for (const selector of [
+      '.cinder-color-picker__format-value',
+      '.cinder-color-picker__hex-value',
+    ]) {
+      expect(ruleDeclarationValue(colorPickerCss, selector, 'overflow-wrap')).toBe('anywhere');
+    }
+    expect(colorPickerCss).not.toContain('text-overflow: ellipsis');
+  });
+
+  test('the copy icon never shrinks beside a long value', () => {
     expect(
       ruleDeclarationValue(
         colorPickerCss,
-        '.cinder-color-picker .cinder-color-picker__format',
-        'color',
+        '.cinder-color-picker .cinder-color-picker__format .cinder-copy-button__icon',
+        'flex-shrink',
       ),
-    ).toBe('var(--cinder-text-muted)');
-    expect(ruleDeclarationValue(colorPickerCss, '.cinder-color-picker__hex-value', 'color')).toBe(
-      'var(--cinder-text-muted)',
-    );
-    expect(colorPickerCss).not.toContain('--cinder-text-secondary');
+    ).toBe('0');
   });
+
+  test('every row has a label column, so the values share one start edge', () => {
+    expect(
+      ruleDeclarationValue(
+        colorPickerCss,
+        '.cinder-color-picker .cinder-color-picker__format .cinder-copy-button__word',
+        'grid-template-columns',
+      ),
+    ).toBe('2.25rem minmax(0, 1fr)');
+  });
+
+  test('the sliders show a pointer', () => {
+    expect(
+      ruleDeclarationValue(
+        colorPickerCss,
+        '.cinder-color-picker__hue,\n  .cinder-color-picker__alpha',
+        'cursor',
+      ),
+    ).toBe('pointer');
+  });
+});
+
+test('the picker follows its host up to 20rem, so a narrow grid or flex host never scrolls sideways', () => {
+  expect(ruleDeclarationValue(colorPickerCss, '.cinder-color-picker', 'inline-size')).toBe(
+    'min(20rem, 100%)',
+  );
+  expect(ruleDeclarationValue(colorPickerCss, '.cinder-color-picker', 'max-inline-size')).toBe(
+    '100%',
+  );
+});
+
+test('the hue and alpha rails have a 24px grab area around the 12px rail', () => {
+  expect(
+    ruleDeclarationValue(
+      colorPickerCss,
+      '.cinder-color-picker__hue::before,\n  .cinder-color-picker__alpha::before',
+      'inset-block',
+    ),
+  ).toBe('calc(var(--cinder-space-1-5) * -1)');
+});
+
+test('the copy icon sits on the first line of a readout that wraps', () => {
+  expect(
+    ruleDeclarationValue(
+      colorPickerCss,
+      '.cinder-color-picker .cinder-color-picker__format',
+      'align-items',
+    ),
+  ).toBe('flex-start');
+});
+
+test('the colour field swatch answers a pointer and a press', () => {
+  expect(colorFieldCss).toContain(
+    '.cinder-color-field__swatch-button:not(:disabled):hover .cinder-color-field__swatch',
+  );
+  expect(colorFieldCss).toContain(
+    '.cinder-color-field__swatch-button:not(:disabled):active .cinder-color-field__swatch',
+  );
+});
+
+test('a focused hue or alpha slider rings its thumb in the ring colour, not only the rail', () => {
+  const rule =
+    /\.cinder-color-picker__hue:focus-visible \.cinder-color-picker__hue-thumb,\s*\.cinder-color-picker__alpha:focus-visible \.cinder-color-picker__alpha-thumb \{([^}]*)\}/.exec(
+      colorPickerCss,
+    )?.[1];
+  expect(rule).toContain('var(--cinder-ring-color)');
+  expect(rule).toContain('var(--_cinder-color-picker-thumb-shadow)');
 });

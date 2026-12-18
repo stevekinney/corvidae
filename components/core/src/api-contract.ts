@@ -400,7 +400,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       title: {
         optional: true,
         type_kind: 'TSStringKeyword',
-        default: L('Click to upload or drop files'),
+        default: L('Drop files here'),
       },
       description: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       draggingLabel: { optional: true, type_kind: 'TSStringKeyword', default: L('Drop to add') },
@@ -757,7 +757,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       titleText: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       // COR-2438: a title of one line, ending in an ellipsis, with an inline status that drops under
       // it when there is no room beside it (a chat's conversation pane).
-      titleLines: { optional: true, type_kind: 'TSUnionType', default: L(2) },
+      titleLines: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
       // COR-2423: a short caption under the actions' row (`string | Snippet`, as `description`
       // is), and the id a button's `aria-describedby` names it by.
       actionsNote: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
@@ -823,6 +823,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       groups: { optional: true, type_kind: 'TSTypeOperator', default: NO_DEFAULT },
       readonly: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       mutating: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      // A loading select is disabled, with a spinner, until its options arrive.
+      loading: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       onValueChange: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       onValueChangeRequest: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       sheetBelow: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
@@ -881,6 +883,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       value: { optional: false, type_kind: 'TSUnionType', default: REQUIRED },
       status: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
       statusLabel: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      caveatTone: { optional: true, type_kind: 'TSUnionType', default: L('warning') },
       class: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
     },
     snippets: {
@@ -910,6 +913,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       // `plain` (COR-2329): no frame, values a step smaller, for a stat under a Spotlight.
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
       edge: { optional: true, type_kind: 'TSTypeReference', default: L('border') },
+      size: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
     snippets: {

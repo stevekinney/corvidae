@@ -15,6 +15,9 @@
 
   .cinder-side-navigation {
     display: block;
+    /* A sidebar is a column, not a page: unbounded it stretches its active row across a whole
+     * container. A Sidebar or a drawer that wants more sets its own width on its own element. */
+    max-inline-size: 20rem;
   }
 
   .cinder-side-navigation__list {
@@ -69,7 +72,7 @@
      * Keep the leading row alignment while making the key inset at least 1.5 times the compact
      * face's vertical room. Logical sides preserve that proportion in RTL. */
     padding-inline: var(--cinder-space-2) var(--cinder-space-3);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);

@@ -4,7 +4,7 @@
  *
  * - Synchronous render only — no virtualization, no chunking.
  * - Payloads larger than `maxBytes` (default 1MB serialized) render a
- *   fallback with copy/download actions instead of attempting the tree.
+ *   plain "too large to display" message instead of attempting the tree.
  * - Maximum nested depth `maxDepth` (default 50). Deeper nodes render
  *   "…" with a hint to inspect via a different tool.
  *

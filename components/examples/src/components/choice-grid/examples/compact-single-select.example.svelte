@@ -8,11 +8,17 @@
   import { ChoiceGrid } from '@lostgradient/cinder';
 
   const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  let selected = $state<string | null>(null);
+  let selected = $state<string | null>('D');
 </script>
 
 <div style="max-width: 20rem;">
-  <ChoiceGrid ariaLabel="Choose a root note" size="sm" bind:value={selected}>
+  <p
+    id="choice-grid-note-label"
+    style="margin: 0 0 var(--cinder-space-2); font-size: var(--cinder-text-sm); font-weight: var(--cinder-font-medium);"
+  >
+    Choose a root note
+  </p>
+  <ChoiceGrid ariaLabelledby="choice-grid-note-label" size="sm" bind:value={selected}>
     {#each notes as note (note)}
       <ChoiceGrid.Item value={note}>{note}</ChoiceGrid.Item>
     {/each}

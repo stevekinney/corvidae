@@ -27,3 +27,35 @@ describe('Drawer examples', () => {
     expect(script.trim()).toBe(example.code.trim());
   });
 });
+
+describe('Drawer basic example', () => {
+  test('the opener hugs its label instead of stretching across the column', async () => {
+    const source = await Bun.file(
+      new URL('./examples/basic.example.svelte', import.meta.url),
+    ).text();
+    expect(source).toContain('align-items: flex-start');
+  });
+});
+
+describe('Drawer footer actions', () => {
+  // A Button with no variant is a soft, tinted pill: beside an outlined Cancel it reads as the
+  // quieter, disabled-looking choice. Every example's confirming action says what it does and is
+  // drawn primary.
+  test('every example footer draws its confirming action as a primary Button with a specific label', async () => {
+    for (const name of ['basic', 'bottom-sheet', 'detents', 'overflowing', 'review-details']) {
+      const source = await Bun.file(
+        new URL(`./examples/${name}.example.svelte`, import.meta.url),
+      ).text();
+      const footer = source.slice(source.indexOf('{#snippet footer()}'));
+      expect(footer).toContain('variant="primary"');
+      expect(footer).not.toMatch(/<Button label="(Confirm|Apply|Done)"/);
+    }
+  });
+
+  test('the two openers that were both labelled "Open drawer" say what they open', async () => {
+    const overflowing = await Bun.file(
+      new URL('./examples/overflowing.example.svelte', import.meta.url),
+    ).text();
+    expect(overflowing).toContain('label="Open filters drawer"');
+  });
+});

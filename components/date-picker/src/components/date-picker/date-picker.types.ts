@@ -26,7 +26,11 @@ export type DatePickerProps = Omit<
   min?: string | undefined;
   /** Maximum allowed value (same format as `value`). */
   max?: string | undefined;
-  /** Optional helper text. */
+  /**
+   * Helper text under the field. Left unset, the field names the format it accepts ("Format:
+   * YYYY-MM-DD") so the hint stays on the page once a value hides the placeholder; it is not shown
+   * when a custom `placeholder` is set.
+   */
   description?: string;
   /** Optional validation error text. */
   error?: string;

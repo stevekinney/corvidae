@@ -14,7 +14,7 @@
   layout="page"
   headingLevel={1}
   title="Your sign-in can’t open Hooks"
-  reason="Settings › API reference › Your scopes shows what it can do."
+  reason="Check what your sign-in is allowed to do, or ask an administrator for access."
   requirement="hooks:read"
 >
   {#snippet actions()}

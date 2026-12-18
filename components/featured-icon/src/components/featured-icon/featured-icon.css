@@ -1,0 +1,159 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* An icon set in a tinted shape, to lead a feature, an empty state, a contact method or a modal.
+     Its box is fixed by `data-cinder-size`, so it is the same size in every appearance and tone. */
+  .cinder-featured-icon {
+    --_cinder-featured-icon-box: var(--cinder-space-10);
+    --_cinder-featured-icon-glyph: var(--cinder-space-5);
+    --_cinder-featured-icon-radius: var(--cinder-radius-md);
+    --_cinder-featured-icon-fill: color-mix(
+      in oklab,
+      var(--cinder-accent-solid) 20%,
+      var(--cinder-surface-canvas)
+    );
+    --_cinder-featured-icon-color: var(--cinder-accent-text);
+    --_cinder-featured-icon-border: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    inline-size: var(--_cinder-featured-icon-box);
+    block-size: var(--_cinder-featured-icon-box);
+    border: var(--cinder-border-width) solid var(--_cinder-featured-icon-border);
+    border-radius: var(--_cinder-featured-icon-radius);
+    background: var(--_cinder-featured-icon-fill);
+    color: var(--_cinder-featured-icon-color);
+  }
+
+  .cinder-featured-icon :where(svg) {
+    flex-shrink: 0;
+    inline-size: var(--_cinder-featured-icon-glyph);
+    block-size: var(--_cinder-featured-icon-glyph);
+  }
+
+  .cinder-featured-icon[data-cinder-size='sm'] {
+    --_cinder-featured-icon-box: var(--cinder-space-8);
+    --_cinder-featured-icon-glyph: var(--cinder-space-4);
+    --_cinder-featured-icon-radius: var(--cinder-radius-sm);
+  }
+
+  .cinder-featured-icon[data-cinder-size='lg'] {
+    --_cinder-featured-icon-box: var(--cinder-space-12);
+    --_cinder-featured-icon-glyph: var(--cinder-space-6);
+    --_cinder-featured-icon-radius: var(--cinder-radius-lg);
+  }
+
+  /* There is no space-14 step, so the largest box takes space-16. */
+  .cinder-featured-icon[data-cinder-size='xl'] {
+    --_cinder-featured-icon-box: var(--cinder-space-16);
+    --_cinder-featured-icon-glyph: var(--cinder-space-7);
+    --_cinder-featured-icon-radius: var(--cinder-radius-lg);
+  }
+
+  .cinder-featured-icon[data-cinder-shape='circle'] {
+    --_cinder-featured-icon-radius: var(--cinder-radius-full);
+  }
+
+  /* Tone: the solid fill, the glyph that contrasts with it, the text and the border colours.
+     One ink rule for every solid tone: the glyph is `accent-contrast` (white in light, dark ink in
+     dark), so success, warning and danger match accent and neutral. Each status fill is mixed
+     half way toward the text colour, so in light it deepens until white clears 4.5:1 and in dark it
+     lightens until the dark ink does (Loupe audit round four). */
+  .cinder-featured-icon[data-cinder-tone='accent'] {
+    --_cinder-tone-solid: var(--cinder-accent-solid);
+    --_cinder-tone-contrast: var(--cinder-accent-contrast);
+    --_cinder-tone-text: var(--cinder-accent-text);
+    --_cinder-tone-border: var(--cinder-accent-border);
+    /* 20% (it was 12%): a 12% tint is clear on a white page and gone on a near-black one (Loupe
+       audit round two, 2026-12-16). */
+    --_cinder-tone-soft: color-mix(
+      in oklab,
+      var(--cinder-accent-solid) 20%,
+      var(--cinder-surface-canvas)
+    );
+  }
+
+  .cinder-featured-icon[data-cinder-tone='success'] {
+    --_cinder-tone-solid: color-mix(
+      in oklab,
+      var(--cinder-status-success-solid) 50%,
+      var(--cinder-text-default)
+    );
+    --_cinder-tone-contrast: var(--cinder-accent-contrast);
+    --_cinder-tone-text: var(--cinder-status-success-text);
+    --_cinder-tone-border: var(--cinder-status-success-border);
+    --_cinder-tone-soft: color-mix(
+      in oklab,
+      var(--cinder-status-success-solid) 20%,
+      var(--cinder-surface-canvas)
+    );
+  }
+
+  .cinder-featured-icon[data-cinder-tone='warning'] {
+    --_cinder-tone-solid: color-mix(
+      in oklab,
+      var(--cinder-status-warning-solid) 50%,
+      var(--cinder-text-default)
+    );
+    --_cinder-tone-contrast: var(--cinder-accent-contrast);
+    --_cinder-tone-text: var(--cinder-status-warning-text);
+    --_cinder-tone-border: var(--cinder-status-warning-border);
+    --_cinder-tone-soft: color-mix(
+      in oklab,
+      var(--cinder-status-warning-solid) 20%,
+      var(--cinder-surface-canvas)
+    );
+  }
+
+  .cinder-featured-icon[data-cinder-tone='danger'] {
+    --_cinder-tone-solid: color-mix(
+      in oklab,
+      var(--cinder-status-danger-solid) 50%,
+      var(--cinder-text-default)
+    );
+    --_cinder-tone-contrast: var(--cinder-accent-contrast);
+    --_cinder-tone-text: var(--cinder-status-danger-text);
+    --_cinder-tone-border: var(--cinder-status-danger-border);
+    --_cinder-tone-soft: color-mix(
+      in oklab,
+      var(--cinder-status-danger-solid) 20%,
+      var(--cinder-surface-canvas)
+    );
+  }
+
+  /* Neutral has no solid or contrast token, so its solid form is the inverted text and canvas pair. */
+  .cinder-featured-icon[data-cinder-tone='neutral'] {
+    --_cinder-tone-solid: var(--cinder-text-default);
+    --_cinder-tone-contrast: var(--cinder-surface-canvas);
+    --_cinder-tone-text: var(--cinder-status-neutral-text);
+    --_cinder-tone-border: var(--cinder-status-neutral-border);
+    --_cinder-tone-soft: var(--cinder-status-neutral-background);
+  }
+
+  .cinder-featured-icon[data-cinder-appearance='soft'] {
+    --_cinder-featured-icon-fill: var(--_cinder-tone-soft);
+    --_cinder-featured-icon-color: var(--_cinder-tone-text);
+  }
+
+  .cinder-featured-icon[data-cinder-appearance='solid'] {
+    --_cinder-featured-icon-fill: var(--_cinder-tone-solid);
+    --_cinder-featured-icon-color: var(--_cinder-tone-contrast);
+  }
+
+  .cinder-featured-icon[data-cinder-appearance='outline'] {
+    --_cinder-featured-icon-fill: var(--cinder-surface-canvas);
+    --_cinder-featured-icon-color: var(--_cinder-tone-text);
+    --_cinder-featured-icon-border: var(--_cinder-tone-border);
+  }
+
+  /* Forced colours drop every fill, so each appearance becomes a bordered glyph that stays visible. */
+  @media (forced-colors: active) {
+    .cinder-featured-icon,
+    .cinder-featured-icon[data-cinder-appearance] {
+      --_cinder-featured-icon-fill: Canvas;
+      --_cinder-featured-icon-color: CanvasText;
+      --_cinder-featured-icon-border: CanvasText;
+    }
+  }
+}

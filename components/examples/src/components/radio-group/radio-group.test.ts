@@ -680,3 +680,48 @@ describe('RadioGroup — row-direction cascade (COR-452)', () => {
     expectRowDirectionCascade(rules);
   });
 });
+
+describe('RadioGroup legend outranks its options', () => {
+  const stylesheet = readFileSync(new URL('./radio-group.css', import.meta.url), 'utf8');
+
+  test('the legend is small-body size and semibold; the option label is regular weight', () => {
+    expect(stylesheet).toMatch(
+      /\.cinder-radio-group__legend \{[^}]*font-size: var\(--cinder-text-sm\);[^}]*font-weight: var\(--cinder-font-semibold\);/s,
+    );
+    expect(stylesheet).toMatch(
+      /\.cinder-radio-row__label\.cinder-form-field__label \{[^}]*font-weight: var\(--cinder-font-normal\);/s,
+    );
+  });
+});
+
+describe('radio row target size', () => {
+  const stylesheet = readFileSync(new URL('./radio-group.css', import.meta.url), 'utf8');
+
+  test('the row is at least a small control tall and its label pads to fill it', () => {
+    expect(stylesheet).toMatch(
+      /--_cinder-radio-row-min: var\(--cinder-control-height-sm\);[^}]*min-block-size: var\(--_cinder-radio-row-min\);/s,
+    );
+    expect(stylesheet).toMatch(
+      /\.cinder-radio-row > \.cinder-radio-row__label \{[^}]*padding-block: calc\(/s,
+    );
+  });
+});
+
+describe('disabled radio ring', () => {
+  test('an unselected disabled radio keeps the 3:1 ring, not the pale disabled edge or the dark-faint structural tier', () => {
+    const stylesheet = readFileSync(new URL('./radio-group.css', import.meta.url), 'utf8');
+    const rule = /\.cinder-radio:disabled \{([^}]*)\}/s.exec(stylesheet)?.[1] ?? '';
+    expect(rule).toContain('border-color: var(--cinder-border-contrast);');
+  });
+
+  test('the group error leads with a glyph so the invalid state is not colour alone', () => {
+    const { container } = render(Wrapper, {
+      name: 'g',
+      error: 'Choose a role.',
+      options: [{ id: 'r-a', value: 'a', label: 'A' }],
+    });
+    const error = container.querySelector('.cinder-radio-group__error');
+    expect(error?.querySelector('svg')).not.toBeNull();
+    expect(error?.textContent?.trim()).toBe('Choose a role.');
+  });
+});

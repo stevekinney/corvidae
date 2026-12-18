@@ -100,7 +100,7 @@ export const productOracles: Record<string, ProductOracle> = {
     selector: `[class*="cinder-feed-boundary"]`,
     text: 'Connection lost — retrying',
   },
-  'file-upload': { selector: `[class*="cinder-file-upload"]`, text: 'Click to upload' },
+  'file-upload': { selector: `[class*="cinder-file-upload"]`, text: 'Drop files here' },
   'filter-bar': {
     selector: `[class*="cinder-filter-bar"]`,
     attribute: { name: 'aria-label', value: 'Workflow filters' },

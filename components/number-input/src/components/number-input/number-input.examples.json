@@ -7,13 +7,19 @@
       "id": "basic",
       "title": "Basic number input",
       "description": "Numeric field with label, bounds, and a committed-value display.",
-      "code": "<script lang=\"ts\">\n  import { NumberInput } from '@lostgradient/cinder';\n\n  let quantity = $state<number | null>(1);\n\n  function handleChange(value: number | null) {\n    quantity = value;\n  }\n</script>\n\n<NumberInput\n  id=\"quantity\"\n  label=\"Quantity\"\n  value={quantity}\n  min={1}\n  max={99}\n  onValueChange={handleChange}\n/>\n<p style=\"margin-top: 0.5rem; color: var(--cinder-text-muted);\">\n  Value: {quantity ?? 'empty'}\n</p>\n"
+      "code": "<script lang=\"ts\">\n  import { NumberInput } from '@lostgradient/cinder';\n\n  let quantity = $state<number | null>(1);\n\n  function handleChange(value: number | null) {\n    quantity = value;\n  }\n</script>\n\n<NumberInput\n  id=\"quantity\"\n  label=\"Quantity\"\n  value={quantity}\n  min={1}\n  max={99}\n  onValueChange={handleChange}\n/>\n<p style=\"margin: 0.5rem 0 0; font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);\">\n  Value: {quantity ?? 'empty'}\n</p>\n"
     },
     {
       "id": "filled",
       "title": "Filled appearance",
       "description": "NumberInput passes the shared Input appearance to its grouped text field and steppers.",
-      "code": "<script lang=\"ts\">\n  import { NumberInput } from '@lostgradient/cinder';\n</script>\n\n<NumberInput id=\"retention\" label=\"Keep for\" value={30} adornment=\"days\" appearance=\"filled\" />\n"
+      "code": "<script lang=\"ts\">\n  import { NumberInput } from '@lostgradient/cinder';\n</script>\n\n<NumberInput\n  id=\"retention\"\n  label=\"Keep for (filled)\"\n  value={30}\n  adornment=\"days\"\n  appearance=\"filled\"\n/>\n"
+    },
+    {
+      "id": "states",
+      "title": "Limits, disabled and invalid",
+      "description": "At its minimum the decrease stepper is disabled, a disabled field disables both steppers, and an error is stated under the field.",
+      "code": "<script lang=\"ts\">\n  import { NumberInput } from '@lostgradient/cinder';\n\n  let atMinimum = $state<number | null>(1);\n  let invalid = $state<number | null>(120);\n</script>\n\n<div style=\"display: grid; gap: 1.5rem; max-inline-size: 20rem;\">\n  <NumberInput\n    id=\"minimum\"\n    label=\"Seats (at the minimum)\"\n    description=\"At least 1 seat.\"\n    value={atMinimum}\n    min={1}\n    max={99}\n    onValueChange={(next) => (atMinimum = next)}\n  />\n  <NumberInput id=\"disabled\" label=\"Seats (disabled)\" value={5} min={1} max={99} disabled />\n  <NumberInput\n    id=\"invalid\"\n    label=\"Seats (invalid)\"\n    value={invalid}\n    min={1}\n    max={99}\n    error=\"Enter a number from 1 to 99.\"\n    onValueChange={(next) => (invalid = next)}\n  />\n</div>\n"
     }
   ]
 }

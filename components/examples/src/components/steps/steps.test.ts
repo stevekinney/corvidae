@@ -153,7 +153,9 @@ describe('Steps', () => {
 
     const skipped = items[1];
     expect(skipped?.querySelector('.cinder-steps__check')).toBeNull();
-    expect(skipped?.querySelector('.cinder-steps__index')?.textContent).toBe('2');
+    // A dash marks it, so it is not mistaken for a pending step's number.
+    expect(skipped?.querySelector('.cinder-steps__index')).toBeNull();
+    expect(skipped?.querySelector('.cinder-steps__skip-mark')).not.toBeNull();
     expect(skipped?.textContent).not.toContain('Completed');
     expect(skipped?.textContent).toMatch(/Skipped\s+Optional profile/);
   });
@@ -457,9 +459,26 @@ describe('Steps — interactive step items', () => {
     expect(container.querySelector('li[aria-current="step"]')).not.toBeNull();
   });
 
-  test('vertical interactive step bodies preserve static bottom spacing', () => {
+  test('vertical interactive step bodies keep the static spacing and ring the words evenly', () => {
+    const match = stepsCss.match(
+      /\.cinder-steps\[data-cinder-orientation='vertical'\]\s*\.cinder-steps__interactive\.cinder-steps__body\s*\{(?<body>[^}]*)\}/m,
+    );
+    const body = match?.groups?.['body'] ?? '';
+    // Even gutter above and below, handed back by margins so the total (space-4) is unchanged.
+    expect(body).toContain('padding-block-start: var(--cinder-space-1-5);');
+    expect(body).toContain('padding-bottom: var(--cinder-space-1-5);');
+    expect(body).toContain('margin-block-start: calc(-1 * var(--cinder-space-1-5));');
+    expect(body).toContain(
+      'margin-block-end: calc(var(--cinder-space-4) - var(--cinder-space-1-5));',
+    );
+  });
+
+  test('skipped markers and pending connectors use tiers that stay visible in dark', () => {
     expect(stepsCss).toMatch(
-      /\.cinder-steps\[data-cinder-orientation='vertical'\]\s*\.cinder-steps__interactive\.cinder-steps__body\s*\{[^}]*padding-bottom:\s*var\(--cinder-space-4\);/m,
+      /\[data-cinder-state='skipped'\] \.cinder-steps__marker\s*\{[^}]*background:\s*var\(--cinder-surface-upcoming-marker\);[^}]*var\(--cinder-border-control\)/,
+    );
+    expect(stepsCss).toMatch(
+      /\.cinder-steps__connector\s*\{[^}]*background:\s*var\(--cinder-border-control\);/,
     );
   });
 
@@ -556,12 +575,16 @@ describe('Steps — horizontal layout geometry (CSS contract)', () => {
     );
     // Negative margin equals one marker diameter — the in-flow distance from the
     // body's current top up to the marker's top.
-    expect(body).toMatch(/margin-block-start:\s*calc\(-1 \* var\(--_marker-size\)\);/);
-    // Added padding restores the marker diameter plus the body's existing space-2
-    // top padding, so the visible content y-position is invariant.
+    // Marker diameter plus a one-step gutter, so the ring is not flush with the marker's top edge.
     expect(body).toMatch(
-      /padding-block-start:\s*calc\(var\(--_marker-size\) \+ var\(--cinder-space-2\)\);/,
+      /margin-block-start:\s*calc\(-1 \* \(var\(--_marker-size\) \+ var\(--cinder-space-1\)\)\);/,
     );
+    // Added padding restores that reach plus the body's existing space-2 top padding, so the
+    // visible content y-position is invariant, and the ring also reaches beside the label.
+    expect(body).toMatch(
+      /padding-block-start:\s*calc\(var\(--_marker-size\) \+ var\(--cinder-space-1\) \+ var\(--cinder-space-2\)\);/,
+    );
+    expect(body).toMatch(/padding-inline:\s*var\(--cinder-space-2\);/);
   });
 
   test('horizontal interactive body lifts its focus ring above the connector line', () => {
@@ -605,9 +628,9 @@ describe('Steps — horizontal layout geometry (CSS contract)', () => {
     const skippedMarkerBody = ruleBody(
       /\[data-cinder-state='skipped'\]\s*\.cinder-steps__marker\s*\{/,
     );
-    expect(skippedMarkerBody).toMatch(/background:\s*var\(--cinder-surface\);/);
+    expect(skippedMarkerBody).toMatch(/background:\s*var\(--cinder-surface-upcoming-marker\);/);
     expect(skippedMarkerBody).toMatch(
-      /box-shadow:\s*inset 0 0 0 1px var\(--cinder-border-muted\);/,
+      /box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-control\);/,
     );
 
     expect(stepsCss).toMatch(
@@ -617,7 +640,7 @@ describe('Steps — horizontal layout geometry (CSS contract)', () => {
 });
 
 // COR-2489: at 320 the checklist's wrapped action row started its quiet "Use Assistant" 13px inside
-// the text edge above it (12px of Button padding and a 1px transparent border).
+// the text edge above it (12px of Button padding and a var(--cinder-border-width) transparent border).
 describe('Steps checklist — a quiet action leading a wrapped row (CSS contract)', () => {
   const narrow = stepsCss.slice(stepsCss.indexOf('@container cinder-steps (max-width: 28rem)'));
 
@@ -658,7 +681,9 @@ describe('Steps checklist — a quiet action leading a wrapped row (CSS contract
       new URL('../../../../button/src/components/button/button.css', import.meta.url),
       'utf8',
     );
-    expect(buttonCss).toContain('border: 1px solid var(--cinder-button-border);');
+    expect(buttonCss).toContain(
+      'border: var(--cinder-border-width) solid var(--cinder-button-border);',
+    );
     expect(buttonCss).toMatch(
       /\.cinder-button\.button-size-small \{[^}]*padding: var\(--cinder-button-padding-y-sm\) var\(--cinder-button-padding-x-sm\);/,
     );
@@ -732,7 +757,24 @@ describe('Steps — narrow horizontal fallback (CSS contract)', () => {
     );
     expect(body).toMatch(/inline-size:\s*100%;/);
     expect(body).toMatch(/align-self:\s*stretch;/);
-    expect(body).toMatch(/margin-block-start:\s*0;/);
-    expect(body).toMatch(/padding-block-start:\s*0;/);
+    // The wide layout's marker-sized negative margin is replaced by the same even gutter the
+    // vertical layout has, so the ring is an even box around the words.
+    expect(body).not.toContain('--_marker-size');
+    expect(body).toMatch(/margin-block-start:\s*calc\(-1 \* var\(--cinder-space-1-5\)\);/);
+    expect(body).toMatch(/padding-block-start:\s*var\(--cinder-space-1-5\);/);
+  });
+});
+
+describe('Steps — interactive body ring room (CSS contract)', () => {
+  // The focus ring and hover fill used to hug the label text, touching "Account" in the vertical
+  // layout. The body takes inline padding, and a matching negative start margin keeps the label put.
+  test('a vertical interactive step pads its body inline and hands the room back at the start', () => {
+    const match = stepsCss.match(
+      /\.cinder-steps\[data-cinder-orientation='vertical'\]\s*\.cinder-steps__interactive\.cinder-steps__body\s*\{(?<body>[^}]*)\}/,
+    );
+    expect(match?.groups?.['body']).toContain('padding-inline: var(--cinder-space-2);');
+    expect(match?.groups?.['body']).toContain(
+      'margin-inline-start: calc(-1 * var(--cinder-space-2));',
+    );
   });
 });

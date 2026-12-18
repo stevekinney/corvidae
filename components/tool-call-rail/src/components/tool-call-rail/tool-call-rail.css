@@ -25,7 +25,14 @@
     min-inline-size: 0;
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-sm);
-    line-height: 1.25rem;
+    /* A ratio, not a length: the 20px line of a 14px row. A fixed 1.25rem cut the text of a row
+       whose size a reader raised, because the line stayed 20px while the text grew past it. */
+    line-height: 1.4286;
+    /* The rows bleed 6px past the rail on both sides so a selected row's tint and ring wrap its
+       marker. That bleed is paint, not content: clipped at the rail's edge plus the bleed and the
+       ring, it can no longer make the rail (or the page) scroll sideways at a narrow width. */
+    overflow-x: clip;
+    overflow-clip-margin: calc(var(--_cinder-tool-call-rail-bleed) + var(--cinder-space-1));
   }
 
   /* ----------------------------------------
@@ -63,12 +70,38 @@
     inset-inline: 0;
   }
 
+  /* The summary, the "show more" control and a link all sit on the rail's inline-start edge, which
+   * clips what paints outside it, so their ring is drawn inside, and so is the transparent outline
+   * the forced-colors ring uses. */
   button.cinder-tool-call-rail__summary:focus-visible,
-  .cinder-tool-call-rail__row:focus-visible,
   .cinder-tool-call-rail__more:focus-visible,
   .cinder-tool-call-rail__link:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    outline-offset: calc(-1 * var(--cinder-ring-width));
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  /* A row (and the hit area over a linked one) is flush with the rail's edge, which clips what
+   * paints outside it, so its ring is drawn inside the row, and so is the transparent outline the
+   * forced-colors ring stands on. */
+  .cinder-tool-call-rail__row:focus-visible,
+  .cinder-tool-call-rail__hit:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    outline-offset: calc(-1 * var(--cinder-ring-width));
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  /* The summary toggle answers a pointer like every other control: a hover fill, and a deeper one
+   * while pressed. */
+  @media (hover: hover) {
+    button.cinder-tool-call-rail__summary:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
+  button.cinder-tool-call-rail__summary:active,
+  button.cinder-tool-call-rail__row:active {
+    background: var(--cinder-surface-pressed);
   }
 
   .cinder-tool-call-rail__summary-marker {
@@ -142,26 +175,38 @@
   }
 
   /* A row is one line that never wraps: name, key input, result and duration, with the marker
-     Timeline draws in the column before it. The row bleeds past the rail on both sides and back over
-     the marker column, so a selected row's tint and ring wrap the marker too. */
+     Timeline draws in the column before it. The row bleeds back over the marker column, so a selected
+     row's tint and ring wrap the marker too. It ends at the rail's end edge and does not bleed past
+     it: a row that did scrolled a 320px page sideways by the bleed. */
   .cinder-tool-call-rail__row {
     box-sizing: border-box;
     display: grid;
+    /* Every track may shrink to nothing, so a rail narrowed by text zoom or a small pane gives its
+       columns less room (their text ends in an ellipsis) instead of overflowing the rail. */
     grid-template-columns:
-      var(--cinder-tool-call-rail-name-width, 7.75rem)
-      var(
-        --cinder-tool-call-rail-input-width,
-        min(var(--_cinder-tool-call-rail-input-fit, 7.25rem), 7.25rem)
+      minmax(
+        0,
+        var(
+          --cinder-tool-call-rail-name-width,
+          max(7.75rem, var(--_cinder-tool-call-rail-name-fit, 0px))
+        )
+      )
+      minmax(
+        0,
+        var(
+          --cinder-tool-call-rail-input-width,
+          min(var(--_cinder-tool-call-rail-input-fit, 7.25rem), 15rem)
+        )
       )
       minmax(0, 1fr)
-      var(--cinder-tool-call-rail-duration-width, 3rem);
+      minmax(0, var(--cinder-tool-call-rail-duration-width, 3rem));
     column-gap: var(--cinder-space-2-5);
     align-items: center;
     inline-size: calc(
-      100% + var(--_cinder-tool-call-rail-indent) + 2 * var(--_cinder-tool-call-rail-bleed)
+      100% + var(--_cinder-tool-call-rail-indent) + var(--_cinder-tool-call-rail-bleed)
     );
     min-block-size: 1.625rem;
-    margin: 0 calc(-1 * var(--_cinder-tool-call-rail-bleed)) 0
+    margin: 0 0 0
       calc(-1 * (var(--_cinder-tool-call-rail-indent) + var(--_cinder-tool-call-rail-bleed)));
     padding: 0 var(--_cinder-tool-call-rail-bleed) 0
       calc(var(--_cinder-tool-call-rail-indent) + var(--_cinder-tool-call-rail-bleed));
@@ -186,7 +231,7 @@
   /* The row whose panel is open: tinted, and it keeps the quiet ring while focus is elsewhere. */
   .cinder-tool-call-rail__item[data-cinder-selected] > .cinder-tool-call-rail__row {
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
   .cinder-tool-call-rail__marker {
@@ -256,19 +301,11 @@
     text-overflow: ellipsis;
   }
 
-  /* "Waiting on you" is a warning Badge right after the name (COR-2438). The name and its badge
-     take the name and input columns, so the badge is never cut off, and the key input moves to the
-     result column, which a waiting call leaves empty. */
+  /* "Waiting on you" is a warning Badge right after the name (COR-2438). The name column is as wide
+     as the widest name with its badge (`--_cinder-tool-call-rail-name-fit`), so the badge is never
+     cut off and every row, badged or not, starts its key input at the same edge down the rail. */
   .cinder-tool-call-rail__name > .cinder-badge {
     flex: none;
-  }
-
-  .cinder-tool-call-rail__name[data-cinder-badged] {
-    grid-column: 1 / 3;
-  }
-
-  .cinder-tool-call-rail__item[data-cinder-status='waiting'] .cinder-tool-call-rail__input {
-    grid-column: 3;
   }
 
   /* Wide: input and result are cells of the row's grid. Narrow: they are one line under the name. */
@@ -350,11 +387,6 @@
     cursor: pointer;
   }
 
-  .cinder-tool-call-rail__hit:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
-  }
-
   @media (hover: hover) {
     .cinder-tool-call-rail__row[data-cinder-linked]:hover {
       background: var(--cinder-surface-hover);
@@ -392,6 +424,12 @@
     min-inline-size: 0;
   }
 
+  /* The step and the diagnostic line up with the failure's words, not its glyph, as the links do. */
+  .cinder-tool-call-rail__failure-step,
+  .cinder-tool-call-rail__failure-diagnostic {
+    padding-inline-start: calc(0.875rem + var(--cinder-space-1-5));
+  }
+
   .cinder-tool-call-rail__failure-step {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
@@ -419,10 +457,16 @@
     flex-wrap: wrap;
     gap: 0 0.75rem;
     padding-inline-start: calc(0.875rem + var(--cinder-space-1-5));
+    /* Takes back the last link's negative inline-end margin, so the box is as wide as its content
+       and does not overflow by the link's inset. */
+    padding-inline-end: var(--cinder-space-1);
   }
 
   .cinder-tool-call-rail__link {
-    padding: 0;
+    /* A 4px inset each side, taken back by the margin, so the ring and the hover fill have room
+       inside the link's own box instead of painting past it where the rail clips. */
+    padding: 0 var(--cinder-space-1);
+    margin-inline: calc(var(--cinder-space-1) * -1);
     border: 0;
     border-radius: var(--cinder-radius-sm);
     background: transparent;
@@ -432,10 +476,17 @@
     font-size: var(--cinder-text-sm);
   }
 
+  /* A quiet link answers a pointer with a fill as well as the underline, and a deeper one while
+     pressed, as every other control in the rail does. */
   @media (hover: hover) {
     .cinder-tool-call-rail__link:hover {
+      background: var(--cinder-surface-hover);
       text-decoration: underline;
     }
+  }
+
+  .cinder-tool-call-rail__link:active {
+    background: var(--cinder-surface-pressed);
   }
 
   /* What sits under a row: the approval a waiting call is waiting on. It reaches back over the
@@ -515,6 +566,7 @@
   .cinder-tool-call-rail__fewer .cinder-tool-call-rail__link {
     block-size: 1.625rem;
     padding: 0 var(--cinder-space-2-5);
+    margin-inline: 0;
     font-weight: var(--cinder-font-medium);
   }
 
@@ -548,8 +600,7 @@
 
   @container cinder-tool-call-rail (max-width: 28rem) {
     .cinder-tool-call-rail .cinder-timeline-item__event::before,
-    .cinder-tool-call-rail__summary-duration,
-    .cinder-tool-call-rail__failure {
+    .cinder-tool-call-rail__summary-duration {
       display: none;
     }
 
@@ -564,7 +615,7 @@
     }
 
     .cinder-tool-call-rail .cinder-timeline-item {
-      border-block-end: 1px solid var(--cinder-border-muted);
+      border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
 
     .cinder-tool-call-rail .cinder-timeline-item:last-child {
@@ -592,7 +643,7 @@
        * the existing 6px rhythm so its target stops before the first row's target begins. */
       button.cinder-tool-call-rail__summary {
         margin-block-end: calc(
-          var(--cinder-space-1-5) + (var(--cinder-touch-target-min) - 1.25rem) / 2
+          var(--cinder-space-1-5) + (var(--cinder-touch-target-min) - var(--cinder-space-5)) / 2
         );
       }
 
@@ -617,11 +668,23 @@
       grid-column: 1 / 3;
       grid-row: 2;
       min-inline-size: 0;
-      overflow: hidden;
       color: var(--cinder-text-muted);
       font-size: var(--cinder-text-sm);
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      /* The two lines wrap rather than end in an ellipsis: a phone row's second line, and a row
+         whose text a reader enlarged, show every word instead of cutting it off, and the row grows
+         to hold them (its 44px is a minimum, not a height). */
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+
+    .cinder-tool-call-rail__name {
+      white-space: normal;
+    }
+
+    .cinder-tool-call-rail__name-text {
+      overflow: visible;
+      overflow-wrap: anywhere;
+      text-overflow: clip;
     }
 
     /* The result is the line's colour (muted, or the status colour); the key input steps back to
@@ -629,7 +692,10 @@
     .cinder-tool-call-rail__input,
     .cinder-tool-call-rail__result {
       display: inline;
+      overflow: visible;
       color: inherit;
+      text-overflow: clip;
+      white-space: normal;
     }
 
     .cinder-tool-call-rail__input {

@@ -14,7 +14,7 @@
 
   .cinder-date-range-field__time-controls {
     padding-top: var(--cinder-space-3);
-    border-top: 1px solid var(--cinder-border-faint);
+    border-top: var(--cinder-border-width) solid var(--cinder-border-faint);
   }
   /* ========================================
    * DATE RANGE FIELD
@@ -62,7 +62,7 @@
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
     background: var(--cinder-surface-raised);
-    border: 1px solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-full);
     cursor: pointer;
     transition:
@@ -73,8 +73,31 @@
 
   @media (hover: hover) {
     .cinder-date-range-field__preset-btn:hover:not(:disabled) {
-      border-color: var(--cinder-border-control);
+      border-color: var(--cinder-border-control-hover);
+      background: var(--cinder-surface-hover);
       color: var(--cinder-text-default);
+    }
+  }
+
+  .cinder-date-range-field__preset-btn:active:not(:disabled) {
+    background: var(--cinder-surface-pressed);
+    color: var(--cinder-text-default);
+  }
+
+  /* On a touch screen the painted chip and calendar button keep their size and the hit area grows
+     to the touch minimum, taking no layout space. */
+  @media (any-pointer: coarse) {
+    .cinder-date-range-field__preset-btn,
+    .cinder-date-range-field__calendar-trigger {
+      position: relative;
+    }
+
+    .cinder-date-range-field__preset-btn::before,
+    .cinder-date-range-field__calendar-trigger::before {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+      inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
     }
   }
 
@@ -86,16 +109,21 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
-  .cinder-date-range-field__preset-btn[aria-pressed='true'] {
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
+  /* The applied preset is a solid accent chip: the fill and its contrast text set it apart from the
+     unpressed chips by far more than hue, and the hover rule above must not wash it out. */
+  .cinder-date-range-field__preset-btn[aria-pressed='true'],
+  .cinder-date-range-field__preset-btn[aria-pressed='true']:hover:not(:disabled) {
+    background: var(--cinder-accent-solid);
     border-color: var(--cinder-accent-solid);
-    color: var(--cinder-accent-text);
+    color: var(--cinder-accent-contrast);
   }
 
   .cinder-date-range-field__preset-btn:disabled {
     color: var(--cinder-text-disabled);
-    border-color: var(--cinder-border-muted);
-    background: var(--cinder-surface-inset);
+    border-color: var(--cinder-control-border-disabled);
+    /* The disabled control fill, the one the disabled inputs beside the chips wear: `surface.inset`
+       was the same navy as an enabled chip on a dark page. */
+    background: var(--cinder-control-background-disabled);
     cursor: not-allowed;
   }
 
@@ -109,12 +137,17 @@
     gap: var(--cinder-space-2);
   }
 
-  .cinder-date-range-field__input-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--cinder-space-1);
+  /* Each input is an Input field (`.cinder-input-field`, 100% wide by default), a direct child of
+     the row. The cap used to sit on a class the markup never rendered, so it did nothing and the
+     pair stretched to the container. */
+  .cinder-date-range-field__inputs > .cinder-input-field {
     flex: 1 1 0;
+    inline-size: auto;
     min-inline-size: 0;
+    /* A date is ten characters and a date with seconds nineteen: a field this wide holds either
+       with room, and the pair stays together with the calendar button beside it instead of
+       stretching to the edge of the container. */
+    max-inline-size: 14rem;
   }
 
   .cinder-date-range-field__date-input {
@@ -122,12 +155,12 @@
     width: 100%;
     min-height: var(--cinder-control-height-md);
     padding: var(--cinder-space-1-5) var(--cinder-space-3);
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     font-family: inherit;
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
     background: var(--cinder-control-background);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     appearance: none;
     cursor: pointer;
@@ -184,11 +217,22 @@
     min-block-size: var(--cinder-control-height-md);
     padding: 0;
     appearance: none;
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-muted);
     cursor: pointer;
+  }
+
+  .cinder-date-range-field__calendar-trigger:not(:disabled):hover {
+    border-color: var(--cinder-control-border-hover);
+    background: var(--cinder-surface-hover);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-date-range-field__calendar-trigger:not(:disabled):active {
+    background: var(--cinder-surface-pressed);
+    color: var(--cinder-text-default);
   }
 
   .cinder-date-range-field__calendar-trigger:focus-visible {

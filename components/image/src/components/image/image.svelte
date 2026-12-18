@@ -30,7 +30,9 @@
   let erroredSource = $state<string | null>(null);
   const loaded = $derived(loadedSource === src);
   const errored = $derived(erroredSource === src);
-  const showFallback = $derived(errored && fallback !== undefined);
+  // A failed source always swaps the broken `<img>` for a fallback: the consumer's snippet, or a
+  // built-in surface carrying the alt text, so the box never collapses to the browser's glyph.
+  const showFallback = $derived(errored);
 
   function handleLoad(event: Event) {
     loadedSource = src;
@@ -65,6 +67,24 @@
   const fallbackLabel = $derived(showFallback && alt !== '' ? alt : undefined);
   const fallbackHidden = $derived(showFallback && alt === '' ? true : undefined);
 
+  // The wrapper's box comes from `ratio`; without one, from the native `width` and `height` when
+  // both are given (the image's own proportions, so nothing is cropped), so a source that fails to
+  // load keeps the box the image would have had instead of collapsing to the broken-image glyph.
+  // A named `size` owns its own proportions.
+  const wrapperRatio = $derived(
+    ratio ??
+      (size === undefined && width !== undefined && height !== undefined && width > 0 && height > 0
+        ? `${width} / ${height}`
+        : undefined),
+  );
+
+  // The native `width` is the image's own size, so the box never grows past it: dropped into a wide
+  // column, a 600px image stays 600px instead of filling the column to a hero. It still shrinks to
+  // a narrower container (the wrapper's `max-width: 100%`). A named `size` owns its own width.
+  const wrapperMaximumWidth = $derived(
+    size === undefined && width !== undefined && width > 0 ? `${width}px` : undefined,
+  );
+
   function buildCssUrl(value: string): string {
     // Quote and escape the URL so values containing parens, spaces, or quotes
     // remain valid CSS — works for both plain URLs and data: URIs.
@@ -83,11 +103,16 @@
   role={fallbackRole}
   aria-label={fallbackLabel}
   aria-hidden={fallbackHidden}
-  style:aspect-ratio={ratio}
+  style:aspect-ratio={wrapperRatio}
+  style:max-inline-size={wrapperMaximumWidth}
   style:background-image={cssUrl}
 >
   {#if showFallback}
-    {@render fallback?.()}
+    {#if fallback}
+      {@render fallback()}
+    {:else if alt !== ''}
+      <span class="cinder-image__fallback" aria-hidden="true">{alt}</span>
+    {/if}
   {:else}
     <img
       class="cinder-image__img"

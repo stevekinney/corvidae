@@ -111,8 +111,9 @@
   </div>
 
   <Dropdown {id}>
-    <Dropdown.Trigger class="export-trigger" aria-label="Export conversation" caretVisible={false}>
+    <Dropdown.Trigger class="export-trigger" aria-label="Copy conversation">
       <Copy class="cinder-icon-sm" />
+      <span class="export-trigger-label">Copy</span>
     </Dropdown.Trigger>
     <Dropdown.Menu>
       <!-- Markdown export -->
@@ -150,12 +151,18 @@
     align-items: center;
   }
 
-  /* Style the DropdownTrigger button as icon-only */
+  /* The trigger names itself ("Copy") beside its glyph and chevron, so a reader is not left to guess
+   * what a bare copy icon with an arrow opens. */
   .conversation-export-actions :global(.export-trigger) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: var(--cinder-space-1-5);
+    gap: var(--cinder-space-1);
+    /* The height of a small control, which is 44px under a coarse pointer. */
+    min-inline-size: var(--cinder-control-height-sm);
+    min-block-size: var(--cinder-control-height-sm);
+    padding: var(--cinder-space-1-5) var(--cinder-space-2);
+    font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
     background: transparent;
     border: none;

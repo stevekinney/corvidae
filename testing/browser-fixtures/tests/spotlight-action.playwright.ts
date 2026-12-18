@@ -27,7 +27,9 @@ test.describe('Spotlight action', () => {
     const { root, value, action, valueLine } = await parts(page.getByTestId('spotlight-action'));
     const firstLine = value.y + valueLine / 2;
     expect(Math.abs(action.y + action.height / 2 - firstLine)).toBeLessThanOrEqual(1);
-    expect(Math.abs(action.x + action.width - (root.x + root.width))).toBeLessThanOrEqual(1);
+    // A link pads its words by 4px a side for the focus ring and takes the room back through
+    // negative margins, so its box ends 4px past the edge its words end on.
+    expect(Math.abs(action.x + action.width - (root.x + root.width))).toBeCloseTo(4, 0);
     // The Spotlight is no taller than its value: the action adds no line.
     expect(Math.abs(root.height - value.height)).toBeLessThanOrEqual(1);
   });

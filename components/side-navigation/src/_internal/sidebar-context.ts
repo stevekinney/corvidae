@@ -19,6 +19,11 @@ import { optionalContext } from '@lostgradient/foundation/_internal/optional-con
 export type SidebarContextValue = {
   /** True when the sidebar is in icon-only / hidden mode. */
   readonly collapsed: boolean;
+  /**
+   * Opens the sidebar out of its collapsed state. A group header on the icon rail calls it, since
+   * the rail has no room to show the group's items.
+   */
+  expand(): void;
 };
 
 const [getSidebarContextStrict, setSidebarContextRaw] = createContext<SidebarContextValue>();

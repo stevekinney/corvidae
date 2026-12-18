@@ -223,27 +223,12 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     { declaration: 'box-shadow: inset 0 -1px 0 var(--cinder-border-muted);', category: 'hairline' },
   ],
   'components/button/src/components/button-group/button-group.css': [
-    { declaration: 'background: var(--cinder-border-strong);', category: 'hairline' },
+    // The seam between grouped buttons, in the same control tier as the group's outer edge.
+    { declaration: 'background: var(--cinder-border-control);', category: 'hairline' },
   ],
   'components/chart/src/components/matrix-chart/matrix-chart.css': [
     // The 1px outline of a matrix cell with no value, drawn over the page canvas.
     { declaration: 'stroke: var(--cinder-border);', category: 'hairline' },
-  ],
-  'components/spinner/src/components/spinner/spinner.css': [
-    {
-      declaration: 'stroke: var(--cinder-spinner-track, var(--cinder-border-contrast));',
-      category: 'area',
-      audit: 'spinner',
-    },
-    {
-      // Under reduced motion the still indicator takes the track colour, undimmed, so the ring
-      // keeps the track's measured contrast (a media query and an explicit attribute).
-      declaration:
-        '--cinder-spinner-indicator: var(--cinder-spinner-track, var(--cinder-border-contrast));',
-      category: 'area',
-      audit: 'spinner',
-      occurrences: 2,
-    },
   ],
   'components/chip/src/components/chip/chip.css': [
     { declaration: 'var(--cinder-border-strong) 65%', category: 'mix' },
@@ -251,20 +236,95 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/color-field/src/components/color-field/color-field.css': [
     { declaration: 'var(--cinder-border) 45%,', category: 'area', audit: 'color-field' },
     { declaration: 'var(--cinder-border) 55%,', category: 'area', audit: 'color-field' },
-  ],
-  // The hue and alpha rails' hover edge: a 1px ring outside the rail, drawn where a border would be.
-  'components/color-picker/src/components/color-picker/color-picker.css': [
-    { declaration: 'box-shadow: 0 0 0 1px var(--cinder-border-strong);', category: 'hairline' },
-  ],
-  'components/data-grid/src/components/data-grid/data-grid.css': [
+    // The ring drawn over the swatch colour, one border-width wide.
     {
       declaration:
-        'inset -1px 0 0 var(--cinder-border), 2px 0 6px var(--cinder-scroll-shadow-color);',
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
+    },
+    // The hovered swatch's inner ring and its outer hover ring, each one border-width wide.
+    {
+      declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),',
       category: 'hairline',
     },
     {
+      declaration: '0 0 0 var(--cinder-border-width) var(--cinder-border-control-hover);',
+      category: 'hairline',
+    },
+    // The swatch trigger's hover ring, one border-width wide.
+    {
       declaration:
-        'inset 1px 0 0 var(--cinder-border), -2px 0 6px var(--cinder-scroll-shadow-color);',
+        'box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-control-hover);',
+      category: 'hairline',
+    },
+  ],
+  'components/color-swatch-picker/src/components/color-swatch-picker/color-swatch-picker.css': [
+    // The ring drawn over each swatch colour, one border-width wide.
+    {
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
+    },
+  ],
+  // The hue and alpha rails' hover edge: a 1px ring outside the rail, drawn where a border would be.
+  'components/color-picker/src/components/color-picker/color-picker.css': [
+    {
+      declaration: 'box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-strong);',
+      category: 'hairline',
+    },
+  ],
+  'components/data-grid/src/components/data-grid/data-grid.css': [
+    {
+      declaration: '--_cinder-data-grid-pin-edge-start: inset -1px 0 0 var(--cinder-border);',
+      category: 'hairline',
+    },
+    {
+      declaration: '--_cinder-data-grid-pin-edge-end: inset 1px 0 0 var(--cinder-border);',
+      category: 'hairline',
+    },
+  ],
+  'components/card/src/components/card/card.css': [
+    // The card's edge drawn as a ring one border-width wide, so a shadowed card keeps an edge in dark.
+    {
+      declaration:
+        '--_cinder-card-edge-ring: 0 0 0 var(--cinder-border-width) var(--cinder-border-muted);',
+      category: 'hairline',
+    },
+  ],
+  'components/map-marker/src/components/map-marker/map-marker.css': [
+    // The ring around a marker and around a cluster, each one border-width wide.
+    {
+      declaration: '0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),',
+      category: 'hairline',
+      occurrences: 2,
+    },
+  ],
+  'components/multi-select/src/components/multi-select/multi-select.css': [
+    {
+      declaration: 'background: var(--cinder-border-contrast);',
+      category: 'area',
+      audit: 'multi-select sheet grabber',
+    },
+  ],
+  'components/scroll-area/src/components/scroll-area/scroll-area.css': [
+    // The viewport's inner edge, one border-width wide.
+    {
+      declaration: 'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-muted);',
+      category: 'hairline',
+    },
+  ],
+  'components/editor/src/lib/components/diff-viewer/diff-viewer.svelte': [
+    {
+      declaration: 'scrollbar-color: var(--cinder-border-control) transparent;',
+      category: 'area',
+      audit: 'diff-viewer scrollbar',
+    },
+  ],
+  'components/editor/src/lib/components/diff-viewer/diff-line.svelte': [
+    // A line's inner edge, one border-width wide.
+    {
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);',
       category: 'hairline',
     },
   ],
@@ -274,8 +334,18 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     { declaration: '--_cinder-error-state-edge: var(--cinder-border-muted);', category: 'alias' },
   ],
   'components/divider/src/components/divider/divider.css': [
-    { declaration: 'background-color: var(--cinder-border-muted);', category: 'hairline' },
-    { declaration: 'background-color: var(--cinder-border-strong);', category: 'hairline' },
+    // The plain divider and each line segment beside a divider's content are both a
+    // border-width-tall rule, so both occurrences of each tone are hairlines.
+    {
+      declaration: 'background-color: var(--cinder-border-muted);',
+      category: 'hairline',
+      occurrences: 2,
+    },
+    {
+      declaration: 'background-color: var(--cinder-border-strong);',
+      category: 'hairline',
+      occurrences: 2,
+    },
   ],
   'components/command-palette/src/components/command-palette/command-palette.css': [
     {
@@ -302,32 +372,110 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     },
   ],
   'components/feed/src/components/feed-boundary/feed-boundary.css': [
-    { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
+    // The rule's colour is carried in a custom property that a tone can override; the painted
+    // line is one border-width tall.
+    { declaration: '--_cinder-feed-boundary-rule: var(--cinder-border);', category: 'hairline' },
+  ],
+  'components/map-legend/src/components/map-legend/map-legend.css': [
+    {
+      declaration: 'background: var(--cinder-border-control);',
+      category: 'area',
+      audit: 'map-legend cluster dot',
+    },
+    // The ring around a legend swatch, one border-width wide.
+    {
+      declaration: '0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),',
+      category: 'hairline',
+    },
+  ],
+  'components/qr-code/src/components/qr-code/qr-code.css': [
+    // The tile's outer edge: a ring one border-width wide outside the box.
+    {
+      declaration: 'box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-strong);',
+      category: 'hairline',
+    },
+  ],
+  'components/theme-switch/src/components/theme-switch/theme-switch.css': [
+    // The selected system thumb's inner ring, one border-width wide.
+    {
+      declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
+    },
+    // The locked thumb's ring, one border-width wide, so a locked selection reads against its track.
+    {
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
+    },
+  ],
+  'components/carousel/src/components/carousel/carousel.css': [
+    {
+      declaration: 'background: var(--cinder-border-control);',
+      category: 'area',
+      audit: 'carousel inactive dot',
+    },
   ],
   'components/feed/src/components/feed-event/feed-event.css': [
-    { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
+    // The rail joining one event's dot to the next: one border-width wide.
+    { declaration: 'background: var(--cinder-border-strong);', category: 'hairline' },
     {
       declaration: 'background: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'feed-event',
     },
   ],
+  // The grabber bar on a docked sheet: a 4px pill, so the tier's alpha shows over its area.
+  'components/dropdown/src/components/dropdown/dropdown.css': [
+    {
+      declaration: 'background: var(--cinder-border-contrast);',
+      category: 'area',
+      audit: 'dropdown sheet grabber',
+    },
+  ],
+  // The 2px track a mega menu's accent indicator runs along.
+  'components/mega-menu/src/components/mega-menu/mega-menu.css': [
+    {
+      declaration: 'background: var(--cinder-border-muted);',
+      category: 'area',
+      audit: 'mega-menu',
+    },
+  ],
+  // The ring that, with the shadow, lifts a dragged item; one border-width wide.
+  'components/sortable-list/src/components/sortable-list/sortable-list.css': [
+    {
+      declaration: '0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
+    },
+  ],
+  // The grid's dividers are this fill showing through 1px gaps that the opaque cells cover.
+  'components/statistic/src/components/statistic-group/statistic-group.css': [
+    { declaration: 'background: var(--cinder-border);', category: 'occlusion' },
+  ],
+  // The track's edge and the legend swatch's edge, each one border-width wide.
+  'components/meter/src/components/meter/meter.css': [
+    {
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);',
+      category: 'hairline',
+    },
+    {
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-strong);',
+      category: 'hairline',
+    },
+  ],
   'components/kbd/src/components/kbd/kbd.css': [
-    { declaration: 'box-shadow: inset 0 -1px 0 var(--cinder-border-muted);', category: 'hairline' },
+    {
+      declaration:
+        'box-shadow: inset 0 calc(var(--cinder-border-width) * -1) 0 var(--cinder-border-muted);',
+      category: 'hairline',
+    },
   ],
   'components/media-player/src/components/_internal/media-controls.css': [
     {
       declaration: 'background-color: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'media-controls',
-    },
-  ],
-  'components/mega-menu/src/components/mega-menu/mega-menu.css': [
-    // CIN-603 moved this from `border.muted` to the 3:1 tier, now `border.contrast`.
-    {
-      declaration: 'background: var(--cinder-border-contrast);',
-      category: 'area',
-      audit: 'mega-menu',
     },
   ],
   'components/parameter-field/src/components/parameter-field/parameter-field.css': [
@@ -346,6 +494,8 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     },
   ],
   'components/resizable-panels/src/components/resizable-panels/resizable-panels.css': [
+    // The divider line the whole length of the handle, one border-width thick.
+    { declaration: 'background: var(--cinder-border);', category: 'hairline' },
     {
       declaration: 'color: var(--cinder-border-contrast);',
       category: 'area',
@@ -366,37 +516,44 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     },
   ],
   'components/attempts-indicator/src/components/attempts-indicator/attempts-indicator.css': [
+    // The inner edge of an empty segment, one border-width wide.
     {
-      declaration: '--_cinder-attempts-indicator-fill: var(--cinder-border-contrast);',
-      category: 'area',
-      audit: 'attempts-indicator',
-    },
-  ],
-  'components/connection-indicator/src/components/connection-indicator/connection-indicator.css': [
-    {
-      declaration: '--_cinder-connection-indicator-dot-color: var(--cinder-border-contrast);',
-      category: 'area',
-      audit: 'connection-indicator',
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
     },
   ],
   // COR-2312: the selected and pressed segment's 1px ring, drawn as an inset shadow so the
   // segment keeps its size. It sits directly on the raised pill, so it composites once.
   'components/segmented-control/src/components/segmented-control/segmented-control.css': [
     {
-      declaration: 'inset 0 0 0 1px var(--cinder-border-contrast);',
+      declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
       category: 'hairline',
       occurrences: 2,
     },
+    // The same ring, listed with the selected segment's shadow.
+    {
+      declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),',
+      category: 'hairline',
+    },
+    // The resting track's inner edge, one border-width wide.
+    {
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);',
+      category: 'hairline',
+    },
   ],
   'components/slider/src/components/slider/slider.css': [
+    {
+      declaration: 'background: var(--cinder-border-control);',
+      category: 'area',
+      audit: 'slider track',
+    },
     {
       declaration: 'background: var(--cinder-border-contrast, currentColor);',
       category: 'area',
       audit: 'slider',
     },
-  ],
-  'components/statistic/src/components/statistic-group/statistic-group.css': [
-    { declaration: 'background: var(--cinder-border-muted);', category: 'occlusion' },
   ],
   'components/status-dot/src/components/status-dot/status-dot.css': [
     {
@@ -406,15 +563,15 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     },
   ],
   'components/steps/src/components/steps/steps.css': [
-    { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
+    // The connector line between steps, in the control tier because a pending line is state.
+    { declaration: 'background: var(--cinder-border-control);', category: 'hairline' },
+    // The 1px inset edge of a checklist's upcoming step marker, a circle's own border (COR-2489),
+    // and the same edge on the default variant's upcoming marker.
     {
-      declaration: 'box-shadow: inset 0 0 0 1px var(--cinder-border-muted);',
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);',
       category: 'hairline',
-    },
-    // The 1px inset edge of a checklist's upcoming step marker, a circle's own border (COR-2489).
-    {
-      declaration: 'box-shadow: inset 0 0 0 1px var(--cinder-border-control);',
-      category: 'hairline',
+      occurrences: 2,
     },
   ],
   'components/timeline/src/components/timeline/timeline.css': [

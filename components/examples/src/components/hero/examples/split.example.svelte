@@ -7,15 +7,7 @@
 <script lang="ts">
   import { Button, Hero, Link } from '@lostgradient/cinder';
 
-  const rows = [0, 1, 2, 3, 4]
-    .map(
-      (index) =>
-        `<rect x='196' y='${64 + index * 40}' width='380' height='28' rx='4' fill='#eef0f4'/><circle cx='212' cy='${78 + index * 40}' r='5' fill='${index === 2 ? '#d14343' : '#2f9e6b'}'/>`,
-    )
-    .join('');
-  const screen = `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='600' height='300'><rect width='600' height='300' fill='#ffffff'/><rect width='172' height='300' fill='#f6f7f9'/><rect x='20' y='24' width='96' height='10' rx='5' fill='#4537c9'/><rect x='196' y='24' width='160' height='14' rx='7' fill='#1b2433'/>${rows}</svg>`,
-  )}`;
+  const rows = [0, 1, 2, 3, 4];
 </script>
 
 <Hero
@@ -26,15 +18,40 @@
   description="One screen for what shipped, where it went, and who can undo it."
 >
   {#snippet actions()}
-    <Button variant="primary">Start a project</Button>
+    <Button variant="primary" size="lg">Start a project</Button>
     <Link href="#tour">Take the tour</Link>
   {/snippet}
   {#snippet media()}
-    <img
-      src={screen}
-      width="600"
-      height="300"
-      alt="The deploys screen, listing five recent releases, one of them failed"
-    />
+    <!-- Drawn from tokens, not an image file, so the mock window follows the page's theme. -->
+    <div
+      role="img"
+      aria-label="The deploys screen, listing five recent releases, one of them failed"
+      style="display: grid; grid-template-columns: 29% minmax(0, 1fr); min-block-size: 12rem; background: var(--cinder-surface);"
+    >
+      <div style="padding: var(--cinder-space-4); background: var(--cinder-surface-inset);">
+        <div
+          style="inline-size: 55%; block-size: var(--cinder-space-2); border-radius: var(--cinder-radius-full); background: var(--cinder-accent-solid);"
+        ></div>
+      </div>
+      <div
+        style="display: grid; align-content: start; gap: var(--cinder-space-2); padding: var(--cinder-space-4);"
+      >
+        <div
+          style="inline-size: 42%; block-size: var(--cinder-space-3); border-radius: var(--cinder-radius-full); background: var(--cinder-text-default);"
+        ></div>
+        {#each rows as row (row)}
+          <div
+            style="display: flex; align-items: center; gap: var(--cinder-space-2); padding: var(--cinder-space-2); border-radius: var(--cinder-radius-sm); background: var(--cinder-surface-inset);"
+          >
+            <span
+              style="inline-size: var(--cinder-space-2); block-size: var(--cinder-space-2); border-radius: var(--cinder-radius-full); background: {row ===
+              2
+                ? 'var(--cinder-status-danger-text)'
+                : 'var(--cinder-status-success-text)'};"
+            ></span>
+          </div>
+        {/each}
+      </div>
+    </div>
   {/snippet}
 </Hero>

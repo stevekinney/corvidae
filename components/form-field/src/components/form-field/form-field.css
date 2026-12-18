@@ -74,34 +74,9 @@
     margin: 0;
   }
 
-  /* The error leads with a glyph (a triangle for a value to fix, a circle for a conflict) and may
-     end with an action such as a link or a quiet Retry. The shared screen-reader-only rule for an
-     errorless node still wins over this layout, because it sets `position: absolute`. */
-  .cinder-form-field__error {
-    display: flex;
-    align-items: flex-start;
-    column-gap: var(--cinder-space-1-5);
-    font-size: var(--cinder-text-xs);
-    line-height: var(--cinder-leading-normal);
-    color: var(--cinder-status-danger-text);
-    margin: 0;
-  }
-
-  /* The message and its action share one block beside the glyph, so a narrow container wraps the
-     words and never leaves the glyph alone on a line of its own. */
-  .cinder-form-field__error-body {
-    flex: 1 1 0;
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
-
-  /* The action is a link in the accent colour, not the error's red: the message is the problem and
-     the action is the way out of it. */
-  .cinder-form-field__error :where(a, button) {
-    color: var(--cinder-accent-text);
-    font-weight: var(--cinder-font-semibold);
-  }
-
+  /* The error row (glyph beside the message, the message and action block, the action link) lives
+     in foundation's `_form-field-error.css`, because FormFieldFrame renders it for every field and
+     a field that did not import this file drew the glyph above the message. */
   .cinder-form-field__warning :where(a, button) {
     color: var(--cinder-accent-text);
     font-weight: var(--cinder-font-semibold);
@@ -110,18 +85,6 @@
   .cinder-form-field__warning :where(a) {
     text-decoration: underline;
     text-underline-offset: 0.15em;
-  }
-
-  .cinder-form-field__error :where(a) {
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
-  }
-
-  /* Glyph beside the error and managed lines: it takes the first line's height and never shrinks. */
-  .cinder-form-field__glyph {
-    flex: none;
-    block-size: 1lh;
-    inline-size: 0.875rem;
   }
 
   /* A control with trailing content, such as a Try again button, shares one row with it. */
@@ -134,5 +97,14 @@
   .cinder-form-field__control--row > :first-child {
     flex: 1 1 auto;
     min-inline-size: 0;
+  }
+
+  /* What sits beside the control (a Try again button) keeps its own width and its words on one
+     line, and takes the control's height, so it can never wrap into a tall pill taller than the
+     field it belongs to. */
+  .cinder-form-field__control--row > :not(:first-child) {
+    flex: none;
+    align-self: stretch;
+    white-space: nowrap;
   }
 }

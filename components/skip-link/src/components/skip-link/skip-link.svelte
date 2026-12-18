@@ -4,6 +4,7 @@
 
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import VisuallyHidden from '@lostgradient/visually-hidden/components/visually-hidden/visually-hidden.svelte';
 
@@ -15,16 +16,24 @@
 
   const mergedClass = $derived(classNames(className));
 
+  // `target` is an id, but `#main` is the form people reach for: it would make the href `##main`
+  // and the lookup below find nothing, so a skip link that moves nobody. The leading `#` is dropped.
+  const targetId = $derived(target.startsWith('#') ? target.slice(1) : target);
+
   // Marks a target whose tabindex SkipLink is currently managing, so re-activating
   // before focus leaves does not recapture the temporary `-1` as the "original"
   // value or stack a second restore listener.
   const MANAGED_ATTRIBUTE = 'data-cinder-skip-link-managed';
 
   function handleClick(event: MouseEvent) {
-    const element = document.getElementById(target);
+    const element = document.getElementById(targetId);
 
     if (!element) {
-      // No matching element — let the native anchor jump happen.
+      // No matching element — let the native anchor jump happen, and say so: a skip link whose
+      // target is missing looks fine and silently moves nobody.
+      devWarn(
+        `[cinder/SkipLink] no element with id "${targetId}" exists, so activating the link moves focus nowhere. Give the main content that id.`,
+      );
       return;
     }
 
@@ -63,7 +72,7 @@
   }
 </script>
 
-<VisuallyHidden as="a" href="#{target}" focusable class={mergedClass} onclick={handleClick}>
+<VisuallyHidden as="a" href="#{targetId}" focusable class={mergedClass} onclick={handleClick}>
   {#if children}
     {@render children()}
   {:else}

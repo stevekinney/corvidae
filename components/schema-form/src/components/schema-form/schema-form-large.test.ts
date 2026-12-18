@@ -230,7 +230,8 @@ describe('SchemaForm large schemas', () => {
     expect(screen.getByRole('button', { name: /Shipping/ }).getAttribute('aria-expanded')).toBe(
       'true',
     );
-    expect(screen.getByText('Carrier is too short.')).toBeTruthy();
+    // A blank required field is missing, not short.
+    expect(screen.getByText('Carrier is required.')).toBeTruthy();
   });
 
   test('lays short fields in two columns and gives wide controls the whole row', async () => {

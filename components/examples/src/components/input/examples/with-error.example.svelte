@@ -9,11 +9,13 @@
   const hasError = $derived(!email.includes('@'));
 </script>
 
-<Input
-  id="email"
-  type="email"
-  bind:value={email}
-  label="Email address"
-  description="We'll never share your email."
-  {...hasError ? { error: 'Enter a valid email address.' } : {}}
-/>
+<div style="max-inline-size: 28rem;">
+  <Input
+    id="email"
+    type="email"
+    bind:value={email}
+    label="Email address"
+    description="We’ll never share your email."
+    {...hasError ? { error: 'Enter a valid email address.' } : {}}
+  />
+</div>

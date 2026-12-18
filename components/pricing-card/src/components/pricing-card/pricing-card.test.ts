@@ -311,7 +311,7 @@ describe('PricingCard CSS contract', () => {
   });
 
   test('draws no description, period, badge or featured attribute when none are given', () => {
-    const { container } = render(PricingCard, { props: { ...BASE_PROPS } });
+    const { container } = render(PricingCard, { props: { ...BASE_PROPS, price: 'Free' } });
     const root = container.querySelector('.cinder-pricing-card');
     expect(container.querySelector('.cinder-pricing-card__description')).toBeNull();
     expect(container.querySelector('.cinder-pricing-card__period')).toBeNull();
@@ -331,6 +331,21 @@ describe('PricingCard CSS contract', () => {
     expect(price?.querySelector('.cinder-pricing-card__period')?.textContent).toBe('/month');
   });
 
+  test('a period written into the price is set apart like the period prop, and a plain price is not split', () => {
+    const written = render(PricingCard, { props: { ...BASE_PROPS, price: '$9/mo' } });
+    expect(written.container.querySelector('.cinder-pricing-card__period')?.textContent).toBe(
+      '/mo',
+    );
+    cleanup();
+    const free = render(PricingCard, { props: { ...BASE_PROPS, price: 'Free' } });
+    expect(free.container.querySelector('.cinder-pricing-card__period')).toBeNull();
+    cleanup();
+    const explicit = render(PricingCard, { props: { ...BASE_PROPS, price: '$9', period: '/yr' } });
+    expect(explicit.container.querySelector('.cinder-pricing-card__period')?.textContent).toBe(
+      '/yr',
+    );
+  });
+
   test('featured shows the default badge, marks the root and makes the CTA primary', () => {
     const { container } = render(PricingCard, { props: { ...BASE_PROPS, featured: true } });
     const root = container.querySelector('.cinder-pricing-card');
@@ -341,6 +356,22 @@ describe('PricingCard CSS contract', () => {
     expect(container.querySelector('.cinder-pricing-card__footer button')?.className).toContain(
       'primary',
     );
+  });
+
+  test('a selected card’s action is secondary, even when the card is also featured', () => {
+    const selected = render(PricingCard, { props: { ...BASE_PROPS, selected: true } });
+    expect(
+      selected.container.querySelector('.cinder-pricing-card__footer button')?.className,
+    ).toContain('secondary');
+    cleanup();
+    const both = render(PricingCard, {
+      props: { ...BASE_PROPS, selected: true, featured: true },
+    });
+    const className = both.container.querySelector(
+      '.cinder-pricing-card__footer button',
+    )?.className;
+    expect(className).toContain('secondary');
+    expect(className).not.toContain('primary');
   });
 
   test('featuredLabel replaces the badge text', () => {
@@ -363,5 +394,34 @@ describe('PricingCard CSS contract', () => {
     });
     expect(container.querySelector('.cinder-badge')).not.toBeNull();
     expect(container.querySelector('.cinder-pricing-card__selected-flag')).not.toBeNull();
+  });
+});
+
+describe('PricingCard stylesheet contract', () => {
+  const css = Bun.file(new URL('./pricing-card.css', import.meta.url)).text();
+
+  test('the feature marker is centred on the first line by the line height, not the baseline', async () => {
+    const text = await css;
+    expect(text).toContain(
+      'margin-block-start: calc((1lh - var(--_cinder-pricing-card-dot-size)) / 2)',
+    );
+    expect(text).toContain('--_cinder-pricing-card-dot-size: 0.5rem;');
+    expect(text).not.toContain('align-items: baseline');
+  });
+
+  test('cards in a Grid share header, body and footer rows so prices align across the row', async () => {
+    const text = await css;
+    expect(text).toMatch(
+      /\.cinder-grid > \.cinder-pricing-card \{[^}]*grid-template-rows: subgrid;[^}]*\}/,
+    );
+    expect(text).toMatch(/\.cinder-pricing-card__price \{[^}]*margin-block-start: auto;/);
+  });
+
+  test('the card is never a size container, because containment turns its subgrid into a plain grid', async () => {
+    const text = await css;
+    const cardRule = /\n {2}\.cinder-pricing-card \{([^}]*)\}/.exec(text)?.[1] ?? '';
+    expect(cardRule).not.toBe('');
+    expect(cardRule).not.toContain('container-type');
+    expect(text).toMatch(/\.cinder-pricing-card__header \{[^}]*container-type: inline-size;/);
   });
 });

@@ -133,6 +133,10 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
+    /* A title that runs past its lines ends in an ellipsis, which the clamp draws; saying so here
+       is what lets a reader of the box (a link's padded edge counts toward its scroll width) tell
+       a title that is cut with an ellipsis from one that is cut off. */
+    text-overflow: ellipsis;
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-snug);
     color: var(--cinder-text-default);
@@ -499,6 +503,28 @@
       line-clamp: 2;
       white-space: normal;
     }
+  }
+
+  /* A notice's description is line two as well: on a phone it takes a second line before it ends in
+     an ellipsis, so "Interborough was off when it was due on Oct 30" is not cut mid-fact. */
+  @container cinder-stacked-list-item (max-width: 639.98px) {
+    .cinder-stacked-list-item--lines:not([data-cinder-phone-width='viewport'])
+      .cinder-stacked-list-item__description {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+    }
+  }
+
+  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone]
+    .cinder-stacked-list-item__description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
   }
 
   .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone]
@@ -975,7 +1001,9 @@
   .cinder-stacked-list-item--band,
   .cinder-stacked-list-item--band.cinder-stacked-list-item--group {
     padding-block: var(--cinder-space-1);
-    padding-inline: 0;
+    /* The band sits on the same inline gutter as the rows around it, so its tint never runs past
+       the edge their text starts on. */
+    padding-inline: var(--cinder-space-4);
     background: transparent;
   }
 
@@ -1005,6 +1033,8 @@
 
   .cinder-stacked-list-item__band-toggle {
     display: flex;
+    /* A narrow band wraps its muted text under the title instead of squeezing it into a sliver. */
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-2);
     inline-size: 100%;
@@ -1035,24 +1065,113 @@
     white-space: nowrap;
   }
 
+  /* The muted text says why (a reason, a count), so it wraps onto a second line rather than ending
+   * in an ellipsis: a reason cut to "Interbo..." says nothing. The title keeps its ellipsis. */
   .cinder-stacked-list-item__band-meta {
-    flex: 1 1 0;
-    min-inline-size: 0;
-    overflow: hidden;
+    /* A real basis, never zero: beside a one-line title a zero basis shrinks the text to a letter a
+     * line. When 12ch does not fit, the row wraps and the text takes its own line. */
+    flex: 1 1 12ch;
+    min-inline-size: min(12ch, 100%);
     color: var(--cinder-text-muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
+  }
+
+  /* The chevron never shrinks under a long title. */
+  .cinder-stacked-list-item__band-toggle > svg {
+    flex: none;
+  }
+
+  /* The whole band is the button, so a hover or a press darkens the whole band. */
+  @media (hover: hover) {
+    .cinder-stacked-list-item__band-toggle:hover {
+      background: color-mix(in oklch, currentColor 8%, transparent);
+    }
+  }
+
+  .cinder-stacked-list-item__band-toggle:active {
+    background: color-mix(in oklch, currentColor 14%, transparent);
   }
 
   .cinder-stacked-list-item--tone-warning .cinder-stacked-list-item__band-meta {
     color: inherit;
   }
 
+  /* The label may wrap and shrink: a nowrap label wider than the band (200% text, a long
+   * translation) escaped its button, so it now yields before it overflows. */
   .cinder-stacked-list-item__band-label {
-    flex: none;
+    flex: 0 1 auto;
+    min-inline-size: 0;
     margin-inline-start: auto;
     font-weight: var(--cinder-font-semibold);
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    text-align: end;
+  }
+
+  /* On a phone the band is a grid, not a wrapping line: the chevron, title and label share the
+   * first row and the muted reason takes the whole second row, so it never sits in a sliver beside
+   * the title. The status dot lines up with that first row instead of centring on the whole band. */
+  @container cinder-stacked-list-item (max-width: 639.98px) {
+    .cinder-stacked-list-item:not([data-cinder-phone-width='viewport'])
+      .cinder-stacked-list-item__band-toggle {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    .cinder-stacked-list-item:not([data-cinder-phone-width='viewport'])
+      .cinder-stacked-list-item__band-meta {
+      grid-column: 2 / -1;
+      grid-row: 2;
+      min-inline-size: 0;
+    }
+
+    .cinder-stacked-list-item:not([data-cinder-phone-width='viewport'])
+      .cinder-stacked-list-item__band-label {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .cinder-stacked-list-item:not([data-cinder-phone-width='viewport'])
+      .cinder-stacked-list-item__band-line {
+      align-items: flex-start;
+    }
+
+    .cinder-stacked-list-item:not([data-cinder-phone-width='viewport'])
+      .cinder-stacked-list-item__band-status {
+      min-block-size: max(var(--cinder-list-row-min-height), var(--cinder-space-8));
+    }
+  }
+
+  /* A row that follows the window (phoneWidth="viewport") takes the same arrangement from the
+     script's phone mark. */
+  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
+    .cinder-stacked-list-item__band-toggle {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
+    .cinder-stacked-list-item__band-meta {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    min-inline-size: 0;
+  }
+
+  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
+    .cinder-stacked-list-item__band-label {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
+    .cinder-stacked-list-item__band-line {
+    align-items: flex-start;
+  }
+
+  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
+    .cinder-stacked-list-item__band-status {
+    min-block-size: max(var(--cinder-list-row-min-height), var(--cinder-space-8));
   }
 
   .cinder-stacked-list-item--band .cinder-stacked-list-item__details {

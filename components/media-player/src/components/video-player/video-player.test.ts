@@ -303,7 +303,7 @@ describe('VideoPlayer markers', () => {
       /\.cinder-video-player__playhead:where[^{}]*\{\s*left: var\(--_cinder-video-player-marker-position\);/,
     );
     // Taller than the 20px badge.
-    expect(rule).toContain('block-size: var(--cinder-space-7);');
+    expect(rule).toContain('block-size: var(--cinder-space-6);');
     const marker = /\.cinder-video-player__marker \{([^}]*)\}/u.exec(css)?.[1] ?? '';
     expect(marker).toContain('block-size: var(--cinder-space-5);');
     expect(marker).not.toContain('z-index');
@@ -533,12 +533,12 @@ describe('VideoPlayer playback speed', () => {
 
   // COR-2826 design round: a ghost trigger read as part of "0:19 / 0:48". It rests on a soft face
   // at the small size, and as a Button-faced trigger it carries the 44px hit-target attribute.
-  test('the speed trigger rests on a soft small face with a 44px hit target', () => {
+  test('the speed trigger rests on a soft medium face, as tall as the controls beside it, with a 44px hit target', () => {
     const { getByRole } = render(VideoPlayer, { src: SOURCE, label: LABEL });
     const trigger = getByRole('button', { name: 'Playback speed, normal' });
     expect(trigger.classList.contains('button-variant-soft')).toBe(true);
     expect(trigger.classList.contains('button-variant-ghost')).toBe(false);
-    expect(trigger.classList.contains('button-size-small')).toBe(true);
+    expect(trigger.classList.contains('button-size-medium')).toBe(true);
     expect(trigger.dataset['cinderHitTarget']).toBe('44');
   });
 
@@ -631,6 +631,18 @@ describe('VideoPlayer bound currentTime', () => {
     );
     expect(row.lastElementChild).toBe(getByTestId('comment'));
     expect(received?.().currentTime).toBe(19);
+  });
+
+  test('an unavailable source draws no actions: a time-anchored action on nothing playable is dead', () => {
+    const actions = createRawSnippet(() => ({
+      render: () => `<button type="button" data-testid="comment">Comment</button>`,
+    }));
+    const { queryByTestId } = render(VideoPlayer, {
+      src: 'data:text/html,unsupported',
+      label: LABEL,
+      actions,
+    });
+    expect(queryByTestId('comment')).toBeNull();
   });
 });
 
@@ -927,5 +939,47 @@ describe('VideoPlayer posterTime', () => {
     media.currentTime = 0;
     await fireEvent.click(primaryButton(container));
     expect(positions).toEqual([0]);
+  });
+});
+
+describe('VideoPlayer unavailable frame and size cap', () => {
+  test('an unavailable source says so inside a frame, with the label, instead of an empty box', async () => {
+    const { container } = render(VideoPlayer, { src: 'data:text/html,unsupported', label: LABEL });
+    const notice = container.querySelector('.cinder-video-player__unavailable');
+    // Words for the viewer, not advice for the developer who wired the source.
+    expect(notice?.textContent).toContain(`${LABEL} isn’t available right now`);
+    expect(notice?.textContent).not.toContain('Check the address');
+    // One statement of the failure: the control strip under the frame draws nothing, so no lone
+    // blocked glyph is left beside the frame's own.
+    const css = await Bun.file(new URL('./video-player.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-video-player\[data-cinder-unavailable\] \.cinder-video-player__controls \{\s*display:\s*none/,
+    );
+    expect(notice?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    // The element stays so its accessible name and error state are unchanged.
+    expect(mediaElement(container).getAttribute('aria-label')).toBe(LABEL);
+  });
+
+  test('the unavailable frame is sized to its message, not held to a 16:9 shape', async () => {
+    const css = await Bun.file(new URL('./video-player.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-video-player__unavailable \{([^}]*)\}/u)?.[1] ?? '';
+    expect(rule).toContain('min-block-size: 10rem;');
+    expect(rule).not.toContain('aspect-ratio');
+  });
+
+  test('a playable source draws no unavailable frame', () => {
+    const { container } = render(VideoPlayer, { src: 'https://example.com/clip', label: LABEL });
+    expect(container.querySelector('.cinder-video-player__unavailable')).toBeNull();
+  });
+
+  test('the picture is capped in height, the empty frame is hidden-element backed, and full screen lifts the cap', async () => {
+    const css = await Bun.file(new URL('./video-player.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-video-player__media \{[^}]*max-block-size: 36rem;/u);
+    expect(css).toMatch(
+      /\.cinder-video-player\[data-cinder-unavailable\] \.cinder-video-player__media \{[^}]*display: none;/u,
+    );
+    expect(css).toMatch(
+      /\.cinder-video-player:fullscreen \.cinder-video-player__media \{[^}]*max-block-size: none;/u,
+    );
   });
 });

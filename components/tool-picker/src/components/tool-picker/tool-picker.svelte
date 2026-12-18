@@ -35,6 +35,8 @@
     loadingLabel = 'Loading tools and skills',
     noneChosenLabel = 'none chosen',
     emptyMetaLabel = 'No risk word',
+    metaHeading,
+    detailHeading,
     emptyLabel = `No ${itemNoun} to choose from.`,
     noMatchTitle = (typed: string) => `No ${itemNoun} match “${typed}”`,
     noMatchHint = 'Try a shorter word.',
@@ -125,7 +127,7 @@
   function groupSummary(section: (typeof visibleSections)[number]): string {
     const count = searching ? section.items.length : section.total;
     if (longList) return `${count} ${itemNoun}`;
-    const parts = [`${count}`];
+    const parts = [`${count} ${itemNoun}`];
     const selectable = section.items.some(isSelectable);
     if (!selectable && section.note) parts.push(section.note);
     else if (selectable && chosenTotal > 0 && chosenCount(section, chosen) === 0) {
@@ -174,6 +176,7 @@
       type="search"
       label={searchLabel}
       labelVisible={false}
+      autofocus
       placeholder={searchLabel}
       autocomplete="off"
       bind:value={query}
@@ -194,6 +197,13 @@
         <Button size="sm" variant="secondary" onclick={clearSearch}>{clearSearchLabel}</Button>
       </div>
     {:else}
+      {#if (showMeta && metaHeading) || (showDetail && detailHeading)}
+        <!-- The visible column names. Screen readers get the same words inside each value. -->
+        <div class="cinder-tool-picker__columns" aria-hidden="true">
+          {#if showMeta}<span class="cinder-tool-picker__meta">{metaHeading ?? ''}</span>{/if}
+          {#if showDetail}<span class="cinder-tool-picker__detail">{detailHeading ?? ''}</span>{/if}
+        </div>
+      {/if}
       {#each visibleSections as section, position (section.name)}
         {@const headerId = `${baseId}-group-${position}`}
         {@const listId = `${baseId}-list-${position}`}
@@ -271,7 +281,14 @@
                   </svelte:element>
                   {#if showMeta}
                     {#if item.meta}
-                      <span class="cinder-tool-picker__meta">{item.meta}</span>
+                      <span
+                        class="cinder-tool-picker__meta"
+                        data-cinder-tone={item.metaTone === 'danger' ? 'danger' : undefined}
+                        >{#if metaHeading}<span class="cinder-sr-only">{metaHeading}: </span><span
+                            class="cinder-tool-picker__fact-label"
+                            aria-hidden="true">{metaHeading}:</span
+                          >{/if}{item.meta}</span
+                      >
                     {:else}
                       <span class="cinder-tool-picker__meta" role="img" aria-label={emptyMetaLabel}
                         >—</span
@@ -279,7 +296,13 @@
                     {/if}
                   {/if}
                   {#if showDetail}
-                    <span class="cinder-tool-picker__detail">{item.detail ?? ''}</span>
+                    <span class="cinder-tool-picker__detail"
+                      >{#if detailHeading && item.detail}<span class="cinder-sr-only"
+                          >{detailHeading}:
+                        </span><span class="cinder-tool-picker__fact-label" aria-hidden="true"
+                          >{detailHeading}:</span
+                        >{/if}{item.detail ?? ''}</span
+                    >
                   {/if}
                 </li>
               {/each}

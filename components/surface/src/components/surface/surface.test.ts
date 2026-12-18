@@ -170,3 +170,15 @@ describe('Surface — omitted children (optional-chain guard)', () => {
     expect(container.querySelector('.cinder-surface')).not.toBeNull();
   });
 });
+
+describe('Surface tones order inset < default < raised in both themes', () => {
+  // Loupe audit round three, 2026-12-16: the dark inset is lighter than the surface by design, so an
+  // inset Surface read as the middle tier. The recessed token is the inset in light and the canvas
+  // in dark. Layout and `light-dark()` do not resolve here, so the rule is read from the source.
+  test('the inset tone paints the recessed surface, not the inset', async () => {
+    const css = await Bun.file(new URL('./surface.css', import.meta.url)).text();
+    const block = css.match(/\[data-cinder-tone='inset'\]\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(block).toContain('background: var(--cinder-surface-recessed);');
+    expect(block).not.toContain('--cinder-surface-inset');
+  });
+});

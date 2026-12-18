@@ -63,6 +63,17 @@
       : placeholder,
   );
 
+  // The placeholder vanishes once there is a value, and a typed field gives no other cue about what
+  // it accepts, so the format stays on the page under the field unless the consumer says more.
+  const resolvedDescription = $derived(
+    description ??
+      (placeholder !== 'YYYY-MM-DD'
+        ? undefined
+        : granularity === 'day'
+          ? `Format: ${resolvedPlaceholder}`
+          : `Format: ${resolvedPlaceholder}, with a T between the date and the time`),
+  );
+
   function updateInputValidity(element: HTMLInputElement): void {
     const current = element.value;
     const normalizedCurrent = normalizeValue(current || undefined, granularity);
@@ -102,7 +113,7 @@
   const describedById = $derived(
     [
       ariaDescribedBy,
-      description ? `${id}-description` : undefined,
+      resolvedDescription ? `${id}-description` : undefined,
       error ? `${id}-error` : undefined,
     ]
       .filter(Boolean)
@@ -235,6 +246,7 @@
     initialFocus={focusCalendarDay}
     outsideClickIgnoreRefs={[() => inputElement]}
     widthMode="content"
+    placement="bottom-end"
     class="cinder-date-picker__panel"
   >
     <Calendar
@@ -268,7 +280,7 @@
   {id}
   {label}
   {labelVisible}
-  {description}
+  description={resolvedDescription}
   {error}
   {disabled}
   class={classNames('cinder-date-picker', className)}

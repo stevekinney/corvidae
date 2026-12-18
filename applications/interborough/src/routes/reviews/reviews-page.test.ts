@@ -367,7 +367,7 @@ describe('deciding a Bureau tool approval', () => {
     expect(await findByText('Amount')).not.toBeNull();
     expect(await findByText('Reason')).not.toBeNull();
     expect(container.querySelector('.cinder-approval-card__detail-risk')?.textContent?.trim()).toBe(
-      "Can't be undone. Sends $42.00 back to the original card.",
+      'Can’t be undone. Sends $42.00 back to the original card.',
     );
     const input = await findByRole('group', { name: 'Input' });
     const consequence = container.querySelector('.cinder-approval-card__consequence');
@@ -823,7 +823,7 @@ describe('the approval’s details', () => {
 
     await findByRole('heading', { name: 'Run it?' });
     const viewer = getByRole('region', { name: 'Changes' });
-    expect(viewer.textContent).toContain('Showing 1000 of 1500 changed lines');
+    expect(viewer.textContent).toContain('Showing 1000 of 1500 lines');
     expect(viewer.textContent).toContain('line-1000');
     expect(viewer.textContent).not.toContain('line-1500');
 

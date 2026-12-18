@@ -305,14 +305,69 @@ describe('Slider (single)', () => {
       'utf8',
     );
 
+    // The value of a disabled slider is quieter than an enabled one's, never louder.
     expect(styles).toMatch(
-      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__value\s*\{[^}]*color:\s*var\(--cinder-text-default\);/,
+      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__value\s*\{[^}]*color:\s*var\(--cinder-text-disabled\);/,
     );
     expect(styles).toMatch(
-      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__track\s*\{[^}]*background:\s*var\(--cinder-fill-disabled\);/,
+      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__track\s*\{[^}]*background:\s*var\(--cinder-control-background-disabled\);/,
+    );
+    expect(styles).toMatch(
+      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__range\s*\{[^}]*background:\s*var\(--cinder-fill-disabled\);/,
+    );
+    // The thumb takes the disabled pair too: it kept its white fill, accent ring and shadow.
+    expect(styles).toMatch(
+      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__thumb\s*\{[^}]*background:\s*var\(--cinder-control-background-disabled\);[^}]*border-color:\s*var\(--cinder-control-border-disabled\);[^}]*box-shadow:\s*none;/,
     );
     expect(styles).not.toMatch(/\.cinder-slider__track\s*\{[^}]*opacity:/);
     expect(styles).not.toMatch(/\.cinder-slider\[data-cinder-disabled\]\s*\{[^}]*opacity:/);
+  });
+
+  test('inside a FormField the value shares the track line instead of owning an empty header row', () => {
+    const inField = render(SliderHeaderValueFixture, { props: { wrapInFormField: true } });
+    expect(
+      inField.container.querySelector('.cinder-slider')?.hasAttribute('data-cinder-in-field'),
+    ).toBe(true);
+    inField.unmount();
+    const standalone = render(SliderHeaderValueFixture, { props: {} });
+    expect(
+      standalone.container.querySelector('.cinder-slider')?.hasAttribute('data-cinder-in-field'),
+    ).toBe(false);
+
+    const styles = readFileSync(
+      new URL('../../../../slider/src/components/slider/slider.css', import.meta.url),
+      'utf8',
+    );
+    expect(styles).toMatch(
+      /\.cinder-slider\[data-cinder-in-field\] > \.cinder-slider__header\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1;/,
+    );
+    expect(styles).toMatch(
+      /\.cinder-slider\[data-cinder-in-field\] > \.cinder-slider__track\s*\{[^}]*grid-row:\s*1;/,
+    );
+  });
+
+  test('the focus ring stands off the thumb as its own halo', () => {
+    const styles = readFileSync(
+      new URL('../../../../slider/src/components/slider/slider.css', import.meta.url),
+      'utf8',
+    );
+    expect(styles).toMatch(
+      /\.cinder-slider__thumb:focus-visible\s*\{[^}]*outline:\s*var\(--cinder-ring-width\) solid transparent;[^}]*box-shadow:\s*var\(--_cinder-focus-ring-filled-shadow\)/,
+    );
+  });
+
+  test('a single-thumb fill starts at the track edge, the value sits at the inline end, and the thumb has a 30px hit area', () => {
+    const styles = readFileSync(
+      new URL('../../../../slider/src/components/slider/slider.css', import.meta.url),
+      'utf8',
+    );
+    expect(styles).toMatch(
+      /\.cinder-slider:not\(\.cinder-slider--range\) \.cinder-slider__range\s*\{\s*margin-inline:\s*0\s/,
+    );
+    expect(styles).toMatch(/\.cinder-slider__value\s*\{[^}]*margin-inline-start:\s*auto;/);
+    expect(styles).toMatch(
+      /\.cinder-slider__thumb::before\s*\{[^}]*inset:\s*calc\(-1 \* var\(--cinder-space-1-5\)\);/,
+    );
   });
 
   test('renders a hidden input with name for form submission', () => {
@@ -579,8 +634,19 @@ describe('Slider (ticks)', () => {
       props: { label: 'Volume', value: 50, step: 25, ticks: true },
     });
     const ticks = container.querySelectorAll('.cinder-slider__tick');
-    // min=0, max=100, step=25 → 0, 25, 50, 75, 100 = 5 ticks.
-    expect(ticks).toHaveLength(5);
+    // min=0, max=100, step=25 → stops at 0, 25, 50, 75, 100; the two ends are the rail's own ends
+    // and draw no mark (a mark there notched the rounded rail end), so three interior ticks remain.
+    expect(ticks).toHaveLength(3);
+  });
+
+  test('a tick carries a hairline of the raised surface so it reads over the fill and the rail', () => {
+    const styles = readFileSync(
+      new URL('../../../../slider/src/components/slider/slider.css', import.meta.url),
+      'utf8',
+    );
+    expect(styles).toMatch(
+      /\.cinder-slider__tick\s*\{[^}]*box-shadow:\s*0 0 0 var\(--cinder-border-width\) var\(--cinder-surface-raised\);/,
+    );
   });
 
   test('arrow keys step between adjacent ticks when ticks is an array', async () => {
@@ -1077,5 +1143,19 @@ describe('Slider (displayValue)', () => {
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
     expect(container.querySelector('.cinder-slider__value')?.textContent).toBe('25');
+  });
+});
+
+describe('Slider label style', () => {
+  test('the label takes the form-field label style and the value the same size', () => {
+    const styles = readFileSync(
+      new URL('../../../../slider/src/components/slider/slider.css', import.meta.url),
+      'utf8',
+    );
+    const label = /\.cinder-slider__label \{([^}]*)\}/.exec(styles)?.[1] ?? '';
+    expect(label).toContain('font-size: var(--cinder-text-xs)');
+    expect(label).toContain('font-weight: var(--cinder-font-medium)');
+    const value = /\.cinder-slider__value \{([^}]*)\}/.exec(styles)?.[1] ?? '';
+    expect(value).toContain('font-size: var(--cinder-text-xs)');
   });
 });

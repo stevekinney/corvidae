@@ -98,9 +98,39 @@ describe('SpeedDialAction', () => {
     expect(container.querySelector('.cinder-speed-dial-action__label')).toBeNull();
   });
 
+  test('an action with no visible label names itself with a title, and a labelled one does not', async () => {
+    render(SpeedDialActionFixture, { props: { labelPlacement: 'none' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
+    await flushQueuedFocus();
+    expect(screen.getByRole('button', { name: 'Create' }).getAttribute('title')).toBe('Create');
+    cleanup();
+    render(SpeedDialActionFixture, { props: { labelPlacement: 'start' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
+    await flushQueuedFocus();
+    expect(screen.getByRole('button', { name: 'Create' }).hasAttribute('title')).toBe(false);
+  });
+
   test('flat index import is SSR-safe', async () => {
     const module = await import('./index.ts');
     expect(typeof module.default).toBe('function');
     expect(module.SpeedDialAction).toBe(module.default);
+  });
+});
+
+describe('SpeedDialAction disabled row', () => {
+  test('marks a disabled action row so its label chip dims with the circle, and only that row', async () => {
+    render(SpeedDialActionFixture, { props: { disabled: true } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
+    await flushQueuedFocus();
+    const row = screen.getByRole('button', { name: 'Create' }).closest('.cinder-speed-dial-action');
+    expect(row?.hasAttribute('data-cinder-disabled')).toBe(true);
+  });
+
+  test('an enabled action row carries no disabled marker', async () => {
+    render(SpeedDialActionFixture, { props: {} });
+    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
+    await flushQueuedFocus();
+    const row = screen.getByRole('button', { name: 'Create' }).closest('.cinder-speed-dial-action');
+    expect(row?.hasAttribute('data-cinder-disabled')).toBe(false);
   });
 });

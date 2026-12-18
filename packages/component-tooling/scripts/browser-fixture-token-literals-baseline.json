@@ -30,12 +30,9 @@
     "grid-template-columns: minmax(0, 1fr) 20rem"
   ],
   "components/list-detail/src/components/list-detail/list-detail-groups.fixture.svelte": [
-    "block-size: 22rem",
-    "border: 1px solid var(--cinder-border-muted)"
+    "block-size: 22rem"
   ],
   "components/examples/src/components/modal/modal.fixture.svelte": [
-    "border: 1px solid var(--cinder-border)",
-    "border: 1px solid var(--cinder-border)",
     "max-width: 24rem",
     "min-block-size: 12rem",
     "min-width: 18rem"
@@ -186,7 +183,6 @@
   ],
   "testing/browser-fixtures/src/fixtures/tabs.svelte": ["max-inline-size: 36rem"],
   "testing/browser-fixtures/src/fixtures/theme-surfaces.svelte": ["max-inline-size: 48rem"],
-  "testing/browser-fixtures/src/fixtures/timeline.svelte": ["inline-size: 20rem"],
   "testing/browser-fixtures/src/fixtures/token-computation.svelte": ["max-inline-size: 48rem"],
   "testing/browser-fixtures/src/fixtures/tooltip.svelte": [
     "height: 18rem",

@@ -116,6 +116,69 @@ describe('Popover sheetBelow', () => {
     expect(document.body.querySelector('dialog.cinder-drawer')).toBeNull();
   });
 
+  test('a docked sheet is headed by the label of the control that opened it', async () => {
+    setTestViewportWidth(375);
+    openPopover({ focusManagement: 'preserve', role: 'group', label: 'Time zone' });
+
+    await waitFor(() => {
+      if (!document.body.querySelector('.cinder-popover__sheet-title')) {
+        throw new Error('sheet title not rendered');
+      }
+    });
+    const title = document.body.querySelector('.cinder-popover__sheet-title')!;
+    expect(title.textContent).toBe('Time zone');
+    expect(title.closest('.cinder-popover')?.getAttribute('data-cinder-sheet')).toBe('docked');
+    // The panel's accessible name already carries the label, so the visible copy is hidden.
+    expect(title.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  test('titleVisible false keeps the label as the name but draws no sheet heading', async () => {
+    setTestViewportWidth(375);
+    openPopover({
+      focusManagement: 'preserve',
+      role: 'group',
+      label: 'Guidance',
+      titleVisible: false,
+    });
+
+    await waitFor(() => {
+      if (!document.body.querySelector('.cinder-popover')) throw new Error('panel not rendered');
+    });
+    const panel = document.body.querySelector('.cinder-popover')!;
+    expect(panel.getAttribute('aria-label')).toBe('Guidance');
+    expect(document.body.querySelector('.cinder-popover__sheet-title')).toBeNull();
+  });
+
+  test('the sheet title adds no inline padding past the panel padding', async () => {
+    const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-popover__sheet-title {');
+    const rule = css.slice(start, css.indexOf('}', start));
+    expect(rule).not.toContain('padding-inline');
+  });
+
+  test('an anchored popover has no sheet title', async () => {
+    setTestViewportWidth(768);
+    openPopover({ focusManagement: 'preserve', role: 'group', label: 'Time zone' });
+
+    await waitFor(() => {
+      if (!document.body.querySelector('.cinder-popover')) throw new Error('panel not rendered');
+    });
+    expect(document.body.querySelector('.cinder-popover__sheet-title')).toBeNull();
+  });
+
+  // The docked sheet is non-modal: nothing behind it is inert and a press outside dismisses it. A
+  // page-wide shadow in the backdrop colour made it read as modal while the page stayed live, and
+  // the handle promised a drag the sheet does not have.
+  test('the docked sheet css spans the viewport, lifts its edge, and neither dims the page nor draws a handle', async () => {
+    const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
+    const docked = css.slice(css.indexOf(".cinder-popover[data-cinder-sheet='docked'] {"));
+    const rule = docked.slice(0, docked.indexOf('}'));
+    expect(rule).toContain('max-inline-size: none;');
+    expect(rule).toContain('box-shadow: 0 -0.5rem 1.5rem -0.25rem');
+    expect(rule).not.toContain('100vmax');
+    expect(css).not.toContain(".cinder-popover[data-cinder-sheet='docked']::before");
+  });
+
   test('at tablet width the popover stays anchored', async () => {
     setTestViewportWidth(768);
     openPopover();
@@ -193,7 +256,7 @@ describe('sheetBelow in the pickers', () => {
     { value: 'banana', label: 'Banana' },
   ];
 
-  test('Combobox docks its listbox and keeps focus in the input', async () => {
+  test('a typed Combobox keeps its listbox anchored under the input at phone width', async () => {
     setTestViewportWidth(375);
     render(Combobox, { id: 'fruit', options: fruits, label: 'Fruit' });
     const input = document.getElementById('fruit') as HTMLInputElement;
@@ -204,8 +267,38 @@ describe('sheetBelow in the pickers', () => {
       if (!document.body.querySelector('[role="listbox"]')) throw new Error('listbox closed');
     });
     const panel = document.body.querySelector<HTMLElement>('.cinder-combobox__panel');
+    expect(panel?.hasAttribute('data-cinder-sheet')).toBe(false);
+    expect(document.activeElement).toBe(input);
+  });
+
+  test('a typed Combobox still docks when sheetBelow asks for it', async () => {
+    setTestViewportWidth(375);
+    render(Combobox, { id: 'fruit', options: fruits, label: 'Fruit', sheetBelow: '640px' });
+    const input = document.getElementById('fruit') as HTMLInputElement;
+    input.focus();
+    await fireEvent.focus(input);
+
+    await waitFor(() => {
+      if (!document.body.querySelector('[role="listbox"]')) throw new Error('listbox closed');
+    });
+    const panel = document.body.querySelector<HTMLElement>('.cinder-combobox__panel');
     expect(panel?.getAttribute('data-cinder-sheet')).toBe('docked');
     expect(document.activeElement).toBe(input);
+  });
+
+  test('a picker Combobox docks its panel at phone width', async () => {
+    setTestViewportWidth(375);
+    render(Combobox, { id: 'fruit', options: fruits, label: 'Fruit', presentation: 'picker' });
+    await fireEvent.click(document.getElementById('fruit')!);
+
+    await waitFor(() => {
+      if (!document.body.querySelector('.cinder-combobox__panel')) throw new Error('panel closed');
+    });
+    expect(
+      document.body
+        .querySelector<HTMLElement>('.cinder-combobox__panel')
+        ?.getAttribute('data-cinder-sheet'),
+    ).toBe('docked');
   });
 
   test('MultiSelect docks its options panel', async () => {
@@ -289,5 +382,63 @@ describe('sheetBelow in the pickers', () => {
     const menu = document.body.querySelector<HTMLElement>('.cinder-dropdown-menu')!;
     expect(menu.hasAttribute('data-cinder-sheet')).toBe(false);
     expect(menu.getAttribute('data-cinder-placement')).not.toBeNull();
+  });
+});
+
+describe('Popover docked sheet edge', () => {
+  test('the docked sheet draws its top edge in the strong tier so it shows in light', async () => {
+    const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
+    const docked = css.slice(css.indexOf(".cinder-popover[data-cinder-sheet='docked'] {"));
+    expect(docked.slice(0, docked.indexOf('}'))).toContain(
+      'border-block-start-color: var(--cinder-border-strong);',
+    );
+  });
+});
+
+describe('Popover docked sheet way out', () => {
+  test('a docked sheet draws a Close button that closes the popover; a listbox surface draws none', async () => {
+    setTestViewportWidth(375);
+    let open = true;
+    render(Popover, {
+      props: {
+        get open() {
+          return open;
+        },
+        set open(value: boolean) {
+          open = value;
+        },
+        label: 'Time zone',
+        focusManagement: 'preserve',
+        role: 'group',
+        trigger: triggerSnippet,
+        children: contentSnippet,
+      },
+    });
+    let close: HTMLButtonElement | null = null;
+    await waitFor(() => {
+      close = document.body.querySelector<HTMLButtonElement>('.cinder-popover__sheet-close');
+      if (!close) throw new Error('close button not rendered');
+    });
+    expect(close!.getAttribute('aria-label')).toBe('Close');
+    await fireEvent.click(close!);
+    await waitFor(() => {
+      if (open) throw new Error('popover still open');
+    });
+  });
+
+  test('a docked listbox surface holds only options, so it draws no Close button', async () => {
+    setTestViewportWidth(375);
+    openPopover({ focusManagement: 'preserve', role: 'listbox' });
+    await waitFor(() => {
+      if (!document.body.querySelector('.cinder-popover')) throw new Error('panel not rendered');
+    });
+    expect(document.body.querySelector('.cinder-popover__sheet-close')).toBeNull();
+  });
+
+  test('the open trigger reads as pressed through a variant-independent overlay', async () => {
+    const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-popover__trigger\[data-cinder-portal-owner\]\s*>\s*\[aria-expanded='true'\]\s*\{[^}]*background-image:/s,
+    );
   });
 });

@@ -276,6 +276,9 @@ describe('ChatComposerPopover', () => {
       placement: 'top-start',
     });
 
+    // The list rests a clear gap above the composer's pill, not on its focus ring.
+    expect(offsetSpy.mock.calls.at(-1)?.[0]).toBe(12);
+
     expect(composer.getAttribute('role')).toBe('combobox');
     expect(composer.getAttribute('aria-autocomplete')).toBe('list');
     expect(composer.getAttribute('aria-expanded')).toBe('true');

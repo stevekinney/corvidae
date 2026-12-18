@@ -8,6 +8,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
+  import { Button, Textarea } from '@lostgradient/cinder';
+
   import { classifyDiffReviewAnchorStatus } from '../diff-review/diff-review-anchor-status.ts';
   import { dispatchDiffReviewAction } from '../../utilities/diff-review-dispatch.ts';
   import DiffReviewCommentItem from './diff-review-comment-item.svelte';
@@ -43,28 +45,36 @@
 
   const visibleComments = $derived(filterDiffReviewComments(reviewState.comments, filter));
 
+  // One polite live region for the whole list: a comment's own row is gone after a delete, so the
+  // announcement cannot live inside it.
+  let announcement = $state('');
+
   function editComment(id: string, body: string): void {
     dispatchDiffReviewAction(reviewState, { type: 'edit-comment', id, body }, onStateChange, {
       readonly,
     });
+    announcement = 'Comment saved';
   }
 
   function deleteComment(id: string): void {
     dispatchDiffReviewAction(reviewState, { type: 'delete-comment', id }, onStateChange, {
       readonly,
     });
+    announcement = 'Comment deleted';
   }
 
   function resolveComment(id: string): void {
     dispatchDiffReviewAction(reviewState, { type: 'resolve-comment', id }, onStateChange, {
       readonly,
     });
+    announcement = 'Comment resolved';
   }
 
   function reopenComment(id: string): void {
     dispatchDiffReviewAction(reviewState, { type: 'reopen-comment', id }, onStateChange, {
       readonly,
     });
+    announcement = 'Comment reopened';
   }
 
   function setReviewNote(body: string): void {
@@ -90,17 +100,26 @@
   aria-label="Comments"
   {...rest}
 >
+  <div class="cinder-sr-only" role="status" aria-live="polite" aria-atomic="true">
+    {announcement}
+  </div>
   <div class="diff-review-comments-filter" role="group" aria-label="Comment filter">
-    <button type="button" aria-pressed={filter === 'all'} onclick={() => (filter = 'all')}>
+    <Button
+      variant={filter === 'all' ? 'soft' : 'secondary'}
+      size="sm"
+      aria-pressed={filter === 'all'}
+      onclick={() => (filter = 'all')}
+    >
       All comments
-    </button>
-    <button
-      type="button"
+    </Button>
+    <Button
+      variant={filter === 'unresolved' ? 'soft' : 'secondary'}
+      size="sm"
       aria-pressed={filter === 'unresolved'}
       onclick={() => (filter = 'unresolved')}
     >
       Unresolved only
-    </button>
+    </Button>
   </div>
 
   {#if visibleComments.length === 0}
@@ -125,11 +144,13 @@
   {/if}
 
   <div class="diff-review-comments-note">
-    <label for={reviewNoteId}>Review note</label>
-    <textarea
+    <Textarea
       id={reviewNoteId}
+      label="Review note"
+      {...readonly ? { description: 'Read only: turn editing on to change the review note.' } : {}}
       value={reviewState.reviewNote}
       disabled={readonly}
-      onchange={(event) => setReviewNote(event.currentTarget.value)}></textarea>
+      onchange={(event) => setReviewNote(event.currentTarget.value)}
+    />
   </div>
 </section>

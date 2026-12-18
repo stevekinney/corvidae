@@ -6,7 +6,7 @@ import { createRawSnippet } from 'svelte';
 
 setupHappyDom();
 
-const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
+const { cleanup, fireEvent, render, waitFor } = await import('@testing-library/svelte');
 const { default: TerminalOutput } = await import('./terminal-output.svelte');
 
 afterEach(cleanup);
@@ -41,12 +41,83 @@ describe('TerminalOutput', () => {
     });
   });
 
-  test('renders a named, keyboard-scrollable log', () => {
-    const { container } = render(TerminalOutput, { props: { value: 'ready' } });
+  /**
+   * Renders with the log's content `scrollHeight` and `scrollWidth` against a 100 by 100 client
+   * box.
+   */
+  function renderWithContentHeight(scrollHeight: number, scrollWidth = 100) {
+    const proto = HTMLElement.prototype;
+    const sizes: Record<string, number> = {
+      scrollHeight,
+      clientHeight: 100,
+      scrollWidth,
+      clientWidth: 100,
+    };
+    const saved = Object.keys(sizes).map(
+      (key) => [key, Object.getOwnPropertyDescriptor(proto, key)] as const,
+    );
+    for (const [key, value] of Object.entries(sizes)) {
+      Object.defineProperty(proto, key, { configurable: true, get: () => value });
+    }
+    try {
+      return render(TerminalOutput, { props: { value: 'ready' } });
+    } finally {
+      for (const [key, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(proto, key, descriptor);
+        else delete (proto as unknown as Record<string, unknown>)[key];
+      }
+    }
+  }
+
+  test('renders a named, keyboard-scrollable log that scrolls', async () => {
+    const { container } = renderWithContentHeight(400);
     const output = container.querySelector('.cinder-terminal-output');
     expect(output?.getAttribute('role')).toBe('log');
     expect(output?.getAttribute('aria-label')).toBe('Terminal output');
     expect(output?.getAttribute('tabindex')).toBe('0');
+  });
+
+  test('takes no tab stop while its output fits, so a static block draws no focus ring', async () => {
+    const { container } = renderWithContentHeight(100);
+    await Promise.resolve();
+    expect(container.querySelector('.cinder-terminal-output')?.hasAttribute('tabindex')).toBe(
+      false,
+    );
+  });
+
+  test('keeps its tab stop while a long line scrolls sideways, though the height fits', async () => {
+    const { container } = renderWithContentHeight(100, 400);
+    await Promise.resolve();
+    expect(container.querySelector('.cinder-terminal-output')?.getAttribute('tabindex')).toBe('0');
+  });
+
+  test('takes its tab stop back when later output scrolls sideways', async () => {
+    const proto = HTMLElement.prototype;
+    const sizes: Record<string, number> = {
+      scrollHeight: 100,
+      clientHeight: 100,
+      scrollWidth: 100,
+      clientWidth: 100,
+    };
+    const saved = Object.keys(sizes).map(
+      (key) => [key, Object.getOwnPropertyDescriptor(proto, key)] as const,
+    );
+    for (const key of Object.keys(sizes)) {
+      Object.defineProperty(proto, key, { configurable: true, get: () => sizes[key] });
+    }
+    try {
+      const { container, rerender } = render(TerminalOutput, { props: { value: 'ready' } });
+      const log = () => container.querySelector('.cinder-terminal-output');
+      await waitFor(() => expect(log()?.hasAttribute('tabindex')).toBe(false));
+      sizes['scrollWidth'] = 400;
+      await rerender({ value: `ready\n${'x'.repeat(400)}` });
+      await waitFor(() => expect(log()?.getAttribute('tabindex')).toBe('0'));
+    } finally {
+      for (const [key, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(proto, key, descriptor);
+        else delete (proto as unknown as Record<string, unknown>)[key];
+      }
+    }
   });
 
   test('preserves a consumer-provided accessible name for the focusable log', () => {

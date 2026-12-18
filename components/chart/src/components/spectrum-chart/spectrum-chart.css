@@ -1,7 +1,13 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '@lostgradient/spinner/components/spinner/spinner.css';
+@import '../_chart-state/chart-state.css';
+@import '@lostgradient/table/components/table/table.css';
+@import '../_internal/chart-data-table.css';
 @layer cinder.components {
   .cinder-spectrum-chart {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
     gap: var(--cinder-space-3);
     color: var(--_cinder-chart-foreground, currentColor);
     background: var(--_cinder-chart-background, transparent);
@@ -28,23 +34,14 @@
     rx: 2;
   }
 
+  /* A solid, quiet hairline drawn behind the bars; a dashed line read as noise through them. */
   .cinder-spectrum-chart__grid-line {
     stroke: var(--_cinder-chart-grid, currentColor);
-    stroke-dasharray: 3 3;
+    stroke-opacity: 0.35;
   }
 
   .cinder-spectrum-chart__tick-label {
     fill: var(--_cinder-chart-muted, currentColor);
     font-size: var(--cinder-text-xs);
-  }
-
-  .cinder-spectrum-chart__state {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    color: var(--_cinder-chart-muted, currentColor);
-    background: var(--_cinder-chart-background, transparent);
-    z-index: 1;
   }
 }

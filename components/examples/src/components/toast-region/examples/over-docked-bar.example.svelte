@@ -13,13 +13,13 @@
 <ToastRegion>
   {#snippet children()}
     {@const toast = useToast()}
-    <div class="example-preview-row">
+    <div class="example-preview-row" style="margin-block-end: 1.5rem;">
       <Button
         label="Forget a memory"
         onclick={() => toast.show('Memory forgotten.', { undo: () => {} })}
       />
       <Button
-        variant="ghost"
+        variant="secondary"
         label={pinned ? 'Release the bar' : 'Pin the bar to the screen'}
         onclick={() => (pinned = !pinned)}
       />

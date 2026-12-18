@@ -1,6 +1,7 @@
 <script lang="ts" module>
   export const title = 'With retry';
-  export const description = 'A failed query with a fault code and a retry button.';
+  export const description =
+    'A failed query with a fault code, a retry button, and the retry count in the state’s own status line.';
 </script>
 
 <script lang="ts">
@@ -10,9 +11,9 @@
 </script>
 
 <ErrorState
-  title="Could not load runs"
+  title="Couldn’t load runs"
   description="The server did not respond in time."
   detail="E_TIMEOUT"
+  retryStatus={`Retried ${attempts} times.`}
   onRetry={() => (attempts += 1)}
 />
-<p>Retried {attempts} times.</p>

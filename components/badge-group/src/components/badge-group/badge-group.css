@@ -1,0 +1,111 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '@lostgradient/badge/components/badge/badge.css';
+@layer cinder.components {
+  /* A pill holding a short badge and a message, usually one link. It hugs its content, so it sets no
+     container: it wraps inside whatever width it is given and never overflows it. */
+  .cinder-badge-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cinder-space-1) var(--cinder-space-2);
+    box-sizing: border-box;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: var(--cinder-space-1) var(--cinder-space-3);
+    /* The pill has a muted hairline: its grey fill sits within a few percent of the tone fills
+       inside it and of the page in the dark scheme, so without an edge the group had no visible
+       shape. Forced colours paint their own border below. */
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-surface-inset);
+    color: var(--cinder-text-muted);
+    font-family: var(--cinder-font-sans);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+    text-decoration: none;
+    transition: background-color var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  .cinder-badge-group[data-cinder-size='sm'] {
+    padding: var(--cinder-space-0-5) var(--cinder-space-2);
+    font-size: var(--cinder-text-xs);
+  }
+
+  .cinder-badge-group[data-cinder-interactive] {
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-badge-group[data-cinder-badge-placement='end'] > .cinder-badge {
+    order: 1;
+  }
+
+  /* The badge inside the pill is as round as the pill (a squarer badge in a full pill leaves ugly
+     corner gaps), and a neutral or info badge, whose fill is the same grey as the pill's, takes the
+     page surface so it stays a visible shape in the light scheme. */
+  .cinder-badge-group > .cinder-badge {
+    border-radius: var(--cinder-radius-full);
+  }
+
+  .cinder-badge-group > .cinder-badge[data-cinder-variant='neutral'],
+  .cinder-badge-group > .cinder-badge[data-cinder-variant='info'] {
+    background: var(--cinder-surface);
+    border-color: var(--cinder-border-muted);
+  }
+
+  .cinder-badge-group__message {
+    display: inline-flex;
+    align-items: center;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  .cinder-badge-group__arrow {
+    flex-shrink: 0;
+    inline-size: var(--cinder-space-4);
+    block-size: var(--cinder-space-4);
+    margin-inline-start: var(--cinder-space-1);
+  }
+
+  .cinder-badge-group[data-cinder-size='sm'] .cinder-badge-group__arrow {
+    inline-size: var(--cinder-space-3);
+    block-size: var(--cinder-space-3);
+  }
+
+  .cinder-badge-group[data-cinder-interactive]:hover {
+    background: var(--cinder-surface-inset);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cinder-badge-group__arrow {
+      transition: transform var(--cinder-duration-fast) var(--cinder-ease-standard);
+    }
+
+    .cinder-badge-group[data-cinder-interactive]:hover .cinder-badge-group__arrow {
+      transform: translateX(var(--cinder-space-0-5));
+    }
+  }
+
+  /* The ring wraps the whole pill. */
+  .cinder-badge-group:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  /* Forced colours drop box-shadow, so the border says link or text and the ring is an outline. */
+  @media (forced-colors: active) {
+    .cinder-badge-group {
+      border: var(--cinder-border-width) solid CanvasText;
+    }
+
+    .cinder-badge-group[data-cinder-interactive] {
+      border-color: LinkText;
+    }
+
+    .cinder-badge-group:focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+  }
+}

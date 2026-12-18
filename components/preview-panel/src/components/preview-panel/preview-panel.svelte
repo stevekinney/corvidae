@@ -4,7 +4,19 @@
 
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import type { PreviewPanelProps } from './preview-panel.types.ts';
+  import StatusDot from '@lostgradient/status-dot/components/status-dot/status-dot.svelte';
+  import type { StatusDotStatus } from '@lostgradient/status-dot/components/status-dot/status-dot.types.ts';
+  import type { PreviewPanelProps, PreviewPanelStatus } from './preview-panel.types.ts';
+
+  // The status is drawn as a dot and a word, so it is never colour alone and never bare lowercase.
+  const STATUS_DOTS: Record<PreviewPanelStatus, { status: StatusDotStatus; label: string }> = {
+    idle: { status: 'neutral', label: 'Idle' },
+    loading: { status: 'pending', label: 'Loading' },
+    ready: { status: 'success', label: 'Ready' },
+    warning: { status: 'warning', label: 'Warning' },
+    error: { status: 'danger', label: 'Error' },
+    empty: { status: 'neutral', label: 'Empty' },
+  };
 
   let {
     title,
@@ -20,6 +32,10 @@
 
   const titleId = $props.id();
   const error = $derived(status === 'error');
+  // An unknown status from an untyped caller falls back to the idle dot rather than throwing.
+  const statusDot = $derived(
+    Object.hasOwn(STATUS_DOTS, status) ? STATUS_DOTS[status] : STATUS_DOTS.idle,
+  );
 </script>
 
 <div
@@ -36,7 +52,9 @@
       </div>
     {/if}
     <h2 id={titleId} class="cinder-preview-panel__title">{title}</h2>
-    <span class="cinder-preview-panel__status">{status}</span>
+    <span class="cinder-preview-panel__status">
+      <StatusDot status={statusDot.status} label={statusDot.label} size="sm" />
+    </span>
     {#if actions}
       <div class="cinder-preview-panel__actions">
         {@render actions()}

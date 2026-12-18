@@ -8,9 +8,22 @@
     align-items: center;
     gap: var(--cinder-space-1);
   }
+  /* The reason written out beside the lock, for a lock that must not depend on a hover. */
+  .cinder-policy-lock__reason {
+    min-inline-size: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+    overflow-wrap: anywhere;
+  }
   .cinder-policy-lock__explanation {
     display: inline-flex;
     position: relative;
+    align-items: center;
+    justify-content: center;
+    /* A 24px box of its own: the 44px target below is a pseudo-element, which draws no layout. */
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
     padding: 0;
     color: inherit;
     background: transparent;
@@ -27,6 +40,15 @@
     width: 44px;
     height: 44px;
     transform: translate(-50%, -50%);
+  }
+  /* The lock answers hover and press, so it reads as the control that explains the policy. */
+  @media (hover: hover) {
+    .cinder-policy-lock__explanation:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+  .cinder-policy-lock__explanation:active {
+    background: var(--cinder-surface-pressed);
   }
   .cinder-policy-lock__explanation:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;

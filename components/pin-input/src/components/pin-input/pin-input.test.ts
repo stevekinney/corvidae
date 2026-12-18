@@ -261,6 +261,20 @@ describe('PinInput error / disabled / required', () => {
     expect(css).toContain(".cinder-pin-input[aria-invalid='true'] .cinder-pin-input__segment");
   });
 
+  test('a long code shrinks its cells on one row instead of wrapping an orphan cell', async () => {
+    const css = await Bun.file(new URL('./pin-input.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-pin-input \{[^}]*flex-wrap: nowrap;/);
+    expect(css).toMatch(
+      /__segment \{[^}]*flex: 0 1 var\(--cinder-touch-target-min\);[^}]*min-inline-size: 1\.5rem;/,
+    );
+  });
+
+  test('a cell is a square at any size, so shrunk cells never stay as tall as full ones', async () => {
+    const css = await Bun.file(new URL('./pin-input.css', import.meta.url)).text();
+    expect(css).toMatch(/__segment \{[^}]*aspect-ratio: 1;/);
+    expect(css).not.toMatch(/__segment \{[^}]*min-block-size: 3rem/);
+  });
+
   test('description wires aria-describedby on every segment', () => {
     const { container } = renderPin({
       props: { id: 'otp', value: '', description: 'Enter the 6-digit code we sent you.' },

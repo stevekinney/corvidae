@@ -61,6 +61,14 @@
   }: PropertyListProps = $props();
 
   const propertyNames = $derived(Object.keys(properties));
+  // A Description column no property fills is a wide empty band between Type and Required, so the
+  // column is left out until a property has a description.
+  const anyDescription = $derived(
+    propertyNames.some((name) => {
+      const schema = properties[name];
+      return typeof schema === 'object' && schema !== null && !!schema.description;
+    }),
+  );
   const requiredOnly = $derived(required.filter((name) => !propertyNames.includes(name)));
 
   // Per-row draft names so a partial typed name doesn't reshape the parent.
@@ -371,7 +379,11 @@
     <p class="cinder-jse-property-list__empty">No properties yet.</p>
   {:else}
     <Table
-      class="cinder-jse-property-table"
+      frameless
+      class={classNames(
+        'cinder-jse-property-table',
+        !anyDescription && 'cinder-jse-property-table--no-descriptions',
+      )}
       aria-label={parentKey ? `Properties of ${parentKey}` : 'Schema properties'}
     >
       <Table.Header class={classNames(depth > 0 && 'cinder-sr-only')}>
@@ -494,7 +506,7 @@
                 </Button>
                 <Button
                   iconOnly
-                  variant="ghost"
+                  variant="ghost-danger"
                   size="sm"
                   disabled={readonly}
                   aria-label={`Delete ${key}`}
@@ -505,7 +517,7 @@
               </span>
               <span class="cinder-jse-property-row__menu">
                 <Dropdown id={`${idPrefix}-${key}-actions`} placement="bottom-end">
-                  <Dropdown.Trigger caretVisible={false} variant="ghost" size="xs">
+                  <Dropdown.Trigger caretVisible={false} variant="ghost" size="sm">
                     <Ellipsis aria-hidden="true" size={16} />
                     <span class="cinder-sr-only">{`Actions for ${key}`}</span>
                   </Dropdown.Trigger>
@@ -588,8 +600,9 @@
   {#if requiredOnlyVisible && (!readonly || requiredOnly.length > 0)}
     <Collapsible
       class="cinder-jse-required-only"
+      variant="flat"
       trigger={`Required fields not yet defined (${requiredOnly.length})`}
-      open={!readonly || requiredOnly.length > 0}
+      open={requiredOnly.length > 0}
     >
       <div class="cinder-jse-required-only__panel">
         {#each requiredOnly as name (name)}

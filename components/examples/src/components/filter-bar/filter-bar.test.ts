@@ -521,7 +521,7 @@ describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
     expect(chip).toContain('var(--cinder-accent-background)');
     expect(chip).not.toContain('order:');
     const base = filterBarCss.match(/\.cinder-filter-bar__chip \{[^}]*\}/)?.[0] ?? '';
-    expect(base).toContain('1px dashed');
+    expect(base).toContain('var(--cinder-border-width) dashed');
   });
 
   test('an applied chip follows the add chips whatever order the facets are listed in (row 53i)', () => {
@@ -633,6 +633,29 @@ describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
     await waitFor(() =>
       expect(document.activeElement?.getAttribute('aria-label')).toBe('Remove filter: Owner: Mina'),
     );
+  });
+
+  test('the narrow form names each applied filter on screen, removable, and only there', async () => {
+    const removed: string[] = [];
+    const { container, rerender } = render(FilterBar, {
+      layout: 'narrow',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [AGENT],
+      appliedFilters: [{ key: 'agent', value: 'tool-runner', label: 'Agent' }],
+      onFilterRemove: (key: string) => removed.push(key),
+    });
+    const applied = container.querySelector('.cinder-filter-bar__applied')!;
+    expect(textOf(applied)).toContain('Agent:');
+    await fireEvent.click(applied.querySelector('.cinder-filter-bar__chip-remove')!);
+    expect(removed).toEqual(['agent']);
+    await rerender({ appliedFilters: [] });
+    expect(container.querySelector('.cinder-filter-bar__applied')).toBeNull();
+    await rerender({
+      layout: 'medium',
+      appliedFilters: [{ key: 'agent', value: 'x', label: 'Agent' }],
+    });
+    expect(container.querySelector('.cinder-filter-bar__applied')).toBeNull();
   });
 
   test('in the narrow form that filter is a row in the Filter menu with its own Remove', async () => {
@@ -1417,6 +1440,29 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     expect(controls).toHaveLength(2);
   });
 
+  test('the narrow form keeps a visible Search button beside Filter so a phone can see the bar searches', () => {
+    const { container } = render(FilterBar, {
+      layout: 'narrow',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [STARTED_BY],
+    });
+    const row = container.querySelector('.cinder-filter-bar__row')!;
+    expect(row.querySelector('button[aria-label="Search"]')).not.toBeNull();
+    expect(row.querySelector('.cinder-filter-bar__menu-button')).not.toBeNull();
+  });
+
+  test('the narrow form draws no Search button when searchVisible is false', () => {
+    const { container } = render(FilterBar, {
+      layout: 'narrow',
+      searchVisible: false,
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [STARTED_BY],
+    });
+    expect(container.querySelector('button[aria-label="Search"]')).toBeNull();
+  });
+
   test('the Filter menu holds every chip and Search, and a row opens its options in place', async () => {
     const changes: [string, readonly string[]][] = [];
     const { container } = render(FilterBar, {
@@ -1899,5 +1945,59 @@ describe('FilterBar styles', () => {
       'margin-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));',
     );
     expect(filterBarCss).not.toContain('min-block-size: var(--cinder-touch-target-min)');
+  });
+});
+
+describe('FilterBar disabled and count badge (pinned CSS)', () => {
+  test('a disabled chip drops the accent tint with its colour', () => {
+    const rule =
+      filterBarCss.match(/\.cinder-filter-bar__chip\[data-cinder-disabled\] \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('background: var(--cinder-fill-disabled)');
+    expect(rule).toContain('color: var(--cinder-text-disabled)');
+  });
+
+  test('the Filter button count is a solid accent badge, and goes flat when disabled', () => {
+    const badge = filterBarCss.match(/\.cinder-filter-bar__menu-count \{[^}]*\}/)?.[0] ?? '';
+    expect(badge).toContain('background: var(--cinder-accent-solid)');
+    expect(badge).toContain('color: var(--cinder-accent-contrast)');
+    expect(filterBarCss).toMatch(
+      /\.cinder-filter-bar__menu-button:disabled \.cinder-filter-bar__menu-count \{[^}]*--cinder-fill-disabled/,
+    );
+  });
+});
+
+describe('FilterBar narrow menu rows', () => {
+  test('a collapsed row names no panel it does not render, and an open row names its panel', async () => {
+    const { container } = render(FilterBar, {
+      layout: 'narrow',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [AGENT],
+    });
+    await fireEvent.click(container.querySelector('.cinder-filter-bar__menu-button')!);
+    flushSync();
+    await waitFor(() => expect(document.querySelector('.cinder-filter-bar__menu')).not.toBeNull());
+    const row = document.querySelector<HTMLButtonElement>(
+      'button.cinder-filter-bar__menu-row[aria-expanded]',
+    )!;
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+    expect(row.hasAttribute('aria-controls')).toBe(false);
+    await fireEvent.click(row);
+    flushSync();
+    const controlled = row.getAttribute('aria-controls');
+    expect(controlled).not.toBeNull();
+    expect(document.getElementById(controlled!)).not.toBeNull();
+  });
+
+  test('a row with nothing applied reserves the remove button’s slot, so chevrons share one edge', () => {
+    expect(filterBarCss).toMatch(
+      /\.cinder-filter-bar__menu-heading:not\(:has\(> \.cinder-filter-bar__chip-remove\)\)::after \{[^}]*inline-size/,
+    );
+  });
+
+  test('a disabled bar fills its segment track with the disabled control fill', () => {
+    expect(filterBarCss).toMatch(
+      /\.cinder-filter-bar__segments\[aria-disabled='true'\] \{[^}]*background: var\(--cinder-control-background-disabled\)/,
+    );
   });
 });

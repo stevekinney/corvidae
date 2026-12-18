@@ -13,8 +13,14 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-2);
-    width: 100%;
-    max-width: 280px;
+    /* A width that follows the host up to 20rem. A fixed 20rem was a definite size that a grid or
+       flex host counted as the item's minimum, so at a 320px viewport the picker pushed its host
+       wider than the screen and the page scrolled sideways; a percentage lets the host's width
+       win. A shrink-to-fit host (a popover that sizes to its content) measures a percentage as
+       zero, so the ColorField's popover gives its picker the definite width itself
+       (`.cinder-color-field__picker`). */
+    inline-size: min(20rem, 100%);
+    max-inline-size: 100%;
 
     /* structural-pattern: the thumb sits over arbitrary picked colors, so the
      * white ring and dark edge stay fixed; dark chrome gets one extra outer ring. */
@@ -29,8 +35,16 @@
       var(--_cinder-color-picker-thumb-shadow-support-dark)
     );
     --_cinder-color-picker-thumb-shadow:
-      0 0 0 1px var(--_cinder-color-picker-thumb-shadow-edge),
+      0 0 0 var(--cinder-border-width) var(--_cinder-color-picker-thumb-shadow-edge),
       0 0 0 2px var(--_cinder-color-picker-thumb-shadow-support);
+  }
+
+  /* The picker's caption, drawn like a field label so a picker reads as a named control. */
+  .cinder-color-picker__label {
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
+    line-height: var(--cinder-leading-snug);
+    color: var(--cinder-text-default);
   }
 
   .cinder-color-picker[data-cinder-disabled] {
@@ -95,6 +109,27 @@
     border-radius: var(--cinder-radius-full);
     outline: none;
     touch-action: none;
+    cursor: pointer;
+  }
+
+  /* The rail is 12px tall; the grab area around it is 24px, which takes no layout space and
+     still reports pointer positions against the rail's own inline extent. */
+  .cinder-color-picker__hue::before,
+  .cinder-color-picker__alpha::before {
+    content: '';
+    position: absolute;
+    /* Half of the 12px the 24px grab area adds to the rail, above and below. */
+    inset-block: calc(var(--cinder-space-1-5) * -1);
+    inset-inline: 0;
+  }
+
+  /* A finger needs more than a mouse: under a coarse pointer the grab area grows to the touch
+     target minimum, still outside the layout and still centred on the rail. */
+  @media (pointer: coarse) {
+    .cinder-color-picker__hue::before,
+    .cinder-color-picker__alpha::before {
+      inset-block: calc((100% - var(--cinder-touch-target-min)) / 2);
+    }
   }
 
   .cinder-color-picker__hue {
@@ -142,13 +177,23 @@
 
   .cinder-color-picker:not([data-cinder-disabled]) .cinder-color-picker__hue:hover,
   .cinder-color-picker:not([data-cinder-disabled]) .cinder-color-picker__alpha:hover {
-    box-shadow: 0 0 0 1px var(--cinder-border-strong);
+    box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-strong);
   }
 
   .cinder-color-picker__hue:focus-visible,
   .cinder-color-picker__alpha:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  /* The thumb is what the keyboard moves, so it carries the focus too: a ring in the ring colour
+     drawn outside its white edge stays visible over every hue, which the thin ring around the
+     rail lost over blue. */
+  .cinder-color-picker__hue:focus-visible .cinder-color-picker__hue-thumb,
+  .cinder-color-picker__alpha:focus-visible .cinder-color-picker__alpha-thumb {
+    box-shadow:
+      var(--_cinder-color-picker-thumb-shadow),
+      0 0 0 calc(var(--cinder-ring-width) + 2px) var(--cinder-ring-color);
   }
 
   .cinder-color-picker__hue-thumb,
@@ -176,6 +221,13 @@
     display: flex;
     align-items: flex-start;
     gap: var(--cinder-space-2);
+  }
+
+  /* Under a coarse pointer every format row is a full touch target. */
+  @media (pointer: coarse) {
+    .cinder-color-picker__footer {
+      --_cinder-color-picker-row-height: var(--cinder-touch-target-min);
+    }
   }
 
   .cinder-color-picker__preview {
@@ -219,8 +271,10 @@
 
   .cinder-color-picker .cinder-color-picker__format {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    /* The icon sits on the first line of a value that wraps, not on the middle of the block; the
+       icon and the words pad themselves to centre a single line in the row's minimum height. */
+    align-items: flex-start;
+    justify-content: flex-start;
     gap: var(--cinder-space-2);
     min-width: 0;
     /* WCAG 2.5.8: the three stacked format buttons are 24 CSS px tall at least. */
@@ -228,27 +282,67 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--cinder-text-muted);
+    color: var(--cinder-text-default);
     font-family: var(--cinder-font-mono, monospace);
-    font-size: var(--cinder-text-xs, 0.75rem);
-    line-height: 1;
+    font-size: var(--cinder-text-sm);
+    /* The row's own line height matches its words', so text enlarged to 200% grows the row
+       instead of leaving the words standing above its top edge. */
+    line-height: var(--cinder-leading-snug);
     text-align: start;
     cursor: pointer;
   }
 
-  /* A format is the value it copies, so it is never cut short: with enlarged text or a narrow
-     picker it wraps at its own spaces, and its line keeps room for descenders. */
-  .cinder-color-picker .cinder-color-picker__format span {
-    min-width: 0;
-    line-height: 1.25;
-    white-space: normal;
+  /* A value that wraps keeps its lines apart. */
+  .cinder-color-picker__format-value,
+  .cinder-color-picker__hex-value {
+    line-height: var(--cinder-leading-snug);
   }
 
-  .cinder-color-picker .cinder-color-picker__format:hover:not(:disabled),
-  .cinder-color-picker .cinder-color-picker__format:focus-visible {
-    color: var(--cinder-text-default);
-    text-decoration: underline;
+  /* Each row is a small grid: the copy icon, a fixed label column, then the value from one start
+     edge. The icon never shrinks, and a long value (an hsla with a fraction, an oklch) wraps
+     inside its column instead of being cut off, so what is copied can always be read. */
+  .cinder-color-picker .cinder-color-picker__format .cinder-copy-button__icon {
+    flex-shrink: 0;
+    margin-block-start: calc((var(--_cinder-color-picker-row-height) - var(--cinder-space-4)) / 2);
   }
+
+  .cinder-color-picker .cinder-color-picker__format .cinder-copy-button__words {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    padding-block: calc(
+      (
+          var(--_cinder-color-picker-row-height) - var(--cinder-text-sm) *
+            var(--cinder-leading-snug)
+        ) /
+        2
+    );
+  }
+
+  .cinder-color-picker .cinder-color-picker__format .cinder-copy-button__word {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    column-gap: var(--cinder-space-2);
+    align-items: baseline;
+    min-inline-size: 0;
+  }
+
+  .cinder-color-picker__format-label {
+    font-weight: var(--cinder-font-medium);
+    color: var(--cinder-text-muted);
+  }
+
+  /* The word that replaces the value for a moment after a copy; the button's success colour
+     carries it, and the value returns when the confirmation ends. */
+  .cinder-color-picker__format-copied {
+    font-weight: var(--cinder-font-medium);
+  }
+
+  .cinder-color-picker__format-value {
+    overflow-wrap: anywhere;
+  }
+
+  /* No underline on hover or focus: a copy row is not a link, and the underline outlasted the
+     click while the pointer rested on the row. The copy icon and the focus ring say it acts. */
 
   .cinder-color-picker .cinder-color-picker__format:disabled {
     cursor: default;
@@ -257,13 +351,10 @@
 
   .cinder-color-picker__hex-value {
     font-family: var(--cinder-font-mono, monospace);
-    font-size: var(--cinder-text-xs, 0.75rem);
-    color: var(--cinder-text-muted);
-    line-height: 1;
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-default);
     user-select: all;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   /* ── Swatches (via ColorSwatchPicker composition) ─────────────────────── */
@@ -287,7 +378,7 @@
     /* The swatch has no edge of its own; forced colours keep its colour and give it one. */
     .cinder-color-picker__preview {
       forced-color-adjust: none;
-      border: 1px solid CanvasText;
+      border: var(--cinder-border-width) solid CanvasText;
     }
   }
 }

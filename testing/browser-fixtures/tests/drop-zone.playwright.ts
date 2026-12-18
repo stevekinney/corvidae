@@ -80,7 +80,7 @@ test.describe('DropZone overlay (computed style)', () => {
 
     expect(label.style).toBe('solid');
     expect(label.style).toBe(reference.style);
-    expect(label.width).toBe('2px');
+    expect(label.width).toBe('1px');
     expect(label.width).toBe(reference.width);
     expect(label.color).toBe(reference.color);
 

@@ -17,7 +17,7 @@
     column,
     sortable = false,
     scope = 'col',
-    align = 'left',
+    align: alignProp,
     sizing,
     hideBelow,
     showOnly,
@@ -111,6 +111,10 @@
   // Without it we would advertise a sortable-but-unsorted column to assistive
   // technology (`aria-sort="none"`, `data-cinder-sortable`) with no operable
   // control behind it.
+  const align = $derived(
+    alignProp ?? (rest.colspan ? undefined : table.columnAlign?.(columnPosition)) ?? 'left',
+  );
+
   const isSortable = $derived(sortable && !!column);
 
   // aria-sort lives on the <th> per WAI-ARIA. The accessible name and
@@ -129,9 +133,12 @@
     'aria-description': nextSortDescription,
   });
 
-  function handleClick(): void {
+  function handleClick(event: MouseEvent & { currentTarget: HTMLButtonElement }): void {
     if (!sortable || !column) return;
     table.onSortChange(column);
+    // A sorted column at the edge of a scrolling table would leave its direction caret under the
+    // scroll fade, so the header scrolls fully into view (its scroll margin clears the fade).
+    event.currentTarget.closest('th')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
   }
 </script>
 

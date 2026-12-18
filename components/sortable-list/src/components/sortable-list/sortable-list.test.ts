@@ -418,6 +418,31 @@ describe('SortableList', () => {
     expect(handle.getAttribute('aria-pressed')).toBe('true');
   });
 
+  test('a keyboard move leaves focus on the handle, even when moving the row dropped it', async () => {
+    const { container } = renderList();
+    const handle = requiredInstance(
+      requiredValue(container.querySelectorAll('.cinder-sortable-handle')[0]),
+      HTMLElement,
+    );
+    handle.focus();
+    await fireEvent.keyDown(handle, { key: ' ' });
+    // A browser blurs an element whose node is moved in the document; model that as the move starts.
+    handle.addEventListener('keydown', () => handle.blur());
+    await fireEvent.keyDown(handle, { key: 'ArrowDown' });
+    await tick();
+    expect(document.activeElement).toBe(handle);
+  });
+
+  test('a lifted row is raised by surface and hairline, never scaled', () => {
+    const css = readFileSync(new URL('./sortable-list.css', import.meta.url), 'utf8');
+    const lifted = /\.cinder-sortable-item--lifted\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
+    expect(lifted).not.toContain('transform');
+    // A step lighter than the page's raised surface, so in the dark theme, where the shadow does
+    // not show, the fill still lifts the row.
+    expect(lifted).toContain('background: var(--cinder-surface-raised-hover)');
+    expect(lifted).toContain('var(--cinder-border-contrast)');
+  });
+
   test('Arrow Down at last position clamps — item stays at last slot', async () => {
     const { container } = renderList();
     const handles = container.querySelectorAll('.cinder-sortable-handle');
@@ -1336,18 +1361,27 @@ describe('SortableList move buttons', () => {
     );
   }
 
-  test('gives the first row no Move up and the last row no Move down', async () => {
+  function disabledMoveButtons(row: Element): string[] {
+    return Array.from(row.querySelectorAll<HTMLButtonElement>('[data-cinder-move]'))
+      .filter((button) => button.disabled)
+      .map((button) => button.getAttribute('aria-label') ?? '');
+  }
+
+  test('every row keeps both move buttons, disabling Move up on the first and Move down on the last', async () => {
     const { container } = await renderSteps();
     const rows = container.querySelectorAll('[data-sortable-row]');
-    expect(moveButtonNames(requiredValue(rows[0]))).toEqual(['Move Ask an agent down']);
-    expect(moveButtonNames(requiredValue(rows[1]))).toEqual([
-      'Move Wait for a person up',
-      'Move Wait for a person down',
+    expect(moveButtonNames(requiredValue(rows[0]))).toEqual([
+      'Move Ask an agent up',
+      'Move Ask an agent down',
     ]);
-    expect(moveButtonNames(requiredValue(rows[2]))).toEqual(['Move Send a message up']);
+    expect(disabledMoveButtons(requiredValue(rows[0]))).toEqual(['Move Ask an agent up']);
+    expect(disabledMoveButtons(requiredValue(rows[1]))).toEqual([]);
+    expect(disabledMoveButtons(requiredValue(rows[2]))).toEqual(['Move Send a message down']);
   });
 
-  test('a single row shows neither move button', async () => {
+  // Buttons keep their place so Up and Down line up down the rows; a single row has no rows to line
+  // up with and nowhere to move, so two disabled arrows would only be noise.
+  test('a single row draws no move buttons', async () => {
     const { container } = await renderSteps({ initial: ['Only step'] });
     expect(container.querySelectorAll('[data-cinder-move]').length).toBe(0);
   });
@@ -1358,7 +1392,7 @@ describe('SortableList move buttons', () => {
     cleanup();
     const both = await renderSteps({ reorderMode: 'both' });
     expect(both.container.querySelectorAll('.cinder-sortable-handle').length).toBe(3);
-    expect(both.container.querySelectorAll('[data-cinder-move]').length).toBe(4);
+    expect(both.container.querySelectorAll('[data-cinder-move]').length).toBe(6);
   });
 
   test('handle mode offers no move buttons and no moveButtons snippet', async () => {
@@ -1485,5 +1519,22 @@ describe('SortableController step', () => {
     expect(controller.step(data, key, 'z', 1, 'Zed')).toBeNull();
     controller.lift('a', 0, 'Alpha', 3);
     expect(controller.step(data, key, 'b', 1, 'Beta')).toBeNull();
+  });
+});
+
+describe('SortableList stylesheet contract', () => {
+  const css = readFileSync(new URL('./sortable-list.css', import.meta.url), 'utf8');
+
+  test('the handle keeps its focus ring clear of the row edge and rounds it like the handle', () => {
+    expect(css).toMatch(
+      /\.cinder-sortable-handle \{[^}]*margin-inline-end: var\(--cinder-space-1\)/,
+    );
+    expect(css).toMatch(
+      /\.cinder-sortable-handle:focus-visible \{[^}]*border-radius: var\(--cinder-radius-sm\)/,
+    );
+  });
+
+  test('the two move buttons are one tight group', () => {
+    expect(css).toMatch(/\.cinder-sortable-move-buttons \{[^}]*gap: var\(--cinder-space-1\)/);
   });
 });

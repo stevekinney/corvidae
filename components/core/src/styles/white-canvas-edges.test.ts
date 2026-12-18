@@ -38,7 +38,9 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
     );
   });
 
-  test('a card with the default edge draws the page hairline, in light only', () => {
+  // The default card draws the page edge: a hairline in light and none in dark, where it parts
+  // from the page by fill (owner decision COR-2697; COR-2311 holds a card borderless by default).
+  test('a card with the default edge draws the page edge', () => {
     expect(
       declarations(
         css('../components/card/card.css'),

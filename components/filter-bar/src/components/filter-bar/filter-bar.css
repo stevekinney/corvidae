@@ -115,6 +115,38 @@
     min-height: var(--_cinder-filter-bar-control-height);
   }
 
+  /* The narrow form's applied filters: a wrapping line under the controls. A long value wraps
+   * inside its chip instead of pushing the bar wider than the phone. */
+  .cinder-filter-bar__applied {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2);
+    margin-block-start: var(--cinder-space-2);
+  }
+
+  .cinder-filter-bar__applied > .cinder-filter-bar__chip[data-cinder-static] {
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+
+  .cinder-filter-bar__applied .cinder-filter-bar__chip-trigger {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* The Filter and search buttons are painted at the row's height too. A medium Button's own
+   * minimum follows the density (28px in a compact one), which left the Filter pill shorter than
+   * the select beside it; the extra class outranks the Button's size rule in every density. */
+  .cinder-filter-bar .cinder-button.cinder-filter-bar__menu-button,
+  .cinder-filter-bar .cinder-button.cinder-filter-bar__search-button {
+    min-block-size: var(--_cinder-filter-bar-control-height);
+  }
+
+  .cinder-filter-bar .cinder-button[data-cinder-icon-only].cinder-filter-bar__menu-button,
+  .cinder-filter-bar .cinder-button[data-cinder-icon-only].cinder-filter-bar__search-button {
+    min-inline-size: var(--_cinder-filter-bar-control-height);
+  }
+
   /* In the narrow form the select shares the row with the Filter button and takes the rest. It is
    * never narrower than its value (or its prefix, when that is wider): when the two do not fit
    * side by side, as at 200% text on a phone, the Filter button moves under the select instead of
@@ -158,6 +190,9 @@
     flex-flow: row-reverse wrap;
     justify-content: flex-end;
     align-content: flex-start;
+    /* Select keeps its text row as tall as its content; this row is one line whatever it holds,
+     * and a minimum over the maximum would show the wrapped prefix on a second line. */
+    min-block-size: 0;
     max-block-size: 1lh;
     overflow: hidden;
   }
@@ -216,7 +251,7 @@
     align-items: center;
     box-sizing: border-box;
     min-block-size: var(--_cinder-filter-bar-control-height);
-    border: 1px dashed var(--cinder-border-control);
+    border: var(--cinder-border-width) dashed var(--cinder-border-control);
     border-radius: var(--cinder-radius-full);
     background: transparent;
     color: var(--cinder-text-default);
@@ -318,6 +353,22 @@
    * each reach the shared 44px contact floor through an invisible hit area, rather than making a
    * dense filter row taller or letting the remove action become a narrow icon target. */
   @media (any-pointer: coarse) {
+    /* Each control owns a 44px hit area, up to 10px past its face on each side (a 24px chip is the
+       most), so the applied line keeps 16px from the controls above and the hit areas never
+       overlap. */
+    .cinder-filter-bar__applied {
+      margin-block-start: var(--cinder-space-4);
+      /* A chip that fills the line has its remove control's 44px hit area hang 14px past its end;
+         the line holds that room itself, so the hit area is whole and never widens the page. */
+      padding-inline-end: var(--cinder-space-4);
+    }
+
+    /* The search icon ends the row, and its 44px hit area hangs 6px past its 32px face. The row
+       holds that room itself, so the hit area is whole and never widens the row's scroll width. */
+    .cinder-filter-bar__row:has(.cinder-filter-bar__search-button) {
+      padding-inline-end: var(--cinder-space-1-5);
+    }
+
     .cinder-filter-bar__chip-trigger,
     .cinder-filter-bar__chip-remove {
       position: relative;
@@ -360,6 +411,14 @@
     }
   }
 
+  /* An applied chip opens its menu too, so it answers the pointer as an unapplied one does, in
+   * its own tint. */
+  @media (hover: hover) {
+    .cinder-filter-bar__chip[data-cinder-applied]:not([data-cinder-disabled]):hover {
+      background: var(--cinder-accent-soft-background-hover);
+    }
+  }
+
   .cinder-filter-bar__chip[data-cinder-open] {
     border-color: var(--cinder-accent-border);
   }
@@ -377,8 +436,17 @@
     }
   }
 
+  /* A disabled bar's segment track takes the disabled control fill too, so every segment reads as
+     off and none keeps the enabled track's face beside the dimmed text. */
+  .cinder-filter-bar__segments[aria-disabled='true'] {
+    background: var(--cinder-control-background-disabled);
+  }
+
+  /* A disabled chip, applied or not, loses the accent tint with its colour: the tint says "this
+     filters now" and a disabled bar still shows what is applied, but not as a live control. */
   .cinder-filter-bar__chip[data-cinder-disabled] {
     border-color: var(--cinder-control-border-disabled);
+    background: var(--cinder-fill-disabled);
     color: var(--cinder-text-disabled);
   }
 
@@ -529,7 +597,7 @@
     justify-content: space-between;
     gap: var(--cinder-space-4);
     padding-block-start: var(--cinder-space-2);
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
   }
@@ -546,11 +614,18 @@
     min-inline-size: 1.125rem;
     padding-inline: var(--cinder-space-1);
     border-radius: var(--cinder-radius-full);
-    background: var(--cinder-accent-background);
-    color: var(--cinder-accent-text);
+    /* A solid accent badge: the tint it replaced was a dim chip on a dark button, and nearly gone
+       when the bar was disabled. The count is how a collapsed bar says a filter is on. */
+    background: var(--cinder-accent-solid);
+    color: var(--cinder-accent-contrast);
     font-size: var(--cinder-text-xs);
     font-variant-numeric: tabular-nums;
     text-align: center;
+  }
+
+  .cinder-filter-bar__menu-button:disabled .cinder-filter-bar__menu-count {
+    background: var(--cinder-fill-disabled);
+    color: var(--cinder-text-disabled);
   }
 
   .cinder-filter-bar__menu {
@@ -560,7 +635,7 @@
   }
 
   .cinder-filter-bar__menu-section + .cinder-filter-bar__menu-section {
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-filter-bar__menu-heading {
@@ -570,6 +645,21 @@
   .cinder-filter-bar__menu-heading > .cinder-filter-bar__chip-remove {
     flex: none;
     border-radius: var(--cinder-radius-sm);
+  }
+
+  /* A row with nothing applied has no remove button, and without one its chevron sat at the row's
+     end while an applied row's chevron stopped short of its button. The empty row reserves the
+     button's width (its icon and the padding either side), so every chevron stops at one edge. */
+  .cinder-filter-bar__menu-heading:not(:has(> .cinder-filter-bar__chip-remove))::after {
+    content: '';
+    flex: none;
+    inline-size: calc(0.875rem + 2 * var(--cinder-space-2));
+  }
+
+  @media (any-pointer: coarse) {
+    .cinder-filter-bar__menu-heading:not(:has(> .cinder-filter-bar__chip-remove))::after {
+      inline-size: var(--cinder-touch-target-min);
+    }
   }
 
   @media (any-pointer: coarse) {
@@ -657,7 +747,7 @@
     justify-content: flex-end;
     gap: var(--cinder-space-2);
     padding-block: var(--cinder-space-2);
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     background: var(--cinder-surface-raised);
   }
 

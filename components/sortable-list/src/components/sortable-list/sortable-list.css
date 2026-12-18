@@ -9,6 +9,16 @@
     list-style: none;
     margin: 0;
     padding: 0;
+    /* A row's label and its handle stay within reach of each other on a wide page. */
+    max-inline-size: 48rem;
+  }
+
+  /* A hairline between plain rows, so each row, and the handle that belongs to it, reads as one
+     band. Editor rows draw their own borders, and a card layout its own frame. */
+  .cinder-sortable-list:not(:has(.cinder-sortable-list-editor-row))
+    > .cinder-sortable-list__item
+    + .cinder-sortable-list__item {
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-sortable-list__item {
@@ -41,7 +51,7 @@
 
   .cinder-sortable-list-editor-row[data-cinder-layout='card'] {
     padding: var(--cinder-space-3);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
   }
 
@@ -51,7 +61,7 @@
 
   .cinder-sortable-list-editor-row[data-cinder-layout='row'] {
     padding-block: var(--cinder-space-3);
-    border-block-end: 1px solid var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-sortable-list-editor-row[data-cinder-layout='row'][data-problem]
@@ -63,7 +73,9 @@
   .cinder-sortable-list-editor-row__header {
     display: flex;
     align-items: center;
-    gap: var(--cinder-space-2);
+    /* The label starts within a pixel of the edge the table headers under the row start at, not
+       3px past it, which reads as a mistake rather than a decision. */
+    gap: var(--cinder-space-1);
   }
 
   .cinder-sortable-list-editor-row__position {
@@ -91,9 +103,15 @@
     user-select: none;
   }
 
+  /* A lifted row is raised by a lighter surface, a hairline of contrast and a shadow, never by
+     scaling it: a scale moves the text away from its siblings' edge and past the list's own box, and
+     in the dark theme, where the shadow does not show, the surface and the hairline carry the lift. */
   .cinder-sortable-item--lifted {
-    transform: scale(1.02);
-    box-shadow: var(--cinder-shadow-lg);
+    background: var(--cinder-surface-raised-hover);
+    border-radius: var(--cinder-radius-md);
+    box-shadow:
+      var(--cinder-shadow-lg),
+      0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
     z-index: 1;
     position: relative;
   }
@@ -146,12 +164,12 @@
    * tracked separately rather than folded into this class.
    */
 
-  @media (prefers-reduced-motion: reduce) {
-    :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
-      .cinder-sortable-item--lifted {
-      transform: none;
-      box-shadow: var(--cinder-shadow-lg);
-    }
+  /* The two move buttons are one group: close to each other, so they read apart from whatever
+     else the row offers beside them. */
+  .cinder-sortable-move-buttons {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
   }
 
   .cinder-sortable-handle {
@@ -159,14 +177,26 @@
     align-items: center;
     justify-content: center;
     position: relative;
-    min-width: 1.5rem;
-    min-height: 1.5rem;
+    min-width: 1.75rem;
+    min-height: 1.75rem;
+    /* The ring is drawn outside the handle's box; this keeps it clear of the row's own edge, so a
+       lifted row's border and the ring never merge into one line. */
+    margin-inline-end: var(--cinder-space-1);
     background: none;
     border: none;
     padding: 0;
     cursor: grab;
     touch-action: none;
-    color: inherit;
+    /* Quiet at rest, ink on hover: the grip reads as a control without shouting in every row. */
+    color: var(--cinder-text-muted);
+    border-radius: var(--cinder-radius-sm);
+  }
+
+  @media (hover: hover) {
+    .cinder-sortable-handle:hover {
+      background: var(--cinder-surface-hover);
+      color: var(--cinder-text-default);
+    }
   }
 
   /* The 44px target is a hit area that takes no layout space. The handle is the row's last column,
@@ -203,7 +233,8 @@
      * The 2px outline-offset is only meaningful in the forced-colors block below,
      * where the real outline becomes visible. */
     outline: var(--cinder-ring-width) solid transparent;
-    border-radius: 2px;
+    /* The ring follows the handle's own corner radius, not a square 2px. */
+    border-radius: var(--cinder-radius-sm);
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 

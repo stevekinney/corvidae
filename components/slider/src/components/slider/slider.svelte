@@ -386,6 +386,7 @@
   bind:this={rootElement}
   class={classNames('cinder-slider', isRange && 'cinder-slider--range', className)}
   data-cinder-disabled={disabled || undefined}
+  data-cinder-in-field={formFieldLabelId ? '' : undefined}
   {...rootDirection ? { dir: rootDirection } : {}}
 >
   <div class="cinder-slider__header">
@@ -416,7 +417,7 @@
 
     {#if tickMarks.length > 0}
       <div class="cinder-slider__ticks" aria-hidden="true">
-        {#each tickMarks as tick (tick)}
+        {#each tickMarks.filter((mark) => mark > min && mark < max) as tick (tick)}
           <span class="cinder-slider__tick" style:--_cinder-slider-tick={fractionOf(tick, min, max)}
           ></span>
         {/each}

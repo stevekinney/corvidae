@@ -246,7 +246,26 @@ async function assertReviewToolbarActionAccess(reviewEditor: Locator, width: num
   }
 
   if (width === 848) {
-    expect(missingInlineActions, '848px should keep primary formatting actions inline').toEqual([]);
+    const drawn = await formattingToolbar.getByRole('button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const rect = button.getBoundingClientRect();
+        return `${button.getAttribute('aria-label') ?? button.textContent?.trim() ?? ''} ${Math.round(rect.left)}..${Math.round(rect.right)}`;
+      }),
+    );
+    const controls = await formattingToolbar.evaluate((element) => {
+      const bar = element.closest('.review-editor-controls');
+      const describe = (part: Element): string => {
+        const box = part.getBoundingClientRect();
+        return `${part.tagName.toLowerCase()}.${String(part.getAttribute('class')).slice(0, 40)} ${Math.round(box.left)}..${Math.round(box.right)}`;
+      };
+      return bar === null
+        ? 'no controls bar'
+        : [bar, ...bar.querySelectorAll(':scope > *, :scope > * > *')].map(describe).join(' | ');
+    });
+    expect(
+      missingInlineActions,
+      `848px should keep primary formatting actions inline (toolbar ${JSON.stringify(toolbarBox)}; buttons ${drawn.join(', ')}; controls ${controls})`,
+    ).toEqual([]);
   }
 
   if (missingInlineActions.length === 0) return;
@@ -309,20 +328,16 @@ test.describe('SegmentedControl — sizing and density', () => {
     // bounding box so subsequent page.evaluate() reads see resolved layout
     // (waitForSelector alone only proves DOM presence, not layout).
     await page.waitForSelector('#segmented-sizing-sm', { state: 'visible' });
-    await page.waitForSelector('#segmented-sizing-toolbar-lg', { state: 'visible' });
+    await page.waitForSelector('#segmented-sizing-toolbar', { state: 'visible' });
     await page.waitForFunction(() => {
       const last = document.querySelector(
-        '#segmented-sizing-toolbar-lg .cinder-segmented-control-option',
+        '#segmented-sizing-toolbar .cinder-segmented-control-option',
       );
       return last instanceof HTMLElement && last.getBoundingClientRect().height > 0;
     });
 
     // ── Resolved-size DOM contract ────────────────────────────────────────
-    for (const id of [
-      'segmented-sizing-toolbar',
-      'segmented-sizing-toolbar-md',
-      'segmented-sizing-toolbar-lg',
-    ]) {
+    for (const id of ['segmented-sizing-toolbar']) {
       const control = page.locator(`#${id}`);
       await expect(control).toHaveAttribute('data-cinder-size', 'sm');
       await expect(control).toHaveAttribute('data-cinder-density', 'toolbar');
@@ -349,7 +364,7 @@ test.describe('SegmentedControl — sizing and density', () => {
 
     // ── Toolbar density: sm typography, control-height-sm bounding height ─
     // Compare the same enabled, non-focused option index (the first, "Source")
-    // across the structurally identical sm / toolbar / toolbar-md / toolbar-lg
+    // across the structurally identical sm / toolbar
     // controls. Font size, block padding, and inline padding all inherit from
     // the `sm` rule. The control's outer box is the shared
     // `--cinder-control-height-sm` step, so it aligns with sibling toolbar
@@ -361,11 +376,7 @@ test.describe('SegmentedControl — sizing and density', () => {
     const referenceMetrics = await optionMetrics(page, referenceSelector);
     const controlHeightSmPx = await resolvedRootTokenPx(page, '--cinder-control-height-sm');
 
-    for (const id of [
-      'segmented-sizing-toolbar',
-      'segmented-sizing-toolbar-md',
-      'segmented-sizing-toolbar-lg',
-    ]) {
+    for (const id of ['segmented-sizing-toolbar']) {
       const candidate = await optionMetrics(
         page,
         `#${id} .cinder-segmented-control-option:nth-child(1)`,

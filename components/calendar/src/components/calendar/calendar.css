@@ -18,13 +18,38 @@
     appearance: none;
     --_calendar-face-border: var(--cinder-border);
     --_calendar-face-background: var(--cinder-surface-raised);
-    border: 1px solid var(--_calendar-face-border);
+    border: var(--cinder-border-width) solid var(--_calendar-face-border);
     border-radius: var(--cinder-radius-sm);
     background: var(--_calendar-face-background);
     color: var(--cinder-text-default);
-    inline-size: 2rem;
-    block-size: 2rem;
+    /* A floor, not a fixed size: the glyph keeps its room when the text is scaled up. */
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    padding-inline: var(--cinder-space-2);
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* The chevron is an icon, not a text glyph, so it mirrors by hand for a right-to-left page. */
+  .cinder-calendar__nav > svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  .cinder-calendar__nav:where([dir='rtl'], [dir='rtl'] *) > svg {
+    transform: scaleX(-1);
+  }
+
+  /* The arrows answer a pointer and a press, as a Button does. The face is painted from the
+     custom properties so the touch layout, which draws it on ::before, follows. */
+  .cinder-calendar__nav:not(:disabled):hover {
+    --_calendar-face-background: var(--cinder-surface-hover);
+  }
+
+  .cinder-calendar__nav:not(:disabled):active {
+    --_calendar-face-background: var(--cinder-surface-pressed);
   }
 
   .cinder-calendar__nav:disabled {
@@ -63,15 +88,27 @@
 
   .cinder-calendar__day {
     appearance: none;
-    border: 1px solid var(--_calendar-face-border, transparent);
+    border: var(--cinder-border-width) solid var(--_calendar-face-border, transparent);
     border-radius: var(--cinder-radius-sm);
     background: var(--_calendar-face-background, transparent);
     box-shadow: var(--_calendar-face-shadow, none);
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-sm);
     inline-size: 100%;
-    block-size: 2rem;
+    min-block-size: 2rem;
     cursor: pointer;
+  }
+
+  /* A plain day answers a pointer; a day that already has a fill of its own keeps it. */
+  .cinder-calendar__day:not(
+      [aria-disabled='true'],
+      [data-selected],
+      [data-in-range],
+      [data-range-preview],
+      [data-range-start],
+      [data-range-end]
+    ):hover {
+    --_calendar-face-background: var(--cinder-surface-hover);
   }
 
   .cinder-calendar__day[data-outside] {
@@ -81,7 +118,17 @@
   .cinder-calendar__day[data-selected] {
     --_calendar-face-background: color-mix(in oklch, var(--cinder-accent-solid), transparent 84%);
     --_calendar-face-border: var(--cinder-accent-solid);
-    color: var(--cinder-accent-text);
+    /* Default text, not the accent hue, on the accent tint: the tint is 16% of the accent, so the
+       accent text on it falls under the contrast of the plain days around it. The border and the
+       tint carry the selection; the weight sets the number apart. */
+    color: var(--cinder-text-default);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  /* A selected day that holds focus gets the gapped ring a solid fill gets, so the ring reads as a
+     separate shape from the selection border and fill. */
+  .cinder-calendar__day[data-selected]:focus-visible {
+    --_calendar-face-shadow: var(--_cinder-focus-ring-filled-shadow);
   }
 
   .cinder-calendar__day[data-in-range],
@@ -96,7 +143,7 @@
   }
 
   .cinder-calendar__day[data-focused] {
-    --_calendar-face-shadow: inset 0 0 0 1px var(--cinder-ring-color);
+    --_calendar-face-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-ring-color);
   }
 
   .cinder-calendar__day[aria-disabled='true'] {
@@ -130,7 +177,7 @@
     }
 
     .cinder-calendar__header {
-      block-size: 2rem;
+      min-block-size: 2rem;
     }
 
     .cinder-calendar__grid {
@@ -139,14 +186,18 @@
     }
 
     .cinder-calendar__nav {
-      inline-size: var(--cinder-touch-target-min);
+      min-inline-size: var(--cinder-touch-target-min);
+      min-block-size: var(--cinder-touch-target-min);
+    }
+
+    .cinder-calendar__day {
+      min-block-size: var(--cinder-touch-target-min);
     }
 
     .cinder-calendar__nav,
     .cinder-calendar__day {
       position: relative;
       isolation: isolate;
-      block-size: var(--cinder-touch-target-min);
       border-color: transparent;
       border-radius: 0;
       background: transparent;
@@ -163,7 +214,7 @@
       inset: 0;
       margin: auto;
       block-size: 2rem;
-      border: 1px solid var(--_calendar-face-border, transparent);
+      border: var(--cinder-border-width) solid var(--_calendar-face-border, transparent);
       border-radius: var(--cinder-radius-sm);
       background: var(--_calendar-face-background, transparent);
       box-shadow: var(--_calendar-face-shadow, none);

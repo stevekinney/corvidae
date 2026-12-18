@@ -31,6 +31,16 @@
     position: sticky;
     inset-block-end: var(--_cinder-keyboard-inset, 0px);
     z-index: 1;
+    /* The stronger border is the cue that survives a dark page, where a shadow does not show: a
+       bar with a clear top edge reads as laid over the content, so a field it half hides looks
+       scrolled, not cut off. */
+    border-block-start-color: var(--cinder-border-strong);
+    /* A soft shadow above the bar reads as a bar floating over content that continues beneath it,
+       so a field half hidden behind it looks scrolled, not cut off. Where the bar rests in the
+       flow at the end of the form the shadow falls on empty space. */
+    box-shadow: 0 calc(-1 * var(--cinder-space-1)) var(--cinder-space-2)
+      calc(-1 * var(--cinder-space-1))
+      color-mix(in oklch, var(--cinder-border-ink), transparent 82%);
   }
 
   .cinder-form-actions__row {

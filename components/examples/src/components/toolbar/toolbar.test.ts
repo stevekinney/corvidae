@@ -644,3 +644,27 @@ describe('Toolbar responsive CSS', () => {
     );
   });
 });
+
+describe('Toolbar sizing', () => {
+  test('a vertical toolbar shrinks to its widest control instead of stretching across its container', () => {
+    const vertical = toolbarCss.match(
+      /\.cinder-toolbar\[data-cinder-orientation='vertical'\]\s*\{([^}]*)\}/,
+    )?.[1];
+    expect(vertical).toMatch(/inline-size:\s*fit-content;/);
+    expect(vertical).toMatch(/max-inline-size:\s*100%;/);
+  });
+});
+
+describe('Toolbar group width', () => {
+  test('a wrapping group never shrinks below its widest control', () => {
+    // At 320px a group holding a segmented control measured 3px narrower than its content.
+    const css = readFileSync(
+      new URL('../../../../toolbar/src/components/toolbar/toolbar.css', import.meta.url),
+      'utf8',
+    );
+    const rule = css.match(
+      /\.cinder-toolbar\[data-cinder-orientation='horizontal'\] \.cinder-toolbar__group \{([^}]*)\}/,
+    )?.[1];
+    expect(rule).toMatch(/min-inline-size:\s*min-content;/);
+  });
+});

@@ -15,7 +15,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--cinder-space-1);
-    font-size: var(--cinder-text-xs);
+    font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-medium);
     line-height: 1;
     color: var(--cinder-text-default);
@@ -33,20 +33,53 @@
     gap: var(--cinder-space-1);
     --_cinder-rating-color: var(--cinder-status-warning-solid, oklch(80% 0.18 80));
     --_cinder-rating-empty: var(--cinder-border-contrast);
-    --_cinder-rating-size: 1.5rem;
+    --_cinder-rating-size: 1.75rem;
   }
 
+  /* Half-step mode splits each star into two targets, each half the star's width. A half must be
+     at least 24px wide (WCAG 2.5.8), so the star is 3rem (48px) for every pointer, and the choice
+     of half-step is the choice of a larger star. */
+  .cinder-rating--half {
+    --_cinder-rating-size: 3rem;
+  }
+
+  /* A coarse pointer gets a larger whole star so a fingertip can pick it. */
+  @media (any-pointer: coarse) {
+    .cinder-rating {
+      --_cinder-rating-size: 2.25rem;
+    }
+
+    .cinder-rating--half {
+      --_cinder-rating-size: 3rem;
+    }
+  }
+
+  /* An empty star is an outline with no body fill. A body fill took the colour of whatever surface
+     the star sat on, so the same unset star read white on one example and grey on another. The
+     filled portion paints over the outline. */
   .cinder-rating__star {
     position: relative;
     inline-size: var(--_cinder-rating-size);
     block-size: var(--_cinder-rating-size);
-    background: var(--_cinder-rating-empty);
+    background: transparent;
     -webkit-mask: var(--_cinder-rating-mask) center / contain no-repeat;
     mask: var(--_cinder-rating-mask) center / contain no-repeat;
     --_cinder-rating-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l2.99 6.06 6.69.97-4.84 4.72 1.14 6.66L12 17.27l-5.98 3.14 1.14-6.66L2.32 9.03l6.69-.97L12 2z'/></svg>");
+    --_cinder-rating-outline: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='currentColor' stroke-width='3' stroke-linejoin='round' d='M12 2l2.99 6.06 6.69.97-4.84 4.72 1.14 6.66L12 17.27l-5.98 3.14 1.14-6.66L2.32 9.03l6.69-.97L12 2z'/></svg>");
+  }
+
+  .cinder-rating__star::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--_cinder-rating-empty);
+    -webkit-mask: var(--_cinder-rating-outline) center / contain no-repeat;
+    mask: var(--_cinder-rating-outline) center / contain no-repeat;
   }
 
   .cinder-rating__star-fill {
+    position: relative;
+    z-index: 1;
     display: block;
     block-size: 100%;
     inline-size: var(--_cinder-rating-fill, 0%);
@@ -71,6 +104,19 @@
     cursor: pointer;
     color: inherit;
     font: inherit;
+    /* Hover, press and focus draw one shape: the tint is a rounded box like the focus ring. */
+    border-radius: var(--cinder-radius-sm);
+  }
+
+  /* A star changes on hover and press so the target announces itself. */
+  @media (hover: hover) {
+    .cinder-rating__option:hover {
+      background: color-mix(in oklab, var(--_cinder-rating-color) 14%, transparent);
+    }
+  }
+
+  .cinder-rating__option:active {
+    background: color-mix(in oklab, var(--_cinder-rating-color) 28%, transparent);
   }
 
   .cinder-rating__option:focus-visible {
@@ -102,6 +148,14 @@
   @media (forced-colors: active) {
     .cinder-rating__star-fill {
       background: Highlight;
+    }
+
+    .cinder-rating__star {
+      background: Canvas;
+    }
+
+    .cinder-rating__star::before {
+      background: ButtonText;
     }
   }
 

@@ -93,9 +93,11 @@ describe('Chip removable mode', () => {
 
   test('removable mode hides the remove glyph from assistive technology', () => {
     const { container } = render(Chip, { mode: 'removable', label: 'JavaScript' });
-    const removeGlyph = container.querySelector('button.cinder-chip__remove span');
-    expect(removeGlyph?.textContent).toBe('×');
+    const removeGlyph = container.querySelector('button.cinder-chip__remove svg');
+    expect(removeGlyph).not.toBeNull();
+    expect(removeGlyph?.classList.contains('cinder-chip__remove-icon')).toBe(true);
     expect(removeGlyph?.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelector('button.cinder-chip__remove')?.textContent?.trim()).toBe('');
   });
 
   test('removable mode with empty label renders aria-label "Remove "', () => {

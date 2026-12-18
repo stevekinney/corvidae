@@ -13,16 +13,26 @@
     label="Monthly revenue"
     value={48250}
     valueFormatOptions={{ style: 'currency', currency: 'USD', maximumFractionDigits: 0 }}
-    change={{ value: '4.75%', direction: 'up', description: 'from last month' }}
+    change={{
+      value: '4.75%',
+      direction: 'up',
+      sentiment: 'good',
+      description: 'from last month',
+    }}
   />
   <StatisticGroup.Statistic
     label="Active users"
     value={1289}
-    change={{ value: '12', direction: 'up', description: 'this week' }}
+    change={{ value: '12', direction: 'up', sentiment: 'good', description: 'this week' }}
   />
   <StatisticGroup.Statistic
     label="Churn"
     value="2.1%"
-    change={{ value: '0.3%', direction: 'down', description: 'vs prior period' }}
+    change={{
+      value: '0.3%',
+      direction: 'down',
+      sentiment: 'good',
+      description: 'vs prior period',
+    }}
   />
 </StatisticGroup>

@@ -11,6 +11,7 @@
     id,
     label,
     labelVisible = true,
+    labelAsCaption,
     description,
     descriptionAction,
     warning,
@@ -33,6 +34,7 @@
   {id}
   {label}
   {labelVisible}
+  {labelAsCaption}
   {description}
   {descriptionAction}
   {warning}

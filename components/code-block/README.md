@@ -7,6 +7,4 @@ The Cinder `code-block` family: `code-block`. `@lostgradient/cinder` depends on 
 ```bash
 bun run lint
 bun run typecheck
-bun run test
-bun run test:slow
 ```

@@ -550,7 +550,7 @@
       <div class="cinder-source-diff-viewer__footer">
         {#if variant === 'default'}
           <span class="cinder-source-diff-viewer__footer-status" role="status">
-            Showing {parsedPatch.renderedLineCount} of {parsedPatch.totalLineCount} changed lines
+            Showing {parsedPatch.renderedLineCount} of {parsedPatch.totalLineCount} lines
           </span>
         {/if}
         <Button

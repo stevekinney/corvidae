@@ -8,7 +8,16 @@
     display: inline-block;
     width: var(--cinder-spinner-size, 1.5rem);
     height: var(--cinder-spinner-size, 1.5rem);
-    border: 2px solid var(--cinder-spinner-track, var(--cinder-border-contrast));
+    /* A floor, so a size token or a parent's shrinking cannot draw a ring too small for its arc to
+     * read as a spinner. */
+    min-inline-size: 1rem;
+    min-block-size: 1rem;
+    /* The track is the indicator's own colour at under a third of its strength, so the arc reads against
+     * it on any surface, in either theme, inside a filled button or beside a line of text. The
+     * neutral border token the track once used was nearly the indicator's colour, and a still
+     * frame looked like an empty radio button. */
+    border: 2px solid
+      var(--cinder-spinner-track, color-mix(in oklch, currentColor 30%, transparent));
     border-top-color: var(--cinder-spinner-indicator, currentColor);
     border-radius: 50%;
     vertical-align: -0.125em;
@@ -36,7 +45,7 @@
   }
 
   .cinder-spinner__arc-track {
-    stroke: var(--cinder-spinner-track, var(--cinder-border-contrast));
+    stroke: var(--cinder-spinner-track, color-mix(in oklch, currentColor 30%, transparent));
   }
 
   .cinder-spinner__arc-indicator {
@@ -78,14 +87,13 @@
     }
   }
 
-  /* Respect the user's reduced-motion preference. A still spinner dims its indicator to the track,
-     so the ring reads as a quiet, unmoving one. It takes no element `opacity` on top: the track is
-     a contrast tier (3:1 against the page), and a fade would compound with it and halve that. */
+  /* Respect the user's reduced-motion preference. A still spinner stops turning but keeps its
+     indicator: the quarter arc stays drawn against the track, so it still reads as a spinner and
+     not as a closed ring, which looks like an empty radio button. */
   @media (prefers-reduced-motion: reduce) {
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
       .cinder-spinner {
       animation: none;
-      --cinder-spinner-indicator: var(--cinder-spinner-track, var(--cinder-border-contrast));
     }
 
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
@@ -103,7 +111,6 @@
 
   :root:is([data-cinder-reduced-motion='true'], [data-reduced-motion='on']) .cinder-spinner {
     animation: none;
-    --cinder-spinner-indicator: var(--cinder-spinner-track, var(--cinder-border-contrast));
   }
 
   :root:is([data-cinder-reduced-motion='true'], [data-reduced-motion='on'])
@@ -122,16 +129,18 @@
 
   .cinder-spinner[data-cinder-size='sm'] {
     --cinder-spinner-size: var(--cinder-spinner-size-sm, 1rem);
-    border-width: 1.5px;
+    /* No thinner than 2px: at 1.5px the top arc of a 16px ring was a hairline a person could not
+     * tell from the track in a still frame. */
+    border-width: 2px;
   }
 
   .cinder-spinner[data-cinder-size='md'] {
     --cinder-spinner-size: var(--cinder-spinner-size-md, 1.5rem);
-    border-width: 2px;
+    border-width: 3px;
   }
 
   .cinder-spinner[data-cinder-size='lg'] {
     --cinder-spinner-size: var(--cinder-spinner-size-lg, 2rem);
-    border-width: 2.5px;
+    border-width: 4px;
   }
 }

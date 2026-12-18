@@ -23,7 +23,7 @@ Overlapping collaborator stack built on Avatar, with focusable names and an over
 | `label` | `string` | no | `"Collaborators"` | Accessible name for the avatar stack list. |
 | `maxVisible` | `number` | no | `5` | Maximum visible avatars before overflow. |
 | `overflowLabel` | `string` | no | — | Accessible label for the overflow indicator. |
-| `overlap` | `string` | no | `"0.75rem"` | Non-negative CSS length token for the amount each item overlaps its predecessor. |
+| `overlap` | `string` | no | `"18% of the avatar size"` | Non-negative CSS length for the amount each item overlaps its predecessor. Omit it and the overlap is 18% of the avatar size, so a stack reads at every size and shape. A larger value is capped at 22% of the avatar size so initials stay legible. |
 | `shape` | `"circle"` \| `"square"` | no | `"circle"` | Shape forwarded to each visible Avatar. |
 | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` | no | `"md"` | Size token forwarded to each visible Avatar. |
 | `zOrder` | `"first-on-top"` \| `"last-on-top"` | no | `"last-on-top"` | Stacking order for visible avatars. |

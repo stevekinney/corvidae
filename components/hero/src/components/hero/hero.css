@@ -66,6 +66,18 @@
     line-height: var(--cinder-leading-normal);
   }
 
+  /* A BadgeGroup is already a pill, so the wrapper steps back rather than nesting a second border. */
+  .cinder-hero__announcement:has(> .cinder-badge-group) {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  /* A chip inside the pill is as round as the pill, not a square-cornered tag set in a round one. */
+  .cinder-hero__announcement .cinder-badge-group > .cinder-badge {
+    border-radius: var(--cinder-radius-full);
+  }
+
   /* A display title sized by the hero's width, capped where PageHeader's hero band caps. */
   .cinder-hero__title {
     margin: 0;
@@ -94,6 +106,15 @@
     align-items: center;
     gap: var(--cinder-space-3) var(--cinder-space-4);
     margin-block-start: var(--cinder-space-2);
+    /* The row never claims more than its box: a wrapping flex row sized to its widest child ran one
+       or two pixels past a 320px column. */
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .cinder-hero__actions > * {
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .cinder-hero:is([data-cinder-layout='centered'], [data-cinder-layout='backdrop'])
@@ -125,11 +146,12 @@
     background: var(--cinder-surface-inset);
   }
 
-  /* The inner corner nests inside the tray's: the tray's radius less its padding. */
+  /* The inner corner nests inside the tray's: the tray's radius less its padding. The tray is the
+     frame, so the media inside it draws no shadow of its own: a lifted card in a bordered tray was
+     a box in a box. */
   .cinder-hero__media[data-cinder-frame='framed'] > :where(*) {
     overflow: hidden;
     border-radius: calc(var(--cinder-radius-lg) - var(--cinder-space-2));
-    box-shadow: var(--cinder-shadow-lg);
   }
 
   /* Split: side by side once each column has room, the media on the chosen side. */
@@ -177,6 +199,10 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
+    /* Both glows are centred on the box's top and bottom edges, so without this they stop at the
+       edge at full strength and show as a tinted rectangle against the next block. The mask fades
+       them to nothing before they reach it. */
+    mask-image: linear-gradient(to bottom, transparent, canvas 35%, canvas 65%, transparent);
     background:
       radial-gradient(
         ellipse 50% 60% at 15% 0%,

@@ -165,11 +165,24 @@ describe('PageHeader', () => {
     ).toBe('true');
   });
 
-  test('clamps the title to two lines by default, and to one line that lets an inline status drop under it with titleLines 1 (COR-2438)', () => {
+  test('wraps the title in full by default, clamps it to two lines with titleLines 2, and to one line that lets an inline status drop under it with titleLines 1 (COR-2438)', () => {
     const plain = render(PageHeader, { props: { title: 'Runs' } });
     expect(
       plain.container.querySelector('.cinder-page-header')?.hasAttribute('data-cinder-title-lines'),
     ).toBe(false);
+    const baseTitle = stylesheet.match(/\.cinder-page-header__title\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(baseTitle).not.toContain('line-clamp');
+    expect(baseTitle).not.toContain('overflow: hidden');
+    cleanup();
+    const double = render(PageHeader, { props: { title: 'Runs', titleLines: 2 } });
+    expect(
+      double.container
+        .querySelector('.cinder-page-header')
+        ?.getAttribute('data-cinder-title-lines'),
+    ).toBe('2');
+    expect(stylesheet).toMatch(
+      /\.cinder-page-header\[data-cinder-title-lines='2'\] \.cinder-page-header__title\s*\{[^}]*line-clamp: 2;/,
+    );
     cleanup();
     const single = render(PageHeader, { props: { title: 'Runs', titleLines: 1 } });
     expect(
@@ -228,6 +241,25 @@ describe('PageHeader', () => {
     ]);
     expect(slots[2]?.querySelector('.cinder-page-header__create')).not.toBeNull();
     expect(slots[1]?.querySelector('.cinder-page-header__create')).toBeNull();
+  });
+
+  test('a one-line title clips, so its ellipsis draws and a long word never widens the header', () => {
+    const rule = /\[data-cinder-title-lines='1'\] \.cinder-page-header__title \{[^}]*\}/.exec(
+      stylesheet,
+    )?.[0];
+    expect(rule).toContain('white-space: nowrap;');
+    expect(rule).toContain('overflow: hidden;');
+    expect(rule).toContain('text-overflow: ellipsis;');
+  });
+
+  test('compact actions stay 24px at every width and pointer, so a switch and a button share a height', () => {
+    expect(stylesheet).not.toMatch(/--_cinder-compact-control-height\s*:/);
+  });
+
+  test('the breadcrumb trail never claims more inline size than the header', () => {
+    expect(stylesheet).toMatch(
+      /\.cinder-page-header__breadcrumbs :where\(nav, ol\) \{\s*min-inline-size: 0;\s*max-inline-size: 100%;/,
+    );
   });
 
   // Owner decision reversing COR-2337: on a phone the title gets the full row.
@@ -297,6 +329,15 @@ describe('PageHeader', () => {
     const primary = container.querySelector('.cinder-page-header__actions button');
     expect(primary?.classList.contains('button-variant-secondary')).toBe(true);
     expect(primary?.classList.contains('button-size-extra-small')).toBe(true);
+  });
+
+  test('a breadcrumb trail never sits flush on the title', () => {
+    expect(stylesheet).toMatch(
+      /\.cinder-page-header__breadcrumbs \{[^}]*padding: var\(--cinder-space-3\) 0 var\(--cinder-space-2\);/,
+    );
+    expect(stylesheet).toMatch(
+      /@container cinder-page-header \(width < 32rem\) \{\s*\.cinder-page-header__art \{\s*display: none;/,
+    );
   });
 
   test('the title renders at the page-title token, which resolves to 24px', () => {

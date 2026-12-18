@@ -162,15 +162,64 @@ describe('AvatarGroup', () => {
     expect(root?.getAttribute('style')).toContain('color: red');
   });
 
-  test('falls back to default overlap for invalid custom-property values', () => {
+  test('drops invalid custom-property values so the size-relative default applies', () => {
     const { container } = render(AvatarGroup, {
       avatars: collaborators.slice(0, 2),
       overlap: '1rem; color: red',
     });
 
     const root = container.querySelector<HTMLElement>('.cinder-avatar-group');
-    expect(root?.getAttribute('style')).toContain('--cinder-avatar-group-overlap: 0.75rem');
-    expect(root?.getAttribute('style')).not.toContain('color: red');
+    expect(root?.getAttribute('style') ?? '').not.toContain('--cinder-avatar-group-overlap');
+    expect(root?.getAttribute('style') ?? '').not.toContain('color: red');
+  });
+
+  test('sets no overlap property by default, leaving overlap to the size-relative stylesheet', () => {
+    const { container } = render(AvatarGroup, { avatars: collaborators.slice(0, 2) });
+    const root = container.querySelector<HTMLElement>('.cinder-avatar-group');
+    expect(root?.getAttribute('style') ?? '').not.toContain('--cinder-avatar-group-overlap');
+  });
+
+  // Layout cannot run here, so the stylesheet contract is pinned: overlap scales with the avatar
+  // and is capped, and every stacked avatar carries a surface-colour ring.
+  test('overlap is a capped share of the avatar size and each avatar is ringed', async () => {
+    const css = await Bun.file(new URL('./avatar-group.css', import.meta.url)).text();
+    // The group re-declares the public property, so the root token's fixed length never wins.
+    expect(css).toMatch(
+      /\.cinder-avatar-group \{[^}]*--cinder-avatar-group-overlap: calc\(var\(--_cinder-avatar-group-size\) \* 0\.18\);/,
+    );
+    expect(css).toContain(
+      'min(var(--cinder-avatar-group-overlap), var(--_cinder-avatar-group-size) * 0.22)',
+    );
+    expect(css).toMatch(
+      /\.cinder-avatar-group \.cinder-avatar,\s*\.cinder-avatar-group__overflow \{\s*box-shadow: 0 0 0 var\(--cinder-space-0-5\) var\(--cinder-surface\);/,
+    );
+  });
+
+  // Loupe audit round three: a "+3" in the avatar's own filled chrome read as one more person.
+  test('the overflow count is an outlined counter, not a filled avatar disc', async () => {
+    const css = await Bun.file(new URL('./avatar-group.css', import.meta.url)).text();
+    const rule =
+      css.match(/\.cinder-avatar-group__overflow \{[^}]*min-inline-size[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('background: var(--cinder-surface);');
+    expect(rule).not.toContain('--cinder-surface-inset');
+  });
+
+  // Loupe audit round two, 2026-12-16: the rings spill past the stack, so a clipping parent cut the
+  // outer avatar's ring. The stack pads itself by the focus ring's reach.
+  test('the stack keeps room for the rings inside its own box', async () => {
+    const css = await Bun.file(new URL('./avatar-group.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-avatar-group \{[^}]*padding: calc\(var\(--_cinder-focus-ring-filled-gap\) \+ var\(--cinder-ring-width\)\);/,
+    );
+  });
+
+  // A child's box-shadow paints over its parent's, so the focus ring must live on the avatar.
+  test('the focus ring replaces the avatar surface ring instead of hiding under it', async () => {
+    const css = await Bun.file(new URL('./avatar-group.css', import.meta.url)).text();
+    // One quiet band (COR-1498): the standard ring, with no page-coloured gap.
+    expect(css).toMatch(
+      /\.cinder-avatar-group \.cinder-avatar-group__trigger:focus-visible \.cinder-avatar \{[^}]*box-shadow:\s*0 0 0 var\(--cinder-ring-offset, 0px\) var\(--cinder-ring-offset-color\),\s*0 0 0 calc\(var\(--cinder-ring-offset, 0px\) \+ var\(--cinder-ring-width\)\) var\(--cinder-ring-color\);/,
+    );
   });
 
   test('computes deterministic first-on-top and last-on-top z-index values', async () => {

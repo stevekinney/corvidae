@@ -17,12 +17,79 @@ const megaMenuCss = await Bun.file(new URL('./mega-menu.css', import.meta.url)).
 
 afterEach(() => cleanup());
 
-test('aligns menu text edges and avoids a second active ring', () => {
-  expect(megaMenuCss).toMatch(/\.cinder-mega-menu__link\s*\{[^}]*padding-inline:\s*0;/);
-  expect(megaMenuCss).toMatch(/\.cinder-mega-menu__submenu-trigger\s*\{[^}]*padding-inline:\s*0;/);
+test('rows keep their label inside the pill while the list keeps the label column', () => {
+  expect(megaMenuCss).toMatch(
+    /\.cinder-mega-menu__link\s*\{[^}]*padding-inline:\s*var\(--cinder-space-3\);/,
+  );
+  expect(megaMenuCss).toMatch(
+    /\.cinder-mega-menu__submenu-trigger\s*\{[^}]*padding-inline:\s*var\(--cinder-space-3\);/,
+  );
+  expect(megaMenuCss).toMatch(
+    /\.cinder-mega-menu__submenu-list\s*\{[^}]*margin-inline:\s*calc\(-1 \* var\(--cinder-space-3\)\);/,
+  );
+});
+
+test('the inline panel hugs its content instead of spanning the nav', () => {
+  expect(megaMenuCss).toMatch(
+    /\.cinder-mega-menu__viewport\s*\{[^}]*inline-size:\s*fit-content;[^}]*max-inline-size:\s*min\(48rem,\s*100%\);/,
+  );
+});
+
+test('Enter and Space toggle an open trigger closed, ArrowDown keeps it open', async () => {
+  const { container } = render(MegaMenu, {
+    props: {
+      label: 'Main',
+      items: [{ id: 'a', label: 'Products', sections: [{ id: 's', links: [] }] }],
+    },
+  });
+  const trigger = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+  await fireEvent.keyDown(trigger, { key: 'Enter' });
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  await fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  await fireEvent.keyDown(trigger, { key: 'Enter' });
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+});
+
+test('a press inside the nav that moves focus to nothing does not close the menu', async () => {
+  const { container } = render(MegaMenu, {
+    props: {
+      label: 'Main',
+      items: [{ id: 'a', label: 'Products', sections: [{ id: 's', links: [] }] }],
+    },
+  });
+  const trigger = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+  await fireEvent.click(trigger);
+  await fireEvent.pointerDown(trigger);
+  await fireEvent.focusOut(trigger, { relatedTarget: null });
+  await fireEvent.pointerUp(document.body);
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  await fireEvent.focusOut(trigger, { relatedTarget: null });
+  await tick();
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+});
+
+test('avoids a second active ring', () => {
   expect(megaMenuCss).toMatch(
     /\.cinder-mega-menu__submenu-trigger\[data-active='true'\]\s*\{[^}]*border-color:\s*transparent;/,
   );
+});
+
+test('a trigger is typeset as a navigation item and carries a chevron that opens with it', () => {
+  expect(megaMenuCss).toMatch(
+    /\.cinder-mega-menu__trigger\s*\{[^}]*font-size:\s*var\(--cinder-text-sm\);[^}]*font-weight:\s*var\(--cinder-font-medium\);/,
+  );
+  expect(megaMenuCss).toMatch(
+    /\.cinder-mega-menu__trigger\s*\{[^}]*color:\s*var\(--cinder-text-muted\);/,
+  );
+  const { container } = render(MegaMenu, {
+    props: { label: 'Main', items: [{ id: 'a', label: 'Products', sections: [] }] },
+  });
+  const trigger = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+  expect(trigger.querySelector('.cinder-mega-menu__chevron')?.getAttribute('aria-hidden')).toBe(
+    'true',
+  );
+  expect(trigger.textContent?.trim()).toBe('Products');
 });
 
 test('shares one row rhythm between links and submenu triggers', () => {
@@ -43,7 +110,9 @@ test('active submenu trigger shows fill only, never fill and ring together', () 
   );
   expect(activeRuleMatch).not.toBeNull();
   const activeRuleBody = activeRuleMatch?.[1] ?? '';
-  expect(activeRuleBody).toMatch(/background:\s*var\(--cinder-surface-hover\);/);
+  // The selected tint, not the hover wash: in dark the hover surface is one step from the panel
+  // and the active row read as bold text alone (Loupe audit round two, 2026-12-16).
+  expect(activeRuleBody).toMatch(/background:\s*var\(--cinder-selected-background\);/);
   expect(activeRuleBody).not.toMatch(/box-shadow/);
   expect(activeRuleBody).not.toMatch(/outline/);
 });
@@ -168,9 +237,6 @@ describe('MegaMenu', () => {
     expect(styles).not.toMatch(/\.cinder-mega-menu__indicator\s*\{[^}]*\binset-inline-start:/s);
     expect(styles).toContain('grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));');
     expect(styles).toContain(
-      'grid-template-columns: minmax(min(10rem, 42%), 14rem) minmax(0, 1fr);',
-    );
-    expect(styles).toContain(
       'grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));',
     );
     expect(styles).not.toMatch(
@@ -233,6 +299,40 @@ describe('MegaMenu', () => {
     first.focus();
     await fireEvent.keyDown(first, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(second);
+  });
+
+  test('activating another trigger moves the open panel to it, and activating the open one closes it', async () => {
+    const { container } = render(MegaMenu, { items });
+    const products = getTriggerByLabel(container, 'Products');
+    const resources = getTriggerByLabel(container, 'Resources');
+
+    await fireEvent.click(products);
+    expect(products.getAttribute('aria-expanded')).toBe('true');
+    await fireEvent.click(resources);
+    expect(resources.getAttribute('aria-expanded')).toBe('true');
+    expect(products.getAttribute('aria-expanded')).toBe('false');
+    await fireEvent.click(resources);
+    expect(resources.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  test('the overlay panel floor never exceeds the viewport cap, so it fits a 320px screen', () => {
+    expect(megaMenuCss).toContain(
+      'min-inline-size: min(20rem, calc(100vw - 2 * var(--cinder-space-4)));',
+    );
+  });
+
+  test('the submenu rows are not capped, so they fill the panel when the flyout wraps beneath', () => {
+    const rule = megaMenuCss.match(
+      /\.cinder-mega-menu__sub\s*>\s*\.cinder-mega-menu__submenu-list\s*\{[^}]*\}/,
+    )?.[0];
+    expect(rule).toContain('flex: 1 1 10rem;');
+    expect(rule).not.toContain('max-inline-size');
+  });
+
+  test('the submenu flyout wraps beneath its list instead of squeezing beside it', () => {
+    expect(megaMenuCss).toMatch(
+      /\.cinder-mega-menu__sub\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/s,
+    );
   });
 
   test('shadow-root keyboard navigation resolves focus targets inside the component root', async () => {
@@ -967,4 +1067,91 @@ describe('MegaMenu', () => {
       globalThis.ResizeObserver = originalResizeObserver;
     }
   });
+});
+
+const placementItems = [
+  {
+    id: 'products',
+    label: 'Products',
+    sections: [
+      {
+        id: 'platform',
+        title: 'Platform',
+        links: [{ id: 'components', label: 'Components', href: '/components' }],
+      },
+    ],
+  },
+  {
+    id: 'resources',
+    label: 'Resources',
+    sections: [{ id: 'learn', links: [{ id: 'docs', label: 'Docs', href: '/docs' }] }],
+  },
+];
+
+describe('MegaMenu viewportPlacement', () => {
+  test('default and inline leave no placement attribute on the open viewport', async () => {
+    for (const props of [{}, { viewportPlacement: 'inline' as const }]) {
+      const { container } = render(MegaMenu, { items: placementItems, ...props });
+      await fireEvent.click(requiredInstance(container.querySelector('button'), HTMLElement));
+      const viewport = requiredInstance(
+        container.querySelector('.cinder-mega-menu__viewport'),
+        HTMLElement,
+      );
+      expect(viewport.hasAttribute('data-cinder-viewport-placement')).toBe(false);
+      cleanup();
+    }
+  });
+
+  test('overlay sets the attribute when open, including without the viewport class', async () => {
+    for (const viewportVisible of [true, false]) {
+      const { container } = render(MegaMenu, {
+        items: placementItems,
+        viewportPlacement: 'overlay',
+        viewportVisible,
+      });
+      expect(container.querySelector('[data-cinder-viewport-placement]')).toBeNull();
+      await fireEvent.click(requiredInstance(container.querySelector('button'), HTMLElement));
+      const wrapper = container.querySelector('[data-cinder-viewport-placement]');
+      expect(wrapper?.getAttribute('data-cinder-viewport-placement')).toBe('overlay');
+      expect(wrapper?.classList.contains('cinder-mega-menu__viewport')).toBe(viewportVisible);
+      cleanup();
+    }
+  });
+
+  test('an unknown value behaves as inline', async () => {
+    const { container } = render(MegaMenu, {
+      items: placementItems,
+      viewportPlacement: 'floating' as never,
+    });
+    await fireEvent.click(requiredInstance(container.querySelector('button'), HTMLElement));
+    expect(container.querySelector('[data-cinder-viewport-placement]')).toBeNull();
+  });
+
+  for (const viewportPlacement of ['inline', 'overlay'] as const) {
+    test(`${viewportPlacement} keeps the disclosure behaviour`, async () => {
+      const { container } = render(MegaMenu, { items: placementItems, viewportPlacement });
+      const trigger = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(trigger.hasAttribute('aria-controls')).toBe(false);
+
+      await fireEvent.click(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      const panelId = trigger.getAttribute('aria-controls') ?? '';
+      expect(container.querySelector(`[id="${panelId}"]`)).not.toBeNull();
+
+      trigger.focus();
+      await fireEvent.keyDown(trigger, { key: 'Escape' });
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(trigger);
+
+      await fireEvent.click(trigger);
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      outside.focus();
+      await fireEvent.focusOut(trigger, { relatedTarget: outside });
+      await tick();
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      outside.remove();
+    });
+  }
 });

@@ -6,19 +6,23 @@
   import { tick } from 'svelte';
 
   import type { FormProps } from './form.types.ts';
-  import { focusFirstProblem } from './focus-first-problem.ts';
+  import { focusFirstProblem, PROBLEM_SELECTOR } from './focus-first-problem.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
 
   let {
     onSubmit,
     children,
     class: className,
-    readingColumn = false,
+    readingColumn = true,
     focusProblemOnSubmit = true,
     ...rest
   }: FormProps = $props();
   let submitting = $state(false);
   let formElement: HTMLFormElement | undefined = $state();
+  // What the live region says after a failed submit: how many fields have a problem.
+  let problemSummary = $state('');
+  let problemAnnouncement = $state(0);
 
   async function handleSubmit(event: SubmitEvent): Promise<void> {
     if (!onSubmit) return;
@@ -33,7 +37,14 @@
       // once the handler has put its messages at the fields, focus goes to the first of them.
       if (focusProblemOnSubmit) {
         await tick();
-        if (formElement) focusFirstProblem(formElement);
+        if (formElement && focusFirstProblem(formElement)) {
+          // Focus lands on one field, so say how many there are before the person tabs on.
+          const count = formElement.querySelectorAll(PROBLEM_SELECTOR).length;
+          problemSummary = count === 1 ? '1 problem to fix' : `${count} problems to fix`;
+          problemAnnouncement += 1;
+        } else {
+          problemSummary = '';
+        }
       }
     }
   }
@@ -48,4 +59,7 @@
   onsubmit={handleSubmit}
 >
   {@render children?.({ submitting })}
+  {#if focusProblemOnSubmit}
+    <VisuallyHiddenLiveRegion message={problemSummary} announcementSequence={problemAnnouncement} />
+  {/if}
 </form>

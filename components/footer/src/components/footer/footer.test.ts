@@ -251,6 +251,44 @@ describe('Footer', () => {
     groupsOnly.unmount();
   });
 
+  test('the copyright and the legal links share one line height and the copyright wraps', async () => {
+    const { container } = render(Footer, {
+      copyright: '© 2026 Acme',
+      legalLinks: [{ id: 'privacy', label: 'Privacy', href: '/privacy' }],
+    });
+    expect(
+      container.querySelector('.cinder-footer__legal > .cinder-footer__copyright'),
+    ).not.toBeNull();
+    const source = await Bun.file(new URL('./footer.css', import.meta.url)).text();
+    const css = source.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).toMatch(
+      /\.cinder-footer__legal\s*\{[^}]*line-height:\s*var\(--cinder-leading-normal\)/,
+    );
+    expect(css).toMatch(
+      /\.cinder-footer__legal > \.cinder-footer__copyright,\s*\.cinder-footer__legal-links\s*\{[^}]*min-inline-size:\s*0/,
+    );
+    // Wrapped onto its own line the icon row pulls its start out as well as its end.
+    expect(css).toMatch(
+      /@container cinder-footer \(width < 40rem\)\s*\{\s*\.cinder-footer__legal > \.cinder-footer__social\s*\{\s*margin-inline-start:/,
+    );
+  });
+
+  test('the legal row shares one centre line with the icon row, and stacked links reach the touch target', async () => {
+    const css = await Bun.file(new URL('./footer.css', import.meta.url)).text();
+    const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...withoutComments.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    const legal = rules.find((rule) => rule[1]?.trim() === '.cinder-footer__legal')?.[2] ?? '';
+    expect(legal).toContain('align-items: center');
+    expect(legal).not.toContain('baseline');
+    // The icon row ends the legal row only where it fits beside the words.
+    expect(withoutComments).toMatch(
+      /@container cinder-footer \(min-width: 40rem\)\s*\{\s*\.cinder-footer__legal > \.cinder-footer__social\s*\{\s*margin-inline-start: auto;/,
+    );
+    expect(withoutComments).toMatch(
+      /@media \(any-pointer: coarse\)\s*\{\s*\.cinder-footer__list \.cinder-footer__link\s*\{[^}]*min-block-size: var\(--cinder-touch-target-min\)/,
+    );
+  });
+
   describe('marketing additions', () => {
     const { createRawSnippet } = svelte;
     const markup = (html: string) => createRawSnippet(() => ({ render: () => html }));
@@ -374,5 +412,19 @@ describe('Footer', () => {
       expect(container.querySelector('.cinder-footer__social')).toBeNull();
       expect(container.querySelector('.cinder-footer__copyright')?.textContent).toBe('© 2026 Acme');
     });
+  });
+});
+
+describe('Footer legal row alignment', () => {
+  test('the legal links carry no list-item margin, so their box matches the copyright', async () => {
+    const css = await Bun.file(new URL('./footer.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-footer__legal-links > li\s*\{[^}]*margin:\s*0/);
+  });
+
+  test('a footer link pads its focus ring above and below the words', async () => {
+    const css = await Bun.file(new URL('./footer.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-footer__link\s*\{[^}]*padding-block:\s*var\(--cinder-space-0-5\)/,
+    );
   });
 });

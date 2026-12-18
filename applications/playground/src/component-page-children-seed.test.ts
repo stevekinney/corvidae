@@ -45,6 +45,10 @@ describe('allowsPlainTextChildren', () => {
     expect(allowsPlainTextChildren(manifest('focus-trap'))).toBe(false);
     expect(allowsPlainTextChildren(manifest('checkbox-group'))).toBe(false);
   });
+
+  test('rejects Hero, whose children are an extra block rather than its content', () => {
+    expect(allowsPlainTextChildren(manifest('hero'))).toBe(false);
+  });
 });
 
 describe('NO_TEXT_CHILDREN drift guards', () => {

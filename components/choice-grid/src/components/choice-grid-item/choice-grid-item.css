@@ -57,7 +57,7 @@
         [data-cinder-state]
       ):hover {
       border-color: var(--cinder-border-control-hover);
-      background: var(--cinder-surface-raised);
+      background: var(--cinder-surface-hover);
     }
   }
 
@@ -65,8 +65,9 @@
    * Focus ring
    * ---------------------------------------- */
 
+  /* Focus is the gapped ring alone. The accent border belongs to selection: a focused tile that
+     also took the accent border was indistinguishable from a picked one. */
   .cinder-choice-grid-item:focus-visible {
-    border-color: var(--cinder-accent-solid);
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
@@ -87,6 +88,59 @@
   .cinder-choice-grid-item[data-cinder-selected] {
     border-color: var(--cinder-accent-solid);
     color: var(--cinder-accent-text);
+  }
+
+  /* Hue alone never carries a choice (WCAG 1.4.1): a picked tile also takes an accent tint and an
+     inset ring that doubles its edge. Both are drawn inside the box, so the tile keeps its size. */
+  .cinder-choice-grid-item[data-cinder-selected]:not([data-cinder-state]):not(
+      [data-cinder-variant]
+    ) {
+    background: color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 92%);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-accent-solid);
+  }
+
+  .cinder-choice-grid-item[data-cinder-selected]:not([data-cinder-state]):not(
+      [data-cinder-variant]
+    ):focus-visible {
+    box-shadow:
+      inset 0 0 0 var(--cinder-border-width) var(--cinder-accent-solid),
+      var(--_cinder-focus-ring-shadow);
+  }
+
+  /* A picked tile also draws a check in its corner, so selection never rests on tint and edge
+     alone (WCAG 1.4.1) and a multi-select reads as a set of checked tiles. Absolutely placed: it
+     takes no layout space, so picking a tile never reflows it. */
+  .cinder-choice-grid-item[data-cinder-selected]:not([data-cinder-state]):not(
+      [data-cinder-variant]
+    ) {
+    position: relative;
+  }
+
+  .cinder-choice-grid-item[data-cinder-selected]:not([data-cinder-state]):not(
+      [data-cinder-variant]
+    )::after {
+    content: '';
+    position: absolute;
+    inset-block-start: var(--cinder-space-1);
+    inset-inline: var(--cinder-space-1);
+    margin-inline-start: auto;
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 5'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    pointer-events: none;
+  }
+
+  /* Forced colors flatten every border to the same system colour, which would leave the picked
+     tile looking like the rest. An inset outline in the selection colour thickens its edge without
+     changing the tile's size; a focused tile keeps the focus outline. */
+  @media (forced-colors: active) {
+    .cinder-choice-grid-item[data-cinder-selected]:not(:focus-visible) {
+      border-color: Highlight;
+      outline: 0.1875rem solid Highlight;
+      outline-offset: -0.1875rem;
+    }
   }
 
   @media (hover: hover) {
@@ -120,6 +174,16 @@
     cursor: not-allowed;
   }
 
+  /* Dimmed text alone left a disabled option looking like an enabled one, so the tile itself takes
+   * the disabled fill and a quiet border. A selected tile keeps its own face: it is the answer
+   * already given. */
+  .cinder-choice-grid-item[data-cinder-disabled]:not([data-cinder-selected]):not(
+      [data-cinder-state]
+    ) {
+    background: var(--cinder-fill-disabled);
+    border-color: var(--cinder-border-muted);
+  }
+
   /* ----------------------------------------
    * Feedback states — correct / incorrect / pending
    * Dimensions are IDENTICAL to the neutral state (stable cell sizing guarantee).
@@ -147,6 +211,36 @@
     color: var(--cinder-status-warning-text);
   }
 
+  /* A graded tile also draws a glyph (a check, a cross, a clock) in its corner, and the item
+     renders the matching word for assistive technology, so a result never rests on hue alone. The
+     glyph is absolutely placed: it takes no layout space, so a state change never reflows a tile. */
+  .cinder-choice-grid-item[data-cinder-state] {
+    position: relative;
+  }
+
+  .cinder-choice-grid-item[data-cinder-state]:not([data-cinder-variant='row'])::after {
+    --_cinder-choice-feedback-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 5'/%3E%3C/svg%3E");
+
+    content: '';
+    position: absolute;
+    inset-block-start: var(--cinder-space-1);
+    inset-inline: var(--cinder-space-1);
+    margin-inline-start: auto;
+    inline-size: 1rem;
+    block-size: 1rem;
+    background: currentColor;
+    mask: var(--_cinder-choice-feedback-mark) center / contain no-repeat;
+    pointer-events: none;
+  }
+
+  .cinder-choice-grid-item[data-cinder-state='incorrect']:not([data-cinder-variant='row'])::after {
+    --_cinder-choice-feedback-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4 12 12M12 4 4 12'/%3E%3C/svg%3E");
+  }
+
+  .cinder-choice-grid-item[data-cinder-state='pending']:not([data-cinder-variant='row'])::after {
+    --_cinder-choice-feedback-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='5.5'/%3E%3Cpath d='M8 5v3l2 1.5'/%3E%3C/svg%3E");
+  }
+
   /* ----------------------------------------
    * Compact size (`size="sm"`, COR-330)
    *
@@ -169,13 +263,15 @@
    * ---------------------------------------- */
 
   .cinder-choice-grid-item[data-cinder-size='sm'] {
-    min-block-size: 0;
-    block-size: var(--cinder-button-height-sm);
+    /* A floor, not the button's 28px: a compact tile still has to be a comfortable target and its
+       text a readable size, however dense the grid. A minimum, so enlarged text grows the tile
+       instead of clipping. */
+    min-block-size: max(var(--cinder-button-height-sm), 2.25rem);
     padding: var(--cinder-button-padding-y-sm) var(--cinder-button-padding-x-sm);
   }
 
   .cinder-choice-grid-item[data-cinder-size='sm'] .cinder-choice-grid-item__content {
-    font-size: var(--cinder-button-font-size-sm);
+    font-size: max(var(--cinder-button-font-size-sm), var(--cinder-text-sm));
   }
 
   @media (any-pointer: coarse) {
@@ -212,17 +308,13 @@
      * the variable on the grid or any ancestor; the default is the height of the content. */
     min-block-size: var(--_cinder-choice-card-min-block-size, 0);
     padding: var(--cinder-space-2-5) var(--cinder-space-3);
-    border-width: 1px;
+    border-width: var(--cinder-border-width);
     border-radius: var(--cinder-radius-md);
     text-align: start;
   }
 
-  /* A card rests on the quiet hairline; only selection, focus and feedback draw a stronger edge. */
-  .cinder-choice-grid-item[data-cinder-variant='card']:not([data-cinder-selected]):not(
-      [data-cinder-state]
-    ):not(:focus-visible) {
-    border-color: var(--cinder-border-muted);
-  }
+  /* A card rests on the same control edge as every other tile (the 1px width above, the base
+     rule's colour): a card whose boundary cannot be seen does not look pressable. */
 
   /* A card or row with no description has one line, so its label centres in the row and the
    * indicator loses the nudge that aligned it with a first line of a taller choice. */
@@ -275,7 +367,7 @@
     position: absolute;
     inset-block-start: 0;
     inset-inline: var(--cinder-space-2);
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     pointer-events: none;
   }
 
@@ -301,7 +393,7 @@
     inline-size: var(--_cinder-choice-card-indicator-size, 1rem);
     block-size: var(--_cinder-choice-card-indicator-size, 1rem);
     margin-block-start: 0.125rem;
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-control-background);
     transition:

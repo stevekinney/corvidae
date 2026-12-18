@@ -18,8 +18,9 @@
     display: inline-flex;
     align-items: center;
     gap: var(--cinder-space-1);
-    font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-medium);
+    /* The question, so it is never smaller or lighter than its answers (sm regular). */
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
     padding: 0;
     margin: 0 0 var(--cinder-space-1) 0;
@@ -42,11 +43,21 @@
     margin: 0;
   }
 
+  /* The error leads with the same glyph every other field's error draws, so the invalid state is
+     never colour alone. */
   .cinder-radio-group__error {
+    display: flex;
+    align-items: flex-start;
+    column-gap: var(--cinder-space-1-5);
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-status-danger-text);
     margin: 0;
+  }
+
+  .cinder-radio-group__error-glyph {
+    flex: none;
+    block-size: 1lh;
   }
 
   /* ========================================
@@ -74,20 +85,26 @@
        wraps (COR-2360). The control offsets itself by half of what the line has over the box. */
     --_cinder-radio-line: calc(var(--cinder-text-sm) * var(--cinder-leading-normal));
 
+    /* The row is the target, not the 18px ring: it is at least a small control tall (44px under a
+       coarse pointer), and the label and ring centre in that height. */
+    --_cinder-radio-row-min: var(--cinder-control-height-sm);
+
     display: inline-flex;
     flex-direction: row;
     align-items: flex-start;
     gap: var(--cinder-space-2);
     inline-size: auto;
+    min-block-size: var(--_cinder-radio-row-min);
   }
 
   .cinder-radio-row > .cinder-radio-row__control {
     order: 1;
-    margin-block-start: calc((var(--_cinder-radio-line) - 1.125rem) / 2);
+    margin-block-start: calc((var(--_cinder-radio-row-min) - 1.125rem) / 2);
   }
 
   .cinder-radio-row > .cinder-radio-row__label {
     order: 2;
+    padding-block: calc((var(--_cinder-radio-row-min) - var(--_cinder-radio-line)) / 2);
   }
 
   .cinder-radio-row > .cinder-radio-row__description {
@@ -101,7 +118,7 @@
     margin: 0;
     /* An unselected ring is only its edge, so it is the 3:1 contrast tier, not the quiet control
      edge a text field draws (owner decision, 2026-11-11). */
-    border: 1px solid var(--cinder-border-contrast);
+    border: var(--cinder-border-width) solid var(--cinder-border-contrast);
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-control-background);
     cursor: pointer;
@@ -201,7 +218,11 @@
   .cinder-radio:disabled {
     cursor: not-allowed;
     background: var(--cinder-control-background-disabled);
-    border-color: var(--cinder-control-border-disabled);
+    /* An unselected disabled radio is only a ring, so its ring keeps the functional 3:1 edge, not
+       the pale disabled edge or the structural tier: border-strong is 24 to 32 percent ink in
+       dark and the option disappeared there even after round three raised it. The dimmed label and
+       the disabled fill say it is unavailable. */
+    border-color: var(--cinder-border-contrast);
   }
 
   .cinder-radio:disabled:checked {
@@ -244,6 +265,8 @@
   .cinder-radio-row__label,
   .cinder-radio-row__label.cinder-form-field__label {
     font-size: var(--cinder-text-sm);
+    /* Regular weight, so the group's legend (semibold) always outranks the options it asks about. */
+    font-weight: var(--cinder-font-normal);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
     cursor: pointer;
@@ -299,7 +322,10 @@
   }
 
   .cinder-radio-group[data-variant='card'] .cinder-radio-row {
-    border: 1px solid var(--cinder-control-border);
+    /* The card's padding already makes the row a large target. */
+    --_cinder-radio-row-min: var(--_cinder-radio-line);
+
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-radius-md);
     padding: var(--cinder-space-3);
     background: var(--cinder-surface-raised);

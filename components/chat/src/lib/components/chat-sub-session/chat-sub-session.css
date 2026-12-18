@@ -17,16 +17,30 @@
     --_cinder-chat-text-sm: clamp(0.8125rem, calc(var(--cinder-chat-font-size) - 0.125rem), 1rem);
     --_cinder-chat-text-base: clamp(0.875rem, var(--cinder-chat-font-size), 1.125rem);
     --_cinder-chat-text-lg: clamp(1rem, calc(var(--cinder-chat-font-size) + 0.125rem), 1.25rem);
-    max-block-size: 7.75rem;
-    overflow: hidden;
     position: relative;
+    /* A nested transcript keeps a reading measure at any width, so a user bubble and the reply it
+     * answers never sit a screen apart. */
+    max-inline-size: var(--cinder-content-width-reading);
     font-size: var(--_cinder-chat-text-base, 0.8125rem);
-    border-inline-start: 2px solid var(--cinder-border-muted);
+    /* The control edge, not the muted one: the muted hairline vanished on dark surfaces, and the
+     * rule is the only thing that says this transcript is nested. */
+    border-inline-start: 2px solid var(--cinder-border-control);
     background: var(--cinder-surface-inset);
   }
 
+  .chat-sub-session-heading {
+    margin: 0;
+    padding: var(--cinder-space-2) var(--cinder-space-3) var(--cinder-space-1);
+    color: var(--cinder-text-muted);
+    font-size: var(--_cinder-chat-text-xs, var(--cinder-text-xs));
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  /* The scroller is the focusable viewport itself and the section clips nothing, so the viewport's
+   * focus ring is never cut by an ancestor. The cap holds several messages (a tool call and its
+   * result with a reply), so a transcript is not cut to its first two rows. */
   .chat-sub-session-viewport {
-    max-block-size: inherit;
+    max-block-size: 12rem;
     overflow: auto;
     padding: var(--cinder-space-2) var(--cinder-space-3);
   }

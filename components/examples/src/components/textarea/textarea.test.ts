@@ -13,7 +13,7 @@ const { render, fireEvent } = await import('@testing-library/svelte');
 const { default: Textarea } =
   await import('@lostgradient/textarea/components/textarea/textarea.svelte');
 const { default: FormFieldTextareaFixture } =
-  await import('@lostgradient/cinder/test/fixtures/form-field-textarea-fixture.svelte');
+  await import('@lostgradient/textarea/test/fixtures/form-field-textarea-fixture.svelte');
 const { resolveMaximumLength } =
   await import('@lostgradient/textarea/components/textarea-count.ts');
 
@@ -145,7 +145,7 @@ describe('Textarea', () => {
       new URL('../../../../textarea/src/components/textarea/textarea.css', import.meta.url),
     ).text();
     expect(css).toMatch(
-      /\.cinder-textarea\[readonly\]:not\(:disabled\)\s*\{[^}]*background:\s*var\(--cinder-surface-inset\);[^}]*border-style:\s*dashed;[^}]*cursor:\s*default;[^}]*caret-color:\s*transparent;/,
+      /\.cinder-textarea\[readonly\]:not\(:disabled\)\s*\{[^}]*background:\s*light-dark\(\s*color-mix\(in oklch, var\(--cinder-surface-inset\), var\(--cinder-border-ink\) 6%\),\s*var\(--cinder-surface-raised\)\s*\);[^}]*border-style:\s*dashed;[^}]*cursor:\s*default;[^}]*caret-color:\s*transparent;/,
     );
   });
 
@@ -517,5 +517,20 @@ describe('Textarea — required marker', () => {
     });
     expect(getByRole('textbox', { name: 'Notes Optional' }).id).toBe('optional-textarea');
     expect(container.querySelector('.cinder-_optional-marker')?.textContent).toBe('Optional');
+  });
+});
+
+describe('Textarea counter placement', () => {
+  test('the counter shares the helper-text row at the inline end', async () => {
+    const css = await Bun.file(
+      new URL('../../../../textarea/src/components/textarea/textarea.css', import.meta.url),
+    ).text();
+    expect(css).toMatch(
+      /\.cinder-form-field\.cinder-textarea-field \{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\) auto;/,
+    );
+    expect(css).toMatch(/\.cinder-textarea-field > \.cinder-textarea-count \{\s*grid-column: 2;/);
+    expect(css).toMatch(
+      /\.cinder-textarea-field > \.cinder-form-field__description \{\s*grid-column: 1;/,
+    );
   });
 });

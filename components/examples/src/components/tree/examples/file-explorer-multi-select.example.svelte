@@ -7,7 +7,9 @@
 <script lang="ts">
   import { Tree } from '@lostgradient/cinder';
 
-  let selectedIds = $state<string[]>(['src']);
+  // One file selected: its folders show the mixed state, and none of them reads as selected itself.
+  // Starting with `['src']` would mark the folder selected while every file in it is not.
+  let selectedIds = $state<string[]>(['tree']);
   let expandedIds = $state<string[]>(['src', 'components']);
 </script>
 
@@ -44,5 +46,5 @@
 </Tree>
 
 <p style="margin-top: 0.75rem; font-size: 0.875rem; color: var(--cinder-text-muted);">
-  Selected: {selectedIds.length > 0 ? selectedIds.join(', ') : 'none'}
+  {selectedIds.length === 0 ? 'Nothing selected' : `${selectedIds.length} selected`}
 </p>

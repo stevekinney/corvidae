@@ -162,7 +162,9 @@
     flex: none;
     inline-size: 2rem;
     block-size: 1.125rem;
-    margin-inline-end: var(--cinder-space-3);
+    /* The row's own start padding, so the switch sits as far from the card's end edge as the label
+       does from its start edge. */
+    margin-inline-end: var(--cinder-space-4);
     border-radius: var(--cinder-radius-full);
     /* The off track has no other edge, so it is the 3:1 contrast tier, never the quiet control edge. */
     background: var(--cinder-border-contrast);
@@ -217,15 +219,46 @@
   .cinder-inspector-row__field {
     flex: 1 1 auto;
     min-inline-size: 0;
+    /* 32px with a line that fits inside it (22px of text, 8px of padding, 2px of edge), 8px short of
+       the row's 44px, so opening the editor never makes the row taller and never moves the rows
+       beneath it. */
+    box-sizing: border-box;
     min-block-size: 2rem;
+    line-height: var(--cinder-leading-snug);
     margin-block: var(--cinder-space-1);
+    /* The field's own edge and padding sit outside the text of the value it replaces, so it is
+       pulled back by their width and the edited text starts where the read text did. */
+    margin-inline-start: calc(-1 * (var(--cinder-space-2) + var(--cinder-border-width)));
     margin-inline-end: var(--cinder-space-2);
     padding: var(--cinder-space-1) var(--cinder-space-2);
     font: inherit;
+    font-size: max(1em, var(--_cinder-field-text-floor));
     color: var(--cinder-text-default);
-    background: var(--cinder-control-background);
-    border: 1px solid var(--cinder-control-border);
-    border-radius: var(--cinder-control-radius);
+    /* The editor sits inside a bordered card, so it is not a second box: the row's own surface, and
+       one underline in the control edge colour that says "type here". The other edges stay
+       transparent so the field keeps the width the margin above is computed from. */
+    background: transparent;
+    border: var(--cinder-border-width) solid transparent;
+    border-block-end-color: var(--cinder-control-border);
+    border-radius: 0;
+  }
+
+  /* The inline select drops the browser's heavy arrow for the shared field chevron, so it matches
+     the text editor and the row chevrons. */
+  .cinder-inspector-row__select {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    margin-block: var(--cinder-space-1);
+    margin-inline-start: calc(-1 * (var(--cinder-space-2) + var(--cinder-border-width)));
+    margin-inline-end: var(--cinder-space-2);
+  }
+
+  .cinder-inspector-row__field--select {
+    appearance: none;
+    margin: 0;
+    padding-inline-end: var(--cinder-space-10);
   }
 
   .cinder-inspector-row__field:focus-visible {
@@ -273,6 +306,20 @@
       min-block-size: 2rem;
     }
 
+    /* The chevron takes the value's own block padding, so it is centred on the value line and not
+     * on the box, which is taller beneath the text than above it. */
+    .cinder-inspector-row__chevron {
+      align-self: stretch;
+      padding-block: var(--cinder-space-1) var(--cinder-space-2-5);
+    }
+
+    /* The stacked value line is 38px (4 above, 24 of text, 10 below), so the editor's 32px field
+       takes 2 above and 4 below and the row is the same height open and closed. */
+    .cinder-inspector-row__field,
+    .cinder-inspector-row__select {
+      margin-block: var(--cinder-space-0-5) var(--cinder-space-1);
+    }
+
     /* Stacked under the label, the value is on a line of its own and needs no offset. */
     .cinder-inspector-row[data-cinder-suggested] > .cinder-inspector-row__value {
       align-items: center;
@@ -285,6 +332,10 @@
     .cinder-inspector-row__field:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: calc(var(--cinder-ring-width) * -1);
+    }
+
+    .cinder-inspector-row__field {
+      border-block-end-color: ButtonText;
     }
 
     .cinder-inspector-row__switch {

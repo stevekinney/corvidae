@@ -1,0 +1,165 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* A list of open positions. Its height comes from its content. */
+  .cinder-job-listing {
+    container-type: inline-size;
+    box-sizing: border-box;
+    /* A readable measure: past it the chevron would sit a full screen from its row's title. */
+    max-inline-size: 48rem;
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-sans);
+  }
+
+  /* The header slot starts where the rows' titles do, not at the list's hairlines. */
+  .cinder-job-listing__intro {
+    margin-block-end: var(--cinder-space-6);
+    padding-inline: var(--cinder-space-4);
+  }
+
+  .cinder-job-listing__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The row is the containing block of its title link, whose cover stretches over it. */
+  .cinder-job-listing__item {
+    position: relative;
+    padding-block: var(--cinder-space-5);
+    padding-inline: var(--cinder-space-4);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
+  .cinder-job-listing__list > .cinder-job-listing__item:first-child {
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
+  .cinder-job-listing__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--cinder-space-3);
+  }
+
+  .cinder-job-listing__title {
+    margin: 0;
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-lg);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-snug);
+    text-wrap: balance;
+  }
+
+  .cinder-job-listing__link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .cinder-job-listing__link:hover,
+  .cinder-job-listing__link:focus-visible {
+    text-decoration: underline;
+  }
+
+  /*
+   * The whole row is one link: the anchor's pseudo-element covers the row, so a click anywhere on
+   * it follows the link, hover tints the row, and the keyboard focus ring wraps the whole row
+   * rather than the title. The ring is drawn inside the row so nothing clips it.
+   */
+  .cinder-job-listing__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    /* The ring takes the radius of the other controls, not a square corner. */
+    border-radius: var(--cinder-radius-md);
+  }
+
+  .cinder-job-listing__link:focus-visible {
+    outline: none;
+  }
+
+  .cinder-job-listing__link:focus-visible::after {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  @media (hover: hover) {
+    .cinder-job-listing__item:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .cinder-job-listing__link:focus-visible::after {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: calc(var(--cinder-ring-width) * -1);
+    }
+  }
+
+  .cinder-job-listing__description {
+    max-inline-size: 65ch;
+    margin: 0;
+    margin-block-start: var(--cinder-space-2);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-base);
+    line-height: var(--cinder-leading-relaxed);
+    text-wrap: pretty;
+  }
+
+  .cinder-job-listing__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-1) var(--cinder-space-5);
+    margin: 0;
+    margin-block-start: var(--cinder-space-3);
+    padding: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    list-style: none;
+  }
+
+  .cinder-job-listing__meta > li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1-5);
+  }
+
+  .cinder-job-listing__meta svg {
+    flex: none;
+  }
+
+  .cinder-job-listing__group + .cinder-job-listing__group {
+    margin-block-start: var(--cinder-space-10);
+  }
+
+  .cinder-job-listing__department {
+    margin: 0;
+    margin-block-end: var(--cinder-space-2);
+    /* The heading starts where the rows' titles do, not at the list's hairlines. */
+    padding-inline: var(--cinder-space-4);
+    font-size: var(--cinder-text-xl);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-snug);
+  }
+
+  .cinder-job-listing__empty {
+    margin: 0;
+    padding: var(--cinder-space-8);
+    color: var(--cinder-text-muted);
+    text-align: center;
+  }
+
+  /* Every row ends in a chevron at the inline end: the cue that the row opens. The department
+   * badge stays beside its title at every width, never stranded at the far edge of a wide row. */
+  .cinder-job-listing__chevron {
+    flex: none;
+    align-self: center;
+    margin-inline-start: auto;
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-job-listing__chevron:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    transform: scaleX(-1);
+  }
+}

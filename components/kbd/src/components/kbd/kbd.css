@@ -9,18 +9,21 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 1.25rem;
-    height: 1.25rem;
+    /* A key reads as a key at 12px: the 10px chips this drew were hard to tell apart ("⌘" from "⌥",
+       "Esc" from "Fsc") on a normal screen. Only the chip inside a Button, which sits beside a
+       label of the button's own small size, keeps the smaller type (below). */
+    min-width: 1.5rem;
+    min-block-size: 1.5rem;
     padding: 0 var(--cinder-space-1-5);
     font-family: var(--cinder-font-sans);
-    font-size: var(--cinder-text-2xs);
+    font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-medium);
     line-height: 1;
     color: var(--cinder-text-default);
     background: var(--cinder-surface-raised);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-sm);
-    box-shadow: inset 0 -1px 0 var(--cinder-border-muted);
+    box-shadow: inset 0 calc(var(--cinder-border-width) * -1) 0 var(--cinder-border-muted);
     vertical-align: middle;
   }
 
@@ -33,18 +36,35 @@
     }
   }
 
+  /* Small differs from medium in the box, not the text: both keep the 12px floor. */
   .cinder-kbd[data-cinder-size='sm'] {
-    min-width: 1rem;
-    height: 1rem;
+    min-width: 1.25rem;
+    min-block-size: 1.25rem;
     padding: 0 var(--cinder-space-1);
-    font-size: var(--cinder-text-2xs, 0.625rem);
+    font-size: var(--cinder-text-xs);
   }
 
   .cinder-kbd[data-cinder-size='md'] {
-    min-width: 1.25rem;
-    height: 1.25rem;
+    min-width: 1.5rem;
+    min-block-size: 1.5rem;
     padding: 0 var(--cinder-space-1-5);
-    font-size: var(--cinder-text-2xs);
+    font-size: var(--cinder-text-xs);
+  }
+
+  /* A symbol key (an arrow, ⌘, ⇧) is drawn from a font that has it, a step larger than the letters:
+     the text face often lacks these glyphs, and a fallback draws them at about half the size. The
+     chip keeps its box, so only the glyph grows. */
+  .cinder-kbd[data-cinder-symbol] {
+    font-family: ui-sans-serif, system-ui, 'Apple Symbols', 'Segoe UI Symbol', sans-serif;
+    font-size: var(--cinder-text-base);
+  }
+
+  /* An arrow key is an icon, so it is the same size and weight on every machine. It is a little
+     larger than the em box so its stroke matches the letters' weight at 12px. */
+  .cinder-kbd__arrow {
+    inline-size: 1.15em;
+    block-size: 1.15em;
+    flex: none;
   }
 
   /* A shortcut hint inside a Button (the `shortcut` prop or hand-written markup) is a quiet key chip
@@ -58,7 +78,7 @@
   .cinder-button .cinder-kbd,
   .cinder-button .cinder-kbd[data-cinder-size] {
     min-width: 1.6em;
-    height: 1.6em;
+    min-block-size: 1.6em;
     padding: 0 0.4em;
     font-family: inherit;
     font-size: var(--cinder-text-2xs);
@@ -71,11 +91,17 @@
     box-shadow: none;
   }
 
+  .cinder-button .cinder-kbd[data-cinder-symbol],
+  .cinder-button .cinder-kbd[data-cinder-size][data-cinder-symbol] {
+    font-family: ui-sans-serif, system-ui, 'Apple Symbols', 'Segoe UI Symbol', sans-serif;
+    font-size: var(--cinder-text-xs);
+  }
+
   /* Forced colours drop the wash, so each key keeps a 1px edge in the button's text colour. */
   @media (forced-colors: active) {
     .cinder-button .cinder-kbd,
     .cinder-button .cinder-kbd[data-cinder-size] {
-      border: 1px solid currentColor;
+      border: var(--cinder-border-width) solid currentColor;
     }
   }
 

@@ -102,3 +102,34 @@ describe('GridList', () => {
     );
   });
 });
+
+describe('GridList selection checkbox', () => {
+  test('the checkbox is never hidden at rest, so a selectable card has no blank gutter', async () => {
+    const css = await Bun.file(new URL('./grid-list.css', import.meta.url)).text();
+    const rule = css.slice(css.indexOf('.cinder-grid-list__item .cinder-grid-list__select {'));
+    expect(rule.slice(0, rule.indexOf('}')).includes('opacity')).toBe(false);
+  });
+
+  test('a highlighted card carries a shape cue, not only an accent border', async () => {
+    const css = await Bun.file(new URL('./grid-list.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-grid-list__item[data-cinder-highlighted]::before {');
+    expect(start).toBeGreaterThan(-1);
+    const rule = css.slice(start, css.indexOf('}', start));
+    // The bar is a strip painted along the top of a rounded overlay, so it follows the card's corners.
+    expect(rule).toContain('border-radius: var(--cinder-radius-lg)');
+    expect(rule).toContain('linear-gradient(var(--cinder-accent-solid) 0 0)');
+    expect(rule).toContain('pointer-events: none');
+  });
+
+  test('a selected card tints its fill, so selection reads without the outline', async () => {
+    const css = await Bun.file(new URL('./grid-list.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-grid-list .cinder-grid-list__item[data-cinder-selected] {');
+    const rule = css.slice(start, css.indexOf('}', start));
+    expect(rule).toContain('background: var(--cinder-accent-soft-background)');
+  });
+
+  test('the sidecar brings the checkbox styles the item draws', async () => {
+    const css = await Bun.file(new URL('./grid-list.css', import.meta.url)).text();
+    expect(css).toContain("@import '../checkbox/checkbox.css';");
+  });
+});

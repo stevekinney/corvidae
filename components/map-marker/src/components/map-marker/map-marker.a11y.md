@@ -8,7 +8,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 - Review outcome: Pending. The design-reviewer verdict has not been recorded yet.
 - Nearest neighbours: Badge, StatusDot, FloatingAction.
 - Why this component exists: Hand-built map pins were 24px floating pills with no anchor, and live against not-live was carried by colour alone.
-- Findings and resolutions: The pin has a 10px rotated-square anchor. Idle shows its start time, live is a filled pill with a dot, selected is raised with a ring, and a cluster is a round count. The button is at least 44px.
+- Findings and resolutions: The pin has a 10px rotated-square anchor. Idle shows its start time, live is a filled pill with a dot, selected is a raised pill with a heavy edge, never the live marker's inverted fill (its cue is never the focus ring), and a cluster is a round count. The button is at least 44px.
 
 ## Novel interaction accessibility review
 

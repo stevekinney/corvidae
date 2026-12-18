@@ -104,7 +104,12 @@ export function redispatchPortaledEvent(
   });
   if (event.defaultPrevented) bridgedEvent.preventDefault();
 
-  event.stopPropagation();
+  // The original event must keep bubbling to `document`: Svelte delegates handlers such as
+  // `onclick` there and resolves them from the original target, so stopping it would leave every
+  // delegated handler inside the portaled content dead. Keyboard events are the exception because
+  // the bridged copy drives the Escape stack and Tab bridging, which the original would trigger a
+  // second time.
+  if (event.type === 'keydown') event.stopPropagation();
   const dispatched = sourceTarget.dispatchEvent(bridgedEvent);
   dispatchComplete = true;
   if (!dispatched) {

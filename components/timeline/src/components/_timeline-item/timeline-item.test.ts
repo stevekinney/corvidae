@@ -110,3 +110,28 @@ describe('TimelineItem', () => {
     expect(root?.classList.contains('extra')).toBe(true);
   });
 });
+
+describe('TimelineItem default marker glyph', () => {
+  test('a success, error and warning marker each draw a mark, so tone is not colour alone', () => {
+    for (const tone of ['success', 'error', 'warning'] as const) {
+      const { container, unmount } = render(TimelineItem, { ...baseProps, tone });
+      const marker = container.querySelector('.cinder-timeline-item__marker');
+      expect(marker?.querySelector('.cinder-timeline-item__marker-glyph'), tone).not.toBeNull();
+      unmount();
+    }
+  });
+
+  test('an info or pending marker stays a plain ring, and a custom marker replaces the glyph', () => {
+    for (const tone of ['info', 'pending'] as const) {
+      const { container, unmount } = render(TimelineItem, { ...baseProps, tone });
+      expect(container.querySelector('.cinder-timeline-item__marker-glyph'), tone).toBeNull();
+      unmount();
+    }
+    const { container } = render(TimelineItem, {
+      ...baseProps,
+      tone: 'success',
+      marker: textSnippet('●'),
+    });
+    expect(container.querySelector('.cinder-timeline-item__marker-glyph')).toBeNull();
+  });
+});

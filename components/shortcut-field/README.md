@@ -7,5 +7,4 @@ The Cinder `shortcut-field` family: `shortcut-field`. `@lostgradient/cinder` dep
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

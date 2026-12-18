@@ -33,8 +33,8 @@ const expectedTones: ReadonlyArray<readonly [string, string]> = [
   ['Failed', 'danger'],
   ['Failed for good', 'danger'],
   ['Gave up', 'danger'],
-  ["Can't load", 'danger'],
-  ["Can't find workflow", 'danger'],
+  ['Can’t load', 'danger'],
+  ['Can’t find workflow', 'danger'],
   ['Not loaded', 'danger'],
   ['Canceled', 'neutral'],
   ['Stopped', 'neutral'],
@@ -64,7 +64,7 @@ const expectedTones: ReadonlyArray<readonly [string, string]> = [
   ['Live, last event 1 s ago', 'info'],
   ['Reconnecting…', 'pending'],
   ['Check met', 'success'],
-  ["Couldn't check", 'danger'],
+  ['Couldn’t check', 'danger'],
   ['No verdict', 'neutral'],
   ['Blocked', 'neutral'],
   ['Warned', 'neutral'],
@@ -85,8 +85,10 @@ describe('statusForStatusDotWord', () => {
     expect(statusForStatusDotWord(word)).toBe(tone as never);
   });
 
-  test('a typographic apostrophe finds the straight one', () => {
+  test('a straight apostrophe finds the typographic one, and no table word uses a straight one', () => {
+    expect(statusForStatusDotWord("Can't load")).toBe('danger');
     expect(statusForStatusDotWord('Can’t load')).toBe('danger');
+    expect(Object.keys(statusDotWordTones).filter((word) => word.includes("'"))).toEqual([]);
   });
 
   test('a qualifier rides along on its base word', () => {
@@ -114,10 +116,10 @@ describe('statusForStatusDotWord', () => {
       'Failed',
       'Failed for good',
       'Gave up',
-      "Can't load",
-      "Can't find workflow",
+      'Can’t load',
+      'Can’t find workflow',
       'Not loaded',
-      "Couldn't check",
+      'Couldn’t check',
       'Tripped',
       'Critical',
     ]);
@@ -257,6 +259,19 @@ describe('status word colour', () => {
     expect(statusCss).toContain(
       'color: var(--_cinder-status-dot-word-color, var(--cinder-text-muted));',
     );
+  });
+});
+
+describe('dot size floor', () => {
+  test('the smaller dot is never under 8px and the two sizes stay four pixels apart', () => {
+    const size = (name: string) =>
+      Number(
+        new RegExp(
+          `data-cinder-size='${name}'\\] \\{[^}]*--cinder-status-dot-size: ([\\d.]+)rem`,
+        ).exec(statusCss)?.[1],
+      ) * 16;
+    expect(size('sm')).toBeGreaterThanOrEqual(8);
+    expect(size('md') - size('sm')).toBe(4);
   });
 });
 

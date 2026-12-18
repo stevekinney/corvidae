@@ -7,7 +7,7 @@
       "id": "basic",
       "title": "Managed setting",
       "description": "Explain why a setting is controlled by policy.",
-      "code": "<script lang=\"ts\">\n  import { PolicyLock } from '@lostgradient/cinder';\n</script>\n\n<PolicyLock id=\"retention-policy\" reason=\"Managed by your organization\" source=\"Security policy\" />\n"
+      "code": "<script lang=\"ts\">\n  import { PolicyLock } from '@lostgradient/cinder';\n\n</script>\n\n<PolicyLock\n  id=\"retention-policy\"\n  label=\"Retention policy\"\n  reason=\"Managed by your organization\"\n  source=\"Security policy\"\n  reasonVisible\n/>\n"
     }
   ]
 }

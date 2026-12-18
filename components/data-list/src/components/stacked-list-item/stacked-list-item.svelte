@@ -28,6 +28,7 @@
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import { Dropdown } from '@lostgradient/dropdown/components/dropdown/index.ts';
+  import { exposeCutTitle } from '@lostgradient/foundation/_internal/cut-text.svelte.ts';
 
   let {
     density,
@@ -51,7 +52,7 @@
     metaCompact,
     metaTooltip,
     wrapMeta = false,
-    metaLines = 1,
+    metaLines = 2,
     detail,
     error,
     onRetryClick,
@@ -244,6 +245,7 @@
     class="cinder-stacked-list-item__title"
     data-cinder-title-lines={titleLines}
     title={lineTooltip}
+    {@attach lineTooltip === undefined ? exposeCutTitle : undefined}
   >
     {#if linkHref !== undefined}
       <a
@@ -414,13 +416,19 @@
                 <span class="cinder-stacked-list-item__status-inline">{@render status()}</span>
               {/if}
               {#if description}
-                <div class="cinder-stacked-list-item__description">{@render description()}</div>
+                <div
+                  class="cinder-stacked-list-item__description"
+                  {@attach lineMetaTooltip === undefined ? exposeCutTitle : undefined}
+                >
+                  {@render description()}
+                </div>
               {/if}
               {#if lineMeta}
                 <div
                   class="cinder-stacked-list-item__meta"
                   data-cinder-meta-compact={lineMeta === metaCompact ? '' : undefined}
                   data-cinder-meta-lines={metaLines === 2 ? '2' : undefined}
+                  {@attach lineMetaTooltip === undefined ? exposeCutTitle : undefined}
                 >
                   {@render lineMeta()}
                 </div>
@@ -436,12 +444,20 @@
           {/if}
         {:else}
           {#if description}
-            <div class="cinder-stacked-list-item__description" title={lineMetaTooltip}>
+            <div
+              class="cinder-stacked-list-item__description"
+              title={lineMetaTooltip}
+              {@attach lineMetaTooltip === undefined ? exposeCutTitle : undefined}
+            >
               {@render description()}
             </div>
           {/if}
           {#if lineMeta}
-            <div class="cinder-stacked-list-item__meta" title={lineMetaTooltip}>
+            <div
+              class="cinder-stacked-list-item__meta"
+              title={lineMetaTooltip}
+              {@attach lineMetaTooltip === undefined ? exposeCutTitle : undefined}
+            >
               {@render lineMeta()}
             </div>
           {/if}

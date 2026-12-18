@@ -17,6 +17,9 @@ globalThis.ResizeObserver = TestResizeObserver as unknown as typeof ResizeObserv
 
 const { cleanup, render } = await import('@testing-library/svelte');
 const { default: SpectrumChart } = await import('./spectrum-chart.svelte');
+const chartStateCss = await Bun.file(
+  new URL('../_chart-state/chart-state.css', import.meta.url),
+).text();
 const spectrumChartCss = await Bun.file(new URL('./spectrum-chart.css', import.meta.url)).text();
 
 afterEach(() => cleanup());
@@ -63,8 +66,8 @@ describe('SpectrumChart', () => {
     expect(
       container.querySelector('.cinder-spectrum-chart__grid-line')?.getAttribute('stroke'),
     ).toBe('silver');
-    expect(spectrumChartCss).toMatch(
-      /\.cinder-spectrum-chart__state\s*\{[^}]*color:\s*var\(--_cinder-chart-muted, currentColor\)/,
+    expect(chartStateCss).toMatch(
+      /\.cinder-chart-state\s*\{[^}]*color:\s*var\(--_cinder-chart-muted, var\(--cinder-text-muted\)\)/,
     );
     expect(spectrumChartCss).toMatch(
       /\.cinder-spectrum-chart\s*\{[^}]*background:\s*var\(--_cinder-chart-background, transparent\)/,
@@ -269,5 +272,35 @@ describe('SpectrumChart', () => {
   test('the SVG exposes role="img"', () => {
     const { container } = render(SpectrumChart, { label: 'Spectrum', bins: mockBins });
     expect(container.querySelector('svg')?.getAttribute('role')).toBe('img');
+  });
+});
+
+describe('SpectrumChart axis labels', () => {
+  const crowded = Array.from({ length: 60 }, (_, index) => ({
+    label: `${(index + 1) * 55} Hz`,
+    value: index === 7 ? 1 : 0.1,
+  }));
+
+  test('the tallest bar and the last bar stay labelled however far the labels are thinned', () => {
+    const { container } = render(SpectrumChart, { label: 'Crowded', bins: crowded });
+    const labels = [...container.querySelectorAll('.cinder-spectrum-chart__tick-label')].map(
+      (node) => node.textContent,
+    );
+    expect(labels).toContain('440 Hz');
+    expect(labels).toContain('3300 Hz');
+  });
+
+  test('a small bin keeps a visible bar', () => {
+    const { container } = render(SpectrumChart, {
+      label: 'Tiny',
+      bins: [
+        { label: 'a', value: 1000 },
+        { label: 'b', value: 0.001 },
+      ],
+    });
+    const heights = [...container.querySelectorAll('rect[data-cinder-bin]')].map((rect) =>
+      Number(rect.getAttribute('height')),
+    );
+    expect(heights[1]).toBeGreaterThanOrEqual(2);
   });
 });

@@ -57,8 +57,8 @@ describe('JsonEditor — CodeMirror runtime', () => {
     expect(editor.state.doc.toString()).toBe('{"a":1}');
     expect(view.container.querySelector('.cm-lineNumbers')).not.toBeNull();
     expect(view.container.querySelector('.cm-foldGutter')).not.toBeNull();
-    // The editor sits inside the frame, which owns border, radius and ring. There is no header
-    // band: the status and Format float in the frame's corner, ahead of the text in tab order.
+    // The editor sits inside the frame, which owns border, radius and ring. The status and
+    // Format sit in a toolbar row above the code, ahead of the text in tab order.
     const frame = requiredInstance(
       view.container.querySelector('.cinder-json-editor__input'),
       HTMLElement,
@@ -512,6 +512,48 @@ describe('JsonEditor — marked lines', () => {
     );
     expect(view.container.querySelector('.cinder-json-editor__problem')?.textContent).toBe(message);
     expect(view.getByRole('status').textContent?.trim()).toBe('Valid JSON, not a valid workflow');
+    // A line the caller marked is a problem: the status is red, and never the green check.
+    expect(view.getByRole('status').classList.contains('cinder-json-editor__status--danger')).toBe(
+      true,
+    );
+    expect(view.getByRole('status').classList.contains('cinder-json-editor__status--success')).toBe(
+      false,
+    );
+  });
+
+  test('a marked line in text that parses takes statusLabel, not the parse failure label', async () => {
+    const view = render(JsonEditor, {
+      id: 'payload',
+      label: 'Payload',
+      value: '[1, 2]',
+      statusLabel: 'Valid JSON, not a valid workflow',
+      invalidStatusLabel: 'Invalid JSON',
+      diagnostics: [{ line: 1, message: 'A workflow is a JSON object.' }],
+    });
+    await mountedView(view);
+    expect(view.getByRole('status').textContent?.trim()).toBe('Valid JSON, not a valid workflow');
+  });
+
+  test('a marked line with no caller label reads its line and message in the status', async () => {
+    const view = render(JsonEditor, {
+      id: 'payload',
+      label: 'Payload',
+      value: '{\n  "a": 1\n}',
+      diagnostics: [{ line: 2, message: 'Unknown key.' }],
+    });
+    await mountedView(view);
+    expect(view.getByRole('status').textContent?.trim()).toBe('Line 2: Unknown key.');
+  });
+
+  test('the scroller paints edge shadows and a disabled gutter takes the frame surface', async () => {
+    const { readFileSync } = await import('node:fs');
+    const theme = readFileSync(new URL('./json-editor-enhancement.ts', import.meta.url), 'utf8');
+    expect(theme).toContain("backgroundAttachment: 'local, local, local, scroll, scroll, scroll'");
+    expect(theme).toContain('var(--_cinder-json-editor-gutter, var(--cinder-surface-raised))');
+    const css = readFileSync(new URL('./json-editor.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /--_cinder-json-editor-gutter: var\(--cinder-control-background-disabled\)/,
+    );
   });
 
   test('ignores a caller line that is past the end of the document', async () => {

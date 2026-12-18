@@ -23,7 +23,7 @@ const { stubCutLayout } = await import('@lostgradient/foundation/_internal/cut-l
 const { default: SnippetsFixture } =
   await import('@lostgradient/data-table/components/data-table/data-table-snippets.fixture.svelte');
 const { default: TableFixture } =
-  await import('@lostgradient/cinder/test/fixtures/table-fixture.svelte');
+  await import('@lostgradient/table/test/fixtures/table-fixture.svelte');
 
 afterEach(() => cleanup());
 
@@ -1727,5 +1727,49 @@ describe('DataTable — loading more by scrolling', () => {
   test('draws no end marker without onReachEnd or a footer', () => {
     const { container } = render(DataTable, { columns, rows: rowsWithIds });
     expect(container.querySelector('tfoot')).toBeNull();
+  });
+});
+
+describe('DataTable row focus ring', () => {
+  test('is drawn inside the row so the scroll box never clips it', () => {
+    const css = readFileSync(new URL('./data-table.css', import.meta.url), 'utf8');
+    const rule = css.slice(css.indexOf('[data-cinder-row-opens]:focus-visible {'));
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toContain('box-shadow: inset 0 0 0 var(--cinder-ring-width)');
+    expect(body).not.toContain('--_cinder-focus-ring-shadow');
+  });
+});
+
+describe('DataTable selection checkbox alignment', () => {
+  test('the checkbox field is a flex box, so it centres on the header label instead of the baseline', () => {
+    const css = readFileSync(new URL('./data-table.css', import.meta.url), 'utf8');
+    const start = css.indexOf(
+      '.cinder-data-table .cinder-table__header-cell--selection .cinder-checkbox-field {',
+    );
+    expect(start).toBeGreaterThan(-1);
+    const body = css.slice(start, css.indexOf('}', start));
+    expect(body).toContain('display: flex');
+    expect(body).not.toContain('inline-block');
+  });
+});
+
+describe('a virtualized data table does not trap the page scroll', () => {
+  test('contains its overscroll sideways only, so a touch scroll chains to the page at the ends', () => {
+    const css = readFileSync(new URL('./data-table.css', import.meta.url), 'utf8');
+    const start = css.indexOf('.cinder-data-table[data-cinder-virtualized] {');
+    const body = css.slice(start, css.indexOf('}', start));
+    expect(body).toContain('overscroll-behavior-inline: contain;');
+    expect(body).not.toMatch(/overscroll-behavior:\s*contain/);
+  });
+
+  test('the sortable example fits its container, so a phone sees cards and a Sort by control', () => {
+    const source = readFileSync(
+      new URL(
+        '../../../../examples/src/components/data-table/examples/sortable.example.svelte',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    expect(source).toMatch(/<DataTable[^>]*\bfit\b/s);
   });
 });

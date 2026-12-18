@@ -255,3 +255,88 @@ describe('SectionHeading', () => {
     expect(root?.classList.contains('cinder-section-heading')).toBe(true);
   });
 });
+
+describe('SectionHeading badge', () => {
+  const textSnippet = (text: string) =>
+    createRawSnippet(() => ({ render: () => `<span>${text}</span>` }));
+
+  test('renders a Badge inside the heading so it is part of the heading name', () => {
+    const { container, getByRole } = render(SectionHeading, {
+      props: { title: 'Seats', badge: '10/20 seats' },
+    });
+    const heading = container.querySelector('.cinder-section-heading__title');
+    expect(heading?.querySelector('.cinder-badge')?.textContent?.trim()).toBe('10/20 seats');
+    expect(heading?.hasAttribute('data-cinder-has-badge')).toBe(true);
+    expect(heading?.textContent).toContain('Seats');
+    expect(heading?.textContent).toContain('10/20 seats');
+    expect(getByRole('heading', { name: /Seats\s+10\/20 seats/ })).toBe(heading as HTMLElement);
+  });
+
+  test('no badge, an empty badge and a blank badge render the heading as they did', () => {
+    for (const withLabel of [false, true]) {
+      const base = withLabel
+        ? { title: 'Seats', label: textSnippet('Eyebrow') }
+        : { title: 'Seats' };
+      const bare = render(SectionHeading, { props: base });
+      const expected = bare.container.innerHTML;
+      cleanup();
+      for (const badge of ['', '   ']) {
+        const { container } = render(SectionHeading, { props: { ...base, badge } });
+        expect(container.innerHTML).toBe(expected);
+        expect(container.querySelector('.cinder-badge')).toBeNull();
+        expect(container.querySelector('[data-cinder-has-badge]')).toBeNull();
+        cleanup();
+      }
+    }
+  });
+
+  test('keeps the heading tag for levels 1 to 4', () => {
+    for (const level of [1, 2, 3, 4] as const) {
+      const { container } = render(SectionHeading, {
+        props: { title: 'Seats', badge: '10/20 seats', level },
+      });
+      const heading = container.querySelector('.cinder-section-heading__title');
+      expect(heading?.tagName).toBe(`H${level}`);
+      expect(heading?.querySelector('.cinder-badge')).not.toBeNull();
+      cleanup();
+    }
+  });
+
+  test('puts the badge in the heading of the label arm too', () => {
+    const { container } = render(SectionHeading, {
+      props: { title: 'Seats', badge: '10/20 seats', label: textSnippet('Workspace') },
+    });
+    expect(
+      container.querySelector('hgroup > .cinder-section-heading__title .cinder-badge'),
+    ).not.toBeNull();
+  });
+
+  test('keeps the actions and tabs structure with a badge', () => {
+    const { container } = render(SectionHeading, {
+      props: {
+        title: 'Seats',
+        badge: '10/20 seats',
+        label: textSnippet('Workspace'),
+        actions: textSnippet('Invite'),
+        tabs: textSnippet('Tabs'),
+      },
+    });
+    const root = container.querySelector('.cinder-section-heading');
+    expect(root?.getAttribute('data-cinder-variant')).toBe('actions-and-tabs');
+    expect(root?.querySelector('.cinder-section-heading__actions')?.textContent).toContain(
+      'Invite',
+    );
+    expect(root?.querySelector('.cinder-section-heading__tabs')?.textContent).toContain('Tabs');
+    expect(root?.querySelector('hgroup .cinder-section-heading__label')).not.toBeNull();
+  });
+});
+
+describe('SectionHeading title scale', () => {
+  test('a level-two title is a full step above a level-three title', async () => {
+    const css = await Bun.file(new URL('./section-heading.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-section-heading__title \{\s*font-size: var\(--cinder-text-xl\);/);
+    expect(css).toMatch(
+      /h3\.cinder-section-heading__title \{\s*font-size: var\(--cinder-text-base\);/,
+    );
+  });
+});

@@ -11,12 +11,54 @@
     display: block;
     inline-size: 100%;
     max-inline-size: 100%;
+    /* A long, wide video fills its container's width but never its whole screen: the height stops
+       at 36rem and the picture sits centred in the frame (object-fit: contain), so the controls
+       and what follows stay near the fold. Full screen lifts the cap below. */
+    max-block-size: 36rem;
+    object-fit: contain;
     border-radius: var(--cinder-radius-md);
     background-color: var(--cinder-surface-inset);
   }
 
+  /* An unavailable source swaps the empty picture for a frame that says why. It is as wide as the
+     playing picture and sized to its message: there is no picture to keep a 16:9 shape for, and a
+     full-size frame around one sentence reads as a broken page. */
+  .cinder-video-player[data-cinder-unavailable] .cinder-video-player__media {
+    display: none;
+  }
+
+  .cinder-video-player__unavailable {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cinder-space-2);
+    min-block-size: 10rem;
+    margin: 0;
+    padding: var(--cinder-space-4);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-radius: var(--cinder-radius-md);
+    background-color: var(--cinder-surface-inset);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    text-align: center;
+  }
+
+  .cinder-video-player__unavailable-icon {
+    inline-size: var(--cinder-space-6);
+    block-size: var(--cinder-space-6);
+    flex-shrink: 0;
+  }
+
   .cinder-video-player__controls {
     inline-size: 100%;
+  }
+
+  /* The frame above already says the source failed, in words, so the control strip draws nothing:
+     a lone blocked glyph under the frame read as a stray duplicate. The strip stays in the
+     document (hidden, so out of the accessibility tree too) and the frame carries the message. */
+  .cinder-video-player[data-cinder-unavailable] .cinder-video-player__controls {
+    display: none;
   }
 
   /* Markers lie over the seek slider, inset by half its thumb so a marker and the thumb at the
@@ -93,7 +135,9 @@
     inset-block-start: 50%;
     translate: -50% -50%;
     inline-size: var(--cinder-space-1);
-    block-size: var(--cinder-space-7);
+    /* A step taller than the 20px badge so it still reads over a marker, but no taller: a rod
+       three times the track's height is a different widget. */
+    block-size: var(--cinder-space-6);
     border-radius: var(--cinder-radius-full, 9999px);
     background-color: var(--cinder-text-default);
     box-shadow: 0 0 0 2px var(--cinder-surface);
@@ -274,6 +318,7 @@
 
   .cinder-video-player:fullscreen .cinder-video-player__media {
     block-size: 100%;
+    max-block-size: none;
     object-fit: contain;
   }
 }

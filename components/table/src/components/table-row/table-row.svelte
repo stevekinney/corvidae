@@ -14,6 +14,7 @@
     tryGetTableSectionContext,
   } from '../table/table.context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
 
   let {
@@ -127,22 +128,22 @@
   class={classNames('cinder-table__row', className)}
   aria-current={current ? 'true' : rest['aria-current']}
   data-cinder-current={current ? '' : undefined}
+  data-cinder-selected={selected === true || rest['data-cinder-selected'] !== undefined
+    ? ''
+    : undefined}
   data-cinder-attached={attached ? '' : undefined}
   {@attach watchCells}
 >
   {#if shouldRenderHeaderSelectionCell && headerSelection}
     <th scope="col" class="cinder-table__header-cell cinder-table__header-cell--selection">
-      <input
-        type="checkbox"
+      <!-- The Cinder Checkbox, so a selection box has the size, the corners, the hit area and the
+           disabled look of every other box instead of the browser's own. -->
+      <Checkbox
         class="cinder-table__selection-checkbox"
         checked={headerSelection.allSelected}
+        indeterminate={headerSelection.someSelected && !headerSelection.allSelected}
         aria-label={headerSelection.selectAllLabel}
         onchange={handleSelectAllChange}
-        {@attach (node: HTMLInputElement) => {
-          $effect(() => {
-            node.indeterminate = headerSelection.someSelected && !headerSelection.allSelected;
-          });
-        }}
       />
     </th>
   {/if}
@@ -154,8 +155,7 @@
       <td
         class="cinder-table__cell cinder-table__cell--selection cinder-table__cell--selection-disabled"
       >
-        <input
-          type="checkbox"
+        <Checkbox
           class="cinder-table__selection-checkbox"
           disabled
           aria-label={selectionLabel ?? 'Selection not allowed for this row'}
@@ -163,15 +163,14 @@
       </td>
     {:else}
       <td class="cinder-table__cell cinder-table__cell--selection">
-        <label class="cinder-table__selection-hit">
-          <input
-            type="checkbox"
+        <span class="cinder-table__selection-hit">
+          <Checkbox
             class="cinder-table__selection-checkbox"
-            checked={selected}
+            checked={selected ?? false}
             aria-label={selectionLabel}
             onchange={handleRowChange}
           />
-        </label>
+        </span>
       </td>
     {/if}
   {/if}
