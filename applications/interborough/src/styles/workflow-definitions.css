@@ -339,7 +339,9 @@
   display: flex;
   gap: var(--cinder-space-0-5);
   min-width: 0;
-  padding: var(--cinder-space-3);
+  /* A step's number starts where the schema table's key starts, and its title where a field's name
+     starts (COR-2890): the table's cells pad 16px in from its frame and its fold slot is 24px. */
+  padding: var(--cinder-space-3) var(--cinder-space-4);
   border-block-end: 1px solid var(--cinder-border-faint);
 }
 
