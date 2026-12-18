@@ -191,13 +191,13 @@
       "id": "approval-card-metadata-gap-and-weight",
       "decision": "ApprovalCard tells its metadata pieces apart by a gap between sibling elements and a step in weight or colour, never by a drawn comma or middle dot.",
       "kind": "owner",
-      "source": "COR-2445 AC12; components/core/src/components/metadata-separators.test.ts",
+      "source": "COR-2445 AC12; components/examples/src/components/metadata-separators.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-18",
       "subject": "ApprovalCard metadata",
       "meta": {
         "rows": [405, 428],
-        "pinnedBy": "components/core/src/components/metadata-separators.test.ts"
+        "pinnedBy": "components/examples/src/components/metadata-separators.test.ts"
       }
     },
     {

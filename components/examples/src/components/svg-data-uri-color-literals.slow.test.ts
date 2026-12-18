@@ -84,7 +84,7 @@ function resolveScanRoots(): string[] {
         .map((entry) => entry.trim())
         .filter((entry) => entry.length > 0)
     : undefined;
-  return (roots ?? [join(resolve(import.meta.dir, '..', '..'), 'src')]).map((root) => {
+  return (roots ?? [join(resolve(import.meta.dir, '../../../core'), 'src')]).map((root) => {
     const absolute = roots ? resolve(repoRoot, root) : root;
     let exists = false;
     try {

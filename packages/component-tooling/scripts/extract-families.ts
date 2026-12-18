@@ -242,6 +242,9 @@ function mapPath(plan: Plan, path: string): string {
   const moved = plan.moves.get(path);
   if (moved !== undefined) return moved;
   if (plan.before.has(path)) return path;
+  // The directory every family's components once shared has no one new place: the last stage of
+  // the split leaves it holding only cross-family tests, which is not where a mention of it points.
+  if (path === `${CORE}/src/components`) return path;
   const prefix = `${path}/`;
   let target: string | undefined;
   for (const file of plan.before) {
@@ -447,7 +450,8 @@ const REPOSITORY_PATH = /components\/core\/(?:src|scripts)\/[\w.@/-]*[\w@-]/g;
 
 /** Rewrites each repository-relative mention of a moved path in a text file. */
 function rewriteMentions(plan: Plan, file: string): void {
-  if (UNREWRITTEN.has(file)) return;
+  // A criteria ledger records the paths as they were when its evidence was gathered.
+  if (UNREWRITTEN.has(file) || file.startsWith('documentation/criteria-ledger/')) return;
   const source = readFileSync(join(plan.root, file), 'utf8');
   if (!source.includes('components/core/')) return;
   const text = source.replace(REPOSITORY_PATH, (path) => {

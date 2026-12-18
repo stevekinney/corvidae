@@ -31,7 +31,7 @@ components/approval-card/src/components/approval-card/approval-card.schema.ts
 components/approval-card/src/components/approval-card/approval-card.svelte
 components/examples/src/components/approval-card/approval-card.test.ts
 components/approval-card/src/components/approval-card/approval-card.types.ts
-components/core/src/components/metadata-separators.test.ts
+components/examples/src/components/metadata-separators.test.ts
 components/navigation-bar/src/components/navigation-bar/navigation-bar-responsive-css.test.ts
 components/navigation-bar/src/components/navigation-bar/navigation-bar.css
 components/page-header/src/components/page-header/page-header-variants.test.ts
