@@ -3,7 +3,7 @@
  * `rows` variant, so the styles travel with it. */
 @import '@lostgradient/badge/components/badge/badge.css';
 @import '@lostgradient/spinner/components/spinner/spinner.css';
-@import '../timeline/timeline.css';
+@import '@lostgradient/timeline/components/timeline/timeline.css';
 @layer cinder.components {
   /* ========================================
  * TOOL CALL RAIL

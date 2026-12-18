@@ -650,7 +650,7 @@ describe('ToolCallRail on Timeline', () => {
   });
 
   test('the rail draws no marker column or connector of its own', () => {
-    expect(cssText).toContain("@import '../timeline/timeline.css';");
+    expect(cssText).toContain("@import '@lostgradient/timeline/components/timeline/timeline.css';");
     expect(cssText).not.toContain('.cinder-tool-call-rail__list::before');
     expect(cssText).not.toMatch(/\.cinder-tool-call-rail__marker \{[^}]*grid-column/);
   });

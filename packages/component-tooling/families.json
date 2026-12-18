@@ -953,7 +953,7 @@
       "layer": 6,
       "components": ["data-table"],
       "dependencies": ["checkbox", "data-list", "foundation", "table"],
-      "modules": ["src/test/fixtures/table-fixture.svelte"]
+      "modules": []
     },
     "date-picker": {
       "kind": "family",
@@ -2277,6 +2277,7 @@
         "src/test/fixtures/empty-table-cell-fixture.svelte",
         "src/test/fixtures/table-cell-detail-fixture.svelte",
         "src/test/fixtures/table-columns-fixture.svelte",
+        "src/test/fixtures/table-fixture.svelte",
         "src/test/fixtures/table-header-cell-fixture.svelte",
         "src/test/fixtures/table-row-invalid-selection-fixture.svelte"
       ]
@@ -2627,18 +2628,6 @@
       "from": "tree",
       "to": "core",
       "because": "it imports or builds src/test/fixtures/virtualizer-live-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/area-chart/area-chart.test.ts",
-      "from": "chart",
-      "to": "core",
-      "because": "it needs \"core\", which depends on \"chart\" (src/components/area-chart/area-chart.test.ts -> src/index.ts)"
-    },
-    {
-      "file": "src/components/data-table/data-table.test.ts",
-      "from": "data-table",
-      "to": "core",
-      "because": "it needs \"core\", which depends on \"data-table\" (src/components/data-table/data-table.test.ts -> src/index.ts)"
     },
     {
       "file": "src/test/fixtures/checkbox-group-fixture.svelte",

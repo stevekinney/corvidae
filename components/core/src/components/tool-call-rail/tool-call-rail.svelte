@@ -29,8 +29,8 @@
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import CopyButton from '@lostgradient/copy-button/components/copy-button/copy-button.svelte';
   import Spinner from '@lostgradient/spinner/components/spinner/spinner.svelte';
-  import Timeline from '../timeline/timeline.svelte';
-  import type { TimelineEntry } from '../timeline/timeline.types.ts';
+  import Timeline from '@lostgradient/timeline/components/timeline/timeline.svelte';
+  import type { TimelineEntry } from '@lostgradient/timeline/components/timeline/timeline.types.ts';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import type { ToolCallRailCall, ToolCallRailProps } from './tool-call-rail.types.ts';
 

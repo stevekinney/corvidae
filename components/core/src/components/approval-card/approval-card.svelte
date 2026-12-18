@@ -37,7 +37,7 @@
   import CodeBlock from '@lostgradient/code-block/components/code-block/code-block.svelte';
   import CopyButton from '@lostgradient/copy-button/components/copy-button/copy-button.svelte';
   import Link from '@lostgradient/link/components/link/link.svelte';
-  import PayloadInspector from '../payload-inspector/payload-inspector.svelte';
+  import PayloadInspector from '@lostgradient/payload-inspector/components/payload-inspector/payload-inspector.svelte';
   import SourceDiffViewer from '@lostgradient/source-diff-viewer/components/source-diff-viewer/source-diff-viewer.svelte';
   import { parseUnifiedPatch } from '@lostgradient/source-diff-viewer/components/source-diff-viewer/source-diff-viewer.utilities.ts';
   import StatusDot from '@lostgradient/status-dot/components/status-dot/status-dot.svelte';

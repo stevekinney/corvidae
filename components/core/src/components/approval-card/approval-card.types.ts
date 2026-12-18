@@ -1,7 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
-import type { PayloadInspectorView } from '../payload-inspector/payload-inspector.types.ts';
+import type { PayloadInspectorView } from '@lostgradient/payload-inspector/components/payload-inspector/payload-inspector.types.ts';
 
 export type ApprovalToolRisk = 'low' | 'medium' | 'high';
 

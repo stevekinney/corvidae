@@ -613,6 +613,28 @@
         "typescript": "catalog:",
       },
     },
+    "components/chart": {
+      "name": "@lostgradient/chart",
+      "dependencies": {
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/popover": "workspace:*",
+        "@lostgradient/table": "workspace:*",
+        "@lostgradient/tokens": "workspace:*",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "postcss": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "components/chat": {
       "name": "@lostgradient/chat",
       "dependencies": {
@@ -1063,6 +1085,7 @@
         "@lostgradient/capability-gate": "workspace:*",
         "@lostgradient/card": "workspace:*",
         "@lostgradient/carousel": "workspace:*",
+        "@lostgradient/chart": "workspace:*",
         "@lostgradient/checkbox": "workspace:*",
         "@lostgradient/checkbox-group": "workspace:*",
         "@lostgradient/chip": "workspace:*",
@@ -1084,6 +1107,7 @@
         "@lostgradient/copyable-value": "workspace:*",
         "@lostgradient/data-grid": "workspace:*",
         "@lostgradient/data-list": "workspace:*",
+        "@lostgradient/data-table": "workspace:*",
         "@lostgradient/date-picker": "workspace:*",
         "@lostgradient/date-range-field": "workspace:*",
         "@lostgradient/decision-deck": "workspace:*",
@@ -1101,6 +1125,7 @@
         "@lostgradient/error-state": "workspace:*",
         "@lostgradient/feed": "workspace:*",
         "@lostgradient/file-upload": "workspace:*",
+        "@lostgradient/filter-bar": "workspace:*",
         "@lostgradient/find-bar": "workspace:*",
         "@lostgradient/floating-action": "workspace:*",
         "@lostgradient/focus-trap": "workspace:*",
@@ -1123,6 +1148,7 @@
         "@lostgradient/inspector": "workspace:*",
         "@lostgradient/json-diff-viewer": "workspace:*",
         "@lostgradient/json-editor": "workspace:*",
+        "@lostgradient/json-schema-editor": "workspace:*",
         "@lostgradient/json-viewer": "workspace:*",
         "@lostgradient/kanban-board": "workspace:*",
         "@lostgradient/kbd": "workspace:*",
@@ -1136,6 +1162,7 @@
         "@lostgradient/map-legend": "workspace:*",
         "@lostgradient/map-marker": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
+        "@lostgradient/markdown-view": "workspace:*",
         "@lostgradient/marquee": "workspace:*",
         "@lostgradient/masonry": "workspace:*",
         "@lostgradient/media-player": "workspace:*",
@@ -1151,6 +1178,7 @@
         "@lostgradient/page-header": "workspace:*",
         "@lostgradient/pagination": "workspace:*",
         "@lostgradient/parameter-field": "workspace:*",
+        "@lostgradient/payload-inspector": "workspace:*",
         "@lostgradient/permission-matrix": "workspace:*",
         "@lostgradient/phone-input": "workspace:*",
         "@lostgradient/pin-input": "workspace:*",
@@ -1168,6 +1196,7 @@
         "@lostgradient/resizable-panels": "workspace:*",
         "@lostgradient/restart-state": "workspace:*",
         "@lostgradient/run-step-timeline": "workspace:*",
+        "@lostgradient/schema-form": "workspace:*",
         "@lostgradient/schema-view": "workspace:*",
         "@lostgradient/scroll-area": "workspace:*",
         "@lostgradient/search-field": "workspace:*",
@@ -1183,6 +1212,7 @@
         "@lostgradient/shortcut-field": "workspace:*",
         "@lostgradient/shortcut-hint": "workspace:*",
         "@lostgradient/side-navigation": "workspace:*",
+        "@lostgradient/skeleton": "workspace:*",
         "@lostgradient/skip-link": "workspace:*",
         "@lostgradient/slider": "workspace:*",
         "@lostgradient/sortable-list": "workspace:*",
@@ -1206,6 +1236,7 @@
         "@lostgradient/textarea": "workspace:*",
         "@lostgradient/theme-switch": "workspace:*",
         "@lostgradient/time-field": "workspace:*",
+        "@lostgradient/timeline": "workspace:*",
         "@lostgradient/toast-region": "workspace:*",
         "@lostgradient/toggle": "workspace:*",
         "@lostgradient/tokens": "workspace:*",
@@ -1213,13 +1244,12 @@
         "@lostgradient/tooltip": "workspace:*",
         "@lostgradient/transfer-list": "workspace:*",
         "@lostgradient/tree": "workspace:*",
+        "@lostgradient/video-thumbnail": "workspace:*",
         "@lostgradient/virtual-list": "workspace:*",
         "@lostgradient/visually-hidden": "workspace:*",
         "@lostgradient/week-schedule": "workspace:*",
         "@lostgradient/zoom-pan-viewer": "workspace:*",
         "@lucide/svelte": "catalog:",
-        "@shikijs/langs": "catalog:",
-        "@shikijs/themes": "catalog:",
         "svelte": "catalog:",
         "zod": "catalog:",
       },
@@ -1299,6 +1329,25 @@
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
         "postcss": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "components/data-table": {
+      "name": "@lostgradient/data-table",
+      "dependencies": {
+        "@lostgradient/checkbox": "workspace:*",
+        "@lostgradient/data-list": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/table": "workspace:*",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
         "svelte-check": "catalog:",
         "typescript": "catalog:",
       },
@@ -1660,6 +1709,7 @@
         "@lostgradient/button": "workspace:*",
         "@lostgradient/capability-gate": "workspace:*",
         "@lostgradient/card": "workspace:*",
+        "@lostgradient/chart": "workspace:*",
         "@lostgradient/checkbox": "workspace:*",
         "@lostgradient/checkbox-group": "workspace:*",
         "@lostgradient/code-block": "workspace:*",
@@ -1669,6 +1719,7 @@
         "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/data-grid": "workspace:*",
         "@lostgradient/data-list": "workspace:*",
+        "@lostgradient/data-table": "workspace:*",
         "@lostgradient/description-list": "workspace:*",
         "@lostgradient/diff-statistics": "workspace:*",
         "@lostgradient/disclosure-trigger": "workspace:*",
@@ -1752,6 +1803,33 @@
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/progress": "workspace:*",
         "@lostgradient/tokens": "workspace:*",
+        "@lucide/svelte": "catalog:",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "components/filter-bar": {
+      "name": "@lostgradient/filter-bar",
+      "dependencies": {
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/checkbox": "workspace:*",
+        "@lostgradient/chip": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/popover": "workspace:*",
+        "@lostgradient/radio-group": "workspace:*",
+        "@lostgradient/search-field": "workspace:*",
+        "@lostgradient/segmented-control": "workspace:*",
+        "@lostgradient/select": "workspace:*",
         "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
@@ -2206,6 +2284,44 @@
         "typescript": "catalog:",
       },
     },
+    "components/json-schema-editor": {
+      "name": "@lostgradient/json-schema-editor",
+      "dependencies": {
+        "@lostgradient/alert": "workspace:*",
+        "@lostgradient/badge": "workspace:*",
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/checkbox": "workspace:*",
+        "@lostgradient/chip": "workspace:*",
+        "@lostgradient/code-block": "workspace:*",
+        "@lostgradient/collapsible": "workspace:*",
+        "@lostgradient/copy-button": "workspace:*",
+        "@lostgradient/dropdown": "workspace:*",
+        "@lostgradient/empty-state": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/input": "workspace:*",
+        "@lostgradient/markdown": "workspace:*",
+        "@lostgradient/select": "workspace:*",
+        "@lostgradient/table": "workspace:*",
+        "@lostgradient/tabs": "workspace:*",
+        "@lostgradient/textarea": "workspace:*",
+        "@lostgradient/tokens": "workspace:*",
+        "@lucide/svelte": "catalog:",
+        "@shikijs/langs": "catalog:",
+        "@shikijs/themes": "catalog:",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "components/json-viewer": {
       "name": "@lostgradient/json-viewer",
       "dependencies": {
@@ -2419,6 +2535,32 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "components/markdown-view": {
+      "name": "@lostgradient/markdown-view",
+      "dependencies": {
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/code-block": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/markdown": "workspace:*",
+        "@lostgradient/segmented-control": "workspace:*",
+        "@lostgradient/textarea": "workspace:*",
+        "@lostgradient/toolbar": "workspace:*",
+        "@lucide/svelte": "catalog:",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/form-field": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@testing-library/svelte": "catalog:",
@@ -2725,6 +2867,36 @@
         "@testing-library/jest-dom": "catalog:",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "components/payload-inspector": {
+      "name": "@lostgradient/payload-inspector",
+      "dependencies": {
+        "@lostgradient/badge": "workspace:*",
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/code-block": "workspace:*",
+        "@lostgradient/copy-button": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/inline-loading": "workspace:*",
+        "@lostgradient/json-viewer": "workspace:*",
+        "@lostgradient/segmented-control": "workspace:*",
+        "@lostgradient/source-diff-viewer": "workspace:*",
+        "@lostgradient/table": "workspace:*",
+        "@lostgradient/tooltip": "workspace:*",
+        "@lucide/svelte": "catalog:",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "ajv": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
         "svelte-check": "catalog:",
@@ -3066,6 +3238,47 @@
         "typescript": "catalog:",
       },
     },
+    "components/schema-form": {
+      "name": "@lostgradient/schema-form",
+      "dependencies": {
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/checkbox": "workspace:*",
+        "@lostgradient/chip": "workspace:*",
+        "@lostgradient/collapsible": "workspace:*",
+        "@lostgradient/duration-field": "workspace:*",
+        "@lostgradient/error-state": "workspace:*",
+        "@lostgradient/form": "workspace:*",
+        "@lostgradient/form-field": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/input": "workspace:*",
+        "@lostgradient/json-editor": "workspace:*",
+        "@lostgradient/key-value-editor": "workspace:*",
+        "@lostgradient/link": "workspace:*",
+        "@lostgradient/number-input": "workspace:*",
+        "@lostgradient/segmented-control": "workspace:*",
+        "@lostgradient/select": "workspace:*",
+        "@lostgradient/setting-row": "workspace:*",
+        "@lostgradient/status-dot": "workspace:*",
+        "@lostgradient/tag-input": "workspace:*",
+        "@lostgradient/text": "workspace:*",
+        "@lostgradient/textarea": "workspace:*",
+        "@lostgradient/toggle": "workspace:*",
+        "@lostgradient/tokens": "workspace:*",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/form-section": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "components/schema-view": {
       "name": "@lostgradient/schema-view",
       "dependencies": {
@@ -3357,6 +3570,31 @@
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "postcss": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "components/skeleton": {
+      "name": "@lostgradient/skeleton",
+      "dependencies": {
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/data-list": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/status-dot": "workspace:*",
+        "@lostgradient/table": "workspace:*",
+        "@lostgradient/visually-hidden": "workspace:*",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/tokens": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
@@ -3815,6 +4053,27 @@
         "typescript": "catalog:",
       },
     },
+    "components/timeline": {
+      "name": "@lostgradient/timeline",
+      "dependencies": {
+        "@lostgradient/data-list": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/status-dot": "workspace:*",
+        "@lucide/svelte": "catalog:",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "components/toast-region": {
       "name": "@lostgradient/toast-region",
       "dependencies": {
@@ -3938,6 +4197,27 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "components/video-thumbnail": {
+      "name": "@lostgradient/video-thumbnail",
+      "dependencies": {
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/image": "workspace:*",
+        "@lostgradient/media-player": "workspace:*",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/grid-list": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@testing-library/svelte": "catalog:",
@@ -5788,6 +6068,8 @@
 
     "@lostgradient/carousel": ["@lostgradient/carousel@workspace:components/carousel"],
 
+    "@lostgradient/chart": ["@lostgradient/chart@workspace:components/chart"],
+
     "@lostgradient/chat": ["@lostgradient/chat@workspace:components/chat"],
 
     "@lostgradient/chatgpt-sign-in": ["@lostgradient/chatgpt-sign-in@workspace:packages/chatgpt-sign-in"],
@@ -5846,6 +6128,8 @@
 
     "@lostgradient/data-list": ["@lostgradient/data-list@workspace:components/data-list"],
 
+    "@lostgradient/data-table": ["@lostgradient/data-table@workspace:components/data-table"],
+
     "@lostgradient/date-picker": ["@lostgradient/date-picker@workspace:components/date-picker"],
 
     "@lostgradient/date-range-field": ["@lostgradient/date-range-field@workspace:components/date-range-field"],
@@ -5887,6 +6171,8 @@
     "@lostgradient/feed": ["@lostgradient/feed@workspace:components/feed"],
 
     "@lostgradient/file-upload": ["@lostgradient/file-upload@workspace:components/file-upload"],
+
+    "@lostgradient/filter-bar": ["@lostgradient/filter-bar@workspace:components/filter-bar"],
 
     "@lostgradient/find-bar": ["@lostgradient/find-bar@workspace:components/find-bar"],
 
@@ -5940,6 +6226,8 @@
 
     "@lostgradient/json-editor": ["@lostgradient/json-editor@workspace:components/json-editor"],
 
+    "@lostgradient/json-schema-editor": ["@lostgradient/json-schema-editor@workspace:components/json-schema-editor"],
+
     "@lostgradient/json-viewer": ["@lostgradient/json-viewer@workspace:components/json-viewer"],
 
     "@lostgradient/kanban-board": ["@lostgradient/kanban-board@workspace:components/kanban-board"],
@@ -5967,6 +6255,8 @@
     "@lostgradient/map-marker": ["@lostgradient/map-marker@workspace:components/map-marker"],
 
     "@lostgradient/markdown": ["@lostgradient/markdown@workspace:packages/markdown"],
+
+    "@lostgradient/markdown-view": ["@lostgradient/markdown-view@workspace:components/markdown-view"],
 
     "@lostgradient/marquee": ["@lostgradient/marquee@workspace:components/marquee"],
 
@@ -6017,6 +6307,8 @@
     "@lostgradient/pagination": ["@lostgradient/pagination@workspace:components/pagination"],
 
     "@lostgradient/parameter-field": ["@lostgradient/parameter-field@workspace:components/parameter-field"],
+
+    "@lostgradient/payload-inspector": ["@lostgradient/payload-inspector@workspace:components/payload-inspector"],
 
     "@lostgradient/permission-matrix": ["@lostgradient/permission-matrix@workspace:components/permission-matrix"],
 
@@ -6080,6 +6372,8 @@
 
     "@lostgradient/run-step-timeline": ["@lostgradient/run-step-timeline@workspace:components/run-step-timeline"],
 
+    "@lostgradient/schema-form": ["@lostgradient/schema-form@workspace:components/schema-form"],
+
     "@lostgradient/schema-view": ["@lostgradient/schema-view@workspace:components/schema-view"],
 
     "@lostgradient/scroll-area": ["@lostgradient/scroll-area@workspace:components/scroll-area"],
@@ -6109,6 +6403,8 @@
     "@lostgradient/shortcut-hint": ["@lostgradient/shortcut-hint@workspace:components/shortcut-hint"],
 
     "@lostgradient/side-navigation": ["@lostgradient/side-navigation@workspace:components/side-navigation"],
+
+    "@lostgradient/skeleton": ["@lostgradient/skeleton@workspace:components/skeleton"],
 
     "@lostgradient/skip-link": ["@lostgradient/skip-link@workspace:components/skip-link"],
 
@@ -6186,6 +6482,8 @@
 
     "@lostgradient/time-field": ["@lostgradient/time-field@workspace:components/time-field"],
 
+    "@lostgradient/timeline": ["@lostgradient/timeline@workspace:components/timeline"],
+
     "@lostgradient/toast-region": ["@lostgradient/toast-region@workspace:components/toast-region"],
 
     "@lostgradient/toggle": ["@lostgradient/toggle@workspace:components/toggle"],
@@ -6205,6 +6503,8 @@
     "@lostgradient/velveteen": ["@lostgradient/velveteen@workspace:packages/velveteen"],
 
     "@lostgradient/ventriloquist": ["@lostgradient/ventriloquist@workspace:packages/ventriloquist"],
+
+    "@lostgradient/video-thumbnail": ["@lostgradient/video-thumbnail@workspace:components/video-thumbnail"],
 
     "@lostgradient/virtual-list": ["@lostgradient/virtual-list@workspace:components/virtual-list"],
 

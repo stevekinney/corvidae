@@ -31,7 +31,7 @@
 @import '@lostgradient/app-bar/components/app-bar/app-bar.css';
 @import '../components/approval-card/approval-card.css';
 @import '@lostgradient/approval-group/components/approval-group/approval-group.css';
-@import '../components/area-chart/area-chart.css';
+@import '@lostgradient/chart/components/area-chart/area-chart.css';
 @import '@lostgradient/aspect-ratio/components/aspect-ratio/aspect-ratio.css';
 @import '@lostgradient/attempts-indicator/components/attempts-indicator/attempts-indicator.css';
 @import '@lostgradient/media-player/components/audio-player/audio-player.css';
@@ -41,7 +41,7 @@
 @import '@lostgradient/backdrop/components/backdrop/backdrop.css';
 @import '@lostgradient/badge/components/badge/badge.css';
 @import '@lostgradient/banner/components/banner/banner.css';
-@import '../components/bar-chart/bar-chart.css';
+@import '@lostgradient/chart/components/bar-chart/bar-chart.css';
 @import '@lostgradient/breadcrumbs/components/breadcrumbs/breadcrumbs.css';
 @import '@lostgradient/button/components/button-group/button-group.css';
 @import '@lostgradient/button/components/button/button.css';
@@ -72,7 +72,7 @@
 @import '@lostgradient/copyable-value/components/copyable-value/copyable-value.css';
 @import '@lostgradient/data-grid/components/data-grid/data-grid.css';
 @import '@lostgradient/data-list/components/data-list/data-list.css';
-@import '../components/data-table/data-table.css';
+@import '@lostgradient/data-table/components/data-table/data-table.css';
 @import '@lostgradient/date-picker/components/date-picker/date-picker.css';
 @import '@lostgradient/date-range-field/components/date-range-field/date-range-field.css';
 @import '@lostgradient/decision-deck/components/decision-deck/decision-deck.css';
@@ -80,7 +80,7 @@
 @import '@lostgradient/diff-statistics/components/diff-statistics/diff-statistics.css';
 @import '@lostgradient/disclosure-trigger/components/disclosure-trigger/disclosure-trigger.css';
 @import '@lostgradient/divider/components/divider/divider.css';
-@import '../components/donut-chart/donut-chart.css';
+@import '@lostgradient/chart/components/donut-chart/donut-chart.css';
 @import '@lostgradient/docked-action-bar/components/docked-action-bar/docked-action-bar.css';
 @import '@lostgradient/drawer/components/drawer/drawer.css';
 @import '@lostgradient/drop-zone/components/drop-zone/drop-zone.css';
@@ -94,7 +94,7 @@
 @import '@lostgradient/feed/components/feed/feed.css';
 @import '@lostgradient/popover/components/popover/popover-surface.css';
 @import '@lostgradient/file-upload/components/file-upload/file-upload.css';
-@import '../components/filter-bar/filter-bar.css';
+@import '@lostgradient/filter-bar/components/filter-bar/filter-bar.css';
 @import '@lostgradient/find-bar/components/find-bar/find-bar.css';
 @import '@lostgradient/floating-action/components/floating-action/floating-action.css';
 @import '@lostgradient/footer/components/footer/footer.css';
@@ -118,7 +118,7 @@
 @import '@lostgradient/foundation/components/json-highlight.css';
 @import '@lostgradient/json-diff-viewer/components/json-diff-viewer/json-diff-viewer.css';
 @import '@lostgradient/json-editor/components/json-editor/json-editor.css';
-@import '../components/json-schema-editor/json-schema-editor.css';
+@import '@lostgradient/json-schema-editor/components/json-schema-editor/json-schema-editor.css';
 @import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
 @import '@lostgradient/kanban-board/components/kanban-board/kanban-board.css';
 @import '@lostgradient/kbd/components/kbd/kbd.css';
@@ -129,15 +129,15 @@
 @import '@lostgradient/key-value-editor/components/key-value-editor/key-value-editor.css';
 @import '@lostgradient/keyboard-shortcuts/components/keyboard-shortcuts/keyboard-shortcuts.css';
 @import '@lostgradient/label/components/label/label.css';
-@import '../components/line-chart/line-chart.css';
+@import '@lostgradient/chart/components/line-chart/line-chart.css';
 @import '@lostgradient/link/components/link/link.css';
 @import '../components/list-detail/list-detail.css';
 @import '@lostgradient/load-more/components/load-more/load-more.css';
-@import '../components/markdown-field/markdown-field.css';
-@import '../components/markdown/markdown.css';
+@import '@lostgradient/markdown-view/components/markdown-field/markdown-field.css';
+@import '@lostgradient/markdown-view/components/markdown/markdown.css';
 @import '@lostgradient/marquee/components/marquee/marquee.css';
 @import '@lostgradient/masonry/components/masonry/masonry.css';
-@import '../components/matrix-chart/matrix-chart.css';
+@import '@lostgradient/chart/components/matrix-chart/matrix-chart.css';
 @import '@lostgradient/mega-menu/components/mega-menu/mega-menu.css';
 @import '@lostgradient/menu-bar/components/menu-bar/menu-bar.css';
 @import '@lostgradient/message/components/message/message.css';
@@ -150,7 +150,7 @@
 @import '@lostgradient/page-header/components/page-header/page-header.css';
 @import '@lostgradient/pagination/components/pagination/pagination.css';
 @import '@lostgradient/parameter-field/components/parameter-field/parameter-field.css';
-@import '../components/payload-inspector/payload-inspector.css';
+@import '@lostgradient/payload-inspector/components/payload-inspector/payload-inspector.css';
 @import '@lostgradient/permission-matrix/components/permission-matrix/permission-matrix.css';
 @import '@lostgradient/phone-input/components/phone-input/phone-input.css';
 @import '@lostgradient/pin-input/components/pin-input/pin-input.css';
@@ -169,7 +169,7 @@
 @import '@lostgradient/restart-state/components/restart-state/restart-state.css';
 @import '@lostgradient/run-step-timeline/components/run-step-timeline/run-step-timeline.css';
 @import '../components/schedule-builder/schedule-builder.css';
-@import '../components/schema-form/schema-form.css';
+@import '@lostgradient/schema-form/components/schema-form/schema-form.css';
 @import '@lostgradient/schema-view/components/schema-view/schema-view.css';
 @import '@lostgradient/scroll-area/components/scroll-area/scroll-area.css';
 @import '@lostgradient/search-field/components/search-field/search-field.css';
@@ -188,13 +188,13 @@
 @import '@lostgradient/side-navigation/components/side-navigation-item/side-navigation-item.css';
 @import '@lostgradient/side-navigation/components/side-navigation/side-navigation.css';
 @import '@lostgradient/side-navigation/components/sidebar/sidebar.css';
-@import '../components/skeleton/skeleton.css';
+@import '@lostgradient/skeleton/components/skeleton/skeleton.css';
 @import '@lostgradient/slider/components/slider/slider.css';
 @import '@lostgradient/sortable-list/components/sortable-list/sortable-list.css';
 @import '@lostgradient/source-diff-viewer/components/source-diff-viewer/source-diff-viewer.css';
-@import '../components/sparkbar/sparkbar.css';
-@import '../components/spectrogram/spectrogram.css';
-@import '../components/spectrum-chart/spectrum-chart.css';
+@import '@lostgradient/chart/components/sparkbar/sparkbar.css';
+@import '@lostgradient/chart/components/spectrogram/spectrogram.css';
+@import '@lostgradient/chart/components/spectrum-chart/spectrum-chart.css';
 @import '@lostgradient/speed-dial/components/speed-dial/speed-dial.css';
 @import '@lostgradient/spinner/components/spinner/spinner.css';
 @import '@lostgradient/spotlight/components/spotlight/spotlight.css';
@@ -224,7 +224,7 @@
 @import '@lostgradient/text/components/text/text.css';
 @import '@lostgradient/textarea/components/textarea/textarea.css';
 @import '@lostgradient/time-field/components/time-field/time-field.css';
-@import '../components/timeline/timeline.css';
+@import '@lostgradient/timeline/components/timeline/timeline.css';
 @import '@lostgradient/toast-region/components/toast-region/toast-region.css';
 @import '@lostgradient/theme-switch/components/theme-switch/theme-switch.css';
 @import '@lostgradient/toggle/components/toggle/toggle.css';
@@ -236,9 +236,9 @@
 @import '@lostgradient/transfer-list/components/transfer-list/transfer-list.css';
 @import '@lostgradient/tree/components/tree/tree.css';
 @import '@lostgradient/media-player/components/video-player/video-player.css';
-@import '../components/video-thumbnail/video-thumbnail.css';
+@import '@lostgradient/video-thumbnail/components/video-thumbnail/video-thumbnail.css';
 @import '@lostgradient/virtual-list/components/virtual-list/virtual-list.css';
-@import '../components/waveform/waveform.css';
+@import '@lostgradient/chart/components/waveform/waveform.css';
 @import '@lostgradient/zoom-pan-viewer/components/zoom-pan-viewer/zoom-pan-viewer.css';
 /* </generated:component-imports> */
 

@@ -64,12 +64,12 @@ export type {
 export { default as ApprovalGroup } from '@lostgradient/approval-group/components/approval-group/index.ts';
 export type { ApprovalGroupProps } from '@lostgradient/approval-group/components/approval-group/index.ts';
 
-export { default as AreaChart } from './components/area-chart/index.ts';
+export { default as AreaChart } from '@lostgradient/chart/components/area-chart/index.ts';
 export type {
   ChartDataTableVisibility as AreaChartDataTableVisibility,
   AreaChartProps,
   AreaChartSchemaProps,
-} from './components/area-chart/index.ts';
+} from '@lostgradient/chart/components/area-chart/index.ts';
 
 export { default as AttemptsIndicator } from '@lostgradient/attempts-indicator/components/attempts-indicator/index.ts';
 export type {
@@ -139,12 +139,12 @@ export type {
   BannerVariant,
 } from '@lostgradient/banner/components/banner/index.ts';
 
-export { default as BarChart } from './components/bar-chart/index.ts';
+export { default as BarChart } from '@lostgradient/chart/components/bar-chart/index.ts';
 export type {
   ChartDataTableVisibility as BarChartDataTableVisibility,
   BarChartProps,
   BarChartSchemaProps,
-} from './components/bar-chart/index.ts';
+} from '@lostgradient/chart/components/bar-chart/index.ts';
 
 export { default as Breadcrumbs } from '@lostgradient/breadcrumbs/components/breadcrumbs/index.ts';
 export type {
@@ -347,7 +347,7 @@ export type {
   ParsedDelimitedText,
 } from '@lostgradient/data-grid/components/data-grid/index.ts';
 
-export { default as DataTable } from './components/data-table/index.ts';
+export { default as DataTable } from '@lostgradient/data-table/components/data-table/index.ts';
 export type {
   DataTableCellContext,
   DataTableColumn,
@@ -355,7 +355,7 @@ export type {
   DataTableRow,
   DataTableRowContext,
   DataTableSelectionMode,
-} from './components/data-table/index.ts';
+} from '@lostgradient/data-table/components/data-table/index.ts';
 
 export { default as DatePicker } from '@lostgradient/date-picker/components/date-picker/index.ts';
 export type {
@@ -485,7 +485,7 @@ export type {
   ErrorStateVariant,
 } from '@lostgradient/error-state/components/error-state/index.ts';
 
-export { default as FilterBar } from './components/filter-bar/index.ts';
+export { default as FilterBar } from '@lostgradient/filter-bar/components/filter-bar/index.ts';
 export type {
   AppliedFilter,
   ChoiceFacet,
@@ -498,7 +498,7 @@ export type {
   SelectFacet,
   ToggleFacet,
   ToggleFacetTone,
-} from './components/filter-bar/index.ts';
+} from '@lostgradient/filter-bar/components/filter-bar/index.ts';
 
 export { default as FeedBoundary } from '@lostgradient/feed/components/feed-boundary/index.ts';
 export type { FeedBoundaryProps } from '@lostgradient/feed/components/feed-boundary/index.ts';
@@ -651,7 +651,7 @@ export type {
   JsonEditorSchema,
 } from '@lostgradient/json-editor/components/json-editor/index.ts';
 
-export { default as JsonSchemaEditor } from './components/json-schema-editor/index.ts';
+export { default as JsonSchemaEditor } from '@lostgradient/json-schema-editor/components/json-schema-editor/index.ts';
 export type {
   JsonSchemaDraft,
   JsonSchemaEditorChangeEvent,
@@ -665,7 +665,7 @@ export type {
   JsonSchemaValidationResult,
   JsonSchemaValidationStatus,
   JsonSchemaValue,
-} from './components/json-schema-editor/index.ts';
+} from '@lostgradient/json-schema-editor/components/json-schema-editor/index.ts';
 
 export { default as InvocationRuleBuilder } from './components/invocation-rule-builder/index.ts';
 export type {
@@ -723,12 +723,15 @@ export type {
   MapMarkerState,
 } from '@lostgradient/map-marker/components/map-marker/index.ts';
 
-export { default as Markdown, preloadMarkdownPipeline } from './components/markdown/index.ts';
+export {
+  default as Markdown,
+  preloadMarkdownPipeline,
+} from '@lostgradient/markdown-view/components/markdown/index.ts';
 export type {
   MarkdownNode,
   MarkdownNodeOverride,
   MarkdownProps,
-} from './components/markdown/index.ts';
+} from '@lostgradient/markdown-view/components/markdown/index.ts';
 
 export { default as MapLegend } from '@lostgradient/map-legend/components/map-legend/index.ts';
 export type {
@@ -757,12 +760,12 @@ export type {
   LinkVariant,
 } from '@lostgradient/link/components/link/index.ts';
 
-export { default as LineChart } from './components/line-chart/index.ts';
+export { default as LineChart } from '@lostgradient/chart/components/line-chart/index.ts';
 export type {
   ChartDataTableVisibility as LineChartDataTableVisibility,
   LineChartProps,
   LineChartSchemaProps,
-} from './components/line-chart/index.ts';
+} from '@lostgradient/chart/components/line-chart/index.ts';
 
 export { default as LocaleProvider } from '@lostgradient/locale-provider/components/locale-provider/index.ts';
 export type {
@@ -828,13 +831,13 @@ export type {
   MeterVerdictLevel,
 } from '@lostgradient/meter/components/meter/index.ts';
 
-export { default as MatrixChart } from './components/matrix-chart/index.ts';
+export { default as MatrixChart } from '@lostgradient/chart/components/matrix-chart/index.ts';
 export type {
   ChartDataTableVisibility as MatrixChartDataTableVisibility,
   MatrixChartProps,
   MatrixChartSchemaProps,
   MatrixColorScale,
-} from './components/matrix-chart/index.ts';
+} from '@lostgradient/chart/components/matrix-chart/index.ts';
 
 export { default as Masonry } from '@lostgradient/masonry/components/masonry/index.ts';
 export type { MasonryProps } from '@lostgradient/masonry/components/masonry/index.ts';
@@ -893,14 +896,14 @@ export type {
 export {
   default as PayloadInspector,
   readSecretPaths,
-} from './components/payload-inspector/index.ts';
+} from '@lostgradient/payload-inspector/components/payload-inspector/index.ts';
 export type {
   PayloadInspectorField,
   PayloadInspectorProps,
   PayloadInspectorSchemaProps,
   PayloadInspectorSchemaValue,
   PayloadInspectorView,
-} from './components/payload-inspector/index.ts';
+} from '@lostgradient/payload-inspector/components/payload-inspector/index.ts';
 
 export { default as PermissionMatrix } from '@lostgradient/permission-matrix/components/permission-matrix/index.ts';
 export type {
@@ -1049,7 +1052,7 @@ export {
   schemaFormInitialDraft,
   schemaHoldsConcealedField,
   validateSchemaFormValue,
-} from './components/schema-form/index.ts';
+} from '@lostgradient/schema-form/components/schema-form/index.ts';
 export type {
   SchemaFormDraftChangeHandler,
   SchemaFormOutput,
@@ -1060,7 +1063,7 @@ export type {
   SchemaFormSecrets,
   SchemaFormSubmitHandler,
   SchemaFormVariant,
-} from './components/schema-form/index.ts';
+} from '@lostgradient/schema-form/components/schema-form/index.ts';
 
 export { default as SchemaView } from '@lostgradient/schema-view/components/schema-view/index.ts';
 export type { SchemaViewProps } from '@lostgradient/schema-view/components/schema-view/index.ts';
@@ -1167,12 +1170,12 @@ export type {
   SortableReorderMode,
 } from '@lostgradient/sortable-list/components/sortable-list/index.ts';
 
-export { default as Skeleton } from './components/skeleton/index.ts';
+export { default as Skeleton } from '@lostgradient/skeleton/components/skeleton/index.ts';
 export type {
   SkeletonProps,
   SkeletonStatusMarker,
   SkeletonVariant,
-} from './components/skeleton/index.ts';
+} from '@lostgradient/skeleton/components/skeleton/index.ts';
 
 export { default as SkipLink } from '@lostgradient/skip-link/components/skip-link/index.ts';
 export type {
@@ -1248,21 +1251,21 @@ export type {
   StackProps,
 } from '@lostgradient/stack/components/stack/index.ts';
 
-export { default as Spectrogram } from './components/spectrogram/index.ts';
+export { default as Spectrogram } from '@lostgradient/chart/components/spectrogram/index.ts';
 export type {
   ChartDataTableVisibility as SpectrogramDataTableVisibility,
   SpectrogramFrame,
   SpectrogramProps,
   SpectrogramSchemaProps,
-} from './components/spectrogram/index.ts';
+} from '@lostgradient/chart/components/spectrogram/index.ts';
 
-export { default as SpectrumChart } from './components/spectrum-chart/index.ts';
+export { default as SpectrumChart } from '@lostgradient/chart/components/spectrum-chart/index.ts';
 export type {
   SpectrumBin,
   ChartDataTableVisibility as SpectrumChartDataTableVisibility,
   SpectrumChartProps,
   SpectrumChartSchemaProps,
-} from './components/spectrum-chart/index.ts';
+} from '@lostgradient/chart/components/spectrum-chart/index.ts';
 
 export { default as Spinner } from '@lostgradient/spinner/components/spinner/index.ts';
 export type {
@@ -1288,14 +1291,14 @@ export type {
   SpeedDialActionProps,
 } from '@lostgradient/speed-dial/components/speed-dial-action/index.ts';
 
-export { default as Sparkbar } from './components/sparkbar/index.ts';
+export { default as Sparkbar } from '@lostgradient/chart/components/sparkbar/index.ts';
 export type {
   SparkbarBarProps,
   SparkbarLineProps,
   SparkbarProps,
   SparkbarSize,
   SparkbarVariant,
-} from './components/sparkbar/index.ts';
+} from '@lostgradient/chart/components/sparkbar/index.ts';
 
 export { default as Steps } from '@lostgradient/steps/components/steps/index.ts';
 export type {
@@ -1433,7 +1436,7 @@ export type {
   TransferListSchemaProps,
 } from '@lostgradient/transfer-list/components/transfer-list/index.ts';
 
-export { default as Timeline } from './components/timeline/index.ts';
+export { default as Timeline } from '@lostgradient/timeline/components/timeline/index.ts';
 export type {
   TimelineEntry,
   TimelineEntryKind,
@@ -1444,7 +1447,7 @@ export type {
   TimelineTone,
   TimelineVariant,
   TimelineWeekStartsOn,
-} from './components/timeline/index.ts';
+} from '@lostgradient/timeline/components/timeline/index.ts';
 
 export { default as ThemeSwitch } from '@lostgradient/theme-switch/components/theme-switch/index.ts';
 export type {
@@ -1546,8 +1549,8 @@ export type {
   VideoPlayerProps,
 } from '@lostgradient/media-player/components/video-player/index.ts';
 
-export { default as VideoThumbnail } from './components/video-thumbnail/index.ts';
-export type { VideoThumbnailProps } from './components/video-thumbnail/index.ts';
+export { default as VideoThumbnail } from '@lostgradient/video-thumbnail/components/video-thumbnail/index.ts';
+export type { VideoThumbnailProps } from '@lostgradient/video-thumbnail/components/video-thumbnail/index.ts';
 
 export { default as VisuallyHidden } from '@lostgradient/visually-hidden/components/visually-hidden/index.ts';
 export type {
@@ -1555,13 +1558,13 @@ export type {
   VisuallyHiddenProps,
 } from '@lostgradient/visually-hidden/components/visually-hidden/index.ts';
 
-export { default as Waveform } from './components/waveform/index.ts';
+export { default as Waveform } from '@lostgradient/chart/components/waveform/index.ts';
 export type {
   ChartDataTableVisibility as WaveformDataTableVisibility,
   WaveformProps,
   WaveformRenderMode,
   WaveformSchemaProps,
-} from './components/waveform/index.ts';
+} from '@lostgradient/chart/components/waveform/index.ts';
 
 export {
   default as Citation,
@@ -1577,8 +1580,11 @@ export type {
 export { default as CodeLocation } from '@lostgradient/code-location/components/code-location/index.ts';
 export type { CodeLocationProps } from '@lostgradient/code-location/components/code-location/index.ts';
 
-export { default as DonutChart } from './components/donut-chart/index.ts';
-export type { DonutChartDatum, DonutChartProps } from './components/donut-chart/index.ts';
+export { default as DonutChart } from '@lostgradient/chart/components/donut-chart/index.ts';
+export type {
+  DonutChartDatum,
+  DonutChartProps,
+} from '@lostgradient/chart/components/donut-chart/index.ts';
 
 export { default as FindBar } from '@lostgradient/find-bar/components/find-bar/index.ts';
 export type { FindBarProps } from '@lostgradient/find-bar/components/find-bar/index.ts';
@@ -1638,11 +1644,47 @@ export type {
 export { default as ZoomPanViewer } from '@lostgradient/zoom-pan-viewer/components/zoom-pan-viewer/index.ts';
 export type { ZoomPanViewerProps } from '@lostgradient/zoom-pan-viewer/components/zoom-pan-viewer/index.ts';
 
-export { default as MarkdownField } from './components/markdown-field/index.ts';
-export type { MarkdownFieldMode, MarkdownFieldProps } from './components/markdown-field/index.ts';
+export { default as MarkdownField } from '@lostgradient/markdown-view/components/markdown-field/index.ts';
+export type {
+  MarkdownFieldMode,
+  MarkdownFieldProps,
+} from '@lostgradient/markdown-view/components/markdown-field/index.ts';
 // </generated:component-exports>
 
 // Hand-authored root exports: everything that is not a component barrel.
+export type {
+  AreaChartMode,
+  BarChartDatum,
+  BarChartMode,
+  BarChartOrientation,
+  BarChartPlacedBar,
+  BarChartSchemaDatum,
+  BarChartSchemaSeries,
+  BarChartSeries,
+  ChartAxisConfiguration,
+  ChartAxisSchemaConfiguration,
+  ChartCartesianSchemaSeries,
+  ChartCartesianSeries,
+  ChartDataTableVisibility,
+  ChartFormatterContext,
+  ChartGeometry,
+  ChartJsonValue,
+  ChartJsonXValue,
+  ChartLegendPosition,
+  ChartMarkContext,
+  ChartNumericValue,
+  ChartPoint,
+  ChartSchemaPoint,
+  ChartSharedProps,
+  ChartTarget,
+  ChartTheme,
+  ChartTickFormatter,
+  ChartValueFormatter,
+  ChartXAxisConfiguration,
+  ChartXValue,
+  NormalizedXValue,
+  PlacedPoint,
+} from '@lostgradient/chart/components/chart.types.ts';
 export { setCodeHighlighterContext } from '@lostgradient/code-block/_internal/code-highlighter-context.ts';
 export * from '@lostgradient/code-block/highlighters/shiki/index.ts';
 export type { FormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
@@ -1682,39 +1724,6 @@ export {
   guardThemeTransitions,
 } from '@lostgradient/tokens/theme-transition-guard';
 export type { ThemeTransitionGuardOptions } from '@lostgradient/tokens/theme-transition-guard';
-export type {
-  AreaChartMode,
-  BarChartDatum,
-  BarChartMode,
-  BarChartOrientation,
-  BarChartPlacedBar,
-  BarChartSchemaDatum,
-  BarChartSchemaSeries,
-  BarChartSeries,
-  ChartAxisConfiguration,
-  ChartAxisSchemaConfiguration,
-  ChartCartesianSchemaSeries,
-  ChartCartesianSeries,
-  ChartDataTableVisibility,
-  ChartFormatterContext,
-  ChartGeometry,
-  ChartJsonValue,
-  ChartJsonXValue,
-  ChartLegendPosition,
-  ChartMarkContext,
-  ChartNumericValue,
-  ChartPoint,
-  ChartSchemaPoint,
-  ChartSharedProps,
-  ChartTarget,
-  ChartTheme,
-  ChartTickFormatter,
-  ChartValueFormatter,
-  ChartXAxisConfiguration,
-  ChartXValue,
-  NormalizedXValue,
-  PlacedPoint,
-} from './components/chart.types.ts';
 export * from './exports/icons.ts';
 export * from './exports/utilities.ts';
 // The full-registry adapter keeps its own module so that only a consumer that

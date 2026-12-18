@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DataTable } from '../data-table/index.ts';
+  import { DataTable } from '@lostgradient/data-table/components/data-table/index.ts';
   import ListDetail from './list-detail.svelte';
   import type { ListDetailProps } from './list-detail.types.ts';
 

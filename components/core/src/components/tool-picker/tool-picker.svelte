@@ -11,7 +11,7 @@
   import { ChevronDown, ChevronRight } from '@lostgradient/foundation/components/icons/index.ts';
   import Input from '@lostgradient/input/components/input/input.svelte';
   import Modal from '@lostgradient/modal/components/modal/modal.svelte';
-  import Skeleton from '../skeleton/skeleton.svelte';
+  import Skeleton from '@lostgradient/skeleton/components/skeleton/skeleton.svelte';
   import type { ToolPickerItem, ToolPickerProps } from './tool-picker.types.ts';
   import {
     buildSections,

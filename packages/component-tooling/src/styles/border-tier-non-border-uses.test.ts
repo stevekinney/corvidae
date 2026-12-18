@@ -225,7 +225,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/button/src/components/button-group/button-group.css': [
     { declaration: 'background: var(--cinder-border-strong);', category: 'hairline' },
   ],
-  'components/core/src/components/matrix-chart/matrix-chart.css': [
+  'components/chart/src/components/matrix-chart/matrix-chart.css': [
     // The 1px outline of a matrix cell with no value, drawn over the page canvas.
     { declaration: 'stroke: var(--cinder-border);', category: 'hairline' },
   ],
@@ -417,7 +417,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/timeline/timeline.css': [
+  'components/timeline/src/components/timeline/timeline.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
   ],
   'components/foundation/src/styles/components/_row-item.css': [

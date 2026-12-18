@@ -18,7 +18,7 @@ import {
 
 const tableCss = await Bun.file(new URL('./table.css', import.meta.url)).text();
 const dataTableCss = await Bun.file(
-  new URL('../../../../core/src/components/data-table/data-table.css', import.meta.url),
+  new URL('../../../../data-table/src/components/data-table/data-table.css', import.meta.url),
 ).text();
 const regularWeightSelector =
   ".cinder-table:not([data-cinder-stack-card]) .cinder-table__cell[data-cinder-weight='regular']";

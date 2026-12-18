@@ -136,10 +136,10 @@ test('root exports retain the component contract types formerly exposed through 
     import('@lostgradient/kbd/components/kbd/index.ts').KbdSize
   >();
   expectTypeOf<import('./index.ts').PayloadInspectorSchemaProps>().toEqualTypeOf<
-    import('./components/payload-inspector/index.ts').PayloadInspectorSchemaProps
+    import('@lostgradient/payload-inspector/components/payload-inspector/index.ts').PayloadInspectorSchemaProps
   >();
   expectTypeOf<import('./index.ts').PayloadInspectorSchemaValue>().toEqualTypeOf<
-    import('./components/payload-inspector/index.ts').PayloadInspectorSchemaValue
+    import('@lostgradient/payload-inspector/components/payload-inspector/index.ts').PayloadInspectorSchemaValue
   >();
   expectTypeOf<import('./index.ts').RunStepTimelineSchemaBranchGroup>().toEqualTypeOf<
     import('@lostgradient/run-step-timeline/components/run-step-timeline/index.ts').RunStepTimelineSchemaBranchGroup
@@ -187,22 +187,22 @@ test('root exports retain the component contract types formerly exposed through 
     import('@lostgradient/speed-dial/components/speed-dial/index.ts').SpeedDialSchemaProps
   >();
   expectTypeOf<import('./index.ts').TimelineEntry>().toEqualTypeOf<
-    import('./components/timeline/index.ts').TimelineEntry
+    import('@lostgradient/timeline/components/timeline/index.ts').TimelineEntry
   >();
   expectTypeOf<import('./index.ts').TimelineGroupBy>().toEqualTypeOf<
-    import('./components/timeline/index.ts').TimelineGroupBy
+    import('@lostgradient/timeline/components/timeline/index.ts').TimelineGroupBy
   >();
   expectTypeOf<import('./index.ts').TimelineHeadingLevel>().toEqualTypeOf<
-    import('./components/timeline/index.ts').TimelineHeadingLevel
+    import('@lostgradient/timeline/components/timeline/index.ts').TimelineHeadingLevel
   >();
   expectTypeOf<import('./index.ts').TimelineOrientation>().toEqualTypeOf<
-    import('./components/timeline/index.ts').TimelineOrientation
+    import('@lostgradient/timeline/components/timeline/index.ts').TimelineOrientation
   >();
   expectTypeOf<import('./index.ts').TimelineTone>().toEqualTypeOf<
-    import('./components/timeline/index.ts').TimelineTone
+    import('@lostgradient/timeline/components/timeline/index.ts').TimelineTone
   >();
   expectTypeOf<import('./index.ts').TimelineWeekStartsOn>().toEqualTypeOf<
-    import('./components/timeline/index.ts').TimelineWeekStartsOn
+    import('@lostgradient/timeline/components/timeline/index.ts').TimelineWeekStartsOn
   >();
   expectTypeOf<import('./index.ts').FlattenedTreeDataItem>().toEqualTypeOf<
     import('@lostgradient/tree/components/tree/index.ts').FlattenedTreeDataItem

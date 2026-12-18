@@ -2,7 +2,11 @@
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
-import type { ChartMarkContext, ChartXAxisConfiguration, ChartXValue } from '../../index.ts';
+import type {
+  ChartMarkContext,
+  ChartXAxisConfiguration,
+  ChartXValue,
+} from '../../../../core/src/index.ts';
 
 setupHappyDom();
 
@@ -19,7 +23,8 @@ afterAll(() => {
 
 const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
 const { createRawSnippet } = await import('svelte');
-const { default: AreaChart } = await import('./area-chart.svelte');
+const { default: AreaChart } =
+  await import('@lostgradient/chart/components/area-chart/area-chart.svelte');
 
 afterEach(() => cleanup());
 

@@ -50,9 +50,9 @@ components/status-dot/src/components/status-dot/status-dot.test.ts
 components/status-dot/src/components/status-dot/status-dot.types.ts
 components/status-dot/src/components/status-dot/status-dot.words.test.ts
 components/status-dot/src/components/status-dot/status-dot.words.ts
-components/core/src/components/timeline/README.md
-components/core/src/components/timeline/timeline.schema.json
-components/core/src/components/timeline/timeline.schema.ts
+components/timeline/src/components/timeline/README.md
+components/timeline/src/components/timeline/timeline.schema.json
+components/timeline/src/components/timeline/timeline.schema.ts
 components/core/src/components/tool-call-rail/README.md
 components/core/src/components/tool-call-rail/tool-call-rail.css
 components/core/src/components/tool-call-rail/tool-call-rail.examples.json

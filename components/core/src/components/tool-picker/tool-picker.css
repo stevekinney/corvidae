@@ -3,7 +3,7 @@
 @import '@lostgradient/checkbox/components/checkbox/checkbox.css';
 @import '@lostgradient/input/components/input/input.css';
 @import '@lostgradient/modal/components/modal/modal.css';
-@import '../skeleton/skeleton.css';
+@import '@lostgradient/skeleton/components/skeleton/skeleton.css';
 
 @layer cinder.components {
   /* ========================================

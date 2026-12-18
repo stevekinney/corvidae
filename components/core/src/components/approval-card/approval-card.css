@@ -14,7 +14,7 @@
 @import '@lostgradient/json-editor/components/json-editor/json-editor.css';
 @import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
 @import '@lostgradient/link/components/link/link.css';
-@import '../payload-inspector/payload-inspector.css';
+@import '@lostgradient/payload-inspector/components/payload-inspector/payload-inspector.css';
 @import '@lostgradient/status-dot/components/status-dot/status-dot.css';
 @import '@lostgradient/textarea/components/textarea/textarea.css';
 @import '@lostgradient/tooltip/components/tooltip/tooltip.css';

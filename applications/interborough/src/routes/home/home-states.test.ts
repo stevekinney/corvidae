@@ -233,7 +233,10 @@ describe('Home while it loads (02c, 02d)', () => {
       cardOf(container, 'Needs you').querySelectorAll('.cinder-skeleton-action-bar').length,
     ).toBeGreaterThan(0);
     expect(
-      cinder(import.meta.resolve('@lostgradient/cinder/components/skeleton/skeleton.css')),
+      cinder(
+        import.meta
+          .resolve('../../../../../components/skeleton/src/components/skeleton/skeleton.css'),
+      ),
     ).toMatch(
       /\.cinder-skeleton-action-bar \{[^}]*block-size: var\(--_cinder-painted-height-sm\);/,
     );

@@ -3,14 +3,14 @@ import { stringify } from '@lostgradient/foundation/utilities/stringify.ts';
 import {
   isIdentifierField,
   readPayloadEntries,
-} from '../payload-inspector/payload-inspector-fields.ts';
-import { describeScalar } from '../payload-inspector/payload-inspector-model.ts';
+} from '@lostgradient/payload-inspector/components/payload-inspector/payload-inspector-fields.ts';
+import { describeScalar } from '@lostgradient/payload-inspector/components/payload-inspector/payload-inspector-model.ts';
 import {
   containsSecret,
   isSecretValue,
   maskSecrets,
   writeSecretsAsText,
-} from '../payload-inspector/payload-inspector-secrets.ts';
+} from '@lostgradient/payload-inspector/components/payload-inspector/payload-inspector-secrets.ts';
 
 /** How one value of a payload reads in the panel's field list. */
 export type PanelFieldKind = 'text' | 'number' | 'code' | 'none' | 'empty' | 'secret';

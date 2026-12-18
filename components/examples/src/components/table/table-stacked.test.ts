@@ -795,7 +795,7 @@ describe('Table fit stacks into cards', () => {
       'var(--_cinder-table-row-inset-start, 0px) 0',
     );
     const dataTableCss = await Bun.file(
-      new URL('../../../../core/src/components/data-table/data-table.css', import.meta.url),
+      new URL('../../../../data-table/src/components/data-table/data-table.css', import.meta.url),
     ).text();
     const groupRulesSettingTheInset: string[] = [];
     parse(dataTableCss).walkRules((rule) => {
