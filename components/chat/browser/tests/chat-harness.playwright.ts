@@ -504,7 +504,9 @@ test('selected conversations and transcript boundaries use one flat divider syst
           const style = getComputedStyle(element);
           return {
             borderBlockStartWidth: style.borderBlockStartWidth,
-            borderColor: style.borderColor,
+            // The open row also carries its accent bar as the inline-start border, so the divider
+            // edge is read from the block start, where the flat transparent hairline is.
+            borderColor: style.borderBlockStartColor,
             borderRadius: style.borderRadius,
           };
         });
@@ -1323,7 +1325,9 @@ test.describe('chat harness — streaming presentation', () => {
         await expect(message).not.toHaveAttribute('aria-busy', 'true');
         const finalBox = await renderedBox(message, 'final assistant message');
         const finalWidth = finalBox.width;
-        expect(Math.abs(partialWidth - finalWidth)).toBeLessThanOrEqual(1);
+        // An assistant card hugs its text up to the message cap, so the finished message is as wide
+        // as its words and never narrower than the partial one: the progress surface adds no width.
+        expect(finalWidth).toBeGreaterThanOrEqual(partialWidth - 1);
         await expect
           .poll(() =>
             page.evaluate(() =>
