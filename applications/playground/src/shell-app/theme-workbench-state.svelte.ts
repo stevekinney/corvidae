@@ -15,8 +15,8 @@
 import type { PaletteFamily } from '@lostgradient/cinder/tokens/runtime';
 import {
   catalogueRowByPath,
+  groupStartPath,
   NO_FILTERS,
-  rowsInGroup,
   startingSelection,
   type CatalogueFilters,
   type CatalogueGroupId,
@@ -279,8 +279,8 @@ export class ThemeWorkbenchState {
   selectGroup(groupId: CatalogueGroupId): void {
     this.groupId = groupId;
     if (catalogueRowByPath(this.selectedTokenPath)?.group === groupId) return;
-    const first = rowsInGroup(groupId)[0];
-    if (first !== undefined) this.selectToken(first.path);
+    const first = groupStartPath(groupId);
+    if (first !== null) this.selectToken(first);
   }
 
   setFilter(filter: string): void {

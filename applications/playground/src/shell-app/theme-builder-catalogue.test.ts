@@ -85,6 +85,17 @@ describe('the token catalogue', () => {
     expect(spacing.at(-1)).toBe('space.32');
   });
 
+  // UX audit C4: the brand color leads Colors, and sets few products touch come after the rest.
+  it('orders Colors from the brand color to the specialist sets', () => {
+    const ids = sectionsOf(rowsInGroup('semantic')).map((section) => section.id);
+    expect(ids[0]).toBe('accent');
+    for (const specialist of ['terminal', 'checker', 'skeleton', 'scroll-shadow']) {
+      expect(ids.indexOf(specialist)).toBeGreaterThan(ids.indexOf('status'));
+    }
+    const foundations = sectionsOf(rowsInGroup('foundations')).map((section) => section.id);
+    expect(foundations.indexOf('z')).toBeGreaterThan(foundations.indexOf('font'));
+  });
+
   it('names a half step with a decimal point, as the scale writes it', () => {
     expect(catalogueRowByPath('space.0-5')?.name).toBe('Space 0.5');
     expect(catalogueRowByPath('space.2-5')?.name).toBe('Space 2.5');
@@ -95,8 +106,8 @@ describe('the token catalogue', () => {
     const space = sections.find((section) => section.id === 'space');
     expect(space?.label).toBe('Space');
     const labels = space!.rows.map((entry) => entry.label);
-    expect(labels.slice(0, 5)).toEqual(['0', '0.5', '1.5', '2', '2.5']);
-    expect(labels.at(-1)).toBe('one');
+    // A step named in words sorts with the numbers (UX audit C4): it once came after 32.
+    expect(labels.slice(0, 5)).toEqual(['0', '0.5', 'one', '1.5', '2']);
     expect(sections.flatMap((section) => section.rows).length).toBe(
       rowsInGroup('foundations').length,
     );

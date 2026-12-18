@@ -20,6 +20,7 @@
 
   import {
     CATALOGUE_GROUPS,
+    catalogueRowByPath,
     catalogueRows,
     describeValue,
     filterRows,
@@ -112,37 +113,44 @@
     return changed.has(row.path);
   }
 
-  const tabStopPath = $derived(
-    rows.some((row) => row.path === workbench.selectedTokenPath)
-      ? workbench.selectedTokenPath
-      : (rows[0]?.path ?? null),
-  );
   const groupLabel = (id: CatalogueGroupId): string =>
     groups.find((group) => group.id === id)?.label ?? id;
 
-  /** When a search finds nothing here, the first other category where it finds something. */
+  /**
+   * A search's matches in the other categories, listed under this one's (UX audit B11): a
+   * search used to cover only the open tab and say how many matched elsewhere.
+   */
   const elsewhere = $derived.by(() => {
-    if (rows.length > 0 || workbench.filter.trim() === '' || workbench.filters.color) return null;
-    for (const group of groups) {
-      if (group.id === workbench.groupId) continue;
-      const matches = filterRowsBy(
-        filterRows(rowsInGroup(group.id), workbench.filter),
-        workbench.filters,
-        changed,
+    if (workbench.filter.trim() === '' || workbench.filters.color) return [];
+    return groups
+      .filter((group) => group.id !== workbench.groupId)
+      .flatMap((group) =>
+        sectionsOf(
+          filterRowsBy(
+            filterRows(rowsInGroup(group.id), workbench.filter),
+            workbench.filters,
+            changed,
+          ),
+        ).map((section) => ({
+          ...section,
+          id: `${group.id}-${section.id}`,
+          label: `${group.label}: ${section.label}`,
+        })),
       );
-      const first = matches[0];
-      if (first !== undefined) {
-        return { id: group.id, label: group.label, count: matches.length, first: first.path };
-      }
-    }
-    return null;
   });
-
-  /** Show the category with matches, selecting its first match so the editor shows a listed token. */
-  function showElsewhere(target: { id: CatalogueGroupId; first: string }): void {
-    workbench.selectToken(target.first);
-    workbench.selectGroup(target.id);
-  }
+  /** Every row the list shows, in order: this category's matches, then the others'. */
+  const shownSections = $derived([
+    ...sections.map((section) => ({ ...section, other: false })),
+    ...elsewhere.map((section) => ({ ...section, other: true })),
+  ]);
+  const shownRows = $derived(
+    shownSections.flatMap((section) => section.rows.map((entry) => entry.row)),
+  );
+  const tabStopPath = $derived(
+    shownRows.some((row) => row.path === workbench.selectedTokenPath)
+      ? workbench.selectedTokenPath
+      : (shownRows[0]?.path ?? null),
+  );
 
   // Only the `?filter=color` link turns Colors only on. Once it has been on, its chip stays, unpressed
   // after it is turned off: removing the chip would drop keyboard focus to the page, and the chip is
@@ -154,11 +162,11 @@
 
   // Colors only lists the colors of every category together, which is why its tabs are gone and
   // its count is larger than the Colors tab's; the count says so, briefly enough to stay on the
-  // filters' row.
+  // filters' row. A search counts every row it lists, other categories' matches included.
   const countText = $derived(
     workbench.filters.color
       ? `${rows.length} ${rows.length === 1 ? 'color' : 'colors'}, every category`
-      : `${rows.length} ${rows.length === 1 ? 'token' : 'tokens'}`,
+      : `${shownRows.length} ${shownRows.length === 1 ? 'token' : 'tokens'}`,
   );
 
   const START = startingSelection();
@@ -172,8 +180,11 @@
     workbench.openEditorSheet({ takeFocus: true });
   }
 
+  /** Select a row; one from another category also opens that category, search and all. */
   function choose(row: CatalogueRow): void {
     workbench.selectToken(row.path);
+    if (row.group !== workbench.groupId && !workbench.filters.color)
+      workbench.selectGroup(row.group);
     if (layout === 'mobile') workbench.openEditorSheet();
   }
 
@@ -184,7 +195,9 @@
 
   /*
    * Roving focus: the rows are one tab stop, and the arrow keys, Home, and End move between
-   * them across sections.
+   * them across sections. Selection follows the focus, so the row with the ring is the one the
+   * editor shows (UX audit B14). It stays in the open category: a match listed from another
+   * category is chosen with Enter, which also opens that category.
    */
   function rovingFocus(container: HTMLElement): () => void {
     const onKeydown = (event: KeyboardEvent): void => {
@@ -200,7 +213,13 @@
           : event.key === 'End'
             ? buttons.length - 1
             : Math.min(buttons.length - 1, Math.max(0, current + step));
-      buttons[next]?.focus();
+      const target = buttons[next];
+      if (target === undefined) return;
+      target.focus();
+      const path = target.dataset['tokenPath'];
+      const inView =
+        workbench.filters.color || catalogueRowByPath(path ?? null)?.group === workbench.groupId;
+      if (path !== undefined && inView) workbench.selectToken(path);
     };
     container.addEventListener('keydown', onKeydown);
     return () => container.removeEventListener('keydown', onKeydown);
@@ -374,19 +393,9 @@
     {/if}
   </div>
 
-  {#if rows.length === 0}
+  {#if shownRows.length === 0}
     <div class="tokens__empty">
-      {#if elsewhere !== null}
-        <EmptyState
-          kind="filtered"
-          title={`Nothing in ${groupLabel(workbench.groupId)} matches`}
-          description={`${elsewhere.count} ${elsewhere.count === 1 ? 'token matches' : 'tokens match'} in ${elsewhere.label}.`}
-          onClearFilters={clearFilters}
-        />
-        <Button variant="secondary" onclick={() => showElsewhere(elsewhere)}>
-          Show {elsewhere.label}
-        </Button>
-      {:else if filtering}
+      {#if filtering}
         <EmptyState
           kind="filtered"
           title="No tokens match"
@@ -408,7 +417,15 @@
       bind:this={listElement}
       {@attach rovingFocus}
     >
-      {#each sections as section (section.id)}
+      {#if rows.length === 0}
+        <p class="tokens__none" role="status">
+          Nothing in {groupLabel(workbench.groupId)} matches; these are in other categories.
+        </p>
+      {/if}
+      {#each shownSections as section, index (section.id)}
+        {#if section.other && !shownSections[index - 1]?.other && rows.length > 0}
+          <p class="tokens__none" role="status">Also in other categories:</p>
+        {/if}
         <section class="family" aria-labelledby={`token-family-${section.id}`}>
           <h3 id={`token-family-${section.id}`}>{section.label}</h3>
           <ul>
@@ -519,6 +536,12 @@
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
     white-space: nowrap;
+  }
+  .tokens__none {
+    margin: 0;
+    padding: 10px 12px 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
   .tokens__empty {
     display: grid;

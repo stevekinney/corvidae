@@ -377,3 +377,38 @@ test('B7 and B8: a corner preset applies at once, and buttons can follow it', as
   // One of Rounder's steps: small 0.375rem, medium 0.5rem or large 0.75rem, each × 1.25.
   await expect.poll(buttonCorner).toMatch(/^(7\.5|10|15)px$/);
 });
+
+// UX audit B11, B14 and C4: a search covers every category, the arrow keys select, and each
+// category opens on a token whose change shows, at the top of its list.
+test('B11, B14 and C4: search every category, select with the arrows, open on what shows', async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  await chooseCategory(page, 'Foundations');
+  await expect(page.getByTestId('selected-token-path')).toHaveText('radius.medium');
+  const list = page.locator('[data-scroll-region="catalogue"]');
+  await expect(list.locator('.family > h3').first()).toHaveText('Radius');
+
+  // The arrow keys move the selection with the focus.
+  const row = list.locator('[data-token-path="radius.medium"]');
+  await row.focus();
+  await page.keyboard.press('ArrowDown');
+  const focused = await page.evaluate(
+    () => (document.activeElement as HTMLElement).dataset['tokenPath'],
+  );
+  expect(focused).not.toBe('radius.medium');
+  await expect(page.getByTestId('selected-token-path')).toHaveText(focused!);
+
+  // A search lists matches from the other categories under this one's.
+  await page.locator('#theme-builder-token-filter').fill('button');
+  await expect(list).toContainText('Nothing in Foundations matches');
+  const fromComponents = list.locator('.family > h3', { hasText: /^Components: / }).first();
+  await expect(fromComponents).toBeVisible();
+  await list.locator('[data-token-path^="button."]').first().click();
+  await expect(
+    page
+      .locator('#theme-builder-token-categories')
+      .getByRole('radio', { name: 'Components', exact: true }),
+  ).toBeChecked();
+  await expect(page.getByTestId('selected-token-path')).toHaveText(/^button\./);
+});
