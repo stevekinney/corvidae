@@ -111,9 +111,10 @@ function isOptionalIdentity(value: unknown): value is BureauGoalValidatorRequest
 /**
  * The parts of a record that a create request determines, for telling a repeat from a conflict.
  * COR-2017: a goal changed by `update` no longer matches the request that created it, so repeating
- * that request under the same id answers `conflict`.
+ * that request under the same id answers `conflict`. A goal the execution engine runs is compared
+ * by the same parts (COR-3186).
  */
-function configurationOf(state: GoalState): string {
+export function configurationOf(state: GoalState): string {
   return canonicalJson([
     state.identity,
     state.objective,
@@ -879,6 +880,17 @@ const pluginGoalCreators = new WeakMap<
   object,
   (request: BureauGoalRequest, plugin: string) => Promise<BureauGoalCreateOutcome>
 >();
+
+/**
+ * COR-3186 — makes `create` the way `createGoalForPlugin` creates a plugin's goal through `goals`,
+ * for a goals surface that routes to an execution engine's goals as well as Weft's.
+ */
+export function registerPluginGoalCreator(
+  goals: object,
+  create: (request: BureauGoalRequest, plugin: string) => Promise<BureauGoalCreateOutcome>,
+): void {
+  pluginGoalCreators.set(goals, create);
+}
 
 /**
  * COR-1879 — creates a goal through `goals` as plugin `plugin`, which the goal's record stores so

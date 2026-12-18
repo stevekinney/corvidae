@@ -11,7 +11,6 @@ on:
           - cinder
           - editor
           - chat
-          - cinder-mcp
           - armorer
           - conversationalist
           - hoard
@@ -46,7 +45,7 @@ on:
         description: Published Markdown dependency version for Cinder, Editor, and Chat.
         type: string
       cinder-version:
-        description: Published Cinder version for Editor, Chat, and Cinder MCP, and the floor of the caret range API Key Settings and Connected Apps name as their Cinder peer.
+        description: Published Cinder version for Editor and Chat, and the floor of the caret range API Key Settings and Connected Apps name as their Cinder peer.
         type: string
       conversationalist-version:
         description: Published Conversationalist dependency version for Chat and Operative.
@@ -130,7 +129,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$PACKAGE" in
-            markdown|cinder|editor|chat|cinder-mcp|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|agent-fixtures|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            markdown|cinder|editor|chat|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|agent-fixtures|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               npm_name="@lostgradient/$PACKAGE"
               tarball="lostgradient-$PACKAGE-$VERSION.tgz"
               ;;
@@ -148,7 +147,7 @@ jobs:
             echo '::error::Set markdown-version to the published Markdown version.'
             exit 1
           fi
-          if [[ "$PACKAGE" == editor || "$PACKAGE" == chat || "$PACKAGE" == cinder-mcp || "$PACKAGE" == api-key-settings || "$PACKAGE" == connected-apps ]] && [[ -z "$CINDER_VERSION" ]]; then
+          if [[ "$PACKAGE" == editor || "$PACKAGE" == chat || "$PACKAGE" == api-key-settings || "$PACKAGE" == connected-apps ]] && [[ -z "$CINDER_VERSION" ]]; then
             echo '::error::Set cinder-version to the published Cinder version.'
             exit 1
           fi
@@ -247,9 +246,6 @@ jobs:
             cinder|editor|chat)
               bun scripts/pack-cinder-release.ts --package "$PACKAGE" --version "$VERSION" --markdown-version "$MARKDOWN_VERSION" --cinder-version "$CINDER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
-            cinder-mcp)
-              bun packages/cinder-mcp/scripts/pack-release.ts --version "$VERSION" --cinder-version "$CINDER_VERSION" --outdir "$output" > "$output/receipt.json"
-              ;;
             agent-fixtures)
               bun testing/evaluation/scripts/pack-agent-fixtures.ts --version "$VERSION" --armorer-version "$ARMORER_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
@@ -263,7 +259,14 @@ jobs:
               jq -e --arg source "git+$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" '.repository.url == $source' > /dev/null
           fi
           bunx publint run --strict "$tarball"
-          bunx attw --profile esm-only "$tarball"
+          # Cinder's `./markup-reference` export names a Markdown file, which attw cannot resolve as
+          # types or JavaScript. It stays published, so the check leaves that one entry point out.
+          attw_arguments=()
+          if [[ "$PACKAGE" == cinder ]]; then
+            attw_arguments+=(--exclude-entrypoints ./markup-reference)
+          fi
+          # The tarball comes before the variadic flag, which would otherwise take it as an entry point.
+          bunx attw "$tarball" --profile esm-only "${attw_arguments[@]}"
       - name: Record and scan the package
         if: ${{ inputs.package == 'cinder' || inputs.package == 'armorer' }}
         env:

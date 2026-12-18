@@ -161,7 +161,7 @@ describe('MatrixChart', () => {
     });
 
     expect(container.querySelector('table')).not.toBeNull();
-    expect(container.querySelector('table')?.className).not.toContain('cinder-sr-only');
+    expect(container.querySelector('.cinder-sr-only table')).toBeNull();
     expect(container.querySelector('caption')?.textContent).toBe('Confusion matrix');
   });
 

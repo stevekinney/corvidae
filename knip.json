@@ -61,7 +61,19 @@
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
         "!src/lib/components/chat/host-question-dock-harness.test.svelte!"
-      ]
+      ],
+      "ignoreDependencies": ["@lostgradient/component-tooling"]
+    },
+    "components/examples": {
+      "entry": [
+        "src/components/*/examples/*.example.svelte!",
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "**/*.slow.test.ts",
+        "**/*.fixture.svelte",
+        "src/components/*/*-fixtures.ts"
+      ],
+      "project": ["src/**/*.{ts,svelte}!", "!src/**/*.test.ts!", "!src/**/*.fixture.svelte!"]
     },
     "components/tokens": {
       "entry": [
@@ -102,6 +114,7 @@
         "**/*.test.ts",
         "src/components/drawer/drawer.type-test.ts",
         "src/components/filter-bar/filter-bar.type-test.ts",
+        "src/components/command-menu/command-menu.type-test.ts",
         "**/*.integration.test.ts",
         "**/*.slow.test.ts",
         "**/*.bench.ts",
@@ -116,6 +129,7 @@
         "!src/**/*.test.ts!",
         "!src/components/drawer/drawer.type-test.ts!",
         "!src/components/filter-bar/filter-bar.type-test.ts!",
+        "!src/components/command-menu/command-menu.type-test.ts!",
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
@@ -496,10 +510,20 @@
         "src/test/{refund-admission-child,refund-crash-child,refund-review-crash-child}.ts",
         "src/test/review-peer-child.ts",
         "src/temporal/session-scenario.test-support.ts",
+        "src/temporal/session-scenario-runner.test-support.ts",
         "src/temporal/session-guardrails-scenario.test-support.ts",
         "src/temporal/session-memory-scenario.test-support.ts",
+        "src/temporal/session-context-scenario.test-support.ts",
+        "src/temporal/session-context-incarnation-scenario.test-support.ts",
+        "src/temporal/session-failure-scenario.test-support.ts",
+        "src/temporal/session-goal-scenario.test-support.ts",
         "src/temporal/step-retry-scenario.test-support.ts",
         "src/temporal/step-retry-worker.test-support.ts",
+        "src/temporal/session-approval-scenario.test-support.ts",
+        "src/temporal/session-approval-worker.test-support.ts",
+        "src/temporal/session-expiry-scenario.test-support.ts",
+        "src/temporal/session-reviews-scenario.test-support.ts",
+        "src/temporal/session-tasks-scenario.test-support.ts",
         "src/hooks/recipient-recovery-child.ts"
       ],
       "project": [
@@ -512,6 +536,8 @@
         "!src/node-runtime.test-support.ts!",
         "!src/external-runner.test-support.ts!",
         "!src/temporal/step-retry-*.test-support.ts!",
+        "!src/temporal/session-approval-*.test-support.ts!",
+        "!src/temporal/fake-temporal.test-support.ts!",
         "!src/test/{refund-admission-child,refund-crash-child,refund-review-crash-child}.ts!",
         "!src/test/review-peer-child.ts!",
         "!src/hooks/recipient-recovery-child.ts!"
@@ -767,7 +793,8 @@
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
         "!src/**/*.test-support.ts!"
-      ]
+      ],
+      "ignoreDependencies": ["@lostgradient/examples"]
     }
   }
 }

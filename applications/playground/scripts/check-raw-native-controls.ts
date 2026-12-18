@@ -23,7 +23,7 @@ import { join } from 'node:path';
 
 import { COMPONENT_SOURCES } from '../src/component-sources.ts';
 
-const allComponentsRoots = COMPONENT_SOURCES.flatMap((source) => source.componentRoots());
+const allComponentsRoots = COMPONENT_SOURCES.flatMap((source) => source.exampleRoots());
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 

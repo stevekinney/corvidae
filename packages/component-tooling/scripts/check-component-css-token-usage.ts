@@ -75,14 +75,19 @@
 
 import { Glob } from 'bun';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { cinderSourceRoots } from './lib/component-families.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
-const componentsSource = join(componentsRoot, 'src');
-/** The foundation workspace's source: the shared partials and `_internal` components moved there (COR-2084). */
-const foundationSource = join(resolve(componentsRoot, '..', 'foundation'), 'src');
+/**
+ * Cinder's source directories: core's, foundation's (the shared partials and `_internal` components
+ * moved there, COR-2084) and each family workspace's (COR-2087). Each reports under `src/...`.
+ */
+const cinderSources = (): string[] =>
+  cinderSourceRoots(componentsRoot).map((root) => join(root, 'src'));
 /** Exported so the workspace-wide gate test can read the same registry the CLI does. */
 export const tokenRegistryPath = join(
   resolve(scriptDirectory, '../../../components/tokens'),
@@ -479,7 +484,7 @@ export function defaultScanRoots(sourceRoot?: string): ScanRoot[] {
   // Foundation's modules report under the same `src/...` prefixes Cinder's did before they moved,
   // so a baseline entry keeps its identity.
   const roots: ScanRoot[] = [];
-  for (const cinderSource of sourceRoot ? [sourceRoot] : [componentsSource, foundationSource]) {
+  for (const cinderSource of sourceRoot ? [sourceRoot] : cinderSources()) {
     roots.push({
       dir: join(cinderSource, 'components'),
       reportPrefix: 'src/components',
@@ -528,13 +533,19 @@ export function componentWorkspaces(repositoryRoot: string): string[] {
  */
 export function workspaceScanRoots(repositoryRoot: string): ScanRoot[] {
   const roots: ScanRoot[] = [];
+  const core = join(repositoryRoot, 'components', 'core');
+  const cinderWorkspaces = new Set(
+    existsSync(join(core, 'package.json'))
+      ? cinderSourceRoots(core).map((root) => basename(root))
+      : ['core', 'foundation'],
+  );
   for (const workspace of componentWorkspaces(repositoryRoot)) {
     const name = workspace.slice('components/'.length);
     const components = COMPONENT_DIRECTORIES.find((directory) =>
       existsSync(join(repositoryRoot, workspace, directory)),
     );
-    // Cinder's own two roots, foundation's included, are `defaultScanRoots`'.
-    if (name !== 'core' && name !== 'foundation' && components !== undefined) {
+    // Cinder's own roots, foundation's and each family's included, are `defaultScanRoots`'.
+    if (!cinderWorkspaces.has(name) && components !== undefined) {
       roots.push({
         dir: join(repositoryRoot, workspace, components),
         reportPrefix: `${name}/${components}`,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import FormField from '../form-field/form-field.svelte';
+  import FormField from '@lostgradient/form-field/components/form-field/form-field.svelte';
   import MarkdownField from './markdown-field.svelte';
 
   let { initial }: { initial: string } = $props();

@@ -26,11 +26,15 @@ import { Glob } from 'bun';
 import { existsSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cinderSourceRoots } from './lib/component-families.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-/** Cinder's source and the foundation workspace's, which owns `_internal` and `utilities` (COR-2084). */
-const srcRoots = ['core', 'foundation'].map((workspace) =>
-  resolve(scriptDirectory, '../../../components', workspace, 'src'),
+/**
+ * Cinder's source, the foundation workspace's, which owns `_internal` and `utilities` (COR-2084),
+ * and each Cinder family's.
+ */
+const srcRoots = cinderSourceRoots(resolve(scriptDirectory, '../../../components/core')).map(
+  (workspace) => resolve(workspace, 'src'),
 );
 
 /**

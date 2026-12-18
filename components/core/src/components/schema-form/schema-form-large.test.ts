@@ -1,8 +1,8 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { expectSharedGroupLabelTypography } from '@lostgradient/component-tooling/test/group-label-typography.test-support.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
-import { expectSharedGroupLabelTypography } from '../../test/group-label-typography.test-support';
 
 setupHappyDom();
 

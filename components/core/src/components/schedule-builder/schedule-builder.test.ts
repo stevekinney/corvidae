@@ -4,6 +4,7 @@ import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { parse, type Rule } from 'postcss';
 
+import { componentStylesheetImportIndex } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 import type { ScheduleFire, ScheduleValue } from './schedule-builder.types.ts';
 import { availableTimeZones } from './schedule-builder.utilities.ts';
@@ -1039,7 +1040,9 @@ describe('ScheduleBuilder', () => {
 
     test('uses the form field error style instead of a style of its own', () => {
       const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
-      expect(css).toContain("@import '../form-field/form-field.css'");
+      expect(css).toContain(
+        "@import '@lostgradient/form-field/components/form-field/form-field.css'",
+      );
     });
   });
 
@@ -1242,7 +1245,7 @@ describe('ScheduleBuilder', () => {
       const { readFileSync } = await import('node:fs');
       const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
       for (const imported of ['chip', 'combobox', 'form-field', 'input', 'select']) {
-        const at = css.indexOf(`@import '../${imported}/${imported}.css'`);
+        const at = componentStylesheetImportIndex(css, imported);
         expect(at).toBeGreaterThan(css.indexOf('@layer cinder.tokens'));
         expect(at).toBeLessThan(css.indexOf('@layer cinder.components'));
       }

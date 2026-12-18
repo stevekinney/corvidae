@@ -4,7 +4,10 @@ import { resolve } from 'node:path';
 
 import { cinderSource } from '../cinder-source.test-support.ts';
 
-const componentsRoot = cinderSource('components');
+/** A component's Svelte source, wherever its family keeps it. */
+function componentSource(component: string): string {
+  return cinderSource('components', component, `${component}.svelte`);
+}
 
 // Loupe audit round three, 2026-12-16: the cursor ring was 1px over a near-white selected fill.
 describe('shared row-item selection and cursor', () => {
@@ -53,14 +56,10 @@ describe('shared row-item boundary', () => {
     expect(shared).toContain('padding: var(--cinder-space-1-5) var(--cinder-space-2);');
     expect(floatingSurface).not.toContain('.cinder-_option-row');
     for (const family of ['dropdown-item', 'command-item', 'navigation-item']) {
-      expect(readFileSync(resolve(componentsRoot, family, `${family}.svelte`), 'utf8')).toContain(
-        'cinder-_row-item',
-      );
+      expect(readFileSync(componentSource(family), 'utf8')).toContain('cinder-_row-item');
     }
     for (const family of ['combobox', 'autocomplete', 'multi-select', 'transfer-list']) {
-      expect(readFileSync(resolve(componentsRoot, family, `${family}.svelte`), 'utf8')).toContain(
-        'cinder-_option-row',
-      );
+      expect(readFileSync(componentSource(family), 'utf8')).toContain('cinder-_option-row');
     }
     for (const family of [
       'selectable-row',
@@ -69,9 +68,7 @@ describe('shared row-item boundary', () => {
       'choice-grid-item',
       'tree-item',
     ]) {
-      expect(
-        readFileSync(resolve(componentsRoot, family, `${family}.svelte`), 'utf8'),
-      ).not.toContain('cinder-_row-item');
+      expect(readFileSync(componentSource(family), 'utf8')).not.toContain('cinder-_row-item');
     }
   });
 });

@@ -291,7 +291,7 @@ describe('direct test selection', () => {
   // and the test it broke: the focused checks now run that test.
   test.each([
     [
-      'components/core/src/components/form-section/form-section.types.ts',
+      'components/form-section/src/components/form-section/form-section.types.ts',
       'components/core/src/api-contract.test.ts',
     ],
     [

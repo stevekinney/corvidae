@@ -46,6 +46,8 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns its Milkdown
 | `sourceHighlighting` | `boolean` | no | `false` | Paint Markdown source tokens behind the editable source textarea. |
 | `toolbarEnabled` | `boolean` | no | — | Show formatting toolbar (DEP-37) |
 | `value` | `string` | no | — | Current markdown content (two-way bindable) |
+| `onBeforeKeyDown` | `(opaque)` | no | — | Called with every `keydown` in the rich editor before the editor's keymaps and its placeholder completion handle it. Return `true` to take the key: the editor then ignores it and prevents its default action. Propagation is not stopped. Not expressible in JSON Schema; see the component types for the signature. |
+| `onCaretContextChange` | `(opaque)` | no | — | Called after every change of the caret context in the rich editor: the text of the current text block before the caret, whether the caret is in a code block or inline code, and whether the selection is collapsed. Read it too with `getCaretContext()`. It is called while the editor updates, so read there and defer any edit. Not expressible in JSON Schema; see the component types for the signature. |
 | `onCommentShortcut` | `(opaque)` | no | — | Called when comment shortcut (Ctrl-Alt-c) is pressed (DEP-47) Not expressible in JSON Schema; see the component types for the signature. |
 | `onModeChange` | `(opaque)` | no | — | Called when editor mode changes Not expressible in JSON Schema; see the component types for the signature. |
 | `onPlaceholderDiagnosticsChange` | `(opaque)` | no | — | Called with the ordered placeholder diagnostics whenever that list changes. Token ranges index the Markdown `value`. Called with `[]` only to clear earlier diagnostics. Not expressible in JSON Schema; see the component types for the signature. |
@@ -58,6 +60,7 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns its Milkdown
 | `placeholderDefinitions` | `(opaque)` | no | — | Allowed placeholders, as a JSON Schema or explicit candidates. Drives completion, invalid-token decoration and diagnostics from one catalog. Replacing the object updates the live editor without recreating it. Not expressible in JSON Schema; see the component types for the signature. |
 | `placeholderValues` | `(opaque)` | no | — | Placeholder values for filled preview. Never used for completion, and never included in a diagnostic. Supplying values without `placeholderDefinitions`, or values that are not a plain JSON object, reports a configuration diagnostic. Not expressible in JSON Schema; see the component types for the signature. |
 | `plugins` | `(opaque)` | no | — | Additional Milkdown plugins to load. Used for comment anchoring (DEP-39), decorations, and other extensions. Not expressible in JSON Schema; see the component types for the signature. |
+| `referenceSchemes` | `(opaque)` | no | — | Reference schemes whose `[label](scheme:id)` links load as reference chips: inline, atomic tokens that show the label and are stored as that same Markdown link. A link with any other scheme, and every `http`, `https`, `mailto` and `tel` link, stays an ordinary link. Give a scheme a `kind` and its chips are named kind-then-label for assistive technology. Read when the rich editor is created; with none, links behave as they always have. Not expressible in JSON Schema; see the component types for the signature. |
 | `toolbar` | `(opaque)` | no | — | Custom toolbar content. When provided, replaces default toolbar. Receives ToolbarContext for building custom toolbar UI. Not expressible in JSON Schema; see the component types for the signature. |
 | `toolbarActions` | `(opaque)` | no | — | Additional toolbar actions (appended to default toolbar). Use this for adding buttons without replacing the entire toolbar. Not expressible in JSON Schema; see the component types for the signature. |
 | `toolbarLeading` | `(opaque)` | no | — | Leading toolbar content (prepended before default toolbar items). Useful for adding undo/redo or other leading actions. Not expressible in JSON Schema; see the component types for the signature. |
@@ -185,6 +188,65 @@ Configuration errors use a `configuration` location:
 - `invalid_option` at `placeholderValueMode` or `mode` when either prop has an unknown value.
 
 Invalid tokens in the WYSIWYG document get the `template-placeholder-invalid` class (or the low-level `invalidClassName`), a wavy underline as the non-color cue, and a `data-placeholder-validation-reason` attribute set to one of `malformed_token`, `invalid_path_format`, `blocked_path` or `unknown_placeholder`.
+
+## Reference schemes
+
+`referenceSchemes` turns links of a scheme the host names into reference chips: inline, atomic tokens that show a label and stay a plain Markdown link in the stored value. Each key is a scheme and its value is `{ kind? }`.
+
+```svelte
+<MarkdownEditor
+  id="message"
+  label="Message"
+  bind:value
+  referenceSchemes={{ session: { kind: 'Session' }, tool: {} }}
+/>
+```
+
+- **Loading**: `[Weekly planning](session:abc-123)` loads as one chip showing "Weekly planning". Scheme names are case-insensitive. A link with any other scheme stays an ordinary link, and so does every `http`, `https`, `mailto` and `tel` link, even if the host configures it. A link inside inline code or a code block is text. Only an inline link of the form `[label](scheme:id)` becomes a chip: an autolink, a reference-style link or an image does not. With no `referenceSchemes`, the editor behaves exactly as it does without the prop.
+- **Saving**: the chip is written back as the same Markdown link, byte for byte, and a second load and save changes nothing. The editor keeps the exact source of every chip it loaded. A chip inserted with `replaceBeforeCaret` is written in one canonical form: the label escapes ASCII punctuation with a backslash, and the id escapes `\`, `&`, `(`, `)`, `[`, `]`, `<`, `>` and `|`. A label must be non-empty and on one line, and an id must have no whitespace.
+- **One unit**: Arrow Left and Right step over a chip in one press, Backspace and Delete remove it whole, and its text cannot be edited from inside. Copying a selection with a chip and pasting it into the editor produces the same chip, and the plain-text clipboard form is the Markdown link.
+- **Accessible name**: the chip has `role="img"`. Its name is the label, or the kind followed by the label (`Session Weekly planning`) when the scheme has a `kind`.
+- **Styling**: a chip draws one surface with Cinder's neutral Chip tokens. Selecting it draws the selected-node outline.
+- **Read at creation**: the editor reads `referenceSchemes` when the rich editor is created. Changing it later does not reconfigure a mounted editor, so remount to change the set.
+
+## Caret completion surface
+
+The editor draws no completion popup. It exposes what a host needs to build one for `@`, `/` or any other trigger, and the pieces fit Cinder's `CommandMenu` caret source with no adapter: `anchor = { element: editor.getEditableElement(), getCaretRect: () => editor.getCaretRect() }`.
+
+- `onCaretContextChange(context)` is called after every change of the caret context, and `getCaretContext()` reads it at any time. `CaretContext` is `{ textBeforeCaret, inCode, collapsed }`: the text of the current text block before the caret, whether the caret is in a code block or inline code, and whether the selection is a caret. A reference chip counts as one character (`U+FFFC`) and a hard break as `\n`, so an index into `textBeforeCaret` is an offset in the text block. The callback runs while the editor updates, so read there and defer any edit. It is not called for the context the editor starts with.
+- `getCaretRect()` returns the caret's viewport rectangle, or `null` when the editor is not attached. `getEditableElement()` returns the element that receives keys.
+- `onBeforeKeyDown(event)` is offered every `keydown` before the editor's keymaps and its placeholder completion. Return `true` to take the key: the editor ignores it and calls `preventDefault()`. Return anything else and the editor handles the key as before. Propagation is not stopped, so an open `CommandMenu` listening on the same element still receives the key; take only the keys the menu uses (Arrow Up, Arrow Down, Home, End, Enter, Tab, Escape) while it is open. A caret source menu selects the active option on an unmodified Tab, as it does on Enter, so the editor must not also indent a list item or move to the next table cell; leave Shift+Tab, and Tab when the menu has no option to select, to the editor.
+- `replaceBeforeCaret(length, replacement)` replaces the `length` characters ending at the caret with a string or a reference `{ label, scheme, id }`, as one undo step, and leaves the caret after the inserted content. It returns `false` and changes nothing when the selection is not collapsed, `length` is not between 0 and the characters before the caret, the editor is readonly, or the reference is not storable or its scheme is not configured. Typing right after it is its own undo step.
+
+The `{{path}}` placeholder completion is unchanged and does not use this surface.
+
+```svelte
+<script lang="ts">
+  import { CommandItem, CommandMenu, detectTrigger } from '@lostgradient/cinder';
+  import { MarkdownEditor } from '@lostgradient/editor';
+
+  let editor = $state<ReturnType<typeof MarkdownEditor>>();
+  let open = $state(false);
+  let query = $state('');
+  let anchor = $state(null);
+</script>
+
+<MarkdownEditor
+  bind:this={editor}
+  id="message"
+  label="Message"
+  referenceSchemes={{ person: { kind: 'Person' } }}
+  onCaretContextChange={(context) => {
+    /* detectTrigger on context.textBeforeCaret, then set `open`, `query` and `anchor` */
+  }}
+  onBeforeKeyDown={(event) =>
+    open &&
+    !event.shiftKey &&
+    ['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(event.key)}
+/>
+```
+
+The "Mention completion that inserts a reference chip" example is the complete version.
 
 ## CSS Variables
 

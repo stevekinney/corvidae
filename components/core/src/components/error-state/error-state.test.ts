@@ -433,7 +433,10 @@ describe('ErrorState details disclosure', () => {
     const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
     const source = await Bun.file(new URL('./error-state.svelte', import.meta.url)).text();
     const triggerCss = await Bun.file(
-      new URL('../disclosure-trigger/disclosure-trigger.css', import.meta.url),
+      new URL(
+        '../../../../disclosure-trigger/src/components/disclosure-trigger/disclosure-trigger.css',
+        import.meta.url,
+      ),
     ).text();
     expect(source).toContain('import DisclosureTrigger');
     expect(source).toContain('class="cinder-error-state-details-summary"');

@@ -1,0 +1,139 @@
+{
+  "issue": "COR-2087",
+  "branch": "cor-2087",
+  "checkedAt": "290e1b75cc9ad196f63f25f33cf6ab59d6a67cf6",
+  "briefVersion": "fe7c211faf71",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-2087 AC1",
+      "status": "met-on-branch",
+      "evidence": "families.json layer 1: 79 families, 84 components, none tracked under components/core/src/components, every family directory present, and no examples directory tracked under core (scratch final/ac1-check.txt). _internal and icons exist in core and foundation as before the merge."
+    },
+    {
+      "id": "COR-2087 AC2",
+      "status": "met-on-branch",
+      "evidence": "bunx turbo run lint typecheck test --filter='./components/*' exits 0 at d6c28be3e7, 434 of 434 tasks (scratch final/ac2.log). A first run failed on a race in components/core/scripts/ensure-cinder-generated.ts (stat after existsSync while a family's metadata task rewrote its .metadata); fixed in d6c28be3e7, first run kept as final/ac2-run1-race.log."
+    },
+    {
+      "id": "COR-2087 AC3",
+      "status": "met-on-branch",
+      "evidence": "export-names.ts src/index.ts on core: 1260 lines, identical to main fd0a2056c1, the merge base of the last merge; core's generated .metadata/token-readers.json, guidance.json, decisions.json and a2ui-catalog.json are byte-identical to main's too (it was 1259 lines, identical, against 6f50af8696; main added one export since)."
+    },
+    {
+      "id": "COR-2087 AC4",
+      "status": "met-on-branch",
+      "evidence": "Against main fd0a2056c1 (generated tokens CSS built in the base): css-fingerprint.ts all.css 94033748... and index.css afcb539f... identical; --rules is 18214 lines, identical (against 6f50af8696 all.css was 62021d0e..., identical; main's tabs.css edit moved it); resolved theme JSON in components/tokens identical (tokens untouched apart from two test files). Packed tarballs: every CSS file identical except lib/ and src/styles/components.css (generated header comment only). Scratch final/css-fingerprint-*.txt, css-rules-*.txt, tarball-diff.txt."
+    },
+    {
+      "id": "COR-2087 AC5",
+      "status": "met-on-branch",
+      "evidence": "Served-URL comparison against a base recorded at main 6f50af8696, at head a1842013fd (summary in tmp/chef/ac5-a1842013/summary.md, coordinator worktree). Dev mode: 244 URLs, 213 identical, 31 allowed by D4 (@import URLs and the /styles/components.css header), 0 disallowed. Static export: 244 URLs, 172 identical, 71 identical after digest normalisation, 1 allowed header difference, 0 disallowed. The same export then failed the playground's initial-route payload budget; fixed in 072ffd6ce8 (a route-styles filter that named core, chat and editor, so every family's CSS entered the browser registry), with the export building again and per-route decoded payload byte-identical to main (/ 484411, /page/button 888372, /page/chat 2503382)."
+    },
+    {
+      "id": "COR-2087 AC6",
+      "status": "met-on-branch",
+      "evidence": "components/core/src/exports-surface.test.ts passes in the AC2 run (final/ac2.log line 23618)."
+    },
+    {
+      "id": "COR-2087 AC7",
+      "status": "met-on-branch",
+      "evidence": "Sharded inherited-key-reads allowlists: 74 entries (103 sites) in 15 files at d6c28be3e7, and 74 entries (103 sites) at main 6f50af8696."
+    },
+    {
+      "id": "COR-2087 AC8",
+      "status": "not-met",
+      "evidence": "main.yml run 49996092465 at a1842013fd failed; the branch's own failures are fixed in 072ffd6ce8 (playground route-styles filter: static-export budget and its two integration tests) and 42fd6da8db (check-component-css accepts @lostgradient/<family>/components/<leaf>/<leaf>.css imports; border-tier-container-roots, archetypes and the root release:check task inputs read the family workspaces). Each failing test reproduced locally and passes. The one Interborough end-to-end failure (chat-regeneration-expiry.spec.ts:496, coarse phone) fails identically at main 6f50af8696 (control run 49993140577: 1 failed, 218 passed), so it is not the move; the visual diff's 17 images (grid-list, modal, segmented-control, tool-picker) also differ between same-revision repeats at the base. A new main.yml run on the pushed head is the coordinator's."
+    },
+    {
+      "id": "COR-2087 AC9",
+      "status": "met-on-branch",
+      "evidence": "derive-families.ts --check exits 0 at d6c28be3e7; 198 packages in 10 layers, layer sizes [2,79,24,14,37,20,10,7,4,1]. Family inventory (195 families, components and layers) identical to main; main has one more package, tooling, a single test-support module that this branch folded away earlier (final/derive-families-check.txt)."
+    },
+    {
+      "id": "COR-2087 AC10",
+      "status": "met-on-branch",
+      "evidence": "cinder-npm-release.yml publish=false dispatch, run 49996019139, green at a1842013fd (package and test-package jobs). Locally: pack-cinder-release.ts, publint --strict and attw exit 0; verify-cinder-release.ts cinder exits 0 (imports or resolves every one of 1172 exports; SSR renders Button and the moved Divider family with its schema, examples and styles subpaths; browser build with browser and svelte conditions resolving only from lib; npm audit high). Tarball dependencies name no private family workspace (tarball-deps.txt). Accepted by the coordinator: the workflow's attw step passes --exclude-entrypoints ./markup-reference, because the NoResolution on that .md export is identical on main 6f50af8696 and on main's own dispatch 49960506528."
+    },
+    {
+      "id": "COR-2087 AC11",
+      "status": "met-on-branch",
+      "evidence": "Dry run after editing divider.css: 88 of 924 task hashes change, in divider and its dependents (chat, cinder, editor, examples, terminal and their downstream), plus foundation#test, tokens#test and component-tooling#test, whose turbo.json inputs read every components/*/src/** as they read core's before (scratch final/dry-diff.txt)."
+    },
+    {
+      "id": "COR-2088 AC1",
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC1, for meter through the end of layer 1."
+    },
+    {
+      "id": "COR-2088 AC2",
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC2."
+    },
+    {
+      "id": "COR-2088 AC3",
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC3."
+    },
+    {
+      "id": "COR-2088 AC4",
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC4."
+    },
+    {
+      "id": "COR-2088 AC5",
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC5."
+    },
+    {
+      "id": "COR-2088 AC6",
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC6."
+    },
+    {
+      "id": "COR-2088 AC7",
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC7."
+    },
+    {
+      "id": "COR-2088 AC8",
+      "status": "not-met",
+      "evidence": "One main.yml run with COR-2087; not dispatched."
+    },
+    {
+      "id": "COR-2089 AC1-AC8",
+      "status": "not-met",
+      "evidence": "Not on cor-2087; continues on branch cor-2089 under decisions D1 and D2."
+    },
+    {
+      "id": "COR-2090 AC1-AC8",
+      "status": "not-met",
+      "evidence": "Not on cor-2087; continues on branch cor-2089 under decisions D1 and D2."
+    },
+    {
+      "id": "COR-2091 AC1-AC11",
+      "status": "not-met",
+      "evidence": "Not on cor-2087; continues on branch cor-2089 under decisions D1 and D2. AC8 and AC9 are stale."
+    },
+    {
+      "id": "Recorded deviation D3",
+      "status": "met-on-branch",
+      "evidence": "Stylesheet deep specifier is @lostgradient/<family>/components/<dir>/<file>.css, not the issue text @lostgradient/<family>/styles; accepted by the coordinator."
+    },
+    {
+      "id": "Recorded deviation D5",
+      "status": "met-on-branch",
+      "evidence": "On a family edit, foundation#test, tokens#test and component-tooling#test miss besides the family and its dependents, because they scan every components/*/src stylesheet as they scanned core's before: a real read dependency, accepted by the coordinator (COR-2087 AC11)."
+    },
+    {
+      "id": "Recorded acceptance: attw excludes ./markup-reference",
+      "status": "met-on-branch",
+      "evidence": "cinder-npm-release.yml runs attw with --exclude-entrypoints ./markup-reference. The failure is pre-existing on main 6f50af8696 (NoResolution on a .md export); accepted by the coordinator."
+    },
+    {
+      "id": "Recorded acceptance: ensure-cinder-generated read-once",
+      "status": "met-on-branch",
+      "evidence": "components/core/scripts/ensure-cinder-generated.ts reads each generated file once instead of existsSync then stat, which raced a family's metadata task rewriting its .metadata (fixed in d6c28be3e7; first AC2 run kept as scratch final/ac2-run1-race.log); accepted by the coordinator."
+    }
+  ]
+}

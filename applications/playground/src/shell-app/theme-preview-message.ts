@@ -80,6 +80,11 @@ export type ThemePreviewAppliedMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_T
   context: ThemePreviewContext;
   sceneId: string;
   propertyCount: number;
+  /**
+   * How many places in the view this revision changed the look of, when the frame measured it:
+   * an edit to the view it already showed, in the same context. `null` otherwise.
+   */
+  changedPlaces: number | null;
 };
 
 export type ThemePreviewRejectedMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_TYPES.rejected> & {
@@ -186,7 +191,10 @@ function parseContext(value: unknown): ThemePreviewContext | null {
   return { colorMode: knownColorMode, motion: knownMotion };
 }
 
-function sameThemePreviewContext(left: ThemePreviewContext, right: ThemePreviewContext): boolean {
+export function sameThemePreviewContext(
+  left: ThemePreviewContext,
+  right: ThemePreviewContext,
+): boolean {
   return left.colorMode === right.colorMode && left.motion === right.motion;
 }
 
@@ -379,18 +387,23 @@ export function validateFrameMessage(
     return reject('context-mismatch', 'applied context differs from the requested context');
   }
   const { sceneId, propertyCount } = data;
+  const changedPlaces = data['changedPlaces'] ?? null;
   if (
     revision === null ||
     typeof sceneId !== 'string' ||
     typeof propertyCount !== 'number' ||
     !Number.isSafeInteger(propertyCount) ||
-    propertyCount < 0
+    propertyCount < 0 ||
+    (changedPlaces !== null &&
+      (typeof changedPlaces !== 'number' ||
+        !Number.isSafeInteger(changedPlaces) ||
+        changedPlaces < 0))
   ) {
     return reject('malformed-message', 'applied message is malformed');
   }
   return {
     status: 'accepted',
-    message: { ...base, type, revision, context, sceneId, propertyCount },
+    message: { ...base, type, revision, context, sceneId, propertyCount, changedPlaces },
   };
 }
 
@@ -435,12 +448,14 @@ export function createAppliedMessage(input: {
   context: ThemePreviewContext;
   sceneId: string;
   propertyCount: number;
+  changedPlaces?: number | null;
 }): ThemePreviewAppliedMessage {
   return {
     protocol: THEME_PREVIEW_PROTOCOL,
     version: THEME_PREVIEW_VERSION,
     type: THEME_PREVIEW_MESSAGE_TYPES.applied,
     ...input,
+    changedPlaces: input.changedPlaces ?? null,
   };
 }
 

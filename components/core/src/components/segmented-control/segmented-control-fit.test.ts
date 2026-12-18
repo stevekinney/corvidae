@@ -286,7 +286,9 @@ describe('SegmentedControl falls back when its options do not fit (COR-2448 AC3)
       '.cinder-segmented-control-container[data-cinder-stacked] .cinder-segmented-control .cinder-segmented-control-option:not(:first-child)::before { content: none; }',
     );
     // The stylesheet takes the radio's own styles rather than drawing a third one.
-    expect(css).toContain("@import '../radio-group/radio-group.css';");
+    expect(css).toContain(
+      "@import '@lostgradient/radio-group/components/radio-group/radio-group.css';",
+    );
   });
 
   test('stacked, the radio sits on the column edge, focused or not', () => {

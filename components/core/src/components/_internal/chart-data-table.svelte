@@ -68,7 +68,8 @@
 <!-- A visually hidden table sits inside its own clipping wrapper. The sr-only class on the table
      itself does not clip it: a table is a `display: table` box that never shrinks below its
      content, so it widened the whole page (493px in a 375px viewport). The wrapper's overflow clip
-     contains it. -->
+     contains it, and a hidden table takes no scroll box: that box is a focusable, named region,
+     an empty tab stop for a table no one sees. -->
 {#if visuallyHidden}
   <div class={visibilityClass}>
     {@render dataTable()}

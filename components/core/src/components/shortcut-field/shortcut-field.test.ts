@@ -210,8 +210,10 @@ describe('ShortcutField', () => {
 
   test('styles import the shared form-field styles alongside Kbd styles (COR-443)', async () => {
     const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
-    expect(css).toContain("@import '../kbd/kbd.css';");
-    expect(css).toContain("@import '../form-field/form-field.css';");
+    expect(css).toContain("@import '@lostgradient/kbd/components/kbd/kbd.css';");
+    expect(css).toContain(
+      "@import '@lostgradient/form-field/components/form-field/form-field.css';",
+    );
   });
 });
 

@@ -1,8 +1,8 @@
 /// <reference lib="dom" />
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
+import { expectSharedGroupLabelTypography } from '@lostgradient/component-tooling/test/group-label-typography.test-support.ts';
 import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
 import { flushSync } from 'svelte';
-import { expectSharedGroupLabelTypography } from '../../test/group-label-typography.test-support';
 
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 import type { ToolPickerGroup, ToolPickerItem } from './tool-picker.types.ts';

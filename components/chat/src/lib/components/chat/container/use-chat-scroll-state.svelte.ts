@@ -55,6 +55,12 @@ export interface UseChatScrollStateOptions {
    * transcript was rested on, the control left, and the transcript stepped back by that room.
    */
   getResting?: () => boolean;
+  /**
+   * Whether the host left the latest row below the reading box, however near the end is (rows a
+   * person opened carried it there and it was not rested back). The control is offered then,
+   * under `jumpThreshold`.
+   */
+  getLatestHidden?: () => boolean;
 }
 
 /** Return type for the scroll state helper */
@@ -245,6 +251,7 @@ export function useChatScrollState(options?: UseChatScrollStateOptions): UseChat
     onScrollStateChange,
     onReachBottom,
     getResting,
+    getLatestHidden,
   } = options ?? {};
 
   // Shared reduced-motion preference (OVERLAY-POLICY: use the shared hook, not inline matchMedia).
@@ -314,7 +321,8 @@ export function useChatScrollState(options?: UseChatScrollStateOptions): UseChat
   }): boolean =>
     !jumping() &&
     getResting?.() !== true &&
-    shouldShowJumpToLatest(state, getJumpThreshold?.() ?? jumpThreshold);
+    (getLatestHidden?.() === true ||
+      shouldShowJumpToLatest(state, getJumpThreshold?.() ?? jumpThreshold));
 
   /**
    * Set atBottom state directly.

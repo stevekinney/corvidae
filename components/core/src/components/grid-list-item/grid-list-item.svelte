@@ -7,7 +7,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import { default as Checkbox } from '../checkbox/index.ts';
-  import VisuallyHidden from '../visually-hidden/visually-hidden.svelte';
+  import VisuallyHidden from '@lostgradient/visually-hidden/components/visually-hidden/visually-hidden.svelte';
   import { getGridListContext } from '../grid-list/grid-list.context.ts';
 
   let {

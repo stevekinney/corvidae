@@ -120,6 +120,7 @@ import {
   isTerminal,
   type ProjectionShape,
 } from './a2a-task-projection.ts';
+import { weftTaskStartOf } from '../tasks/engine-tasks.ts';
 import { type TasksRespondInput, tasksRespondInput } from '../tasks/respond-to-task.ts';
 import {
   COMMAND_RECEIPTS_EXTENSION_URI,
@@ -1208,7 +1209,10 @@ export function createBureauA2ARequestHandler(
     try {
       // A message of text alone starts the task as a string; one with files appends a row whose id
       // follows from the `messageId`, so an exact retry appends the same row.
-      run = await bureau.tasks.start(
+      // A2A is Weft's alone (COR-3188): a context the execution engine holds is not continued
+      // there, and the task starts on Weft as it did before `bureau.tasks.start` routed it.
+      const start = weftTaskStartOf(bureau.tasks) ?? bureau.tasks.start;
+      run = await start(
         agentName,
         inbound.content === undefined
           ? text

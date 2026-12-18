@@ -126,6 +126,13 @@ const SIBLING_LEAF_IMPORT_PARAMS = /^(['"])\.\.\/([a-z][a-z0-9-]*)\/\2\.css\1$/;
  */
 const PRIVATE_COMPONENT_IMPORT_PARAMS =
   /^(['"])\.\.\/(?:_internal\/[a-z][a-z0-9-]*|_([a-z][a-z0-9-]*)\/\2)\.css\1$/;
+/**
+ * A component's stylesheet imported from the family workspace that owns it:
+ * `@lostgradient/<family>/components/<leaf>/<leaf>.css`. Once a family leaves core, its sidecar
+ * is no longer a sibling directory, so a core stylesheet that composes it names the package.
+ */
+const FAMILY_LEAF_IMPORT_PARAMS =
+  /^(['"])@lostgradient\/[a-z][a-z0-9-]*\/components\/([a-z][a-z0-9-]*)\/\2\.css\1$/;
 
 function isOneLevelComponentSidecar(file: string | undefined): boolean {
   if (!file) return false;
@@ -145,7 +152,9 @@ function isOneLevelComponentSidecar(file: string | undefined): boolean {
 
 function isAllowedComponentImport(atRule: AtRule): boolean {
   const params = atRule.params.trim();
-  if (SIBLING_LEAF_IMPORT_PARAMS.test(params)) return true;
+  if (SIBLING_LEAF_IMPORT_PARAMS.test(params) || FAMILY_LEAF_IMPORT_PARAMS.test(params)) {
+    return true;
+  }
   return (
     PRIVATE_COMPONENT_IMPORT_PARAMS.test(params) &&
     isOneLevelComponentSidecar(atRule.root().source?.input.file)
@@ -349,7 +358,7 @@ export function checkComponentCssSource(
       line: atRule.source?.start?.line ?? 1,
       column: atRule.source?.start?.column ?? 1,
       message:
-        "`@import` is not allowed inside a component CSS sidecar, except a sibling-leaf family import of the form `@import '../<leaf>/<leaf>.css'` or a private `../_internal/<name>.css` import from a one-level component sidecar. The sidecar is copied verbatim into `dist/components/<name>/`, so deeper relative private paths do not resolve. Inline other rules instead.",
+        "`@import` is not allowed inside a component CSS sidecar, except a sibling-leaf family import of the form `@import '../<leaf>/<leaf>.css'`, a family workspace import of the form `@import '@lostgradient/<family>/components/<leaf>/<leaf>.css'`, or a private `../_internal/<name>.css` import from a one-level component sidecar. The sidecar is copied verbatim into `dist/components/<name>/`, so deeper relative private paths do not resolve. Inline other rules instead.",
     });
   });
 

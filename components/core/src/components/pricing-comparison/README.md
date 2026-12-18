@@ -55,10 +55,10 @@ Wrap the comparison in a display `Section` for its title, and set `headingLevel`
 | `captionVisible` | `boolean` | no | `false` | Whether the caption is drawn. `false` keeps it in the table for assistive technology only. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-pricing-comparison`. |
 | `featuredLabel` | `string` | no | `"Most popular"` | The visible label in the featured tier's header. |
-| `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | The heading level of each plan's name in the stacked layout. Pick the level under the section's own title. |
 | `includedLabel` | `string` | no | `"Included"` | The text, hidden visually, of a feature a tier includes. |
 | `notIncludedLabel` | `string` | no | `"Not included"` | The text, hidden visually, of a feature a tier does not include. |
 | `groups` | `(opaque)` | yes | — | The feature groups, in row order. Not expressible in JSON Schema; see the component types for the signature. |
+| `headingLevel` | `(opaque)` | no | — | The heading level of each plan's name in the stacked layout. Pick the level under the section's own title. Not expressible in JSON Schema; see the component types for the signature. |
 | `tiers` | `(opaque)` | yes | — | The plans, in column order. With none, nothing is drawn. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

@@ -12,6 +12,7 @@
   import { untrack } from 'svelte';
 
   import ThemeDetachControl from './theme-detach-control.svelte';
+  import { keepFocusAfterApply } from './theme-editor-focus.ts';
   import ThemeColorChannels from './theme-color-channels.svelte';
   import ThemeColorSummary from './theme-color-summary.svelte';
   import {
@@ -272,11 +273,11 @@
     {#snippet valuesList()}
       <dl class="values">
         <div>
-          <dt>Shipped</dt>
+          <dt>Cinder’s value</dt>
           <dd><code data-testid="shipped-value">{shippedCss}</code></dd>
         </div>
         <div>
-          <dt>Draft</dt>
+          <dt>Your value</dt>
           <dd><code data-testid="draft-value">{draftCss}</code></dd>
         </div>
       </dl>
@@ -391,7 +392,10 @@
         label="Apply"
         variant={family === undefined || keepsTyped ? 'primary' : 'secondary'}
         disabled={!dirty || textError !== null}
-        onclick={() => void apply()}
+        onclick={(event) => {
+          const button = event.currentTarget;
+          void apply().then(() => keepFocusAfterApply(button, event));
+        }}
       />
       <Button
         label="Reset field"

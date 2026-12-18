@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { join, resolve } from 'node:path';
 
+import { cinderComponentFile } from '../packages/component-tooling/scripts/lib/component-families.ts';
 import { importCinderComponentsByPath } from './cinder-component-imports.ts';
 
 const repository = resolve(import.meta.dir, '..');
@@ -15,9 +16,8 @@ test.each([
   ];
   expect(imports.length).toBeGreaterThan(0);
   for (const [, name, directory] of imports) {
-    const entry = Bun.file(
-      join(repository, 'components/core/src/components', directory!, 'index.ts'),
-    );
+    // Core's or the family workspace's directory, wherever the component lives now.
+    const entry = Bun.file(cinderComponentFile(`${directory!}/index.ts`));
     expect(await entry.text()).toContain(`export default ${name};`);
   }
 });

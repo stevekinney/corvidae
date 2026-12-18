@@ -19,7 +19,7 @@ export type ExampleFile = {
 export async function listExampleFiles(): Promise<ExampleFile[]> {
   const files: ExampleFile[] = [];
   for (const source of COMPONENT_SOURCES) {
-    for (const root of source.componentRoots()) {
+    for (const root of source.exampleRoots()) {
       for await (const relativePath of new Bun.Glob('*/examples/*.example.svelte').scan({
         cwd: root,
       })) {

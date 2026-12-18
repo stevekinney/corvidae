@@ -13,7 +13,7 @@
   import Button from '../button/button.svelte';
   import CopyButton from '../copy-button/copy-button.svelte';
   import Modal from '../modal/modal.svelte';
-  import Steps from '../steps/steps.svelte';
+  import Steps from '@lostgradient/steps/components/steps/steps.svelte';
   import type { RestartStateProps } from './restart-state.types.ts';
 
   /** What the restarting thing is called when the page does not say: a component of a design

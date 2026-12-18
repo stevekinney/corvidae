@@ -140,11 +140,11 @@
 <div class="generic" data-testid="generic-token-editor">
   <dl class="values">
     <div>
-      <dt>Shipped</dt>
+      <dt>Cinder’s value</dt>
       <dd><code data-testid="shipped-value">{shipped}</code></dd>
     </div>
     <div>
-      <dt>Draft</dt>
+      <dt>Your value</dt>
       <dd><code data-testid="draft-value">{current}</code></dd>
     </div>
   </dl>

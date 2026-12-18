@@ -46,8 +46,8 @@ The section's title belongs to `Section`: wrap the methods in a display `Section
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Custom class merged with `.cinder-contact-methods`. |
-| `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | The heading level of each method's title. Pick the level under the section's own title. |
 | `layout` | `"list"` \| `"grid"` | no | `"list"` | `list` stacks the methods in one column. `grid` sets them in as many columns as the container has room for, and a short row stretches to fill it. |
+| `headingLevel` | `(opaque)` | no | — | The heading level of each method's title. Pick the level under the section's own title. Not expressible in JSON Schema; see the component types for the signature. |
 | `items` | `(opaque)` | yes | — | The ways to get in touch, in reading order. With none, nothing is drawn. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

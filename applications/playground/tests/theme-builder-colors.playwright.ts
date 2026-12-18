@@ -153,7 +153,7 @@ test('the preview follows a typed color before Apply, and Escape puts it back', 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
-  test('a typed color keeps its note on one line above the editor sheet, and Apply in view', async ({
+  test('a typed color keeps its note whole and uncovered in the editor sheet, and Apply in view', async ({
     page,
   }) => {
     await page.goto('/theme-builder?filter=color');
@@ -164,16 +164,17 @@ test.describe('on a phone', () => {
     await field(page, 'text').fill('oklch(0.62 0.2 30)');
     const note = page.getByTestId('live-preview');
     await expect(note).toBeVisible();
-    // A second line of the note once went under the sheet, cut off mid-sentence.
-    const noteBox = (await note.boundingBox())!;
-    // One line is under two font sizes tall, whatever the line height is set to.
-    const fontSize = await note.evaluate((element) =>
-      parseFloat(getComputedStyle(element).fontSize),
-    );
-    expect(noteBox.height).toBeLessThan(fontSize * 2);
-    // The sheet's top edge is where its drag handle sits.
-    const sheetTop = (await page.locator('.cinder-drawer__drag-handle').first().boundingBox())!.y;
-    expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(sheetTop);
+    // Under the strip, the note once went under the sheet, cut off mid-sentence; while the sheet
+    // is open it sits in the sheet, under Apply, whole and with nothing over it.
+    await expect(page.locator('.cinder-drawer').getByTestId('live-preview')).toBeVisible();
+    await expect(note).toBeInViewport({ ratio: 1 });
+    expect(
+      await note.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return hit !== null && element.contains(hit);
+      }),
+    ).toBe(true);
     await expect(apply(page)).toBeInViewport();
     // The field being typed in is in full view, not half under the pinned Apply row.
     await expect

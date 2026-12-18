@@ -8,7 +8,7 @@
   import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import Button from '../button/button.svelte';
   import ErrorState from '../error-state/error-state.svelte';
-  import Link from '../link/link.svelte';
+  import Link from '@lostgradient/link/components/link/link.svelte';
   import Select from '../select/select.svelte';
   import type { SelectOption } from '../select/select.types.ts';
   import Text from '../text/text.svelte';

@@ -5,12 +5,18 @@
  */
 
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 
 import { buildManifest } from '../generate-manifest.ts';
-import { familyPackageRoots, resolvePackageComponents } from './component-families.ts';
+import { componentDirectoryOwners, componentStylesheets } from '../generate-root-registries.ts';
+import {
+  cinderFamilyDirectories,
+  cinderSourceRoots,
+  familyPackageRoots,
+  resolvePackageComponents,
+} from './component-families.ts';
 
 const directories: string[] = [];
 
@@ -138,6 +144,55 @@ describe('core component enumeration', () => {
     expect(
       resolvePackageComponents(coreRoot, repositoryRoot).map((component) => component.id),
     ).toEqual(['alpha']);
+  });
+
+  it('lists the Cinder source roots core first, then foundation, then each family', () => {
+    const { repositoryRoot, coreRoot } = repository(['fixture', 'second']);
+
+    const realRoot = realpathSync(repositoryRoot);
+    expect(cinderSourceRoots(coreRoot).map((root) => relative(realRoot, root))).toEqual([
+      'components/core',
+      'components/foundation',
+      'components/fixture',
+      'components/second',
+    ]);
+    expect(cinderFamilyDirectories(coreRoot)).toEqual(['components/fixture', 'components/second']);
+  });
+
+  it('has core import a family stylesheet by package and its own by path', () => {
+    const { repositoryRoot, coreRoot } = repository(['fixture']);
+    write(join(coreRoot, 'src', 'components', 'alpha', 'alpha.css'), '.alpha {}\n');
+    const familyComponents = join(repositoryRoot, 'components', 'fixture', 'src', 'components');
+    write(join(familyComponents, 'fixture-thing', 'fixture-thing.css'), '.thing {}\n');
+
+    expect(Object.fromEntries(componentStylesheets(coreRoot))).toEqual({
+      '../components/alpha/alpha.css': '../components/alpha/alpha.css',
+      '../components/fixture-thing/fixture-thing.css':
+        '@lostgradient/fixture/components/fixture-thing/fixture-thing.css',
+    });
+  });
+
+  it('refuses a component directory that core and a family both hold', () => {
+    const { repositoryRoot, coreRoot } = repository(['fixture']);
+    write(
+      join(repositoryRoot, 'components', 'fixture', 'src', 'components', 'alpha', 'alpha.css'),
+      '.alpha {}\n',
+    );
+
+    expect(() => componentDirectoryOwners(coreRoot)).toThrow(
+      'src/components/alpha is in core and @lostgradient/fixture.',
+    );
+  });
+
+  it('lets core and a family each keep a private _internal directory', () => {
+    const { repositoryRoot, coreRoot } = repository(['fixture']);
+    write(join(coreRoot, 'src', 'components', '_internal', 'core-helper.ts'), 'export {};\n');
+    write(
+      join(repositoryRoot, 'components', 'fixture', 'src', 'components', '_internal', 'helper.ts'),
+      'export {};\n',
+    );
+
+    expect(componentDirectoryOwners(coreRoot).has('_internal')).toBe(false);
   });
 
   it('refuses a component id that core and a family both own', () => {

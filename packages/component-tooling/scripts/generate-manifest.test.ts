@@ -137,6 +137,17 @@ describe('findDanglingAlternatives — avoidWhen referential integrity', () => {
     ]);
   });
 
+  it('accepts an alternative another Cinder package holds', () => {
+    // A family workspace's `avoidWhen` names a component in core or a sibling family.
+    const components = [
+      { id: 'masonry', avoidWhen: [{ reason: 'A uniform grid.', alternative: 'grid-list' }] },
+    ];
+    expect(findDanglingAlternatives(components)).toEqual([
+      { componentId: 'masonry', alternative: 'grid-list' },
+    ]);
+    expect(findDanglingAlternatives(components, ['grid-list'])).toEqual([]);
+  });
+
   it('ignores entries with no alternative', () => {
     const components = [{ id: 'accordion', avoidWhen: [{ reason: 'Reason only.' }] }];
     expect(findDanglingAlternatives(components)).toEqual([]);
@@ -149,6 +160,48 @@ describe('findDanglingAlternatives — avoidWhen referential integrity', () => {
     expect(message).toContain('accordion');
     expect(message).toContain('does-not-exist');
     expect(message).toContain('do not match any component id');
+  });
+});
+
+describe('Loupe rule claims in the manifest', () => {
+  it('carries a component’s rules on its entry, and no rules field on a component with none', async () => {
+    const manifest = await buildManifest();
+    const button = manifest.components.find((component) => component.id === 'button');
+    expect(button?.rules?.map((claim) => claim.id)).toContain('UI-002');
+    expect(button?.rules?.[0]).toMatchObject({ handling: 'default', test: expect.any(String) });
+    const bare = manifest.components.filter((component) => component.rules === undefined);
+    expect(bare.length).toBeGreaterThan(0);
+    for (const component of bare) expect(component).not.toHaveProperty('rules');
+  });
+
+  it('carries the settable variables of a component on its entry, and none on one that lists none', async () => {
+    const manifest = await buildManifest();
+    const list = manifest.components.find((component) => component.id === 'data-list');
+    expect(list?.settableVariables).toEqual([
+      { name: '--cinder-data-list-inline-inset', description: expect.any(String) },
+    ]);
+    const bare = manifest.components.filter(
+      (component) => component.settableVariables === undefined,
+    );
+    expect(bare.length).toBeGreaterThan(0);
+    for (const component of bare) expect(component).not.toHaveProperty('settableVariables');
+    // The variables artifact still lists what a stylesheet declares, and nothing more.
+    expect(list?.artifacts.variables).toBe('.metadata/data-list/variables.json');
+  });
+
+  it('lists the claims of the workspaces core vendors apart from its components', async () => {
+    const manifest = await buildManifest();
+    const claim = manifest.rules?.find((entry) => entry.id === 'UI-206');
+    expect(claim).toMatchObject({ handling: 'default', subject: expect.any(String) });
+    // A claim no component owns is never on a component's entry.
+    for (const component of manifest.components) {
+      expect(component.rules?.some((entry) => 'subject' in entry) ?? false).toBe(false);
+    }
+  });
+
+  it('carries no package claims for a package that has none and vendors nothing', async () => {
+    const manifest = await buildManifest(join(import.meta.dir, '../../../components/terminal'));
+    expect(manifest).not.toHaveProperty('rules');
   });
 });
 

@@ -164,8 +164,8 @@ describe('the color editor', () => {
     expect(text('compare-light')).toContain('oklch(0.52 0.24 272)');
     expect(text('compare-dark')).toContain('oklch(0.72 0.14 270)');
     const labels = [...target.querySelectorAll('dt')].map((node) => node.textContent);
-    expect(labels).toContain('Shipped');
-    expect(labels).toContain('Draft');
+    expect(labels).toContain('Cinder’s value');
+    expect(labels).toContain('Your value');
     expect(
       target.querySelector('[role="img"][aria-label^="Rendered color of accent.solid"]'),
     ).not.toBeNull();

@@ -30,11 +30,11 @@ The name is the card's heading, at `headingLevel` (default 3, typed 2 to 6). `me
 | `avatarSrc` | `string` | no | — | A photo URL, used by both `media` modes. Without it, the person's initials stand in. |
 | `bio` | `string` | no | — | A short biography. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-person-card`. |
-| `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | The heading level of the name. Pick the level under the section's own title. |
 | `layout` | `"stacked"` \| `"horizontal"` | no | `"stacked"` | `stacked` puts the picture above the text; `horizontal` puts it beside the text, and stacks again when the card is narrower than about 20rem. |
 | `media` | `"avatar"` \| `"portrait"` | no | `"avatar"` | `avatar` draws a large circular avatar; `portrait` draws a rectangular photo at a fixed 4 / 5 ratio. |
 | `name` | `string` | yes | — | The person's name. It is the card's heading and the source of the initials. |
 | `role` | `string` | no | — | Their role, such as "Staff engineer". |
+| `headingLevel` | `(opaque)` | no | — | The heading level of the name. Pick the level under the section's own title. Not expressible in JSON Schema; see the component types for the signature. |
 | `links` | `(opaque)` | no | — | Icon-only links to the person's profiles, each named by its `label`. A repeated id is dropped. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

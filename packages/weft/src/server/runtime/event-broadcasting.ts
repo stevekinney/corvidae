@@ -34,12 +34,13 @@ function workflowChannelPath(workflowId: string, connectionType: 'watch' | 'stre
  * Serialize an engine event to a JSON message for WebSocket clients.
  *
  * The wire format matches the dashboard's `WorkflowEvent` interface:
- * `{ type: string; timestamp: number; data: Record<string, unknown> }`.
+ * `{ type: string; timestamp: number; data: Record<string, unknown> }`. `timestamp` reads `clock`,
+ * so a host that runs its engine on its own clock stamps every frame with that clock's time.
  */
-function serializeEvent(event: Event): string | null {
+function serializeEvent(event: Event, clock: () => number): string | null {
   const message: { type: string; timestamp: number; data: Record<string, unknown> } = {
     type: event.type,
-    timestamp: Date.now(),
+    timestamp: clock(),
     data: serializeClientVisibleEventData(event),
   };
 
@@ -157,6 +158,9 @@ export function registerWorkflowEventLifecycle(
  * @param options.publishWatchMessage - Optional override for watch-event delivery.
  *   When provided, this callback is called instead of `server.publish()` for
  *   watch messages, enabling per-socket replay buffering during catch-up.
+ * @param options.clock - Optional clock, in milliseconds since the epoch, that stamps each event
+ *   frame's `timestamp` (the fleet feed's `emittedAtMs` copies it). Defaults to `Date.now`; pass
+ *   the engine's clock when it is not the wall clock.
  *
  * @example
  * ```ts
@@ -185,8 +189,10 @@ export function wireEventBroadcasting(
     publishTokenMessage?: (workflowId: string, sequence: number, message: string) => void;
     publishWatchMessage?: (workflowId: string, sequence: number, message: string) => void;
     fleetEventFeed?: FleetEventFeed;
+    clock?: () => number;
   },
 ): EventBroadcastingHandle {
+  const clock = options?.clock ?? Date.now;
   const controller = new AbortController();
   const { signal } = controller;
 
@@ -371,7 +377,7 @@ export function wireEventBroadcasting(
       eventType,
       (event) => {
         const workflowId = getWorkflowIdFromEvent(event);
-        const message = serializeEvent(event);
+        const message = serializeEvent(event, clock);
         if (message === null) return;
         if (workflowId === undefined) {
           // `appendFleetEvent` reports its own failure and never rejects.

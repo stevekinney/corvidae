@@ -23,6 +23,7 @@ import {
   appendUserMessage,
   createConversationHistory,
 } from './builders.ts';
+import { APPROVAL_DRAWER_TEXT } from './container/chat-approval-review.ts';
 import type { ConversationHistory, ToolResult } from './conversation-model.ts';
 import type { ToolCallHost } from './message/tool-call-host.ts';
 
@@ -284,7 +285,7 @@ describe('Main.dc.html M7: a waiting approval holds the composer', () => {
     const drawer = container.querySelector<HTMLElement>('[data-chat-approval-drawer]');
     // The drawer is drawn once the card has settled; with no layout here it is present or the card fits.
     if (drawer !== null) {
-      expect(textOf(drawer)).toContain('Waiting for your approval.');
+      expect(textOf(drawer)).toContain(APPROVAL_DRAWER_TEXT);
       expect(queryByRole(drawer, 'button', { name: /Review approval|Review/ })).not.toBeNull();
     }
     const editor = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;

@@ -1,5 +1,9 @@
 import {
+  type AgentSession,
   type DurableRunReading,
+  type RunResult,
+  type SessionListOptions,
+  type SessionSummary,
   type SessionInputAdmissionOutcome,
   type SessionInputAdmissionRequest,
   type SessionInputReceipt,
@@ -8,9 +12,18 @@ import {
 } from '@lostgradient/operative';
 
 import { BureauError, toBadRequest } from './bureau-errors';
+import type { BureauContexts, ContextDeletionReport } from './bureau-types/contexts';
+import type { BureauReviews, PendingReview } from './bureau-types/reviews';
+import type { GoalState } from './goal-state';
+import type { BureauGoalCreateOutcome, BureauGoalRequest, BureauGoals } from './goal-types';
 import type { BureauTasks, StartTaskOptions, TaskInput } from './bureau-types/tasks';
 import { RunCreationReceiptUnrecordedError, type RunCreationReceipt } from './command-ledger';
-import type { TaskCancelOutcome, TaskOpenWait } from './task-registry';
+import type {
+  TaskCancelOutcome,
+  TaskExecutionRunFilter,
+  TaskOpenWait,
+  TaskView,
+} from './task-registry';
 import type {
   GoalAttemptVerdict,
   ReviewCommand,
@@ -67,8 +80,121 @@ interface AgentExecutionSchedule extends Pick<
   readonly at: string;
 }
 
+/**
+ * The contexts an execution engine other than Weft holds (COR-3189), which `bureau.contexts` serves
+ * for each id that {@link AgentExecutionContexts.owns} claims, never acting on Weft for one. Each
+ * member answers as the same `bureau.contexts` member does on a Weft-backed Bureau, and authorizes
+ * no caller: that is the caller's to do, through `bureau.ownerOf`.
+ */
+export interface AgentExecutionContexts {
+  /** Whether `contextId` has the shape of a context this engine holds. */
+  owns(contextId: string): boolean;
+  /** The context's owner of record, or `undefined` when the engine holds no such context. */
+  owner(contextId: string): Promise<string | undefined>;
+  list(options?: SessionListOptions): Promise<SessionSummary[]>;
+  get(contextId: string): Promise<AgentSession | undefined>;
+  rename: BureauContexts['rename'];
+  archive: BureauContexts['archive'];
+  unarchive: BureauContexts['unarchive'];
+  fork: BureauContexts['fork'];
+  delete(
+    contextId: string,
+    options?: { readonly incarnation?: string | undefined },
+  ): Promise<ContextDeletionReport>;
+  input: BureauContexts['input'];
+}
+
+/** What `bureau.goals` settled about a goal before an execution engine creates it (COR-3186). */
+export interface AgentExecutionGoalCreateOptions {
+  /** The plugin the goal is created for, which its record stores, as on Weft. */
+  readonly source?: string | undefined;
+  /** The validator's configuration as the catalog's schema for it parsed it. */
+  readonly validatorConfiguration?: GoalState['validatorConfiguration'];
+  /** The pinned validator's determinism, by the catalog, which `requireDeterministicValidation` checks. */
+  readonly validatorDeterminism?: 'deterministic' | 'stochastic' | undefined;
+}
+
+/**
+ * The goals an execution engine runs itself (COR-3186), which `bureau.goals` serves on a Bureau built
+ * with that engine. Each member answers as the same `bureau.goals` member does on a Weft-backed
+ * Bureau, and a principal that does not own a goal reads it as one that does not exist.
+ */
+export interface AgentExecutionGoals {
+  /** Whether the engine holds the goal, for an owner `principal` may read; omitted is trusted. */
+  holds(goalRunId: string, principal: string | undefined): Promise<boolean>;
+  /**
+   * Creates a goal as `bureau.goals.create` does on Weft, with what the Bureau settled about it
+   * first: the plugin it is for and its validator as the Bureau's catalog reads it.
+   */
+  create(
+    request: BureauGoalRequest,
+    options?: AgentExecutionGoalCreateOptions,
+  ): Promise<BureauGoalCreateOutcome>;
+  get: BureauGoals['get'];
+  list: BureauGoals['list'];
+  active: BureauGoals['active'];
+  cancel: BureauGoals['cancel'];
+}
+
+/**
+ * The reviews of the runs an execution engine holds itself (COR-3184), which `bureau.reviews`
+ * serves on a Bureau built with that engine. Each member answers as the same `bureau.reviews`
+ * member does on a Weft-backed Bureau and, like it, authorizes no one: the management operations
+ * check each review's owner, which {@link AgentExecutionReviews.owner} answers from the engine.
+ */
+export interface AgentExecutionReviews {
+  /** Whether `id` has the shape of a run or a review of a run this engine holds. */
+  owns(id: string): boolean;
+  /** The owner of record of the run, or of the review's run, or `undefined` when there is none. */
+  owner(id: string): Promise<string | undefined>;
+  /** Every pending review of the engine's runs in this Bureau, as `bureau.reviews.list` lists. */
+  list(): Promise<PendingReview[]>;
+  get: BureauReviews['get'];
+  resolve: BureauReviews['resolve'];
+}
+
+/**
+ * The runs an execution engine holds itself (COR-3188), which `bureau.tasks` serves on a Bureau
+ * built with that engine, beside Weft's own tasks. Each member answers as the same `bureau.tasks`
+ * member does for a Weft task and, like it, authorizes no one: the management operations check each
+ * task's owner, which {@link AgentExecutionTasks.owner} answers from the engine.
+ */
+export interface AgentExecutionTasks {
+  /** Whether `id` has the shape of a run this engine holds. */
+  owns(id: string): boolean;
+  /** The owner of record of the run, or `undefined` when there is none. */
+  owner(id: string): Promise<string | undefined>;
+  /**
+   * Whether this Bureau's engine still holds the run: `false` only once the engine says it is
+   * gone, so a run that cannot be read in time is still held.
+   */
+  holds(id: string): Promise<boolean>;
+  /** The run as a task view, or `undefined` when this Bureau's engine holds no such run. */
+  get(id: string): Promise<TaskView | undefined>;
+  /**
+   * Every run of this Bureau that may match `filter`, as task views. A run whose status needs a
+   * read that does not answer in time is left out, so no listing holds a status it may not have.
+   */
+  list(filter: TaskExecutionRunFilter): Promise<readonly TaskView[]>;
+  /**
+   * Cancels the run as its owner, as `bureau.tasks.cancel` does, waiting up to `waitMilliseconds`
+   * for it to report itself canceled; `undefined` for no such run.
+   */
+  cancel(id: string, waitMilliseconds?: number): Promise<TaskCancelOutcome | undefined>;
+  /** Settles with the run's result once it completed, as a Weft task's handle does. */
+  result(id: string): Promise<RunResult>;
+}
+
 /** The fixed interactions supported by a durable agent execution driver. */
 export interface AgentExecutionDriver {
+  /** The contexts this engine holds, when it holds its own rather than Weft's (COR-3189). */
+  readonly contexts?: AgentExecutionContexts;
+  /** The goals this engine runs, when it runs its own rather than Weft's (COR-3186). */
+  readonly goals?: AgentExecutionGoals;
+  /** The reviews of the runs this engine holds, when it holds its own rather than Weft's (COR-3184). */
+  readonly reviews?: AgentExecutionReviews;
+  /** The runs this engine holds, as tasks, when it holds its own rather than Weft's (COR-3188). */
+  readonly tasks?: AgentExecutionTasks;
   /**
    * Whether this Bureau can serve each durable interaction and which Bureau features a session
    * on this engine can use. An operation key (`start` through `schedule`) describes a driver call.

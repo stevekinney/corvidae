@@ -20,6 +20,8 @@ import {
 } from '@lostgradient/tokens/runtime/contrast';
 import { readOklchToken, readTranslucentToken } from '@lostgradient/tokens/test/contrast-readers';
 
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 const css = await Bun.file(
   new URL(import.meta.resolve('@lostgradient/foundation/components/_translucent-surface.css')),
 ).text();
@@ -81,7 +83,7 @@ describe('the translucent surface', () => {
   // AppBar: it lived in app-bar.css once, and Interborough's chat header painted no ground at all.
   test('ships with the shared styles every application loads, not in a component stylesheet', async () => {
     for (const entry of SHARED_ENTRIES) {
-      const text = await Bun.file(new URL(entry, import.meta.url)).text();
+      const text = await Bun.file(cinderPath(entry, import.meta.url)).text();
       expect(text).toContain(
         "@import '@lostgradient/foundation/components/_translucent-surface.css';",
       );

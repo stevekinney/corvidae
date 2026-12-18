@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 
-import { discoverComponents } from '@lostgradient/component-tooling/scripts/lib/discover-components.ts';
+import { discoverCinderComponentDirectories } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 
 function importsSidecar(source: string, componentName: string): boolean {
   const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.Latest, true);
@@ -16,14 +17,13 @@ function importsSidecar(source: string, componentName: string): boolean {
 }
 
 test('every component source entry imports its co-located stylesheet', async () => {
-  const componentRoot = join(import.meta.dir, '..', 'components');
   const missing: string[] = [];
   let sidecarCount = 0;
-  for (const component of await discoverComponents()) {
-    if (!component.hasCss) continue;
+  // Every Cinder component, in core or a family workspace.
+  for (const component of await discoverCinderComponentDirectories()) {
+    if (!existsSync(join(component.directory, `${component.name}.css`))) continue;
     sidecarCount++;
-    const directory = join(componentRoot, component.name);
-    const entry = join(directory, 'index.ts');
+    const entry = join(component.directory, 'index.ts');
     if (!importsSidecar(await Bun.file(entry).text(), component.name)) {
       missing.push(entry);
     }

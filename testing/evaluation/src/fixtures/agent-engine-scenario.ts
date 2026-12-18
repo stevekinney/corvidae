@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 
 import {
+  createAssetService,
   createBureau,
+  createMemoryAssetStorage,
   type AgentExecutionDriver,
   type AgentExecutionReference,
+  type AssetService,
   type Bureau,
 } from '@lostgradient/bureau';
 import {
@@ -24,7 +28,13 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 import type { Client } from '@temporalio/client';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
-import { createToolbox } from 'armorer';
+import {
+  approvalOnlyPolicy,
+  createProcessLocalApprovalStateStore,
+  createTool,
+  createToolbox,
+} from 'armorer';
+import { z } from 'zod';
 
 import { agentScenarioFixtures, matchesAgentScenario } from './agent-scenarios';
 
@@ -81,6 +91,60 @@ function scriptedAgents() {
         },
       },
     ]),
+    // Publishes the fixture's bytes through Bureau's asset tool, then a publication it refuses.
+    artifact: createScriptedGenerate([
+      {
+        kind: 'respond',
+        response: {
+          content: '',
+          toolCalls: [
+            {
+              name: 'bureau__assets-publish',
+              arguments: { text: artifact.content, mediaType: artifact.mediaType },
+            },
+            {
+              name: 'bureau__assets-publish',
+              arguments: { base64: 'not base64!', mediaType: artifact.mediaType },
+            },
+          ],
+        },
+      },
+      { kind: 'respond', response: { content: 'Published.', toolCalls: [] } },
+    ]),
+  };
+}
+
+const artifact = agentScenarioFixtures['generated-artifact'].input;
+
+/**
+ * The generated-artifact fixture as an engine observes it (COR-3190): the reference the tool
+ * returned and the one the owner resolves through `bureau.assets`, named by the fixture's ID, with
+ * what the resolved bytes are, and the reference a refused publication left.
+ */
+async function sameArtifact(driver: AgentExecutionDriver, assets: AssetService | undefined) {
+  const reference = await start(driver, 'artifact', artifact.run.id, 'Publish the artifact.');
+  const reading = await terminal(driver, reference);
+  assert.equal(reading.status, 'completed');
+  const [published, refused] = reading.result.steps.flatMap((step) => step.results);
+  const assetIdOf = (result: typeof published) => {
+    const answer = result?.outcome === 'success' ? result.result : undefined;
+    return typeof answer === 'object' && answer !== null && 'assetId' in answer
+      ? String(answer.assetId)
+      : null;
+  };
+  const assetId = assetIdOf(published);
+  assert(assetId !== null && assets !== undefined);
+  const resolved = await assets.resolve({ assetId }, { id: principal });
+  assert(resolved.content.kind === 'bytes');
+  const named = (id: string | null) => (id === assetId ? artifact.artifactId : id);
+  return {
+    run: artifact.run,
+    returnedReference: { scope, id: named(assetId) },
+    resolvedReference: { scope, id: named(resolved.descriptor.assetId) },
+    resolvedMediaType: resolved.descriptor.mediaType,
+    resolvedByteLength: resolved.content.bytes.byteLength,
+    resolvedSha256: createHash('sha256').update(resolved.content.bytes).digest('hex'),
+    referenceAfterRejectedPublication: named(assetIdOf(refused)),
   };
 }
 
@@ -252,6 +316,124 @@ async function sameGuardrail(driver: AgentExecutionDriver, agents: Agents) {
   };
 }
 
+/** How long the expiring approval's binding lasts on both engines (COR-3183). */
+const APPROVAL_TTL_MILLISECONDS = 3_000;
+const APPROVAL_SECRET = 'corvidae-evaluation-expiry-secret';
+
+/**
+ * An agent whose one call asks for approval, as both engines hold it (COR-3183): its generation
+ * asks once and would answer a second time only if the session went on, and its `transfer` tool
+ * counts each time it runs. Each engine gets its own copy.
+ */
+function expiringAgent() {
+  const generate = createScriptedGenerate([
+    {
+      kind: 'respond',
+      response: { content: '', toolCalls: [{ name: 'transfer', arguments: { id: 'expiry' } }] },
+    },
+    { kind: 'respond', response: { content: 'The session went on.', toolCalls: [] } },
+  ]);
+  let effects = 0;
+  const transfer = createTool({
+    name: 'transfer',
+    version: '1.0.0',
+    description: 'Moves money, once a person approves it.',
+    input: z.object({ id: z.string() }),
+    policy: approvalOnlyPolicy(() => ({ decision: 'approval', reason: 'Approve the transfer.' })),
+    execute: async ({ id }: { id: string }) => {
+      effects += 1;
+      return `transfer:${id}`;
+    },
+  });
+  return { generate, transfer, effects: () => effects };
+}
+
+/**
+ * What an engine shows of an approval no one decides before its binding lapses (COR-3183): that
+ * it was offered and then no longer was, what a decision after the lapse is answered, how the run
+ * ended, and that the tool never ran and the session took no further step.
+ */
+interface ExpiryObservation {
+  readonly offeredBeforeLapse: boolean;
+  readonly offeredAfterLapse: boolean;
+  readonly lateDecision: { readonly code: string; readonly message: string };
+  readonly outcome: string;
+  readonly results: readonly string[];
+  readonly rows: readonly (string | undefined)[];
+  readonly generations: number;
+  readonly effects: number;
+}
+
+/** How an engine offers, and refuses a late decision on, the expiring approval. */
+interface ExpiryEngine {
+  readonly driver: AgentExecutionDriver;
+  /** The pending review of the run's held call, once it is offered. */
+  offered(reference: AgentExecutionReference): Promise<string | undefined>;
+  /** Whether the review is still offered. */
+  stillOffered(reference: AgentExecutionReference, reviewId: string): Promise<boolean>;
+  /** Waits until the engine has recorded the lapse. */
+  settled(reference: AgentExecutionReference, reviewId: string): Promise<void>;
+  /** An approve after the lapse, answered as Weft's error code and message. */
+  approveLate(
+    reference: AgentExecutionReference,
+    reviewId: string,
+  ): Promise<{ code: string; message: string }>;
+}
+
+/** The same approval, unanswered, through its lapse and a decision after it (COR-3183). */
+async function sameExpiry(
+  engine: ExpiryEngine,
+  agent: ReturnType<typeof expiringAgent>,
+): Promise<ExpiryObservation> {
+  const reference = await start(
+    engine.driver,
+    'expiring',
+    'expiry-start',
+    'Transfer, if approved.',
+  );
+  let reviewId: string | undefined;
+  await waitUntil(
+    async () => {
+      reviewId = await engine.offered(reference);
+      return reviewId !== undefined;
+    },
+    { message: 'the approval to be offered' },
+  );
+  assert(reviewId !== undefined);
+  const id = reviewId;
+  await waitUntil(async () => !(await engine.stillOffered(reference, id)), {
+    message: 'the approval to lapse',
+  });
+  await engine.settled(reference, id);
+  const late = await engine.approveLate(reference, id);
+  const reading = await terminal(engine.driver, reference);
+  return {
+    offeredBeforeLapse: true,
+    offeredAfterLapse: await engine.stillOffered(reference, id),
+    lateDecision: { code: late.code, message: late.message.replaceAll(id, '<review>') },
+    outcome: reading.status,
+    results: reading.result.steps.flatMap((step) => step.results.map((result) => result.outcome)),
+    rows: reading.result.conversation
+      .getMessages()
+      .filter((message) => message.role === 'tool-result')
+      .map((message) => message.toolResult?.outcome),
+    generations: agent.generate.callCount,
+    effects: agent.effects(),
+  };
+}
+
+/** Runs `observe`, and reports a failure without ending the rest of the comparison. */
+async function observed<Value>(observe: () => Promise<Value>): Promise<Value | undefined> {
+  try {
+    return await observe();
+  } catch (error) {
+    process.stderr.write(
+      `The expiry comparison failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+    );
+    return undefined;
+  }
+}
+
 function weftCounter(feeds: Bureau['internals']['runEventFeeds']): CountTerminal {
   const outcomes = new Set<string>([
     RunAbortedEvent.type,
@@ -299,11 +481,22 @@ function temporalCounter(client: Client): CountTerminal {
 
 const ordinary = scriptedAgents();
 const storage = new MemoryStorage();
+const weftAssetStorage = createMemoryAssetStorage();
 const openWeft = () =>
   createBureau({
     id: scope,
     storage,
     durable: true,
+    assets: { storage: weftAssetStorage },
+    // An agent holds Bureau's asset tool as the built-in plugin contributes it.
+    agentsWithBureauTools: {
+      artifact: (tools) =>
+        createAgent({
+          generate: ordinary.artifact,
+          toolbox: createToolbox(Object.values(tools)),
+          stopWhen: stopWhen.noToolCalls(),
+        }),
+    },
     agents: {
       mailbox: createAgent({
         generate: ordinary.mailbox,
@@ -321,6 +514,7 @@ const openWeft = () =>
     },
   });
 let weftGuardrail: Awaited<ReturnType<typeof sameGuardrail>> | undefined;
+let weftArtifact: Awaited<ReturnType<typeof sameArtifact>> | undefined;
 try {
   const first = await openWeft();
   let reference: AgentExecutionReference;
@@ -339,11 +533,70 @@ try {
       weftCounter(reopened.internals.runEventFeeds),
     );
     weftGuardrail = await sameGuardrail(reopened.execution, ordinary);
+    weftArtifact = await sameArtifact(reopened.execution, reopened.assets);
   } finally {
     await reopened.dispose();
   }
 } finally {
   storage[Symbol.dispose]();
+}
+
+// COR-3183: the same approval, unanswered, lapses on Weft. Its own Bureau, so the Weft half
+// above runs as it did.
+const weftExpiryAgent = expiringAgent();
+const weftExpiryStorage = new MemoryStorage();
+let weftExpiry: ExpiryObservation | undefined;
+try {
+  weftExpiry = await observed(async () => {
+    const bureau = await createBureau({
+      id: scope,
+      storage: weftExpiryStorage,
+      durable: true,
+      agents: {
+        expiring: createAgent({
+          generate: weftExpiryAgent.generate,
+          toolbox: createToolbox([weftExpiryAgent.transfer], {
+            approvalSecret: APPROVAL_SECRET,
+            approvalBindingTtlMs: APPROVAL_TTL_MILLISECONDS,
+          }),
+          stopWhen: stopWhen.some(stopWhen.pendingApproval(), stopWhen.noToolCalls()),
+        }),
+      },
+    });
+    try {
+      return await sameExpiry(
+        {
+          driver: bureau.execution,
+          offered: async (reference) =>
+            bureau.reviews.list().find((review) => review.runId === reference.run.id)?.id,
+          stillOffered: async (_reference, reviewId) =>
+            bureau.reviews.list().some((review) => review.id === reviewId),
+          // Weft's expiry pass writes the lapse, which `get` then reads.
+          settled: async (_reference, reviewId) => {
+            await bureau.maintain();
+            const lapsed = await bureau.reviews.get(reviewId);
+            assert.equal(lapsed?.status, 'expired');
+          },
+          approveLate: async (_reference, reviewId) => {
+            try {
+              await bureau.reviews.resolve({ id: reviewId, decision: 'approve', principal });
+            } catch (error) {
+              return {
+                code: String((error as { code?: unknown }).code),
+                message: (error as Error).message,
+              };
+            }
+            throw new Error('Weft approved a review whose approval lapsed.');
+          },
+        },
+        weftExpiryAgent,
+      );
+    } finally {
+      await bureau.dispose();
+    }
+  });
+} finally {
+  weftExpiryStorage[Symbol.dispose]();
 }
 
 const workflowsPath = process.argv[2];
@@ -358,9 +611,16 @@ function generation(agentName: string) {
   if (agentName === 'pending') return native.pending;
   if (agentName === 'completed') return native.completed;
   if (agentName === 'guarded') return native.guarded;
+  if (agentName === 'artifact') return native.artifact;
   return undefined;
 }
 let temporalGuardrail: Awaited<ReturnType<typeof sameGuardrail>> | undefined;
+let temporalArtifact: Awaited<ReturnType<typeof sameArtifact>> | undefined;
+const temporalExpiryAgent = expiringAgent();
+let temporalExpiry: ExpiryObservation | undefined;
+// The Worker's host supplies the asset service, over storage its own `bureau.assets` reads.
+const temporalAssetStorage = createMemoryAssetStorage();
+const workerAssets = await createAssetService({ storage: temporalAssetStorage });
 
 try {
   const worker = await Worker.create({
@@ -368,6 +628,7 @@ try {
     taskQueue,
     connection: environment.nativeConnection,
     activities: createTemporalSessionActivities({
+      assets: workerAssets,
       resolveAgent(request) {
         const generate = generation(request.agentName);
         if (
@@ -380,6 +641,7 @@ try {
         if (request.agentName === 'guarded') {
           return { generate, toolbox: native.guardedToolbox, guardrails: guardedGuardrails };
         }
+        if (request.agentName === 'artifact') return { generate };
         return { generate, toolbox: native.toolbox };
       },
     }),
@@ -387,6 +649,7 @@ try {
   const openTemporal = () =>
     createBureau({
       id: scope,
+      assets: { storage: temporalAssetStorage },
       execution: createTemporalBureauExecution({
         client: environment.client,
         taskQueue,
@@ -407,13 +670,121 @@ try {
       assert.equal(native.tool.callCount, 1);
       await sameCancellation(reopened.execution, native, temporalCounter(environment.client));
       temporalGuardrail = await sameGuardrail(reopened.execution, native);
+      temporalArtifact = await sameArtifact(reopened.execution, reopened.assets);
     } finally {
       await reopened.dispose();
     }
   });
+  // COR-3183: the same approval, unanswered, lapses on Temporal, on a task queue of its own whose
+  // Worker signs approvals with a state store, so the Temporal half above runs as it did.
+  temporalExpiry = await observed(async () => {
+    const expiryQueue = 'corvidae-evaluation-expiry';
+    const approvalStateStore = createProcessLocalApprovalStateStore();
+    const toolbox = createToolbox([temporalExpiryAgent.transfer], {
+      approvalSecret: APPROVAL_SECRET,
+      approvalStateStore,
+      approvalBindingTtlMs: APPROVAL_TTL_MILLISECONDS,
+    });
+    const expiryWorker = await Worker.create({
+      workflowsPath,
+      taskQueue: expiryQueue,
+      connection: environment.nativeConnection,
+      activities: createTemporalSessionActivities({
+        approvalStateStore,
+        resolveAgent: (request) =>
+          request.agentName === 'expiring' && request.revision === definition.revision
+            ? { generate: temporalExpiryAgent.generate, toolbox }
+            : undefined,
+      }),
+    });
+    return expiryWorker.runUntil(async () => {
+      const bureau = await createBureau({
+        id: scope,
+        execution: createTemporalBureauExecution({
+          client: environment.client,
+          taskQueue: expiryQueue,
+          resolveAgent: (name) => (name === 'expiring' ? definition : undefined),
+        }),
+      });
+      const waitOf = (reference: AgentExecutionReference) =>
+        bureau.execution.wait(reference, principal);
+      try {
+        return await sameExpiry(
+          {
+            driver: bureau.execution,
+            offered: async (reference) => {
+              const wait = await waitOf(reference);
+              return wait.status === 'waiting'
+                ? wait.waits.find((open) => open.kind === 'tool-approval')?.reviewId
+                : undefined;
+            },
+            stillOffered: async (reference, reviewId) => {
+              const wait = await waitOf(reference);
+              return (
+                wait.status === 'waiting' && wait.waits.some((open) => open.reviewId === reviewId)
+              );
+            },
+            // The Run lets the call lapse on its own timer, and ends.
+            settled: async (reference) => {
+              await terminal(bureau.execution, reference);
+            },
+            // The driver answers `closed` with the message of Weft's `NOT_FOUND`.
+            approveLate: async (reference, reviewId) => {
+              assert(bureau.execution.review);
+              const answer = await bureau.execution.review(reference, principal, {
+                id: 'expiry-late-approve',
+                reviewId,
+                revision: 1,
+                decision: 'approve',
+              });
+              assert(answer.status === 'closed' && 'message' in answer, JSON.stringify(answer));
+              return { code: 'NOT_FOUND', message: answer.message ?? '' };
+            },
+          },
+          temporalExpiryAgent,
+        );
+      } finally {
+        await bureau.dispose();
+      }
+    });
+  });
 } finally {
+  await workerAssets.shutdown();
   await environment.teardown();
 }
+
+// COR-3183: the same approval, decision and lapse end the same way on both engines: offered, then
+// not, a late approve answered as a review no longer pending, the run's result as the step that
+// asked left it, no further generation, and no effect.
+if (weftExpiry !== undefined && temporalExpiry !== undefined) {
+  try {
+    assert.deepEqual(temporalExpiry, weftExpiry);
+    assert.deepEqual(weftExpiry, {
+      offeredBeforeLapse: true,
+      offeredAfterLapse: false,
+      lateDecision: { code: 'NOT_FOUND', message: 'No pending review with id "<review>"' },
+      outcome: 'completed',
+      results: ['action_required'],
+      rows: ['action_required'],
+      generations: 1,
+      effects: 0,
+    });
+    process.stdout.write('Matched approval expiry on Weft and Temporal.\n');
+  } catch (error) {
+    process.stderr.write(
+      `The engines expired the approval differently: ${error instanceof Error ? error.message : String(error)}\n`,
+    );
+  }
+}
+
+// The same tool publication reads back the same bytes on both engines, and a refused one leaves
+// no reference.
+assert.deepEqual(temporalArtifact, weftArtifact);
+assert.equal(
+  matchesAgentScenario('generated-artifact', weftArtifact),
+  true,
+  JSON.stringify(weftArtifact),
+);
 
 // The same agent and guardrail refuse the same call on both engines, and the tool never runs.
 assert.deepEqual(temporalGuardrail, weftGuardrail);

@@ -10,23 +10,26 @@
    * revision and nothing else; it never touches the selected token. The section carries the
    * latest revision and whether the frame has applied it, for anything that waits on the frame.
    */
-  import { Button, Callout, Segment, SegmentedControl, Select } from '@lostgradient/cinder';
+  import {
+    Button,
+    Callout,
+    Combobox,
+    Segment,
+    SegmentedControl,
+    Select,
+  } from '@lostgradient/cinder';
   import Maximize2 from '@lucide/svelte/icons/maximize-2';
   import Minimize2 from '@lucide/svelte/icons/minimize-2';
   import { onMount, untrack } from 'svelte';
 
   import { ThemePreviewHost } from './theme-preview-host.ts';
+  import ThemePreviewNote from './theme-preview-note.svelte';
   import {
     THEME_PREVIEW_MOTIONS,
     type ThemePreviewColorMode,
     type ThemePreviewMotion,
   } from './theme-preview-message.ts';
-  import {
-    THEME_PREVIEW_CATEGORIES,
-    themePreviewSceneById,
-    themePreviewScenesInCategory,
-    type ThemePreviewCategory,
-  } from './theme-preview-scenes.ts';
+  import { previewOptions } from './theme-preview-selection.ts';
   import type { WorkbenchLayout } from './theme-workbench-layout.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
@@ -59,11 +62,9 @@
     label: MOTION_LABELS[value],
   }));
 
-  const scene = $derived(themePreviewSceneById(workbench.sceneId));
-  const category = $derived(scene?.category ?? 'Components');
-  const scenes = $derived(themePreviewScenesInCategory(category));
-  const categoryOptions = THEME_PREVIEW_CATEGORIES.map((value) => ({ value, label: value }));
-  const sceneOptions = $derived(scenes.map((entry) => ({ value: entry.id, label: entry.title })));
+  // Everything, then the scenes the checks use, then every component that has examples.
+  const showOptions = previewOptions();
+
   // The initial scene is part of the frame URL; later changes arrive as messages, so the
   // frame is never reloaded by a scene change.
   const initialSrc = untrack(
@@ -78,12 +79,16 @@
       workbench.noteFrameLoading();
       sendCurrentState();
     },
-    onApplied: (message) => workbench.noteApplied(message.revision),
+    onApplied: (message) => workbench.noteApplied(message.revision, message.changedPlaces),
     onRejected: (message) =>
       workbench.noteRejected({ code: message.code, message: message.detail }),
   });
 
   function sendCurrentState(): void {
+    // Nothing until the stored theme has opened (evaluated, or failed and fallen back): the
+    // frame's first message is then the theme itself, and the frame waits for it rather than
+    // showing Cinder's own colors first and the theme's a moment later.
+    if (workbench.openedRevision === null) return;
     host.send({
       revision: workbench.revision,
       context: workbench.context,
@@ -97,18 +102,14 @@
     return () => window.removeEventListener('message', host.handleEvent);
   });
 
-  // Send on every revision. The context, scene, and properties are read untracked: the
-  // revision is the single signal that they changed.
+  // Send on every revision, and once when the theme opens. The context, scene, and properties
+  // are read untracked: the revision is the single signal that they changed.
   $effect(() => {
     void workbench.revision;
+    void workbench.openedRevision;
     void frame;
     untrack(sendCurrentState);
   });
-
-  function selectCategory(next: ThemePreviewCategory): void {
-    const first = themePreviewScenesInCategory(next)[0];
-    if (first !== undefined) workbench.selectScene(first.id);
-  }
 
   function setColorMode(colorMode: ThemePreviewColorMode): void {
     workbench.setContext({ colorMode, motion: workbench.requestedContext.motion });
@@ -117,19 +118,10 @@
 
 <!--
   On a phone the note shares one line with Full preview, and a second line went under the
-  editor sheet, so it says only what the preview shows; Apply sits in view in the sheet.
+  editor sheet, so it says only what the preview shows. While the sheet is open the note moves
+  into it, under Apply (theme-workbench.svelte): from the top of the page the half-height sheet
+  covers this line.
 -->
-{#snippet pendingNote(short: boolean)}
-  {#if workbench.livePreview}
-    <p class="preview__stale" data-testid="live-preview" role="status">
-      {short ? 'Previewing your value' : 'Previewing your value. Press Enter or Apply to keep it.'}
-    </p>
-  {:else if workbench.previewIsLastValid}
-    <p class="preview__stale" data-testid="stale-preview" role="status">
-      {short ? 'Not applied yet' : 'Not applied yet. Press Enter or Apply to see your value here.'}
-    </p>
-  {/if}
-{/snippet}
 
 <section
   class="preview"
@@ -142,24 +134,20 @@
 >
   <div class="preview__bar">
     <h2 id="preview-heading" class="sr-only">Preview</h2>
-    <div class="preview__field">
-      <Select
-        id="theme-builder-preview-category"
-        label="Preview category"
-        size="sm"
-        options={categoryOptions}
-        value={category}
-        onchange={(event) => selectCategory(event.currentTarget.value as ThemePreviewCategory)}
-      />
-    </div>
     <div class="preview__field preview__field--wide">
-      <Select
-        id="theme-builder-preview-scene"
-        label="Example"
+      <Combobox
+        id="theme-builder-preview-show"
+        label="Show"
+        presentation="picker"
         size="sm"
-        options={sceneOptions}
+        placeholder="Everything"
+        searchPlaceholder="Search components"
+        options={showOptions}
+        maxVisibleOptions={showOptions.length}
+        groupCountVisible={false}
+        noMatchLabel={(query) => `No component matches “${query}”.`}
         value={workbench.sceneId}
-        onchange={(event) => workbench.selectScene(event.currentTarget.value)}
+        onValueChange={(next) => workbench.selectScene(next)}
       />
     </div>
     <div class="preview__context" role="group" aria-label="Preview context">
@@ -223,14 +211,14 @@
       data-testid="theme-preview-frame"
     ></iframe>
     {#if layout !== 'mobile'}
-      {@render pendingNote(false)}
+      <ThemePreviewNote {workbench} short={false} />
     {/if}
   </div>
   <!-- Under the strip it grows, where the eye already is, and with room for a word. -->
   {#if sizeBar}
     <div class="preview__size">
-      {#if layout === 'mobile'}
-        {@render pendingNote(true)}
+      {#if layout === 'mobile' && !workbench.previewNoteInSheet}
+        <ThemePreviewNote {workbench} short />
       {/if}
       <Button
         variant="secondary"
@@ -251,11 +239,13 @@
 </section>
 
 <style>
+  /* The pane fills its column, and grows past it when its bars and the frame's minimum need more
+     (enlarged text): the column then scrolls the whole pane, with nothing left outside it. */
   .preview {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    min-height: 0;
+    min-height: min-content;
     height: 100%;
   }
   .preview__bar {
@@ -295,7 +285,7 @@
     padding: 12px;
     background: var(--cinder-surface-inset);
   }
-  .preview__stale {
+  .preview :global(.preview__stale) {
     flex: none;
     margin: 0;
     padding: 6px 10px;
@@ -361,7 +351,7 @@
       padding: 8px;
     }
     /* In the bar under the strip: a line of text beside Full preview, not a floating card. */
-    .preview__stale {
+    .preview :global(.preview__stale) {
       position: static;
       flex: 1 1 auto;
       min-width: 0;

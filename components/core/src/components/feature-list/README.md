@@ -44,9 +44,9 @@ The section's title belongs to `Section`: wrap the list in a display `Section` w
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Custom class merged with `.cinder-feature-list`. |
 | `columns` | `2` \| `3` \| `4` | no | `3` | The most columns a `grid` fills; it has fewer as its container narrows. A `list` ignores it. |
-| `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | The heading level of each feature's title. Pick the level under the section's own title. |
 | `iconStyle` | `"tile"` \| `"inline"` | no | `"tile"` | `tile` draws each icon in a small accent-tinted rounded square; `inline` draws a small accent icon before the title. |
 | `presentation` | `"grid"` \| `"list"` | no | `"grid"` | `grid` sets each feature as a title-led block in columns. `list` stacks compact items whose title runs in before the description on one line, for use beside a screenshot. |
+| `headingLevel` | `(opaque)` | no | — | The heading level of each feature's title. Pick the level under the section's own title. Not expressible in JSON Schema; see the component types for the signature. |
 | `items` | `(opaque)` | yes | — | The features, in reading order. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

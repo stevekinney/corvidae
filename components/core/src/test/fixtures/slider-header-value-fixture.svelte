@@ -8,8 +8,8 @@
 </script>
 
 <script lang="ts">
-  import FormField from '../../components/form-field/form-field.svelte';
-  import Slider from '../../components/slider/slider.svelte';
+  import FormField from '@lostgradient/form-field/components/form-field/form-field.svelte';
+  import Slider from '@lostgradient/slider/components/slider/slider.svelte';
 
   let {
     wrapInFormField = false,

@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3314",
+  "branch": "cor-3314-3316",
+  "checkedAt": "f91fc1e946c9d4beb791cf53649aeb04ccf0b732",
+  "briefVersion": "3a0d7db45f54",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "A press sets following=false (COR-2725); the opened output was never rested and the gap stayed under the 200px jump threshold"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "After a press the transcript is never re-rested; latestHidden offers Jump to latest under the threshold; a send returns to the end (pageScrolled in afterSubmit)"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Chat-level tests in chat-pin-through-resize.test.ts fail on old code: jump not visible after a press; scrollTop 300 not 500 after press, send and new rows"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "AC4 as revised by the COR-3314 comment of 2026-12-17: frames either rest with the latest reply's action row in view, or, where a press keeps the transcript in place, offer Jump to latest; no other screen regressed. Compare run on the exact head cited in the handoff"
+    }
+  ]
+}

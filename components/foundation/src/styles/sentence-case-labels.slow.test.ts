@@ -16,10 +16,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'bun:test';
 import { parse } from 'postcss';
 
-import { cinderSource } from './cinder-source.test-support.ts';
+import { cinderSourceDirectories } from './cinder-source.test-support.ts';
 
 // Cinder's stylesheets are spread over this workspace and Cinder's own `src`.
-const sourceDirectories = [fileURLToPath(new URL('..', import.meta.url)), cinderSource()];
+const sourceDirectories = [
+  fileURLToPath(new URL('..', import.meta.url)),
+  ...cinderSourceDirectories(),
+];
 
 type Allowed = { file: string; selector: string; reason: string };
 

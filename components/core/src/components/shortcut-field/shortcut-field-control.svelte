@@ -8,11 +8,11 @@
    */
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import Lock from '@lucide/svelte/icons/lock';
+  import Kbd from '@lostgradient/kbd/components/kbd/kbd.svelte';
 
   import { isApplePlatform } from '../../utilities/shortcut-keys.ts';
 
   import Button from '../button/button.svelte';
-  import Kbd from '../kbd/kbd.svelte';
 
   let {
     value = $bindable<string[]>([]),

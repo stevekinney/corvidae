@@ -2,7 +2,7 @@
  * The theme builder's preview scene manifest.
  *
  * Eight categories, each backed by real Cinder examples from
- * `components/core/src/components/<component>/examples/<scenario>.example.svelte`
+ * `components/examples/src/components/<component>/examples/<scenario>.example.svelte`
  * (`examples: ['button/variants']` names that file). Foundations is a built-in specimen
  * with no example references, and Application composes the Forms, Data, Feedback, and
  * Overlay examples. COR-259's accessibility checks consume `states`: it records, as data,
@@ -330,9 +330,6 @@ export const THEME_PREVIEW_SCENES: readonly ThemePreviewScene[] = [
     },
   },
 ];
-
-/** The builder opens on the richest scene, so most edits show somewhere without choosing one. */
-export const DEFAULT_THEME_PREVIEW_SCENE_ID = 'application/settings-dashboard';
 
 export function themePreviewSceneById(id: string): ThemePreviewScene | undefined {
   return THEME_PREVIEW_SCENES.find((scene) => scene.id === id);

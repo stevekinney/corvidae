@@ -101,7 +101,7 @@ describe('LineChart', () => {
     expect(container.querySelector('tr.cinder-table__row')).not.toBeNull();
     expect(container.querySelector('th.cinder-table__header-cell')).not.toBeNull();
     expect(container.querySelector('td.cinder-table__cell')).not.toBeNull();
-    expect(container.querySelector('table')?.className).not.toContain('cinder-sr-only');
+    expect(container.querySelector('.cinder-sr-only table')).toBeNull();
   });
 
   test('bounds dense fallback rows and discloses sampling in the caption', () => {

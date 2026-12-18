@@ -1,0 +1,2 @@
+/* The stylesheets of `@lostgradient/capability-gate`, in Cinder's cascade order. */
+@import '../components/capability-gate/capability-gate.css';
