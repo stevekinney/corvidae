@@ -23,7 +23,7 @@ import {
   type ThemeContextId,
   type ThemeEnvelope,
 } from './theme-draft-types.ts';
-import { getNode, jsonEquals, setNode } from './theme-override-tree.ts';
+import { getNode, jsonEquals, removeNode, setNode } from './theme-override-tree.ts';
 import type { ThemePreviewContext } from './theme-preview-message.ts';
 import { isAliasValue, overrideValue, sourcePathOf } from './theme-token-edit.ts';
 
@@ -353,8 +353,10 @@ export function applyProposal(
 }
 
 /**
- * The named preset a scale currently shows in a scope: every member overridden with exactly
- * that preset's values. A partial selection, a custom multiplier or a mix is not a preset.
+ * The named preset a scale currently shows in a scope: every member holds exactly that preset's
+ * value, through an override or because the value it inherits already is it. Standard is active
+ * on an untouched theme (UX audit B7). A partial selection, a custom multiplier or a mix is not
+ * a preset.
  */
 export function activePreset(
   envelope: ThemeEnvelope,
@@ -371,9 +373,65 @@ export function activePreset(
       scale,
       factor: preset.factor,
     });
-    if (proposal.rows.length > 0 && proposal.rows.every((row) => row.status === 'applied')) {
+    const holds = (row: ProposalRow): boolean =>
+      row.status === 'applied' ||
+      (row.status === 'new' && jsonEquals(dimensionValue(row.base), dimensionValue(row.proposed)));
+    if (proposal.rows.length > 0 && proposal.rows.every(holds)) {
       return preset.id;
     }
   }
   return null;
+}
+
+/**
+ * What each preset is called on a scale. Compact and Comfortable are density words; on corners
+ * they read as Sharper and Rounder (UX audit B7).
+ */
+export function presetLabel(id: ScalePresetId, scale: string): string {
+  if (scale === 'radius' && id === 'compact') return 'Sharper';
+  if (scale === 'radius' && id === 'comfortable') return 'Rounder';
+  return SCALE_PRESETS.find((preset) => preset.id === id)!.label;
+}
+
+/**
+ * Button's corner tokens, pill-shaped in Cinder (each is radius.full), and the radius step each
+ * takes when buttons follow the corner scale (UX audit B8). Linked rather than copied, so every
+ * later radius preset reaches buttons too.
+ */
+const BUTTON_CORNERS: readonly (readonly [button: string, step: string])[] = [
+  ['button.radius', 'radius.medium'],
+  ['button.radius.xs', 'radius.small'],
+  ['button.radius.sm', 'radius.small'],
+  ['button.radius.md', 'radius.medium'],
+  ['button.radius.lg', 'radius.large'],
+];
+
+const buttonCornerNode = (step: string): JsonObject => ({
+  $type: 'dimension',
+  $value: `{${step}}`,
+});
+
+/** Whether every button corner follows its radius step in this scope. */
+export function buttonsFollowCorners(envelope: ThemeEnvelope, scope: OverrideScope): boolean {
+  return BUTTON_CORNERS.every(([button, step]) =>
+    jsonEquals(
+      getNode(envelope.overrides[scope], sourcePathOf(envelope, button)) ?? null,
+      buttonCornerNode(step),
+    ),
+  );
+}
+
+/** The state with button corners linked to the radius steps, or returned to Cinder's pills. */
+export function withButtonCorners(
+  envelope: ThemeEnvelope,
+  state: EditableState,
+  scope: OverrideScope,
+  follow: boolean,
+): EditableState {
+  let tree = state.overrides[scope];
+  for (const [button, step] of BUTTON_CORNERS) {
+    const path = sourcePathOf(envelope, button);
+    tree = follow ? setNode(tree, path, buttonCornerNode(step)) : removeNode(tree, path);
+  }
+  return { ...state, overrides: { ...state.overrides, [scope]: tree } };
 }

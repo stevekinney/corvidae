@@ -223,11 +223,15 @@ test.describe('the Foundations category', () => {
 test.describe('scale presets', () => {
   const spacing = (page: Page) => page.getByTestId('presets-spacing');
   const proposal = (page: Page) => page.getByTestId('proposal-spacing');
+  /** Turn on Review each value, so a preset lists its values before applying (UX audit B7). */
+  const review = (section: ReturnType<Page['getByTestId']>) =>
+    section.getByRole('button', { name: 'Review each value' }).click();
 
   test('Compact, Standard and Comfortable are reviewed, applied once, and undone as one step', async ({
     page,
   }) => {
     await select(page, 'space.2');
+    await review(spacing(page));
     await spacing(page).getByRole('button', { name: 'Compact (0.75)' }).click();
     await expect(proposal(page)).toContainText('Shared (all modes)');
     await expect(proposal(page).locator('tbody tr')).toHaveCount(19);
@@ -268,6 +272,7 @@ test.describe('scale presets', () => {
     page,
   }) => {
     await select(page, 'space.2');
+    await review(spacing(page));
     await spacing(page).getByRole('button', { name: 'Comfortable (1.25)' }).click();
     await spacing(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(proposal(page)).toHaveCount(0);
@@ -276,17 +281,23 @@ test.describe('scale presets', () => {
     // The radius presets are a family tool of a radius token.
     await select(page, 'radius.medium');
     const radius = page.getByTestId('presets-radius');
+    // Review each value stays on from spacing to radius.
+    await expect(radius.getByRole('button', { name: 'Review each value' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await radius.getByRole('button', { name: 'Standard (1)' }).click();
     await radius.getByRole('button', { name: /^Apply( to \d+ tokens?)?$/ }).click();
     await expect(page.getByTestId('presets-radius-active')).toContainText('Standard');
     await expect(undo(page)).toBeEnabled();
-    await radius.getByRole('button', { name: 'Comfortable (1.25)' }).click();
+    await radius.getByRole('button', { name: 'Rounder (1.25)' }).click();
     await radius.getByRole('button', { name: 'Select all rows' }).click();
     // The chosen preset shows in the preview before Apply, and Cancel puts it back.
     await expect.poll(() => frameVar(page, '--cinder-radius-md')).toBe('0.625rem');
     await expect(page.getByTestId('proposal-preview-note')).toBeVisible();
-    // Beside the preview, the proposal is its own box in the editor column.
+    // Beside the preview, a hairline sets the proposal off in the editor column, not a box.
     await expect(page.getByTestId('proposal-radius')).toHaveCSS('border-top-width', '1px');
+    await expect(page.getByTestId('proposal-radius')).toHaveCSS('border-left-width', '0px');
     // The proposal's hidden table heads stay inside the editor column: the page itself never
     // grows taller than the screen and scrolls the app bar away.
     expect(
@@ -295,7 +306,7 @@ test.describe('scale presets', () => {
     await radius.getByRole('button', { name: 'Cancel' }).click();
     await expect.poll(() => frameVar(page, '--cinder-radius-md')).not.toBe('0.625rem');
     await expect(page.getByTestId('proposal-preview-note')).toHaveCount(0);
-    await radius.getByRole('button', { name: 'Comfortable (1.25)' }).click();
+    await radius.getByRole('button', { name: 'Rounder (1.25)' }).click();
     await radius.getByRole('button', { name: 'Select all rows' }).click();
     await radius.getByRole('button', { name: /^Apply to \d+ tokens$/ }).click();
     await expect.poll(() => frameVar(page, '--cinder-radius-md')).toBe('0.625rem');
@@ -314,7 +325,7 @@ test.describe('scale presets', () => {
     await select(page, 'radius.medium');
     const radius = page.getByTestId('presets-radius');
     await page.getByRole('button', { name: 'Change every radius step at once' }).click();
-    await expect(radius.getByRole('button', { name: 'Compact (0.75)' })).toBeFocused();
+    await expect(radius.getByRole('button', { name: 'Sharper (0.75)' })).toBeFocused();
     await expect(radius.getByRole('heading', { name: 'Radius presets' })).toBeInViewport();
     expect(await pageOverflow()).toBe(0);
     await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeInViewport();
@@ -326,8 +337,7 @@ test.describe('scale presets', () => {
     await select(page, 'radius.medium');
     const radius = page.getByTestId('presets-radius');
     await radius.getByLabel('Radius custom multiplier').fill('3');
-    await radius.getByRole('button', { name: 'Review values' }).click();
-    await radius.getByRole('button', { name: /^Apply( to \d+ tokens?)?$/ }).click();
+    await radius.getByRole('button', { name: 'Apply multiplier' }).click();
     await expect.poll(() => frameVar(page, '--cinder-radius-sm')).toBe('1.125rem');
     const checkbox = page.frameLocator('iframe').locator('input.cinder-checkbox').first();
     const shape = await checkbox.evaluate((node) => ({
@@ -356,6 +366,7 @@ test.describe('scale presets', () => {
     await page.getByLabel('Protect this value').check();
     // The lock is a commit the runtime evaluates first; the proposal is made once it has landed.
     await expect(undo(page)).toBeEnabled();
+    await review(spacing(page));
     await spacing(page).getByRole('button', { name: 'Compact (0.75)' }).click();
     const locked = proposal(page).locator('tr[data-path="space.4"] input[type="checkbox"]');
     await expect(locked).toBeDisabled();
@@ -370,6 +381,10 @@ test.describe('scale presets', () => {
 
   test('the whole preset flow works from the keyboard', async ({ page }) => {
     await select(page, 'space.2');
+    const toggle = spacing(page).getByRole('button', { name: 'Review each value' });
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     const compact = spacing(page).getByRole('button', { name: 'Compact (0.75)' });
     await compact.focus();
     await page.keyboard.press('Enter');
@@ -383,7 +398,7 @@ test.describe('scale presets', () => {
     await page.keyboard.press('Enter');
     await expect.poll(() => frameVar(page, '--cinder-space-4')).toBe('0.75rem');
     expect(await frameVar(page, '--cinder-space-2')).toBe('0.5rem');
-    await expect(page.getByTestId('presets-spacing-active')).toContainText('No named preset');
+    await expect(page.getByTestId('presets-spacing-active')).toContainText('Your own values');
   });
 });
 
@@ -438,7 +453,8 @@ test.describe('labels and layout', () => {
     await resizeAndSettle(page, { width: 390, height: 800 });
     await select(page, 'radius.medium');
     const radius = page.getByTestId('presets-radius');
-    await radius.getByRole('button', { name: 'Comfortable (1.25)' }).click();
+    await radius.getByRole('button', { name: 'Review each value' }).click();
+    await radius.getByRole('button', { name: 'Rounder (1.25)' }).click();
     const radiusProposal = page.getByTestId('proposal-radius');
     await expect(radiusProposal).toBeVisible();
     await expect(radiusProposal).toHaveCSS('border-top-width', '0px');

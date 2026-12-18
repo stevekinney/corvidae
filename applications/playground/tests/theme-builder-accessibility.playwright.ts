@@ -217,6 +217,10 @@ test.describe('axe on every builder surface and state', () => {
     await select(page, 'Foundations', 'space.2');
     await page
       .getByTestId('presets-spacing')
+      .getByRole('button', { name: 'Review each value' })
+      .click();
+    await page
+      .getByTestId('presets-spacing')
       .getByRole('button', { name: 'Compact (0.75)' })
       .click();
     await expect(page.getByTestId('proposal-spacing')).toBeVisible();

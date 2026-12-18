@@ -89,8 +89,7 @@ test('A6: outlines mark only what can be seen, and they and their note go after 
   await selectToken(page, 'Foundations', 'radius.medium');
   const radius = page.getByTestId('presets-radius');
   await radius.getByLabel('Radius custom multiplier').fill('3');
-  await radius.getByRole('button', { name: 'Review values' }).click();
-  await radius.getByRole('button', { name: /^Apply( to \d+ tokens?)?$/ }).click();
+  await radius.getByRole('button', { name: 'Apply multiplier' }).click();
   await waitForPreviewApplied(page);
   const report = page.getByTestId('change-report');
   await expect(report).toContainText(/Changed \d+ places? in the preview/);
@@ -347,3 +346,34 @@ for (const viewport of [
     expect((await frame.boundingBox())!.y).toBe(frameTop);
   });
 }
+
+// UX audit B7 and B8: a corner preset applies at once with Undo beside it, its names are about
+// corners, Standard shows as active on an untouched theme, and buttons can follow the corners.
+test('B7 and B8: a corner preset applies at once, and buttons can follow it', async ({ page }) => {
+  await openBuilder(page, DESKTOP);
+  await selectToken(page, 'Foundations', 'radius.medium');
+  const radius = page.getByTestId('presets-radius');
+  await expect(page.getByTestId('presets-radius-active')).toHaveText('Active: Standard.');
+  await radius.getByRole('button', { name: 'Rounder (1.25)' }).click();
+  await expect(page.getByTestId('proposal-radius')).toHaveCount(0);
+  await expect(page.getByTestId('history-notice')).toHaveText(
+    'Applied Rounder corners. Undo brings it back.',
+  );
+  await expect(page.getByTestId('presets-radius-active')).toHaveText('Active: Rounder.');
+  await waitForPreviewApplied(page);
+  const frame = await previewFrame(page);
+  const buttonCorner = () =>
+    frame
+      .locator('button.cinder-button')
+      .first()
+      .evaluate((node) => getComputedStyle(node).borderTopLeftRadius);
+  // Cinder's buttons are pills, so the preset alone leaves them as they were.
+  expect(Number.parseFloat(await buttonCorner())).toBeGreaterThan(100);
+  await radius.getByLabel('Buttons follow these corners').check();
+  await expect(page.getByTestId('history-notice')).toHaveText(
+    'Buttons now follow the corners. Undo brings it back.',
+  );
+  await waitForPreviewApplied(page);
+  // One of Rounder's steps: small 0.375rem, medium 0.5rem or large 0.75rem, each × 1.25.
+  await expect.poll(buttonCorner).toMatch(/^(7\.5|10|15)px$/);
+});
