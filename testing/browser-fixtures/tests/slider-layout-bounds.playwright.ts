@@ -100,6 +100,39 @@ test.describe('Slider layout bounds', () => {
     }
   });
 
+  test('Shift release keeps previewing until the pointer commits or Escape cancels', async ({
+    page,
+  }) => {
+    await page.goto(SLIDER_ROUTE);
+    const basic = page.locator('#example-mount-basic');
+    const thumb = basic.getByRole('slider', { name: 'Volume' });
+    const saved = basic.getByText(/^Value:/);
+    const track = await requiredBox(basic.locator('.cinder-slider__track'), 'volume track');
+    const right = track.x + track.width - 1;
+    const middle = track.y + track.height / 2;
+
+    await thumb.hover();
+    await page.mouse.down();
+    await page.keyboard.down('Shift');
+    await page.mouse.move(right, middle);
+    await page.keyboard.up('Shift');
+    await expect(thumb).toHaveAttribute('aria-valuenow', '100');
+    await expect(saved).toHaveText('Value: 40');
+    await page.keyboard.press('Escape');
+    await expect(thumb).toHaveAttribute('aria-valuenow', '40');
+    await page.mouse.move(track.x + 1, middle);
+    await page.mouse.up();
+    await expect(thumb).toHaveAttribute('aria-valuenow', '40');
+    await expect(saved).toHaveText('Value: 40');
+
+    await thumb.hover();
+    await page.mouse.down();
+    await page.mouse.move(right, middle);
+    await expect(saved).toHaveText('Value: 40');
+    await page.mouse.up();
+    await expect(saved).toHaveText('Value: 100');
+  });
+
   test('pointer endpoints match min max in both directions', async ({ page }) => {
     await page.goto(SLIDER_ROUTE, { waitUntil: 'load' });
     await page.waitForLoadState('networkidle');
