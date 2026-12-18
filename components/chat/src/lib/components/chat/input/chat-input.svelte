@@ -2000,7 +2000,7 @@
                   {#snippet action()}
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="ghost-danger"
                       size="xs"
                       quiet
                       iconOnly
@@ -2046,7 +2046,7 @@
                        Its name says which file, so it is not only "Remove" to a screen reader. -->
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant={failureLine.action === 'retry' ? 'ghost' : 'ghost-danger'}
                     size="xs"
                     quiet
                     iconOnly
