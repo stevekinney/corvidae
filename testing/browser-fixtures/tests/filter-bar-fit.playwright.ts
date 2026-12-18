@@ -500,6 +500,18 @@ test.describe('FilterBar folded Status select at 200% text (WCAG 1.4.4)', () => 
     // A bar about as wide as the select needs for its value alone, not for "Status:" as well.
     await setBarWidth(bar, 220);
     await expect(bar).toHaveAttribute('data-cinder-layout', 'narrow');
+    const geometry = await bar.evaluate((element) => {
+      const select = element.querySelector('.cinder-filter-bar__segments-select');
+      const text = element.querySelector(
+        '.cinder-filter-bar__segments-select .cinder-select__text',
+      );
+      const prefix = text?.querySelector('.cinder-select__prefix');
+      const value = text?.querySelector('.cinder-select__value');
+      const width = (part: Element | null | undefined): number =>
+        Math.round((part?.getBoundingClientRect().width ?? -1) * 10) / 10;
+      return `bar ${width(element)} select ${width(select)} text ${width(text)} prefix ${width(prefix)} value ${width(value)}`;
+    });
+    console.log(`status select geometry: ${geometry}`);
     await expect.poll(() => statusTrigger(bar).then((state) => state.prefixShown)).toBe(false);
     expect(await statusTrigger(bar)).toMatchObject({
       valueText: 'All 19',

@@ -57,6 +57,7 @@
     <DurationField
       id="phone-card-not-set-duration"
       label="Timeout"
+      size="sm"
       units={WORD_UNITS}
       unit="minutes"
       value={null}

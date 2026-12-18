@@ -109,6 +109,15 @@ test.describe('FilterBar menu rows on a phone', () => {
             menu: [rect.left, rect.right, rect.top, rect.bottom],
             menuScroll: [element.scrollWidth, element.clientWidth],
             page: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+            pastViewport: [...document.querySelectorAll('body *')]
+              .filter(
+                (candidate) => candidate.getBoundingClientRect().right > window.innerWidth + 0.5,
+              )
+              .slice(0, 6)
+              .map(
+                (candidate) =>
+                  `${candidate.tagName.toLowerCase()}.${String(candidate.getAttribute('class')).slice(0, 60)} ${Math.round(candidate.getBoundingClientRect().right)}`,
+              ),
             removes: removes.map((button) => {
               const target = button.getBoundingClientRect();
               return [target.left, target.right, target.top, target.bottom];
