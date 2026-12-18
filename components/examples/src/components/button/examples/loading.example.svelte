@@ -16,6 +16,6 @@
 </script>
 
 <div class="example-preview-row">
-  <Button variant="primary" label="Saving..." loading />
+  <Button variant="primary" label="Saving…" loading />
   <Button variant="primary" label="Save changes" {loading} onclick={handleClick} />
 </div>

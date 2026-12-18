@@ -638,8 +638,65 @@ test('B13 on a phone: the grid’s hint says it scrolls sideways only when it do
   await expect(scroller.locator('tbody tr')).toHaveCount(9);
   expect(await scroller.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
   await expect(hint).toContainText(sideways);
+
+  // Tab through the first row and back to the second: each focused cell, ring and all, is
+  // brought inside the scroll box, whichever side it was hidden past.
+  const ringInside = () =>
+    page.evaluate(() => {
+      const cell = document.activeElement as HTMLElement;
+      const scroller = cell.closest<HTMLElement>('.matrix__scroll')!;
+      const box = scroller.getBoundingClientRect();
+      const rect = cell.getBoundingClientRect();
+      // The ring's reach past the cell, which the scroller keeps as its padding.
+      const ring = parseFloat(getComputedStyle(scroller).paddingInlineStart);
+      return rect.left - ring >= box.left - 0.5 && rect.right + ring <= box.right + 0.5;
+    });
+  await scroller.locator('td[data-cell="primary/xs"] button').focus();
+  for (const cell of ['primary/sm', 'primary/md', 'primary/lg', 'secondary/xs']) {
+    await page.keyboard.press('Tab');
+    await expect(scroller.locator(`td[data-cell="${cell}"] button`)).toBeFocused();
+    await expect.poll(ringInside).toBe(true);
+  }
+
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(hint).not.toContainText(sideways);
+});
+
+// Two Cinder defects the grid brought into view: a one-digit count badge was narrower than tall,
+// and a link button's label reached past its box at 200% text, having no padding to absorb the
+// label's overhang.
+test('the Button page: a one-digit badge is round, and a link keeps its label inside at 200% text', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/theme-builder/preview?scene=component:button');
+  const badge = page.locator('[data-example="button/top-bar-icons"] .cinder-badge').first();
+  await expect(badge).toBeVisible();
+  const box = await badge.evaluate((node) => {
+    node.textContent = '1';
+    const rect = node.getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  });
+  expect(box.width).toBeGreaterThanOrEqual(box.height);
+
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  const links = page.locator('td[data-cell^="link/"] button');
+  await expect(links).toHaveCount(4);
+  const outside = await links.evaluateAll((buttons) =>
+    buttons.flatMap((button) => {
+      const label = button.querySelector('.cinder-button__label')!;
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const text = range.getBoundingClientRect();
+      const rect = button.getBoundingClientRect();
+      return text.top >= rect.top - 0.5 && text.bottom <= rect.bottom + 0.5
+        ? []
+        : [
+            `${button.closest('td')?.dataset.cell}: ${text.top}..${text.bottom} in ${rect.top}..${rect.bottom}`,
+          ];
+    }),
+  );
+  expect(outside).toEqual([]);
 });
 
 // UX audit B12: Find a token names the tokens a part of the preview reads, by pointer or by

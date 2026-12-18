@@ -39,6 +39,15 @@
   let boxWidth = $state(0);
   let tableWidth = $state(0);
   const scrolls = $derived(tableWidth > boxWidth + 1);
+  /*
+   * Chromium leaves a focused cell that is partly or wholly past the scroll box where it is, ring
+   * and all, so a Tab into the larger sizes brings the cell into view, its ring clear of the edge
+   * (the scroll padding).
+   */
+  function reveal(event: FocusEvent): void {
+    if (event.target instanceof HTMLElement)
+      event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
 </script>
 
 <section class="matrix" aria-labelledby={`${prefix}-title`} data-testid="component-matrix">
@@ -49,7 +58,7 @@
   </p>
   {#await loading then Drawn}
     {@const Cell = Drawn as Component<Record<string, unknown>>}
-    <div class="matrix__scroll" bind:clientWidth={boxWidth}>
+    <div class="matrix__scroll" bind:clientWidth={boxWidth} onfocusin={reveal}>
       <table class="matrix__table" bind:offsetWidth={tableWidth}>
         {#if matrix.columns !== null}
           <thead>
@@ -129,6 +138,7 @@
     --_matrix-ring-room: calc(var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px));
     padding: var(--_matrix-ring-room);
     margin: calc(-1 * var(--_matrix-ring-room));
+    scroll-padding-inline: var(--_matrix-ring-room);
   }
   .matrix__table {
     border-collapse: collapse;

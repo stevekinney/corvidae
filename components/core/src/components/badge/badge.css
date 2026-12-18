@@ -68,12 +68,18 @@
     font-size: var(--cinder-text-2xs);
     padding: 0 var(--cinder-space-1);
     line-height: 0.875rem;
+    /* A one-digit count is at least as wide as the badge is tall, so it reads as a round count
+       and not a sliver: the line and both borders. */
+    min-inline-size: calc(0.875rem + 2px);
+    justify-content: center;
   }
 
   .cinder-badge[data-cinder-size='sm'] {
     font-size: var(--cinder-text-2xs, 0.625rem);
     padding: 0 var(--cinder-space-1);
     line-height: 1rem;
+    min-inline-size: calc(1rem + 2px);
+    justify-content: center;
   }
 
   .cinder-badge[data-cinder-size='md'] {
