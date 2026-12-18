@@ -644,9 +644,11 @@ describe('BarChart', () => {
 
   test('chart legend buttons keep full-strength borders and local chart surfaces', async () => {
     const chartStylesheets = await Promise.all(
-      ['../area-chart/area-chart.css', './bar-chart.css', '../line-chart/line-chart.css'].map(
-        (path) => Bun.file(cinderPath(path, import.meta.url)).text(),
-      ),
+      [
+        '../../../../chart/src/components/area-chart/area-chart.css',
+        '../../../../chart/src/components/bar-chart/bar-chart.css',
+        '../../../../chart/src/components/line-chart/line-chart.css',
+      ].map((path) => Bun.file(cinderPath(path, import.meta.url)).text()),
     );
 
     for (const stylesheet of chartStylesheets) {

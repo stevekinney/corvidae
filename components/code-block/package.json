@@ -15,7 +15,8 @@
     "./*/constraints": "./.metadata/*/constraints.json",
     "./_internal/*": "./src/_internal/*",
     "./components/*": "./src/components/*",
-    "./highlighters/*": "./src/highlighters/*"
+    "./highlighters/*": "./src/highlighters/*",
+    "./test/*": "./src/test/*"
   },
   "scripts": {
     "types": "bun ../../packages/component-tooling/scripts/emit-declarations.ts",

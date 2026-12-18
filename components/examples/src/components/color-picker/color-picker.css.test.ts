@@ -58,9 +58,11 @@ function lightDarkArms(value: string): [string, string] {
 }
 
 const tokensCss = loadCss(import.meta.resolve('@lostgradient/tokens/tokens-base.css'));
-const colorPickerCss = loadCss('./color-picker.css');
-const colorFieldCss = loadCss('../color-field/color-field.css');
-const inputCss = loadCss('../input/input.css');
+const colorPickerCss = loadCss(
+  '../../../../color-picker/src/components/color-picker/color-picker.css',
+);
+const colorFieldCss = loadCss('../../../../color-field/src/components/color-field/color-field.css');
+const inputCss = loadCss('../../../../input/src/components/input/input.css');
 
 test('format controls keep their intended styling after copy-button styles load', () => {
   expect(colorPickerCss).toContain('.cinder-color-picker .cinder-color-picker__format');
@@ -114,7 +116,9 @@ test('composed color controls aggregate their dependency styles for à-la-carte 
     "@import '@lostgradient/copy-button/components/copy-button/copy-button.css'",
   );
 });
-const colorSwatchPickerCss = loadCss('../color-swatch-picker/color-swatch-picker.css');
+const colorSwatchPickerCss = loadCss(
+  '../../../../color-swatch-picker/src/components/color-swatch-picker/color-swatch-picker.css',
+);
 
 describe('color checker tokens', () => {
   test('checkerboard tokens keep the light arm and define a distinct dark arm', () => {

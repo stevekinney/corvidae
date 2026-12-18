@@ -23,7 +23,9 @@ function loadCss(relativePath: string): string {
   return readFileSync(fullPath, 'utf8');
 }
 
-const commandItemCss = loadCss('./command-item.css');
+const commandItemCss = loadCss(
+  '../../../../command-menu/src/components/command-item/command-item.css',
+);
 const root = parse(commandItemCss);
 
 /**

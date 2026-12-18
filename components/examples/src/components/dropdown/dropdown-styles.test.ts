@@ -9,7 +9,12 @@ import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { describe, expect, test } from 'bun:test';
 import { parse, type Rule } from 'postcss';
 
-const dropdownCss = readFileSync(fileURLToPath(new URL('./dropdown.css', import.meta.url)), 'utf8');
+const dropdownCss = readFileSync(
+  fileURLToPath(
+    new URL('../../../../dropdown/src/components/dropdown/dropdown.css', import.meta.url),
+  ),
+  'utf8',
+);
 
 function ruleFor(selector: string): Rule | undefined {
   let match: Rule | undefined;

@@ -698,7 +698,13 @@ describe('JsonDiffViewer public exports', () => {
   });
 
   test('the stylesheet stacks the value under a long key in a narrow viewer and centres the empty state', () => {
-    const css = readFileSync(new URL('./json-diff-viewer.css', import.meta.url), 'utf8');
+    const css = readFileSync(
+      new URL(
+        '../../../../json-diff-viewer/src/components/json-diff-viewer/json-diff-viewer.css',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(css).toMatch(/\.cinder-json-diff-viewer \{[^}]*container-type: inline-size/);
     expect(css).toMatch(/@container \(width < 30rem\)\s*\{[^@]*grid-column: 2/);
     expect(css).toMatch(

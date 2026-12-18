@@ -10,7 +10,10 @@ import { parse } from 'postcss';
 const sites: ReadonlyArray<readonly [file: string, selector: string]> = [
   ['../../../calendar/src/components/calendar/calendar.css', '.cinder-calendar__day'],
   ['../../../calendar/src/components/calendar/calendar.css', '.cinder-calendar__header'],
-  ['event-calendar/event-calendar.css', '.cinder-event-calendar__day'],
+  [
+    '../../../event-calendar/src/components/event-calendar/event-calendar.css',
+    '.cinder-event-calendar__day',
+  ],
   [
     '../../../floating-action/src/components/floating-action/floating-action.css',
     ".cinder-floating-action[data-cinder-size='sm']",
@@ -30,10 +33,16 @@ const sites: ReadonlyArray<readonly [file: string, selector: string]> = [
     '../../../kbd/src/components/kbd/kbd.css',
     '.cinder-button .cinder-kbd, .cinder-button .cinder-kbd[data-cinder-size]',
   ],
-  ['navigation-bar/navigation-bar.css', '.cinder-navigation-bar'],
+  [
+    '../../../navigation-bar/src/components/navigation-bar/navigation-bar.css',
+    '.cinder-navigation-bar',
+  ],
   ['../../../pin-input/src/components/pin-input/pin-input.css', '.cinder-pin-input__segment'],
-  ['choice-grid-item/choice-grid-item.css', ".cinder-choice-grid-item[data-cinder-size='sm']"],
-  ['data-grid/data-grid.css', '.cinder-data-grid__sort-priority'],
+  [
+    '../../../choice-grid/src/components/choice-grid-item/choice-grid-item.css',
+    ".cinder-choice-grid-item[data-cinder-size='sm']",
+  ],
+  ['../../../data-grid/src/components/data-grid/data-grid.css', '.cinder-data-grid__sort-priority'],
 ];
 
 /** The declared properties of every rule whose normalised selector list equals `selector`. */

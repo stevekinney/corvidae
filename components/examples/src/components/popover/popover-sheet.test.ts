@@ -150,7 +150,9 @@ describe('Popover sheetBelow', () => {
   });
 
   test('the sheet title adds no inline padding past the panel padding', async () => {
-    const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../popover/src/components/popover/popover.css', import.meta.url),
+    ).text();
     const start = css.indexOf('.cinder-popover__sheet-title {');
     const rule = css.slice(start, css.indexOf('}', start));
     expect(rule).not.toContain('padding-inline');
@@ -170,7 +172,9 @@ describe('Popover sheetBelow', () => {
   // page-wide shadow in the backdrop colour made it read as modal while the page stayed live, and
   // the handle promised a drag the sheet does not have.
   test('the docked sheet css spans the viewport, lifts its edge, and neither dims the page nor draws a handle', async () => {
-    const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../popover/src/components/popover/popover.css', import.meta.url),
+    ).text();
     const docked = css.slice(css.indexOf(".cinder-popover[data-cinder-sheet='docked'] {"));
     const rule = docked.slice(0, docked.indexOf('}'));
     expect(rule).toContain('max-inline-size: none;');
@@ -387,7 +391,9 @@ describe('sheetBelow in the pickers', () => {
 
 describe('Popover docked sheet edge', () => {
   test('the docked sheet draws its top edge in the strong tier so it shows in light', async () => {
-    const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../popover/src/components/popover/popover.css', import.meta.url),
+    ).text();
     const docked = css.slice(css.indexOf(".cinder-popover[data-cinder-sheet='docked'] {"));
     expect(docked.slice(0, docked.indexOf('}'))).toContain(
       'border-block-start-color: var(--cinder-border-strong);',
@@ -436,7 +442,9 @@ describe('Popover docked sheet way out', () => {
   });
 
   test('the open trigger reads as pressed through a variant-independent overlay', async () => {
-    const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../popover/src/components/popover/popover.css', import.meta.url),
+    ).text();
     expect(css).toMatch(
       /\.cinder-popover__trigger\[data-cinder-portal-owner\]\s*>\s*\[aria-expanded='true'\]\s*\{[^}]*background-image:/s,
     );

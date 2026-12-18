@@ -73,7 +73,7 @@ describe('coarse pointers get a real touch box without enlarging the painted con
   const read = (path: string) => readFileSync(cinderPath(path, import.meta.url), 'utf8');
   const tokens = read(import.meta.resolve('@lostgradient/tokens/tokens-base.css'));
   const foundation = read(import.meta.resolve('@lostgradient/foundation/foundation.css'));
-  const buttonCss = read('../components/button/button.css');
+  const buttonCss = read('../../../button/src/components/button/button.css');
 
   // happy-dom cannot evaluate `(pointer: coarse)`, so the coarse run applies those blocks
   // unconditionally (`@media all`); the fine run is the stylesheet as authored.

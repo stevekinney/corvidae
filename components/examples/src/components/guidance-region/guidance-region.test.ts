@@ -118,7 +118,13 @@ describe('GuidanceRegion', () => {
   });
 
   test('the popover lays out its text and its action, with a default-size action at the end', () => {
-    const source = readFileSync(new URL('./guidance-region.svelte', import.meta.url), 'utf8');
+    const source = readFileSync(
+      new URL(
+        '../../../../guidance-region/src/components/guidance-region/guidance-region.svelte',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(source).toMatch(/<Stack gap="var\(--cinder-space-3\)">[\s\S]*justify="end"/);
     expect(source).not.toContain('<Button size="sm"');
   });

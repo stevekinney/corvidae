@@ -42,9 +42,9 @@ const { tick, flushSync } = await import('svelte');
 const { pushEscapeHandler, resetEscapeStack } =
   await import('@lostgradient/foundation/_internal/overlay.ts');
 const { default: CommandMenuHostFixture } =
-  await import('../../test/fixtures/command-menu-host-fixture.svelte');
+  await import('../../../../command-menu/src/test/fixtures/command-menu-host-fixture.svelte');
 const { default: CommandMenuFixture } =
-  await import('../../test/fixtures/command-menu-fixture.svelte');
+  await import('../../../../command-menu/src/test/fixtures/command-menu-fixture.svelte');
 
 function queryMenu() {
   return document.body.querySelector<HTMLElement>('.cinder-command-menu');
@@ -82,7 +82,12 @@ function commandMenuRootDeclarationPropertiesFromCss(css: string) {
 }
 
 async function commandMenuRootDeclarationProperties() {
-  const css = await Bun.file(new URL('./command-menu.css', import.meta.url)).text();
+  const css = await Bun.file(
+    new URL(
+      '../../../../command-menu/src/components/command-menu/command-menu.css',
+      import.meta.url,
+    ),
+  ).text();
 
   return commandMenuRootDeclarationPropertiesFromCss(css);
 }
@@ -161,7 +166,12 @@ describe('CommandMenu', () => {
     // The listbox is the element the host's `aria-controls` names, so it scrolls.
     // The panel stays a flex column so the viewport-fitted `max-block-size` that the
     // anchored overlay writes onto it still bounds the list.
-    const css = await Bun.file(new URL('./command-menu.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL(
+        '../../../../command-menu/src/components/command-menu/command-menu.css',
+        import.meta.url,
+      ),
+    ).text();
     const declarations = (selector: string): Map<string, string> => {
       const found = new Map<string, string>();
       parse(css).walkRules((rule) => {
@@ -184,7 +194,12 @@ describe('CommandMenu', () => {
 
   test('the panel insets its rows on the sides as well as top and bottom', async () => {
     // With no side padding the highlighted row's outline sat on the panel's own border.
-    const css = await Bun.file(new URL('./command-menu.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL(
+        '../../../../command-menu/src/components/command-menu/command-menu.css',
+        import.meta.url,
+      ),
+    ).text();
     let padding: string | undefined;
     parse(css).walkRules((rule) => {
       if (rule.selector.trim() !== '.cinder-command-menu') return;

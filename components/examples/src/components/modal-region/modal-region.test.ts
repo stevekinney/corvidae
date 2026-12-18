@@ -8,15 +8,20 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { cleanup, render } = await import('@testing-library/svelte');
-const { default: ModalRegion } = await import('./modal-region.svelte');
-const { default: ModalRegionHost } = await import('./modal-region-host.test.svelte');
+const { default: ModalRegion } =
+  await import('../../../../modal-region/src/components/modal-region/modal-region.svelte');
+const { default: ModalRegionHost } =
+  await import('../../../../modal-region/src/components/modal-region/modal-region-host.test.svelte');
 type ModalApi = import('@lostgradient/foundation/_internal/modal-context.ts').ModalApi;
 
 afterEach(cleanup);
 
 describe('ModalRegion', () => {
   test('standalone entrypoint imports Button styles for confirmations', () => {
-    const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
+    const source = readFileSync(
+      new URL('../../../../modal-region/src/components/modal-region/index.ts', import.meta.url),
+      'utf8',
+    );
     expect(source).toContain("import '@lostgradient/button/components/button/button.css';");
   });
 
@@ -45,13 +50,25 @@ describe('ModalRegion', () => {
   });
 
   test('exposes dedicated title and scoped custom-content controls', () => {
-    const source = readFileSync(new URL('./modal-region.svelte', import.meta.url), 'utf8');
+    const source = readFileSync(
+      new URL(
+        '../../../../modal-region/src/components/modal-region/modal-region.svelte',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(source).toContain('title: options.title');
     expect(source).toContain('modal={{');
   });
 
   test('canonical example consumes modal context and opens a confirmation', () => {
-    const example = readFileSync(new URL('./modal-region.examples.json', import.meta.url), 'utf8');
+    const example = readFileSync(
+      new URL(
+        '../../../../modal-region/src/components/modal-region/modal-region.examples.json',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(example).toContain('useModal()');
     expect(example).toContain('modal.confirm(');
   });
@@ -69,7 +86,13 @@ describe('ModalRegion', () => {
   });
 
   test('deduplicates only unsettled requests and keys exit instances uniquely', () => {
-    const source = readFileSync(new URL('./modal-region.svelte', import.meta.url), 'utf8');
+    const source = readFileSync(
+      new URL(
+        '../../../../modal-region/src/components/modal-region/modal-region.svelte',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(source).toContain('entry.id === id && !entry.settled');
     expect(source).toContain('key: ++sequence');
     expect(source).toContain('{#each entries as entry (entry.key)}');
@@ -83,7 +106,13 @@ describe('ModalRegion', () => {
   });
 
   test('reopened stable-id confirmations bind callbacks to the new promise entry', () => {
-    const source = readFileSync(new URL('./modal-region.svelte', import.meta.url), 'utf8');
+    const source = readFileSync(
+      new URL(
+        '../../../../modal-region/src/components/modal-region/modal-region.svelte',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(source).toContain(
       'candidate.id === id && candidate.promise === promise && !candidate.settled',
     );
@@ -92,14 +121,26 @@ describe('ModalRegion', () => {
   });
 
   test('does not repurpose an active custom modal when confirming the same stable id', () => {
-    const source = readFileSync(new URL('./modal-region.svelte', import.meta.url), 'utf8');
+    const source = readFileSync(
+      new URL(
+        '../../../../modal-region/src/components/modal-region/modal-region.svelte',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(source).toContain(
       'if (existing && !existing.confirmation) return Promise.resolve(false);',
     );
   });
 
   test('resolves custom modal dismissal paths as undefined', () => {
-    const source = readFileSync(new URL('./modal-region.svelte', import.meta.url), 'utf8');
+    const source = readFileSync(
+      new URL(
+        '../../../../modal-region/src/components/modal-region/modal-region.svelte',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(source).toContain(
       'if (entry) finishEntry(entry.key, entry.confirmation ? false : undefined)',
     );
