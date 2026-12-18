@@ -43,7 +43,7 @@ When a top navigation bar collapses behind a `menuToggle`, activating an enabled
 
 ### Hosting a MegaMenu
 
-The `items` snippet can render a [`MegaMenu`](../mega-menu/README.md) beside `NavigationItem`s, which is how a marketing header gets a Products panel. Three rules apply:
+The `items` snippet can render a [`MegaMenu`](../../../../mega-menu/src/components/mega-menu/README.md) beside `NavigationItem`s, which is how a marketing header gets a Products panel. Three rules apply:
 
 - Give the MegaMenu its own `label`, such as `Products`. It is a nested `nav` landmark, so the default `Main navigation` would repeat the bar's name.
 - Choose the panel placement from the `variant` the bar passes: `viewportPlacement={variant === 'mobile' ? 'inline' : 'overlay'}`. The overlay hangs under the 3.5rem bar on wide screens, while the collapsed mobile panel scrolls and needs the panel in flow.

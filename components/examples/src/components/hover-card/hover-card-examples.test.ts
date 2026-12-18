@@ -45,7 +45,9 @@ describe('HoverCard round-two fixes', () => {
   });
 
   test('the card is as wide as its content up to the cap, so its text wraps at the card width', async () => {
-    const css = await Bun.file(new URL('./hover-card.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../hover-card/src/components/hover-card/hover-card.css', import.meta.url),
+    ).text();
     expect(css).toMatch(
       /\.cinder-hover-card \{[^}]*width: max-content;[^}]*max-width: min\(20rem/s,
     );
