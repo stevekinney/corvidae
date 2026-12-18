@@ -39,7 +39,7 @@ type FromColor = {
  * measures them opaque, so a translucent main color would be fitted as one color and kept as
  * another, a see-through fill under its label. Said rather than dropped.
  */
-export const TRANSLUCENT_PALETTE_MESSAGE =
+const TRANSLUCENT_PALETTE_MESSAGE =
   'A whole palette is drawn from an opaque color. Remove the transparency, or choose Current color mode in Apply to.';
 
 const isTranslucent = (color: DtcgColor): boolean => (color.alpha ?? 1) < 1;
