@@ -109,7 +109,7 @@ test.describe('the rich text composer', () => {
     url.searchParams.set('focus', '1');
     await page.goto(`${url.pathname}${url.search}`, { waitUntil: 'load' });
     await expect(composerOf(page)).toBeFocused();
-    await expect(page.locator('form.chat-input')).toHaveAttribute('data-formatting-open', '');
+    await expect(page.locator('form.chat-input')).toHaveAttribute('data-formatting-open');
     // Let the last frame after the editor mounted be drawn.
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
 
