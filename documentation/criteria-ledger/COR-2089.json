@@ -1,44 +1,44 @@
 {
   "issue": "COR-2089",
   "branch": "cor-2089",
-  "checkedAt": "ffbf404b466616f13c259697191becf7a36c4300",
+  "checkedAt": "ecc9428c6a96dafcc907cf41c5634b662616940c",
   "briefVersion": "0bb62123b580",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "COR-2089 AC1",
       "status": "met-on-branch",
-      "evidence": "families.json layer 2: 24 families, every components/<family> directory exists, and git ls-files components/core/src/components lists nothing (scratch final/ac1-check.txt, plus layer table in the handoff)."
+      "evidence": "families.json layer 2: 24 families, every components/<family> directory exists, and git ls-files components/core/src/components lists nothing (scratch final/ac1-check.txt). derive-families.ts re-derived on the base first: 197 packages in 10 layers (2, 79, 24, 14, 37, 19, 10, 7, 4, 1), 24 multi-component families; the refresh picked up two files main added since the layer-1 derivation (commit 4b0985244e), and D2 later made markdown and markdown-field one family, markdown-view (layer 6 has 19 families, not 20); no cycle appeared and no family changed layer otherwise; derive-families.ts --check passes at the final tree."
     },
     {
       "id": "COR-2089 AC2",
       "status": "met-on-branch",
-      "evidence": "bunx turbo run lint typecheck test --filter='./components/*' (plus component-tooling and playground) exits 0, 1011 of 1011 tasks at the final tree (scratch ac2-run10.log; earlier runs ac2-run1..9.log kept, with the failures each found fixed)."
+      "evidence": "bunx turbo run lint typecheck test --filter='./components/*' --filter=@lostgradient/component-tooling --filter=@lostgradient/playground exits 0, 1010 of 1010 tasks at ecc9428c6a (scratch ac2-run12.log; earlier runs ac2-run1..11 kept, with the failures each found fixed; one task fewer than the 1011 of ac2-run10 because app-bar's only test moved to examples, so app-bar has no test task). Also green at the same tree: //#test:self (3151 pass), root test:self:slow files npm-consumable-release (70 s) and pack-foundation-vendoring (53 s), cinder-generated-recovery, ci-browser-cache-inputs, workspace-contract, ensure-cinder-owned; core test:slow 103 pass, component-tooling test:slow 28 pass, playground test:slow all pass, examples test:slow 66 pass, tokens test:slow pass; lint:root and typecheck:root exit 0 (scratch lane-*.log)."
     },
     {
       "id": "COR-2089 AC3",
       "status": "met-on-branch",
-      "evidence": "export-names.ts components/core/src/index.ts is byte-identical to the base 9bf7a69125 (scratch final/export-names-base.txt vs export-names-head3.txt, cmp exit 0)."
+      "evidence": "export-names.ts components/core/src/index.ts is byte-identical to the base 9bf7a69125 (scratch final/export-names-base.txt vs export-names-head4.txt, cmp exit 0)."
     },
     {
       "id": "COR-2089 AC4",
-      "status": "met-on-branch",
-      "evidence": "css-fingerprint all.css and index.css (full and shipping entries) and --rules are byte-identical to the base (scratch final/css-fingerprint-*.txt, css-rules-*.txt); resolved theme hashes are part of that output; the packed tarball was built and checked (scratch release/)."
+      "status": "not-met",
+      "evidence": "Local parity evidence is complete: css-fingerprint all.css and index.css (full and shipping entries) and --rules are byte-identical to the base (scratch final/css-fingerprint-base.txt vs css-fingerprint-head4.txt, css-rules-base.txt vs css-rules-head4.txt; resolved theme hashes are part of that output), and the packed tarball was built and checked. Pending, not claimed: the hosted design-review scoped comparison the brief's Constraints name; the coordinator runs it at delivery."
     },
     {
       "id": "COR-2089 AC5",
       "status": "met-on-branch",
-      "evidence": "css-serving-parity.ts is deleted on main (brief note), so the comparison is the throwaway recorder and comparator in scratch. Dev: 250 URLs on each side, 199 identical, 51 differ only in @import URLs, 0 disallowed (ac5/dev-compare.txt). Static export: 244 URLs, 172 identical, 72 differ only in @import URLs and the build digest in absolute asset URLs, 0 disallowed (ac5/static-compare.txt). The two comparisons were taken at 4aa6f05e51, before the last code commit (the base build was removed afterwards, so they cannot be repeated); the playground bun run build was repeated at ffbf404b46 and exits 0 with 4291 files for 215 components as on the base (ac5/head-build.log, ac5/head-build2.log), and css-fingerprint and export-names were re-checked at ffbf404b46."
+      "evidence": "css-serving-parity.ts is deleted on main (brief note), so the comparison is the throwaway recorder and comparator in scratch. Dev: 250 URLs on each side, 199 identical, 51 differ only in @import URLs, 0 disallowed (ac5/dev-compare.txt). Static export: 244 URLs, 172 identical, 72 differ only in @import URLs and the build digest in absolute asset URLs (the comparison normalises build digests, as batch A's did), 0 disallowed (ac5/static-compare.txt). Both comparisons were taken at 4aa6f05e51; the base build was removed afterwards, so they cannot be repeated. Later commits touched only the sortable list's type placement, the move script, the generators' component lists, the packer, the tests and this ledger, none of which changes a served stylesheet: the css fingerprints above and the playground bun run build (exit 0, 4291 files for 215 components, ac5/head-build3.log) were repeated at ecc9428c6a."
     },
     {
       "id": "COR-2089 AC6",
       "status": "met-on-branch",
-      "evidence": "components/core/src/exports-surface.test.ts passes (3 tests) in the AC2 run and alone after the last change."
+      "evidence": "components/core/src/exports-surface.test.ts passes (3 tests) alone at ecc9428c6a and in the AC2 run."
     },
     {
       "id": "COR-2089 AC7",
       "status": "met-on-branch",
-      "evidence": "Sharded inherited-key-reads allowlists: 74 entries and 103 sites in 18 files at head, 74 entries and 103 sites in 15 files at the base (scratch final/allowlist-head2.txt)."
+      "evidence": "Sharded inherited-key-reads allowlists: 74 entries and 103 sites in 18 files at head, 74 entries and 103 sites in 15 files at the base (scratch final/allowlist-head4.txt). The shard now also covers the tests the reads stage moves (an entry's file is rewritten to the new relative path)."
     },
     {
       "id": "COR-2089 AC8",
@@ -53,7 +53,7 @@
     {
       "id": "COR-2090 AC2",
       "status": "met-on-branch",
-      "evidence": "Same AC2 run as COR-2089: 1011 of 1011 tasks, exit 0 (scratch ac2-run10.log)."
+      "evidence": "Same AC2 run as COR-2089: 1010 of 1010 tasks, exit 0 (scratch ac2-run12.log), and the same slow lanes."
     },
     {
       "id": "COR-2090 AC3",
@@ -62,23 +62,23 @@
     },
     {
       "id": "COR-2090 AC4",
-      "status": "met-on-branch",
-      "evidence": "Same css-fingerprint comparison as COR-2089 AC4: all.css, index.css and --rules byte-identical to the base."
+      "status": "not-met",
+      "evidence": "Same as COR-2089 AC4: all.css, index.css and --rules are byte-identical to the base; the hosted design-review scoped comparison is pending and run by the coordinator at delivery."
     },
     {
       "id": "COR-2090 AC5",
       "status": "met-on-branch",
-      "evidence": "Same dev and static served-stylesheet comparison as COR-2089 AC5, 0 disallowed differences under D4 (ac5/dev-compare.txt, ac5/static-compare.txt)."
+      "evidence": "Same dev and static served-stylesheet comparison as COR-2089 AC5 (taken at 4aa6f05e51; later commits changed no served stylesheet), 0 disallowed differences under D4 (ac5/dev-compare.txt, ac5/static-compare.txt)."
     },
     {
       "id": "COR-2090 AC6",
       "status": "met-on-branch",
-      "evidence": "exports-surface.test.ts passes (scratch ac2-run10.log, core test task)."
+      "evidence": "exports-surface.test.ts passes (scratch ac2-run12.log, core test task, and alone)."
     },
     {
       "id": "COR-2090 AC7",
       "status": "met-on-branch",
-      "evidence": "Allowlist sum unchanged: 74 entries, 103 sites (scratch final/allowlist-head2.txt)."
+      "evidence": "Allowlist sum unchanged: 74 entries, 103 sites (scratch final/allowlist-head4.txt)."
     },
     {
       "id": "COR-2090 AC8",
@@ -88,12 +88,12 @@
     {
       "id": "COR-2091 AC1",
       "status": "met-on-branch",
-      "evidence": "families.json layers 5 to 8 (19, 10, 7, 4 families after the D2 merge of markdown and markdown-field into markdown-view): every directory exists, git ls-files components/core/src/components lists nothing."
+      "evidence": "families.json layers 5 to 8 (19, 10, 7, 4 families after the D2 merge of markdown and markdown-field into markdown-view): every directory exists, git ls-files components/core/src/components lists nothing. Reproducibility: a replay of the final move script (with its one library module, lib/cross-package-reads.ts, and the family rules) from the pristine base, every stage committed, reproduces every moved, renamed and generated file of the extraction commits; git diff of that replay against this branch lists no rename, add or delete other than the files this branch deletes by hand (discover-component-directories.ts and lib/discover-components.ts) and adds by hand (cross-package-reads.test.ts and this ledger). What the replay does not reproduce are 89 hand-edited files (modified in place), none of them a move (scratch replay2-vs-head.txt): the generators' and checks' component lists (the tooling scripts), core's and examples' tests and prose that assumed one components directory, the non-Cinder packages' declared components, the sortable list's type placement, the knip baselines, knip.json and four design-review documents' prose. Mechanical fixes found by comparing the replay were folded into the script (the planner reads relative paths the way the reads stage does; a stale core path in prose is rewritten to the family that holds the file). Accepted findings with reasons: the cross-family helpers in chart, media-player and sortable-list follow the committed move table's subpathExports, a declared package dependency, not shared foundation code; SortableListEditorRowProps is declared in the types file because core's emitted .types/src/index.d.ts now resolves the family's ./components/* export to source, and the root tsc --noEmit (a wildcard *.svelte shim) cannot see a type exported from a .svelte file; the knip baseline gains 16 production and 9 test-inclusive entries (and three in examples) that are CSS-only or path-read family dependencies knip cannot see, which the turbo graph needs."
     },
     {
       "id": "COR-2091 AC2",
       "status": "met-on-branch",
-      "evidence": "Same AC2 run: 1011 of 1011 tasks, exit 0 (scratch ac2-run10.log)."
+      "evidence": "Same AC2 run: 1010 of 1010 tasks, exit 0 (scratch ac2-run12.log), and the same slow lanes."
     },
     {
       "id": "COR-2091 AC3",
@@ -102,13 +102,13 @@
     },
     {
       "id": "COR-2091 AC4",
-      "status": "met-on-branch",
-      "evidence": "css-fingerprint and --rules byte-identical to the base. The packed Cinder tarball passes publint --strict, attw (esm-only, ./markup-reference excluded) and verify-cinder-release.ts against the packed markdown tarball; it names no family workspace (scratch release/ at 4aa6f05e51; repacked at ffbf404b46 into release2/ with the same package.json, differing only in the sortable list's declaration files and one chunk hash, and the three checks pass again). The Cinder tarball CSS was not compared with a base tarball; the CSS parity evidence is the fingerprints and the served-stylesheet comparison."
+      "status": "not-met",
+      "evidence": "css-fingerprint and --rules are byte-identical to the base. The release path passes on a tarball packed at ecc9428c6a: pack-cinder-release.ts exits 0 (45 s warm, 68 s cold at head against 84 s cold at the base), publint --strict, attw --profile esm-only --exclude-entrypoints ./markup-reference, and verify-cinder-release.ts with the packed markdown tarball all exit 0; the tarball's manifest names no family workspace (its one @lostgradient dependency is the public @lostgradient/markdown) (scratch release3/). The packer's declaration emit is now one process per share of the vendored workspaces (four), sharing parsed files, not one process per workspace; the emitted declarations are identical to the per-workspace emit (button, chart and markdown-view compared). The Cinder tarball CSS was not compared with a base tarball; the CSS parity evidence is the fingerprints and the served-stylesheet comparison. Pending, not claimed: the hosted design-review scoped comparison, run by the coordinator at delivery."
     },
     {
       "id": "COR-2091 AC5",
       "status": "met-on-branch",
-      "evidence": "Dev and static comparisons with 0 disallowed differences; per-route decoded payload at the base: / 484411 (same), /page/chat 2503649 (same), /page/button 888362 against 888372 (10 bytes fewer); transfer sizes within 9 bytes (scratch ac5/head-payload.json against base-payload.json; measured again at ffbf404b46 with the same decoded sizes)."
+      "evidence": "Dev and static comparisons with 0 disallowed differences (taken at 4aa6f05e51; see COR-2089 AC5); per-route decoded payload at the base: / 484411 (same), /page/chat 2503649 (same), /page/button 888362 against 888372 (10 bytes fewer); transfer sizes within 28 bytes (scratch ac5/head-payload3.json against base-payload.json; measured again at ecc9428c6a with the same decoded sizes)."
     },
     {
       "id": "COR-2091 AC6",
@@ -123,17 +123,17 @@
     {
       "id": "COR-2091 AC8",
       "status": "met-on-branch",
-      "evidence": "components/core/src/components does not exist (ls exits 2 after the full AC2 run, core test:slow and focused checks; git ls-files lists nothing). A test that created empty components/core/src/components/{button,diff-viewer} directories is fixed in components/core/src/components.test.ts, which now writes under the temporary directory."
+      "evidence": "components/core/src/components does not exist (ls exits 2 after the full AC2 run, core test:slow and focused checks; git ls-files lists nothing). A test that created empty components/core/src/components/{button,diff-viewer} directories is fixed in components/core/src/components.test.ts, which now writes under the temporary directory. Each remaining module went by who imports it: shared code stayed in components/foundation, a test that reads another family moved to components/examples (the reads stage), a family-only helper moved with its family; nothing was left in core that could not leave."
     },
     {
       "id": "COR-2091 AC9",
       "status": "met-on-branch",
-      "evidence": "packages/component-tooling/scripts/discover-component-directories.ts and lib/discover-components.ts are deleted; the manifest generator takes its directories from the package's own and its families' src/components (component-meta.ts discoverComponentDirectories)."
+      "evidence": "packages/component-tooling/scripts/discover-component-directories.ts and lib/discover-components.ts are deleted, and so are discoverMetaComponents and the reused-name discoverComponentDirectories in lib/component-meta.ts: a package's components come from its package.json components array, or, for a family beside core, from families.json, and a stale declaration fails the generator (lib/component-meta.test.ts holds the drift test against a tree walk, which now lives only in that test). create-component.ts scaffolds into a family workspace."
     },
     {
       "id": "COR-2091 AC10",
       "status": "met-on-branch",
-      "evidence": "Core's manifest lists the same 237 component ids as the base (sorted diff empty, scratch final/ids-base.txt vs ids-head2.txt). Field by field, only sourceDirectory (156), the constraints and enhancement paths (5, D1) and four rules[].test paths differ."
+      "evidence": "Core's manifest lists the same 237 component ids as the base (sorted diff empty, scratch final/ids-base.txt vs ids-head4.txt). Field by field, only sourceDirectory (156), the constraints and enhancement paths (5, D1) and four rules[].test paths differ."
     },
     {
       "id": "COR-2091 AC11",
