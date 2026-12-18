@@ -4244,6 +4244,7 @@
 ["files","components/examples/src/components/week-schedule/examples/basic.example.svelte","components/examples/src/components/week-schedule/examples/basic.example.svelte"]
 ["files","components/examples/src/components/week-schedule/examples/past-midnight.example.svelte","components/examples/src/components/week-schedule/examples/past-midnight.example.svelte"]
 ["files","components/examples/src/components/zoom-pan-viewer/examples/basic.example.svelte","components/examples/src/components/zoom-pan-viewer/examples/basic.example.svelte"]
+["files","components/footer/src/test/fixtures/social-icon-fixture.svelte","components/footer/src/test/fixtures/social-icon-fixture.svelte"]
 ["files","components/foundation/src/_internal/constraints.ts","components/foundation/src/_internal/constraints.ts"]
 ["files","components/foundation/src/_internal/cut-layout-stub.ts","components/foundation/src/_internal/cut-layout-stub.ts"]
 ["files","components/foundation/src/_internal/error-scope.test.svelte","components/foundation/src/_internal/error-scope.test.svelte"]
