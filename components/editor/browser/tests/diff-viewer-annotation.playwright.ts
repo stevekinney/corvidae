@@ -59,6 +59,9 @@ test.describe('Diff review — DiffViewer annotation hooks', () => {
     await expect(result).toContainText('"startLine":1');
     await expect(result).toContainText('keep');
 
+    // While it has focus the old-side control is drawn over the new-side one; leaving it first
+    // lets the pointer land on the new-side control.
+    await oldSide.blur();
     await control(page, 'example-mount-annotation-first', 'new', 1).click();
     await expect(result).toContainText('"side":"new"');
   });
