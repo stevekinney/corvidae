@@ -509,7 +509,11 @@ test.describe('FilterBar folded Status select at 200% text (WCAG 1.4.4)', () => 
       const value = text?.querySelector('.cinder-select__value');
       const width = (part: Element | null | undefined): number =>
         Math.round((part?.getBoundingClientRect().width ?? -1) * 10) / 10;
-      return `bar ${width(element)} select ${width(select)} text ${width(text)} prefix ${width(prefix)} value ${width(value)}`;
+      const rows = (part: Element | null | undefined): string => {
+        const box = part?.getBoundingClientRect();
+        return box === undefined ? 'none' : `${Math.round(box.top)}..${Math.round(box.bottom)}`;
+      };
+      return `bar ${width(element)} select ${width(select)} text ${width(text)} ${rows(text)} prefix ${width(prefix)} ${rows(prefix)} value ${width(value)} ${rows(value)} flow ${text === null || text === undefined ? '' : getComputedStyle(text).flexFlow}`;
     });
     console.log(`status select geometry: ${geometry}`);
     await expect.poll(() => statusTrigger(bar).then((state) => state.prefixShown)).toBe(false);

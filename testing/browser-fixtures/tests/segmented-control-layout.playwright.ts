@@ -252,9 +252,19 @@ async function assertReviewToolbarActionAccess(reviewEditor: Locator, width: num
         return `${button.getAttribute('aria-label') ?? button.textContent?.trim() ?? ''} ${Math.round(rect.left)}..${Math.round(rect.right)}`;
       }),
     );
+    const controls = await formattingToolbar.evaluate((element) => {
+      const bar = element.closest('.review-editor-controls');
+      const describe = (part: Element): string => {
+        const box = part.getBoundingClientRect();
+        return `${part.tagName.toLowerCase()}.${String(part.getAttribute('class')).slice(0, 40)} ${Math.round(box.left)}..${Math.round(box.right)}`;
+      };
+      return bar === null
+        ? 'no controls bar'
+        : [bar, ...bar.querySelectorAll(':scope > *, :scope > * > *')].map(describe).join(' | ');
+    });
     expect(
       missingInlineActions,
-      `848px should keep primary formatting actions inline (toolbar ${JSON.stringify(toolbarBox)}; buttons ${drawn.join(', ')})`,
+      `848px should keep primary formatting actions inline (toolbar ${JSON.stringify(toolbarBox)}; buttons ${drawn.join(', ')}; controls ${controls})`,
     ).toEqual([]);
   }
 

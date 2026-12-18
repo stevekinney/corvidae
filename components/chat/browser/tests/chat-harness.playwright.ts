@@ -3634,14 +3634,21 @@ test.describe('chat harness — attachments', () => {
         [0, -21],
         [0, 21],
       ] as const) {
-        const owner = await page.evaluate(
-          ([x, y]) =>
-            document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label') ?? null,
+        const hit = await page.evaluate(
+          ([x, y]) => {
+            const element = document.elementFromPoint(x, y);
+            return {
+              owner: element?.closest('button')?.getAttribute('aria-label') ?? null,
+              under: `${element?.tagName.toLowerCase()}.${element?.getAttribute('class')} ${JSON.stringify(element?.getBoundingClientRect())}`,
+            };
+          },
           [center.x + dx, center.y + dy] as const,
         );
-        expect(owner, `point (${dx}, ${dy}) from the remove control centre`).toBe(
-          'Remove coarse-remove-target.png',
-        );
+        const owner = hit.owner;
+        expect(
+          owner,
+          `point (${dx}, ${dy}) from the remove control centre ${JSON.stringify(center)} is over ${hit.under}`,
+        ).toBe('Remove coarse-remove-target.png');
       }
     } finally {
       await dispose();

@@ -110,13 +110,25 @@ test.describe('FilterBar menu rows on a phone', () => {
             menuScroll: [element.scrollWidth, element.clientWidth],
             page: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
             pastViewport: [...document.querySelectorAll('body *')]
-              .filter(
-                (candidate) => candidate.getBoundingClientRect().right > window.innerWidth + 0.5,
-              )
+              .map((candidate) => {
+                // The element's own box and its ::before, which a hit area stretches past it.
+                const box = candidate.getBoundingClientRect();
+                const before = getComputedStyle(candidate, '::before');
+                const reach =
+                  before.position === 'absolute' && before.content !== 'none'
+                    ? Math.max(0, (Number.parseFloat(before.width) - box.width) / 2)
+                    : 0;
+                return {
+                  candidate,
+                  right: box.right,
+                  hitRight: box.right + (Number.isFinite(reach) ? reach : 0),
+                };
+              })
+              .filter(({ right, hitRight }) => Math.max(right, hitRight) > window.innerWidth + 0.5)
               .slice(0, 6)
               .map(
-                (candidate) =>
-                  `${candidate.tagName.toLowerCase()}.${String(candidate.getAttribute('class')).slice(0, 60)} ${Math.round(candidate.getBoundingClientRect().right)}`,
+                ({ candidate, right, hitRight }) =>
+                  `${candidate.tagName.toLowerCase()}.${String(candidate.getAttribute('class')).slice(0, 60)} ${Math.round(right)} hit ${Math.round(hitRight)}`,
               ),
             removes: removes.map((button) => {
               const target = button.getBoundingClientRect();
