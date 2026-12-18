@@ -63,14 +63,14 @@ describe('spacing tokens', () => {
     expect(
       filterSpacingFiles([
         'components/tokens/src/tokens/sets/space.css',
-        'components/core/src/components/button/button.css',
-        'components/core/src/components/button/button.svelte',
-        'components/core/src/components/button/button.ts',
+        'components/button/src/components/button/button.css',
+        'components/button/src/components/button/button.svelte',
+        'components/button/src/components/button/button.ts',
         'components/examples/src/components/button/examples/long-labels.example.svelte',
       ]),
     ).toEqual([
-      'components/core/src/components/button/button.css',
-      'components/core/src/components/button/button.svelte',
+      'components/button/src/components/button/button.css',
+      'components/button/src/components/button/button.svelte',
     ]);
   });
 

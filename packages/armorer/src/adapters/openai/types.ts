@@ -61,5 +61,6 @@ export interface OpenAIToolMessage {
  * @see https://platform.openai.com/docs/api-reference/responses/create#responses-create-tools
  */
 export interface OpenAIResponsesTool extends OpenAIFunction {
+  /** Identifies this Responses API tool as a function definition. */
   type: 'function';
 }

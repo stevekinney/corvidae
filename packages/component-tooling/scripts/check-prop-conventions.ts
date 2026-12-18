@@ -4,11 +4,20 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
+import { cinderPackageRoots, componentsDirectoriesOf } from './lib/component-families.ts';
+
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(scriptDirectory, '../../../components/core');
 const repositoryRoot = resolve(packageRoot, '..', '..');
 const documentationPath = 'documentation/component-api-conventions.md';
-const componentsDirectory = resolve(packageRoot, 'src', 'components');
+
+/**
+ * Every Cinder package's `src/components` directory that exists: each family's. Core is the
+ * aggregator and holds none, so a check of "Cinder's components" reads the families'.
+ */
+function cinderComponentDirectories(): string[] {
+  return componentsDirectoriesOf(cinderPackageRoots(packageRoot));
+}
 
 export const bannedNames = new Map<string, string>([
   ['defaultValue', 'Use bindable `value` plus a private reset target.'],
@@ -601,7 +610,7 @@ async function scanDirectory(componentsDir: string): Promise<PropConventionViola
  * the results into one sorted, de-duplicated report.
  */
 export async function scan(
-  componentsDirs: readonly string[] = [componentsDirectory],
+  componentsDirs: readonly string[] = cinderComponentDirectories(),
 ): Promise<PropConventionViolation[]> {
   const violations = new Map<string, PropConventionViolation>();
   for (const componentsDir of componentsDirs) {
@@ -632,15 +641,14 @@ export async function scan(
 // ---------------------------------------------------------------------------
 
 /**
- * Whether a directory is a real, directory-shaped component: mirrors
- * `discover-component-directories.ts`'s canonical predicate (which
+ * Whether a directory is a real, directory-shaped component: the predicate of
+ * `declaredComponents` in `lib/component-meta.ts` (which
  * `check-component-inventory.ts` and the artifact/schema/manifest generators
- * all rely on) rather than inventing a second definition of "is a component".
- * A directory qualifies only when it contains BOTH `<name>.svelte` and
- * `<name>.types.ts` — the marker that the per-directory migration is
- * complete — which keeps support directories (`_radio`, `icons`, an
- * in-progress scaffold with only some files written) out of the scan so they
- * cannot produce a false-positive shadow match.
+ * all rely on) plus one more condition. A directory qualifies only when it
+ * contains BOTH `<name>.svelte` and `<name>.types.ts` — the marker that the
+ * per-directory migration is complete — which keeps support directories
+ * (`_radio`, `icons`, an in-progress scaffold with only some files written)
+ * out of the scan so they cannot produce a false-positive shadow match.
  */
 function hasComponentFiles(directory: string, name: string): boolean {
   return (
@@ -656,17 +664,22 @@ function isComponentDirectory(directory: string, name: string): boolean {
 /**
  * Existing component directory names (kebab-case), e.g. `avatar`,
  * `avatar-group`, `statistic`, `statistic-group`. Only directories that pass `isComponentDirectory` count,
- * matching what `discoverComponentDirectories()` would enumerate. Used to
+ * matching the components a package declares (`declaredComponents`). Used to
  * catch a NEW component name that is a bare plural of an existing singular
- * component instead of `<Singular>Group`.
+ * component instead of `<Singular>Group`. With no argument it reads every
+ * Cinder family's components directory.
  */
-export function existingComponentDirectoryNames(root: string = componentsDirectory): Set<string> {
+export function existingComponentDirectoryNames(
+  roots: string | readonly string[] = cinderComponentDirectories(),
+): Set<string> {
   const names = new Set<string>();
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
-    if (entry.name === 'icons') continue;
-    const directory = join(root, entry.name);
-    if (isComponentDirectory(directory, entry.name)) names.add(entry.name);
+  for (const root of typeof roots === 'string' ? [roots] : roots) {
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+      if (entry.name === 'icons') continue;
+      const directory = join(root, entry.name);
+      if (isComponentDirectory(directory, entry.name)) names.add(entry.name);
+    }
   }
   return names;
 }
@@ -688,14 +701,18 @@ export function existingComponentDirectoryNames(root: string = componentsDirecto
  * shadows the `_radio`-backed singular even though no public `radio`
  * directory exists.
  */
-export function namespaceOnlySingularNames(root: string = componentsDirectory): Set<string> {
+export function namespaceOnlySingularNames(
+  roots: string | readonly string[] = cinderComponentDirectories(),
+): Set<string> {
   const names = new Set<string>();
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !entry.name.startsWith('_')) continue;
-    const bareName = entry.name.slice(1);
-    if (!bareName) continue;
-    const directory = join(root, entry.name);
-    if (hasComponentFiles(directory, bareName)) names.add(bareName);
+  for (const root of typeof roots === 'string' ? [roots] : roots) {
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !entry.name.startsWith('_')) continue;
+      const bareName = entry.name.slice(1);
+      if (!bareName) continue;
+      const directory = join(root, entry.name);
+      if (hasComponentFiles(directory, bareName)) names.add(bareName);
+    }
   }
   return names;
 }
@@ -1096,14 +1113,13 @@ export function collectComponentNameShadowViolations(
  * not hardcoded sibling paths (`../../chat`, `../../editor`) — so this
  * script does not take a structural dependency on any other workspace.
  * `components:cinder`'s `check:prop-conventions` script passes
- * `components/core/src/components`, `components/chat/src/lib/components`,
- * and `components/editor/src/lib/components` explicitly; with no arguments
- * this falls back to cinder's own `componentsDirectory`, matching the
- * script's original (cinder-only) behavior.
+ * each package's own components directory explicitly; with no arguments
+ * this falls back to every Cinder family's components directory, matching
+ * the script's original (cinder-only) behavior now that core holds none.
  */
 export function componentsDirsFromArgv(argv: readonly string[]): string[] {
   const directories = argv.slice(2).map((argument) => resolve(process.cwd(), argument));
-  return directories.length > 0 ? directories : [componentsDirectory];
+  return directories.length > 0 ? directories : cinderComponentDirectories();
 }
 
 async function main() {

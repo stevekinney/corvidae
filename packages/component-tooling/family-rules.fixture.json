@@ -82,6 +82,11 @@
       "reason": "parent and row pair (coordinator decision, 2026-11-17)"
     },
     {
+      "name": "markdown-view",
+      "components": ["markdown", "markdown-field"],
+      "reason": "the Markdown renderer and its field (owner decision D2, 2026-12-16; @lostgradient/markdown is the parser in packages/markdown)"
+    },
+    {
       "name": "media-player",
       "components": ["audio-player", "video-player"],
       "reason": "they share media-player-state"

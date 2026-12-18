@@ -4,9 +4,9 @@
     TableDensity,
     TableScrollContainerProps,
     TableVerticalAlign,
-  } from '../../components/table/table.types.ts';
-  import type { TableCellProps } from '../../components/table-cell/table-cell.types.ts';
-  import type { TableHeaderCellProps } from '../../components/table-header-cell/table-header-cell.types.ts';
+  } from '@lostgradient/table/components/table/table.types.ts';
+  import type { TableCellProps } from '@lostgradient/table/components/table-cell/table-cell.types.ts';
+  import type { TableHeaderCellProps } from '@lostgradient/table/components/table-header-cell/table-header-cell.types.ts';
   /** Test-only fixture composing a sortable table. */
   export type TableFixtureProps = {
     sort?: TableSort;
@@ -51,12 +51,12 @@
 </script>
 
 <script lang="ts">
-  import Table from '../../components/table/table.svelte';
-  import TableBody from '../../components/table-body/table-body.svelte';
-  import TableCell from '../../components/table-cell/table-cell.svelte';
-  import TableHeader from '../../components/table-header/table-header.svelte';
-  import TableHeaderCell from '../../components/table-header-cell/table-header-cell.svelte';
-  import TableRow from '../../components/table-row/table-row.svelte';
+  import Table from '@lostgradient/table/components/table/table.svelte';
+  import TableBody from '@lostgradient/table/components/table-body/table-body.svelte';
+  import TableCell from '@lostgradient/table/components/table-cell/table-cell.svelte';
+  import TableHeader from '@lostgradient/table/components/table-header/table-header.svelte';
+  import TableHeaderCell from '@lostgradient/table/components/table-header-cell/table-header-cell.svelte';
+  import TableRow from '@lostgradient/table/components/table-row/table-row.svelte';
 
   let {
     sort = $bindable(),

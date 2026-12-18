@@ -34,7 +34,7 @@ describe('ScheduleBuilder "Default schedule" example', () => {
     const entries: { id: string; code: string }[] = JSON.parse(
       readFileSync(
         new URL(
-          '../../../../../core/src/components/schedule-builder/schedule-builder.examples.json',
+          '../../../../../schedule-builder/src/components/schedule-builder/schedule-builder.examples.json',
           import.meta.url,
         ),
         'utf8',

@@ -87,7 +87,7 @@ const styles = {
   message: loadSvelteStyle('../components/chat/message/chat-message.svelte'),
   attachmentPreview: loadSvelteStyle('../components/chat/input/chat-attachment-preview.svelte'),
   messageAttachments: loadSvelteStyle('../components/chat/message/message-attachments.svelte'),
-  markdownTable: load('../../../../core/src/components/markdown/markdown.css'),
+  markdownTable: load('../../../../markdown-view/src/components/markdown/markdown.css'),
   searchBar: loadSvelteStyle('../components/chat/container/chat-search-bar.svelte'),
   toolCallTimeline: loadSvelteStyle('../components/chat/message/tool-call-timeline.svelte'),
   chatImplementation: loadSvelteStyle('../components/chat/container/chat.svelte'),
@@ -255,7 +255,9 @@ describe('Chat focus-ring recipes', () => {
     // Cinder paints that ring as a box-shadow on the button itself, which is the painted face;
     // the 44px hit extension is the separate ::before pseudo-element and carries no ring.
     const buttonCss = readFileSync(
-      fileURLToPath(new URL('../../../../core/src/components/button/button.css', import.meta.url)),
+      fileURLToPath(
+        new URL('../../../../button/src/components/button/button.css', import.meta.url),
+      ),
       'utf8',
     );
     const ring = findRules(buttonCss, '.cinder-button:focus-visible').find(

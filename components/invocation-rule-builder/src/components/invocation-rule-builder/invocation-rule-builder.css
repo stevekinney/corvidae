@@ -1,0 +1,489 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '@lostgradient/combobox/components/combobox/combobox.css';
+
+@layer cinder.components {
+  .cinder-invocation-rule-builder {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-4);
+  }
+
+  /* ---- Rule card ---- */
+
+  .cinder-invocation-rule-builder__rule {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-3);
+    padding: var(--cinder-space-4);
+    border: var(--cinder-border-width) solid var(--cinder-border);
+    border-radius: var(--cinder-radius-md);
+    background: var(--cinder-surface-raised);
+    box-shadow: var(--cinder-shadow-sm);
+    /* The rule's own width decides how its condition grid lays out. */
+    container-type: inline-size;
+    container-name: cinder-invocation-rule-builder-rule;
+  }
+
+  .cinder-invocation-rule-builder[data-irb-flat] .cinder-invocation-rule-builder__rule {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* Rule header row: label + move/remove controls */
+  .cinder-invocation-rule-builder__rule-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-invocation-rule-builder__rule-label {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+    color: var(--cinder-text-default);
+    overflow-wrap: anywhere;
+  }
+
+  /* The name keeps the room it needs to be read: when the move and remove buttons would squeeze it
+     below that, they wrap under it instead of clipping the name. */
+  .cinder-invocation-rule-builder__rule-label-field {
+    flex: 1 1 12rem;
+    min-inline-size: 0;
+  }
+
+  /* On a narrow rule the name takes the whole row and the move and remove buttons sit beneath it,
+     so a name like "Security review for sensitive paths" is read whole, never cut beside three
+     buttons. A name longer than even the full row ends in an ellipsis (and its title). */
+  @container cinder-invocation-rule-builder-rule (max-inline-size: 28rem) {
+    .cinder-invocation-rule-builder__rule-label-field {
+      flex-basis: 100%;
+    }
+  }
+
+  .cinder-invocation-rule-builder__rule-label-input {
+    display: block;
+    box-sizing: border-box;
+    inline-size: 100%;
+    /* Grows with the name: a long name wraps onto more lines and is read whole. */
+    field-sizing: content;
+    resize: none;
+    overflow-wrap: anywhere;
+    min-block-size: var(--cinder-control-height-sm, 1.75rem);
+    padding-block: var(--cinder-space-1);
+    padding-inline: var(--cinder-space-2);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
+    border-radius: var(--cinder-control-radius);
+    background: var(--cinder-control-background);
+    color: var(--cinder-text-default);
+    font: inherit;
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  .cinder-invocation-rule-builder__rule-label-input:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    /* Ring replaces the border while focused rather than stacking on it — the two
+       together read as one heavier shape than either was designed to be. */
+    border-color: transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-invocation-rule-builder__rule-label-input:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+    }
+  }
+
+  .cinder-invocation-rule-builder__rule-controls {
+    display: inline-flex;
+    gap: var(--cinder-space-1);
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  /* ---- Section headings ("Conditions", "Actions") ---- */
+
+  .cinder-invocation-rule-builder__section-heading {
+    display: block;
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-semibold);
+    color: var(--cinder-text-default);
+    margin-block-end: var(--cinder-space-2);
+  }
+
+  /* ---- Condition rows ---- */
+
+  .cinder-invocation-rule-builder__conditions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-invocation-rule-builder__condition {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-2);
+    flex-wrap: wrap;
+  }
+
+  /* The Cinder Select draws the field; this wrapper only sizes it within the row. */
+  .cinder-invocation-rule-builder__condition-select {
+    display: block;
+    flex: 1 1 8rem;
+    min-inline-size: 6rem;
+  }
+
+  .cinder-invocation-rule-builder__condition-combobox {
+    flex: 1 1 8rem;
+    min-inline-size: 6rem;
+  }
+
+  .cinder-invocation-rule-builder__condition-combobox .cinder-combobox__control {
+    min-block-size: var(--cinder-control-height-sm, 1.75rem);
+  }
+
+  .cinder-invocation-rule-builder__condition-combobox .cinder-combobox__input {
+    min-block-size: var(--cinder-control-height-sm, 1.75rem);
+  }
+
+  .cinder-invocation-rule-builder__condition-value {
+    flex: 2 1 10rem;
+    min-inline-size: 6rem;
+    min-block-size: var(--cinder-control-height-sm, 1.75rem);
+    padding-inline: var(--cinder-space-2);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
+    border-radius: var(--cinder-control-radius);
+    background: var(--cinder-control-background);
+    color: var(--cinder-text-default);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
+    font-family: inherit;
+  }
+
+  .cinder-invocation-rule-builder__condition-value:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    /* Ring replaces the border while focused rather than stacking on it — the two
+       together read as one heavier shape than either was designed to be. */
+    border-color: transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-invocation-rule-builder__condition-value:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+    }
+  }
+
+  /* ---- Typed condition value controls (conditions-only mode) ---- */
+
+  /* Enum values reuse the select chrome but keep the value input's wider flex-basis. */
+  .cinder-invocation-rule-builder__condition-value-select {
+    flex: 2 1 10rem;
+    min-inline-size: 6rem;
+  }
+
+  /* A yes-or-no value is a Cinder Checkbox, whose hit area is at least 24px, in the value column. */
+  .cinder-invocation-rule-builder__condition-value-boolean {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    min-block-size: 1.5rem;
+  }
+
+  /* A yes-or-no value has one comparison, so the operator column says it, in the field's own
+     height and on the inset surface of a read-only field, so the row lines up with the rows of
+     selects around it and "is" does not float as loose text between them. */
+  .cinder-invocation-rule-builder__condition-fixed-operator {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    flex: 1 1 8rem;
+    min-inline-size: 0;
+    min-block-size: var(--cinder-control-height-sm, 1.75rem);
+    padding-inline: var(--cinder-space-2);
+    border-radius: var(--cinder-control-radius);
+    background: var(--cinder-surface-inset);
+    /* The same dashed edge every disabled field draws, so the one fixed operator reads as a
+       settled value and not as a stray label (it had no edge at all, and in dark none showed). */
+    border: var(--cinder-border-width) dashed var(--cinder-control-border-disabled);
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
+
+  /* ---- One column grid for every condition row (conditions-only modes) ----
+   * The field, the operator, the value and the remove button each keep one column across all the
+   * rows, so a row with a checkbox for a value lines up with the rows above and below it. Each row
+   * is a subgrid of the list. On a narrow list the value takes a row of its own under the field
+   * and operator, in every row alike. */
+  .cinder-invocation-rule-builder__conditions[data-cinder-columns] {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1fr) minmax(6rem, 0.8fr) minmax(8rem, 2fr) auto;
+  }
+
+  .cinder-invocation-rule-builder__conditions[data-cinder-columns]
+    > .cinder-invocation-rule-builder__condition {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+
+  .cinder-invocation-rule-builder__conditions[data-cinder-columns]
+    > .cinder-invocation-rule-builder__condition
+    > * {
+    min-inline-size: 0;
+    justify-self: stretch;
+  }
+
+  /* On a narrow list each row stacks in reading order: field, operator, then the value with the
+   * remove button beside it. Nothing is reordered against the DOM, so Tab never jumps backwards,
+   * the operator gets the full width instead of half of it (so "greater than or equal" is never
+   * clipped), and the remove button sits in the same place in every row. */
+  @container cinder-invocation-rule-builder-rule (max-inline-size: 36rem) {
+    .cinder-invocation-rule-builder__conditions[data-cinder-columns] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: var(--cinder-space-3);
+    }
+
+    /* Stacked, every condition is the same three full-width controls, so a gap alone cannot say
+       where one ends and the next begins: a hairline does. */
+    .cinder-invocation-rule-builder__conditions
+      > .cinder-invocation-rule-builder__condition
+      + .cinder-invocation-rule-builder__condition {
+      padding-block-start: var(--cinder-space-3);
+      border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
+    }
+
+    .cinder-invocation-rule-builder__conditions[data-cinder-columns]
+      > .cinder-invocation-rule-builder__condition {
+      row-gap: var(--cinder-space-2);
+    }
+
+    .cinder-invocation-rule-builder__conditions[data-cinder-columns]
+      > .cinder-invocation-rule-builder__condition
+      > :nth-child(1),
+    .cinder-invocation-rule-builder__conditions[data-cinder-columns]
+      > .cinder-invocation-rule-builder__condition
+      > :nth-child(2) {
+      grid-column: 1 / -1;
+    }
+
+    .cinder-invocation-rule-builder__conditions[data-cinder-columns]
+      > .cinder-invocation-rule-builder__condition
+      > :nth-child(3) {
+      grid-column: 1;
+    }
+
+    .cinder-invocation-rule-builder__conditions[data-cinder-columns]
+      > .cinder-invocation-rule-builder__condition
+      > :nth-child(4) {
+      grid-column: 2;
+    }
+  }
+
+  /* ---- Action rows ---- */
+
+  .cinder-invocation-rule-builder__actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-invocation-rule-builder__action {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-invocation-rule-builder__action-select {
+    display: block;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .cinder-invocation-rule-builder__validation {
+    margin: 0 0 var(--cinder-space-2);
+    color: var(--cinder-status-warning-text);
+    font-size: var(--cinder-text-xs);
+  }
+
+  /* ---- Icon buttons (remove, move up, move down) ---- */
+
+  .cinder-invocation-rule-builder__icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    /* The same height as the selects and inputs beside it, so a row reads as one line. */
+    inline-size: var(--cinder-control-height-sm, 1.75rem);
+    block-size: var(--cinder-control-height-sm, 1.75rem);
+    padding: 0;
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-surface);
+    color: var(--cinder-text-muted);
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .cinder-invocation-rule-builder__icon-btn:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    /* Ring replaces the border while focused rather than stacking on it — the two
+       together read as one heavier shape than either was designed to be. */
+    border-color: transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-invocation-rule-builder__icon-btn:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+    }
+  }
+
+  @media (hover: hover) {
+    .cinder-invocation-rule-builder__icon-btn:hover {
+      background: var(--cinder-surface-hover);
+      color: var(--cinder-text-default);
+      border-color: var(--cinder-border);
+    }
+
+    .cinder-invocation-rule-builder__icon-btn[data-irb-rule-remove]:hover,
+    .cinder-invocation-rule-builder__icon-btn[data-irb-condition-remove]:hover,
+    .cinder-invocation-rule-builder__icon-btn[data-irb-action-remove]:hover {
+      color: var(--cinder-status-danger-text);
+      border-color: var(--cinder-status-danger-border);
+    }
+  }
+
+  .cinder-invocation-rule-builder__icon-btn:disabled {
+    color: var(--cinder-text-disabled);
+    background: var(--cinder-control-background-disabled);
+    border-color: var(--cinder-control-border-disabled);
+    /* The dashed edge every disabled field draws, so a spent arrow never reads as an enabled one. */
+    border-style: dashed;
+    cursor: not-allowed;
+  }
+
+  /* Remove is destructive, so it reads that way at rest, not only under the pointer: a slip aimed
+     at the move arrows beside it does not look like the same button. */
+  .cinder-invocation-rule-builder__icon-btn[data-irb-rule-remove]:not(:disabled),
+  .cinder-invocation-rule-builder__icon-btn[data-irb-condition-remove]:not(:disabled),
+  .cinder-invocation-rule-builder__icon-btn[data-irb-action-remove]:not(:disabled) {
+    color: var(--cinder-status-danger-text);
+  }
+
+  /* The glyphs are filled paths: without this they take the SVG default (black) and vanish on a
+     dark control. The X sets fill="none" on its own path, which still wins over this inherited value. */
+  .cinder-invocation-rule-builder__icon-btn svg {
+    fill: currentcolor;
+  }
+
+  /* Removing a whole rule is a labelled button, wider than the square arrows and condition X
+     beside it, so the largest destructive action does not look like the smallest. */
+  .cinder-invocation-rule-builder__icon-btn[data-irb-rule-remove] {
+    inline-size: auto;
+    gap: var(--cinder-space-1);
+    padding-inline: var(--cinder-space-2);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+  }
+
+  /* Armed (pressed once, awaiting the confirming press): solid danger, so the second press is a
+     deliberate one. */
+  .cinder-invocation-rule-builder__icon-btn[data-irb-rule-remove][data-irb-armed] {
+    background: var(--cinder-status-danger-background);
+    border-color: var(--cinder-status-danger-border);
+    color: var(--cinder-status-danger-text);
+  }
+
+  /* The destructive button sits apart from the reorder pair. */
+  .cinder-invocation-rule-builder__rule-controls > [data-irb-rule-remove] {
+    margin-inline-start: var(--cinder-space-3);
+  }
+
+  /* ---- Add buttons ---- */
+
+  .cinder-invocation-rule-builder__add-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
+    padding-block: var(--cinder-space-1);
+    padding-inline: var(--cinder-space-2);
+    border: var(--cinder-border-width) dashed var(--cinder-border-control);
+    border-radius: var(--cinder-radius-sm);
+    background: transparent;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-family: inherit;
+    cursor: pointer;
+    align-self: flex-start;
+  }
+
+  .cinder-invocation-rule-builder__conditions + .cinder-invocation-rule-builder__add-btn,
+  .cinder-invocation-rule-builder__actions + .cinder-invocation-rule-builder__add-btn {
+    margin-block-start: var(--cinder-space-2);
+  }
+
+  .cinder-invocation-rule-builder__add-btn:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    /* Ring replaces the border while focused rather than stacking on it — the two
+       together read as one heavier shape than either was designed to be. */
+    border-color: transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-invocation-rule-builder__add-btn:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+    }
+  }
+
+  @media (hover: hover) {
+    .cinder-invocation-rule-builder__add-btn:hover {
+      background: var(--cinder-surface-hover);
+      color: var(--cinder-text-default);
+      border-color: var(--cinder-border);
+    }
+  }
+
+  /* ---- Top-level add-rule button ---- */
+
+  .cinder-invocation-rule-builder__add-rule-btn {
+    align-self: flex-start;
+  }
+
+  /* ---- Summary / readonly mode ---- */
+
+  .cinder-invocation-rule-builder__summary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-1);
+  }
+
+  .cinder-invocation-rule-builder__summary-row {
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-invocation-rule-builder__empty {
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+    font-style: italic;
+  }
+
+  /* ---- Live region (always in DOM, visibility toggled via CSS) ---- */
+
+  .cinder-invocation-rule-builder__announcer {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}

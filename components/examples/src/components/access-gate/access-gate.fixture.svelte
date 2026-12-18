@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button } from '@lostgradient/cinder/components/button/index.ts';
+  import { Button } from '@lostgradient/button/components/button/index.ts';
 
   import { AccessGate } from '@lostgradient/access-gate/components/access-gate/index.ts';
 

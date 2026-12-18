@@ -39,6 +39,8 @@ describe('popover surface stylesheet', () => {
         if (text.includes('popover-surface.css')) importers.push(file);
       }
     }
-    expect(importers).toEqual([componentsStylesheet]);
+    // The popover family's own entry stylesheet lists every stylesheet of the family, in order.
+    const familyEntry = resolve(import.meta.dir, '../../../popover/src/styles/index.css');
+    expect(importers.toSorted()).toEqual([componentsStylesheet, familyEntry].toSorted());
   });
 });

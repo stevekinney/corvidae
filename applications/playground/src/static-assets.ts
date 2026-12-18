@@ -121,7 +121,7 @@ export async function handlePlaygroundStylesRoute(
 }
 
 /**
- * GET /components/<path>.css → components/core/src/components/<path>.css
+ * GET /components/<path>.css → components/<family>/src/components/<path>.css
  *
  * After the per-directory layout migration, each component owns its CSS at
  * `src/components/<name>/<name>.css`. The styles aggregator at

@@ -1,0 +1,115 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '@lostgradient/badge/components/badge/badge.css';
+@import '@lostgradient/grid/components/grid/grid.css';
+@import '@lostgradient/tooltip/components/tooltip/tooltip.css';
+
+@layer cinder.components {
+  .cinder-parameter-field {
+    display: grid;
+    gap: var(--cinder-space-2);
+    /* The body draws a 3px rail and a gap before the control; the label and the footer start at
+       the control's edge so one field has one left edge. */
+    --_cinder-parameter-field-inset: calc(0.1875rem + var(--cinder-space-2));
+  }
+
+  .cinder-parameter-field__header {
+    padding-inline-start: var(--_cinder-parameter-field-inset);
+    display: flex;
+    gap: var(--cinder-space-2);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cinder-parameter-field__label {
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
+  }
+
+  .cinder-parameter-field__badges {
+    display: inline-flex;
+    gap: var(--cinder-space-1);
+  }
+
+  .cinder-parameter-field__body {
+    align-items: stretch;
+  }
+
+  /*
+   * CIN-603: this rail is a persistent state indicator (it fills the whole
+   * body height alongside the editor, not a decorative divider), so it moved
+   * from `border.muted` (a 1.4:1 decorative-hairline tier) to
+   * `border.contrast` (the 3:1 functional tier).
+   */
+  .cinder-parameter-field__rail {
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-border-contrast);
+  }
+
+  .cinder-parameter-field[data-cinder-overridden] .cinder-parameter-field__rail {
+    background: var(--cinder-accent-solid);
+  }
+
+  .cinder-parameter-field__editor {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-parameter-field__footer {
+    padding-inline-start: var(--_cinder-parameter-field-inset);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--cinder-space-3);
+  }
+
+  .cinder-parameter-field__default {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-parameter-field__value {
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-mono);
+  }
+
+  /* The unit sits inside the monospace value when read-only and beside the editor when editable;
+     one face for both so the same unit never changes typeface between modes. */
+  .cinder-parameter-field__unit {
+    color: var(--cinder-text-muted);
+    font-family: var(--cinder-font-sans);
+  }
+
+  .cinder-parameter-field__reset {
+    justify-self: start;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--cinder-accent-text);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--cinder-text-sm);
+    /* A 24px target that still reads as a text link. */
+    min-block-size: 1.5rem;
+    border-radius: var(--cinder-radius-sm);
+  }
+
+  /* The reset answers hover and press, so it reads as the button it is. */
+  @media (hover: hover) {
+    .cinder-parameter-field__reset:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .cinder-parameter-field__reset:active {
+    text-decoration: underline;
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-parameter-field__reset:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+}

@@ -485,11 +485,14 @@ export function defaultScanRoots(sourceRoot?: string): ScanRoot[] {
   // so a baseline entry keeps its identity.
   const roots: ScanRoot[] = [];
   for (const cinderSource of sourceRoot ? [sourceRoot] : cinderSources()) {
-    roots.push({
-      dir: join(cinderSource, 'components'),
-      reportPrefix: 'src/components',
-      componentsPrefix: 'src/components',
-    });
+    // Core holds no component directory: its components are its family workspaces'.
+    if (existsSync(join(cinderSource, 'components'))) {
+      roots.push({
+        dir: join(cinderSource, 'components'),
+        reportPrefix: 'src/components',
+        componentsPrefix: 'src/components',
+      });
+    }
     const sharedStylesRoot = join(cinderSource, 'styles', 'components');
     if (existsSync(sharedStylesRoot)) {
       roots.push({

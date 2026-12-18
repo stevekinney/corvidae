@@ -13,7 +13,7 @@ const { render, fireEvent } = await import('@testing-library/svelte');
 const { default: Textarea } =
   await import('@lostgradient/textarea/components/textarea/textarea.svelte');
 const { default: FormFieldTextareaFixture } =
-  await import('@lostgradient/cinder/test/fixtures/form-field-textarea-fixture.svelte');
+  await import('@lostgradient/textarea/test/fixtures/form-field-textarea-fixture.svelte');
 const { resolveMaximumLength } =
   await import('@lostgradient/textarea/components/textarea-count.ts');
 

@@ -1131,7 +1131,7 @@ describe('TagInput CSS contract', () => {
       new URL('../../../../tag-input/src/components/tag-input/tag-input.css', import.meta.url),
     ).text();
     const inputCss = await Bun.file(
-      new URL('../../../../core/src/components/input/input.css', import.meta.url),
+      new URL('../../../../input/src/components/input/input.css', import.meta.url),
     ).text();
     const typed = declarationsFor(css, '.cinder-tag-input__input');
     // `.cinder-input` types at `--cinder-text-sm`, raised to the touch floor on a coarse pointer;

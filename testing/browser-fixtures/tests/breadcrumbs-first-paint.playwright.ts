@@ -22,7 +22,7 @@ import {
 const SOURCE = new URL('./server-rendered/breadcrumbs.svelte', import.meta.url).pathname;
 const PATH = '/server-rendered/breadcrumbs';
 const CINDER_BREADCRUMBS = new URL(
-  '../../../components/core/src/components/breadcrumbs/breadcrumbs.svelte',
+  '../../../components/breadcrumbs/src/components/breadcrumbs/breadcrumbs.svelte',
   import.meta.url,
 ).pathname;
 const ANCESTORS = [

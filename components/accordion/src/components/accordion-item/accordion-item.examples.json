@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "accordion-item",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "status-and-count",
+      "title": "Status and count badges",
+      "description": "Add status and count badges to the trigger with the optional meta snippet.",
+      "code": "<script lang=\"ts\">\n  import { Accordion, Badge } from '@lostgradient/cinder';\n\n  let expandedIds = $state<string[]>([]);\n</script>\n\n<Accordion bind:expandedIds>\n  <Accordion.Item id=\"notebook\" title=\"Lobster Tank Notebook\">\n    {#snippet meta()}\n      <Badge variant=\"info\">testing</Badge>\n      <Badge>7 firsthand</Badge>\n    {/snippet}\n    Firsthand observations from the current testing round.\n  </Accordion.Item>\n</Accordion>\n"
+    }
+  ]
+}

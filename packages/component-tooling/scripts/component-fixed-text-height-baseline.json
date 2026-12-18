@@ -1,24 +1,24 @@
 {
-  "components/core/src/components/color-picker/color-picker.css": [
+  "components/color-picker/src/components/color-picker/color-picker.css": [
     ".cinder-color-picker__hue, .cinder-color-picker__alpha | height",
     ".cinder-color-picker__preview | block-size"
   ],
-  "components/core/src/components/command-item/command-item.css": [
+  "components/command-menu/src/components/command-item/command-item.css": [
     ".cinder-command-item__leading | block-size"
   ],
-  "components/core/src/components/drawer/drawer.css": [
+  "components/drawer/src/components/drawer/drawer.css": [
     ".cinder-drawer__panel[data-cinder-detent='peek'] | height"
   ],
-  "components/core/src/components/page-header/page-header.css": [
+  "components/page-header/src/components/page-header/page-header.css": [
     ":where(.cinder-page-header:not([data-cinder-regular-actions])) .cinder-page-header__actions .cinder-page-header__overflow | block-size"
   ],
-  "components/core/src/components/person-card/person-card.css": [
+  "components/person-card/src/components/person-card/person-card.css": [
     ".cinder-person-card__link | block-size"
   ],
-  "components/core/src/components/stacked-list-item/stacked-list-item.css": [
+  "components/data-list/src/components/stacked-list-item/stacked-list-item.css": [
     ".cinder-stacked-list-item .cinder-stacked-list-item__actions-trigger.cinder-dropdown-trigger | block-size"
   ],
-  "components/core/src/components/statistic/statistic.css": [
+  "components/statistic/src/components/statistic/statistic.css": [
     ".cinder-statistic__trend | block-size"
   ]
 }

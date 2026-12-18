@@ -1,8 +1,8 @@
 # Focus-ring catalog
 
-Inventory of every `:focus-visible` declaration in `components/core/src/components/**/*.css`.
+Inventory of every `:focus-visible` declaration in `components/*/src/components/**/*.css`.
 
-Sources: `rg -n ':focus-visible' components/core/src/components --glob '*.css'` (97 hits across 39 files).
+Sources: `rg -n ':focus-visible' components/*/src/components --glob '*.css'` (97 hits across 39 files).
 
 The catalog groups declarations into _shape buckets_. The two foundational tokens (`--cinder-ring-width`, `--cinder-ring-offset`, `--cinder-ring-offset-color`, `--cinder-ring-color`) live in `tokens-base.css`. The reset in `foundation.css` also defines a global `:focus-visible { outline … }` fallback.
 

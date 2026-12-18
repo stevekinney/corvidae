@@ -1,9 +1,11 @@
 import { sveltePlugin, throwingRejectionOf } from '@lostgradient/testing';
 import { describe, expect, test } from 'bun:test';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
+import Button from '@lostgradient/button/components/button/button.svelte';
 import { allowCinderTestStyleBlock } from '@lostgradient/component-tooling/scripts/preload.ts';
-import Button from './components/button/button.svelte';
 
 describe('svelte plugin', () => {
   test('preload permits only colocated Cinder style fixtures', () => {
@@ -30,8 +32,10 @@ describe('svelte plugin', () => {
     expect(typeof Button).toBe('function');
   });
 
-  test('the workspace preload allows styles in colocated component fixtures', async () => {
-    const fixturePath = `${import.meta.dir}/components/button/workspace-style.fixture.svelte`;
+  // Core holds no `src/components` directory, so the real preload is exercised on a file under
+  // `src/test/fixtures/`, which it allows too; the colocated path is covered above.
+  test('the workspace preload allows styles in test fixtures', async () => {
+    const fixturePath = `${import.meta.dir}/test/fixtures/workspace-style-preload.fixture.svelte`;
     await Bun.write(
       fixturePath,
       '<p class="sample">Fixture</p><style>.sample { color: tomato; }</style>',
@@ -123,7 +127,9 @@ describe('svelte plugin', () => {
       throw new Error('plugin did not register the .svelte onLoad handler');
     }
 
-    const fixtureDirectory = `${import.meta.dir}/components/diff-viewer`;
+    // Under the temporary directory, never the source tree: core holds no `src/components`.
+    const temporaryDirectory = await mkdtemp(join(tmpdir(), 'cinder-style-allowed-'));
+    const fixtureDirectory = `${temporaryDirectory}/components/diff-viewer`;
     const fixturePath = `${fixtureDirectory}/style-allowed-fixture.svelte`;
     await mkdir(fixtureDirectory, { recursive: true });
     await Bun.write(
@@ -136,7 +142,7 @@ describe('svelte plugin', () => {
       expect(result.loader).toBe('js');
       expect(result.contents).toContain('hi');
     } finally {
-      await Bun.file(fixturePath).delete();
+      await rm(temporaryDirectory, { recursive: true, force: true });
     }
   });
 

@@ -26,15 +26,12 @@ export const archetypesRoot = join(assetsRoot, 'archetypes');
 export const defaultOutputRoot = join(repositoryRoot, 'tmp/cinder-design-system/out');
 
 /**
- * The repository-relative components roots of Cinder: its own and each family dependency's, which
- * core's manifest lists components from.
+ * The repository-relative components roots of Cinder: each family dependency's, which core's
+ * manifest lists components from (core holds none of its own).
  */
-const cinderComponentRoots = [
-  'components/core/src/components',
-  ...familyPackageRoots(cinderRoot).map(
-    (root) => `${relative(repositoryRoot, root).split(sep).join('/')}/src/components`,
-  ),
-];
+const cinderComponentRoots = familyPackageRoots(cinderRoot).map(
+  (root) => `${relative(repositoryRoot, root).split(sep).join('/')}/src/components`,
+);
 
 /**
  * The absolute directories holding Cinder's `<component>/examples/` folders: the examples

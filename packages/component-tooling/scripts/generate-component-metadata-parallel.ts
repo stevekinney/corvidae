@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { DiscoveredComponent } from './discover-component-directories.ts';
+import type { DiscoveredComponent } from './lib/component-meta.ts';
 
 const resultSchema = z.object({
   name: z.string(),

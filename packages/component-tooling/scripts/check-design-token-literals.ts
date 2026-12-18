@@ -50,7 +50,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { checkBrowserFixtureLiterals } from './check-browser-fixture-token-literals.ts';
-import { cinderSourceRoots } from './lib/component-families.ts';
+import { cinderSourceRoots, componentsDirectoriesOf } from './lib/component-families.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
@@ -62,7 +62,7 @@ const stylesSource = join(resolve(componentsRoot, '..', 'foundation'), 'src', 's
  * COR-2084) and each Cinder family's.
  */
 function cinderComponentSources(): string[] {
-  return cinderSourceRoots(componentsRoot).map((root) => join(root, 'src', 'components'));
+  return componentsDirectoriesOf(cinderSourceRoots(componentsRoot));
 }
 
 // ── Matchers ─────────────────────────────────────────────────────────────────

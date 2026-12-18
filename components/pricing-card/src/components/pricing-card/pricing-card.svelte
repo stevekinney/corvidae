@@ -1,0 +1,154 @@
+<script lang="ts" module>
+  export type { PricingCardProps } from './pricing-card.types.ts';
+</script>
+
+<script lang="ts">
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import Button from '@lostgradient/button/components/button/button.svelte';
+  import Badge from '@lostgradient/badge/components/badge/badge.svelte';
+  import type { PricingCardProps } from './pricing-card.types.ts';
+
+  let {
+    name,
+    price,
+    period,
+    description,
+    features,
+    callToActionLabel,
+    onPlanSelect,
+    href,
+    target,
+    rel,
+    caveat,
+    selected = false,
+    featured = false,
+    featuredLabel = 'Most popular',
+    class: className,
+    ...rest
+  }: PricingCardProps = $props();
+
+  // Deduplicate features by value (first occurrence wins) so the keyed {#each}
+  // never receives duplicate keys and Svelte cannot throw each_key_duplicate.
+  // A dev warning is emitted when duplicates are found so the data author can fix
+  // their input, but the component continues to render the deduplicated list.
+  const renderableFeatures = $derived.by(() => {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    let hasDuplicates = false;
+    for (const feature of features) {
+      if (seen.has(feature)) {
+        hasDuplicates = true;
+      } else {
+        seen.add(feature);
+        result.push(feature);
+      }
+    }
+    if (hasDuplicates) {
+      devWarn(
+        '[cinder/PricingCard] Duplicate feature values detected. Each feature must be unique when used as a list key. Duplicates were removed; only the first occurrence of each value is shown.',
+      );
+    }
+    return result;
+  });
+
+  // A price written with its period ('$9/mo') is split into the amount and the period, so every
+  // card in a row sets its unit in the same small muted type whichever way its price was written.
+  const pricePeriodPattern = /^([^/]+?)\s*(\/\s*[^/]{1,12})$/;
+  const priceParts = $derived.by(() => {
+    if (period) return { amount: price, unit: period };
+    const match = pricePeriodPattern.exec(price.trim());
+    return match
+      ? { amount: match[1] ?? price, unit: match[2]?.replace(/\s+/g, '') ?? '' }
+      : { amount: price, unit: '' };
+  });
+
+  // The recommended tier's action is the strongest on the card, unless this is the visitor's own
+  // plan: a "Current plan" action has nothing left to push, and the Selected flag, the accent
+  // border and the tint already carry the state, so it never shouts like "Choose Pro".
+  const ctaVariant = $derived(featured && !selected ? 'primary' : 'secondary');
+
+  /**
+   * Compose `rel` for the CTA anchor (mirrors grid-list-item.svelte).
+   * When target matches "_blank" (case-insensitive), merge "noopener" and
+   * "noreferrer" into whatever the consumer supplied, deduplicating tokens —
+   * this closes the reverse-tabnabbing hole a bare target="_blank" leaves
+   * open, without clobbering a consumer-provided rel.
+   */
+  const composedRel = $derived.by(() => {
+    const isBlank = target?.toLowerCase() === '_blank';
+    if (!isBlank) return rel;
+    const tokens = new Set((rel ?? '').split(/\s+/).filter(Boolean));
+    tokens.add('noopener');
+    tokens.add('noreferrer');
+    return [...tokens].join(' ');
+  });
+</script>
+
+<div
+  class={classNames('cinder-pricing-card', className)}
+  data-cinder-selected={selected ? '' : undefined}
+  data-cinder-featured={featured ? '' : undefined}
+  aria-current={selected ? 'true' : undefined}
+  {...rest}
+>
+  <div class="cinder-pricing-card__header">
+    <div class="cinder-pricing-card__heading-row">
+      <h3 class="cinder-pricing-card__name">{name}</h3>
+      <!-- A visible, non-color cue for the selected plan: the accent border and
+           CTA tint alone would not be perceivable to a colour-blind sighted
+           user (WCAG 1.4.1), so the selected state also carries explicit text. -->
+      {#if featured}
+        <Badge variant="accent" size="sm" class="cinder-pricing-card__featured-badge"
+          >{featuredLabel}</Badge
+        >
+      {/if}
+      {#if selected}
+        <span class="cinder-pricing-card__selected-flag">Selected</span>
+      {/if}
+    </div>
+    {#if description}
+      <p class="cinder-pricing-card__description">{description}</p>
+    {/if}
+    <p class="cinder-pricing-card__price">
+      {priceParts.amount}{#if priceParts.unit}<span class="cinder-pricing-card__period"
+          >{priceParts.unit}</span
+        >{/if}
+    </p>
+  </div>
+
+  <div class="cinder-pricing-card__body">
+    <ul class="cinder-pricing-card__features">
+      {#each renderableFeatures as feature (feature)}
+        <li class="cinder-pricing-card__feature">{feature}</li>
+      {/each}
+    </ul>
+
+    {#if caveat}
+      <p class="cinder-pricing-card__caveat" data-cinder-caveat="">
+        {#if typeof caveat === 'string'}{caveat}{:else}{@render caveat()}{/if}
+      </p>
+    {/if}
+  </div>
+
+  <div class="cinder-pricing-card__footer">
+    <!-- Only the inner CTA element swaps between an anchor and a button — the
+         outer card structure stays a fixed div (see steps.svelte for the same
+         per-item action-swap pattern). onPlanSelect is not mutually exclusive
+         with href: both may be passed, mirroring Button's own anchor branch,
+         which is useful for firing analytics alongside navigation. -->
+    {#if href !== undefined}
+      <Button
+        label={callToActionLabel}
+        variant={ctaVariant}
+        fullWidth
+        {href}
+        {target}
+        rel={composedRel}
+        onclick={onPlanSelect}
+      />
+    {:else}
+      <Button label={callToActionLabel} variant={ctaVariant} fullWidth onclick={onPlanSelect} />
+    {/if}
+  </div>
+</div>
