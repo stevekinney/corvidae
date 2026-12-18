@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { Glob } from 'bun';
 import { parse, type Root } from 'postcss';
 
-import { cinderPackageRoots } from './lib/component-families.ts';
+import { cinderPackageRoots, componentsDirectoriesOf } from './lib/component-families.ts';
 
 /**
  * Aggregator-completeness gate for `src/styles/components.css`.
@@ -220,7 +220,7 @@ function main(): void {
   const aggregatorFile = join(coreRoot, 'src', 'styles', 'components.css');
 
   const violations = checkAggregatorCompleteness(
-    cinderPackageRoots(coreRoot).map((root) => join(root, 'src', 'components')),
+    componentsDirectoriesOf(cinderPackageRoots(coreRoot)),
     aggregatorFile,
   );
   if (violations.length === 0) {

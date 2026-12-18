@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-import { cinderPackageRoots } from './lib/component-families.ts';
+import { cinderPackageRoots, componentsDirectoriesOf } from './lib/component-families.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(scriptDirectory, '../../../components/core');
@@ -16,9 +16,7 @@ const documentationPath = 'documentation/component-api-conventions.md';
  * aggregator and holds none, so a check of "Cinder's components" reads the families'.
  */
 function cinderComponentDirectories(): string[] {
-  return cinderPackageRoots(packageRoot)
-    .map((root) => join(root, 'src', 'components'))
-    .filter((directory) => existsSync(directory));
+  return componentsDirectoriesOf(cinderPackageRoots(packageRoot));
 }
 
 export const bannedNames = new Map<string, string>([

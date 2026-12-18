@@ -105,6 +105,16 @@ export function cinderSourceRoots(coreRoot: string = CORE_ROOT): string[] {
 }
 
 /**
+ * The `src/components` directory of each package root that has one. Core is the aggregator and
+ * holds none, so a scan that read `join(root, 'src', 'components')` of every root would fail on it.
+ */
+export function componentsDirectoriesOf(roots: readonly string[]): string[] {
+  return roots
+    .map((root) => join(root, 'src', 'components'))
+    .filter((directory) => existsSync(directory));
+}
+
+/**
  * The file `src/components/<path>` (`alert/alert.css`) of whichever Cinder package holds it, core
  * first, else core's path: a component keeps that path when it moves to a family workspace.
  */
