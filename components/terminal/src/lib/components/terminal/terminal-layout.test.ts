@@ -12,8 +12,9 @@ describe('terminal layout', () => {
     expect(rule('.cinder-terminal__screen')).toContain('min-block-size: 6rem');
   });
 
-  test('wraps the output tools at their natural widths instead of stretching one to a row', () => {
-    expect(stylesheet).not.toContain('nth-child(3)');
+  test('on a phone the output tools take three rows, with no tool stretched to a row (COR-2440)', () => {
+    expect(stylesheet).toContain('grid-template-columns: repeat(2, minmax(0, max-content));');
+    expect(stylesheet).toContain('.cinder-terminal__inspection > :nth-child(3)');
     expect(stylesheet).not.toContain('flex-basis: 100%');
   });
 });

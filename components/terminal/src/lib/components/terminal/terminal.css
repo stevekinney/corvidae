@@ -105,12 +105,23 @@
   }
 
   /* On a phone the five tools keep the 8px inline padding small buttons had before COR-2289 widened
-   * it, so the toolbar takes fewer rows at 375 px (COR-2440). They wrap at their natural widths: a
-   * forced break that stretched one button to the full row made it look like a different control. */
+   * it, so the toolbar takes three rows at 375 px, not four (COR-2440). The read-only tools share
+   * the first row, the Clear screen action has the second to itself, and the destructive pair takes
+   * the third. A grid draws that: each row's button keeps its natural width, so the one on a row
+   * of its own is not stretched into a full-width bar. */
   @media (max-width: 479.98px) {
     .cinder-terminal__inspection {
       /* @runtime-state */
       --cinder-button-padding-x-sm: var(--cinder-space-2);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, max-content));
+      justify-content: start;
+    }
+
+    .cinder-terminal__inspection > :nth-child(3),
+    .cinder-terminal__inspection > .cinder-terminal__inspection-destructive {
+      grid-column: 1 / -1;
+      justify-self: start;
     }
   }
 
