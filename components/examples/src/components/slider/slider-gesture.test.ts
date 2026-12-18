@@ -6,7 +6,7 @@ const { default: Slider } = await import('@lostgradient/slider/components/slider
 // Compile the public example once outside the per-test clock, like Slider's other fixtures.
 const { default: ReversiblePreview } = await import('./examples/reversible-preview.example.svelte');
 afterEach(cleanup);
-function pointer(target: EventTarget, type: string, pointerId = 1, clientX = 80) {
+function pointer(target: Node, type: string, pointerId = 1, clientX = 80) {
   return fireEvent(
     target,
     new PointerEvent(type, { bubbles: true, pointerId, clientX, button: 0, pointerType: 'touch' }),
