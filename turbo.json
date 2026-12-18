@@ -1424,6 +1424,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/components/editor/src/**",
+        "$TURBO_ROOT$/components/examples/src/**",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
         "$TURBO_ROOT$/scripts/check-test-durations.ts",
         "$TURBO_ROOT$/scripts/test-duration-allowlist.json",
@@ -1460,7 +1461,8 @@
         "$TURBO_ROOT$/scripts/run-bun-test.ts",
         "$TURBO_ROOT$/packages/process-lease/src/*.ts",
         "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts",
-        "$TURBO_ROOT$/components/editor/src/**"
+        "$TURBO_ROOT$/components/editor/src/**",
+        "$TURBO_ROOT$/components/examples/src/**"
       ]
     },
     "@lostgradient/tokens#test": {
