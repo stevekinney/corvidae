@@ -580,6 +580,14 @@ function planExamples(plan: Plan, layer: number): void {
       moving.add(move.file);
     }
   }
+  // The stage past the last family layer (`--layer 9`) empties core's `src/components`: what is
+  // left there is a test of several families at once (no component directory remains to hold
+  // it), so it joins the examples workspace beside the other cross-family tests.
+  if (layer >= families.layers.length - 1) {
+    for (const local of core) {
+      if (local.startsWith('src/components/')) moving.add(local);
+    }
+  }
   // The tests that import or build a moving file move with it, to a fixpoint.
   let grew = true;
   while (grew) {
