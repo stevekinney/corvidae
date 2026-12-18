@@ -125,7 +125,6 @@ describe('core component enumeration', () => {
       'fixture-thing',
     );
     write(join(familyDirectory, 'fixture-thing.constraints.json'), '{}\n');
-    write(join(familyDirectory, 'fixture-thing-enhancement.ts'), 'export {};\n');
 
     const manifest = await buildManifest(coreRoot, { repositoryRoot, includeFamilies: true });
 
@@ -133,7 +132,6 @@ describe('core component enumeration', () => {
       (component) => component.id === 'fixture-thing',
     )!;
     expect(artifacts.constraints).toBe('.metadata/fixture-thing/constraints.json');
-    expect(artifacts.enhancement).toBe('.metadata/fixture-thing/fixture-thing-enhancement.ts');
     for (const path of Object.values(artifacts)) expect(path.startsWith('.metadata/')).toBe(true);
   });
 

@@ -153,9 +153,9 @@ function posixRelative(from: string, to: string): string {
 }
 
 /**
- * Every component of the package at `packageRoot`, sorted by id. With `includeFamilies` (core's),
- * the components are those of its family dependencies: core holds none of its own. A component id
- * found twice throws, naming both directories.
+ * Every component of the package at `packageRoot`, sorted by id. With `includeFamilies`, the
+ * components of its family dependencies join them (core holds none of its own, so they are all of
+ * them). A component id found twice throws, naming both directories.
  */
 export function resolvePackageComponents(
   packageRoot: string,
@@ -164,7 +164,8 @@ export function resolvePackageComponents(
 ): ResolvedComponent[] {
   const root = realpathSync(packageRoot);
   const repository = realpathSync(repositoryRoot);
-  const roots = options.includeFamilies === true ? familyPackageRoots(root) : [root];
+  // Core's own directory lists nothing while it holds no component, which is its settled state.
+  const roots = [root, ...(options.includeFamilies === true ? familyPackageRoots(root) : [])];
   const byId = new Map<string, ResolvedComponent>();
   for (const ownerRoot of roots) {
     for (const component of discoverMetaComponents(ownerRoot)) {

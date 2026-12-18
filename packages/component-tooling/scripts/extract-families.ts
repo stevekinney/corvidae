@@ -519,9 +519,9 @@ function rewriteMarkdownLinks(plan: Plan, file: string): void {
         holders = componentFileHolders(plan);
         holdersCache.set(plan, holders);
       }
-      const holder = holders.get(tail[1] as string);
-      if (holder === undefined) return whole;
-      newTarget = holder;
+      const heldAt = holders.get(tail[1] as string);
+      if (heldAt === undefined) return whole;
+      newTarget = heldAt;
     }
     if (posix.normalize(posix.join(newDirectory, link)) === newTarget) return whole;
     let relative = posix.relative(newDirectory, newTarget);

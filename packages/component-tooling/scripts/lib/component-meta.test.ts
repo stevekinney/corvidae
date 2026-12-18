@@ -21,8 +21,12 @@ const components = COMPONENT_PACKAGE_ROOTS.flatMap(discoverMetaComponents);
 describe('authored component metadata', () => {
   test('finds the components of every component package', () => {
     const packages = new Set(components.map((component) => component.packageRoot));
-    // Cinder's core and each of its family workspaces, chat, editor and terminal.
-    expect(packages.size).toBe(COMPONENT_PACKAGE_ROOTS.length);
+    // Each of Cinder's family workspaces, chat, editor and terminal: core holds no component.
+    const withComponents = COMPONENT_PACKAGE_ROOTS.filter(
+      (root) => discoverMetaComponents(root).length > 0,
+    );
+    expect(packages).toEqual(new Set(withComponents));
+    expect(withComponents.length).toBe(COMPONENT_PACKAGE_ROOTS.length - 1);
     expect(packages.size).toBeGreaterThanOrEqual(4);
     expect(components.length).toBeGreaterThan(200);
   });
@@ -61,7 +65,11 @@ describe('authored component metadata', () => {
   test('every meta.json in the four packages, part files included, validates against its $schema', () => {
     const ajv = new Ajv({ allErrors: true, strict: true });
     const validate = ajv.compile(JSON.parse(readFileSync(COMPONENT_META_SCHEMA_PATH, 'utf8')));
-    const files = COMPONENT_PACKAGE_ROOTS.flatMap((root) =>
+    // Core holds no component directory, so it has no meta.json to read.
+    const packagesWithComponents = COMPONENT_PACKAGE_ROOTS.filter(
+      (root) => discoverMetaComponents(root).length > 0,
+    );
+    const files = packagesWithComponents.flatMap((root) =>
       readdirSync(componentsRootOf(root), { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile() && entry.name.endsWith('.meta.json'))
         .map((entry) => join(entry.parentPath, entry.name)),

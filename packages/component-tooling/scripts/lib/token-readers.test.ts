@@ -250,7 +250,7 @@ describe('the token readers of Cinder', () => {
     const { components } = await buildCinderTokenReaders(CINDER_ROOT);
     // MarkdownField's own stylesheet never names the token: `_input-frame.css` brings it.
     const own = await Bun.file(
-      join(CINDER_ROOT, 'src/components/markdown-field/markdown-field.css'),
+      join(CINDER_ROOT, '../markdown-view/src/components/markdown-field/markdown-field.css'),
     ).text();
     expect(own).not.toContain('--cinder-control-background-disabled');
     expect(components['markdown-field']).toContain('--cinder-control-background-disabled');
