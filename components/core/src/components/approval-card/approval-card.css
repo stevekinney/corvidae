@@ -1991,6 +1991,25 @@
       overflow-wrap: normal;
     }
 
+    /* "Add note" stands at the same height as Deny and Approve beside it: the row holds controls of
+     * one height, and the toggle's quiet face simply has more room around it. */
+    .cinder-approval-card
+      :is(.cinder-approval-card__row-actions, .cinder-approval-card__action-row)
+      .cinder-button.cinder-approval-card__note-toggle:is(
+        :not([data-cinder-note-compact]),
+        [data-cinder-note-compact]
+      ) {
+      block-size: var(--cinder-touch-target-min);
+      min-block-size: var(--cinder-touch-target-min);
+    }
+
+    .cinder-approval-card
+      .cinder-approval-card__row-actions
+      .cinder-button.cinder-approval-card__note-toggle[data-cinder-note-compact] {
+      inline-size: var(--cinder-touch-target-min);
+      min-inline-size: var(--cinder-touch-target-min);
+    }
+
     /* The buttons take the row but stay at its trailing end, the primary last. */
     .cinder-approval-card__action-buttons {
       flex: 1 1 100%;
