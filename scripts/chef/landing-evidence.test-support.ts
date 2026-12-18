@@ -1,6 +1,7 @@
 // Green defaults for the landing check (`landing-evidence.ts`): a fake `gh` and plan runner, and a
 // provider, that let a fixture land. A test varies one input to make a refusal. No process starts.
 
+import { FIXTURE_RASTERIZATION_FLAG } from '../../testing/browser-fixtures/scripts/historical-capture.ts';
 import {
   ciEvidenceRequestKey,
   type CiEvidenceProvider,
@@ -317,7 +318,7 @@ function fixtureRender(sha: string, slug = 'button') {
     requestedScope: slug,
     componentScope: slug,
     imageCount: 1,
-    chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+    chromiumRasterizationFlag: FIXTURE_RASTERIZATION_FLAG,
   };
 }
 

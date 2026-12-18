@@ -6,6 +6,11 @@ import { dirname, join } from 'node:path';
 import { expectedScreenshotImages } from '../src/capture-inventory.ts';
 import { containerCommand } from './docker-baseline-runner.ts';
 import { type RendererRun } from './fixture-renderer.ts';
+import {
+  FIXTURE_RASTERIZATION_FLAG,
+  FIXTURE_RASTERIZATION_RECEIPT,
+  FIXTURE_RASTERIZATION_SWITCHES,
+} from './historical-capture.ts';
 import { passed, playwrightReport } from './playwright-report.test-support.ts';
 import { runVisualRender } from './render-fixtures-ci.ts';
 import type { ShardRecord } from './shard-merge.ts';
@@ -16,6 +21,8 @@ const HOST_LOAD = { start: LOAD, end: LOAD };
 const REPORT = playwrightReport([passed('fixture')]);
 const EMPTY_REPORT = playwrightReport([]);
 const directories: string[] = [];
+/** A render made before partial raster was switched off: only the first switch, recorded alone. */
+const SINGLE_SWITCH_RECEIPT = FIXTURE_RASTERIZATION_SWITCHES[0];
 
 afterEach(() => {
   for (const directory of directories.splice(0)) {
@@ -80,7 +87,7 @@ describe('render', () => {
     write(runDirectory, 'out/capture/chip/dark.png', 'image bytes');
     write(runDirectory, 'out/results.json', REPORT);
     write(runDirectory, 'out/manifest.json', '{}');
-    write(runDirectory, 'out/fixture-rasterization.txt', '--disable-skia-runtime-opts');
+    write(runDirectory, `out/${FIXTURE_RASTERIZATION_RECEIPT}`, FIXTURE_RASTERIZATION_FLAG);
     const output = join(temporaryDirectory(), 'shard');
     expect(await command('render', '--shard=2/6', '--out', output, '--components', 'all')).toBe(0);
     expect(startRun).toHaveBeenCalledWith(['--shard=2/6'], undefined, '');
@@ -95,7 +102,7 @@ describe('render', () => {
       hostLoad: HOST_LOAD,
       requestedScope: 'all',
       componentScope: 'all',
-      chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+      chromiumRasterizationFlag: FIXTURE_RASTERIZATION_FLAG,
     });
   });
 
@@ -230,7 +237,7 @@ function writeShard(root: string, index: number, fixture: ShardFixture): void {
     hostLoad: HOST_LOAD,
     requestedScope: 'all',
     componentScope: 'all',
-    chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+    chromiumRasterizationFlag: FIXTURE_RASTERIZATION_FLAG,
     ...overrides,
   };
   write(shard, 'shard.json', JSON.stringify(record));
@@ -306,6 +313,11 @@ describe('merge', () => {
       name: 'disagreeing expected image manifests',
       fixtures: [{ manifest: './chip/fixture-1.png\n' }, { manifest: './chip/fixture-2.png\n' }],
       reason: 'Shard expected image manifests are empty or disagree',
+    },
+    {
+      name: 'a shard rendered with only the first Chromium switch',
+      fixtures: [{}, { chromiumRasterizationFlag: SINGLE_SWITCH_RECEIPT }],
+      reason: `Shard 2 has the wrong Chromium rasterization setting: expected ${JSON.stringify(FIXTURE_RASTERIZATION_FLAG)}, found ${JSON.stringify(SINGLE_SWITCH_RECEIPT)}`,
     },
     {
       name: 'a duplicate image',
@@ -391,7 +403,7 @@ describe('merge', () => {
           requestedScope: 'chip',
           componentScope: 'chip',
           imageCount: 1,
-          chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+          chromiumRasterizationFlag: FIXTURE_RASTERIZATION_FLAG,
         });
         expect(readFileSync(join(output, 'expected-images.txt'), 'utf8')).toContain(
           'button/light.png',
@@ -498,7 +510,7 @@ describe('merge', () => {
           shards: 6,
           componentScope: 'chip',
           imageCount: 1,
-          chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+          chromiumRasterizationFlag: FIXTURE_RASTERIZATION_FLAG,
         });
       }
     },
@@ -527,7 +539,7 @@ describe('merge', () => {
         requestedScope: 'all',
         componentScope: 'all',
         imageCount: 2,
-        chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+        chromiumRasterizationFlag: FIXTURE_RASTERIZATION_FLAG,
       });
       expect(stdout).toHaveBeenCalledWith(expect.stringContaining('Merged 2 fixture screenshots'));
       expect(await command('verify-run', '--in', output, '--sha', SHA)).toBe(exitCode);
@@ -552,6 +564,16 @@ describe('verify-run', () => {
         chromiumRasterizationFlag: '--disable-gpu-rasterization',
       }),
       reason: 'Chromium rasterization',
+    },
+    {
+      name: 'run rendered with only the first Chromium switch',
+      report: JSON.stringify({
+        sha: SHA,
+        exitCode: 0,
+        shards: 6,
+        chromiumRasterizationFlag: SINGLE_SWITCH_RECEIPT,
+      }),
+      reason: `expected ${JSON.stringify(FIXTURE_RASTERIZATION_FLAG)}, found ${JSON.stringify(SINGLE_SWITCH_RECEIPT)}`,
     },
     { name: 'invalid JSON', report: '{', reason: 'run.json' },
     {

@@ -26,6 +26,9 @@ import {
 import { nativeBuildEnvironment } from './fixture-renderer.ts';
 import {
   CAPTURE_PLAYWRIGHT_CONFIGURATION,
+  FIXTURE_RASTERIZATION_FLAG,
+  FIXTURE_RASTERIZATION_RECEIPT,
+  FIXTURE_RASTERIZATION_SWITCHES,
   SCREENSHOT_HELPER_PATH,
   historicalCaptureHelper,
 } from './historical-capture.ts';
@@ -299,6 +302,14 @@ it('selects only the requested screenshot cases in the Docker renderer', () =>
   rethrow(screenshotSelection));
 
 describe('container command and run arguments', () => {
+  it('writes the whole switch list into the rasterization receipt, as one value', () => {
+    const command = containerCommand([]);
+    const writer = command.match(/printf '%s' ('[^']*') > \/out\/(\S+)/);
+    expect(writer?.[2]).toBe(FIXTURE_RASTERIZATION_RECEIPT);
+    // One single-quoted shell word: unquoted, `printf '%s' a b` would write `ab` with no separator.
+    expect(writer?.[1]).toBe(`'${FIXTURE_RASTERIZATION_FLAG}'`);
+  });
+
   it('runs the capture suite inside the authoritative renderer without touching baselines', () => {
     const command = containerCommand(['--shard=2/6']);
     expect(command).toStartWith(
@@ -474,12 +485,16 @@ it('keeps archived settings and standardizes the Chromium capture rasterizer onl
           ...original.projects[0],
           use: {
             trace: 'retain-on-failure',
-            launchOptions: { args: ['--archived', '--disable-skia-runtime-opts'] },
+            launchOptions: { args: ['--archived', ...FIXTURE_RASTERIZATION_SWITCHES] },
           },
         },
         original.projects[1],
       ],
     });
+    // Chromium reads each element as one switch: a joined element would be one bogus switch.
+    const { args } = wrapped.projects[0].use.launchOptions;
+    expect(args).toHaveLength(1 + FIXTURE_RASTERIZATION_SWITCHES.length);
+    for (const argument of args) expect(argument).not.toMatch(/\s/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

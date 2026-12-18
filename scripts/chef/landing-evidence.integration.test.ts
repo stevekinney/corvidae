@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { parseArguments as parseCaptureArguments } from '../../applications/interborough/scripts/design-review-capture.ts';
+import { FIXTURE_RASTERIZATION_FLAG } from '../../testing/browser-fixtures/scripts/historical-capture.ts';
 import { captureInventory } from './capture-inventory.ts';
 import { ciEvidenceRequestKey, type CiEvidenceRequest } from './ci-evidence.ts';
 import { batchVerificationPlanDigest } from './delivery-completion.ts';
@@ -1537,7 +1538,7 @@ test.each([
         requestedScope: slug,
         componentScope: slug,
         imageCount: 1,
-        chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+        chromiumRasterizationFlag: FIXTURE_RASTERIZATION_FLAG,
       });
       const renders = { before: run(baseline), after: run(head) };
       const report = {
@@ -1764,7 +1765,7 @@ test('witnesses a changed component by the fixture review, a capture, or both, a
       requestedScope: slug,
       componentScope: slug,
       imageCount: 1,
-      chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+      chromiumRasterizationFlag: FIXTURE_RASTERIZATION_FLAG,
     });
     const renders = { before: run(baseline), after: run(head) };
     const report = {
@@ -1884,7 +1885,7 @@ test.each([
             requestedScope: scope.join(','),
             componentScope: scope.join(','),
             imageCount: scope.length,
-            chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+            chromiumRasterizationFlag: FIXTURE_RASTERIZATION_FLAG,
           };
     const armComponentSlugs = {
       before: added ? common : fixtureComponentSlugs,
