@@ -171,7 +171,7 @@ Before the audit:
 
 ```
 $ rg -n 'oklch\(from var\(--cinder-(info|success|warning|danger)\)' \
-    components/core/src/components --glob '*.css' | wc -l
+    components/*/src/components --glob '*.css' | wc -l
 66   # in Batch D scope (alert/banner/callout)
  3   # out of scope (select/input solid-danger border tweaks)
 ```

@@ -1,15 +1,13 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { ComponentDiscovery } from './discover-components.ts';
-
 export type ComponentEnhancement = {
   name: string;
   sourcePath: string;
 };
 
 /** Return the identity used to match enhancement artifacts. */
-export function componentEnhancementKey(component: Pick<ComponentDiscovery, 'name'>): string {
+export function componentEnhancementKey(component: Pick<DiscoveredComponent, 'name'>): string {
   return `stable/${component.name}`;
 }
 
@@ -20,7 +18,7 @@ export function componentEnhancementKey(component: Pick<ComponentDiscovery, 'nam
  * `<name>-enhancement.ts`.
  */
 export function discoverComponentEnhancements(
-  components: ReadonlyArray<Pick<ComponentDiscovery, 'name'>>,
+  components: ReadonlyArray<Pick<DiscoveredComponent, 'name'>>,
   componentsRoot: string,
 ): ComponentEnhancement[] {
   return components.flatMap((component) => {

@@ -6,24 +6,22 @@
 
 import { Glob } from 'bun';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { expect, test } from 'bun:test';
 
+import { cinderSourceDirectories } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 import { retoningSelectors } from './button-retoning.test-support.ts';
-
-const sourceDirectory = fileURLToPath(new URL('../../../../core/src', import.meta.url));
-
-function loadCss(path: string): string {
-  return readFileSync(`${sourceDirectory}/${path}`, 'utf8');
-}
 
 test('no Cinder stylesheet re-tones a Button from a tone, variant or status ancestor', () => {
   const offenders: string[] = [];
-  const files = new Glob('**/*.css').scanSync({ cwd: sourceDirectory });
-  for (const file of files) {
-    if (file === 'components/button/button.css') continue;
-    offenders.push(...retoningSelectors(file, loadCss(file)));
+  for (const sourceDirectory of cinderSourceDirectories()) {
+    for (const file of new Glob('**/*.css').scanSync({ cwd: sourceDirectory })) {
+      if (file === 'components/button/button.css') continue;
+      offenders.push(
+        ...retoningSelectors(file, readFileSync(`${sourceDirectory}/${file}`, 'utf8')),
+      );
+    }
   }
   expect(offenders).toEqual([]);
 });

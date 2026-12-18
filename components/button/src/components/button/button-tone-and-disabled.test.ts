@@ -13,11 +13,11 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'bun:test';
 import { parse, type AtRule, type Container, type Document, type Rule } from 'postcss';
 
+import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 
 import { retoningSelectors } from './button-retoning.test-support.ts';
@@ -28,10 +28,8 @@ setupHappyDom();
 const { render } = await import('@testing-library/svelte');
 const { default: InDangerCard } = await import('./button-in-danger-card.fixture.svelte');
 
-const sourceDirectory = fileURLToPath(new URL('../../../../core/src', import.meta.url));
-
 function loadCss(path: string): string {
-  return readFileSync(`${sourceDirectory}/${path}`, 'utf8');
+  return readFileSync(cinderSource(path), 'utf8');
 }
 
 const buttonCss = loadCss('components/button/button.css');

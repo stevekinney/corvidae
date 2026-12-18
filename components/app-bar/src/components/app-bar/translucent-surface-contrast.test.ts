@@ -20,12 +20,11 @@ import {
 } from '@lostgradient/tokens/runtime/contrast';
 import { readOklchToken, readTranslucentToken } from '@lostgradient/tokens/test/contrast-readers';
 
-import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
-
 const css = await Bun.file(
   new URL(import.meta.resolve('@lostgradient/foundation/components/_translucent-surface.css')),
 ).text();
-const SHARED_ENTRIES = ['../../styles/index.css', '../../styles/components.css'] as const;
+// Cinder core's entries: each family also generates a `src/styles/components.css` of its own.
+const SHARED_ENTRIES = ['index.css', 'components.css'] as const;
 
 const toRgb = (color: OklchColor): Rgb => clampRgb(oklchToLinearSrgb(color.l, color.c, color.h));
 const BLACK: Rgb = [0, 0, 0];
@@ -83,7 +82,7 @@ describe('the translucent surface', () => {
   // AppBar: it lived in app-bar.css once, and Interborough's chat header painted no ground at all.
   test('ships with the shared styles every application loads, not in a component stylesheet', async () => {
     for (const entry of SHARED_ENTRIES) {
-      const text = await Bun.file(cinderPath(entry, import.meta.url)).text();
+      const text = await Bun.file(cinderSource('styles', entry)).text();
       expect(text).toContain(
         "@import '@lostgradient/foundation/components/_translucent-surface.css';",
       );

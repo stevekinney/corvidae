@@ -103,7 +103,9 @@ test('composed color controls aggregate their dependency styles for à-la-carte 
   expect(colorFieldCss).not.toContain(
     "@import '@lostgradient/button/components/button/button.css'",
   );
-  expect(colorFieldCss).toContain("@import './color-picker.css'");
+  expect(colorFieldCss).toContain(
+    "@import '@lostgradient/color-picker/components/color-picker/color-picker.css'",
+  );
   expect(colorFieldCss).toContain("@import '@lostgradient/popover/components/popover/popover.css'");
   expect(colorPickerCss).toContain(
     "@import '@lostgradient/color-swatch-picker/components/color-swatch-picker/color-swatch-picker.css'",

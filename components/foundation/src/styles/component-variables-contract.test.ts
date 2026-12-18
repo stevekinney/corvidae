@@ -41,7 +41,7 @@ interface ComponentVariables {
  * them to `.metadata/<id>/variables.json`.
  */
 async function loadAllComponentVariables(): Promise<ComponentVariables[]> {
-  const components = await discoverCinderComponentDirectories();
+  const components = discoverCinderComponentDirectories();
   return components.map(({ name }) => ({
     componentName: name,
     variables: [...readComponentVariables(name)],

@@ -469,6 +469,64 @@ function rewriteMentions(plan: Plan, file: string): void {
   }
 }
 
+const MARKDOWN_LINK = /(\]\()(\.{1,2}\/[^)#\s]+)([^)]*\))/g;
+
+const COMPONENT_FILE = /(?:^|\/)src\/components\/([^/]+\/.+)$/;
+
+/** Each Cinder component file after the run, by `<id>/<file>`: its one holder, else undefined. */
+function componentFileHolders(plan: Plan): Map<string, string | undefined> {
+  const holders = new Map<string, string | undefined>();
+  for (const path of plan.before) {
+    const after = plan.moves.get(path) ?? path;
+    const match = /^components\/[^/]+\/src\/components\/([^/]+\/.+)$/.exec(after);
+    if (match === null) continue;
+    const key = match[1] as string;
+    holders.set(key, holders.has(key) ? undefined : after);
+  }
+  return holders;
+}
+
+const holdersCache = new WeakMap<Plan, Map<string, string | undefined>>();
+
+/**
+ * Rewrites each relative Markdown link (`](../button/README.md)`) of a document, moved or not,
+ * that names a file this run moves, so it reaches the file from the document's new place. A link
+ * that named no file before the run, but whose `src/components/<id>/<file>` tail one workspace
+ * holds now (a link to a component an earlier layer moved), is pointed there too.
+ */
+function rewriteMarkdownLinks(plan: Plan, file: string): void {
+  if (!file.endsWith('.md') || file.startsWith('documentation/criteria-ledger/')) return;
+  const source = readFileSync(join(plan.root, file), 'utf8');
+  const oldDirectory = posix.dirname(plan.origins.get(file) ?? file);
+  const newDirectory = posix.dirname(file);
+  const text = source.replace(MARKDOWN_LINK, (whole, open: string, link: string, rest: string) => {
+    const oldTarget = posix.normalize(posix.join(oldDirectory, link));
+    let newTarget: string;
+    if (plan.before.has(oldTarget)) {
+      newTarget = plan.moves.get(oldTarget) ?? oldTarget;
+    } else {
+      const tail = COMPONENT_FILE.exec(oldTarget);
+      if (tail === null) return whole;
+      let holders = holdersCache.get(plan);
+      if (holders === undefined) {
+        holders = componentFileHolders(plan);
+        holdersCache.set(plan, holders);
+      }
+      const holder = holders.get(tail[1] as string);
+      if (holder === undefined) return whole;
+      newTarget = holder;
+    }
+    if (posix.normalize(posix.join(newDirectory, link)) === newTarget) return whole;
+    let relative = posix.relative(newDirectory, newTarget);
+    if (!relative.startsWith('.')) relative = `./${relative}`;
+    return `${open}${relative}${rest}`;
+  });
+  if (text !== source) {
+    writeFileSync(join(plan.root, file), text);
+    plan.touched.add(file);
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Planning
 
@@ -1317,6 +1375,7 @@ export async function extract(
   for (const file of after) {
     if (!existsSync(join(root, file)) || file.includes('node_modules/')) continue;
     if (TEXT_FILE.test(file)) rewriteMentions(plan, file);
+    rewriteMarkdownLinks(plan, file);
   }
 
   const ranges = knownRanges(plan);

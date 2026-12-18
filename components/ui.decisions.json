@@ -19,7 +19,7 @@
       "id": "dark-parts-by-fill-no-page-edge",
       "decision": "In dark mode the canvas sits a fill step below the surface, so a panel parts from the page by fill and draws no page edge; a default (edge none) card has a transparent page edge.",
       "kind": "owner",
-      "source": "COR-2697; components/core/documentation/tokens.md (--cinder-surface-canvas row); components/core/src/components/card/card-css-contract.test.ts",
+      "source": "COR-2697; components/core/documentation/tokens.md (--cinder-surface-canvas row); components/card/src/components/card/card-css-contract.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-25",
       "conditions": ["theme: dark"],
@@ -112,13 +112,13 @@
       "id": "status-dot-neutral-dot-for-running",
       "decision": "A neutral, info or pending StatusDot is drawn in the border-contrast colour (pending as a hollow ring), so a Running dot is not a blue point of interest; the accent and status hues are kept for what needs attention.",
       "kind": "owner",
-      "source": "COR-2314; components/core/src/components/status-dot/status-dot.css (neutral, info and pending rule); components/core/src/components/status-dot/status-dot.words.test.ts",
+      "source": "COR-2314; components/status-dot/src/components/status-dot/status-dot.css (neutral, info and pending rule); components/status-dot/src/components/status-dot/status-dot.words.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-11",
       "subject": "StatusDot",
       "meta": {
         "rows": [396],
-        "pinnedBy": "components/core/src/components/status-dot/status-dot.words.test.ts"
+        "pinnedBy": "components/status-dot/src/components/status-dot/status-dot.words.test.ts"
       }
     },
     {

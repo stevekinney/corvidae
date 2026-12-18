@@ -8,7 +8,7 @@
  * and is dead-code-eliminated from production bundles. A bare `console.warn` in
  * component source ships the warning string (and internal naming) to end users.
  *
- * This script walks `components/core/src/components/**` and fails on any
+ * This script walks every Cinder workspace's `src/components/**` and fails on any
  * `.svelte` or `.ts` file that calls `console.warn` directly. `dev-warn.ts`
  * itself is the single allowed `console.warn` call site.
  *

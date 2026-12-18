@@ -90,7 +90,7 @@ function readInventoryEntry(component: DiscoveredComponent): InventoryEntry | In
 export async function checkComponentInventory(): Promise<InventoryViolation[]> {
   const violations: InventoryViolation[] = [];
   // Every Cinder component, in core or a family, so a rationale may name any of them.
-  const components = await discoverCinderComponentDirectories();
+  const components = discoverCinderComponentDirectories();
   const knownComponentIds = new Set(components.map((component) => component.name));
   for (const component of components) {
     const entry = readInventoryEntry(component);

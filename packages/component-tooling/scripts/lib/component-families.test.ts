@@ -1,5 +1,5 @@
 /**
- * Core's component enumeration: components still inside core and components in its family
+ * Core's component enumeration: core holds no component, the components in its family
  * dependencies are each listed exactly once, with the directory they live in, and a family added
  * to core's dependencies appears with no other edit.
  */
@@ -73,7 +73,6 @@ function repository(families: string[]): { repositoryRoot: string; coreRoot: str
   for (const family of families) dependencies[`@lostgradient/${family}`] = 'workspace:*';
   dependencies['@lostgradient/markdown'] = '^1.0.0';
   writePackage(coreRoot, '@lostgradient/cinder', dependencies);
-  writeComponent(join(coreRoot, 'src', 'components'), 'alpha');
 
   const foundation = join(repositoryRoot, 'components', 'foundation');
   writePackage(foundation, '@lostgradient/foundation');
@@ -91,7 +90,7 @@ function repository(families: string[]): { repositoryRoot: string; coreRoot: str
 }
 
 describe('core component enumeration', () => {
-  it('lists a component in core and one in a family dependency exactly once each', () => {
+  it('lists a component of each family dependency exactly once, with its directory', () => {
     const { repositoryRoot, coreRoot } = repository(['fixture']);
 
     const components = resolvePackageComponents(coreRoot, repositoryRoot, {
@@ -99,27 +98,43 @@ describe('core component enumeration', () => {
     });
 
     expect(components.map(({ id, sourceDirectory }) => ({ id, sourceDirectory }))).toEqual([
-      { id: 'alpha', sourceDirectory: 'components/core/src/components/alpha' },
       { id: 'fixture-thing', sourceDirectory: 'components/fixture/src/components/fixture-thing' },
     ]);
   });
 
-  it('puts every component and its manifest entry in core without a second edit', async () => {
+  it('puts every family component and its manifest entry in core without a second edit', async () => {
     const { repositoryRoot, coreRoot } = repository(['fixture']);
 
     const manifest = await buildManifest(coreRoot, { repositoryRoot, includeFamilies: true });
 
-    expect(manifest.components.map((component) => component.id)).toEqual([
-      'alpha',
-      'fixture-thing',
-    ]);
+    expect(manifest.components.map((component) => component.id)).toEqual(['fixture-thing']);
     const family = manifest.components.find((component) => component.id === 'fixture-thing');
     expect(family?.sourceDirectory).toBe('components/fixture/src/components/fixture-thing');
     expect(family?.hasExamples).toBe(true);
     expect(family?.import).toBe('@lostgradient/cinder');
-    expect(manifest.components.find((component) => component.id === 'alpha')?.sourceDirectory).toBe(
-      'components/core/src/components/alpha',
+  });
+
+  it('names a family component by a file in core’s own metadata, never in the family workspace', async () => {
+    const { repositoryRoot, coreRoot } = repository(['fixture']);
+    const familyDirectory = join(
+      repositoryRoot,
+      'components',
+      'fixture',
+      'src',
+      'components',
+      'fixture-thing',
     );
+    write(join(familyDirectory, 'fixture-thing.constraints.json'), '{}\n');
+    write(join(familyDirectory, 'fixture-thing-enhancement.ts'), 'export {};\n');
+
+    const manifest = await buildManifest(coreRoot, { repositoryRoot, includeFamilies: true });
+
+    const { artifacts } = manifest.components.find(
+      (component) => component.id === 'fixture-thing',
+    )!;
+    expect(artifacts.constraints).toBe('.metadata/fixture-thing/constraints.json');
+    expect(artifacts.enhancement).toBe('.metadata/fixture-thing/fixture-thing-enhancement.ts');
+    for (const path of Object.values(artifacts)) expect(path.startsWith('.metadata/')).toBe(true);
   });
 
   it('picks up a second family added to the dependencies and nothing else', () => {
@@ -129,7 +144,7 @@ describe('core component enumeration', () => {
       (component) => component.id,
     );
 
-    expect(ids).toEqual(['alpha', 'fixture-thing', 'second-thing']);
+    expect(ids).toEqual(['fixture-thing', 'second-thing']);
   });
 
   it('names a package that owns no component directory as no family', () => {
@@ -141,9 +156,12 @@ describe('core component enumeration', () => {
   it('lists only the package own components unless families are asked for', () => {
     const { repositoryRoot, coreRoot } = repository(['fixture']);
 
+    expect(resolvePackageComponents(coreRoot, repositoryRoot)).toEqual([]);
     expect(
-      resolvePackageComponents(coreRoot, repositoryRoot).map((component) => component.id),
-    ).toEqual(['alpha']);
+      resolvePackageComponents(join(repositoryRoot, 'components', 'fixture'), repositoryRoot).map(
+        (component) => component.id,
+      ),
+    ).toEqual(['fixture-thing']);
   });
 
   it('lists the Cinder source roots core first, then foundation, then each family', () => {
@@ -174,6 +192,7 @@ describe('core component enumeration', () => {
 
   it('refuses a component directory that core and a family both hold', () => {
     const { repositoryRoot, coreRoot } = repository(['fixture']);
+    write(join(coreRoot, 'src', 'components', 'alpha', 'alpha.css'), '.alpha {}\n');
     write(
       join(repositoryRoot, 'components', 'fixture', 'src', 'components', 'alpha', 'alpha.css'),
       '.alpha {}\n',
@@ -195,14 +214,17 @@ describe('core component enumeration', () => {
     expect(componentDirectoryOwners(coreRoot).has('_internal')).toBe(false);
   });
 
-  it('refuses a component id that core and a family both own', () => {
-    const { repositoryRoot, coreRoot } = repository(['fixture']);
-    writeComponent(join(repositoryRoot, 'components', 'fixture', 'src', 'components'), 'alpha');
+  it('refuses a component id that two families both own', () => {
+    const { repositoryRoot, coreRoot } = repository(['fixture', 'second']);
+    writeComponent(
+      join(repositoryRoot, 'components', 'second', 'src', 'components'),
+      'fixture-thing',
+    );
 
     expect(() =>
       resolvePackageComponents(coreRoot, repositoryRoot, { includeFamilies: true }),
     ).toThrow(
-      'Component "alpha" is listed twice: components/core/src/components/alpha and components/fixture/src/components/alpha',
+      'Component "fixture-thing" is listed twice: components/fixture/src/components/fixture-thing and components/second/src/components/fixture-thing',
     );
   });
 });

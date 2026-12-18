@@ -22,7 +22,6 @@ import type {
   ExtractError,
 } from '@lostgradient/component-tooling/scripts/lib/component-meta.ts';
 import { extractAllComponentMetadata } from '@lostgradient/component-tooling/scripts/lib/component-meta.ts';
-import { discoverComponents } from '@lostgradient/component-tooling/scripts/lib/discover-components.ts';
 
 // State populated in beforeAll — shared across all describe blocks.
 let allMetadata: ComponentMetadata[] = [];
@@ -35,15 +34,16 @@ let discoveredIds: Set<string> = new Set();
 let cinderIds: Set<string> = new Set();
 
 beforeAll(async () => {
-  const [{ metadata, errors }, discovered, cinder] = await Promise.all([
-    extractAllComponentMetadata(),
-    discoverComponents(),
-    discoverCinderComponentDirectories(),
-  ]);
-  allMetadata = metadata;
-  allErrors = errors;
-  discoveredIds = new Set(discovered.map((c) => c.name));
-  cinderIds = new Set([...discoveredIds, ...cinder.map((c) => c.name)]);
+  // Core holds no component: Cinder's are its family workspaces'.
+  const extracted = await Promise.all(
+    cinderPackageRoots().map((root) => extractAllComponentMetadata(root)),
+  );
+  allMetadata = extracted
+    .flatMap(({ metadata }) => metadata)
+    .toSorted((left, right) => left.id.localeCompare(right.id));
+  allErrors = extracted.flatMap(({ errors }) => errors);
+  discoveredIds = new Set(discoverCinderComponentDirectories().map((c) => c.name));
+  cinderIds = discoveredIds;
 });
 
 /** Format the first N extraction errors into a human-readable string. */
@@ -331,7 +331,7 @@ describe('required constraints', () => {
     const { existsSync } = await import('node:fs');
     const { join } = await import('node:path');
     // In core or the family workspace that holds the component.
-    const components = await discoverCinderComponentDirectories();
+    const components = discoverCinderComponentDirectories();
     const byId = new Map(components.map((c) => [c.name, c]));
 
     const missing: string[] = [];

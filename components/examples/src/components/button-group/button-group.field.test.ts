@@ -2,9 +2,9 @@
 import { CONTROL_SIZE_NAMES } from '@lostgradient/foundation/_internal/control-size-names.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { parse } from 'postcss';
 
+import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
@@ -17,11 +17,9 @@ afterEach(() => cleanup());
 
 const sizes = ['sm', 'md', 'lg'] as const;
 
-const sourceDirectory = resolve(import.meta.dir, '../../../../core/src');
-
 /** The value of `property` in the first rule whose selector is exactly `selector`. */
 function declarationValue(path: string, selector: string, property: string): string | undefined {
-  const root = parse(readFileSync(resolve(sourceDirectory, path), 'utf8'));
+  const root = parse(readFileSync(cinderSource(path), 'utf8'));
   let found: string | undefined;
   root.walkRules((rule) => {
     if (found !== undefined || rule.selector.replace(/\s+/g, ' ') !== selector) return;
@@ -106,10 +104,7 @@ describe('ButtonGroup with an Input and a Button', () => {
   });
 
   test('the group flattens the field corners that meet a neighbour and stops stretching members', () => {
-    const css = readFileSync(
-      resolve(sourceDirectory, 'components/button-group/button-group.css'),
-      'utf8',
-    );
+    const css = readFileSync(cinderSource('components/button-group/button-group.css'), 'utf8');
     expect(
       declarationValue(
         'components/button-group/button-group.css',
