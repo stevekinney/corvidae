@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
 const read = (name: string) =>
-  Bun.file(new URL(`./examples/${name}.example.svelte`, import.meta.url)).text();
+  Bun.file(
+    new URL(
+      `../../../../examples/src/components/confirm-dialog/examples/${name}.example.svelte`,
+      import.meta.url,
+    ),
+  ).text();
 
 describe('ConfirmDialog examples', () => {
   test('every example whose dialog is destructive opens from a danger button, and no two share a label', async () => {

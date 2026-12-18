@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
 const read = (name: string) =>
-  Bun.file(new URL(`./examples/${name}.example.svelte`, import.meta.url)).text();
+  Bun.file(
+    new URL(
+      `../../../../examples/src/components/popover/examples/${name}.example.svelte`,
+      import.meta.url,
+    ),
+  ).text();
 
 describe('Popover examples', () => {
   test('the transformed-ancestor example stays inside a narrow page and triggers with a Button', async () => {

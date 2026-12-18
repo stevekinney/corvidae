@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
 const read = (name: string) =>
-  Bun.file(new URL(`./examples/${name}.example.svelte`, import.meta.url)).text();
+  Bun.file(
+    new URL(
+      `../../../../examples/src/components/context-menu/examples/${name}.example.svelte`,
+      import.meta.url,
+    ),
+  ).text();
 
 describe('ContextMenu examples', () => {
   test('the basic example right-clicks a visible, focusable region rather than a ghost button', async () => {

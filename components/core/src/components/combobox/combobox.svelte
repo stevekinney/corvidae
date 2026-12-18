@@ -37,7 +37,7 @@
   import Popover from '../popover/popover.svelte';
   import ComboboxSearch from './combobox-search.svelte';
   import Skeleton from '../skeleton/skeleton.svelte';
-  import Spinner from '../spinner/spinner.svelte';
+  import Spinner from '@lostgradient/spinner/components/spinner/spinner.svelte';
   import { PHONE_VIEWPORT_BREAKPOINT } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
 
   let {

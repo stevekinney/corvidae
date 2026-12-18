@@ -21,7 +21,7 @@
     startOfMonth,
     startOfWeek,
     toIsoDate,
-  } from '../../_internal/calendar-date.ts';
+  } from '@lostgradient/foundation/_internal/calendar-date.ts';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
   import Button from '../button/button.svelte';
   import Popover from '../popover/popover.svelte';

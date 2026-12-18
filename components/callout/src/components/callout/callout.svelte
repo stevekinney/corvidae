@@ -6,7 +6,7 @@
   import type { HTMLAttributes } from 'svelte/elements';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import { statusGlyph } from '../../utilities/status-glyph.ts';
+  import { statusGlyph } from '@lostgradient/foundation/utilities/status-glyph.ts';
   import type { CalloutProps } from './callout.types.ts';
 
   let {

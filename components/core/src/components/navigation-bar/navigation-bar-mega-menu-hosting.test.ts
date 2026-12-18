@@ -142,7 +142,10 @@ describe('NavigationBar with a MegaMenu at desktop width', () => {
 });
 
 describe('MegaMenu overlay CSS', () => {
-  const css = readFileSync(new URL('../mega-menu/mega-menu.css', import.meta.url), 'utf8');
+  const css = readFileSync(
+    new URL('../../../../mega-menu/src/components/mega-menu/mega-menu.css', import.meta.url),
+    'utf8',
+  );
 
   test('the overlay rule positions the panel under the trigger row', () => {
     const rule = css.match(/\[data-cinder-viewport-placement='overlay'\]\s*\{([^}]*)\}/)?.[1];

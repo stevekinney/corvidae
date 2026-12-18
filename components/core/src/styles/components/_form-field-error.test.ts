@@ -49,7 +49,7 @@ describe('shared _form-field-error.css', () => {
     // Loupe audit round four, 2026-12-17: the flex row lived in form-field.css, which only some
     // fields import, so a date picker or combobox error drew its glyph above the message.
     const formFieldCss = await Bun.file(
-      new URL('../../components/form-field/form-field.css', import.meta.url),
+      new URL('../../../../form-field/src/components/form-field/form-field.css', import.meta.url),
     ).text();
     const rule = sharedErrorCss.match(/\.cinder-form-field__error \{([^}]*)\}/)?.[1];
 

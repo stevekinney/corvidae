@@ -131,7 +131,7 @@
 @import '../components/json-diff-viewer/json-diff-viewer.css';
 @import '../components/json-editor/json-editor.css';
 @import '../components/json-schema-editor/json-schema-editor.css';
-@import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
+@import '../components/json-viewer/json-viewer.css';
 @import '../components/kanban-board/kanban-board.css';
 @import '@lostgradient/kbd/components/kbd/kbd.css';
 @import '../components/key-facts/key-facts.css';
@@ -193,7 +193,7 @@
 @import '../components/search-field/search-field.css';
 @import '@lostgradient/secret-value-field/components/secret-value-field/secret-value-field.css';
 @import '@lostgradient/section/components/section/section.css';
-@import '@lostgradient/section-heading/components/section-heading/section-heading.css';
+@import '../components/section-heading/section-heading.css';
 @import '../components/segmented-control/segmented-control.css';
 @import '../components/select/select.css';
 @import '@lostgradient/selectable-row/components/selectable-row/selectable-row.css';

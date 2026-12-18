@@ -141,7 +141,12 @@ describe('Dropdown open example', () => {
   // a menu mounted open is a docked sheet with a page-wide scrim on a phone.
   test('an example holds a group, a label, a separator and a danger item, and starts closed', () => {
     const source = readFileSync(
-      fileURLToPath(new URL('./examples/open-menu.example.svelte', import.meta.url)),
+      fileURLToPath(
+        new URL(
+          '../../../../examples/src/components/dropdown/examples/open-menu.example.svelte',
+          import.meta.url,
+        ),
+      ),
       'utf8',
     );
     expect(source).not.toMatch(/\$state\(true\)/);

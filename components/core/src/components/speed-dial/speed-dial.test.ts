@@ -1616,7 +1616,10 @@ describe('SpeedDial open example', () => {
   // mounts the cluster open and shows the label placements and the disabled state.
   test('an example mounts the cluster open with every label on one side and a disabled action', async () => {
     const source = await Bun.file(
-      new URL('./examples/open-actions.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/speed-dial/examples/open-actions.example.svelte',
+        import.meta.url,
+      ),
     ).text();
     expect(source).toContain('let open = $state(true)');
     // Mixed placements zigzag the circles and leave an unlabelled icon beside labelled ones.

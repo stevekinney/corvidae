@@ -1,8 +1,8 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '../avatar/avatar.css';
 @import '../badge/badge.css';
-@import '../image/image.css';
-@import '../link/link.css';
+@import '@lostgradient/image/components/image/image.css';
+@import '@lostgradient/link/components/link/link.css';
 @layer cinder.components {
   /* One blog post as a card. The article is the size container and the layout wrapper inside it
      flips direction, so a card lays out by the room it has, never by the viewport. With a link,

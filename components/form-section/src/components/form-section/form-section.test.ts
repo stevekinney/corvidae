@@ -406,7 +406,10 @@ describe('FormSection heading spacing', () => {
 
   test('the responsive grid example no longer shows a resize grip or a dashed frame', () => {
     const example = readFileSync(
-      new URL('./examples/responsive-grid.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/form-section/examples/responsive-grid.example.svelte',
+        import.meta.url,
+      ),
       'utf8',
     );
     expect(example).not.toContain('resize:');

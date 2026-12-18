@@ -408,7 +408,10 @@ describe('Badge — the info variant is neutral (COR-2314)', () => {
 describe('Badge — the variants example', () => {
   test('shows no pill that paints the same as another (info is an alias of neutral)', async () => {
     const example = await Bun.file(
-      new URL('./examples/variants.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/badge/examples/variants.example.svelte',
+        import.meta.url,
+      ),
     ).text();
     expect(example).not.toContain('variant="info"');
     expect(example).toContain('variant="accent"');

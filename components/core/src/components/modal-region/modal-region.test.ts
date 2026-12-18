@@ -58,7 +58,10 @@ describe('ModalRegion', () => {
 
   test('the delete-project example marks its confirmation destructive, and its trigger as danger', () => {
     const example = readFileSync(
-      new URL('./examples/basic.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/modal-region/examples/basic.example.svelte',
+        import.meta.url,
+      ),
       'utf8',
     );
     expect(example).toContain('destructive: true');

@@ -41,10 +41,10 @@ The FAQ has no title of its own: wrap it in a `Section` (display size, with an e
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Custom class merged with `.cinder-faq`. |
 | `columns` | `1` \| `2` \| `3` | no | `1` | How many columns a `list` fills once the FAQ is wide enough. An `accordion` and a `side-by-side` list are always one column. |
+| `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | The heading level of each question. Pick the level under the FAQ's own title. |
 | `layout` | `"stacked"` \| `"side-by-side"` | no | `"stacked"` | `side-by-side` sets each question beside its answer, one row per item with a rule between rows, and stacks them when the FAQ is narrow. Only a `list` has it. |
 | `multiple` | `boolean` | no | `false` | Whether an `accordion` lets more than one answer be open at once. A `list` ignores it. |
 | `presentation` | `"accordion"` \| `"list"` | no | `"accordion"` | `accordion` folds each answer into a disclosure panel; `list` prints every question and answer. |
-| `headingLevel` | `(opaque)` | no | — | The heading level of each question. Pick the level under the FAQ's own title. Not expressible in JSON Schema; see the component types for the signature. |
 | `items` | `(opaque)` | yes | — | The questions and answers, in reading order. Each `id` must be unique; a repeat is dropped. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

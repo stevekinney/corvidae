@@ -11,7 +11,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import FeaturedIcon from '../featured-icon/featured-icon.svelte';
-  import Link from '../link/link.svelte';
+  import Link from '@lostgradient/link/components/link/link.svelte';
 
   import type { ContactMethodItem, ContactMethodsProps } from './contact-methods.types.ts';
 

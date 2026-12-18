@@ -258,7 +258,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/color-swatch-picker/color-swatch-picker.css': [
+  'components/color-swatch-picker/src/components/color-swatch-picker/color-swatch-picker.css': [
     // The ring drawn over each swatch colour, one border-width wide.
     {
       declaration:
@@ -283,7 +283,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/card/card.css': [
+  'components/card/src/components/card/card.css': [
     // The card's edge drawn as a ring one border-width wide, so a shadowed card keeps an edge in dark.
     {
       declaration:
@@ -291,7 +291,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/map-marker/map-marker.css': [
+  'components/map-marker/src/components/map-marker/map-marker.css': [
     // The ring around a marker and around a cluster, each one border-width wide.
     {
       declaration: '0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),',
@@ -306,7 +306,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'multi-select sheet grabber',
     },
   ],
-  'components/core/src/components/scroll-area/scroll-area.css': [
+  'components/scroll-area/src/components/scroll-area/scroll-area.css': [
     // The viewport's inner edge, one border-width wide.
     {
       declaration: 'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-muted);',
@@ -388,14 +388,14 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/qr-code/qr-code.css': [
+  'components/qr-code/src/components/qr-code/qr-code.css': [
     // The tile's outer edge: a ring one border-width wide outside the box.
     {
       declaration: 'box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-strong);',
       category: 'hairline',
     },
   ],
-  'components/core/src/components/theme-switch/theme-switch.css': [
+  'components/theme-switch/src/components/theme-switch/theme-switch.css': [
     // The selected system thumb's inner ring, one border-width wide.
     {
       declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',

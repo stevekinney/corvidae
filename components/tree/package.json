@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@lostgradient/foundation": "workspace:*",
+    "@lucide/svelte": "catalog:",
     "@tanstack/virtual-core": "catalog:",
     "svelte": "catalog:"
   },

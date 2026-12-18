@@ -109,7 +109,10 @@ describe('Modal', () => {
       /\.cinder-modal__close\[data-cinder-chrome='none'\]\s*\{[^}]*background:\s*var\(--cinder-surface-raised\);/s,
     );
     const example = await Bun.file(
-      new URL('./examples/chromeless.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/modal/examples/chromeless.example.svelte',
+        import.meta.url,
+      ),
     ).text();
     expect(example).not.toContain('closeButtonVisible={false}');
   });

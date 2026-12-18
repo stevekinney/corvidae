@@ -1737,7 +1737,10 @@ describe('a virtualized data table does not trap the page scroll', () => {
 
   test('the sortable example fits its container, so a phone sees cards and a Sort by control', () => {
     const source = readFileSync(
-      new URL('./examples/sortable.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/data-table/examples/sortable.example.svelte',
+        import.meta.url,
+      ),
       'utf8',
     );
     expect(source).toMatch(/<DataTable[^>]*\bfit\b/s);

@@ -26,7 +26,7 @@ export function exampleCodeFromSource(source: string, scenarioKey: string): stri
  * The directory holding a component's example files: its own `examples/` folder, else, for a Cinder
  * component, the examples workspace's `src/components/<component>/examples/`.
  */
-export function exampleDirectory(componentDirectory: string, componentId: string): string {
+function exampleDirectory(componentDirectory: string, componentId: string): string {
   const own = join(componentDirectory, 'examples');
   if (existsSync(own)) return own;
   const workspace = examplesPackageRoot(CORE_ROOT);

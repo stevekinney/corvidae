@@ -149,7 +149,10 @@ describe('VisuallyHidden — omitted children (runtime safety net)', () => {
 describe('VisuallyHidden — the description-list example', () => {
   test('keeps visible terms where context does not supply them and resets the default dd margin', async () => {
     const example = await Bun.file(
-      new URL('./examples/as-prop.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/visually-hidden/examples/as-prop.example.svelte',
+        import.meta.url,
+      ),
     ).text();
     // Two dates still have a visible term; only the self-naming byline hides its term.
     expect(example).toContain('<dt>Created</dt>');

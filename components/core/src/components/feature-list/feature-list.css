@@ -1,6 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '../featured-icon/featured-icon.css';
-@import '../link/link.css';
+@import '@lostgradient/link/components/link/link.css';
 @layer cinder.components {
   /* A set of product features. It lays out by its own width through a container query, so it has
      fewer columns in a narrow column as on a narrow screen. Its height comes from its content. */

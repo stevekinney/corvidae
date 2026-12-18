@@ -2,7 +2,7 @@
  * Compile-time regression tests for PersonCardProps.
  * svelte-check processes this file; tsc does not.
  */
-import type { FooterSocialLink } from '../footer/footer.types.ts';
+import type { FooterSocialLink } from '@lostgradient/footer/components/footer/footer.types.ts';
 import type { PersonCardProps } from './person-card.types.ts';
 
 declare const footerLinks: FooterSocialLink[];

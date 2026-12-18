@@ -13,7 +13,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import Avatar from '../avatar/avatar.svelte';
-  import Image from '../image/image.svelte';
+  import Image from '@lostgradient/image/components/image/image.svelte';
 
   import type { PersonCardLink, PersonCardProps } from './person-card.types.ts';
 

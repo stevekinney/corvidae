@@ -209,6 +209,7 @@
       "name": "@lostgradient/action-row",
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
+        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -227,7 +228,6 @@
       "name": "@lostgradient/alert",
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
-        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -319,6 +319,7 @@
       "name": "@lostgradient/calendar",
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
+        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -357,6 +358,7 @@
       "name": "@lostgradient/capability-gate",
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/spinner": "workspace:*",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -599,7 +601,6 @@
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/grid": "workspace:*",
         "@lostgradient/image": "workspace:*",
-        "@lostgradient/json-viewer": "workspace:*",
         "@lostgradient/kbd": "workspace:*",
         "@lostgradient/label": "workspace:*",
         "@lostgradient/link": "workspace:*",
@@ -626,7 +627,6 @@
         "@lostgradient/scroll-area": "workspace:*",
         "@lostgradient/secret-value-field": "workspace:*",
         "@lostgradient/section": "workspace:*",
-        "@lostgradient/section-heading": "workspace:*",
         "@lostgradient/selectable-row": "workspace:*",
         "@lostgradient/slider": "workspace:*",
         "@lostgradient/spinner": "workspace:*",
@@ -878,6 +878,7 @@
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/tokens": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@lucide/svelte": "catalog:",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -1001,28 +1002,11 @@
         "typescript": "catalog:",
       },
     },
-    "components/json-viewer": {
-      "name": "@lostgradient/json-viewer",
-      "dependencies": {
-        "@lostgradient/foundation": "workspace:*",
-        "svelte": "catalog:",
-      },
-      "devDependencies": {
-        "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
-        "@lostgradient/typescript": "workspace:*",
-        "@testing-library/svelte": "catalog:",
-        "@types/bun": "catalog:",
-        "oxlint": "catalog:",
-        "oxlint-tsgolint": "catalog:",
-        "svelte-check": "catalog:",
-        "typescript": "catalog:",
-      },
-    },
     "components/kbd": {
       "name": "@lostgradient/kbd",
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
+        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -1297,6 +1281,7 @@
       "name": "@lostgradient/preview-panel",
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/status-dot": "workspace:*",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -1353,6 +1338,7 @@
       "name": "@lostgradient/radio-group",
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
+        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -1462,24 +1448,6 @@
     },
     "components/section": {
       "name": "@lostgradient/section",
-      "dependencies": {
-        "@lostgradient/foundation": "workspace:*",
-        "svelte": "catalog:",
-      },
-      "devDependencies": {
-        "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
-        "@lostgradient/typescript": "workspace:*",
-        "@testing-library/svelte": "catalog:",
-        "@types/bun": "catalog:",
-        "oxlint": "catalog:",
-        "oxlint-tsgolint": "catalog:",
-        "svelte-check": "catalog:",
-        "typescript": "catalog:",
-      },
-    },
-    "components/section-heading": {
-      "name": "@lostgradient/section-heading",
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
         "svelte": "catalog:",
@@ -1734,6 +1702,7 @@
     "components/textarea": {
       "name": "@lostgradient/textarea",
       "dependencies": {
+        "@lostgradient/form-field": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "svelte": "catalog:",
       },
@@ -1790,6 +1759,7 @@
       "name": "@lostgradient/toggle",
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
+        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -1864,6 +1834,7 @@
       "name": "@lostgradient/tree",
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
+        "@lucide/svelte": "catalog:",
         "@tanstack/virtual-core": "catalog:",
         "svelte": "catalog:",
       },
@@ -3749,8 +3720,6 @@
 
     "@lostgradient/interborough-plugin": ["@lostgradient/interborough-plugin@workspace:packages/interborough-plugin"],
 
-    "@lostgradient/json-viewer": ["@lostgradient/json-viewer@workspace:components/json-viewer"],
-
     "@lostgradient/kbd": ["@lostgradient/kbd@workspace:components/kbd"],
 
     "@lostgradient/label": ["@lostgradient/label@workspace:components/label"],
@@ -3852,8 +3821,6 @@
     "@lostgradient/secret-value-field": ["@lostgradient/secret-value-field@workspace:components/secret-value-field"],
 
     "@lostgradient/section": ["@lostgradient/section@workspace:components/section"],
-
-    "@lostgradient/section-heading": ["@lostgradient/section-heading@workspace:components/section-heading"],
 
     "@lostgradient/selectable-row": ["@lostgradient/selectable-row@workspace:components/selectable-row"],
 

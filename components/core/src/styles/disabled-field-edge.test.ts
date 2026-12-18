@@ -18,11 +18,11 @@ const SHARED = new URL(import.meta.resolve('@lostgradient/foundation/components/
 /** The stylesheets of the fields that draw their own boxed edge. */
 const FIELD_STYLESHEETS = [
   '../components/input/input.css',
-  '../components/textarea/textarea.css',
+  '../../../textarea/src/components/textarea/textarea.css',
   '../components/select/select.css',
   '../components/multi-select/multi-select.css',
   '../components/combobox/combobox.css',
-  '../components/tag-input/tag-input.css',
+  '../../../tag-input/src/components/tag-input/tag-input.css',
   '../components/date-range-field/date-range-field.css',
   '../components/date-picker/date-picker.css',
 ] as const;

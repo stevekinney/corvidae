@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
 const read = (name: string) =>
-  Bun.file(new URL(`./examples/${name}.example.svelte`, import.meta.url)).text();
+  Bun.file(
+    new URL(
+      `../../../../examples/src/components/tool-picker/examples/${name}.example.svelte`,
+      import.meta.url,
+    ),
+  ).text();
 
 describe('ToolPicker examples', () => {
   test('each example has its own trigger label, and the status line sits a space-2 step under it', async () => {

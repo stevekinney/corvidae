@@ -522,7 +522,9 @@ describe('Textarea — required marker', () => {
 
 describe('Textarea counter placement', () => {
   test('the counter shares the helper-text row at the inline end', async () => {
-    const css = await Bun.file(new URL('./textarea.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../textarea/src/components/textarea/textarea.css', import.meta.url),
+    ).text();
     expect(css).toMatch(
       /\.cinder-form-field\.cinder-textarea-field \{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\) auto;/,
     );

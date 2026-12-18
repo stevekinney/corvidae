@@ -10,7 +10,7 @@
 
   import { createAttachmentKey } from 'svelte/attachments';
 
-  import { default as Textarea } from '../textarea/index.ts';
+  import { default as Textarea } from '@lostgradient/textarea/components/textarea/index.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { copyToClipboard } from '@lostgradient/foundation/utilities/clipboard.ts';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';

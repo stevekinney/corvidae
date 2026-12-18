@@ -731,8 +731,8 @@ export type {
 export { default as JsonDiffViewer } from './components/json-diff-viewer/index.ts';
 export type { JsonDiffViewerProps } from './components/json-diff-viewer/index.ts';
 
-export { default as JsonViewer } from '@lostgradient/json-viewer/components/json-viewer/index.ts';
-export type { JsonViewerProps } from '@lostgradient/json-viewer/components/json-viewer/index.ts';
+export { default as JsonViewer } from './components/json-viewer/index.ts';
+export type { JsonViewerProps } from './components/json-viewer/index.ts';
 
 export { default as CapabilityGate } from '@lostgradient/capability-gate/components/capability-gate/index.ts';
 export type {
@@ -1170,11 +1170,11 @@ export type {
   SectionSize,
 } from '@lostgradient/section/components/section/index.ts';
 
-export { default as SectionHeading } from '@lostgradient/section-heading/components/section-heading/index.ts';
+export { default as SectionHeading } from './components/section-heading/index.ts';
 export type {
   SectionHeadingLevel,
   SectionHeadingProps,
-} from '@lostgradient/section-heading/components/section-heading/index.ts';
+} from './components/section-heading/index.ts';
 
 export { default as Segment } from './components/segment/index.ts';
 export type { SegmentCurrentToken, SegmentProps } from './components/segment/index.ts';

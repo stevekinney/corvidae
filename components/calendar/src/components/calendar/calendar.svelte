@@ -19,7 +19,7 @@
     startOfMonth,
     startOfWeek,
     toIsoDate,
-  } from '../../_internal/calendar-date.ts';
+  } from '@lostgradient/foundation/_internal/calendar-date.ts';
 
   type CalendarRangeValue = {
     start: string | undefined;

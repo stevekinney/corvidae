@@ -29,7 +29,7 @@
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
-  import { statusGlyph } from '../../utilities/status-glyph.ts';
+  import { statusGlyph } from '@lostgradient/foundation/utilities/status-glyph.ts';
   import type { CapabilityGateProps } from './capability-gate.types.ts';
 
   const KNOWN_STATES = [

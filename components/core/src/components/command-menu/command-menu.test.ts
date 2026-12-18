@@ -1348,7 +1348,10 @@ describe('CommandMenu open example', () => {
   // needs an example that mounts the menu open rather than only one that opens on a keystroke.
   test('an example mounts the menu open with its items so CommandItem is visible at rest', async () => {
     const source = await Bun.file(
-      new URL('./examples/open-menu.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/command-menu/examples/open-menu.example.svelte',
+        import.meta.url,
+      ),
     ).text();
     expect(source).toContain('open = anchor !== null');
     expect(source).toContain('<CommandItem');

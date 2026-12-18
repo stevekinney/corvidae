@@ -105,7 +105,10 @@ describe('GuidanceRegion', () => {
 
   test('the canonical example anchors on the button box, so the panel clears the button', () => {
     const example = readFileSync(
-      new URL('./examples/basic.example.svelte', import.meta.url),
+      new URL(
+        '../../../../examples/src/components/guidance-region/examples/basic.example.svelte',
+        import.meta.url,
+      ),
       'utf8',
     );
     expect(example).toContain('style="display: inline-flex;"');

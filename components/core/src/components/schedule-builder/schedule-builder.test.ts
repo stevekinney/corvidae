@@ -1277,7 +1277,10 @@ describe('ScheduleBuilder layout rules (audit)', () => {
   test('no example labels a run "Fire 1 — <cron>"', () => {
     for (const name of ['basic', 'cron', 'default', 'interval']) {
       const example = readFileSync(
-        new URL(`./examples/${name}.example.svelte`, import.meta.url),
+        new URL(
+          `../../../../examples/src/components/schedule-builder/examples/${name}.example.svelte`,
+          import.meta.url,
+        ),
         'utf8',
       );
       expect(example).not.toContain('Fire ${');
