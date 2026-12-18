@@ -1,9 +1,9 @@
 {
   "issue": "COR-3185",
   "branch": "bureau-temporal/b8-schedules",
-  "checkedAt": "d46240804bfd28a6d09d42e437b1259dd1049c8d",
+  "checkedAt": "8a6514f8af85a409d8253826744b4aeddb4f6cf7",
   "briefVersion": "1733540567b7",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
@@ -22,8 +22,8 @@
     },
     {
       "id": "AC4",
-      "status": "met-on-branch",
-      "evidence": "Outage: a patient schedule starts one Run when a Worker returns 3 s late, and a schedule past the late limit records Weft's row {scheduleId, occurrence, reason:'late', count, recordedAt} (session-schedule-scenario). Overlap follows the B8 addendum ('copy Weft's overlap and catch-up semantics'): Weft's overlap skip bumps skippedCount/lastSkippedAt and writes no missed row, so Temporal does the same (asserted in the scenario and the two-engine transcript). Coordinator to confirm against the issue's wording."
+      "status": "needs-decision",
+      "evidence": "Met: a patient schedule starts one Run when a Worker returns 3 s late; past the late limit Weft row {scheduleId, occurrence, reason:late, count, recordedAt} (session-schedule-scenario). Open: the overlap clause. B8 addendum line 26 says both copy Weft overlap semantics exactly and a skipped occurrence becomes a missed row; Weft overlap skip writes no row (schedule-overlap.ts:82 bumps skippedCount only; ScheduleMissedFire reason is late|dst-gap, types/schedule-controls.ts:44). Branch follows Weft."
     },
     {
       "id": "AC5",
