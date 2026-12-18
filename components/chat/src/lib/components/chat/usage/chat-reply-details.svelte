@@ -12,12 +12,14 @@
     ErrorState,
     Popover,
     Skeleton,
+    Tooltip,
   } from '@lostgradient/cinder';
   import {
     DEFAULT_REPLY_DETAILS_LABELS,
     isEmptyReplyDetails,
     type ChatReplyDetailsProps,
   } from './reply-details.types.ts';
+  import { watchGlyph } from '../message/fit-line-labels.ts';
 
   let {
     content,
@@ -28,21 +30,30 @@
     onRetry,
     labels = DEFAULT_REPLY_DETAILS_LABELS,
   }: ChatReplyDetailsProps = $props();
+
+  /** Whether the line has given up the words, which is when the tooltip is offered. */
+  let glyph = $state(false);
 </script>
 
 <Popover bind:open placement="bottom-start" label={labels.action} focusManagement="preserve">
   {#snippet trigger()}
-    <Button
-      type="button"
-      class="chat-message-action-button cinder-chat-reply-details__trigger"
-      size="xs"
-      variant="ghost"
-      aria-expanded={open}
-      onclick={() => (open = !open)}
-    >
-      {labels.action}
-      <ChevronDown class="cinder-icon-xs" aria-hidden="true" />
-    </Button>
+    <!-- A line that would wrap draws the chevron alone (`fitLineLabels` hides the words), and only
+         then does the tooltip say what it opens; the accessible name stays the words. -->
+    <Tooltip text={glyph ? labels.action : ''} placement="bottom" describe={false}>
+      <Button
+        {@attach watchGlyph('details', (value) => (glyph = value))}
+        type="button"
+        class="chat-message-action-button cinder-chat-reply-details__trigger"
+        size="xs"
+        variant="ghost"
+        aria-label={labels.action}
+        aria-expanded={open}
+        onclick={() => (open = !open)}
+      >
+        <span class="cinder-chat-reply-details__label">{labels.action}</span>
+        <ChevronDown class="cinder-icon-xs" aria-hidden="true" />
+      </Button>
+    </Tooltip>
   {/snippet}
   <div class="cinder-chat-reply-details" data-testid="reply-details">
     {#if pending && open}

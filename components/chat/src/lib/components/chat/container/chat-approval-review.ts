@@ -1,8 +1,11 @@
 import type { ApprovalState } from '@lostgradient/cinder';
 import type { Message } from '../conversation-model.ts';
 
-/** The words the composer drawer says while an approval waits on the person. */
-export const APPROVAL_DRAWER_TEXT = 'Waiting for your approval.';
+/**
+ * The words the composer drawer says while an approval waits on the person: the words of the
+ * approval row's waiting badge (`toolCallStatusText('waiting')`), as a sentence (COR-3315).
+ */
+export const APPROVAL_DRAWER_TEXT = 'Waiting for approval.';
 
 /** The drawer's action: it takes the person to the approval that waits. */
 export const APPROVAL_DRAWER_ACTION = 'Review approval';

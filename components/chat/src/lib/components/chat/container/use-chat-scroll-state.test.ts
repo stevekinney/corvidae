@@ -720,6 +720,23 @@ describe('useChatScrollState — isUserScrolling guard (regression for #774)', (
     expect(state.showJumpButton).toBe(false);
   });
 
+  test('the control is offered under its threshold while the host says the latest row is hidden (COR-3314)', () => {
+    jest.useFakeTimers();
+    let hidden = true;
+    const state = useChatScrollState({
+      jumpThreshold: 200,
+      bottomThreshold: 10,
+      getLatestHidden: () => hidden,
+    });
+    const viewport = createViewport();
+    (viewport as { scrollTop: number }).scrollTop = 1500;
+    state.recomputeFromViewport(viewport);
+    expect(state.showJumpButton).toBe(true);
+    hidden = false;
+    state.recomputeFromViewport(viewport);
+    expect(state.showJumpButton).toBe(false);
+  });
+
   test('jumpToLatest does not re-issue scroll when the bottom target is unchanged', () => {
     jest.useFakeTimers();
     const state = useChatScrollState();

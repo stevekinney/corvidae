@@ -301,6 +301,17 @@ async function openReplyDetails(
 }
 
 describe('ChatReplyDetails', () => {
+  test('draws its words in an element of its own, so the narrowest line can keep the chevron alone (COR-3316)', () => {
+    const view = render(ChatReplyDetails, { props: { content: FULL } });
+    const trigger = view.container.querySelector('.cinder-chat-reply-details__trigger');
+    expect(trigger?.querySelector('.cinder-chat-reply-details__label')?.textContent).toBe(
+      'Reply details',
+    );
+    // Drawn as the chevron alone, it still has a tooltip and its name.
+    expect(trigger?.closest('.cinder-tooltip-wrapper')).not.toBeNull();
+    expect(trigger?.getAttribute('aria-label')).toBe('Reply details');
+  });
+
   test('prints why, what the model saw and what the run used, with its cost beside the tokens', async () => {
     const { panel } = await openReplyDetails(FULL);
 
@@ -393,6 +404,57 @@ describe('ChatReplyDetails', () => {
   });
 });
 
+describe('the tooltip of Branch and Reply details (COR-3316)', () => {
+  /** A control drawn in a reply's line, which says what it gave up in `data-compact`. */
+  function inLine(draw: (target: HTMLElement) => void): HTMLElement {
+    const line = document.createElement('div');
+    line.className = 'chat-message-line';
+    document.body.append(line);
+    draw(line);
+    return line;
+  }
+  const tooltips = (line: HTMLElement) => line.querySelectorAll('[role="tooltip"]').length;
+  const settled = async (): Promise<void> => {
+    await Promise.resolve();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  };
+
+  test('is offered only while the control is drawn as a glyph', async () => {
+    const branch = inLine((target) => {
+      render(ChatBranchAction, {
+        props: { messageId: 'a1', ariaLabel: 'Branch from here', onBranch: () => {} },
+        target,
+      });
+    });
+    const details = inLine((target) => {
+      render(ChatReplyDetails, { props: { content: FULL }, target });
+    });
+    await settled();
+    // Every word is drawn: no tooltip repeats them.
+    expect(tooltips(branch)).toBe(0);
+    expect(tooltips(details)).toBe(0);
+
+    // Reply details gave up its words: it has a tooltip, and Branch, still worded, has none.
+    branch.dataset['compact'] = 'details';
+    details.dataset['compact'] = 'details';
+    await settled();
+    expect(tooltips(details)).toBe(1);
+    expect(tooltips(branch)).toBe(0);
+
+    // Branch gave up its word too.
+    branch.dataset['compact'] = 'all';
+    await settled();
+    expect(tooltips(branch)).toBe(1);
+
+    // The column grew back: the words are back, and so is no tooltip.
+    delete branch.dataset['compact'];
+    delete details.dataset['compact'];
+    await settled();
+    expect(tooltips(branch)).toBe(0);
+    expect(tooltips(details)).toBe(0);
+  });
+});
+
 describe('ChatBranchAction', () => {
   test('hands the message back when pressed, and names where the branch starts', async () => {
     const branched: (string | null)[] = [];
@@ -408,6 +470,26 @@ describe('ChatBranchAction', () => {
     await fireEvent.click(getByRole('button', { name: 'Branch from here' }));
 
     expect(branched).toEqual(['a1']);
+  });
+
+  test('draws its word in an element of its own, so a narrow line can keep the glyph alone (COR-3316)', () => {
+    const { getByRole } = render(ChatBranchAction, {
+      props: {
+        messageId: 'a1',
+        label: 'Branch',
+        ariaLabel: 'Branch from here',
+        onBranch: () => {},
+      },
+    });
+
+    // Drawn as the glyph alone, it still has a tooltip.
+    expect(
+      getByRole('button', { name: 'Branch from here' }).closest('.cinder-tooltip-wrapper'),
+    ).not.toBeNull();
+    const word = getByRole('button', { name: 'Branch from here' }).querySelector(
+      '.cinder-chat-branch-action__label',
+    );
+    expect(word?.textContent).toBe('Branch');
   });
 
   test('hands back null for a branch from before the first message', async () => {
