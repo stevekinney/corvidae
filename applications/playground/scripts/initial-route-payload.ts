@@ -9,10 +9,19 @@ import { join } from 'node:path';
 
 const ORIGIN = 'https://playground.local';
 
+type InitialRouteAsset = {
+  url: string;
+  decodedBytes: number;
+  transferBytes: number;
+};
+
 export type InitialRoutePayload = {
   transferBytes: number;
   decodedBytes: number;
+  /** Every visited asset's URL, sorted. Derived from `assets`. */
   urls: readonly string[];
+  /** Every visited asset with its own sizes, largest decoded size first. */
+  assets: readonly InitialRouteAsset[];
 };
 
 type InitialRoutePayloadBudget = {
@@ -126,8 +135,7 @@ export async function initialRoutePayload(
 ): Promise<InitialRoutePayload> {
   const queue = [{ url: route, filePath: exportedHtmlPath(route, outputDirectory), kind: 'html' }];
   const visited = new Set<string>();
-  let transferBytes = 0;
-  let decodedBytes = 0;
+  const assets: InitialRouteAsset[] = [];
 
   while (queue.length > 0) {
     const current = queue.shift()!;
@@ -135,8 +143,11 @@ export async function initialRoutePayload(
     visited.add(current.url);
 
     const contents = new Uint8Array(await readFile(current.filePath));
-    transferBytes += Bun.gzipSync(contents).byteLength;
-    decodedBytes += contents.byteLength;
+    assets.push({
+      url: current.url,
+      decodedBytes: contents.byteLength,
+      transferBytes: Bun.gzipSync(contents).byteLength,
+    });
 
     const text = new TextDecoder().decode(contents);
     const dependencies =
@@ -156,7 +167,13 @@ export async function initialRoutePayload(
     }
   }
 
-  return { transferBytes, decodedBytes, urls: [...visited].toSorted() };
+  assets.sort((a, b) => b.decodedBytes - a.decodedBytes || a.url.localeCompare(b.url));
+  return {
+    transferBytes: assets.reduce((sum, asset) => sum + asset.transferBytes, 0),
+    decodedBytes: assets.reduce((sum, asset) => sum + asset.decodedBytes, 0),
+    urls: assets.map((asset) => asset.url).toSorted(),
+    assets,
+  };
 }
 
 export async function assertInitialRoutePayloadBudgets(
@@ -174,7 +191,9 @@ export async function assertInitialRoutePayloadBudgets(
         `[static-export] ${budget.route} initial payload exceeds budget: ` +
           `${payload.transferBytes}/${budget.transferBytes} transfer bytes, ` +
           `${payload.decodedBytes}/${budget.decodedBytes} decoded bytes. ` +
-          `Assets: ${payload.urls.join(', ')}`,
+          `Assets: ${payload.assets
+            .map((asset) => `${asset.url} ${asset.decodedBytes}/${asset.transferBytes}`)
+            .join(', ')}`,
       );
     }
   }

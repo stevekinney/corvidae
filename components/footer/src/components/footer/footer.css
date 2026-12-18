@@ -165,6 +165,103 @@
     flex-wrap: wrap;
   }
 
+  /* A logo sits above the brand text, kept to a legible height. */
+  .cinder-footer__logo {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+  }
+
+  .cinder-footer__logo :where(img, svg) {
+    display: block;
+    max-inline-size: 100%;
+    block-size: var(--cinder-space-8);
+    inline-size: auto;
+  }
+
+  .cinder-footer__aside {
+    min-inline-size: 0;
+  }
+
+  /* Icon-only links to social profiles: a row of square hit areas at the inline end of the
+     legal row, or centred in the centred layout. */
+  .cinder-footer__social {
+    list-style: none;
+    margin: 0;
+    margin-inline-start: auto;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-1);
+  }
+
+  .cinder-footer__social-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    inline-size: var(--cinder-space-10);
+    block-size: var(--cinder-space-10);
+    border-radius: var(--cinder-radius-md);
+    color: var(--cinder-text-muted);
+    text-decoration: none;
+  }
+
+  @media (hover: hover) {
+    .cinder-footer__social-link:hover {
+      color: var(--cinder-text-default);
+    }
+  }
+
+  .cinder-footer__social-link:focus-visible {
+    /* cinder-focus-ring-owner: parent */
+    outline: none;
+    box-shadow: 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-footer__social-link:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: var(--cinder-ring-width);
+      box-shadow: none;
+    }
+  }
+
+  /* Centred: an optional brand, one row of links, an aside, the social icons, then the copyright,
+     each centred in one column. */
+  .cinder-footer__centered {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cinder-space-6);
+    text-align: center;
+  }
+
+  .cinder-footer__centered .cinder-footer__brand {
+    justify-items: center;
+    max-inline-size: 40ch;
+  }
+
+  .cinder-footer__centered .cinder-footer__social {
+    justify-content: center;
+    margin-inline-start: 0;
+  }
+
+  .cinder-footer__center-links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--cinder-space-2) var(--cinder-space-6);
+  }
+
+  .cinder-footer__copyright {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
   @container cinder-footer (min-width: 48rem) {
     .cinder-footer__main {
       grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
@@ -173,6 +270,32 @@
 
     .cinder-footer__main > :only-child {
       grid-column: 1 / -1;
+    }
+
+    /* With an aside, it takes a row of its own under the brand and the groups until the footer is
+       wide enough to give it a third column. */
+    .cinder-footer__main[data-cinder-aside] > .cinder-footer__aside:not(:only-child) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @container cinder-footer (min-width: 64rem) {
+    .cinder-footer__main[data-cinder-aside] {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.25fr);
+    }
+
+    /* Each region keeps its own column, so one that is not drawn leaves its column empty and the
+       aside stays at the inline end. */
+    .cinder-footer__main[data-cinder-aside] > .cinder-footer__brand {
+      grid-column: 1;
+    }
+
+    .cinder-footer__main[data-cinder-aside] > .cinder-footer__groups {
+      grid-column: 2;
+    }
+
+    .cinder-footer__main[data-cinder-aside] > .cinder-footer__aside:not(:only-child) {
+      grid-column: 3;
     }
   }
 }

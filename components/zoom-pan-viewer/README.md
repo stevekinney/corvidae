@@ -7,5 +7,4 @@ The Cinder `zoom-pan-viewer` family: `zoom-pan-viewer`. `@lostgradient/cinder` d
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type { SectionLevel, SectionProps } from './section.types.ts';
+  export type { SectionAlign, SectionLevel, SectionProps, SectionSize } from './section.types.ts';
 </script>
 
 <script lang="ts">
@@ -9,7 +9,10 @@
   let {
     title,
     description,
+    eyebrow,
     level = 2,
+    align = 'start',
+    size = 'default',
     actions,
     children,
     class: className,
@@ -20,16 +23,33 @@
   const headingId = `${generatedId}-heading`;
 </script>
 
-<section {...rest} class={classNames('cinder-section', className)} aria-labelledby={headingId}>
+{#snippet heading()}
+  <!-- A title steps down with its level below 2; a level-2 title carries no attribute. -->
+  <svelte:element
+    this={`h${level}`}
+    id={headingId}
+    class="cinder-section__title"
+    data-level={level >= 3 ? level : undefined}>{title}</svelte:element
+  >
+{/snippet}
+
+<section
+  {...rest}
+  class={classNames('cinder-section', className)}
+  aria-labelledby={headingId}
+  data-cinder-align={align === 'center' ? 'center' : undefined}
+  data-cinder-size={size === 'display' ? 'display' : undefined}
+>
   <div class="cinder-section__header">
     <div class="cinder-section__heading">
-      <!-- A title steps down with its level below 2; a level-2 title carries no attribute. -->
-      <svelte:element
-        this={`h${level}`}
-        id={headingId}
-        class="cinder-section__title"
-        data-level={level >= 3 ? level : undefined}>{title}</svelte:element
-      >
+      {#if eyebrow}
+        <hgroup class="cinder-section__hgroup">
+          <p class="cinder-section__eyebrow">{eyebrow}</p>
+          {@render heading()}
+        </hgroup>
+      {:else}
+        {@render heading()}
+      {/if}
       {#if description}
         <p class="cinder-section__description">{description}</p>
       {/if}

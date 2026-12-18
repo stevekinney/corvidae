@@ -6,11 +6,14 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
+  import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import type { PricingCardProps } from './pricing-card.types.ts';
 
   let {
     name,
     price,
+    period,
+    description,
     features,
     callToActionLabel,
     onPlanSelect,
@@ -19,6 +22,8 @@
     rel,
     caveat,
     selected = false,
+    featured = false,
+    featuredLabel = 'Most popular',
     class: className,
     ...rest
   }: PricingCardProps = $props();
@@ -67,6 +72,7 @@
 <div
   class={classNames('cinder-pricing-card', className)}
   data-cinder-selected={selected ? '' : undefined}
+  data-cinder-featured={featured ? '' : undefined}
   aria-current={selected ? 'true' : undefined}
   {...rest}
 >
@@ -76,11 +82,21 @@
       <!-- A visible, non-color cue for the selected plan: the accent border and
            CTA tint alone would not be perceivable to a colour-blind sighted
            user (WCAG 1.4.1), so the selected state also carries explicit text. -->
+      {#if featured}
+        <Badge variant="accent" size="sm" class="cinder-pricing-card__featured-badge"
+          >{featuredLabel}</Badge
+        >
+      {/if}
       {#if selected}
         <span class="cinder-pricing-card__selected-flag">Selected</span>
       {/if}
     </div>
-    <p class="cinder-pricing-card__price">{price}</p>
+    {#if description}
+      <p class="cinder-pricing-card__description">{description}</p>
+    {/if}
+    <p class="cinder-pricing-card__price">
+      {price}{#if period}<span class="cinder-pricing-card__period">{period}</span>{/if}
+    </p>
   </div>
 
   <div class="cinder-pricing-card__body">
@@ -106,7 +122,7 @@
     {#if href !== undefined}
       <Button
         label={callToActionLabel}
-        variant={selected ? 'primary' : 'secondary'}
+        variant={selected || featured ? 'primary' : 'secondary'}
         fullWidth
         {href}
         {target}
@@ -116,7 +132,7 @@
     {:else}
       <Button
         label={callToActionLabel}
-        variant={selected ? 'primary' : 'secondary'}
+        variant={selected || featured ? 'primary' : 'secondary'}
         fullWidth
         onclick={onPlanSelect}
       />

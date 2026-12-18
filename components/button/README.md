@@ -7,6 +7,4 @@ The Cinder `button` family: `button`, `button-group`. `@lostgradient/cinder` dep
 ```bash
 bun run lint
 bun run typecheck
-bun run test
-bun run test:slow
 ```

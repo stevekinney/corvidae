@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Shows the logos of customers or partners as one uniform set, in a wrapping row, a grid of equal cells, or beside a pitch.",
+  "tags": ["logo", "social-proof", "marketing", "landing-page"],
+  "useWhen": [
+    "Showing the companies that trust a product, under a line such as \"Trusted by teams at\".",
+    "Pairing a pitch and a call to action with a wall of customer logos."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "The logos should scroll or loop automatically.",
+      "alternative": "marquee"
+    },
+    {
+      "reason": "Showing a rotating set of slides the reader steps through.",
+      "alternative": "carousel"
+    },
+    {
+      "reason": "Showing one image with its own caption.",
+      "alternative": "image"
+    }
+  ],
+  "related": ["marquee", "image", "hero", "call-to-action", "grid"],
+  "rationale": "Nearest alternative: Marquee — an auto-scrolling strip, which this component deliberately never does; LogoCloud is static, so every logo is visible, linkable and readable at once."
+}

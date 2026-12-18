@@ -7,5 +7,4 @@ The Cinder `avatar-group` family: `avatar-group`. `@lostgradient/cinder` depends
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

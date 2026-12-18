@@ -7,5 +7,4 @@ The Cinder `aspect-ratio` family: `aspect-ratio`. `@lostgradient/cinder` depends
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

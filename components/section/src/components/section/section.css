@@ -90,4 +90,67 @@
   .cinder-section__content > :where(*) {
     flex-shrink: 0;
   }
+
+  /* The eyebrow and the title read as one heading; the eyebrow is neutral, never the accent. */
+  .cinder-section__hgroup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-1);
+    margin: 0;
+  }
+
+  .cinder-section__eyebrow {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-snug);
+  }
+
+  /* ── Centred ── the header stacks: heading, description, then actions, all centred. */
+  .cinder-section[data-cinder-align='center'] .cinder-section__header {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .cinder-section[data-cinder-align='center'] .cinder-section__heading {
+    align-items: center;
+  }
+
+  .cinder-section[data-cinder-align='center'] .cinder-section__actions {
+    margin-block: 0;
+  }
+
+  /* ── Display ── a marketing section intro. The title is sized by the section's own width, so
+     the section is an inline-size container. */
+  .cinder-section[data-cinder-size='display'] {
+    container-type: inline-size;
+  }
+
+  .cinder-section[data-cinder-size='display'] .cinder-section__header {
+    margin-block-end: var(--cinder-space-12);
+  }
+
+  .cinder-section[data-cinder-size='display'] .cinder-section__heading {
+    gap: var(--cinder-space-4);
+  }
+
+  .cinder-section[data-cinder-size='display'] .cinder-section__title {
+    font-size: clamp(var(--cinder-text-3xl), 5cqi, 3rem);
+    font-weight: var(--cinder-font-bold);
+    letter-spacing: var(--cinder-tracking-display);
+    text-wrap: balance;
+  }
+
+  .cinder-section[data-cinder-size='display'] .cinder-section__description {
+    max-inline-size: var(--cinder-content-width-prose);
+    font-size: var(--cinder-text-lg);
+    line-height: var(--cinder-leading-relaxed);
+    text-wrap: pretty;
+  }
+
+  .cinder-section[data-cinder-size='display'] .cinder-section__actions {
+    font-size: inherit;
+  }
 }

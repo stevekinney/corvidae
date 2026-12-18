@@ -5938,3 +5938,4 @@
 ["dependencies","components/segmented-control/package.json","@lostgradient/radio-group"]
 ["dependencies","components/shortcut-field/package.json","@lostgradient/form-field"]
 ["dependencies","components/input/package.json","@lostgradient/form-field"]
+["files","components/footer/src/test/fixtures/social-icon-fixture.svelte","components/footer/src/test/fixtures/social-icon-fixture.svelte"]

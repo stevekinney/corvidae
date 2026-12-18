@@ -175,6 +175,14 @@ export type {
 export { default as Calendar } from '@lostgradient/calendar/components/calendar/index.ts';
 export type { CalendarProps } from '@lostgradient/calendar/components/calendar/index.ts';
 
+export { default as CallToAction } from '@lostgradient/call-to-action/components/call-to-action/index.ts';
+export type {
+  CallToActionHeadingLevel,
+  CallToActionLayout,
+  CallToActionProps,
+  CallToActionTone,
+} from '@lostgradient/call-to-action/components/call-to-action/index.ts';
+
 export { default as Card } from '@lostgradient/card/components/card/index.ts';
 export type {
   CardEdge,
@@ -485,6 +493,26 @@ export type {
   ErrorStateVariant,
 } from '@lostgradient/error-state/components/error-state/index.ts';
 
+export { default as Faq } from '@lostgradient/faq/components/faq/index.ts';
+export type {
+  FaqColumns,
+  FaqHeadingLevel,
+  FaqItem,
+  FaqLayout,
+  FaqPresentation,
+  FaqProps,
+} from '@lostgradient/faq/components/faq/index.ts';
+
+export { default as FeatureList } from '@lostgradient/feature-list/components/feature-list/index.ts';
+export type {
+  FeatureListColumns,
+  FeatureListHeadingLevel,
+  FeatureListIconStyle,
+  FeatureListItem,
+  FeatureListPresentation,
+  FeatureListProps,
+} from '@lostgradient/feature-list/components/feature-list/index.ts';
+
 export { default as FilterBar } from '@lostgradient/filter-bar/components/filter-bar/index.ts';
 export type {
   AppliedFilter,
@@ -567,8 +595,10 @@ export type {
 export { default as Footer } from '@lostgradient/footer/components/footer/index.ts';
 export type {
   FooterGroup,
+  FooterLayout,
   FooterLink,
   FooterProps,
+  FooterSocialLink,
 } from '@lostgradient/footer/components/footer/index.ts';
 
 export { default as Grid } from '@lostgradient/grid/components/grid/index.ts';
@@ -773,6 +803,15 @@ export type {
   TextDirection,
 } from '@lostgradient/locale-provider/components/locale-provider/index.ts';
 
+export { default as LogoCloud } from '@lostgradient/logo-cloud/components/logo-cloud/index.ts';
+export type {
+  LogoCloudAlign,
+  LogoCloudColumns,
+  LogoCloudLayout,
+  LogoCloudLogo,
+  LogoCloudProps,
+} from '@lostgradient/logo-cloud/components/logo-cloud/index.ts';
+
 export {
   LIST_DETAIL_SHORTCUTS,
   default as ListDetail,
@@ -880,6 +919,12 @@ export type {
 
 export { default as NavigationItem } from '@lostgradient/navigation-item/components/navigation-item/index.ts';
 export type { NavigationItemProps } from '@lostgradient/navigation-item/components/navigation-item/index.ts';
+
+export { default as NewsletterSignup } from '@lostgradient/newsletter-signup/components/newsletter-signup/index.ts';
+export type {
+  NewsletterSignupLayout,
+  NewsletterSignupProps,
+} from '@lostgradient/newsletter-signup/components/newsletter-signup/index.ts';
 
 export { default as NumberInput } from '@lostgradient/number-input/components/number-input/index.ts';
 export type { NumberInputProps } from '@lostgradient/number-input/components/number-input/index.ts';
@@ -1085,7 +1130,12 @@ export { default as SecretValueField } from '@lostgradient/secret-value-field/co
 export type { SecretValueFieldProps } from '@lostgradient/secret-value-field/components/secret-value-field/index.ts';
 
 export { default as Section } from '@lostgradient/section/components/section/index.ts';
-export type { SectionLevel, SectionProps } from '@lostgradient/section/components/section/index.ts';
+export type {
+  SectionAlign,
+  SectionLevel,
+  SectionProps,
+  SectionSize,
+} from '@lostgradient/section/components/section/index.ts';
 
 export { default as SectionHeading } from '@lostgradient/section-heading/components/section-heading/index.ts';
 export type {
@@ -1603,6 +1653,16 @@ export type {
   GuidanceStorage,
 } from '@lostgradient/guidance-region/components/guidance-region/index.ts';
 
+export { default as Hero } from '@lostgradient/hero/components/hero/index.ts';
+export type {
+  HeroHeadingLevel,
+  HeroLayout,
+  HeroMediaFrame,
+  HeroMediaPlacement,
+  HeroProps,
+  HeroTone,
+} from '@lostgradient/hero/components/hero/index.ts';
+
 export { default as InlineConfirm } from '@lostgradient/inline-confirm/components/inline-confirm/index.ts';
 export type { InlineConfirmProps } from '@lostgradient/inline-confirm/components/inline-confirm/index.ts';
 
@@ -1646,6 +1706,15 @@ export type {
   TerminalOutputProps,
   TerminalTextRun,
 } from '@lostgradient/terminal-output/components/terminal-output/index.ts';
+
+export { default as Testimonial } from '@lostgradient/testimonial/components/testimonial/index.ts';
+export type {
+  TestimonialAlign,
+  TestimonialAuthor,
+  TestimonialProps,
+  TestimonialSize,
+  TestimonialSurface,
+} from '@lostgradient/testimonial/components/testimonial/index.ts';
 
 export { default as ZoomPanViewer } from '@lostgradient/zoom-pan-viewer/components/zoom-pan-viewer/index.ts';
 export type { ZoomPanViewerProps } from '@lostgradient/zoom-pan-viewer/components/zoom-pan-viewer/index.ts';

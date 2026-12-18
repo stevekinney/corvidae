@@ -8,7 +8,11 @@ import { describe, expect, test } from 'bun:test';
 import { createTemporaryPath, removeTemporaryPath } from '@lostgradient/testing/temporary-path';
 import { staticPageDataPath } from '@lostgradient/velveteen/server';
 
-import { CINDER_COMPONENT_SOURCE } from '../src/component-sources.ts';
+import {
+  CINDER_COMPONENT_SOURCE,
+  documentationExampleStylesheetUrls,
+} from '../src/component-sources.ts';
+import { discoverExamples } from '../src/discover.ts';
 import { assetUrlsFromHtml, initialRoutePayload } from './initial-route-payload.ts';
 import { fingerprintStaticAssets } from './static-asset-fingerprints.ts';
 import {
@@ -511,6 +515,24 @@ describe('static export', () => {
       expect(sitemap).not.toContain('/theme-builder/preview');
       // The documentation landing page loads none of the builder's bundles.
       expect(indexHtml).not.toContain('theme-builder-bundle');
+
+      // A component page's first load holds the shared documentation stylesheet and its own
+      // component's sidecars only, so a new component never grows another component's page.
+      const buttonPayload = await initialRoutePayload('/page/button', outputDirectory);
+      const fingerprintPrefix = /^\/assets\/[a-f0-9]{64}/;
+      const buttonStylesheets = buttonPayload.urls
+        .map((url) => url.replace(fingerprintPrefix, ''))
+        .filter((url) => url.endsWith('.css'));
+      const ownSidecars = documentationExampleStylesheetUrls(
+        CINDER_COMPONENT_SOURCE,
+        'button',
+        await discoverExamples('button'),
+      );
+      expect(buttonStylesheets).toContain('/playground-styles/documentation.css');
+      expect(buttonStylesheets).not.toContain('/playground-styles/landing.css');
+      const buttonSidecars = buttonStylesheets.filter((url) => url.startsWith('/components/'));
+      expect(buttonSidecars.toSorted()).toEqual(ownSidecars.toSorted());
+      expect(buttonStylesheets).not.toContain('/components/carousel/carousel.css');
     } finally {
       await rm(outputDirectory, { recursive: true, force: true });
     }

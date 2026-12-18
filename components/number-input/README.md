@@ -7,5 +7,4 @@ The Cinder `number-input` family: `number-input`. `@lostgradient/cinder` depends
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

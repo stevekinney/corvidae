@@ -7,5 +7,4 @@ The Cinder `json-viewer` family: `json-viewer`. `@lostgradient/cinder` depends o
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

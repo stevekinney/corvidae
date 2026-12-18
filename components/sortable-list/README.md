@@ -7,5 +7,4 @@ The Cinder `sortable-list` family: `sortable-list`. `@lostgradient/cinder` depen
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

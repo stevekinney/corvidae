@@ -7,6 +7,4 @@ The Cinder `checkbox` family: `checkbox`. `@lostgradient/cinder` depends on this
 ```bash
 bun run lint
 bun run typecheck
-bun run test
-bun run test:slow
 ```

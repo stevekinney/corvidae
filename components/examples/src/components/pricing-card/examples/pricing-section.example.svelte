@@ -1,64 +1,84 @@
 <script lang="ts" module>
   export const title = 'Pricing section';
   export const description =
-    'A full pricing-section recipe: Container frames a heading and supporting copy above a responsive grid of PricingCard plans with selection.';
+    'A marketing pricing section: Section introduces three PricingCards, the middle one featured, and a SegmentedControl switches the prices between monthly and annual billing.';
 </script>
 
 <script lang="ts">
-  import { Container, PricingCard } from '@lostgradient/cinder';
+  import { Grid, PricingCard, Section, Segment, SegmentedControl } from '@lostgradient/cinder';
+
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  const controlId = $derived(`${mountIdPrefix ?? uid}-billing`);
+
+  let billing = $state('monthly');
 
   const plans = [
     {
       name: 'Starter',
-      price: '$0',
-      features: ['3 projects', 'Community support'],
+      description: 'For side projects and trying things out.',
+      monthly: 0,
+      annual: 0,
+      features: ['3 projects', 'Community support', '1 GB storage'],
       callToActionLabel: 'Start free',
+      featured: false,
     },
     {
       name: 'Pro',
-      price: '$49 / month',
-      features: ['Unlimited projects', 'Priority support', 'Team roles'],
+      description: 'For teams shipping to real customers.',
+      monthly: 49,
+      annual: 39,
+      features: ['Unlimited projects', 'Priority support', 'Team roles', '100 GB storage'],
       callToActionLabel: 'Choose Pro',
+      featured: true,
     },
     {
       name: 'Enterprise',
-      price: 'Contact us',
-      features: ['SSO + SCIM', 'Audit logs', 'Dedicated support'],
+      description: 'For organisations with security needs.',
+      monthly: 149,
+      annual: 129,
+      features: ['SSO and SCIM', 'Audit logs', 'Dedicated support', 'Unlimited storage'],
       callToActionLabel: 'Talk to sales',
+      featured: false,
     },
   ];
-
-  let selectedPlan = $state('Pro');
 </script>
 
-<section style="padding-block: var(--cinder-space-10);">
-  <Container maxWidth="wide">
-    <div style="display: grid; gap: var(--cinder-space-6);">
-      <header style="display: grid; gap: var(--cinder-space-2); max-inline-size: 60ch;">
-        <h2 style="margin: 0;">Pricing for teams of every size</h2>
-        <p style="margin: 0; color: var(--cinder-text-muted);">
-          Start free, then scale with advanced collaboration and enterprise controls.
-        </p>
-      </header>
-
-      <ul
-        style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--cinder-space-4); align-items: start;"
-      >
-        {#each plans as plan (plan.name)}
-          <li>
-            <PricingCard
-              name={plan.name}
-              price={plan.price}
-              features={plan.features}
-              callToActionLabel={plan.callToActionLabel}
-              selected={selectedPlan === plan.name}
-              onPlanSelect={() => {
-                selectedPlan = plan.name;
-              }}
-            />
-          </li>
-        {/each}
-      </ul>
-    </div>
-  </Container>
-</section>
+<Section
+  size="display"
+  align="center"
+  eyebrow="Pricing"
+  title="Pricing for teams of every size"
+  description="Start free, then scale with advanced collaboration and enterprise controls."
+>
+  <div style="display: grid; gap: var(--cinder-space-8); justify-items: center;">
+    <SegmentedControl
+      id={controlId}
+      selectionMode="single"
+      bind:value={billing}
+      label="Billing period"
+      labelVisible={false}
+    >
+      <Segment value="monthly">Monthly</Segment>
+      <Segment value="annual">Annual (save 20%)</Segment>
+    </SegmentedControl>
+    <Grid
+      columns="repeat(auto-fit, minmax(min(16rem, 100%), 1fr))"
+      gap="var(--cinder-space-6)"
+      style="inline-size: 100%;"
+    >
+      {#each plans as plan (plan.name)}
+        <PricingCard
+          name={plan.name}
+          description={plan.description}
+          price={`$${billing === 'annual' ? plan.annual : plan.monthly}`}
+          period={plan.monthly === 0 ? '' : '/month'}
+          features={plan.features}
+          callToActionLabel={plan.callToActionLabel}
+          featured={plan.featured}
+          onPlanSelect={() => {}}
+        />
+      {/each}
+    </Grid>
+  </div>
+</Section>

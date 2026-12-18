@@ -7,5 +7,4 @@ The Cinder `disclosure-trigger` family: `disclosure-trigger`. `@lostgradient/cin
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

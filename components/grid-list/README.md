@@ -7,5 +7,4 @@ The Cinder `grid-list` family: `grid-list`, `grid-list-item`. `@lostgradient/cin
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

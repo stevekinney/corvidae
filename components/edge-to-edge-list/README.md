@@ -7,5 +7,4 @@ The Cinder `edge-to-edge-list` family: `edge-to-edge-list`. `@lostgradient/cinde
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

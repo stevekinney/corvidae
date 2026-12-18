@@ -1,3 +1,4 @@
+import type { Component, Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
 export type FooterLink = {
@@ -5,6 +6,28 @@ export type FooterLink = {
   label: string;
   href: string;
 };
+
+/**
+ * An icon-only link to a social profile, drawn in the legal row. The `label` names the link for
+ * assistive technology, since the icon alone carries no text.
+ */
+export type FooterSocialLink = {
+  /** A stable key for the link, unique within `social`. */
+  id: string;
+  /** The link's accessible name, such as "Acme on GitHub". */
+  label: string;
+  /** Where the link goes, such as the company's profile on that network. */
+  href: string;
+  /** An icon component, such as one from `@lucide/svelte`. It is drawn hidden from assistive technology. */
+  icon: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
+};
+
+/**
+ * How a Footer lays out its content. `columns` puts the brand at the inline start and the link
+ * groups beside it. `centered` is a simple footer: an optional brand, one centred row of links,
+ * the social icons, then the copyright.
+ */
+export type FooterLayout = 'columns' | 'centered';
 
 export type FooterGroup = {
   id: string;
@@ -25,6 +48,23 @@ export type FooterProps = Omit<HTMLAttributes<HTMLElement>, 'children' | 'class'
   copyright?: string;
   /** Accessible label for the footer landmark. */
   label?: string;
+  /** A logo, such as an `Image` or an inline SVG, drawn above the `brand` text in the brand column. */
+  logo?: Snippet;
+  /** Icon-only links to social profiles, drawn at the inline end of the legal row. */
+  social?: FooterSocialLink[];
+  /**
+   * Extra content such as a `NewsletterSignup` or a short call to action. In the `columns` layout
+   * it ends the main region: a column of its own once the footer is wide enough, and below the
+   * link groups on a narrow footer. In the `centered` layout it sits under the row of links.
+   */
+  aside?: Snippet;
+  /**
+   * How the footer lays out its content: `columns` or `centered`. The `centered` layout draws one
+   * row of links: every link of every group, in order, followed by the legal links. Group titles
+   * are not drawn.
+   * @default "columns"
+   */
+  layout?: FooterLayout;
   /** Additional classes merged on the root element. */
   class?: string;
 };

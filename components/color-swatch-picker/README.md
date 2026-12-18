@@ -7,5 +7,4 @@ The Cinder `color-swatch-picker` family: `color-swatch-picker`. `@lostgradient/c
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

@@ -7,5 +7,4 @@ The Cinder `inspector` family: `inspector`, `inspector-row`. `@lostgradient/cind
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

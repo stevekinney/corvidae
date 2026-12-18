@@ -7,5 +7,4 @@ The Cinder `parameter-field` family: `parameter-field`. `@lostgradient/cinder` d
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

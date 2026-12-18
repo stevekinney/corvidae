@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "hero",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "centered",
+      "title": "Centred",
+      "description": "An announcement, a display title, a description and two calls to action over soft accent glows.",
+      "code": "<script lang=\"ts\">\n  import { Button, Hero, Link } from '@lostgradient/cinder';\n</script>\n\n<Hero\n  headingLevel={2}\n  tone=\"glow\"\n  title=\"Deploys you can take back\"\n  description=\"Every release ships behind a switch, so a bad one is one click from gone. No hotfix branch, no late night.\"\n>\n  {#snippet announcement()}\n    Rollbacks now take under a second. <Link href=\"#changelog\">Read the changelog</Link>\n  {/snippet}\n  {#snippet actions()}\n    <Button variant=\"primary\">Start a project</Button>\n    <Link href=\"#guide\">Read the guide</Link>\n  {/snippet}\n</Hero>\n"
+    },
+    {
+      "id": "split",
+      "title": "Split with a screenshot",
+      "description": "The copy beside a framed application screenshot; below 56rem of hero width the two stack, copy first.",
+      "code": "<script lang=\"ts\">\n  import { Button, Hero, Link } from '@lostgradient/cinder';\n\n  const rows = [0, 1, 2, 3, 4]\n    .map(\n      (index) =>\n        `<rect x='196' y='${64 + index * 40}' width='380' height='28' rx='4' fill='#eef0f4'/><circle cx='212' cy='${78 + index * 40}' r='5' fill='${index === 2 ? '#d14343' : '#2f9e6b'}'/>`,\n    )\n    .join('');\n  const screen = `data:image/svg+xml,${encodeURIComponent(\n    `<svg xmlns='http://www.w3.org/2000/svg' width='600' height='300'><rect width='600' height='300' fill='#ffffff'/><rect width='172' height='300' fill='#f6f7f9'/><rect x='20' y='24' width='96' height='10' rx='5' fill='#4537c9'/><rect x='196' y='24' width='160' height='14' rx='7' fill='#1b2433'/>${rows}</svg>`,\n  )}`;\n</script>\n\n<Hero\n  headingLevel={2}\n  layout=\"split\"\n  mediaFrame=\"framed\"\n  title=\"See every deploy at once\"\n  description=\"One screen for what shipped, where it went, and who can undo it.\"\n>\n  {#snippet actions()}\n    <Button variant=\"primary\">Start a project</Button>\n    <Link href=\"#tour\">Take the tour</Link>\n  {/snippet}\n  {#snippet media()}\n    <img\n      src={screen}\n      width=\"600\"\n      height=\"300\"\n      alt=\"The deploys screen, listing five recent releases, one of them failed\"\n    />\n  {/snippet}\n</Hero>\n"
+    },
+    {
+      "id": "backdrop",
+      "title": "Backdrop",
+      "description": "A decorative image fills the hero behind a scrim in the page colour, so the copy keeps its contrast.",
+      "code": "<script lang=\"ts\">\n  import { Button, Hero } from '@lostgradient/cinder';\n\n  const photo = `data:image/svg+xml,${encodeURIComponent(\n    `<svg xmlns='http://www.w3.org/2000/svg' width='800' height='400'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#4537c9'/><stop offset='1' stop-color='#2f9e6b'/></linearGradient></defs><rect width='800' height='400' fill='url(#g)'/><circle cx='620' cy='90' r='140' fill='#ffffff' fill-opacity='0.25'/><circle cx='160' cy='340' r='180' fill='#1b2433' fill-opacity='0.25'/></svg>`,\n  )}`;\n</script>\n\n<Hero\n  headingLevel={2}\n  layout=\"backdrop\"\n  title=\"Built by the people who run it\"\n  description=\"A small team that has carried the pager for a decade, writing the tools they wanted.\"\n>\n  {#snippet actions()}\n    <Button variant=\"primary\">Meet the team</Button>\n  {/snippet}\n  {#snippet media()}\n    <img src={photo} alt=\"\" />\n  {/snippet}\n</Hero>\n"
+    }
+  ]
+}

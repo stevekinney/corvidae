@@ -7,5 +7,4 @@ The Cinder `attempts-indicator` family: `attempts-indicator`. `@lostgradient/cin
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "layout",
+  "status": "alpha",
+  "purpose": "Opens a marketing page with an announcement, a display title, a description, calls to action and media, centred, split beside the copy, or behind it.",
+  "tags": ["hero", "marketing", "landing-page"],
+  "useWhen": [
+    "Opening a landing or product page with a headline, a short pitch and one primary call to action.",
+    "Showing a product screenshot, photo, phone mockup or code sample beside or beneath the pitch."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Opening an overview page inside the application with facts and one focal value.",
+      "alternative": "page-header"
+    },
+    {
+      "reason": "Introducing a section further down a page.",
+      "alternative": "section"
+    }
+  ],
+  "related": ["page-header", "container", "button", "badge", "image"],
+  "rationale": "Nearest alternative: PageHeader's hero variant — a full-bleed band for in-application overviews with facts, a focal value and dark tones; Hero is the marketing opener, with media layouts and an announcement pill."
+}

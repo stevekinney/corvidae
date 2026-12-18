@@ -89,6 +89,29 @@ describe('Section', () => {
     expect(container.querySelector('.cinder-section__content')).toBeNull();
   });
 
+  test('groups an eyebrow with the title in an hgroup, eyebrow first', () => {
+    const { container } = render(Section, { title: 'Choose a plan', eyebrow: 'Pricing' });
+    const hgroup = container.querySelector('hgroup');
+    expect(hgroup?.firstElementChild?.textContent).toBe('Pricing');
+    expect(hgroup?.querySelector('h2')?.textContent).toBe('Choose a plan');
+    expect(container.querySelector('section')?.getAttribute('aria-labelledby')).toBe(
+      hgroup?.querySelector('h2')?.id,
+    );
+  });
+
+  test('draws no hgroup without an eyebrow, and marks only a non-default align and size', () => {
+    const plain = render(Section, { title: 'Upcoming' });
+    const section = plain.container.querySelector('section');
+    expect(plain.container.querySelector('hgroup')).toBeNull();
+    expect(section?.hasAttribute('data-cinder-align')).toBe(false);
+    expect(section?.hasAttribute('data-cinder-size')).toBe(false);
+    plain.unmount();
+    const display = render(Section, { title: 'Pricing', align: 'center', size: 'display' });
+    const marked = display.container.querySelector('section');
+    expect(marked?.getAttribute('data-cinder-align')).toBe('center');
+    expect(marked?.getAttribute('data-cinder-size')).toBe('display');
+  });
+
   test('merges a custom class', () => {
     const { container } = render(Section, { title: 'A', class: 'extra' });
     expect(container.querySelector('section')?.classList.contains('extra')).toBe(true);

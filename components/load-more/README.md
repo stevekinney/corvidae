@@ -7,5 +7,4 @@ The Cinder `load-more` family: `load-more`. `@lostgradient/cinder` depends on th
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

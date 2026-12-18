@@ -7,5 +7,4 @@ The Cinder `pricing-card` family: `pricing-card`. `@lostgradient/cinder` depends
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

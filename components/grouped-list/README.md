@@ -7,5 +7,4 @@ The Cinder `grouped-list` family: `grouped-list`, `grouped-list-item`. `@lostgra
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

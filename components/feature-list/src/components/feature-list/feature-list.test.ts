@@ -1,0 +1,131 @@
+/// <reference lib="dom" />
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+
+import { setupHappyDom } from '@lostgradient/testing';
+
+// setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
+// reads `globalThis.document` / `window` at module-init (top-level, not inside test bodies),
+// so we register happy-dom's globals first and then dynamic-import testing-library below.
+setupHappyDom();
+
+const { cleanup, render } = await import('@testing-library/svelte');
+const { default: FeatureList } = await import('./feature-list.svelte');
+// createRawSnippet must be imported dynamically so Bun's svelte plugin (which patches
+// the svelte package to resolve to the client build) applies before this import resolves.
+const { createRawSnippet } = await import('svelte');
+
+afterEach(() => cleanup());
+
+const icon = createRawSnippet(() => ({ render: () => '<svg data-icon=""></svg>' }));
+
+const ITEMS = [
+  { id: 'deploy', title: 'Push to deploy', description: 'Every merge ships.' },
+  { id: 'preview', title: 'Preview branches', description: 'Each branch gets a URL.' },
+  { id: 'rollback', title: 'Instant rollback', description: 'One click to undo.' },
+];
+
+/** The element matching `selector`, failing the test when it is missing. */
+function required(container: ParentNode, selector: string): HTMLElement {
+  const element = container.querySelector<HTMLElement>(selector);
+  if (element === null) throw new Error(`Expected ${selector}`);
+  return element;
+}
+
+describe('FeatureList', () => {
+  test('is a list with a level-three title and a description per item', () => {
+    const { container } = render(FeatureList, { items: ITEMS });
+    const rows = container.querySelectorAll('ul > li');
+    expect(rows).toHaveLength(3);
+    for (const [index, row] of [...rows].entries()) {
+      expect(row.querySelector('h3')?.textContent?.trim()).toBe(ITEMS[index]?.title);
+      expect(row.textContent).toContain(ITEMS[index]!.description);
+    }
+  });
+
+  test('honours headingLevel and falls back to level three for an untyped value', () => {
+    const { container } = render(FeatureList, { items: ITEMS, headingLevel: 2 });
+    expect(container.querySelectorAll('h2')).toHaveLength(3);
+    cleanup();
+    const untyped = render(FeatureList, { items: ITEMS, headingLevel: 1 as never });
+    expect(untyped.container.querySelectorAll('h3')).toHaveLength(3);
+    expect(untyped.container.querySelector('h1')).toBeNull();
+  });
+
+  test('draws an icon only for an item that has one, decorative, before or inside the title', () => {
+    const items = [{ ...ITEMS[0]!, icon }, ITEMS[1]!];
+    const tile = render(FeatureList, { items });
+    expect(tile.container.querySelectorAll('.cinder-feature-list__icon')).toHaveLength(1);
+    const tileIcon = required(tile.container, '.cinder-feature-list__icon');
+    expect(tileIcon.getAttribute('aria-hidden')).toBe('true');
+    expect(tileIcon.closest('h3')).toBeNull();
+    cleanup();
+    const inline = render(FeatureList, { items, iconStyle: 'inline' });
+    expect(required(inline.container, 'h3 .cinder-feature-list__icon')).not.toBeNull();
+    expect(
+      inline.container
+        .querySelector('.cinder-feature-list')
+        ?.getAttribute('data-cinder-icon-style'),
+    ).toBe('inline');
+  });
+
+  test('links to href with the label and the title in the accessible name', () => {
+    const items = [{ ...ITEMS[0]!, href: '/deploy', linkLabel: 'See how' }, ITEMS[1]!];
+    const { container } = render(FeatureList, { items });
+    const links = container.querySelectorAll('a');
+    expect(links).toHaveLength(1);
+    expect(links[0]?.getAttribute('href')).toBe('/deploy');
+    expect(links[0]?.textContent?.replace(/\s+/g, ' ').trim()).toBe('See how about Push to deploy');
+  });
+
+  test('defaults the link label to "Learn more"', () => {
+    const { container } = render(FeatureList, { items: [{ ...ITEMS[0]!, href: '/deploy' }] });
+    expect(required(container, 'a').textContent).toContain('Learn more');
+  });
+
+  test('sets columns for a grid and the list attribute for a list, never both', () => {
+    const grid = render(FeatureList, { items: ITEMS });
+    const gridRoot = required(grid.container, '.cinder-feature-list');
+    expect(gridRoot.getAttribute('data-cinder-columns')).toBe('3');
+    expect(gridRoot.hasAttribute('data-cinder-presentation')).toBe(false);
+    cleanup();
+    const four = render(FeatureList, { items: ITEMS, columns: 4 });
+    expect(
+      required(four.container, '.cinder-feature-list').getAttribute('data-cinder-columns'),
+    ).toBe('4');
+    cleanup();
+    const list = render(FeatureList, { items: ITEMS, presentation: 'list', columns: 2 });
+    const listRoot = required(list.container, '.cinder-feature-list');
+    expect(listRoot.getAttribute('data-cinder-presentation')).toBe('list');
+    expect(listRoot.hasAttribute('data-cinder-columns')).toBe(false);
+  });
+
+  test('keeps the first of two items that share an id instead of throwing', () => {
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { container } = render(FeatureList, {
+        items: [...ITEMS, { id: 'deploy', title: 'Repeated', description: 'Dropped.' }],
+      });
+      expect(container.querySelectorAll('li')).toHaveLength(3);
+      expect(container.textContent).not.toContain('Repeated');
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Duplicate item ids'));
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  test('renders nothing for an untyped non-array of items', () => {
+    const { container } = render(FeatureList, { items: undefined as never });
+    expect(container.querySelectorAll('li')).toHaveLength(0);
+  });
+
+  test('forwards rest attributes and a custom class to the root', () => {
+    const { container } = render(FeatureList, {
+      items: ITEMS,
+      class: 'mine',
+      'data-testid': 'features',
+    });
+    const root = required(container, '[data-testid="features"]');
+    expect(root.classList.contains('cinder-feature-list')).toBe(true);
+    expect(root.classList.contains('mine')).toBe(true);
+  });
+});

@@ -7,5 +7,4 @@ The Cinder `floating-action` family: `floating-action`. `@lostgradient/cinder` d
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

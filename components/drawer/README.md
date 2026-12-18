@@ -7,6 +7,4 @@ The Cinder `drawer` family: `drawer`. `@lostgradient/cinder` depends on this pri
 ```bash
 bun run lint
 bun run typecheck
-bun run test
-bun run test:slow
 ```

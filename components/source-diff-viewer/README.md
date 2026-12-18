@@ -7,6 +7,4 @@ The Cinder `source-diff-viewer` family: `source-diff-viewer`. `@lostgradient/cin
 ```bash
 bun run lint
 bun run typecheck
-bun run test
-bun run test:slow
 ```

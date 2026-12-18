@@ -14,6 +14,12 @@
       "title": "A tall section keeps every child",
       "description": "The content is a block, so children that clip their overflow are never squeezed inside a flex or scroll parent.",
       "code": "<script lang=\"ts\">\n  import { Section } from '@lostgradient/cinder';\n</script>\n\n<div style=\"display: flex; flex-direction: column; block-size: 12rem; overflow: auto;\">\n  <Section title=\"Tonight\">\n    {#each [1, 2, 3, 4, 5, 6] as number (number)}\n      <p style=\"margin: 0; padding: 0.5rem 0; overflow: hidden;\">Stop {number}</p>\n    {/each}\n  </Section>\n</div>\n"
+    },
+    {
+      "id": "display",
+      "title": "A marketing section intro",
+      "description": "A centred display header with an eyebrow over its content, as a pricing or FAQ section opens.",
+      "code": "<script lang=\"ts\">\n  import { Section } from '@lostgradient/cinder';\n</script>\n\n<Section\n  size=\"display\"\n  align=\"center\"\n  eyebrow=\"Pricing\"\n  title=\"A plan for every team\"\n  description=\"Start free and pay only when your team grows. Every plan includes rollbacks.\"\n>\n  <p>Three plans, side by side.</p>\n</Section>\n"
     }
   ]
 }

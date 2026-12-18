@@ -7,5 +7,4 @@ The Cinder `grid` family: `grid`, `grid-item`. `@lostgradient/cinder` depends on
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

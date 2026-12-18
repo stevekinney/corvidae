@@ -7,6 +7,4 @@ The Cinder `json-editor` family: `json-editor`. `@lostgradient/cinder` depends o
 ```bash
 bun run lint
 bun run typecheck
-bun run test
-bun run test:slow
 ```

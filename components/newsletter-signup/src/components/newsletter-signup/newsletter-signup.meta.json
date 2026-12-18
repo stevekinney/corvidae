@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "form",
+  "status": "alpha",
+  "purpose": "An email sign-up form: one email field, a submit button, an optional privacy line, and the pending, success and error outcomes of the submit.",
+  "tags": ["newsletter", "email", "marketing", "form"],
+  "useWhen": [
+    "Collecting an email address for a newsletter or a waitlist from a footer, a closing section or a content page.",
+    "Dropping a one-field sign-up into the actions of a CallToAction."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Collecting several fields, or any field that needs its own validation message.",
+      "alternative": "form"
+    },
+    {
+      "reason": "Editing a single text value anywhere in the application.",
+      "alternative": "input"
+    }
+  ],
+  "related": ["input", "button", "form", "call-to-action", "footer"],
+  "rationale": "Nearest alternative: Form with an Input — a general form with its own fields and focus handling; NewsletterSignup is the one-field marketing sign-up, with a hidden label, a privacy line and a success state that replaces the form."
+}

@@ -7,5 +7,4 @@ The Cinder `collapsible` family: `collapsible`. `@lostgradient/cinder` depends o
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

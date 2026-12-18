@@ -7,5 +7,4 @@ The Cinder `accordion` family: `accordion`, `accordion-item`. `@lostgradient/cin
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

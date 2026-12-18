@@ -7,6 +7,4 @@ The Cinder `side-navigation` family: `side-navigation`, `side-navigation-group`,
 ```bash
 bun run lint
 bun run typecheck
-bun run test
-bun run test:slow
 ```

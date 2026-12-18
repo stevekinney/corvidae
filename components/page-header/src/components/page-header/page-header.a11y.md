@@ -15,7 +15,7 @@ Purpose: Page-level heading with named title, description, breadcrumb, and actio
 ## Avoid when
 
 - Rendering section-scoped headings within page content — use section-heading.
-- Building a marketing page with photography and several columns of copy — compose `container` (see its hero-section example).
+- Opening a marketing page with an announcement, calls to action and a screenshot or photo — use `hero`.
 
 ## Keyboard and focus
 

@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Presents a product's features, each with an optional icon, a title, a description and a learn-more link, as title-led blocks in columns or as compact run-in lines.",
+  "tags": ["features", "marketing", "landing-page"],
+  "useWhen": [
+    "Listing what a product does on a landing page, as a grid of icon, title and description blocks.",
+    "Setting a compact list of features beside a product screenshot."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Showing a handful of labelled facts or values rather than selling features.",
+      "alternative": "key-facts"
+    },
+    {
+      "reason": "Comparing plans by the features each includes.",
+      "alternative": "pricing-card"
+    }
+  ],
+  "related": ["section", "hero", "key-facts", "grid", "link"],
+  "rationale": "Nearest alternative: KeyFacts — a wrapping row of short icon-and-value facts; FeatureList is for features with a title, a sentence of description and an optional link."
+}

@@ -7,6 +7,4 @@ The Cinder `input` family: `input`. `@lostgradient/cinder` depends on this priva
 ```bash
 bun run lint
 bun run typecheck
-bun run test
-bun run test:slow
 ```

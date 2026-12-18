@@ -7,5 +7,4 @@ The Cinder `inline-confirm` family: `inline-confirm`. `@lostgradient/cinder` dep
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

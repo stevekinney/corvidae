@@ -7,5 +7,4 @@ The Cinder `setting-row` family: `setting-row`. `@lostgradient/cinder` depends o
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

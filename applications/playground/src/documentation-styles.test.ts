@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
+import { join } from 'node:path';
+
+import { CINDER_COMPONENT_SOURCE, DOCUMENTATION_CINDER_COMPONENTS } from './component-sources.ts';
 import { buildPlaygroundStylesheet } from './documentation-styles.ts';
 
 describe('documentation stylesheet', () => {
@@ -17,6 +20,31 @@ describe('documentation stylesheet', () => {
     // The host serves static CSS compressed. The cache-disabled transfer budget
     // is measured on those response bytes, not the decoded stylesheet size.
     expect(Bun.gzipSync(stylesheet).byteLength).toBeLessThan(100_000);
+  });
+
+  test('holds no styles of a component outside its list, so a new component never grows it', async () => {
+    // A component the documentation chrome does not use, read from its own source so the test
+    // names no hand-kept list of selectors.
+    const sentinel = 'carousel';
+    expect(DOCUMENTATION_CINDER_COMPONENTS as readonly string[]).not.toContain(sentinel);
+    const source = await Bun.file(
+      join(CINDER_COMPONENT_SOURCE.componentDirectory(sentinel), `${sentinel}.css`),
+    ).text();
+    const sentinelClass = /\.cinder-carousel__[a-z-]+/u.exec(source)?.[0];
+    if (sentinelClass === undefined) throw new Error('carousel.css has no element selector');
+
+    for (const name of ['documentation', 'landing'] as const) {
+      expect(await buildPlaygroundStylesheet(name)).not.toContain(sentinelClass);
+    }
+  });
+
+  test('is not lowered into vendor-prefixed duplicates of its selectors', async () => {
+    for (const name of ['documentation', 'landing'] as const) {
+      const stylesheet = await buildPlaygroundStylesheet(name);
+
+      expect(stylesheet).not.toContain(':-webkit-any(');
+      expect(stylesheet).not.toContain(':-moz-any(');
+    }
   });
 });
 

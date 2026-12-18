@@ -26,6 +26,8 @@ Keep focus indicators visible. If you wrap or restyle PricingCard, verify the fo
 
 Use the public props and documented examples to provide accessible names, descriptions, current state, disabled state, selection state, or value text. Do not rely on color, icon shape, placeholder text, or layout position as the only way to communicate meaning.
 
+`featured` is a recommendation, not a state: it sets `data-cinder-featured` and shows a text badge ("Most popular" by default), so the cue is never colour alone, and it sets no `aria-current`. Only `selected` marks the visitor's current plan with `aria-current="true"`. The `period` is plain text after the price, so "$15" and "/month" read together.
+
 When PricingCard accepts snippets or arbitrary children, the caller owns the semantics inside those children. Prefer native elements first, and add ARIA only when it matches the rendered behavior.
 
 ## Verification
