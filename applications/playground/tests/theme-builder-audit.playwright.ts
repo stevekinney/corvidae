@@ -6,6 +6,7 @@ import {
   chooseThemeMenuItem,
   openAdvanced,
   openBuilder,
+  openChecks,
   previewFrame,
   selectToken,
   trackConsoleProblems,
@@ -411,4 +412,62 @@ test('B11, B14 and C4: search every category, select with the arrows, open on wh
       .getByRole('radio', { name: 'Components', exact: true }),
   ).toBeChecked();
   await expect(page.getByTestId('selected-token-path')).toHaveText(/^button\./);
+});
+
+// UX audit C5: the checks count each finding once everywhere, name only what differs, and a
+// finding shown in the editor is shown somewhere the drawer does not cover.
+async function failingDraft(page: Page): Promise<void> {
+  await openBuilder(page, DESKTOP);
+  await selectToken(page, 'Colors', 'text.default');
+  await page.getByLabel('Apply to').selectOption('color-mode');
+  await page.locator('[id="theme-builder-color-text-default-text"]').fill('oklch(0.93 0.01 245)');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+}
+
+test('C5: one count per finding, a short context, and Show in editor beside the drawer', async ({
+  page,
+}) => {
+  await failingDraft(page);
+  const panel = await openChecks(page);
+  await expect(panel).toHaveAttribute('data-readiness', 'blocked-accessibility-errors', {
+    timeout: 30_000,
+  });
+  // The badge, the summary and the announcement give one number.
+  const badgeText = await page.getByTestId('findings-count').innerText();
+  const badge = badgeText.replace(/\D+/g, '');
+  const summary = await panel.getByTestId('count-accessibility-error').innerText();
+  expect(summary).toBe(`Too faint to read: ${badge}`);
+  await expect(panel.getByTestId('checks-announcer')).toContainText(
+    `: ${badge} too faint to read,`,
+  );
+  // A finding that holds in every motion setting names only its color mode.
+  const context = panel.locator('[data-severity="accessibility-error"] .finding__context').first();
+  await expect(context).toHaveText(/^(light|dark) mode$/);
+
+  // The drawer sits over the token list; the editor column stays in view beside it.
+  const drawer = page.locator('.theme-checks-drawer .cinder-drawer__panel');
+  const editor = page.locator('[data-scroll-region="editor"]');
+  const drawerBox = (await drawer.boundingBox())!;
+  const editorBox = (await editor.boundingBox())!;
+  expect(drawerBox.x + drawerBox.width).toBeLessThanOrEqual(editorBox.x);
+  await page
+    .getByRole('button', { name: /^Show in editor/ })
+    .first()
+    .click();
+  await expect(page.getByTestId('selected-token-path')).toHaveText(/^text\./);
+  await expect(panel).toBeVisible();
+
+  // On a phone the drawer fills the screen, so Show in editor closes it and opens the sheet.
+  await resizeAndSettle(page, { width: 375, height: 812 });
+  // The issue count hangs off the Checks button, so the phone bar keeps one row.
+  const start = (await page.locator('.app-bar__start').boundingBox())!;
+  const end = (await page.locator('.app-bar__end').boundingBox())!;
+  expect(end.y).toBe(start.y);
+  await openChecks(page);
+  await page
+    .getByRole('button', { name: /^Show in editor/ })
+    .first()
+    .click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByTestId('selected-token-path').last()).toBeVisible();
 });

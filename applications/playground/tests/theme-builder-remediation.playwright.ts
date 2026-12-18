@@ -152,7 +152,7 @@ test('a keyboard-only fix: summary to finding to proposal to Apply, then Undo', 
   });
   await expect(focusedFinding(page)).toHaveCount(1, { timeout: 20_000 });
   await expect(announcer(page)).toContainText('Undid');
-  await page.locator('[data-token-path="text.default"]').click();
+  // Show in editor selected text.default; the editor beside the drawer shows the restored value.
   await expect(page.locator('[id="theme-builder-color-text-default-text"]')).toHaveValue(
     'oklch(0.93 0.01 245)',
   );

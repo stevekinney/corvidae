@@ -418,6 +418,21 @@
     .app-bar__more {
       display: block;
     }
+    /*
+     * The issue count hangs off the Checks button's corner rather than widening it: inline, it
+     * pushed Export and More to a second row at 375px whenever the checks found anything.
+     */
+    .app-bar :global([data-testid='open-checks']) {
+      position: relative;
+      overflow: visible;
+    }
+    .app-bar :global([data-testid='open-checks'] .app-bar__count) {
+      position: absolute;
+      inset-block-start: -6px;
+      inset-inline-end: -8px;
+      min-inline-size: 18px;
+      justify-content: center;
+    }
     .app-bar__save-detail {
       display: none;
     }

@@ -117,7 +117,7 @@
   {/if}
 
   {#if controller !== undefined}
-    <ThemeChecksDrawer {workbench} {controller} />
+    <ThemeChecksDrawer {workbench} {controller} {layout} />
   {/if}
 </div>
 
