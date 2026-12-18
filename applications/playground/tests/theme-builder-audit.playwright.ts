@@ -637,7 +637,8 @@ test('B13 on a phone: the grid’s hint says it scrolls sideways only when it do
   const scroller = page.getByTestId('component-matrix').locator('.matrix__scroll');
   await expect(scroller.locator('tbody tr')).toHaveCount(9);
   expect(await scroller.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
-  await expect(hint).toContainText(sideways);
+  // Two sentences, with a space between them.
+  await expect(hint).toContainText(`colors. ${sideways}`);
 
   // Tab through the first row and back to the second: each focused cell, ring and all, is
   // brought inside the scroll box, whichever side it was hidden past.

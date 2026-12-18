@@ -53,8 +53,9 @@
 <section class="matrix" aria-labelledby={`${prefix}-title`} data-testid="component-matrix">
   <h2 class="matrix__title" id={`${prefix}-title`}>Every variant and size</h2>
   <p class="matrix__hint">
-    Point at one, or move to it with Tab, to see its hover and focus colors.{#if scrolls}
-      Scroll the grid sideways for the larger sizes.{/if}
+    Point at one, or move to it with Tab, to see its hover and focus colors.{scrolls
+      ? ' Scroll the grid sideways for the larger sizes.'
+      : ''}
   </p>
   {#await loading then Drawn}
     {@const Cell = Drawn as Component<Record<string, unknown>>}
