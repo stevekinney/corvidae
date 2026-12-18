@@ -2655,7 +2655,7 @@
   /* The chips stand as far under the composer's top edge as they stand in from its side, at every
    * pointer type. */
   .chat-input-attachment-strip {
-    padding-block-start: calc(var(--cinder-space-3) - var(--cinder-space-0-5, 0.125rem));
+    padding-block-start: calc(var(--cinder-space-3) - var(--cinder-space-0-5));
   }
 
   /* Under the agent header row, or the formatting row while it is open (it is in the page and
