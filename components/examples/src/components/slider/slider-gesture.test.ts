@@ -123,3 +123,46 @@ test('mouse track click completes the preview and ignores secondary button drags
   await pointer(document, 'pointerup', 5);
   expect(onValueCommit).toHaveBeenCalledWith(60);
 });
+
+test('pointer blur cancels once and later movement or release cannot commit', async () => {
+  const { thumb, onValueCancel, onValueCommit, onValueChange } = mount();
+  await pointer(thumb, 'pointerdown');
+  await pointer(document, 'pointermove');
+  await fireEvent.focusOut(thumb);
+  await pointer(document, 'pointermove', 1, 90);
+  await pointer(document, 'pointerup');
+  expect(onValueCancel).toHaveBeenCalledTimes(1);
+  expect(onValueCancel).toHaveBeenCalledWith(20);
+  expect(onValueCommit).not.toHaveBeenCalled();
+  expect(onValueChange).toHaveBeenCalledTimes(1);
+});
+
+test('separate value keys settle independently and a net unchanged gesture is silent', async () => {
+  const { thumb, onValueCommit, onValueCancel } = mount();
+  await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
+  await fireEvent.keyUp(thumb, { key: 'ArrowRight' });
+  await fireEvent.keyDown(thumb, { key: 'ArrowLeft' });
+  await fireEvent.keyUp(thumb, { key: 'ArrowLeft' });
+  expect(onValueCommit.mock.calls).toEqual([[21], [20]]);
+  await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
+  await fireEvent.keyDown(thumb, { key: 'ArrowLeft' });
+  await fireEvent.keyUp(thumb, { key: 'ArrowRight' });
+  expect(onValueCommit).toHaveBeenCalledTimes(2);
+  expect(onValueCancel).not.toHaveBeenCalled();
+});
+
+test('reversible preview example saves one gesture and undoes it once', async () => {
+  const { default: ReversiblePreview } =
+    await import('./examples/reversible-preview.example.svelte');
+  const { getByRole, getByText } = render(ReversiblePreview);
+  const thumb = getByRole('slider');
+  const undo = getByRole('button', { name: 'Undo last change' }) as HTMLButtonElement;
+  expect(undo.disabled).toBe(true);
+  await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
+  getByText('Preview: 41. Saved: 40.');
+  await fireEvent.keyUp(thumb, { key: 'ArrowRight' });
+  getByText('Preview: 41. Saved: 41.');
+  await fireEvent.click(undo);
+  getByText('Preview: 40. Saved: 40.');
+  expect(undo.disabled).toBe(true);
+});
