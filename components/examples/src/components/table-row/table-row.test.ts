@@ -6,8 +6,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
-const { default: Wrapper } =
-  await import('@lostgradient/table/test/fixtures/table-fixture.svelte');
+const { default: Wrapper } = await import('@lostgradient/table/test/fixtures/table-fixture.svelte');
 const { default: InvalidSelectionFixture } =
   await import('@lostgradient/table/test/fixtures/table-row-invalid-selection-fixture.svelte');
 
