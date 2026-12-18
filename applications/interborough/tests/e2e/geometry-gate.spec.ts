@@ -101,8 +101,11 @@ for (const { width, pointer: profile } of profiles) {
           const findings = auditCapture(facts, capture).filter((finding) =>
             gated.has(finding.rule),
           );
-          for (const { rule, subject, measured } of findings) {
-            measures.set(JSON.stringify([route, width, profile, rule, subject]), measured);
+          for (const { rule, subject, measured, detail } of findings) {
+            measures.set(
+              JSON.stringify([route, width, profile, rule, subject]),
+              detail === undefined ? measured : `${measured}; ${detail}`,
+            );
           }
           observed.push(
             ...findings.map(({ rule, subject }) => ({

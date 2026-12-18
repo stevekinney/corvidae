@@ -121,11 +121,16 @@ test.describe('FilterBar menu rows on a phone', () => {
                 target.style.display = before;
                 return narrower;
               })
-              .slice(0, 8)
-              .map(
-                (candidate) =>
-                  `${candidate.tagName.toLowerCase()}.${String(candidate.getAttribute('class')).slice(0, 60)} ${JSON.stringify(candidate.getBoundingClientRect())} transform ${getComputedStyle(candidate).transform}`,
-              ),
+              // The innermost ones: an ancestor of a culprit is only on the way to it.
+              .filter((candidate, _index, all) =>
+                all.every((other) => other === candidate || !candidate.contains(other)),
+              )
+              .slice(0, 6)
+              .map((candidate) => {
+                const before = getComputedStyle(candidate, '::before');
+                const after = getComputedStyle(candidate, '::after');
+                return `${candidate.tagName.toLowerCase()}.${String(candidate.getAttribute('class')).slice(0, 60)} ${JSON.stringify(candidate.getBoundingClientRect())} before ${before.content} ${before.position} ${before.left} ${before.width} ${before.transform} after ${after.content} ${after.position} ${after.left} ${after.width} ${after.transform}`;
+              }),
             scrollers: [...document.querySelectorAll('body, body *')]
               .filter((candidate) => candidate.scrollWidth > candidate.clientWidth + 0.5)
               .slice(0, 6)

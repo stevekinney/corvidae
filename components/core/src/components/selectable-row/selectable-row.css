@@ -162,7 +162,8 @@
     }
 
     /* The status word and the description share a line here, so they sit on one baseline. */
-    .cinder-selectable-row--status-layout .cinder-selectable-row__status {
+    .cinder-selectable-row--status-layout
+      :is(.cinder-selectable-row__status, .cinder-selectable-row__description) {
       align-self: baseline;
     }
   }

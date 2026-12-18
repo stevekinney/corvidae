@@ -357,22 +357,6 @@
     margin-block: 0;
   }
 
-  /* Compact actions are 24px tall for a pointer. In a header narrower than 640px, and on a touch
-     pointer, they are the Button's small size instead: the painted height of every control in the
-     row follows the one property, so no phone-sized header shows 22px pills (foundation.css names
-     this rule as the owner of the narrow value). */
-  @container cinder-page-header (max-width: 40rem) {
-    .cinder-page-header__actions {
-      --_cinder-compact-control-height: var(--_cinder-painted-height-sm);
-    }
-  }
-
-  @media (pointer: coarse) {
-    .cinder-page-header__actions {
-      --_cinder-compact-control-height: var(--_cinder-painted-height-sm);
-    }
-  }
-
   /* The create "+" sits after the other actions, at their gap rather than the row's. */
   .cinder-page-header__actions + .cinder-page-header__create-slot {
     margin-inline-start: calc(var(--cinder-space-2) - var(--cinder-space-3));

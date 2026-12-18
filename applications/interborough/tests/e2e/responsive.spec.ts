@@ -313,18 +313,23 @@ async function overflowOf(page: Page): Promise<Overflow> {
           } else if (style.textOverflow !== 'ellipsis') {
             // Hiding each descendant in turn names the ones that make the region wider than it is.
             const culprits: string[] = [];
+            const widening: HTMLElement[] = [];
             if (element.scrollWidth > element.clientWidth + 1) {
               for (const inner of element.querySelectorAll<HTMLElement>('*')) {
                 const before = inner.style.display;
                 inner.style.display = 'none';
                 const narrower = element.scrollWidth <= element.clientWidth + 1;
                 inner.style.display = before;
-                if (narrower && culprits.length < 6) {
-                  const box = inner.getBoundingClientRect();
-                  culprits.push(
-                    `${name(inner)} ${Math.round(box.left)}..${Math.round(box.right)} scroll ${inner.scrollWidth}/${inner.clientWidth} ${getComputedStyle(inner).whiteSpace}`,
-                  );
-                }
+                if (narrower) widening.push(inner);
+              }
+              // The innermost ones: an ancestor of a culprit is only on the way to it.
+              for (const inner of widening) {
+                if (widening.some((other) => other !== inner && inner.contains(other))) continue;
+                if (culprits.length >= 6) break;
+                const box = inner.getBoundingClientRect();
+                culprits.push(
+                  `${name(inner)} ${Math.round(box.left)}..${Math.round(box.right)} scroll ${inner.scrollWidth}/${inner.clientWidth} ${getComputedStyle(inner).whiteSpace} "${(inner.textContent ?? '').trim().slice(0, 40)}"`,
+                );
               }
             }
             add(
