@@ -411,7 +411,24 @@ export type StoredRunResult = Omit<
   readonly steps: readonly StoredStep[];
   readonly error?: string;
   readonly schemaValidation?: { readonly success: boolean; readonly error?: string };
+  /**
+   * What the run's `RunErrorEvent` said of the error that ended the step (COR-3188), as Weft keeps
+   * it for a task's failure. Absent from a result with no error, and from one an older Worker wrote.
+   */
+  readonly failure?: StoredRunFailure;
 };
+
+/** The error that ended a step, as its run's `RunErrorEvent` named it (COR-3188). */
+export interface StoredRunFailure {
+  /** `AgentRunError.code`, as the run raised it. */
+  readonly code: string;
+  /** `AgentRunError.kind`, as the run raised it. */
+  readonly kind: string;
+  /** The failing step's index in the Run, from zero. */
+  readonly step: number;
+  /** The tool call whose error ended the step, by the tool's name and the call's ID. */
+  readonly toolCall?: { readonly name: string; readonly callId: string };
+}
 
 interface StepOutcome {
   readonly result: StoredRunResult;

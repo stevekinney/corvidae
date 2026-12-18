@@ -42,6 +42,8 @@ export interface FakeTemporalOptions {
   readonly onUpdate?: (execution: FakeExecution, name: string, args: readonly unknown[]) => unknown;
   /** Awaited before a visibility listing yields its first execution, so a test can hold it. */
   readonly beforeList?: () => Promise<void> | void;
+  /** Awaited before `describe` answers, so a test can hold a description. */
+  readonly beforeDescribe?: (workflowId: string) => Promise<void> | void;
 }
 
 function matches(execution: FakeExecution, query: string): boolean {
@@ -155,6 +157,7 @@ export function createFakeTemporal(options: FakeTemporalOptions = {}) {
       return {
         workflowId,
         async describe() {
+          await options.beforeDescribe?.(workflowId);
           const execution = found(workflowId, runId);
           return { ...execution, status: { ...execution.status } };
         },

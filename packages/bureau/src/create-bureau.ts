@@ -5381,22 +5381,32 @@ async function constructBureau<const D extends AgentDefinitions>(
   /**
    * COR-3188 — an audit entry about a run the execution engine holds is that run's owner's. Once
    * the engine no longer holds the run, the entry names its owner itself where it records one, as
-   * Weft reads an entry whose subject may be gone.
+   * Weft reads an entry whose subject may be gone: a `review.*` entry does, through its
+   * `detail.owner`, and `run.started` and `run.aborted` do not, as Weft's carry no owner. Entries
+   * of one deleted run can so differ, so a query asks the engine once per run and reads each
+   * entry's own owner only when the engine names none.
    */
-  async function auditOwnerOf(runId: string, detail: unknown): Promise<string | undefined> {
+  async function auditRunOwnerOf(runId: string, detail: unknown): Promise<string | undefined> {
     const executionTasks = selectedExecution?.tasks;
     if (executionTasks?.owns(runId) !== true) return ownerOf({ kind: 'audit', runId, detail });
-    const owner = await executionTasks.owner(runId);
-    if (owner !== undefined) return owner;
+    return executionTasks.owner(runId);
+  }
+  /** The owner an entry about an engine's run names in itself, or none (see `auditRunOwnerOf`). */
+  function auditOwnerNamedBy(runId: string, detail: unknown): string | undefined {
+    if (selectedExecution?.tasks?.owns(runId) !== true) return undefined;
     const recorded =
       typeof detail === 'object' && detail !== null
         ? (detail as { owner?: unknown }).owner
         : undefined;
     return typeof recorded === 'string' ? recorded : undefined;
   }
+  async function auditOwnerOf(runId: string, detail: unknown): Promise<string | undefined> {
+    return (await auditRunOwnerOf(runId, detail)) ?? auditOwnerNamedBy(runId, detail);
+  }
   const audit = createAudit({
     trail: () => auditTrailInstance,
-    ownerOf: ({ runId, detail }) => auditOwnerOf(runId, detail),
+    ownerOf: ({ runId, detail }) => auditRunOwnerOf(runId, detail),
+    ownerNamedBy: ({ runId, detail }) => auditOwnerNamedBy(runId, detail),
     refusal: (message, code) => new BureauError(message, code),
   });
   const durable = runtime.durable;

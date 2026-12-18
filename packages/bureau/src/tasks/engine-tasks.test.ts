@@ -1,20 +1,29 @@
 /**
  * `bureau.tasks` over an execution engine's runs, on a Bureau built with the Temporal driver over
  * the fake client (COR-3188): a cancel the engine recorded writes Weft's `run.aborted` entry once,
- * as a Weft cancel writes it; a page skips a Run deleted since its listing started; a goal's
- * attempt previews the cancel it gets; and an entry about a deleted Run stays its owner's.
+ * as a Weft cancel writes it; a page skips a Run deleted since its listing started, asking about
+ * its Runs at once and never on a window it just read; a goal's attempt previews the cancel it
+ * gets; a review entry about a deleted Run stays its owner's; a Run that does not answer is listed
+ * as working; and a listing whose visibility fails fails, storing nothing.
  */
 import { describe, expect, it } from 'bun:test';
 
+import { MemoryStorage, type Storage } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
+import { BureauError } from '../bureau-errors';
 import { dryRunResultOf } from '../http/management/dry-run.test-support';
 import { openBureau, OWNER, rpc } from '../http/management/management-fixtures.test-support';
+import { TASK_LISTING_KEY_PREFIX } from '../task-list-snapshots';
 import {
   goalAttemptWorkflowName,
+  type ReviewCommand,
   type SessionIdentity,
   type SessionState,
   sessionMemoKey,
+  sessionReviewReceiptQuery,
+  sessionReviewsQuery,
   sessionStateQuery,
 } from '../temporal/contract';
 import { createTemporalBureauExecution } from '../temporal/driver';
@@ -28,15 +37,24 @@ async function withEngine(
     temporal: ReturnType<typeof createFakeTemporal>,
     start: (commandId: string) => Promise<string>,
   ) => Promise<void>,
+  options: {
+    readonly temporal?: Parameters<typeof createFakeTemporal>[0];
+    readonly storage?: Storage;
+  } = {},
 ): Promise<void> {
-  const temporal = createFakeTemporal();
+  const temporal = createFakeTemporal(options.temporal);
   const opened = await openBureau({
+    ...(options.storage === undefined ? {} : { storage: options.storage }),
     bureauOptions: {
       execution: createTemporalBureauExecution({
         client: temporal.client,
         taskQueue: 'queue',
         resolveAgent: (name) =>
-          name === 'default' ? { revision: 'default-r1', maximumSteps: 1 } : undefined,
+          name === 'default'
+            ? { revision: 'default-r1', maximumSteps: 1 }
+            : name === 'reviewed'
+              ? { revision: 'reviewed-r1', maximumSteps: 1, reviewBeforeStart: true }
+              : undefined,
       }),
     },
   });
@@ -214,22 +232,204 @@ describe("a goal attempt's cancel", () => {
 });
 
 describe("an audit entry about an engine's run", () => {
-  it('stays readable by the owner it names once the Run is deleted', async () => {
+  it('stays readable by its owner once the Run is deleted, when it is a review entry', async () => {
+    const decided: ReviewCommand[] = [];
+    let described = 0;
+    await withEngine(
+      async (opened, temporal) => {
+        const started = await opened.bureau.execution.start({
+          principal: OWNER.alice,
+          agentName: 'reviewed',
+          commandId: 'decided',
+          input: 'decided',
+        });
+        if (started.status !== 'admitted')
+          throw new Error(`The engine answered ${started.status}.`);
+        const id = started.reference.run.id;
+        const reviewId = `${id}/review`;
+        const execution = temporal.executions.get(id.split('@')[0] ?? '');
+        // The Run holds the review before its first step until it is decided.
+        execution?.queries.set(sessionReviewsQuery, () => ({
+          agentName: 'reviewed',
+          reviews: [
+            {
+              kind: 'human-wait',
+              wait: { reviewId, revision: 1 },
+              requestedAt: 0,
+              status: decided.length === 0 ? 'pending' : 'approved',
+              ...(decided.length === 0 ? {} : { decidedBy: OWNER.alice, decidedAt: 1 }),
+            },
+          ],
+        }));
+        execution?.queries.set(sessionReviewReceiptQuery, () => undefined);
+        execution?.queries.set(sessionStateQuery, idle);
+        // The product writes each entry: the decision through `bureau.reviews`, and the cancel
+        // through `bureau.tasks`.
+        await opened.bureau.reviews.resolve({
+          id: reviewId,
+          decision: 'approve',
+          principal: OWNER.alice,
+        });
+        expect(decided).toHaveLength(1);
+        expect(await opened.bureau.tasks.cancel(id)).toEqual({ receipt: 'cancel-requested' });
+        const trail = opened.bureau.internals.auditTrail;
+        const written = await trail?.query({ runId: id });
+        expect(written?.map((entry) => entry.type).toSorted()).toEqual([
+          'review.human-wait.approved',
+          'run.aborted',
+        ]);
+        temporal.executions.delete(id.split('@')[0] ?? '');
+        // Only a review entry names its owner, as Weft's does; `run.aborted` names none. The
+        // engine is asked about the Run once for both entries.
+        described = 0;
+        const forAlice = await opened.bureau.audit.query({ runId: id }, { owner: OWNER.alice });
+        expect(forAlice.records.map((record) => record.type)).toEqual([
+          'review.human-wait.approved',
+        ]);
+        expect(described).toBe(1);
+        const forBob = await opened.bureau.audit.query({ runId: id }, { owner: OWNER.bob });
+        expect(forBob.records).toEqual([]);
+      },
+      {
+        temporal: {
+          onUpdate: (_execution, _name, args) => {
+            decided.push(args[0] as ReviewCommand);
+            return { status: 'admitted', decision: 'approve' };
+          },
+          beforeDescribe: () => {
+            described += 1;
+          },
+        },
+      },
+    );
+  });
+});
+
+describe('an unread running Run in a listing', () => {
+  it('lists as working: a working filter keeps it, an input-required one leaves it out', async () => {
     await withEngine(async (opened, temporal, start) => {
-      const id = await start('decided');
-      await opened.bureau.internals.auditTrail?.record({
-        runId: id,
-        type: 'review.tool-approval.approved',
-        principal: OWNER.alice,
-        detail: { owner: OWNER.alice },
+      const answered = await start('answered');
+      const unread = await start('unread');
+      let asked = 0;
+      temporal.executions.get(unread.split('@')[0] ?? '')?.queries.set(sessionStateQuery, () => {
+        asked += 1;
+        return new Promise<never>(() => undefined);
       });
-      temporal.executions.delete(id.split('@')[0] ?? '');
-      const forAlice = await opened.bureau.audit.query({ runId: id }, { owner: OWNER.alice });
-      expect(forAlice.records.map((record) => record.type)).toEqual([
-        'review.tool-approval.approved',
-      ]);
-      const forBob = await opened.bureau.audit.query({ runId: id }, { owner: OWNER.bob });
-      expect(forBob.records).toEqual([]);
+      const listed = async (status?: 'working' | 'input-required') => {
+        const before = asked;
+        const listing = opened.bureau.tasks.list({
+          principal: OWNER.alice,
+          owner: OWNER.alice,
+          limit: 100,
+          ...(status === undefined ? {} : { status }),
+        });
+        await waitUntil(() => asked === before + 1 && temporal.pendingDeadlines() === 1, {
+          message: 'the unread Run to be asked',
+        });
+        temporal.expireDeadlines();
+        const page = await listing;
+        return { ids: page.tasks.map((task) => task.id).toSorted(), totalSize: page.totalSize };
+      };
+      const both = [answered, unread].toSorted();
+      expect(await listed()).toEqual({ ids: both, totalSize: 2 });
+      expect(await listed('working')).toEqual({ ids: both, totalSize: 2 });
+      expect(await listed('input-required')).toEqual({ ids: [], totalSize: 0 });
     });
+  });
+});
+
+describe('a listing whose visibility fails', () => {
+  it('fails as unavailable and stores no snapshot', async () => {
+    const storage = new MemoryStorage();
+    let down = true;
+    const listingKeys = async () => {
+      const keys: string[] = [];
+      for await (const [key] of storage.scan('')) {
+        if (key.includes(TASK_LISTING_KEY_PREFIX)) keys.push(key);
+      }
+      return keys;
+    };
+    await withEngine(
+      async (opened, _temporal, start) => {
+        await start('first');
+        await start('second');
+        const list = () =>
+          opened.bureau.tasks.list({ principal: OWNER.alice, owner: OWNER.alice, limit: 1 });
+        const error = await rejectionOf(list());
+        expect(error).toBeInstanceOf(BureauError);
+        expect((error as BureauError).code).toBe('STORAGE_UNAVAILABLE');
+        expect(await listingKeys()).toEqual([]);
+        // Once visibility answers, the same listing pages, and its snapshot is stored.
+        down = false;
+        const page = await list();
+        expect(page.totalSize).toBe(2);
+        expect(page.nextPageToken).not.toBeNull();
+        const stored = await listingKeys();
+        expect(stored.length).toBeGreaterThan(0);
+      },
+      {
+        storage,
+        temporal: {
+          beforeList: () => {
+            if (down) throw new Error('Visibility is down.');
+          },
+        },
+      },
+    );
+  });
+});
+
+describe("a page's checks that the engine still holds its runs", () => {
+  it('make none on a fresh window, and run at once on a stored one, under one deadline', async () => {
+    let slow = false;
+    let described = 0;
+    /** The held descriptions whose deadline has not passed yet. */
+    let held = 0;
+    await withEngine(
+      async (opened, temporal, start) => {
+        for (const commandId of ['one', 'two', 'three', 'four']) await start(commandId);
+        /** Answers `promise`, passing the deadline each time a description is held. */
+        const settled = async <T>(promise: Promise<T>) => {
+          let done = false;
+          let rounds = 0;
+          const watched = promise.finally(() => {
+            done = true;
+          });
+          for (;;) {
+            await waitUntil(() => done || held > 0, {
+              message: 'the page to answer or to wait on a description',
+            });
+            if (done) break;
+            held = 0;
+            temporal.expireDeadlines();
+            rounds += 1;
+          }
+          return { value: await watched, rounds };
+        };
+        const query = { principal: OWNER.alice, owner: OWNER.alice, limit: 2 } as const;
+        // Every description is held now, as when the server is slow to describe a Run.
+        slow = true;
+        const first = await settled(opened.bureau.tasks.list(query));
+        expect(first.value.tasks).toHaveLength(2);
+        expect(described).toBe(0);
+        const second = await settled(
+          opened.bureau.tasks.list({ ...query, pageToken: first.value.nextPageToken ?? '' }),
+        );
+        expect(second.value.tasks).toHaveLength(2);
+        expect(described).toBe(2);
+        // One deadline passes for the page, not one for each of its Runs.
+        expect(second.rounds).toBe(1);
+      },
+      {
+        temporal: {
+          beforeDescribe: () => {
+            if (!slow) return undefined;
+            described += 1;
+            held += 1;
+            return new Promise<never>(() => undefined);
+          },
+        },
+      },
+    );
   });
 });

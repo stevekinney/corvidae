@@ -17,6 +17,9 @@ import {
 
 import { BureauError } from '../bureau-errors';
 import { goalAttemptId } from '../goal-state';
+import { mapBounded } from '../map-bounded';
+import { publishableErrorCode } from '../published-error-names';
+import { taskFailureOfRunError } from '../run-outcome-details';
 import { serializeUnknownError } from '../serialization';
 import { failureViewOf, type TaskFailure } from '../task-failure';
 import type { TaskOrigin } from '../task-origin';
@@ -39,6 +42,7 @@ import {
   goalAttemptWorkflowName,
   type SessionIdentity,
   type SessionState,
+  type StoredRunFailure,
   type StoredRunResult,
   sessionIdOf,
   sessionReviewUpdate,
@@ -75,12 +79,24 @@ const TASK_READ_CONCURRENCY = 8;
 const STATUS_MESSAGE_LIMIT = 1000;
 
 /**
- * The status message of a Run whose own read did not answer in time: its status is the one
- * visibility reports, which a running Run holding a review, or a completed Run whose result names
- * a failure, does not have.
+ * The status message of a running Run whose state Query did not answer, such as one no Worker
+ * serves: it reads as `working`, and whether it holds a review is not known.
  */
-const UNREAD_RUN_STATUS_MESSAGE =
-  'The Run did not answer in time, so its status is the one Temporal visibility reports.';
+const UNREAD_WAITS_STATUS_MESSAGE =
+  'The Run did not answer in time, so its waits are unread: it may hold a review.';
+
+/**
+ * The status message of a closed Run whose result did not answer: it reads with its Workflow's
+ * status, and its finish reason, failure and message are not known.
+ */
+const UNREAD_RESULT_STATUS_MESSAGE =
+  'The Run did not answer in time, so its result is unread: its failure and message are not known.';
+
+/** The failure of a closed Run whose result was not read, which is never a plain `null`. */
+const UNREAD_RESULT_FAILURE: TaskFailure = { errorCode: 'RESULT_UNREAD' };
+
+/** The code Weft's `AgentRunError` falls back to, for a failure that names no code of its own. */
+const UNKNOWN_ERROR_CODE = 'UNKNOWN';
 
 /** The session Workflow types, whose Runs are tasks. */
 const SESSION_TYPES = [sessionWorkflowName, contextSessionWorkflowName, goalAttemptWorkflowName]
@@ -92,7 +108,10 @@ const sessionRunsQuery = `WorkflowType IN (${SESSION_TYPES})`;
 
 /** What a Run's own reads add to what visibility says of it. */
 interface RunReading {
-  /** Whether the Run answered: without it, a running or completed Run's status is a guess. */
+  /**
+   * Whether the Run answered: without it, a running Run's waits and a closed Run's result are not
+   * known, and its status is its Workflow's.
+   */
   readonly answered: boolean;
   /** The reviews a running Run holds, as `wait` names them. */
   readonly openWaits: readonly TaskOpenWait[];
@@ -122,10 +141,12 @@ function openWaitsOf(state: SessionState, now: number): TaskOpenWait[] {
 
 /**
  * Why a closed Run failed, from the error its `result` threw (COR-3188): the code is the type of
- * the `ApplicationFailure` that ended it, and the message is that failure's, or the Workflow's own
- * when none did, such as a timeout or a termination. A failure names no step, kind or tool call:
- * Temporal reports none of them, and Weft leaves out what a failure does not name. Anything but a
- * Workflow failure is the read's own error, thrown again.
+ * the `ApplicationFailure` that ended it, through Weft's `publishableErrorCode`, so a failure with
+ * no code, or a plain `Error`'s, reads `UNKNOWN` as Weft's `AgentRunError` does; the message is
+ * that failure's, or the Workflow's own when none did, such as a timeout or a termination, which
+ * raise no failure of their own. A failure names no step, kind or tool call: Temporal reports none
+ * of them, and Weft leaves out what a failure does not name. Anything but a Workflow failure is the
+ * read's own error, thrown again.
  */
 function failureReadingOf(error: unknown): RunReading {
   if (!(error instanceof WorkflowFailedError)) throw error;
@@ -145,9 +166,24 @@ function failureReadingOf(error: unknown): RunReading {
     openWaits: [],
     ...(application === undefined
       ? {}
-      : { failure: application.type == null ? {} : { errorCode: application.type } }),
+      : { failure: { errorCode: publishableErrorCode(application.type, UNKNOWN_ERROR_CODE) } }),
     message: serializeUnknownError(described).slice(0, STATUS_MESSAGE_LIMIT),
   };
+}
+
+/**
+ * Why a completed Run's step ended in an error, from what its result carries (COR-3188), as Weft
+ * builds a task's failure from the same `RunErrorEvent` (`taskFailureOfRunError`). A result an
+ * older Worker wrote carries the message alone, so it names the code `UNKNOWN` and nothing else.
+ */
+function storedFailureOf(failure: StoredRunFailure | undefined): TaskFailure {
+  return failure === undefined
+    ? { errorCode: UNKNOWN_ERROR_CODE }
+    : taskFailureOfRunError({
+        step: failure.step,
+        error: { code: failure.code, kind: failure.kind },
+        ...(failure.toolCall === undefined ? {} : { toolCall: failure.toolCall }),
+      });
 }
 
 /**
@@ -177,14 +213,6 @@ function outcomeOf(
 }
 
 /**
- * Whether a Run's status is certain: a running or completed Run's status needs its own read, and a
- * Run that closed any other way has the status its Workflow status names.
- */
-function statusIsCertain(workflowStatus: string, reading: RunReading): boolean {
-  return reading.answered || (workflowStatus !== 'RUNNING' && workflowStatus !== 'COMPLETED');
-}
-
-/**
  * The origin of a goal's attempt, as Weft records one: the goal and the attempt, which the
  * attempt's command names (`goal/<goal>/<index>`). Any other Run records none.
  */
@@ -197,30 +225,36 @@ function originOf(identity: SessionIdentity): TaskOrigin | null {
   return { kind: 'goal', goalRunId: goalId, attemptId: goalAttemptId(goalId, Number(index)) };
 }
 
-/** A task view, and whether its status is certain. */
-interface ReadView {
-  readonly view: TaskView;
-  readonly certain: boolean;
-}
-
 /**
  * A Run as a task view. Temporal reports no usage, stall, loop or retry, and a Run records no actor,
  * so those read as on a Weft task that has none. A failed Run carries its failure and its message,
- * as Weft's settlement does; a Run whose status is uncertain says so in its status message.
+ * as Weft's settlement does. A Run that did not answer reads with its Workflow's status, and says
+ * what was not read: a running Run its waits, in its status message, and a closed Run its result,
+ * in its status message and its failure, which is never a plain `null` for it.
  */
 function viewOf(
   info: Pick<WorkflowExecutionInfo, 'workflowId' | 'runId' | 'status' | 'startTime' | 'closeTime'>,
   identity: SessionIdentity,
   reading: RunReading,
-): ReadView {
-  const { status, finishReason } = outcomeOf(info.status.name, reading);
-  const certain = statusIsCertain(info.status.name, reading);
-  const statusMessage = !certain
-    ? UNREAD_RUN_STATUS_MESSAGE
+): TaskView {
+  const workflowStatus = info.status.name;
+  const { status, finishReason } = outcomeOf(workflowStatus, reading);
+  const unread = !reading.answered;
+  const statusMessage = unread
+    ? workflowStatus === 'RUNNING'
+      ? UNREAD_WAITS_STATUS_MESSAGE
+      : UNREAD_RESULT_STATUS_MESSAGE
     : status === 'failed'
       ? (reading.message ?? null)
       : null;
-  const view: TaskView = {
+  // Weft keeps a failure only on a failed task, and drops it when the task is canceled.
+  const failure =
+    unread && workflowStatus !== 'RUNNING'
+      ? failureViewOf(UNREAD_RESULT_FAILURE)
+      : status === 'failed'
+        ? failureViewOf(reading.failure)
+        : null;
+  return {
     id: `${info.workflowId}@${info.runId}`,
     contextId: sessionIdOf(identity, info.workflowId),
     agentName: identity.agentName ?? null,
@@ -247,11 +281,9 @@ function viewOf(
     usage: null,
     attention: [],
     stalledSince: null,
-    // Weft keeps a failure only on a failed task, and drops it when the task is canceled.
-    failure: status === 'failed' ? failureViewOf(reading.failure) : null,
+    failure,
     retrying: null,
   };
-  return { view, certain };
 }
 
 /** Whether a Run of `identity` may match `filter` by what its memo says. */
@@ -265,25 +297,6 @@ function mayMatch(
     (filter.contextId === undefined || sessionIdOf(identity, workflowId) === filter.contextId) &&
     (filter.agentName === undefined || identity.agentName === filter.agentName)
   );
-}
-
-/** `map` over `items`, at most `limit` at once, in order. */
-async function mapBounded<T, R>(
-  items: readonly T[],
-  limit: number,
-  map: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = [];
-  let next = 0;
-  const work = async () => {
-    while (next < items.length) {
-      const index = next;
-      next += 1;
-      results[index] = await map(items[index] as T);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, work));
-  return results;
 }
 
 export function createTemporalTasks(dependencies: TemporalTasksDependencies): AgentExecutionTasks {
@@ -328,7 +341,10 @@ export function createTemporalTasks(dependencies: TemporalTasksDependencies): Ag
             finishReason: stored?.finishReason ?? null,
             ...(stored?.error === undefined
               ? {}
-              : { message: stored.error.slice(0, STATUS_MESSAGE_LIMIT) }),
+              : {
+                  message: stored.error.slice(0, STATUS_MESSAGE_LIMIT),
+                  failure: storedFailureOf(stored.failure),
+                }),
           };
         }
         try {
@@ -400,15 +416,16 @@ export function createTemporalTasks(dependencies: TemporalTasksDependencies): Ag
       if (typeof id !== 'string' || !ownsRun(id)) return undefined;
       const found = await run(id);
       if (found === undefined) return undefined;
-      return viewOf(found.description, found.identity, await readingOf(found.description)).view;
+      return viewOf(found.description, found.identity, await readingOf(found.description));
     },
 
     /**
      * Every session Run of this Bureau whose memo may match `filter`. Visibility lists them under
-     * the deadline, and a listing that has not finished by then answers the Runs it reached. Each
-     * Run is read under a deadline of its own, a few at a time. A running or completed Run that does
-     * not answer is left out, as the review list leaves it out: visibility's status is not the
-     * task's, and a listing's pages are stored, so it would keep a status the Run may not have.
+     * the deadline, and a listing that does not finish by then, or fails, fails as
+     * `STORAGE_UNAVAILABLE`, as Weft's listing of its engine's runs fails with its store: no
+     * listing is answered, or stored, with Runs missing. Each Run is then read under a deadline of
+     * its own, a few at a time, and one that does not answer is still listed, with its Workflow's
+     * status and marked unread.
      */
     async list(filter) {
       const listed: { readonly info: WorkflowExecutionInfo; readonly identity: SessionIdentity }[] =
@@ -422,12 +439,18 @@ export function createTemporalTasks(dependencies: TemporalTasksDependencies): Ag
           }
         });
       } catch (error) {
-        if (!isGrpcDeadlineError(error)) throw error;
+        const failure = new BureauError(
+          isGrpcDeadlineError(error)
+            ? 'Temporal visibility did not list the Runs in time; list them again'
+            : `Temporal visibility could not list the Runs: ${serializeUnknownError(error)}`,
+          'STORAGE_UNAVAILABLE',
+        );
+        failure.cause = error;
+        throw failure;
       }
-      const views = await mapBounded(listed, TASK_READ_CONCURRENCY, async ({ info, identity }) =>
+      return mapBounded(listed, TASK_READ_CONCURRENCY, async ({ info, identity }) =>
         viewOf(info, identity, await readingOf(info)),
       );
-      return views.filter(({ certain }) => certain).map(({ view }) => view);
     },
 
     /**

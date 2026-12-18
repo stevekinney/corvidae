@@ -99,6 +99,10 @@ import {
 } from './task-workflow';
 import type { CancelDurableRunOutcome } from './bureau-types/runs';
 import type { PendingReview } from './bureau-types/reviews';
+import { mapBounded } from './map-bounded';
+
+/** How many of a page's execution-engine runs are asked at once whether the engine holds them. */
+const EXECUTION_RUN_CHECK_CONCURRENCY = 8;
 
 /** The key prefix of a task's record. */
 export const TASK_RECORD_KEY_PREFIX = 'bureau-task:v1:';
@@ -1922,21 +1926,38 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     return { entries, continuation: null, matched: keyed.length };
   }
 
-  /** The page of `record` starting at `position`, skipping tasks removed since the snapshot. */
+  /**
+   * The page of `record` starting at `position`, skipping tasks removed since the snapshot. A page
+   * of a window built just now (`fresh`) was read from the execution engine this call, so its runs
+   * are not asked about again.
+   */
   async function pageOf<T>(
     record: TaskListingRecord<T>,
     position: number,
     limit: number,
+    fresh: boolean,
   ): Promise<TaskListPage<T>> {
     const end = position + limit;
+    const entries = record.entries.slice(position, end);
+    // COR-3188 — whether the execution engine still holds each of its runs on the page, asked a
+    // few at a time, each under the engine's own deadline, so one slow run does not hold up the
+    // rest; `undefined` for an entry that is not the engine's.
+    const owns = host.ownsExecutionRun;
+    const engineHeld =
+      owns === undefined
+        ? []
+        : await mapBounded(entries, EXECUTION_RUN_CHECK_CONCURRENCY, async (entry) =>
+            owns(entry.id)
+              ? fresh || (await host.holdsExecutionRun?.(entry.id)) !== false
+              : undefined,
+          );
     const tasks: T[] = [];
-    for (const entry of record.entries.slice(position, end)) {
+    for (const [index, entry] of entries.entries()) {
       // An entry is a task with a record, an engine run the engine still holds (COR-2423), or a
       // run the execution engine still holds (COR-3188), which keeps no record here.
       const held =
-        host.ownsExecutionRun?.(entry.id) === true
-          ? (await host.holdsExecutionRun?.(entry.id)) !== false
-          : (await kv.has(recordKey(entry.id))) || (await host.holdsEngineRun?.(entry.id)) === true;
+        engineHeld[index] ??
+        ((await kv.has(recordKey(entry.id))) || (await host.holdsEngineRun?.(entry.id)) === true);
       if (held) tasks.push(entry.value);
     }
     let nextPageToken: string | null = null;
@@ -1975,21 +1996,24 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       continuation: window.continuation,
       total: window.matched,
     };
-    const page = await pageOf(record, 0, query.limit);
+    const page = await pageOf(record, 0, query.limit, true);
     // A listing that fits its first page has no next page and leaves nothing behind.
     if (page.nextPageToken !== null) await listings.save(record);
     return page;
   }
 
-  /** The window after `previous`, built once: a retried token finds the one already stored. */
+  /**
+   * The window after `previous`, built once: a retried token finds the one already stored. `fresh`
+   * says whether it was built now.
+   */
   async function nextWindow<T>(
     query: TaskListQuery<T>,
     scope: TaskListingScope,
     previous: TaskListingRecord<T>,
-  ): Promise<TaskListingRecord<T>> {
+  ): Promise<{ record: TaskListingRecord<T>; fresh: boolean }> {
     const window = previous.window + 1;
     const stored = await listings.find<T>(scope, previous.listingId, previous.expiresAt, window);
-    if (stored !== undefined) return stored;
+    if (stored !== undefined) return { record: stored, fresh: false };
     const built = await buildWindow(query, scope, previous.continuation, previous.siblings);
     // A later window keeps the listing's total, counted once when its first page was read.
     const record: TaskListingRecord<T> = {
@@ -1999,7 +2023,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       continuation: built.continuation,
     };
     await listings.save(record);
-    return record;
+    return { record, fresh: true };
   }
 
   async function continueListing<T>(
@@ -2014,15 +2038,16 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       if (current !== record.incarnation) throw new TaskListingTokenError('context-changed');
     }
     let { position } = token;
+    let fresh = false;
     if (position >= record.entries.length) {
       // The window is spent: the token after its last entry starts the next window.
       if (record.continuation === null) {
         return { tasks: [], nextPageToken: null, totalSize: record.total };
       }
-      record = await nextWindow(query, scope, record);
+      ({ record, fresh } = await nextWindow(query, scope, record));
       position = 0;
     }
-    return pageOf(record, position, query.limit);
+    return pageOf(record, position, query.limit, fresh);
   }
 
   async function listSnapshotted<T = TaskView>(query: TaskListQuery<T>): Promise<TaskListPage<T>> {

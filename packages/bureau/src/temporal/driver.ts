@@ -380,8 +380,10 @@ function runResult(
       finishReason: reason,
     };
   }
+  // Why a step failed is the task view's to show (COR-3188), never a field of the run's result.
+  const { failure: _failure, ...result } = stored;
   return {
-    ...stored,
+    ...result,
     conversation,
     steps: stored.steps.map((step) => ({ ...step, conversation })),
   };

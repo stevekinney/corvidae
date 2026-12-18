@@ -1,14 +1,17 @@
 /**
  * A Temporal-backed Bureau's Runs as tasks (COR-3188), over the fake client: a failed Run's failure
- * as Weft's view carries one, a status that is never a guess under a status filter, a visibility
- * listing and its reads held to their deadlines and to a few reads at once, a goal attempt's
- * origin, a removed Run no longer held, and a cancel that waits for the Run to report canceled.
+ * as Weft's view carries one, a visibility listing that fails as unavailable when it cannot finish,
+ * a Run that does not answer still listed and marked unread, reads held to their deadlines and to
+ * a few at once, a goal attempt's origin, a removed Run no longer held, and a cancel that waits for
+ * the Run to report canceled.
  */
 import { describe, expect, it } from 'bun:test';
 
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { ActivityFailure, ApplicationFailure, WorkflowFailedError } from '@temporalio/client';
 
+import { BureauError } from '../bureau-errors';
 import type { AgentExecutionReference } from '../weft-execution-driver';
 import {
   goalAttemptWorkflowName,
@@ -107,6 +110,80 @@ describe("a failed Temporal Run's task", () => {
     expect(view?.statusMessage).toBe('Workflow execution timed out');
   });
 
+  it('names the code UNKNOWN for a failure with no code, as Weft names a plain error', async () => {
+    const { temporal, tasks, start } = harness();
+    for (const type of [undefined, 'Error']) {
+      const failed = await start(`untyped-${type ?? 'none'}`);
+      temporal.fail(
+        failed.run.id.split('@')[0] ?? '',
+        new WorkflowFailedError(
+          'Workflow execution failed',
+          ApplicationFailure.create({
+            message: 'Something broke',
+            ...(type === undefined ? {} : { type }),
+          }),
+          undefined,
+        ),
+      );
+      const view = await tasks.get(failed.run.id);
+      expect(view?.failure).toEqual({
+        step: null,
+        errorCode: 'UNKNOWN',
+        errorKind: null,
+        toolCall: null,
+      });
+    }
+  });
+
+  it("carries the failure a completed Run's error result names, as Weft's events name it", async () => {
+    const { temporal, tasks, start } = harness();
+    const ended = async (commandId: string, failure: unknown) => {
+      const reference = await start(commandId);
+      temporal.complete(reference.run.id.split('@')[0] ?? '', {
+        finishReason: 'error',
+        error: 'The provider is down.',
+        ...(failure === undefined ? {} : { failure }),
+      });
+      const view = await tasks.get(reference.run.id);
+      expect(view?.status).toBe('failed');
+      expect(view?.statusMessage).toBe('The provider is down.');
+      return view?.failure;
+    };
+    expect(await ended('provider', { code: 'PROVIDER_DOWN', kind: 'generate', step: 2 })).toEqual({
+      step: { index: 2, label: 'model' },
+      errorCode: 'PROVIDER_DOWN',
+      errorKind: 'generate',
+      toolCall: null,
+    });
+    expect(
+      await ended('tool', {
+        code: 'UNKNOWN',
+        kind: 'tool',
+        step: 0,
+        toolCall: { name: 'transfer', callId: 'call-1' },
+      }),
+    ).toEqual({
+      step: { index: 0, label: 'transfer' },
+      errorCode: 'UNKNOWN',
+      errorKind: 'tool',
+      toolCall: { name: 'transfer', callId: 'call-1' },
+    });
+    // What Weft would not publish is left out as Weft leaves it out.
+    expect(await ended('free-text', { code: 'not a code', kind: 'not a kind', step: 1 })).toEqual({
+      step: null,
+      errorCode: 'UNKNOWN',
+      errorKind: null,
+      toolCall: null,
+    });
+    // A result an older Worker wrote carries the message alone.
+    expect(await ended('older', undefined)).toEqual({
+      step: null,
+      errorCode: 'UNKNOWN',
+      errorKind: null,
+      toolCall: null,
+    });
+  });
+
   it('names no failure and no message for a canceled Run, as Weft drops them', async () => {
     const { tasks, start } = harness();
     const canceled = await start('canceled');
@@ -119,18 +196,32 @@ describe("a failed Temporal Run's task", () => {
 });
 
 describe('a Temporal task listing', () => {
-  it('reads visibility under a deadline, and answers once it passes', async () => {
+  it('fails as unavailable when visibility does not answer in time', async () => {
     const held = Promise.withResolvers<void>();
     const { temporal, tasks, start } = harness({ beforeList: () => held.promise });
     await start('listed');
-    const listing = tasks.list({});
+    const listing = rejectionOf(tasks.list({}));
     await waitUntil(() => temporal.listings.length === 1, { message: 'the listing to start' });
     expect(temporal.listings).toEqual([{ underDeadline: true }]);
     temporal.expireDeadlines();
-    expect(await listing).toEqual([]);
+    const error = await listing;
+    expect(error).toBeInstanceOf(BureauError);
+    expect((error as BureauError).code).toBe('STORAGE_UNAVAILABLE');
   });
 
-  it('lists no Run whose status was not read, and reads it by its ID, marked so', async () => {
+  it('fails as unavailable when visibility fails', async () => {
+    const { tasks, start } = harness({
+      beforeList: () => {
+        throw new Error('Visibility is down.');
+      },
+    });
+    await start('listed');
+    const error = await rejectionOf(tasks.list({}));
+    expect(error).toBeInstanceOf(BureauError);
+    expect((error as BureauError).code).toBe('STORAGE_UNAVAILABLE');
+  });
+
+  it('lists a running Run no Worker answers as working, its waits marked unread', async () => {
     const { temporal, tasks, start, execution } = harness();
     const read = await start('read');
     execution(read).queries.set(sessionStateQuery, idle);
@@ -140,27 +231,64 @@ describe('a Temporal task listing', () => {
       asked += 1;
       return silent();
     });
-    // Each read's deadline passes once the Run has been asked, and not the listing's before.
-    for (const filter of [{ status: 'working' as const }, {}]) {
-      const listing = tasks.list(filter);
-      const before = asked;
-      // Only the unread Run's read is still open once it has been asked.
-      await waitUntil(() => asked === before + 1 && temporal.pendingDeadlines() === 1, {
-        message: 'the Run to be read',
-      });
-      temporal.expireDeadlines();
-      const listed = await listing;
-      expect(listed.map((view) => view.id)).toEqual([read.run.id]);
-    }
+    const listing = tasks.list({});
+    // Only the unread Run's read is still open once it has been asked.
+    await waitUntil(() => asked === 1 && temporal.pendingDeadlines() === 1, {
+      message: 'the Run to be read',
+    });
+    temporal.expireDeadlines();
+    const listed = await listing;
+    expect(listed.map((view) => view.id).toSorted()).toEqual(
+      [read.run.id, unread.run.id].toSorted(),
+    );
+    const view = listed.find((candidate) => candidate.id === unread.run.id);
+    expect(view?.status).toBe('working');
+    expect(view?.openWaits).toEqual([]);
+    expect(view?.statusMessage).toMatch(/waits are unread/);
+    // A Run that was read carries no message.
+    expect(listed.find((candidate) => candidate.id === read.run.id)?.statusMessage).toBeNull();
+    // `get` marks it the same way.
     const got = tasks.get(unread.run.id);
-    await waitUntil(() => asked === 3 && temporal.pendingDeadlines() === 1, {
+    await waitUntil(() => asked === 2 && temporal.pendingDeadlines() === 1, {
       message: 'the Run to be read by its ID',
     });
     temporal.expireDeadlines();
-    const view = await got;
-    expect(view?.status).toBe('working');
-    // Marked so: a working Run that was read carries no message.
-    expect(view?.statusMessage).toEqual(expect.any(String));
+    const gotView = await got;
+    expect(gotView?.statusMessage).toBe(view?.statusMessage ?? '');
+  });
+
+  it("lists a closed Run whose result was not read by its Workflow's status, marked unread", async () => {
+    const { temporal, tasks, start, execution } = harness();
+    const failed = await start('failed');
+    temporal.fail(
+      failed.run.id.split('@')[0] ?? '',
+      new WorkflowFailedError('Workflow execution failed', undefined, undefined),
+    );
+    // Its result is never read in time, as when no Worker can answer it.
+    execution(failed).failure = undefined;
+    execution(failed).result = silent();
+    const completed = await start('completed');
+    temporal.complete(completed.run.id.split('@')[0] ?? '', silent());
+    const listing = tasks.list({});
+    await waitUntil(() => temporal.pendingDeadlines() === 2, {
+      message: 'both results to be read',
+    });
+    temporal.expireDeadlines();
+    const listed = await listing;
+    const unreadFailure = {
+      step: null,
+      errorCode: 'RESULT_UNREAD',
+      errorKind: null,
+      toolCall: null,
+    };
+    const failedView = listed.find((view) => view.id === failed.run.id);
+    expect(failedView?.status).toBe('failed');
+    expect(failedView?.failure).toEqual(unreadFailure);
+    expect(failedView?.statusMessage).toMatch(/result is unread/);
+    const completedView = listed.find((view) => view.id === completed.run.id);
+    expect(completedView?.status).toBe('completed');
+    expect(completedView?.failure).toEqual(unreadFailure);
+    expect(completedView?.statusMessage).toMatch(/result is unread/);
   });
 
   it(`reads at most ${TASK_READ_CONCURRENCY} Runs at once`, async () => {
