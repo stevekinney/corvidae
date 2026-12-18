@@ -29,7 +29,7 @@ const features = {
   expiringWait: 'supported',
   recurringSchedule: 'unsupported',
   childAgents: 'unsupported',
-  tasks: 'unsupported',
+  tasks: 'supported',
   existingContext: 'supported',
 } as const;
 

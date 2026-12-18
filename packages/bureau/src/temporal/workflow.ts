@@ -296,6 +296,10 @@ function createApprovalHold(
       ...(status === 'expired' ? { decidedBy: 'system:expiry' } : {}),
       ...(command?.principal === undefined ? {} : { decidedBy: command.principal }),
       ...(command?.reason === undefined ? {} : { reason: command.reason }),
+      // Where the decision was made (COR-3188): record-keeping, which issues no command.
+      ...(command?.decisionSurface === undefined
+        ? {}
+        : { decisionSurface: command.decisionSurface }),
     });
   };
   const expire = (entry: HeldCall, now: number) => {
@@ -1070,6 +1074,11 @@ async function runSession(
                 decidedAt: decided.decidedAt,
                 ...(decided.reason === undefined ? {} : { reason: decided.reason }),
                 ...(decided.arguments === undefined ? {} : { arguments: decided.arguments }),
+                // An Activity input field, which schedules the same command (COR-3188); a Worker
+                // from before it writes the outcome row without it.
+                ...(decided.decisionSurface === undefined
+                  ? {}
+                  : { decisionSurface: decided.decisionSurface }),
               },
             });
             if (settlement.status === 'settled') {

@@ -43,7 +43,11 @@ import {
 } from 'conversationalist';
 import { TOOL_TIMING_METADATA_KEY, toJsonSafe } from '@lostgradient/operative';
 
-import { approvalDecisionMetadata } from '../approval-decision-metadata';
+import {
+  approvalDecisionMetadata,
+  decisionSurfaceField,
+  isApprovalDecisionSurface,
+} from '../approval-decision-metadata';
 import { resumeRefusedBeforeExecution } from '../bureau-construction-support';
 import { canonicalJson } from '../canonical-json';
 import type { ApprovalSettlement, ApprovalSettlementRequest, HeldApproval } from './contract';
@@ -570,6 +574,12 @@ export async function settleToolApproval(
           decidedAt: decision.decidedAt,
           ...(decision.reason === undefined ? {} : { reason: decision.reason }),
           ...(asked === undefined ? {} : { asked }),
+          // Where the person decided, when the decision said, as Weft's row keeps it (COR-3188).
+          ...decisionSurfaceField(
+            isApprovalDecisionSurface(decision.decisionSurface)
+              ? decision.decisionSurface
+              : undefined,
+          ),
         }),
       },
     },

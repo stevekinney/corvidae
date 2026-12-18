@@ -3,7 +3,8 @@
  * a Weft tool approval expires (COR-3183), against a real Temporal server. A decision that lands
  * after the lapse is answered as Weft answers one on an expired review, and a Run whose step held
  * only calls that lapsed ends with that step's result. The test starts and kills the Worker
- * process this scenario asks for, which runs the Runs as well as their Activities.
+ * process this scenario asks for, which runs the Runs as well as their Activities. It runs one
+ * phase, its second argument: `lapse` or `restart`.
  */
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -38,7 +39,12 @@ import {
   APPROVAL_WORKER_START,
 } from './session-approval-protocol.test-support';
 
-const [workflowsPath] = process.argv.slice(2);
+const [workflowsPath, phase] = process.argv.slice(2);
+/**
+ * Each phase runs in a process of its own, so neither waits out the other's approval lifetimes:
+ * `lapse` lets approvals lapse on a running Worker, and `restart` across a killed one.
+ */
+assert(phase === 'lapse' || phase === 'restart', `Unknown phase "${phase}".`);
 assert(workflowsPath);
 const parentInput = createInterface({ input: process.stdin });
 const parentLines = parentInput[Symbol.asyncIterator]();
@@ -232,13 +238,24 @@ try {
   const verified = (name: string) => {
     if (!failures.has(name)) process.stdout.write(`${APPROVAL_VERIFIED}${name}\n`);
   };
+  /**
+   * The lapse cases, which run side by side, so the phase waits out each approval lifetime once:
+   * each has Runs, command IDs and journal events of its own, and the tie case its own queue and
+   * Workers. The stores and the journal are files each operation reads and writes whole, in one
+   * synchronous call, so cases that interleave lose nothing.
+   */
+  const lapseCases: Promise<void>[] = [];
+  const beside = (...args: Parameters<typeof check>) => {
+    lapseCases.push(check(...args));
+  };
 
   await lapsingWorker.runUntil(() =>
     lastingWorker.runUntil(async () => {
+      if (phase !== 'lapse') return;
       // AC1, AC2, AC6: a call no one decides lapses at its binding's expiry, on a timer of
       // Workflow time: the Run no longer offers it, the call never runs, and every decision after
       // the lapse is answered as Weft answers one on an expired review.
-      await check(EXPIRES, 'a held approval lapses at its binding', async () => {
+      beside(EXPIRES, 'a held approval lapses at its binding', async () => {
         const lapse = await start(lapsing, 'approval', 'lapse');
         const { review, wakeAt } = await held(lapsing, lapse);
         assert.equal(wakeAt, null);
@@ -268,7 +285,7 @@ try {
       // second, which lands while the Run still holds the first, finds it lapsed, as Weft answers
       // a decision on an expired review. The Run waits until each call is settled or lapsed, and
       // then takes its next step, as it does after any decision.
-      await check([EXPIRES, ENDS], 'a decision once one of two calls lapsed', async () => {
+      beside([EXPIRES, ENDS], 'a decision once one of two calls lapsed', async () => {
         const mixed = await start(lapsing, 'approval-pair', 'mixed');
         await held(lapsing, mixed, 2);
         const mixedState = await stateOf(mixed);
@@ -299,6 +316,16 @@ try {
             );
           }
           assert.equal(count('generate:mixed:1'), 0);
+          // `wait` leaves a lapsed call out by the host's clock, before the Run's own timer lets it
+          // go, so the deny is held until the Run itself has let the second call go: the deny then
+          // settles last, whatever the load on the server's timers.
+          await waitUntil(
+            async () => {
+              const now = await stateOf(mixed);
+              return now.expired?.some(({ wait }) => wait.reviewId === second.reviewId) === true;
+            },
+            { message: 'the Run to let the second call go' },
+          );
           release.resolve();
           assert.deepEqual(await denied, { status: 'admitted', decision: 'deny' });
         } finally {
@@ -318,7 +345,7 @@ try {
 
       // AC4: a step whose calls all lapse ends the Run with that step's result: no further
       // generation, no row written, and each waiting row stays as the step left it.
-      await check(ENDS, 'a Run whose calls all lapsed', async () => {
+      beside(ENDS, 'a Run whose calls all lapsed', async () => {
         const unanswered = await start(lapsing, 'approval-pair', 'unanswered');
         await held(lapsing, unanswered, 2);
         const reading = await (async () => {
@@ -347,7 +374,7 @@ try {
       // AC4 (correction 1, item 2): input the Run admitted while it held the call is delivered
       // once the call lapses, as a new message to a stopped Weft run starts work and is answered:
       // the Run takes its next step with it, and its receipt is never `rejected`.
-      await check(ENDS, 'input admitted while a call was held, then the call lapsed', async () => {
+      beside(ENDS, 'input admitted while a call was held, then the call lapsed', async () => {
         const waiting = await start(lapsing, 'approval', 'delivered');
         await held(lapsing, waiting);
         const sent = await lapsing.execution.input(waiting, {
@@ -393,55 +420,51 @@ try {
       // call is not pending when the call lapses: it settles `expired`, as a step start settles
       // it, and the Run ends with the step's result and generates nothing more, as an expired
       // message to a stopped Weft run starts nothing.
-      await check(
-        ENDS,
-        'input that expired while a call was held, then the call lapsed',
-        async () => {
-          const waiting = await start(lapsing, 'approval', 'stale-input');
-          const { review } = await held(lapsing, waiting);
-          const lapsesAt = review.expiresAt;
-          assert(lapsesAt !== undefined);
-          // The input expires before the call lapses, so it has expired when the lapse's timer
-          // fires.
-          const sent = await lapsing.execution.input(waiting, {
-            id: 'stale-input/message',
-            payload: 'Too late.',
-            deliveryMode: 'queue',
-            principal,
-            expiresAt: new Date(lapsesAt - 500).toISOString(),
-          });
-          assert(
-            sent.status === 'recorded' && sent.admission.outcome === 'admitted',
-            JSON.stringify(sent),
-          );
-          await handle(waiting).result();
-          const receipt = await lapsing.execution.inputReceipt(
-            waiting,
-            principal,
-            'stale-input/message',
-          );
-          assert(receipt.status === 'recorded', JSON.stringify(receipt));
-          assert.equal(receipt.receipt.state, 'expired');
-          assert.equal(count('generate:stale-input:0'), 1);
-          assert.equal(count('generate:stale-input:1'), 0);
-          const reading = await lapsing.execution.result(waiting, principal);
-          assert(reading.status === 'completed', JSON.stringify(reading));
-          assert.equal(reading.result.steps.length, 1);
-          assert.deepEqual(
-            reading.result.conversation
-              .getMessages()
-              .filter((message) => message.role === 'tool-result')
-              .map((row) => row.toolResult?.outcome),
-            ['action_required'],
-          );
-        },
-      );
+      beside(ENDS, 'input that expired while a call was held, then the call lapsed', async () => {
+        const waiting = await start(lapsing, 'approval', 'stale-input');
+        const { review } = await held(lapsing, waiting);
+        const lapsesAt = review.expiresAt;
+        assert(lapsesAt !== undefined);
+        // The input expires before the call lapses, so it has expired when the lapse's timer
+        // fires.
+        const sent = await lapsing.execution.input(waiting, {
+          id: 'stale-input/message',
+          payload: 'Too late.',
+          deliveryMode: 'queue',
+          principal,
+          expiresAt: new Date(lapsesAt - 500).toISOString(),
+        });
+        assert(
+          sent.status === 'recorded' && sent.admission.outcome === 'admitted',
+          JSON.stringify(sent),
+        );
+        await handle(waiting).result();
+        const receipt = await lapsing.execution.inputReceipt(
+          waiting,
+          principal,
+          'stale-input/message',
+        );
+        assert(receipt.status === 'recorded', JSON.stringify(receipt));
+        assert.equal(receipt.receipt.state, 'expired');
+        assert.equal(count('generate:stale-input:0'), 1);
+        assert.equal(count('generate:stale-input:1'), 0);
+        const reading = await lapsing.execution.result(waiting, principal);
+        assert(reading.status === 'completed', JSON.stringify(reading));
+        assert.equal(reading.result.steps.length, 1);
+        assert.deepEqual(
+          reading.result.conversation
+            .getMessages()
+            .filter((message) => message.role === 'tool-result')
+            .map((row) => row.toolResult?.outcome),
+          ['action_required'],
+        );
+      });
 
       // AC4 (correction 1, item 5): one call decided and settled while the other is still
       // pending, which then lapses: the last call to finish lapsed, so the Run ends with the step's
       // result and generates nothing more, as Weft answers the decision `waiting` and starts
       // nothing when the other review expires.
-      await check(ENDS, 'one call settled, then the other lapsed', async () => {
+      beside(ENDS, 'one call settled, then the other lapsed', async () => {
         const settledFirst = await start(lapsing, 'approval-pair', 'settled-first');
         await held(lapsing, settledFirst, 2);
         const heldState = await stateOf(settledFirst);
@@ -466,7 +489,7 @@ try {
       // is running when the binding's expiry passes, sent again under its decision ID, is answered
       // by the Run once it settles, not refused on the host's clock; another decision ID on the
       // call is refused as one on a review no longer pending.
-      await check(EXPIRES, 'a decision sent again across the lapse', async () => {
+      beside(EXPIRES, 'a decision sent again across the lapse', async () => {
         const resent = await start(lapsing, 'approval', 'resent');
         const { review } = await held(lapsing, resent);
         const release = Promise.withResolvers<void>();
@@ -525,7 +548,7 @@ try {
 
       // AC3: a decision accepted before the lapse settles as before, and the call runs once. A
       // different decision after one was recorded still conflicts, while the Run holds another.
-      await check(EXPIRES, 'a decision accepted before the lapse', async () => {
+      beside(EXPIRES, 'a decision accepted before the lapse', async () => {
         const decided = await start(lasting, 'approval-pair', 'decided');
         const { waits } = await held(lasting, decided, 2);
         const state = await stateOf(decided);
@@ -555,7 +578,7 @@ try {
       // as finishing last, whatever order the history records the two in within that task, so it
       // takes its next step. Here the history records the settlement first, which by history
       // order alone would make the lapse last and end the Run.
-      await check(ENDS, 'a settlement and a lapse in one Workflow Task', async () => {
+      beside(ENDS, 'a settlement and a lapse in one Workflow Task', async () => {
         const taskQueue = 'corvidae-expiry-tie';
         const tie = await bureauOn(taskQueue);
         const release = Promise.withResolvers<void>();
@@ -657,8 +680,7 @@ try {
           await tie.dispose();
         }
       });
-      verified(EXPIRES);
-      verified(ENDS);
+      await Promise.all(lapseCases);
     }),
   );
 
@@ -666,89 +688,91 @@ try {
   // which first meets each Run through a Query that replays its history, lets one call lapse at
   // the same binding expiry, never before it, and settles the other, decided before its lapse,
   // once. Each wait reports no wake time, as Weft's does for an approval.
-  await check(RESTARTS, 'a Worker killed while approvals are held', async () => {
-    const workerFor = (taskQueue: string, lifetime: string) =>
-      `${APPROVAL_WORKER_START}${JSON.stringify([
-        environment.address,
-        environment.namespace ?? 'default',
-        taskQueue,
-        journalPath,
-        approvalPath,
-        savedPath,
-        'plain',
-        workflowsPath,
-        lifetime,
-      ])}`;
-    await askTest(workerFor('corvidae-expiry-crash', String(RESTART_TTL_MILLISECONDS)));
-    const lapse = await start(crash, 'approval', 'restart-lapse');
-    const before = await held(crash, lapse);
-    assert.equal(before.wakeAt, null);
-    await askTest(APPROVAL_WORKER_KILL);
-    // The call decided after the restart lasts the default lifetime, so no wait for the
-    // replacement races its lapse.
-    await askTest(workerFor('corvidae-expiry-kept', ''));
-    const kept = await start(keeping, 'approval', 'restart-kept');
-    const keptBefore = await held(keeping, kept);
-    assert.equal(keptBefore.wakeAt, null);
-    await askTest(APPROVAL_WORKER_KILL);
-    const [crashReplacement, keptReplacement] = await Promise.all([
-      Worker.create({
-        connection,
-        taskQueue: 'corvidae-expiry-crash',
-        workflowsPath,
-        activities: approvalActivities({
+  const phaseTests = phase === 'lapse' ? [EXPIRES, ENDS] : [RESTARTS];
+  if (phase === 'restart')
+    await check(RESTARTS, 'a Worker killed while approvals are held', async () => {
+      const workerFor = (taskQueue: string, lifetime: string) =>
+        `${APPROVAL_WORKER_START}${JSON.stringify([
+          environment.address,
+          environment.namespace ?? 'default',
+          taskQueue,
           journalPath,
-          approvals,
-          savedResults,
-          approvalBindingTtlMs: RESTART_TTL_MILLISECONDS,
+          approvalPath,
+          savedPath,
+          'plain',
+          workflowsPath,
+          lifetime,
+        ])}`;
+      await askTest(workerFor('corvidae-expiry-crash', String(RESTART_TTL_MILLISECONDS)));
+      const lapse = await start(crash, 'approval', 'restart-lapse');
+      const before = await held(crash, lapse);
+      assert.equal(before.wakeAt, null);
+      await askTest(APPROVAL_WORKER_KILL);
+      // The call decided after the restart lasts the default lifetime, so no wait for the
+      // replacement races its lapse.
+      await askTest(workerFor('corvidae-expiry-kept', ''));
+      const kept = await start(keeping, 'approval', 'restart-kept');
+      const keptBefore = await held(keeping, kept);
+      assert.equal(keptBefore.wakeAt, null);
+      await askTest(APPROVAL_WORKER_KILL);
+      const [crashReplacement, keptReplacement] = await Promise.all([
+        Worker.create({
+          connection,
+          taskQueue: 'corvidae-expiry-crash',
+          workflowsPath,
+          activities: approvalActivities({
+            journalPath,
+            approvals,
+            savedResults,
+            approvalBindingTtlMs: RESTART_TTL_MILLISECONDS,
+          }),
         }),
-      }),
-      Worker.create({
-        connection,
-        taskQueue: 'corvidae-expiry-kept',
-        workflowsPath,
-        activities: approvalActivities({ journalPath, approvals, savedResults }),
-      }),
-    ]);
-    await crashReplacement.runUntil(() =>
-      keptReplacement.runUntil(async () => {
-        // A Query reaches each Run first, so the replacement replays its history to answer it.
-        const lapseAfter = await crash.execution.wait(lapse, principal);
-        assert(
-          lapseAfter.status === 'not-waiting' ||
-            (lapseAfter.status === 'waiting' && lapseAfter.wakeAt === null),
-          JSON.stringify(lapseAfter),
-        );
-        const keptAfter = await held(keeping, kept);
-        assert.deepEqual(keptAfter.review, keptBefore.review);
-        assert.equal(keptAfter.wakeAt, null);
-        assert.deepEqual(
-          await decide(
-            keeping,
-            kept,
-            decision(keptAfter.review, 'restart-kept/approve', 'approve'),
-          ),
-          { status: 'admitted', decision: 'approve' },
-        );
-        await handle(kept).result();
-        await handle(lapse).result();
-        // The lapse is the binding's expiry the Run showed before the kill, never earlier.
-        const expiresAt = before.review.expiresAt;
-        assert(expiresAt !== undefined);
-        assert.deepEqual(await committedExpiries(lapse), [expiresAt]);
-        const lapseState = await stateOf(lapse);
-        const [lapsed] = lapseState.expired ?? [];
-        assert.equal(lapsed?.wait.reviewId, before.review.reviewId);
-        assert.equal(lapsed?.wait.expiresAt, expiresAt);
-        assert((lapsed?.at ?? 0) >= expiresAt, JSON.stringify(lapsed));
-      }),
-    );
-    assert.equal(count('effect:transfer:restart-kept'), 1);
-    assert.equal(count('effect:transfer:restart-lapse'), 0);
-    assert.equal(count('generate:restart-lapse:1'), 0);
-  });
+        Worker.create({
+          connection,
+          taskQueue: 'corvidae-expiry-kept',
+          workflowsPath,
+          activities: approvalActivities({ journalPath, approvals, savedResults }),
+        }),
+      ]);
+      await crashReplacement.runUntil(() =>
+        keptReplacement.runUntil(async () => {
+          // A Query reaches each Run first, so the replacement replays its history to answer it.
+          const lapseAfter = await crash.execution.wait(lapse, principal);
+          assert(
+            lapseAfter.status === 'not-waiting' ||
+              (lapseAfter.status === 'waiting' && lapseAfter.wakeAt === null),
+            JSON.stringify(lapseAfter),
+          );
+          const keptAfter = await held(keeping, kept);
+          assert.deepEqual(keptAfter.review, keptBefore.review);
+          assert.equal(keptAfter.wakeAt, null);
+          assert.deepEqual(
+            await decide(
+              keeping,
+              kept,
+              decision(keptAfter.review, 'restart-kept/approve', 'approve'),
+            ),
+            { status: 'admitted', decision: 'approve' },
+          );
+          await handle(kept).result();
+          await handle(lapse).result();
+          // The lapse is the binding's expiry the Run showed before the kill, never earlier.
+          const expiresAt = before.review.expiresAt;
+          assert(expiresAt !== undefined);
+          assert.deepEqual(await committedExpiries(lapse), [expiresAt]);
+          const lapseState = await stateOf(lapse);
+          const [lapsed] = lapseState.expired ?? [];
+          assert.equal(lapsed?.wait.reviewId, before.review.reviewId);
+          assert.equal(lapsed?.wait.expiresAt, expiresAt);
+          assert((lapsed?.at ?? 0) >= expiresAt, JSON.stringify(lapsed));
+        }),
+      );
+      assert.equal(count('effect:transfer:restart-kept'), 1);
+      assert.equal(count('effect:transfer:restart-lapse'), 0);
+      assert.equal(count('generate:restart-lapse:1'), 0);
+    });
   // AC9: every expiry Run's history, timers included, replays on the current Workflow code.
-  await check(RESTARTS, 'replays the histories of approvals that lapsed', async () => {
+  await check(phaseTests, 'replays the histories of approvals that lapsed', async () => {
     const histories = await Promise.all(
       replays.map(async (reference) => ({
         workflowId: handle(reference).workflowId,
@@ -765,7 +789,7 @@ try {
       [],
     );
   });
-  verified(RESTARTS);
+  for (const name of phaseTests) verified(name);
   await Promise.all([lapsing.dispose(), lasting.dispose(), crash.dispose(), keeping.dispose()]);
   assert.deepEqual([...failures], [], 'Every failed case is reported above.');
   process.stdout.write('Bureau Temporal approval expiry verified.\n');

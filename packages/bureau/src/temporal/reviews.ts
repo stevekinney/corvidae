@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Client, WorkflowExecutionDescription, WorkflowHandle } from '@temporalio/client';
 
+import { decisionSurfaceField, decisionSurfaceOf } from '../approval-decision-metadata';
 import { BureauError, ReviewAlreadyResolvedError, ReviewRoundChangedError } from '../bureau-errors';
 import type {
   PendingReview,
@@ -172,6 +173,10 @@ function reviewOf(
           ...(record.decidedBy === undefined ? {} : { resolvedBy: record.decidedBy }),
           ...(record.decidedAt === undefined ? {} : { resolvedAt: record.decidedAt }),
           ...(record.reason === undefined ? {} : { resolutionReason: record.reason }),
+          // Where it was decided, as the Run recorded it from the decision (COR-3188).
+          ...(record.decisionSurface === undefined
+            ? {}
+            : { decisionSurface: record.decisionSurface }),
         }),
   };
   const common = {
@@ -409,6 +414,8 @@ export function createTemporalReviews(
           ? {}
           : { arguments: input.arguments as NonNullable<ReviewCommand['arguments']> }),
         ...(input.reviewer === undefined ? {} : { reviewer: input.reviewer }),
+        // Where the person decided, for a tool approval only, as Weft keeps it (COR-3188).
+        ...decisionSurfaceField(decisionSurfaceOf(review, input)),
       };
       const outcome = await decide(
         found.run.reference,

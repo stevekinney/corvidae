@@ -308,6 +308,12 @@ export type AuditDependencies = {
   readonly trail: () => Pick<AuditTrail, 'query'> | undefined;
   /** The owner of record of the resource an entry is about, or `undefined` when it has none. */
   readonly ownerOf: (entry: Pick<AuditRecord, 'runId' | 'detail'>) => Promise<string | undefined>;
+  /**
+   * The owner an entry names in itself, read only when `ownerOf` finds none for its resource
+   * (COR-3188): entries of one resource that is gone can each name a different owner, or none, so
+   * this is read per entry while `ownerOf` is read once per resource. None when left out.
+   */
+  readonly ownerNamedBy?: (entry: Pick<AuditRecord, 'runId' | 'detail'>) => string | undefined;
   /** Build the error a refused query throws, as the Bureau's own error class. */
   readonly refusal: (message: string, code: 'BAD_REQUEST' | 'UNSUPPORTED_CAPABILITY') => Error;
 };
@@ -388,9 +394,13 @@ export function createAudit(dependencies: AuditDependencies): BureauAudit {
       if (includeSharedConfiguration && isSharedConfiguration(record)) return true;
       // A session's deletion entry names its owner in its own detail, so it cannot be cached by id.
       const cacheable = !record.runId.startsWith('session:');
-      if (cacheable && owners.has(record.runId)) return owners.get(record.runId) === owner;
-      const recordOwner = await dependencies.ownerOf(record);
-      if (cacheable) owners.set(record.runId, recordOwner);
+      let recordOwner: string | undefined;
+      if (cacheable && owners.has(record.runId)) recordOwner = owners.get(record.runId);
+      else {
+        recordOwner = await dependencies.ownerOf(record);
+        if (cacheable) owners.set(record.runId, recordOwner);
+      }
+      recordOwner ??= dependencies.ownerNamedBy?.(record);
       return recordOwner !== undefined && recordOwner === owner;
     };
 

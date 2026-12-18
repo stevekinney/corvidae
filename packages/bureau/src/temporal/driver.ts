@@ -25,6 +25,7 @@ import { z } from 'zod';
 
 import { BureauError, ContextArchivedError, toBadRequest } from '../bureau-errors';
 import type { PendingReview, ReviewPolicy } from '../bureau-types/reviews';
+import { isApprovalDecisionSurface } from '../approval-decision-metadata';
 import { canonicalJson } from '../canonical-json';
 import { BureauLedgerConflictError, serializeTaskInput } from '../command-ledger';
 import { appendRequestRows, assertConversationAnswerable } from '../run-request-validation';
@@ -36,6 +37,7 @@ import {
 } from './contexts';
 import { createTemporalGoals } from './goals';
 import { createTemporalReviews, type RoutedDecision, type TemporalReviewRun } from './reviews';
+import { createTemporalTasks } from './tasks';
 import type {
   AgentExecutionDriver,
   AgentExecutionGoalAttempt,
@@ -117,8 +119,10 @@ export interface TemporalBureauExecutionOptions {
    * How long `bureau.reviews` waits for each Run it lists to be described and to answer the Query
    * that reads its reviews, in milliseconds, as a client deadline on those calls (COR-3184). A Run
    * that does not answer in time, such as one no Worker serves, is left out of that listing.
-   * Left out, 5 seconds. At most one hour: a longer one is refused with `BAD_REQUEST` when the
-   * driver is constructed.
+   * `bureau.tasks` waits as long for its visibility listing and for each Run's state or result
+   * (COR-3188), and leaves out a running or completed Run that does not answer, whose status needs
+   * that read. Left out, 5 seconds. At most one hour: a longer one is refused with `BAD_REQUEST`
+   * when the driver is constructed.
    */
   readonly reviewListTimeoutMilliseconds?: number;
 }
@@ -239,6 +243,13 @@ function reviewCommandOf(request: ReviewCommand): ReviewCommand {
   }
   if (command.decision === 'reject' && (command.reason ?? '').trim() === '') {
     toBadRequest('reject requires a reason');
+  }
+  // Where the person decided is `chat` or `reviews`, exactly, as Weft's surface is (COR-3188).
+  if (
+    command.decisionSurface !== undefined &&
+    !isApprovalDecisionSurface(command.decisionSurface)
+  ) {
+    toBadRequest('A review decision’s surface must be "chat" or "reviews"');
   }
   // The decider's principal is the caller the driver checked, never one the request names, the
   // reviewer is the driver's to check, never the Run's to keep in its history, and only the driver
@@ -369,8 +380,10 @@ function runResult(
       finishReason: reason,
     };
   }
+  // Why a step failed is the task view's to show (COR-3188), never a field of the run's result.
+  const { failure: _failure, ...result } = stored;
   return {
-    ...stored,
+    ...result,
     conversation,
     steps: stored.steps.map((step) => ({ ...step, conversation })),
   };
@@ -438,7 +451,8 @@ export function createTemporalBureauExecution({
       expiringWait: 'supported',
       recurringSchedule: 'unsupported',
       childAgents: 'unsupported',
-      tasks: 'unsupported',
+      // Each Run is a task of `bureau.tasks`, read from visibility and the Run (COR-3188).
+      tasks: 'supported',
       existingContext: 'supported',
     } as const);
 
@@ -912,6 +926,20 @@ export function createTemporalBureauExecution({
           ? {}
           : { listTimeoutMilliseconds: reviewListTimeoutMilliseconds }),
       }),
+      // COR-3188: this Bureau's Runs as tasks, which `bureau.tasks` serves beside Weft's. A cancel
+      // goes through `cancel` below as the Run's owner, after the management operations checked
+      // the caller.
+      tasks: createTemporalTasks({
+        scope,
+        client,
+        ownsRun: (runId) => typeof runId === 'string' && executionPattern.test(runId),
+        run: runOf,
+        cancel: (reference, owner) => driver.cancel(reference, owner),
+        result: (reference, owner) => driver.result(reference, owner),
+        ...(reviewListTimeoutMilliseconds === undefined
+          ? {}
+          : { readTimeoutMilliseconds: reviewListTimeoutMilliseconds }),
+      }),
       contexts: {
         owns: (contextId) =>
           typeof contextId === 'string' && temporalContextPattern.test(contextId),
@@ -1139,10 +1167,13 @@ export function createTemporalBureauExecution({
           settles = held !== undefined;
           const update = held === undefined ? sessionReviewUpdate : sessionApprovalUpdate;
           // Every decision names who decided it, which the Run reports on the review (COR-3184).
+          // Only a tool approval keeps where it was decided, as Weft's `decisionSurfaceOf` reads it.
+          const { decisionSurface, ...asked } = command;
           const decided: ReviewCommand = {
-            ...command,
+            ...asked,
             principal: decider,
             ...(pastExpiry ? { pastExpiry: true } : {}),
+            ...(approval && decisionSurface !== undefined ? { decisionSurface } : {}),
           };
           return await handle.executeUpdate<ReviewOutcome, [ReviewCommand]>(update, {
             args: [decided],
