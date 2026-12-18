@@ -244,7 +244,7 @@ describe('schedule-builder generated schema', () => {
   const schema = generateSchemaForComponent({
     typesFilePath: join(
       import.meta.dir,
-      '../../../components/core/src/components/schedule-builder/schedule-builder.types.ts',
+      '../../../components/schedule-builder/src/components/schedule-builder/schedule-builder.types.ts',
     ),
     componentName: 'schedule-builder',
   }).schema;

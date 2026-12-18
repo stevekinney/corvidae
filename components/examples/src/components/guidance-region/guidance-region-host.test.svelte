@@ -2,7 +2,7 @@
   import type { GuidanceApi } from '@lostgradient/foundation/_internal/guidance-context.ts';
   import GuidanceRegion from '@lostgradient/guidance-region/components/guidance-region/guidance-region.svelte';
   import GuidanceRegionProbe from '@lostgradient/guidance-region/components/guidance-region/guidance-region-probe.test.svelte';
-  import ModalRegion from '@lostgradient/cinder/components/modal-region/modal-region.svelte';
+  import ModalRegion from '@lostgradient/modal-region/components/modal-region/modal-region.svelte';
 
   let {
     onReady,

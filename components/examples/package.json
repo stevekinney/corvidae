@@ -65,6 +65,7 @@
     "@lostgradient/key-value-editor": "workspace:*",
     "@lostgradient/link": "workspace:*",
     "@lostgradient/modal": "workspace:*",
+    "@lostgradient/modal-region": "workspace:*",
     "@lostgradient/multi-select": "workspace:*",
     "@lostgradient/page-header": "workspace:*",
     "@lostgradient/popover": "workspace:*",

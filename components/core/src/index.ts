@@ -667,7 +667,7 @@ export type {
   JsonSchemaValue,
 } from '@lostgradient/json-schema-editor/components/json-schema-editor/index.ts';
 
-export { default as InvocationRuleBuilder } from './components/invocation-rule-builder/index.ts';
+export { default as InvocationRuleBuilder } from '@lostgradient/invocation-rule-builder/components/invocation-rule-builder/index.ts';
 export type {
   InvocationRule,
   InvocationRuleAction,
@@ -681,7 +681,7 @@ export type {
   InvocationRuleFieldType,
   InvocationRuleOption,
   InvocationRuleValueChoice,
-} from './components/invocation-rule-builder/index.ts';
+} from '@lostgradient/invocation-rule-builder/components/invocation-rule-builder/index.ts';
 
 export { default as JsonDiffViewer } from '@lostgradient/json-diff-viewer/components/json-diff-viewer/index.ts';
 export type { JsonDiffViewerProps } from '@lostgradient/json-diff-viewer/components/json-diff-viewer/index.ts';
@@ -1034,7 +1034,7 @@ export type {
 export {
   default as ScheduleBuilder,
   describeScheduleFields,
-} from './components/schedule-builder/index.ts';
+} from '@lostgradient/schedule-builder/components/schedule-builder/index.ts';
 export type {
   ScheduleBuilderProps,
   ScheduleBuilderSchemaProps,
@@ -1046,7 +1046,7 @@ export type {
   ScheduleRepeats,
   ScheduleValue,
   ScheduleValueSchema,
-} from './components/schedule-builder/index.ts';
+} from '@lostgradient/schedule-builder/components/schedule-builder/index.ts';
 
 export {
   default as SchemaForm,
@@ -1461,7 +1461,7 @@ export type {
 export { default as Toggle } from '@lostgradient/toggle/components/toggle/index.ts';
 export type { ToggleProps } from '@lostgradient/toggle/components/toggle/index.ts';
 
-export { default as ToolCallPanel } from './components/tool-call-panel/index.ts';
+export { default as ToolCallPanel } from '@lostgradient/tool-call-panel/components/tool-call-panel/index.ts';
 export type {
   ToolCallPanelError,
   ToolCallPanelLabels,
@@ -1470,7 +1470,7 @@ export type {
   ToolCallPanelResolving,
   ToolCallPanelStatus,
   ToolCallPanelView,
-} from './components/tool-call-panel/index.ts';
+} from '@lostgradient/tool-call-panel/components/tool-call-panel/index.ts';
 
 export { default as ToolCallRail } from '@lostgradient/tool-call-rail/components/tool-call-rail/index.ts';
 export type {
@@ -1612,13 +1612,16 @@ export type {
   KeyValueEntry,
 } from '@lostgradient/key-value-editor/components/key-value-editor/index.ts';
 
-export { default as ModalRegion, useModal } from './components/modal-region/index.ts';
+export {
+  default as ModalRegion,
+  useModal,
+} from '@lostgradient/modal-region/components/modal-region/index.ts';
 export type {
   ModalApi,
   ModalContentControls,
   ModalRegionProps,
   OpenModalOptions,
-} from './components/modal-region/index.ts';
+} from '@lostgradient/modal-region/components/modal-region/index.ts';
 
 export { default as QuotaMeter } from '@lostgradient/quota-meter/components/quota-meter/index.ts';
 export type { QuotaMeterProps } from '@lostgradient/quota-meter/components/quota-meter/index.ts';

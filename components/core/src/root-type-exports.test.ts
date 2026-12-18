@@ -130,7 +130,7 @@ test('root exports retain the component contract types formerly exposed through 
     import('@lostgradient/description-list/components/description-list/index.ts').DescriptionListDefinition
   >();
   expectTypeOf<import('./index.ts').InvocationRuleBuilderSchemaProps>().toEqualTypeOf<
-    import('./components/invocation-rule-builder/index.ts').InvocationRuleBuilderSchemaProps
+    import('@lostgradient/invocation-rule-builder/components/invocation-rule-builder/index.ts').InvocationRuleBuilderSchemaProps
   >();
   expectTypeOf<import('./index.ts').KbdSize>().toEqualTypeOf<
     import('@lostgradient/kbd/components/kbd/index.ts').KbdSize
@@ -169,10 +169,10 @@ test('root exports retain the component contract types formerly exposed through 
     import('@lostgradient/run-step-timeline/components/run-step-timeline/index.ts').RunStepTimelineSchemaStep
   >();
   expectTypeOf<import('./index.ts').ScheduleBuilderSchemaProps>().toEqualTypeOf<
-    import('./components/schedule-builder/index.ts').ScheduleBuilderSchemaProps
+    import('@lostgradient/schedule-builder/components/schedule-builder/index.ts').ScheduleBuilderSchemaProps
   >();
   expectTypeOf<import('./index.ts').ScheduleValueSchema>().toEqualTypeOf<
-    import('./components/schedule-builder/index.ts').ScheduleValueSchema
+    import('@lostgradient/schedule-builder/components/schedule-builder/index.ts').ScheduleValueSchema
   >();
   expectTypeOf<import('./index.ts').SliderRangeProps>().toEqualTypeOf<
     import('@lostgradient/slider/components/slider/index.ts').SliderRangeProps

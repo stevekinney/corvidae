@@ -1234,6 +1234,7 @@
         "@lostgradient/inline-loading": "workspace:*",
         "@lostgradient/input": "workspace:*",
         "@lostgradient/inspector": "workspace:*",
+        "@lostgradient/invocation-rule-builder": "workspace:*",
         "@lostgradient/json-diff-viewer": "workspace:*",
         "@lostgradient/json-editor": "workspace:*",
         "@lostgradient/json-schema-editor": "workspace:*",
@@ -1260,6 +1261,7 @@
         "@lostgradient/message": "workspace:*",
         "@lostgradient/meter": "workspace:*",
         "@lostgradient/modal": "workspace:*",
+        "@lostgradient/modal-region": "workspace:*",
         "@lostgradient/multi-select": "workspace:*",
         "@lostgradient/navigation-bar": "workspace:*",
         "@lostgradient/navigation-item": "workspace:*",
@@ -1285,6 +1287,7 @@
         "@lostgradient/resizable-panels": "workspace:*",
         "@lostgradient/restart-state": "workspace:*",
         "@lostgradient/run-step-timeline": "workspace:*",
+        "@lostgradient/schedule-builder": "workspace:*",
         "@lostgradient/schema-form": "workspace:*",
         "@lostgradient/schema-view": "workspace:*",
         "@lostgradient/scroll-area": "workspace:*",
@@ -1330,6 +1333,7 @@
         "@lostgradient/toast-region": "workspace:*",
         "@lostgradient/toggle": "workspace:*",
         "@lostgradient/tokens": "workspace:*",
+        "@lostgradient/tool-call-panel": "workspace:*",
         "@lostgradient/tool-call-rail": "workspace:*",
         "@lostgradient/tool-picker": "workspace:*",
         "@lostgradient/toolbar": "workspace:*",
@@ -1341,7 +1345,6 @@
         "@lostgradient/visually-hidden": "workspace:*",
         "@lostgradient/week-schedule": "workspace:*",
         "@lostgradient/zoom-pan-viewer": "workspace:*",
-        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
         "zod": "catalog:",
       },
@@ -1837,6 +1840,7 @@
         "@lostgradient/key-value-editor": "workspace:*",
         "@lostgradient/link": "workspace:*",
         "@lostgradient/modal": "workspace:*",
+        "@lostgradient/modal-region": "workspace:*",
         "@lostgradient/multi-select": "workspace:*",
         "@lostgradient/page-header": "workspace:*",
         "@lostgradient/popover": "workspace:*",
@@ -2325,6 +2329,28 @@
         "@lostgradient/typescript": "workspace:*",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "components/invocation-rule-builder": {
+      "name": "@lostgradient/invocation-rule-builder",
+      "dependencies": {
+        "@lostgradient/checkbox": "workspace:*",
+        "@lostgradient/combobox": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lucide/svelte": "catalog:",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "ajv": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
         "svelte-check": "catalog:",
@@ -2850,6 +2876,27 @@
         "typescript": "catalog:",
       },
     },
+    "components/modal-region": {
+      "name": "@lostgradient/modal-region",
+      "dependencies": {
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/confirm-dialog": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/modal": "workspace:*",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "components/multi-select": {
       "name": "@lostgradient/multi-select",
       "dependencies": {
@@ -3358,6 +3405,31 @@
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "components/schedule-builder": {
+      "name": "@lostgradient/schedule-builder",
+      "dependencies": {
+        "@lostgradient/chip": "workspace:*",
+        "@lostgradient/combobox": "workspace:*",
+        "@lostgradient/form-field": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/input": "workspace:*",
+        "@lostgradient/number-input": "workspace:*",
+        "@lostgradient/select": "workspace:*",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "postcss": "catalog:",
         "svelte-check": "catalog:",
         "typescript": "catalog:",
       },
@@ -4275,6 +4347,33 @@
         "oxlint-tsgolint": "catalog:",
         "postcss": "catalog:",
         "prettier": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "components/tool-call-panel": {
+      "name": "@lostgradient/tool-call-panel",
+      "dependencies": {
+        "@lostgradient/approval-card": "workspace:*",
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/copy-button": "workspace:*",
+        "@lostgradient/drawer": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/payload-inspector": "workspace:*",
+        "@lostgradient/spinner": "workspace:*",
+        "@lostgradient/textarea": "workspace:*",
+        "@lostgradient/tool-call-rail": "workspace:*",
+        "@lucide/svelte": "catalog:",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
         "typescript": "catalog:",
       },
     },
@@ -6420,6 +6519,8 @@
 
     "@lostgradient/interborough-plugin": ["@lostgradient/interborough-plugin@workspace:packages/interborough-plugin"],
 
+    "@lostgradient/invocation-rule-builder": ["@lostgradient/invocation-rule-builder@workspace:components/invocation-rule-builder"],
+
     "@lostgradient/json-diff-viewer": ["@lostgradient/json-diff-viewer@workspace:components/json-diff-viewer"],
 
     "@lostgradient/json-editor": ["@lostgradient/json-editor@workspace:components/json-editor"],
@@ -6477,6 +6578,8 @@
     "@lostgradient/meter": ["@lostgradient/meter@workspace:components/meter"],
 
     "@lostgradient/modal": ["@lostgradient/modal@workspace:components/modal"],
+
+    "@lostgradient/modal-region": ["@lostgradient/modal-region@workspace:components/modal-region"],
 
     "@lostgradient/multi-select": ["@lostgradient/multi-select@workspace:components/multi-select"],
 
@@ -6571,6 +6674,8 @@
     "@lostgradient/restart-state": ["@lostgradient/restart-state@workspace:components/restart-state"],
 
     "@lostgradient/run-step-timeline": ["@lostgradient/run-step-timeline@workspace:components/run-step-timeline"],
+
+    "@lostgradient/schedule-builder": ["@lostgradient/schedule-builder@workspace:components/schedule-builder"],
 
     "@lostgradient/schema-form": ["@lostgradient/schema-form@workspace:components/schema-form"],
 
@@ -6691,6 +6796,8 @@
     "@lostgradient/toggle": ["@lostgradient/toggle@workspace:components/toggle"],
 
     "@lostgradient/tokens": ["@lostgradient/tokens@workspace:components/tokens"],
+
+    "@lostgradient/tool-call-panel": ["@lostgradient/tool-call-panel@workspace:components/tool-call-panel"],
 
     "@lostgradient/tool-call-rail": ["@lostgradient/tool-call-rail@workspace:components/tool-call-rail"],
 

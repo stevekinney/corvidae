@@ -114,7 +114,7 @@
 @import '@lostgradient/input/components/input/input.css';
 @import '@lostgradient/inspector/components/inspector/inspector.css';
 @import '@lostgradient/inspector/components/inspector-row/inspector-row.css';
-@import '../components/invocation-rule-builder/invocation-rule-builder.css';
+@import '@lostgradient/invocation-rule-builder/components/invocation-rule-builder/invocation-rule-builder.css';
 @import '@lostgradient/foundation/components/json-highlight.css';
 @import '@lostgradient/json-diff-viewer/components/json-diff-viewer/json-diff-viewer.css';
 @import '@lostgradient/json-editor/components/json-editor/json-editor.css';
@@ -168,7 +168,7 @@
 @import '@lostgradient/resizable-panels/components/resizable-panels/resizable-panels.css';
 @import '@lostgradient/restart-state/components/restart-state/restart-state.css';
 @import '@lostgradient/run-step-timeline/components/run-step-timeline/run-step-timeline.css';
-@import '../components/schedule-builder/schedule-builder.css';
+@import '@lostgradient/schedule-builder/components/schedule-builder/schedule-builder.css';
 @import '@lostgradient/schema-form/components/schema-form/schema-form.css';
 @import '@lostgradient/schema-view/components/schema-view/schema-view.css';
 @import '@lostgradient/scroll-area/components/scroll-area/scroll-area.css';
@@ -228,7 +228,7 @@
 @import '@lostgradient/toast-region/components/toast-region/toast-region.css';
 @import '@lostgradient/theme-switch/components/theme-switch/theme-switch.css';
 @import '@lostgradient/toggle/components/toggle/toggle.css';
-@import '../components/tool-call-panel/tool-call-panel.css';
+@import '@lostgradient/tool-call-panel/components/tool-call-panel/tool-call-panel.css';
 @import '@lostgradient/tool-call-rail/components/tool-call-rail/tool-call-rail.css';
 @import '@lostgradient/tool-picker/components/tool-picker/tool-picker.css';
 @import '@lostgradient/toolbar/components/toolbar/toolbar.css';
