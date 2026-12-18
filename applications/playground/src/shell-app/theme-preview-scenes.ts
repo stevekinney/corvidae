@@ -95,13 +95,15 @@ export const THEME_PREVIEW_SCENES: readonly ThemePreviewScene[] = [
     id: 'components/button-variants',
     category: 'Components',
     title: 'Button variants',
-    examples: ['button/variants'],
+    // Sizes, disabled and loading as well as the variants (UX audit B13): four resting buttons
+    // left most of the button's size and state tokens with nothing to change.
+    examples: ['button/variants', 'button/sizes', 'button/disabled', 'button/loading'],
     states: {
       default: rendered(),
       hover: interaction(),
       'focus-visible': interaction(),
       'active-selected': interaction('Pressed state.'),
-      disabled: NOT_DISABLED_HERE,
+      disabled: rendered('The disabled example.'),
       invalid: NO_INVALID,
       open: NO_OVERLAY_OPEN,
     },

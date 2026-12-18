@@ -9,9 +9,11 @@ import {
   openChecks,
   previewFrame,
   selectToken,
+  showInPreview,
   trackConsoleProblems,
   waitForPreviewApplied,
 } from './support/theme-builder.ts';
+import { offScaleText, typePairs } from './support/type-scale.ts';
 
 /*
  * Regressions for the theme builder UX audit of 2026-12-17: each test names the finding it
@@ -582,4 +584,40 @@ test('C7: a new theme starts from a look, and Duplicate asks for the copy’s na
   await dialog.getByLabel('Theme name').fill('Sunset, softer');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTestId('theme-name')).toHaveText('Sunset, softer');
+});
+
+// UX audit B13: a component shows every variant at every size, and each state a prop can set,
+// above its examples, so a size token lands somewhere; the Button scene shows sizes and states.
+test('B13: a component’s grid shows each variant at each size, and a size token lands on it', async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  await showInPreview(page, 'Button', 'Components');
+  const frame = await previewFrame(page);
+  const grid = frame.getByTestId('component-matrix');
+  await expect(grid.locator('tbody tr')).toHaveCount(9);
+  await expect(grid.locator('thead th')).toHaveText(['Extra small', 'Small', 'Medium', 'Large']);
+  await expect(grid.locator('[data-state="loading"] button')).toBeVisible();
+  // On Cinder's type scale, and inside the page's budget of 11 size and weight pairs (UI-024).
+  expect(await offScaleText(grid)).toEqual([]);
+  expect((await typePairs(frame.locator('body'))).length).toBeLessThanOrEqual(11);
+  const smallest = grid.locator('td[data-cell="primary/xs"] button');
+  const height = () => smallest.evaluate((node) => node.getBoundingClientRect().height);
+  expect(await height()).toBeLessThan(40);
+
+  // The button's extra-small height is the same as the control height it reads from.
+  await selectToken(page, 'Foundations', 'control.height.xs');
+  await page.locator('#theme-builder-foundation-control-height-xs-unit').selectOption('px');
+  await page.locator('#theme-builder-foundation-control-height-xs-amount').fill('48');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await waitForPreviewApplied(page);
+  await expect.poll(height).toBe(48);
+
+  // The scene the checks use draws the sizes and a disabled button too.
+  await showInPreview(page, 'Button variants');
+  const scene = await previewFrame(page);
+  await expect(scene.locator('[data-example="button/sizes"]')).toBeVisible();
+  await expect(
+    scene.locator('[data-example="button/disabled"] button:disabled').first(),
+  ).toBeVisible();
 });

@@ -1,5 +1,6 @@
 import type { Component } from 'svelte';
 
+import type { ComponentMatrix } from '../component-matrix-axes.ts';
 import { exampleLoaders } from '../example-loaders.ts';
 import { humanizeComponentName } from './humanize.ts';
 import { DRAWS_NOTHING } from './theme-preview-draws-nothing.ts';
@@ -75,6 +76,34 @@ export function previewExampleComponents(): readonly PreviewExampleComponent[] {
 /** The component named, when it has examples. */
 export function previewExampleComponent(name: string): PreviewExampleComponent | undefined {
   return previewExampleComponents().find((component) => component.name === name);
+}
+
+/** The grid the component's schema allows (UX audit B13), when it has one. */
+export function matrixIn(table: typeof exampleLoaders, name: string): ComponentMatrix | null {
+  return Object.hasOwn(table, name) ? (table[name]!.matrix ?? null) : null;
+}
+
+export function previewComponentMatrix(name: string): ComponentMatrix | null {
+  return matrixIn(exampleLoaders, name);
+}
+
+const loadingComponents = new Map<string, Promise<unknown>>();
+
+/** Load the component itself, for its grid. Rejects for a name the table does not hold. */
+export function loadPreviewComponent(name: string): Promise<unknown> {
+  const known = loadingComponents.get(name);
+  if (known !== undefined) return known;
+  const loading = (async () => {
+    if (!Object.hasOwn(exampleLoaders, name))
+      throw new Error(`No component is registered as ${name}.`);
+    // The module re-exports the one component under its export name.
+    const module = (await exampleLoaders[name]!.component()) as Record<string, unknown>;
+    const [component] = Object.values(module);
+    if (component === undefined) throw new Error(`${name} exports no component.`);
+    return component;
+  })();
+  loadingComponents.set(name, loading);
+  return loading;
 }
 
 type LoadedPreviewExample = { component: PreviewExample; title: string | undefined };

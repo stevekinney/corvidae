@@ -1,4 +1,6 @@
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+
+import { componentMatrix } from './component-matrix-axes.ts';
 
 import { componentExportNameFor, examplePath } from './component-sources.ts';
 import { discoverComponentDefinitions, discoverExamples } from './discover.ts';
@@ -9,8 +11,12 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
   const entries = await Promise.all(
     definitions.map(async ({ name: kebabName, source, importPath }) => {
       const scenarios = await discoverExamples(kebabName);
+      // The grid the theme builder draws above a component's examples (UX audit B13).
+      const schema = Bun.file(join(dirname(source.manifestPath), kebabName, 'schema.json'));
+      const matrix = (await schema.exists()) ? componentMatrix(kebabName, await schema.json()) : null;
       return {
         kebabName,
+        matrix: JSON.stringify(matrix),
         component: `export { ${componentExportNameFor(source, kebabName)} } from ${JSON.stringify(importPath)};`,
         scenarios: scenarios.map(
           (scenario) =>
@@ -28,9 +34,10 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
         contents: `export const exampleLoaders = {
           ${entries
             .map(
-              ({ kebabName, scenarios }) => `${JSON.stringify(kebabName)}: {
+              ({ kebabName, scenarios, matrix }) => `${JSON.stringify(kebabName)}: {
               component: () => import(${JSON.stringify(`./.example-component/${kebabName}.ts`)}),
               scenarios: { ${scenarios.join(',\n')} },
+              matrix: ${matrix},
             }`,
             )
             .join(',\n')}
