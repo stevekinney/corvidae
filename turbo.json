@@ -45,18 +45,13 @@
         "!$TURBO_ROOT$/packages/component-tooling/scripts/**/*.test.ts",
         "$TURBO_ROOT$/packages/component-tooling/src/**",
         "!$TURBO_ROOT$/packages/component-tooling/src/**/*.test.ts",
-        "$TURBO_ROOT$/packages/component-tooling/families.json",
         "$TURBO_ROOT$/package.json"
       ]
     },
     "lint": {
       "outputs": [],
       "dependsOn": ["transit", "metadata"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/scripts/check-inherited-key-reads.ts",
-        "$TURBO_ROOT$/packages/component-tooling/families.json"
-      ]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/check-inherited-key-reads.ts"]
     },
     "@lostgradient/interborough#lint": {
       "outputs": [],
@@ -126,8 +121,7 @@
         "$TURBO_ROOT$/scripts/worker-crash-report.ts",
         "$TURBO_ROOT$/scripts/affected-tests-manifest.ts",
         "$TURBO_ROOT$/scripts/environment-configuration.ts",
-        "$TURBO_ROOT$/scripts/workspace-directories.ts",
-        "$TURBO_ROOT$/packages/component-tooling/families.json"
+        "$TURBO_ROOT$/scripts/workspace-directories.ts"
       ]
     },
     "test:slow": {
@@ -158,8 +152,7 @@
         "$TURBO_ROOT$/packages/process-lease/src/*.ts",
         "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts",
         "$TURBO_ROOT$/scripts/worker-crash-report.ts",
-        "$TURBO_ROOT$/scripts/workspace-directories.ts",
-        "$TURBO_ROOT$/packages/component-tooling/families.json"
+        "$TURBO_ROOT$/scripts/workspace-directories.ts"
       ]
     },
     "clean": {
@@ -1365,8 +1358,7 @@
         "$TURBO_ROOT$/scripts/worker-crash-report.ts",
         "$TURBO_ROOT$/scripts/affected-tests-manifest.ts",
         "$TURBO_ROOT$/scripts/environment-configuration.ts",
-        "$TURBO_ROOT$/scripts/workspace-directories.ts",
-        "$TURBO_ROOT$/packages/component-tooling/families.json"
+        "$TURBO_ROOT$/scripts/workspace-directories.ts"
       ]
     },
     "@lostgradient/component-tooling#test:slow": {
@@ -1392,8 +1384,7 @@
         "$TURBO_ROOT$/scripts/process-table.ts",
         "$TURBO_ROOT$/scripts/run-bun-test.ts",
         "$TURBO_ROOT$/packages/process-lease/src/*.ts",
-        "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts",
-        "$TURBO_ROOT$/packages/component-tooling/families.json"
+        "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts"
       ]
     },
     "@lostgradient/cinder#lint": {
@@ -1403,8 +1394,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/check-inherited-key-reads.ts",
         "$TURBO_ROOT$/packages/bureau/src/a2ui/cinder-catalog.schema.json",
-        "$TURBO_ROOT$/packages/bureau/src/a2ui/PROVENANCE.json",
-        "$TURBO_ROOT$/packages/component-tooling/families.json"
+        "$TURBO_ROOT$/packages/bureau/src/a2ui/PROVENANCE.json"
       ]
     },
     "@lostgradient/cinder#test:coverage": {
@@ -1449,8 +1439,7 @@
         "$TURBO_ROOT$/scripts/worker-crash-report.ts",
         "$TURBO_ROOT$/scripts/affected-tests-manifest.ts",
         "$TURBO_ROOT$/scripts/environment-configuration.ts",
-        "$TURBO_ROOT$/scripts/workspace-directories.ts",
-        "$TURBO_ROOT$/packages/component-tooling/families.json"
+        "$TURBO_ROOT$/scripts/workspace-directories.ts"
       ]
     },
     "@lostgradient/cinder#test:slow": {
@@ -1471,8 +1460,7 @@
         "$TURBO_ROOT$/scripts/run-bun-test.ts",
         "$TURBO_ROOT$/packages/process-lease/src/*.ts",
         "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts",
-        "$TURBO_ROOT$/components/editor/src/**",
-        "$TURBO_ROOT$/packages/component-tooling/families.json"
+        "$TURBO_ROOT$/components/editor/src/**"
       ]
     },
     "@lostgradient/tokens#test": {
@@ -1569,8 +1557,7 @@
         "$TURBO_ROOT$/scripts/worker-crash-report.ts",
         "$TURBO_ROOT$/scripts/affected-tests-manifest.ts",
         "$TURBO_ROOT$/scripts/environment-configuration.ts",
-        "$TURBO_ROOT$/scripts/workspace-directories.ts",
-        "$TURBO_ROOT$/packages/component-tooling/families.json"
+        "$TURBO_ROOT$/scripts/workspace-directories.ts"
       ]
     },
     "@lostgradient/foundation#test:slow": {
@@ -1601,8 +1588,7 @@
         "$TURBO_ROOT$/scripts/process-table.ts",
         "$TURBO_ROOT$/scripts/run-bun-test.ts",
         "$TURBO_ROOT$/packages/process-lease/src/*.ts",
-        "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts",
-        "$TURBO_ROOT$/packages/component-tooling/families.json"
+        "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts"
       ]
     },
     "@lostgradient/playground#dev": {
@@ -1631,14 +1617,19 @@
         "$TURBO_ROOT$/scripts/worker-crash-report.ts",
         "$TURBO_ROOT$/scripts/affected-tests-manifest.ts",
         "$TURBO_ROOT$/scripts/environment-configuration.ts",
-        "$TURBO_ROOT$/scripts/workspace-directories.ts",
-        "$TURBO_ROOT$/packages/component-tooling/families.json"
+        "$TURBO_ROOT$/scripts/workspace-directories.ts"
       ]
     }
   },
   "remoteCache": {
     "teamSlug": "kinney"
   },
-  "globalDependencies": [".oxlintrc.json", ".prettierrc.json", ".prettierignore", "tsconfig.json"],
+  "globalDependencies": [
+    ".oxlintrc.json",
+    ".prettierrc.json",
+    ".prettierignore",
+    "tsconfig.json",
+    "packages/component-tooling/families.json"
+  ],
   "globalPassThroughEnv": ["CORVIDAE_TEST_WATCHDOG_REPORT"]
 }
