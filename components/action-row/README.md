@@ -7,5 +7,4 @@ The Cinder `action-row` family: `action-row`. `@lostgradient/cinder` depends on 
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

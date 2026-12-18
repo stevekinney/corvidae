@@ -293,7 +293,7 @@ type ComponentCss = {
 };
 
 async function collectComponentCss(): Promise<ComponentCss[]> {
-  const components = await discoverCinderComponentDirectories();
+  const components = discoverCinderComponentDirectories();
   const sources = new Map<string, Root[]>();
   for (const component of components) {
     const componentSources: Root[] = [];

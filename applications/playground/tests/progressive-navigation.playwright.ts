@@ -187,10 +187,12 @@ test.describe('in-page navigation', () => {
     await hydratedHeading(page, 'Button');
     await markDocument(page);
     const chatOnlyPaths = chatOnly.map((href) => new URL(href, page.url()).pathname);
+    await expect(page.locator('nav.dx-nav')).toHaveCSS('position', 'fixed');
     expect(await liveStylesheetHrefs(page)).not.toEqual(expect.arrayContaining(chatOnlyPaths));
 
     await sidebarLink(page, 'chat').click();
     await hydratedHeading(page, 'Chat');
+    await expect(page.locator('nav.dx-nav')).toHaveCSS('position', 'fixed');
     expect(await liveStylesheetHrefs(page)).toEqual(expect.arrayContaining(chatOnlyPaths));
 
     await sidebarLink(page, 'button').click();

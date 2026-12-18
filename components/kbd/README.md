@@ -7,5 +7,4 @@ The Cinder `kbd` family: `kbd`. `@lostgradient/cinder` depends on this private w
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

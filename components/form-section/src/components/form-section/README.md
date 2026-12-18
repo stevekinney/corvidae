@@ -38,7 +38,7 @@ Groups related form fields under a heading with optional description and layout 
 
 ## Grouped sections
 
-`grouped` draws the children as one card with a divider between them, on the GroupedList's surface (the raised fill, no border, the surface radius, a 16px inset), under its heading and description. The heading steps with `headingLevel` as a Section title does: large at level 2, the base size at level 3, smaller and muted below that. It is the frame of a settings page: each child is a [`SettingRow`](../setting-row/README.md), and a grouped section is always one column whatever `columns` says.
+`grouped` draws the children as one card with a divider between them, on the GroupedList's surface (the raised fill, no border, the surface radius, a 16px inset), under its heading and description. The heading steps with `headingLevel` as a Section title does: large at level 2, the base size at level 3, smaller and muted below that. It is the frame of a settings page: each child is a [`SettingRow`](../../../../setting-row/src/components/setting-row/README.md), and a grouped section is always one column whatever `columns` says.
 
 ```svelte
 <script lang="ts">

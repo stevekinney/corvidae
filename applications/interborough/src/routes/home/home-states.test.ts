@@ -233,12 +233,17 @@ describe('Home while it loads (02c, 02d)', () => {
       cardOf(container, 'Needs you').querySelectorAll('.cinder-skeleton-action-bar').length,
     ).toBeGreaterThan(0);
     expect(
-      cinder(import.meta.resolve('@lostgradient/cinder/components/skeleton/skeleton.css')),
+      cinder(
+        import.meta
+          .resolve('../../../../../components/skeleton/src/components/skeleton/skeleton.css'),
+      ),
     ).toMatch(
       /\.cinder-skeleton-action-bar \{[^}]*block-size: var\(--_cinder-painted-height-sm\);/,
     );
     expect(
-      cinder(import.meta.resolve('@lostgradient/cinder/components/button/button.css')),
+      cinder(
+        import.meta.resolve('../../../../../components/button/src/components/button/button.css'),
+      ),
     ).toContain('min-height: var(--_cinder-painted-height-sm);');
     // The agent picker: a small Select, drawn at the small painted height, as its block is.
     const blocks = [
@@ -248,7 +253,9 @@ describe('Home while it loads (02c, 02d)', () => {
       true,
     );
     expect(
-      cinder(import.meta.resolve('@lostgradient/cinder/components/select/select.css')),
+      cinder(
+        import.meta.resolve('../../../../../components/select/src/components/select/select.css'),
+      ),
     ).toMatch(
       /\.cinder-select\.select-size-small \{ min-height: var\(--_cinder-painted-height-sm\);/,
     );

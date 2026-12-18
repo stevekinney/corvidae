@@ -7,5 +7,4 @@ The Cinder `callout` family: `callout`. `@lostgradient/cinder` depends on this p
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

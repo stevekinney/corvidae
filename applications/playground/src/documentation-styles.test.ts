@@ -28,7 +28,7 @@ describe('documentation stylesheet', () => {
     const sentinel = 'carousel';
     expect(DOCUMENTATION_CINDER_COMPONENTS as readonly string[]).not.toContain(sentinel);
     const source = await Bun.file(
-      join(CINDER_COMPONENT_SOURCE.componentsRoot, sentinel, `${sentinel}.css`),
+      join(CINDER_COMPONENT_SOURCE.componentDirectory(sentinel), `${sentinel}.css`),
     ).text();
     const sentinelClass = /\.cinder-carousel__[a-z-]+/u.exec(source)?.[0];
     if (sentinelClass === undefined) throw new Error('carousel.css has no element selector');

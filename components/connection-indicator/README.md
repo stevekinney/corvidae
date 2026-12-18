@@ -7,5 +7,4 @@ The Cinder `connection-indicator` family: `connection-indicator`. `@lostgradient
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

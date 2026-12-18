@@ -1,7 +1,7 @@
 /**
  * Reusable component artifact operations for schema, variables, and README files.
  *
- * Keep lightweight discovery imports pointed at `discover-component-directories.ts`.
+ * Keep lightweight discovery imports pointed at `lib/component-meta.ts`.
  * This module intentionally imports the heavier schema, variable, README, and
  * formatter dependencies needed to generate or check per-component artifacts,
  * while the CLI entrypoint in `generate-component-artifacts.ts` stays thin.
@@ -14,13 +14,10 @@ import * as prettier from 'prettier';
 
 import { assertPrettierResolvesToRoot } from './lib/prettier-resolution.ts';
 
-import {
-  CINDER_PACKAGE_ROOT,
-  discoverComponentDirectories,
-  type DiscoveredComponent,
-} from './discover-component-directories.ts';
 import { generateSchemaForComponent, type GenerateResult } from './generate-component-schema.ts';
 import { generateVariablesForComponent } from './generate-component-variables.ts';
+import { declaredComponentDirectories, type DiscoveredComponent } from './lib/component-meta.ts';
+import { CINDER_PACKAGE_ROOT } from './lib/component-package.ts';
 import { readComponentMetadata } from './lib/metadata-files.ts';
 import { renderComponentReadme } from './render-component-readme.ts';
 
@@ -149,7 +146,7 @@ export interface DriftIssue {
 export async function checkComponentArtifacts(
   packageRoot: string = CINDER_PACKAGE_ROOT,
 ): Promise<DriftIssue[]> {
-  const components = await discoverComponentDirectories(packageRoot);
+  const components = declaredComponentDirectories(packageRoot);
   const issues: DriftIssue[] = [];
   for (const component of components) {
     if (!existsSync(join(component.directory, 'README.md'))) {

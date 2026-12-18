@@ -128,6 +128,7 @@ export interface Toolbox<TTools extends readonly Tool[] = readonly Tool[]> {
     options?: unknown,
   ) => Promise<OpenAITool[] | AnthropicTool[] | GeminiTool[]>;
   toOpenAITools: () => Promise<OpenAITool[]>;
+  /** Converts registered tools to flat OpenAI Responses API function definitions. */
   toOpenAIResponsesTools: () => Promise<OpenAIResponsesTool[]>;
   toAnthropicTools: () => Promise<AnthropicTool[]>;
   toGeminiTools: () => Promise<GeminiTool[]>;

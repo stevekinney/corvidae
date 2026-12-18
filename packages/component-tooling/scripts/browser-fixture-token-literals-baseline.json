@@ -1,6 +1,8 @@
 {
-  "components/core/src/components/accordion/accordion.fixture.svelte": ["max-inline-size: 42rem"],
-  "components/core/src/components/banner/banner-actions.fixture.svelte": ["inline-size: 24rem"],
+  "components/accordion/src/components/accordion/accordion.fixture.svelte": [
+    "max-inline-size: 42rem"
+  ],
+  "components/banner/src/components/banner/banner-actions.fixture.svelte": ["inline-size: 24rem"],
   "components/examples/src/components/capability-gate/capability-gate-actions.fixture.svelte": [
     "max-inline-size: 28rem"
   ],
@@ -8,72 +10,74 @@
   "components/examples/src/components/card/card-suggested.fixture.svelte": [
     "max-inline-size: 28rem"
   ],
-  "components/core/src/components/checkbox/checkbox.fixture.svelte": ["inline-size: 16rem"],
-  "components/core/src/components/code-block/code-block-bar.fixture.svelte": [
+  "components/checkbox/src/components/checkbox/checkbox.fixture.svelte": ["inline-size: 16rem"],
+  "components/code-block/src/components/code-block/code-block-bar.fixture.svelte": [
     "inline-size: 6rem",
     "max-inline-size: 36rem"
   ],
-  "components/core/src/components/drawer/drawer-sheet.fixture.svelte": ["min-block-size: 20rem"],
-  "components/core/src/components/drawer/drawer.fixture.svelte": ["min-block-size: 20rem"],
-  "components/core/src/components/dropdown/dropdown.fixture.svelte": ["min-block-size: 12rem"],
-  "components/core/src/components/grouped-list-item/grouped-list-item-suggested.fixture.svelte": [
+  "components/examples/src/components/drawer/drawer-sheet.fixture.svelte": [
+    "min-block-size: 20rem"
+  ],
+  "components/examples/src/components/drawer/drawer.fixture.svelte": ["min-block-size: 20rem"],
+  "components/dropdown/src/components/dropdown/dropdown.fixture.svelte": ["min-block-size: 12rem"],
+  "components/grouped-list/src/components/grouped-list-item/grouped-list-item-suggested.fixture.svelte": [
     "max-inline-size: 28rem"
   ],
-  "components/core/src/components/inspector-row/inspector-row-suggested.fixture.svelte": [
+  "components/inspector/src/components/inspector-row/inspector-row-suggested.fixture.svelte": [
     "max-inline-size: 28rem"
   ],
-  "components/core/src/components/inspector/inspector.fixture.svelte": [
+  "components/examples/src/components/inspector/inspector.fixture.svelte": [
     "grid-template-columns: minmax(0, 1fr) 20rem"
   ],
-  "components/core/src/components/list-detail/list-detail-groups.fixture.svelte": [
+  "components/list-detail/src/components/list-detail/list-detail-groups.fixture.svelte": [
     "block-size: 22rem",
     "border: 1px solid var(--cinder-border-muted)"
   ],
-  "components/core/src/components/modal/modal.fixture.svelte": [
+  "components/examples/src/components/modal/modal.fixture.svelte": [
     "border: 1px solid var(--cinder-border)",
     "border: 1px solid var(--cinder-border)",
     "max-width: 24rem",
     "min-block-size: 12rem",
     "min-width: 18rem"
   ],
-  "components/core/src/components/multi-select/multi-select-trailing.fixture.svelte": [
+  "components/examples/src/components/multi-select/multi-select-trailing.fixture.svelte": [
     "grid-template-columns: repeat(3, 16rem)",
     "inline-size: 12rem"
   ],
-  "components/core/src/components/phone-input/phone-input-sizing.fixture.svelte": [
+  "components/phone-input/src/components/phone-input/phone-input-sizing.fixture.svelte": [
     "inline-size: 15rem",
     "max-inline-size: 28rem"
   ],
   "components/radio-group/src/components/radio-group/radio-group.fixture.svelte": [
     "inline-size: 16rem"
   ],
-  "components/core/src/components/run-step-timeline/run-step-timeline-connectors.fixture.svelte": [
+  "components/run-step-timeline/src/components/run-step-timeline/run-step-timeline-connectors.fixture.svelte": [
     "grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr))"
   ],
-  "components/core/src/components/schema-view/schema-view-anatomy.fixture.svelte": [
+  "components/schema-view/src/components/schema-view/schema-view-anatomy.fixture.svelte": [
     "max-inline-size: 56rem"
   ],
-  "components/core/src/components/segmented-control/segmented-control.fixture.svelte": [
+  "components/segmented-control/src/components/segmented-control/segmented-control.fixture.svelte": [
     "inline-size: 280px"
   ],
-  "components/core/src/components/side-navigation/side-navigation.fixture.svelte": [
+  "components/side-navigation/src/components/side-navigation/side-navigation.fixture.svelte": [
     "inline-size: 18rem"
   ],
-  "components/core/src/components/stacked-list-item/stacked-list-item-meta-compact.fixture.svelte": [
+  "components/data-list/src/components/stacked-list-item/stacked-list-item-meta-compact.fixture.svelte": [
     "inline-size: min(38rem, 100%)"
   ],
-  "components/core/src/components/stacked-list-item/stacked-list-item-trailing.fixture.svelte": [
+  "components/data-list/src/components/stacked-list-item/stacked-list-item-trailing.fixture.svelte": [
     "inline-size: 20rem",
     "inline-size: 360px"
   ],
-  "components/core/src/components/stacked-list-item/stacked-list-item-wrap-meta.fixture.svelte": [
+  "components/data-list/src/components/stacked-list-item/stacked-list-item-wrap-meta.fixture.svelte": [
     "inline-size: 20rem"
   ],
-  "components/core/src/components/stacked-list-item/stacked-list-item.fixture.svelte": [
+  "components/data-list/src/components/stacked-list-item/stacked-list-item.fixture.svelte": [
     "inline-size: 20rem"
   ],
-  "components/core/src/components/table/table.fixture.svelte": ["max-inline-size: 42rem"],
-  "components/core/src/components/tabs/tabs.fixture.svelte": ["max-inline-size: 36rem"],
+  "components/table/src/components/table/table.fixture.svelte": ["max-inline-size: 42rem"],
+  "components/tabs/src/components/tabs/tabs.fixture.svelte": ["max-inline-size: 36rem"],
   "components/toggle/src/components/toggle/toggle-alignment.fixture.svelte": ["inline-size: 16rem"],
   "testing/browser-fixtures/src/fixtures/a2ui-a2a-part.svelte": ["max-inline-size: 32rem"],
   "testing/browser-fixtures/src/fixtures/action-row.svelte": ["max-inline-size: 28rem"],

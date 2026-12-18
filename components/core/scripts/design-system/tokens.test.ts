@@ -36,7 +36,7 @@ const manifest: ComponentManifest = {
       category: 'action',
       status: 'stable',
       purpose: 'Button.',
-      sourceDirectory: 'components/core/src/components/button',
+      sourceDirectory: 'components/button/src/components/button',
     },
   ],
 };

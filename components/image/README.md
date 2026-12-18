@@ -7,5 +7,4 @@ The Cinder `image` family: `image`. `@lostgradient/cinder` depends on this priva
 ```bash
 bun run lint
 bun run typecheck
-bun run test:slow
 ```

@@ -1,5 +1,6 @@
 import { plugin } from 'bun';
 import { afterEach } from 'bun:test';
+import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { ensureCinderGenerated } from '../../../components/core/scripts/ensure-cinder-generated.ts';
@@ -14,11 +15,30 @@ import {
 // The shared preload serves the package whose tests are running: `bun test` runs in its directory.
 const sourceDirectory = resolve(process.cwd(), 'src').replaceAll('\\', '/');
 
+/**
+ * The `src` directories whose test fixtures and examples may carry a `<style>` block: the running
+ * package's, and for a package beside the others in `components/` (the examples workspace mounts
+ * every family's examples and fixtures) each sibling's too.
+ */
+const styleBlockSourceDirectories: readonly string[] = (() => {
+  const directories = new Set([sourceDirectory]);
+  const components = resolve(process.cwd(), '..').replaceAll('\\', '/');
+  if (components.endsWith('/components')) {
+    for (const entry of readdirSync(components, { withFileTypes: true })) {
+      if (entry.isDirectory()) directories.add(`${components}/${entry.name}/src`);
+    }
+  }
+  return [...directories];
+})();
+
 export function allowCinderTestStyleBlock(path: string): boolean {
   const normalizedPath = path.replaceAll('\\', '/');
-  if (!normalizedPath.startsWith(`${sourceDirectory}/`)) return false;
+  const root = styleBlockSourceDirectories.find((directory) =>
+    normalizedPath.startsWith(`${directory}/`),
+  );
+  if (root === undefined) return false;
 
-  const relativePath = normalizedPath.slice(sourceDirectory.length + 1);
+  const relativePath = normalizedPath.slice(root.length + 1);
   return (
     relativePath.startsWith('test/fixtures/') ||
     // A documentation example may carry its own `<style>` block; the shared every-example-mounts

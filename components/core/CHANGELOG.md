@@ -1,6 +1,8 @@
 # Cinder changelog
 
-## Unreleased
+## 0.34.0
+
+- `Slider` adds typed `onValueCommit` and `onValueCancel` callbacks for reversible pointer and keyboard previews, with one settlement per changed gesture.
 
 - `TableRow` accepts `attached` for a row that belongs to the row before it, such as a full-width note about it: no divider falls between the two, hovering either row tints both, and an open or current row's tint covers its attached row. In a selectable table an attached row takes no selection props.
 - `Table` and `TableCell` accept `verticalAlign` (`'top'` or `'middle'`, the default). A `top` table puts every body cell's first line at the top of its row, and a cell's own value overrides its table's. `TableVerticalAlign` is exported.

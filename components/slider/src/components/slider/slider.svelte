@@ -9,8 +9,18 @@
 </script>
 
 <script lang="ts">
+  import {
+    chooseNearestThumb,
+    decimalsFromStep,
+    fractionOf,
+    keyboardValue,
+    normalizeValueForMode,
+    pointerValue,
+    snap,
+  } from './slider-input.ts';
+  import { listenToGesture, type SliderGesture } from './slider-gesture-events.ts';
   import type { SliderProps, SliderValue } from './slider.types.ts';
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
   import {
@@ -35,6 +45,8 @@
     name,
     class: className,
     onValueChange,
+    onValueCommit,
+    onValueCancel,
     headerVisible = true,
     displayValue,
   }: SliderProps = $props();
@@ -59,10 +71,7 @@
     });
   });
 
-  // Guarantee a usable step. `0`, `NaN`, and negative values would let the
-  // tick generator loop forever, so fall back to `1`. Keep the derived pure — the
-  // invalid-value warning lives in a $effect below, since $derived expressions
-  // must be side-effect free (Svelte 5 may re-evaluate them speculatively).
+  // Keep invalid steps out of input math and tick generation.
   const safeStep = $derived(!Number.isFinite(step) || step <= 0 ? 1 : step);
 
   const safePageStep = $derived.by(() => {
@@ -71,8 +80,6 @@
     return pageStep;
   });
 
-  // Dev-only validation of step / pageStep, kept out of the deriveds so those
-  // stay pure. devWarn self-gates on DEV and is stripped from production.
   $effect(() => {
     if (!Number.isFinite(step) || step <= 0) {
       devWarn(
@@ -99,37 +106,16 @@
     return null;
   });
 
-  function decimalsFromStep(s: number): number {
-    if (!Number.isFinite(s) || s <= 0) return 0;
-    const text = String(s);
-    const dot = text.indexOf('.');
-    return dot >= 0 ? text.length - dot - 1 : 0;
-  }
-
-  function clampToBounds(raw: number): number {
-    if (raw === Infinity) return max;
-    if (raw === -Infinity || Number.isNaN(raw)) return min;
-    return Math.max(min, Math.min(max, raw));
-  }
-
-  function normalizeValueForMode(nextValue: SliderValue): SliderValue {
-    if (mode === 'range') {
-      const [rawLow, rawHigh] = Array.isArray(nextValue) ? nextValue : [min, max];
-      const first = clampToBounds(rawLow);
-      const second = clampToBounds(rawHigh);
-      return first <= second ? [first, second] : [second, first];
-    }
-    return clampToBounds(Array.isArray(nextValue) ? nextValue[0] : nextValue);
-  }
-
-  // Form reset target: initialized once from the mount-time value / mode default.
   const resetTarget = untrack(() =>
-    normalizeValueForMode(value ?? (mode === 'range' ? [min, max] : min)),
+    normalizeValueForMode(value ?? (mode === 'range' ? [min, max] : min), mode, min, max),
   );
 
   const currentValue = $derived<SliderValue>(
     normalizeValueForMode(
       value !== undefined ? (Array.isArray(value) ? [value[0], value[1]] : value) : resetTarget,
+      mode,
+      min,
+      max,
     ),
   );
 
@@ -138,50 +124,74 @@
   const lowValue = $derived(Array.isArray(currentValue) ? currentValue[0] : currentValue);
   const highValue = $derived(Array.isArray(currentValue) ? currentValue[1] : currentValue);
 
-  /** Snap a raw value: clamp into `[min, max]`, then to the nearest tick or step. */
-  function snap(raw: number): number {
-    const clamped = clampToBounds(raw);
-    // `min` and `max` are always reachable, regardless of step alignment.
-    // Without this, a non-divisible step (e.g. `min=0, max=100, step=30`)
-    // would let Home/End or a clamped overshoot snap to 90 instead of 100,
-    // creating a mismatch with `aria-valuemax`.
-    if (clamped === min || clamped === max) return clamped;
-    if (tickList && tickList.length > 0) {
-      let nearest = tickList[0]!;
-      let nearestDelta = Math.abs(clamped - nearest);
-      for (const tick of tickList) {
-        const delta = Math.abs(clamped - tick);
-        if (delta < nearestDelta) {
-          nearest = tick;
-          nearestDelta = delta;
-        }
-      }
-      return nearest;
+  let gesture = $state.raw<SliderGesture | undefined>();
+
+  function snapshot(next: SliderValue): SliderValue {
+    return Array.isArray(next) ? [next[0], next[1]] : next;
+  }
+
+  function beginGesture(owner: { pointer: number } | { key: string }) {
+    const initial = snapshot(currentValue);
+    gesture = { ...owner, initial, last: initial, changed: false };
+  }
+
+  function finishGesture(cancel = false) {
+    const previous = gesture;
+    gesture = undefined;
+    activeThumb = null;
+    if (!previous?.changed) return;
+    cancel ||= JSON.stringify(previous.initial) === JSON.stringify(previous.last);
+    const callback = cancel ? onValueCancel : onValueCommit;
+    (callback as ((value: SliderValue) => void) | undefined)?.(
+      snapshot(cancel ? previous.initial : previous.last),
+    );
+  }
+
+  function handleGestureKeyUp(event: KeyboardEvent) {
+    if (gesture?.key === event.key) finishGesture();
+  }
+
+  function handleGestureEscape(event: KeyboardEvent) {
+    if (event.key === 'Escape' && gesture) {
+      event.preventDefault();
+      finishGesture(true);
     }
-    const stepped = Math.round((clamped - min) / safeStep) * safeStep + min;
-    const decimals = decimalsFromStep(safeStep);
-    const rounded = Number(stepped.toFixed(decimals));
-    return clampToBounds(rounded);
   }
 
-  // A fraction in [0, 1] along the value range, not a percentage. The CSS
-  // maps this fraction onto an inset travel interval — `--_cinder-slider-travel`
-  // — rather than the track's full width, so a value of 0 or 1 lands the
-  // thumb's *center* half a thumb-width in from the track edge. That keeps
-  // the thumb's rendered border box inside the root's layout bounds at
-  // min/max instead of overhanging by half its diameter (COR-291).
-  function fractionOf(numeric: number): number {
-    if (max === min) return 0;
-    return (numeric - min) / (max - min);
+  function handleGestureBlur() {
+    if (gesture) finishGesture(gesture.pointer !== undefined);
   }
 
-  /** Apply a new value, respecting the controlled prop. */
+  function handleFocusOut(event: FocusEvent) {
+    if (event.relatedTarget instanceof Node && rootElement?.contains(event.relatedTarget)) return;
+    handleGestureBlur();
+  }
+
+  function handlePointerCancellation(event: PointerEvent) {
+    if (gesture?.pointer === event.pointerId) finishGesture(true);
+  }
+
+  $effect(() => {
+    if (!gesture) return;
+    return listenToGesture({
+      move: handleDocumentPointerMove,
+      end: handleDocumentPointerEnd,
+      cancel: handlePointerCancellation,
+      keydown: handleGestureEscape,
+      keyup: handleGestureKeyUp,
+      blur: handleGestureBlur,
+    });
+  });
+
+  onDestroy(() => finishGesture(true));
+
   function commit(next: SliderValue) {
-    const normalized = normalizeValueForMode(next);
+    const normalized = normalizeValueForMode(next, mode, min, max);
     value = Array.isArray(normalized) ? [normalized[0], normalized[1]] : normalized;
-    // The discriminated SliderProps union ensures the parent's onValueChange
-    // matches the mode it declared; the cast here bridges the runtime
-    // (SliderValue) and prop (number | [number, number]) types.
+    if (gesture) {
+      gesture.changed ||= JSON.stringify(gesture.last) !== JSON.stringify(normalized);
+      gesture.last = snapshot(normalized);
+    }
     (onValueChange as ((value: SliderValue) => void) | undefined)?.(normalized);
   }
 
@@ -201,11 +211,11 @@
   });
 
   function updateSingle(nextValue: number) {
-    commit(snap(nextValue));
+    commit(snap(nextValue, min, max, safeStep, tickList));
   }
 
   function updateRange(thumb: 'low' | 'high', nextValue: number) {
-    const snapped = snap(nextValue);
+    const snapped = snap(nextValue, min, max, safeStep, tickList);
     if (thumb === 'low') {
       commit([Math.min(snapped, highValue), highValue]);
     } else {
@@ -213,77 +223,22 @@
     }
   }
 
-  function neighborTick(current: number, direction: 1 | -1): number {
-    if (!tickList || tickList.length === 0) return current;
-    if (direction === 1) {
-      for (const tick of tickList) if (tick > current) return tick;
-      return tickList.at(-1) ?? current;
-    }
-    for (let index = tickList.length - 1; index >= 0; index--) {
-      const tick = tickList[index]!;
-      if (tick < current) return tick;
-    }
-    return tickList[0] ?? current;
-  }
-
-  /**
-   * Advance from `current` toward `direction` by at least `distance` of value,
-   * landing on a tick. Guarantees at least one tick of movement so PageUp/PageDown
-   * stays functional when tick spacing exceeds `pageStep`.
-   */
-  function tickPageJump(current: number, distance: number, direction: 1 | -1): number {
-    if (!tickList || tickList.length === 0) return current;
-    const target = current + direction * distance;
-    let candidate = neighborTick(current, direction);
-    while (true) {
-      const stepped = neighborTick(candidate, direction);
-      if (stepped === candidate) break;
-      const passedTarget = direction === 1 ? stepped > target : stepped < target;
-      if (passedTarget) break;
-      candidate = stepped;
-    }
-    return candidate;
-  }
-
   function handleKey(event: KeyboardEvent, thumb: 'single' | 'low' | 'high') {
-    if (disabled) return;
+    if (disabled || gesture?.pointer !== undefined || (event.repeat && !gesture)) return;
     const current = thumb === 'high' ? highValue : lowValue;
-    const hasTickArray = tickList !== null && tickList.length > 0;
-    const horizontalStepDirection: 1 | -1 = isRightToLeft ? -1 : 1;
-    let next = current;
-    switch (event.key) {
-      case 'ArrowRight':
-        next = hasTickArray
-          ? neighborTick(current, horizontalStepDirection)
-          : current + horizontalStepDirection * safeStep;
-        break;
-      case 'ArrowLeft':
-        next = hasTickArray
-          ? neighborTick(current, horizontalStepDirection === 1 ? -1 : 1)
-          : current - horizontalStepDirection * safeStep;
-        break;
-      case 'ArrowUp':
-        next = hasTickArray ? neighborTick(current, 1) : current + safeStep;
-        break;
-      case 'ArrowDown':
-        next = hasTickArray ? neighborTick(current, -1) : current - safeStep;
-        break;
-      case 'PageUp':
-        next = hasTickArray ? tickPageJump(current, safePageStep, 1) : current + safePageStep;
-        break;
-      case 'PageDown':
-        next = hasTickArray ? tickPageJump(current, safePageStep, -1) : current - safePageStep;
-        break;
-      case 'Home':
-        next = min;
-        break;
-      case 'End':
-        next = max;
-        break;
-      default:
-        return;
-    }
+    const next = keyboardValue(
+      current,
+      event.key,
+      min,
+      max,
+      safeStep,
+      safePageStep,
+      tickList,
+      isRightToLeft,
+    );
+    if (next === undefined) return;
     event.preventDefault();
+    if (!gesture) beginGesture({ key: event.key });
     if (thumb === 'single') {
       updateSingle(next);
     } else {
@@ -292,56 +247,17 @@
     }
   }
 
-  // Pointer drag handling. The `pointermove`/`pointerup` listeners live on
-  // `<svelte:document>` so they activate only while `activeThumb` is set,
-  // and Svelte tears them down on unmount automatically.
   let trackElement: HTMLDivElement | undefined = $state();
   let activeThumb: 'single' | 'low' | 'high' | null = $state(null);
   let activeThumbRecent: 'low' | 'high' | null = $state(null);
 
-  /**
-   * The rendered thumb border-box width, read from the DOM rather than the
-   * `1.125rem` CSS default so pointer mapping tracks the same rem-based,
-   * font-scaled size the CSS actually paints (COR-291). Falls back to `0`
-   * (no inset) when no thumb has been rendered yet or layout can't be
-   * measured — matching the pre-fix track-relative mapping in that case.
-   */
-  function thumbSizePx(): number {
-    return (
-      trackElement?.querySelector<HTMLElement>('.cinder-slider__thumb')?.getBoundingClientRect()
-        .width ?? 0
-    );
-  }
-
   function valueFromClientX(clientX: number): number {
-    if (!trackElement) return min;
-    const rect = trackElement.getBoundingClientRect();
-    if (rect.width === 0) return min;
-    // The visual travel interval is inset by half the thumb size on each
-    // side (see `.cinder-slider__track`'s `--_cinder-slider-travel` in
-    // slider.css) so the thumb's border box stays inside the root at
-    // min/max. Clicks/drags in that reserved margin still clamp to the
-    // nearest endpoint, so the physical edges of the track remain reachable.
-    const thumbSize = Math.min(thumbSizePx(), rect.width);
-    const travelWidth = rect.width - thumbSize;
-    const travelStart = rect.left + thumbSize / 2;
-    const physicalRatio =
-      travelWidth === 0 ? 0 : Math.max(0, Math.min(1, (clientX - travelStart) / travelWidth));
-    const ratio = isRightToLeft ? 1 - physicalRatio : physicalRatio;
-    return min + ratio * (max - min);
-  }
-
-  function chooseNearestThumb(raw: number): 'low' | 'high' {
-    const distanceLow = Math.abs(raw - lowValue);
-    const distanceHigh = Math.abs(raw - highValue);
-    if (distanceLow === distanceHigh) {
-      return raw < (lowValue + highValue) / 2 ? 'low' : 'high';
-    }
-    return distanceLow < distanceHigh ? 'low' : 'high';
+    return pointerValue(trackElement, clientX, min, max, isRightToLeft);
   }
 
   function handleDocumentPointerMove(event: PointerEvent) {
-    if (!activeThumb) return;
+    if (!activeThumb || gesture?.pointer !== event.pointerId) return;
+    if (disabled) return finishGesture(true);
     const raw = valueFromClientX(event.clientX);
     if (activeThumb === 'single') {
       updateSingle(raw);
@@ -350,12 +266,13 @@
     }
   }
 
-  function handleDocumentPointerEnd() {
-    activeThumb = null;
+  function handleDocumentPointerEnd(event: PointerEvent) {
+    if (gesture?.pointer === event.pointerId) finishGesture();
   }
 
   function handleThumbPointerDown(event: PointerEvent, thumb: 'single' | 'low' | 'high') {
-    if (disabled) return;
+    if (disabled || gesture || event.button !== 0) return;
+    beginGesture({ pointer: event.pointerId });
     event.preventDefault();
     const target = event.currentTarget;
     if (target instanceof HTMLElement && document.activeElement !== target) {
@@ -366,15 +283,16 @@
   }
 
   function handleTrackPointerDown(event: PointerEvent) {
-    if (disabled) return;
+    if (disabled || gesture || event.button !== 0) return;
     // Ignore clicks that originated on a thumb — those are handled above.
     const target = event.target instanceof HTMLElement ? event.target : null;
     if (target?.dataset['cinderSliderThumb'] !== undefined) return;
+    beginGesture({ pointer: event.pointerId });
     event.preventDefault();
     const raw = valueFromClientX(event.clientX);
     let activated: 'single' | 'low' | 'high';
     if (isRange) {
-      const which = chooseNearestThumb(raw);
+      const which = chooseNearestThumb(raw, lowValue, highValue);
       updateRange(which, raw);
       activeThumb = which;
       activeThumbRecent = which;
@@ -436,12 +354,7 @@
     return unit ? `${nextValue} ${unit}` : String(nextValue);
   }
 
-  // The header's visible value text. `displayValue` replaces only this
-  // display — `formattedAriaValue`'s ARIA `aria-valuetext` output is a
-  // separate, untouched formatter (COR-327). The discriminated SliderProps
-  // union ties the formatter's argument shape to `mode`, so the cast here
-  // bridges the runtime (SliderValue) and prop (number | [number, number])
-  // types the same way `commit`'s `onValueChange` cast does above.
+  // Visible formatting is independent of the per-thumb accessible formatter.
   const visibleValueText = $derived.by<string>(() => {
     if (isRange) {
       if (displayValue) {
@@ -455,7 +368,6 @@
     return visibleValue(lowValue);
   });
 
-  // Render tick mark positions.
   const tickMarks = $derived.by<number[]>(() => {
     if (tickList) return tickList;
     if (ticks !== true) return [];
@@ -469,13 +381,8 @@
   });
 </script>
 
-<svelte:document
-  onpointermove={activeThumb ? handleDocumentPointerMove : null}
-  onpointerup={activeThumb ? handleDocumentPointerEnd : null}
-  onpointercancel={activeThumb ? handleDocumentPointerEnd : null}
-/>
-
 <div
+  onfocusout={handleFocusOut}
   bind:this={rootElement}
   class={classNames('cinder-slider', isRange && 'cinder-slider--range', className)}
   data-cinder-disabled={disabled || undefined}
@@ -502,15 +409,16 @@
   >
     <div
       class="cinder-slider__range"
-      style:--_cinder-slider-low={fractionOf(lowValue)}
-      style:--_cinder-slider-high={fractionOf(isRange ? highValue : lowValue)}
+      style:--_cinder-slider-low={fractionOf(lowValue, min, max)}
+      style:--_cinder-slider-high={fractionOf(isRange ? highValue : lowValue, min, max)}
       aria-hidden="true"
     ></div>
 
     {#if tickMarks.length > 0}
       <div class="cinder-slider__ticks" aria-hidden="true">
         {#each tickMarks as tick (tick)}
-          <span class="cinder-slider__tick" style:--_cinder-slider-tick={fractionOf(tick)}></span>
+          <span class="cinder-slider__tick" style:--_cinder-slider-tick={fractionOf(tick, min, max)}
+          ></span>
         {/each}
       </div>
     {/if}
@@ -532,7 +440,7 @@
         aria-valuetext={valueText || unit ? formattedAriaValue(lowValue) : undefined}
         aria-disabled={disabled || undefined}
         aria-orientation="horizontal"
-        style:--_cinder-slider-pos={fractionOf(lowValue)}
+        style:--_cinder-slider-pos={fractionOf(lowValue, min, max)}
         onkeydown={(event) => handleKey(event, 'low')}
         onpointerdown={(event) => handleThumbPointerDown(event, 'low')}
       ></div>
@@ -552,7 +460,7 @@
         aria-valuetext={valueText || unit ? formattedAriaValue(highValue) : undefined}
         aria-disabled={disabled || undefined}
         aria-orientation="horizontal"
-        style:--_cinder-slider-pos={fractionOf(highValue)}
+        style:--_cinder-slider-pos={fractionOf(highValue, min, max)}
         onkeydown={(event) => handleKey(event, 'high')}
         onpointerdown={(event) => handleThumbPointerDown(event, 'high')}
       ></div>
@@ -572,7 +480,7 @@
         aria-valuetext={valueText || unit ? formattedAriaValue(lowValue) : undefined}
         aria-disabled={disabled || undefined}
         aria-orientation="horizontal"
-        style:--_cinder-slider-pos={fractionOf(lowValue)}
+        style:--_cinder-slider-pos={fractionOf(lowValue, min, max)}
         onkeydown={(event) => handleKey(event, 'single')}
         onpointerdown={(event) => handleThumbPointerDown(event, 'single')}
       ></div>

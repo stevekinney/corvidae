@@ -7,5 +7,4 @@ The Cinder `diff-statistics` family: `diff-statistics`. `@lostgradient/cinder` d
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

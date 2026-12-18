@@ -7,5 +7,4 @@ The Cinder `click-away-listener` family: `click-away-listener`. `@lostgradient/c
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```
