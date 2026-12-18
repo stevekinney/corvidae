@@ -2686,6 +2686,7 @@
     "components/json-viewer": {
       "name": "@lostgradient/json-viewer",
       "dependencies": {
+        "@lostgradient/copy-button": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "svelte": "catalog:",
       },
@@ -3897,6 +3898,7 @@
     "components/section-heading": {
       "name": "@lostgradient/section-heading",
       "dependencies": {
+        "@lostgradient/badge": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "svelte": "catalog:",
       },
