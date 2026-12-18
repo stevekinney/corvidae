@@ -31,7 +31,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 
 import { parse } from 'postcss';
 
-import { discoverComponentDirectories } from '../discover-component-directories.ts';
+import { discoverComponentDirectories } from './component-meta.ts';
 
 /** What `.metadata/token-readers.json` holds: each component's tokens, sorted, by component id. */
 export type TokenReaders = { components: Record<string, string[]> };
@@ -228,7 +228,7 @@ export async function buildTokenReaders(
   const shared = sharedClassesIn(dirname(partials));
   const roots = { partials, families };
   const components: Record<string, string[]> = {};
-  for (const { directory, name } of await discoverComponentDirectories(packageRoot)) {
+  for (const { directory, name } of discoverComponentDirectories(packageRoot)) {
     components[name] = tokensReadBy(name, directory, roots, shared);
   }
   return { components };

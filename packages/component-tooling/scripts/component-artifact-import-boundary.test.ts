@@ -10,7 +10,7 @@ async function readScript(filename: string): Promise<string> {
 
 describe('component artifact import boundaries', () => {
   it('keeps discovery independent from artifact orchestration modules', async () => {
-    const source = await readScript('discover-component-directories.ts');
+    const source = await readScript('lib/component-meta.ts');
 
     expect(source).not.toContain('./generate-component-artifacts.ts');
     expect(source).not.toContain('./component-artifact-operations.ts');
@@ -24,7 +24,7 @@ describe('component artifact import boundaries', () => {
     const source = await readScript('generate-component-artifacts.ts');
 
     expect(source).not.toMatch(
-      /export\s+(?:\*\s+from\s+['"].*discover-component-directories|(?:type\s+)?\{[^}]*discoverComponentDirectories)/s,
+      /export\s+(?:\*\s+from\s+['"].*component-meta|(?:type\s+)?\{[^}]*discoverComponentDirectories)/s,
     );
     expect(source).not.toMatch(
       /export\s+(?:\*\s+from\s+['"].*component-artifact-operations|(?:async\s+function|(?:type\s+)?\{[^}]*checkComponentArtifacts))/s,

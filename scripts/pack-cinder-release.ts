@@ -106,7 +106,13 @@ function addComponentEntries(
         if (found.includes(true)) entries.set(`./${id}/styles`, stylesheet);
       }
       for (const [kind, path] of Object.entries(artifacts)) {
-        if (path !== undefined) entries.set(`./${id}/${kind}`, `./${path}`);
+        if (path === undefined) continue;
+        // The manifest names the enhancement's copy in `.metadata/`; the export is the module
+        // itself, vendored at its Cinder path, so its relative imports resolve.
+        entries.set(
+          `./${id}/${kind}`,
+          kind === 'enhancement' && isCinder ? `${source}/${id}-enhancement.ts` : `./${path}`,
+        );
       }
     }),
   );

@@ -15,7 +15,6 @@ import { dirname, join, relative } from 'node:path';
 
 import type { CategoryId, StatusLevel } from '../../src/manifest.meta.ts';
 import { categories, statusLevels } from '../../src/manifest.meta.ts';
-import { componentsRootOf } from '../discover-component-directories.ts';
 import {
   claimsWithMissingTest,
   claimsWithUnknownDecision,
@@ -142,7 +141,29 @@ export type ExtractResult =
 /** One component that carries metadata: its id, directory and package root. */
 export type MetaComponent = { id: string; directory: string; packageRoot: string };
 
-export { componentsRootOf };
+/**
+ * Where a component package keeps its component directories: `src/components/` in a Cinder
+ * family, `src/lib/components/` in chat, editor and terminal. Core holds none: it is the
+ * aggregator, and its components are its families' (`familyPackageRoots`).
+ */
+export function componentsRootOf(packageRoot: string): string {
+  const direct = join(packageRoot, 'src', 'components');
+  return existsSync(direct) ? direct : join(packageRoot, 'src', 'lib', 'components');
+}
+
+/** One component directory: its absolute path and its kebab-case name. */
+export type DiscoveredComponent = { directory: string; name: string };
+
+/**
+ * Every component directory of a package, as {@link discoverMetaComponents} finds them, by name
+ * for the generators that name a component by its directory.
+ */
+export function discoverComponentDirectories(packageRoot: string): DiscoveredComponent[] {
+  return discoverMetaComponents(packageRoot).map(({ id, directory }) => ({
+    directory,
+    name: id,
+  }));
+}
 
 /**
  * Every component directory of a package: a directory under its components root, not `icons/`

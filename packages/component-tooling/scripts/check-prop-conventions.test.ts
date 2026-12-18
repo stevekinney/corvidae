@@ -496,7 +496,7 @@ describe('check-prop-conventions component-name directory scan', () => {
     // inventory changes. The adjacent "grandfathers tabs/tab" test below is
     // what still exercises the real package tree.
     //
-    // Mirrors discoverComponentDirectories()'s canonical predicate: a
+    // Mirrors discoverMetaComponents()'s canonical predicate: a
     // directory only counts once it has BOTH `<name>.svelte` and
     // `<name>.types.ts` siblings, so a bare directory (`incomplete-widget`,
     // no files yet) and a support directory (`_internal`, `icons`) must not
@@ -763,10 +763,13 @@ describe('check-prop-conventions — configurable directories (COR-500)', () => 
     ]);
   });
 
-  test('componentsDirsFromArgv falls back to cinder’s own componentsDirectory when no arguments are given', () => {
+  test('componentsDirsFromArgv falls back to every Cinder family’s components directory when no arguments are given', () => {
     const resolved = componentsDirsFromArgv(['bun', 'check-prop-conventions.ts']);
-    expect(resolved).toHaveLength(1);
-    expect(resolved[0]).toContain(join('src', 'components'));
+    expect(resolved.length).toBeGreaterThan(100);
+    expect(resolved.every((directory) => directory.endsWith(join('src', 'components')))).toBe(true);
+    expect(resolved).not.toContain(
+      resolve(import.meta.dir, '../../../components/core/src/components'),
+    );
   });
 });
 

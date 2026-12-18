@@ -15,7 +15,11 @@
  * .metadata/<id>/variables.json    the custom properties it declares
  * .metadata/<id>/examples.json     a copy of its authored <id>.examples.json, when it has one
  * .metadata/<id>/constraints.json  a copy of its authored <id>.constraints.json, when it has one
+ * .metadata/<id>/<id>-enhancement.ts  a copy of its runtime enhancement module, when it has one
  * ```
+ *
+ * Cinder's `.metadata/<id>/` holds every component's files wherever the component lives, so its
+ * manifest never points into a family workspace's `src`.
  *
  * The package exports them as `./manifest`, `./<id>/schema`, `./<id>/variables`,
  * `./<id>/examples` and `./<id>/constraints`, each package its token readers as `./token-readers`,
@@ -63,6 +67,11 @@ export function componentMetadataPath(
   kind: ComponentMetadataKind,
 ): string {
   return join(metadataRoot(packageRoot), id, `${kind}.json`);
+}
+
+/** The copy of a component's runtime enhancement module the `metadata` task makes. */
+export function enhancementMetadataPath(packageRoot: string, id: string): string {
+  return join(metadataRoot(packageRoot), id, `${id}-enhancement.ts`);
 }
 
 export function manifestMetadataPath(packageRoot: string): string {

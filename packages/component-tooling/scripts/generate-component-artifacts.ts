@@ -25,6 +25,7 @@
  */
 
 import {
+  copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -66,7 +67,7 @@ function writeJson(path: string, value: unknown): void {
  * runs each family's task itself (core's `metadata` depends on `^metadata`), so it never passes it.
  */
 async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Promise<void> {
-  const { discoverComponentDirectories } = await import('./discover-component-directories.ts');
+  const { discoverComponentDirectories } = await import('./lib/component-meta.ts');
   const { generateComponentMetadataInWorkers } =
     await import('./generate-component-metadata-parallel.ts');
   const { familyPackageRoots } = await import('./lib/component-families.ts');
@@ -74,16 +75,18 @@ async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Pro
     withFamilies && pkg.isCinder
       ? [...familyPackageRoots(pkg.root).map((root) => componentPackage(root)), pkg]
       : [pkg];
-  const discovered = await Promise.all(
-    packages.map((entry) => discoverComponentDirectories(entry.root)),
-  );
+  const discovered = packages.map((entry) => discoverComponentDirectories(entry.root));
+  // Core is the aggregator and holds no component: its `.metadata/` is its families' copied in.
   for (const [index, entry] of packages.entries()) {
-    if (discovered[index]!.length === 0)
+    if (!entry.isCinder && discovered[index]!.length === 0)
       throw new Error(`${entry.name} has no component directories`);
   }
   // Each worker owns its ts-morph globals; it handles its partition sequentially. Do not remove
   // the old output until both workers have succeeded and their complete result set is verified.
-  const results = await generateComponentMetadataInWorkers(discovered.flat());
+  const results =
+    discovered.flat().length === 0
+      ? []
+      : await generateComponentMetadataInWorkers(discovered.flat());
   let offset = 0;
   for (const [index, entry] of packages.entries()) {
     const components = discovered[index]!;
@@ -102,7 +105,7 @@ async function writePackageMetadata(
   components: readonly { directory: string; name: string }[],
   results: readonly { schema: unknown; variables: unknown }[],
 ): Promise<void> {
-  const { componentMetadataPath, metadataRoot, relocatedJsonDocument } =
+  const { componentMetadataPath, enhancementMetadataPath, metadataRoot, relocatedJsonDocument } =
     await import('./lib/metadata-files.ts');
   rmSync(metadataRoot(pkg.root), { recursive: true, force: true });
   for (const [index, { directory, name }] of components.entries()) {
@@ -122,6 +125,15 @@ async function writePackageMetadata(
     }
   }
   if (pkg.isCinder) await copyFamilyMetadata(pkg.root);
+  for (const { directory, name } of components) {
+    // A runtime enhancement module is copied beside the component's data, so the manifest names it
+    // inside this package's `.metadata/` and never in a family workspace's `src`.
+    const enhancement = join(directory, `${name}-enhancement.ts`);
+    if (!existsSync(enhancement)) continue;
+    const target = enhancementMetadataPath(pkg.root, name);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(enhancement, target);
+  }
   const { writeManifest } = await import('./generate-manifest.ts');
   await writeManifest(pkg.root);
   const { buildCinderTokenReaders, buildTokenReaders } = await import('./lib/token-readers.ts');
@@ -220,14 +232,15 @@ async function runCheckMode(pkg: ComponentPackage): Promise<void> {
 }
 
 async function runFixMode(pkg: ComponentPackage, targetName: string | undefined): Promise<void> {
-  const { discoverComponentDirectories } = await import('./discover-component-directories.ts');
+  const { discoverComponentDirectories } = await import('./lib/component-meta.ts');
   const { generateArtifactsForComponent, writeReadme } =
     await import('./component-artifact-operations.ts');
-  const components = await discoverComponentDirectories(pkg.root);
+  const components = discoverComponentDirectories(pkg.root);
   const filtered = targetName
     ? components.filter((component) => component.name === targetName)
     : components;
-  if (filtered.length === 0) {
+  // Core holds no component, so with no name to find its registries are all `--fix` rewrites.
+  if (filtered.length === 0 && !(pkg.isCinder && targetName === undefined)) {
     process.stderr.write(
       targetName ? `No component named "${targetName}"\n` : 'No component directories found\n',
     );

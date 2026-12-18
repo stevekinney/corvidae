@@ -5,7 +5,7 @@
  * `table-stack-rules.test.ts` compares the parsed rules, so formatting never matters, and fails
  * whenever the two disagree.
  *
- *   bun scripts/generate-table-stack-css.ts && bunx prettier --write src/components/table/table.css
+ *   bun scripts/generate-table-stack-css.ts && bunx prettier --write ../table/src/components/table/table.css
  */
 
 import { stylesheetStackRules } from '@lostgradient/table/components/table/table-stack.test-support.ts';
@@ -27,4 +27,4 @@ function withGeneratedStackRules(css: string, generated: string): string {
 
 const css = await Bun.file(path).text();
 await Bun.write(path, withGeneratedStackRules(css, stylesheetStackRules()));
-process.stdout.write('wrote src/components/table/table.css; run prettier on it\n');
+process.stdout.write('wrote ../table/src/components/table/table.css; run prettier on it\n');

@@ -12,7 +12,6 @@
     "./scripts/check-virtual-list-dependency-free-test-utilities.ts": "./scripts/check-virtual-list-dependency-free-test-utilities.ts",
     "./scripts/component-conventions-tests.ts": "./scripts/component-conventions-tests.ts",
     "./scripts/css-fingerprint.ts": "./scripts/css-fingerprint.ts",
-    "./scripts/discover-component-directories.ts": "./scripts/discover-component-directories.ts",
     "./scripts/environment-configuration.ts": "./scripts/environment-configuration.ts",
     "./scripts/generate-manifest.ts": "./scripts/generate-manifest.ts",
     "./scripts/lib/component-families.ts": "./scripts/lib/component-families.ts",

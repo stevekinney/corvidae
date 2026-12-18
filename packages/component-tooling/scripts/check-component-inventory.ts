@@ -5,9 +5,12 @@
  * to infer whether two components should be consolidated.
  */
 
-import { type DiscoveredComponent } from './discover-component-directories.ts';
 import { discoverCinderComponentDirectories } from './lib/component-families.ts';
-import { readComponentMeta, type AvoidWhenEntry } from './lib/component-meta.ts';
+import {
+  readComponentMeta,
+  type AvoidWhenEntry,
+  type DiscoveredComponent,
+} from './lib/component-meta.ts';
 
 export type InventoryEntry = {
   id: string;

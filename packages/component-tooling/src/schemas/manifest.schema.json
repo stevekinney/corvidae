@@ -345,13 +345,13 @@
               },
               "constraints": {
                 "type": "string",
-                "description": "Package-relative source path for the constraints artifact.",
-                "examples": ["src/components/button/button.constraints.json"]
+                "description": "Package-relative path for the constraints artifact: the copy in the package's own `.metadata/`.",
+                "examples": [".metadata/button/constraints.json"]
               },
               "enhancement": {
                 "type": "string",
-                "description": "Package-relative source path for the enhancement artifact.",
-                "examples": ["src/components/json-editor/json-editor-enhancement.ts"]
+                "description": "Package-relative path for the enhancement artifact: the copy in the package's own `.metadata/`.",
+                "examples": [".metadata/json-editor/json-editor-enhancement.ts"]
               }
             }
           },
