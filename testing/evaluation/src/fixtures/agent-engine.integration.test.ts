@@ -35,6 +35,11 @@ test('both durable engines meet the same owned session and cancellation expectat
   );
 });
 
+test('delegates to a child agent the same on both engines', () => {
+  rethrow(observation);
+  expect(stdout, stderr).toContain('Matched child-agent delegation on Weft and Temporal.');
+});
+
 test('expires an approval the same on both engines', () => {
   rethrow(observation);
   expect(stdout, stderr).toContain('Matched approval expiry on Weft and Temporal.');

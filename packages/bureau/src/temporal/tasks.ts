@@ -38,6 +38,7 @@ import type {
 } from '../weft-execution-driver';
 import { sessionIdentityOf } from './contexts';
 import {
+  childSessionWorkflowName,
   contextSessionWorkflowName,
   goalAttemptWorkflowName,
   type SessionIdentity,
@@ -99,7 +100,12 @@ const UNREAD_RESULT_FAILURE: TaskFailure = { errorCode: 'RESULT_UNREAD' };
 const UNKNOWN_ERROR_CODE = 'UNKNOWN';
 
 /** The session Workflow types, whose Runs are tasks. */
-const SESSION_TYPES = [sessionWorkflowName, contextSessionWorkflowName, goalAttemptWorkflowName]
+const SESSION_TYPES = [
+  sessionWorkflowName,
+  contextSessionWorkflowName,
+  goalAttemptWorkflowName,
+  childSessionWorkflowName,
+]
   .map((name) => `'${name}'`)
   .join(', ');
 
@@ -217,7 +223,17 @@ function outcomeOf(
  * attempt's command names (`goal/<goal>/<index>`). Any other Run records none.
  */
 function originOf(identity: SessionIdentity): TaskOrigin | null {
-  const { goalId, commandId } = identity;
+  const { goalId, commandId, delegatedBy } = identity;
+  // A child agent's Run names the Run that dispatched it, as Weft's child task does (COR-3187).
+  if (delegatedBy !== undefined) {
+    return {
+      kind: 'agent',
+      parentRunId: delegatedBy.runId,
+      parentContextId: delegatedBy.contextId,
+      agentName: delegatedBy.agentName,
+      toolCallId: delegatedBy.toolCallId,
+    };
+  }
   if (goalId === undefined) return null;
   const prefix = `goal/${goalId}/`;
   const index = commandId.startsWith(prefix) ? commandId.slice(prefix.length) : '';

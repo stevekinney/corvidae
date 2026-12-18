@@ -199,9 +199,9 @@ try {
       },
     });
     // Loses a step's result after it ran, the way a Worker that stops reporting does.
-    // A Run started since tool approvals runs its steps as `bureauApprovalAgentStep` (COR-3182).
-    const step: SessionActivities['bureauApprovalAgentStep'] = async (request) => {
-      const outcome = await local.bureauApprovalAgentStep(request);
+    // A Run started since child agents runs its steps as `bureauDelegatingAgentStep` (COR-3187).
+    const step: SessionActivities['bureauDelegatingAgentStep'] = async (request) => {
+      const outcome = await local.bureauDelegatingAgentStep(request);
       // Every attempt of the flaky step runs, through its admission, and then loses its result.
       if (request.agentName === 'flaky') {
         flakyAttempts += 1;
@@ -218,7 +218,11 @@ try {
       bureauRetryingAgentStep: step,
       bureauContextAgentStep: (request) => local.bureauContextAgentStep(request),
       bureauApprovalAgentStep: step,
+      bureauDelegatingAgentStep: step,
       bureauSettleToolApproval: (request) => local.bureauSettleToolApproval(request),
+      bureauPrepareChildAgent: (request) => local.bureauPrepareChildAgent(request),
+      bureauReleaseChildAgent: (request) => local.bureauReleaseChildAgent(request),
+      bureauSettleChildCalls: (request) => local.bureauSettleChildCalls(request),
       bureauAdvanceGoal: (request) => local.bureauAdvanceGoal(request),
     };
     // The replacement's memory reads the same files after the crashed Worker's recall quarantined
@@ -364,7 +368,7 @@ try {
               attributes.retryPolicy?.maximumAttempts,
             ]),
             [
-              ['bureauApprovalAgentStep', 3],
+              ['bureauDelegatingAgentStep', 3],
               ['bureauValidateGoalAttempt', 1],
             ],
           );

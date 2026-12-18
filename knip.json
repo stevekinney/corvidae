@@ -521,6 +521,8 @@
         "src/temporal/step-retry-worker.test-support.ts",
         "src/temporal/session-approval-scenario.test-support.ts",
         "src/temporal/session-approval-worker.test-support.ts",
+        "src/temporal/session-child-scenario.test-support.ts",
+        "src/temporal/session-child-worker.test-support.ts",
         "src/temporal/session-expiry-scenario.test-support.ts",
         "src/temporal/session-reviews-scenario.test-support.ts",
         "src/temporal/session-tasks-scenario.test-support.ts",

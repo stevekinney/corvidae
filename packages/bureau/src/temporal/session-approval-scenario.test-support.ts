@@ -232,6 +232,8 @@ function lossyActivities(): SessionActivities {
   return {
     ...real,
     bureauApprovalAgentStep: lose(real.bureauApprovalAgentStep, ['lost-ask']),
+    // A Run started since child agents runs its steps as `bureauDelegatingAgentStep` (COR-3187).
+    bureauDelegatingAgentStep: lose(real.bureauDelegatingAgentStep, ['lost-ask']),
     bureauSettleToolApproval: lose(real.bureauSettleToolApproval, [
       'lost-safe',
       'lost-unsafe',

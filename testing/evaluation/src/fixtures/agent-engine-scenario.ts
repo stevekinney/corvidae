@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
   createAssetService,
@@ -10,6 +13,7 @@ import {
   type AssetService,
   type Bureau,
 } from '@lostgradient/bureau';
+import { agentFileDirectory } from '@lostgradient/bureau/sources';
 import {
   createTemporalBureauExecution,
   createTemporalSessionActivities,
@@ -20,6 +24,8 @@ import {
   RunCompletedEvent,
   RunErrorEvent,
   stopWhen,
+  type BackendDescriptor,
+  type GenerateFunction,
   type GuardrailsOptions,
 } from '@lostgradient/operative';
 import { createScriptedGenerate, createScriptedTool } from '@lostgradient/operative/testing';
@@ -428,10 +434,160 @@ async function observed<Value>(observe: () => Promise<Value>): Promise<Value | u
     return await observe();
   } catch (error) {
     process.stderr.write(
-      `The expiry comparison failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+      `The comparison failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
     );
     return undefined;
   }
+}
+
+// COR-3187: the same parent dispatches the same child and waits for its answer on both engines.
+const CHILD_INPUT = 'Do the delegated task.';
+/**
+ * The model the Weft half's agent files name, and its catalog row: Bureau holds no row of its own
+ * (COR-2151), and no model is called, so the row is text-only and only lets the files validate.
+ */
+const SCRIPTED_MODEL = 'anthropic/claude-opus-5-5';
+const scriptedRow: BackendDescriptor = {
+  provider: 'anthropic',
+  endpoint: 'https://api.anthropic.com',
+  model: 'claude-opus-5-5',
+  aliases: [],
+  lifecycle: 'stable',
+  modalities: {
+    text: { input: true, output: true, sourceForms: ['inline'] },
+    image: { input: false, output: false, sourceForms: [] },
+    document: { input: false, output: false, sourceForms: [] },
+    audio: { input: false, output: false, sourceForms: [] },
+    video: { input: false, output: false, sourceForms: [] },
+    file: { input: false, output: false, sourceForms: [] },
+  },
+  mimeFamilies: [],
+  mediaLimits: [],
+  mediaCounts: [],
+  providerFetchesRemoteUrls: false,
+  contextWindowTokens: 200_000,
+  maxOutputTokens: 32_000,
+  streaming: true,
+  tools: true,
+  parallelTools: true,
+  structuredOutput: true,
+  parameterCompatibility: [],
+  caching: false,
+  batchInference: false,
+  explicitThinkingRequest: false,
+  serverSideTokenCounting: false,
+  effort: { portable: [], nativeMapping: 'unsupported', degradesTo: {} },
+  availability: 'available',
+  health: 'healthy',
+  source: 'static',
+  freshness: '2026-10-17T00:00:00.000Z',
+};
+/** The parent's definition, with steps to dispatch, wait and answer. */
+const delegatingDefinition = { revision: 'engine-fixture-v1', maximumSteps: 4 } as const;
+
+/** One model for parent and child: the child answers its input, the parent dispatches and waits. */
+function delegationGenerate(): GenerateFunction {
+  return async ({ conversation }) => {
+    const messages = conversation.getMessages();
+    if (messages.find((message) => message.role === 'user')?.content === CHILD_INPUT) {
+      return { content: 'The child did the task.', toolCalls: [] };
+    }
+    const answers = messages.flatMap((message) =>
+      message.toolResult === undefined ? [] : [parsed(message.toolResult.content)],
+    );
+    if (answers.length === 0) {
+      return {
+        content: '',
+        toolCalls: [
+          {
+            name: 'bureau__child-runs-dispatch',
+            arguments: { agent: 'worker', input: CHILD_INPUT },
+          },
+        ],
+      };
+    }
+    if (answers.length === 1) {
+      const started = answers[0] as { child?: { childRunId?: string } };
+      return {
+        content: '',
+        toolCalls: [
+          {
+            name: 'bureau__child-runs-wait',
+            arguments: { childRunId: started.child?.childRunId ?? '' },
+          },
+        ],
+      };
+    }
+    return { content: 'The parent read its child.', toolCalls: [] };
+  };
+}
+
+function parsed(content: unknown): unknown {
+  if (typeof content !== 'string') return content;
+  try {
+    return JSON.parse(content) as unknown;
+  } catch {
+    return content;
+  }
+}
+
+/** The fields each engine names its own way: its run IDs, its clock and its Workflow. */
+const ENGINE_NAMED = new Set([
+  'childRunId',
+  'parentRunId',
+  'createdAt',
+  'updatedAt',
+  'settledAt',
+  'workflowId',
+  'workflowType',
+  'contextId',
+  'incarnation',
+]);
+function withoutEngineNames(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutEngineNames);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [
+      key,
+      ENGINE_NAMED.has(key) ? `<${key}>` : withoutEngineNames(entry),
+    ]),
+  );
+}
+
+/**
+ * A delegation as an engine observes it: the answer of each child-run call in the step that asked
+ * and in the conversation the parent read, every field but the engine's names, and the parent's
+ * own answer.
+ */
+async function sameDelegation(driver: AgentExecutionDriver) {
+  assert.equal(driver.capabilities.childAgents, 'supported');
+  const reference = await start(driver, 'delegating', 'delegation-start', 'Delegate the task.');
+  const reading = await terminal(driver, reference);
+  assert.equal(reading.status, 'completed');
+  return {
+    content: reading.result.content,
+    finishReason: reading.result.finishReason,
+    results: reading.result.steps.flatMap((step) =>
+      step.results.map((result) => ({
+        // A wait that held the run is answered under the name the model called, and one whose
+        // child had already ended under the tool's own name, on either engine; which one it is
+        // depends on how fast the child ran, so the projection reads the tool either way.
+        toolName: result.toolName.replace('__', ':'),
+        outcome: result.outcome,
+        content: withoutEngineNames(parsed(result.content)),
+      })),
+    ),
+    rows: reading.result.conversation.getMessages().flatMap((message) =>
+      message.toolResult === undefined
+        ? []
+        : [
+            {
+              outcome: message.toolResult.outcome,
+              content: withoutEngineNames(parsed(message.toolResult.content)),
+            },
+          ],
+    ),
+  };
 }
 
 function weftCounter(feeds: Bureau['internals']['runEventFeeds']): CountTerminal {
@@ -541,6 +697,53 @@ try {
   storage[Symbol.dispose]();
 }
 
+// COR-3187: a file agent dispatches its child and waits on Weft. Its own Bureau, over agent files,
+// as Weft's child-run tools serve only a file agent, so the Weft half above runs as it did.
+let weftDelegation: Awaited<ReturnType<typeof sameDelegation>> | undefined;
+const delegationDirectory = await mkdtemp(join(tmpdir(), 'corvidae-evaluation-delegation-'));
+const weftDelegationStorage = new MemoryStorage();
+try {
+  weftDelegation = await observed(async () => {
+    await writeFile(
+      join(delegationDirectory, 'delegating.md'),
+      [
+        '---',
+        `model: ${SCRIPTED_MODEL}`,
+        'tools: [bureau:child-runs-dispatch, bureau:child-runs-wait]',
+        'children: [worker]',
+        // A Temporal Run's child-run tools ask no approval; this file agent's ask none either.
+        'approvals:',
+        "  'bureau:child-runs-dispatch': never",
+        '---',
+        'You delegate.',
+        '',
+      ].join('\n'),
+    );
+    await writeFile(
+      join(delegationDirectory, 'worker.md'),
+      ['---', `model: ${SCRIPTED_MODEL}`, '---', 'You work.', ''].join('\n'),
+    );
+    const generate = delegationGenerate();
+    const bureau = await createBureau({
+      id: scope,
+      agents: {},
+      agentSource: agentFileDirectory(delegationDirectory),
+      storage: weftDelegationStorage,
+      durable: true,
+      models: { catalog: [scriptedRow], generate: () => generate },
+    });
+    try {
+      await bureau.agents.refresh();
+      return await sameDelegation(bureau.execution);
+    } finally {
+      await bureau.dispose();
+    }
+  });
+} finally {
+  weftDelegationStorage[Symbol.dispose]();
+  await rm(delegationDirectory, { recursive: true, force: true });
+}
+
 // COR-3183: the same approval, unanswered, lapses on Weft. Its own Bureau, so the Weft half
 // above runs as it did.
 const weftExpiryAgent = expiringAgent();
@@ -618,6 +821,7 @@ let temporalGuardrail: Awaited<ReturnType<typeof sameGuardrail>> | undefined;
 let temporalArtifact: Awaited<ReturnType<typeof sameArtifact>> | undefined;
 const temporalExpiryAgent = expiringAgent();
 let temporalExpiry: ExpiryObservation | undefined;
+let temporalDelegation: Awaited<ReturnType<typeof sameDelegation>> | undefined;
 // The Worker's host supplies the asset service, over storage its own `bureau.assets` reads.
 const temporalAssetStorage = createMemoryAssetStorage();
 const workerAssets = await createAssetService({ storage: temporalAssetStorage });
@@ -748,9 +952,61 @@ try {
       }
     });
   });
+  // COR-3187: the same delegation on Temporal, on a task queue of its own whose Worker pins the
+  // child, so the Temporal half above runs as it did.
+  temporalDelegation = await observed(async () => {
+    const delegationQueue = 'corvidae-evaluation-delegation';
+    const generate = delegationGenerate();
+    const delegationWorker = await Worker.create({
+      workflowsPath,
+      taskQueue: delegationQueue,
+      connection: environment.nativeConnection,
+      activities: createTemporalSessionActivities({
+        resolveAgent: (request) =>
+          request.revision !== definition.revision
+            ? undefined
+            : request.agentName === 'delegating'
+              ? { generate, children: ['worker'] }
+              : request.agentName === 'worker'
+                ? { generate }
+                : undefined,
+        children: {
+          resolveAgent: ({ agentName }) => (agentName === 'worker' ? definition : undefined),
+        },
+      }),
+    });
+    return delegationWorker.runUntil(async () => {
+      const bureau = await createBureau({
+        id: scope,
+        execution: createTemporalBureauExecution({
+          client: environment.client,
+          taskQueue: delegationQueue,
+          resolveAgent: (name) => (name === 'delegating' ? delegatingDefinition : undefined),
+        }),
+      });
+      try {
+        return await sameDelegation(bureau.execution);
+      } finally {
+        await bureau.dispose();
+      }
+    });
+  });
 } finally {
   await workerAssets.shutdown();
   await environment.teardown();
+}
+
+// COR-3187: the same parent reads the same answers from the same child on both engines.
+if (weftDelegation !== undefined && temporalDelegation !== undefined) {
+  try {
+    assert.deepEqual(temporalDelegation, weftDelegation);
+    assert.equal(weftDelegation.content, 'The parent read its child.');
+    process.stdout.write('Matched child-agent delegation on Weft and Temporal.\n');
+  } catch (error) {
+    process.stderr.write(
+      `The engines delegated differently: ${error instanceof Error ? error.message : String(error)}\n`,
+    );
+  }
 }
 
 // COR-3183: the same approval, decision and lapse end the same way on both engines: offered, then
