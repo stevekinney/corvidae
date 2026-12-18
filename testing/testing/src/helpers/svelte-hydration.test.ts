@@ -2,14 +2,17 @@ import { plugin } from 'bun';
 import { beforeAll, expect, mock, test } from 'bun:test';
 
 import { sveltePlugin } from '../svelte-plugin.ts';
+import { setupHappyDom } from './happy-dom.ts';
 
 // This package's tests run without the `browser` export condition, so a bare `svelte` import
 // resolves to the server entry, where `hydrate` throws. Point it at the client entry for this file.
-const svelteClientEntry = new URL(
-  './src/index-client.js',
-  import.meta.resolve('svelte/package.json'),
-).href;
+// Since Svelte 5.58 the client's DOM operations are set up by a side-effect module that, without the
+// condition, resolves to a no-op server one. Load the client one by its file URL once a DOM exists.
+const sveltePackageUrl = import.meta.resolve('svelte/package.json');
+const svelteClientEntry = new URL('./src/index-client.js', sveltePackageUrl).href;
 mock.module('svelte', () => import(svelteClientEntry));
+setupHappyDom();
+await import(new URL('./src/internal/init-operations.js', sveltePackageUrl).href);
 const { hydrateServerHtml } = await import('./svelte-hydration.ts');
 
 // Literal server markup for `fixtures/svelte-plugin-component.svelte` with `name: 'Corvidae'`, so

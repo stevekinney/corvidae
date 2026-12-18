@@ -207,7 +207,7 @@ export async function scan(sourceRoot?: string): Promise<RawColorFlag[]> {
     [
       { dir: join(root, 'components'), prefix: 'src/components' },
       { dir: join(root, 'styles', 'components'), prefix: 'src/styles/components' },
-    ].filter(({ dir }) => dir === join(root, 'components') || existsSync(dir)),
+    ].filter(({ dir }) => existsSync(dir)),
   );
 
   for (const { dir, prefix } of scanRoots) {

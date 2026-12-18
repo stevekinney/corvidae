@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 import { parse, type ChildNode } from 'postcss';
@@ -7,6 +7,10 @@ import {
   COMPONENT_LAYER_NAME,
   isSingleComponentLayer,
 } from '@lostgradient/component-tooling/scripts/check-component-css.ts';
+import {
+  cinderSource,
+  cinderSourceDirectories,
+} from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 
 /**
  * Every component CSS file that reaches the cascade must carry its own
@@ -32,6 +36,10 @@ const repoRoot = join(import.meta.dir, '..', '..');
 /** The foundation workspace, beside Cinder: it owns the shared partials under `src/styles/components`. */
 const FOUNDATION = '../foundation';
 
+/**
+ * Files under `directory` (one package root, as a path from Cinder's), as paths from Cinder's
+ * package root.
+ */
 async function scanGlob(pattern: string, directory = '.'): Promise<string[]> {
   const glob = new Bun.Glob(pattern);
   const files: string[] = [];
@@ -40,6 +48,17 @@ async function scanGlob(pattern: string, directory = '.'): Promise<string[]> {
     files.push(join(directory, file));
   }
   return files;
+}
+
+/** Cinder's package root and each family workspace's, as paths from Cinder's package root. */
+const CINDER_PACKAGES = cinderSourceDirectories().map((source) =>
+  relative(repoRoot, join(source, '..')),
+);
+
+/** `scanGlob` across Cinder and every family workspace: a component's files live in its family. */
+async function scanCinder(pattern: string): Promise<string[]> {
+  const perPackage = await Promise.all(CINDER_PACKAGES.map((root) => scanGlob(pattern, root)));
+  return perPackage.flat();
 }
 
 /**
@@ -57,7 +76,7 @@ async function scanGlob(pattern: string, directory = '.'): Promise<string[]> {
  * moment a future component reintroduces one.
  */
 async function directlyImportedComponentCss(): Promise<string[]> {
-  const sources = await scanGlob('src/components/**/*.{svelte,ts}');
+  const sources = await scanCinder('src/components/**/*.{svelte,ts}');
   const importPattern = /import\s+['"](\.[^'"]+\.css)['"]/g;
   const found = new Set<string>();
   for (const source of sources) {
@@ -79,7 +98,7 @@ async function directlyImportedComponentCss(): Promise<string[]> {
  * `src/styles/components/`, and any CSS imported directly by component source.
  */
 async function wrappedCssFiles(): Promise<string[]> {
-  const sidecars = await scanGlob('src/components/**/*.css');
+  const sidecars = await scanCinder('src/components/**/*.css');
   const partials = await scanGlob('src/styles/components/**/*.css', FOUNDATION);
   const directImports = await directlyImportedComponentCss();
   const union = new Set([...sidecars, ...partials, ...directImports]);
@@ -199,7 +218,9 @@ describe('direct-subpath layer membership regression', () => {
   }
 
   test('badge.css rules all live in @layer cinder.components (override precondition)', async () => {
-    await assertEveryRuleInComponentLayer('src/components/badge/badge.css');
+    await assertEveryRuleInComponentLayer(
+      relative(repoRoot, cinderSource('components', 'badge', 'badge.css')),
+    );
   });
 
   test('a directly-imported partial (json-highlight.css) is fully layered', async () => {

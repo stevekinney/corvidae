@@ -1,0 +1,5 @@
+/* The stylesheets of `@lostgradient/side-navigation`, in Cinder's cascade order. */
+@import '../components/side-navigation-group/side-navigation-group.css';
+@import '../components/side-navigation-item/side-navigation-item.css';
+@import '../components/side-navigation/side-navigation.css';
+@import '../components/sidebar/sidebar.css';

@@ -3,10 +3,11 @@
  * C5): the box keeps what was typed, Send is off and names the drawer as the reason, and both come
  * back as they were when the server answers again.
  */
-import { cleanup, fireEvent, waitFor } from '@testing-library/svelte';
+import { cleanup, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { composerTextOf, typeInComposer } from '~/src/lib/route-component.test-support.ts';
 import { mount, restoreBureau, serve, TURNS } from './chat-more-menu.test-support.ts';
 
 const monitors: ConnectionMonitor[] = [];
@@ -49,12 +50,11 @@ describe('the chat composer while the server does not answer', () => {
     const monitor = monitorThatIs(false);
     const view = mountWith(monitor);
     await view.findByText('Second answer');
-    const composer = () => view.container.querySelector<HTMLTextAreaElement>('textarea');
     const drawer = () =>
       view.container.querySelector<HTMLElement>('[data-chat-composer-drawer="offline"]');
     const drawerShown = () => present(view.container, '[data-chat-composer-drawer="offline"]');
     const send = () => view.container.querySelector<HTMLButtonElement>('[data-chat-send]');
-    await fireEvent.input(composer()!, { target: { value: 'What did I approve yesterday?' } });
+    await typeInComposer(view.container, 'What did I approve yesterday?');
     expect(drawerShown()).toBe(false);
 
     monitor.reportUnreachable();
@@ -62,14 +62,14 @@ describe('the chat composer while the server does not answer', () => {
     await waitFor(() => expect(drawerShown()).toBe(true));
     expect(drawer()?.textContent).toContain('Draft saved here');
     expect(present(view.container, '.chat-input-blocked')).toBe(false);
-    expect(composer()?.value).toBe('What did I approve yesterday?');
+    expect(composerTextOf(view.container)).toBe('What did I approve yesterday?');
     expect(send()?.disabled).toBe(true);
     expect(send()?.getAttribute('aria-describedby')?.split(' ')).toContain(drawer()!.id);
 
     monitor.reportReachable();
 
     await waitFor(() => expect(drawerShown()).toBe(false));
-    expect(composer()?.value).toBe('What did I approve yesterday?');
+    expect(composerTextOf(view.container)).toBe('What did I approve yesterday?');
     expect(send()?.disabled).toBe(false);
   });
 

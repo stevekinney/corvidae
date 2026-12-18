@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,11 +9,13 @@ import {
   checkAggregatorCompleteness,
   computeImportClosure,
 } from './check-aggregator-completeness.ts';
+import { cinderPackageRoots, componentsDirectoriesOf } from './lib/component-families.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
 const componentsSource = join(componentsRoot, 'src');
-const realComponentsDirectory = join(componentsSource, 'components');
+/** Each Cinder family's `src/components`: core holds none. */
+const realComponentsDirectories = componentsDirectoriesOf(cinderPackageRoots(componentsRoot));
 const realAggregator = join(componentsSource, 'styles', 'components.css');
 
 // Track every temp tree so it's removed after each test — otherwise repeated
@@ -338,7 +340,7 @@ describe('checkAggregatorCompleteness', () => {
 
 describe('the real cinder aggregator', () => {
   it('imports every component CSS partial (or excludes it with a reason)', () => {
-    const violations = checkAggregatorCompleteness(realComponentsDirectory, realAggregator);
+    const violations = checkAggregatorCompleteness(realComponentsDirectories, realAggregator);
     // A failure here lists each component CSS that would ship unstyled to
     // /styles consumers. Add the @import (alphabetical) or an exclusion entry.
     expect(violations).toEqual([]);
@@ -347,7 +349,10 @@ describe('the real cinder aggregator', () => {
   it('keeps every exclusion honest — each excluded file actually exists and is uncovered', () => {
     const reachable = computeImportClosure(realAggregator);
     for (const exclusion of AGGREGATOR_EXCLUSIONS) {
-      const absolute = join(realComponentsDirectory, exclusion.path);
+      const absolute =
+        realComponentsDirectories
+          .map((directory) => join(directory, exclusion.path))
+          .find((path) => existsSync(path)) ?? exclusion.path;
       // The file must exist (no stale exclusions) …
       expect(Bun.file(absolute).size).toBeGreaterThan(0);
       // … and must genuinely be outside the CSS chain (else the exclusion is

@@ -71,6 +71,13 @@ export function anchoredFamily(path: string): PaletteFamily | undefined {
   return palette?.anchor === true ? palette.family : undefined;
 }
 
+/** The palette family a token belongs to, as anchor or role, if any of the ones offered. */
+export function paletteFamilyOf(path: string): PaletteFamily | undefined {
+  const family = AUTHORING_CATALOGUE.records.find((record) => record.path === path)?.palette
+    ?.family;
+  return PALETTE_FAMILY_OPTIONS.find((option) => option.id === family)?.id;
+}
+
 type SkipReason = 'locked' | 'alias' | 'not-a-color';
 
 export type RoleProposal = {

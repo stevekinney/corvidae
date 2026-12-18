@@ -51,6 +51,7 @@ afterAll(() => {
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor } = await import('./input/rich-composer-test-support.ts');
 
 afterEach(() => {
   cleanup();
@@ -542,9 +543,8 @@ describe('a docked question', () => {
     expect(container.querySelector('.chat-input-area')!.hasAttribute('data-question-docked')).toBe(
       false,
     );
-    expect(document.activeElement).toBe(
-      container.querySelector('textarea.chat-input-editor') as HTMLElement,
-    );
+    const editor = await composerEditor(container);
+    expect(document.activeElement).toBe(editor);
     // The question is still open, and can still be answered in place.
     expect(
       container.querySelector('[data-cinder-tool-input] .chat-question-choices'),

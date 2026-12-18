@@ -206,6 +206,36 @@ const leavesAFinishedChildAlone = await outcomeOf(async () => {
   expect(result.stderr.toString()).toBe('err');
 });
 
+// A child that announces each of its steps: 30 writes 50 ms apart, so its whole run (at least
+// 1.5 s) is longer than the 1 s budget below while no silence between two writes comes near it.
+const announcesEachStep = ['sh', '-c', 'for step in $(seq 30); do echo "$step"; sleep 0.05; done'];
+
+const outputKeepsAnAnnouncingChildAlive = await outcomeOf(async () => {
+  // hang-guard-self-test: the budget is the subject; the child's writes are what renew it
+  const result = await runWithHangGuard(announcesEachStep, {
+    hangGuardMilliseconds: 1_000,
+    outputIsProgress: true,
+  });
+  expect(result).toMatchObject({ exitCode: 0, signalCode: null, success: true });
+  expect(result.stdout.toString().trim().split('\n')).toHaveLength(30);
+});
+
+const killsTheSameChildWithoutOutputProgress = await outcomeOf(async () => {
+  // hang-guard-self-test: without output counting as progress, the budget bounds the whole run
+  const result = await runWithHangGuard(announcesEachStep, { hangGuardMilliseconds: 1_000 });
+  expect(result.success).toBe(false);
+  expect(result.signalCode).toBe('SIGTERM');
+});
+
+const killsASilentChildEvenWithOutputProgress = await outcomeOf(async () => {
+  // hang-guard-self-test: the guard under test is the thing being proven to fire, so its budget is the subject
+  const result = await runWithHangGuard(['sleep', '30'], {
+    hangGuardMilliseconds: 200,
+    outputIsProgress: true,
+  });
+  expect(result.signalCode).toBe('SIGTERM');
+});
+
 const pipesAFinishedChild = await outcomeOf(async () => {
   const child = spawnPipedWithHangGuard(['sh', '-c', 'printf out; printf err >&2; exit 3']);
   const [exitCode, stdout, stderr] = await Promise.all([
@@ -250,6 +280,12 @@ describe('spawnWithHangGuard', () => {
 
 describe('runWithHangGuard', () => {
   it('resolves with the exit status and both streams', () => rethrow(leavesAFinishedChildAlone));
+  it('with outputIsProgress, lets a child that keeps writing outlive a budget shorter than its run', () =>
+    rethrow(outputKeepsAnAnnouncingChildAlive));
+  it('without it, kills that same child once its whole run passes the budget', () =>
+    rethrow(killsTheSameChildWithoutOutputProgress));
+  it('with outputIsProgress, still kills a child that writes nothing', () =>
+    rethrow(killsASilentChildEvenWithOutputProgress));
 });
 
 describe('withoutAutoInstall', () => {

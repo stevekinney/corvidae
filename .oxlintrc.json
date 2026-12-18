@@ -155,6 +155,56 @@
       }
     },
     {
+      "files": ["**/components/chat/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(?:@milkdown/|prosemirror-)",
+                "message": "Chat reaches the editor engine only through @lostgradient/editor (COR-3205)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/components/chat/src/**"],
+      "excludeFiles": [
+        "**/components/*/src/**/*.test.*",
+        "**/components/*/src/**/*.spec.*",
+        "**/components/*/src/**/*.test-d.ts",
+        "**/components/*/src/**/*.type-test.ts",
+        "**/components/*/src/**/*.playwright.ts",
+        "**/components/*/src/**/*-test-*.ts",
+        "**/components/*/src/**/*.test-support.ts",
+        "**/components/*/src/**/test/**",
+        "**/components/*/src/**/tests/**",
+        "**/components/*/src/**/__tests__/**",
+        "**/components/*/src/**/__fixtures__/**",
+        "**/components/*/src/**/__test-helpers__/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(?:node:|bun(?::|$)|(?:assert|assert/strict|async_hooks|buffer|bun|child_process|cluster|console|constants|crypto|dgram|diagnostics_channel|dns|dns/promises|domain|events|fs|fs/promises|http|http2|https|inspector|inspector/promises|module|net|os|path|path/posix|path/win32|perf_hooks|process|punycode|querystring|readline|readline/promises|repl|stream|stream/consumers|stream/promises|stream/web|string_decoder|sys|timers|timers/promises|tls|trace_events|tty|undici|url|util|util/types|v8|vm|wasi|worker_threads|ws|zlib)(?:/|$))",
+                "message": "Component source runs in browsers. Keep Bun and Node APIs in tests or scripts."
+              },
+              {
+                "regex": "^(?:@milkdown/|prosemirror-)",
+                "message": "Chat reaches the editor engine only through @lostgradient/editor (COR-3205)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["**/packages/**/src/**", "**/applications/**/src/**", "**/components/**/src/**"],
       "rules": {
         "no-console": [
@@ -299,11 +349,11 @@
     },
     {
       "files": [
-        "**/components/core/src/components/json-diff-viewer/_json-diff-viewer-level.svelte",
+        "**/components/json-diff-viewer/src/components/json-diff-viewer/_json-diff-viewer-level.svelte",
         "**/components/json-viewer/src/components/json-viewer/_json-viewer-node.svelte",
-        "**/components/core/src/components/payload-inspector/_payload-fields.svelte",
-        "**/components/core/src/components/json-schema-editor/property-editor.svelte",
-        "**/components/core/src/components/json-schema-editor/property-list.svelte"
+        "**/components/payload-inspector/src/components/payload-inspector/_payload-fields.svelte",
+        "**/components/json-schema-editor/src/components/json-schema-editor/property-editor.svelte",
+        "**/components/json-schema-editor/src/components/json-schema-editor/property-list.svelte"
       ],
       "rules": {
         "import/no-cycle": "off",

@@ -14,6 +14,7 @@ setupHappyDom();
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: ChatInput } = await import('./input/chat-input.svelte');
+const { composerText } = await import('./input/rich-composer-test-support.ts');
 const { composerStatusText, isComposerNoticeStatus } = await import('./input/composer-status.ts');
 
 afterEach(() => {
@@ -36,7 +37,7 @@ describe('an archived composer', () => {
     expect(bar.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     // Neutral: not the blocked row's warning glyph.
     expect(bar.querySelector('svg.lucide-triangle-alert')).toBeNull();
-    expect(container.querySelector('textarea')).toBeNull();
+    expect(container.querySelector('.chat-input-editor')).toBeNull();
     expect(container.querySelector('[data-chat-send]')).toBeNull();
     expect(container.querySelector('.chat-input-hint')).toBeNull();
     // With no action, there is nothing to press.
@@ -82,12 +83,10 @@ describe('an archived composer', () => {
   test('keeps the typed draft across an archived stretch', async () => {
     const view = render(ChatInput, { id: 'archived-draft', value: 'half a thought' });
     await view.rerender({ status: { kind: 'archived', when: 'Nov 3' } });
-    expect(view.container.querySelector('textarea')).toBeNull();
+    expect(view.container.querySelector('.chat-input-editor')).toBeNull();
 
     await view.rerender({ status: undefined });
-    expect(view.container.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe(
-      'half a thought',
-    );
+    expect(await composerText(view.container)).toBe('half a thought');
   });
 });
 
@@ -105,7 +104,7 @@ describe('a read-only composer', () => {
     const bar = container.querySelector('[data-chat-composer-status="read-only"]')!;
     expect(bar.querySelector('.chat-input-blocked-reason')?.textContent?.trim()).toBe('Read only');
     expect(bar.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(container.querySelector('textarea')).toBeNull();
+    expect(container.querySelector('.chat-input-editor')).toBeNull();
 
     const button = bar.querySelector<HTMLButtonElement>('button')!;
     expect(button.textContent?.trim()).toBe('Request access');

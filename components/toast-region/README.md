@@ -8,5 +8,4 @@ The Cinder `toast-region` family: `toast-region`. `@lostgradient/cinder` depends
 bun run lint
 bun run typecheck
 bun run test
-bun run test:slow
 ```

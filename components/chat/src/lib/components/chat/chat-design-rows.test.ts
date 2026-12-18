@@ -62,6 +62,8 @@ afterAll(() => {
 const { render, fireEvent, cleanup, getByRole, queryByRole } =
   await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor } = await import('./input/rich-composer-test-support.ts');
+const { typeInto } = await import('@lostgradient/testing/content-editable');
 
 afterEach(() => {
   cleanup();
@@ -288,10 +290,10 @@ describe('Main.dc.html M7: a waiting approval holds the composer', () => {
       expect(textOf(drawer)).toContain(APPROVAL_DRAWER_TEXT);
       expect(queryByRole(drawer, 'button', { name: /Review approval|Review/ })).not.toBeNull();
     }
-    const editor = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+    const editor = await composerEditor(container);
     const send = () => container.querySelector<HTMLButtonElement>('button[data-chat-send]')!;
     expect(send().getAttribute('aria-label')).toBe('Send message');
-    await fireEvent.input(editor, { target: { value: 'and then email the customer' } });
+    await typeInto(editor, 'and then email the customer');
     await tick();
     expect(send().getAttribute('aria-label')).toMatch(/^Queue/);
     expect(send().querySelector('svg')).not.toBeNull();

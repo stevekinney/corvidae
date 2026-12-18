@@ -1,7 +1,10 @@
+import {
+  sveltePlugin as createSveltePlugin,
+  type SvelteOptions,
+} from '@lostgradient/bun-plugin-svelte';
 import type { BunPlugin } from 'bun';
-import { dirname } from 'node:path';
-import { compile, compileModule, parse } from 'svelte/compiler';
 import ts from 'typescript';
+import { hasAuthoredStyleBlock } from './authored-style-block.ts';
 import { environmentConfiguration } from './environment-configuration.ts';
 
 /** Svelte compiler output target. */
@@ -23,13 +26,6 @@ export type SvelteCompilerPluginOptions = {
   transformServerOutput?: (input: { code: string; path: string; dev: boolean }) => string;
 };
 
-type SvelteCompilerPluginHooks = {
-  allowStyleBlock?: ((path: string) => boolean) | undefined;
-  filename?: ((path: string) => string) | undefined;
-  transformServerOutput?:
-    ((input: { code: string; path: string; dev: boolean }) => string) | undefined;
-};
-
 /** Source location of a server component boundary call. */
 export type ServerComponentBoundary = {
   /** Column containing the call. */
@@ -39,14 +35,6 @@ export type ServerComponentBoundary = {
   /** Line containing the call. */
   line: number;
 };
-
-const typeScriptTranspiler = new Bun.Transpiler({ loader: 'ts' });
-
-/** Returns whether Svelte source contains an authored style block. */
-export function hasAuthoredStyleBlock(source: string): boolean {
-  const ast = parse(source, { modern: true });
-  return Boolean(ast.css);
-}
 
 function hasModifier(
   node: ts.Node & { modifiers?: ts.NodeArray<ts.ModifierLike> },
@@ -161,90 +149,50 @@ export function preserveServerComponentIdentity(source: string, fileName = 'comp
   return transformedSource;
 }
 
-/** Compiles a Svelte component for Bun's module loader. */
-export function compileSvelteComponentForBun(
-  source: string,
-  path: string,
-  options: Required<Pick<SvelteCompilerPluginOptions, 'generate' | 'injectCss'>>,
-  hooks: SvelteCompilerPluginHooks,
-  development?: boolean,
-): { contents: string; loader: 'js'; resolveDir: string } {
-  // Parsing a component to look for a `<style>` block costs about half of compiling it, so
-  // only do it when a policy hook exists to consult.
-  if (
-    hooks.allowStyleBlock !== undefined &&
-    hasAuthoredStyleBlock(source) &&
-    !hooks.allowStyleBlock(path)
-  ) {
-    throw new Error(
-      `[svelte-plugin] <style> block in ${path} is not allowed by this test compiler configuration.`,
-    );
+// Parsing a component to look for a `<style>` block costs about half of compiling it, so the
+// policy only parses a source whose text could hold one.
+const STYLE_BLOCK_TOKEN = /<style[\s>]/;
+
+/** Maps this repository's options onto `@lostgradient/bun-plugin-svelte`. */
+function bunPluginSvelteOptions(options: SvelteCompilerPluginOptions): SvelteOptions {
+  const { allowStyleBlock, filename, transformServerOutput } = options;
+  const pluginOptions: SvelteOptions = {
+    generate: options.generate ?? 'client',
+    dev: options.development ?? environmentConfiguration().nodeEnv !== 'production',
+    css: options.injectCss === true ? 'injected' : 'none',
+    hmr: false,
+    warningFilter: () => false,
+  };
+
+  if (filename !== undefined) pluginOptions.compileFilename = filename;
+
+  if (allowStyleBlock !== undefined) {
+    pluginOptions.preprocess = (source, { kind, path }) => {
+      if (
+        kind === 'component' &&
+        STYLE_BLOCK_TOKEN.test(source) &&
+        hasAuthoredStyleBlock(source) &&
+        !allowStyleBlock(path)
+      ) {
+        throw new Error(
+          `[svelte-plugin] <style> block in ${path} is not allowed by this test compiler configuration.`,
+        );
+      }
+      return undefined;
+    };
   }
 
-  const filename = hooks.filename?.(path) ?? path;
-  const dev = development ?? environmentConfiguration().nodeEnv !== 'production';
-  const result = compile(source, {
-    filename,
-    generate: options.generate,
-    css: options.injectCss ? 'injected' : 'external',
-    dev,
-  });
+  if (transformServerOutput !== undefined) {
+    pluginOptions.transform = (code, { dev, kind, path, side }) =>
+      side === 'server' && kind === 'component'
+        ? transformServerOutput({ code, path, dev })
+        : undefined;
+  }
 
-  const code =
-    options.generate === 'server'
-      ? (hooks.transformServerOutput?.({ code: result.js.code, path, dev }) ?? result.js.code)
-      : result.js.code;
-
-  return { contents: code, loader: 'js', resolveDir: dirname(path) };
-}
-
-/** Compiles a Svelte rune module for Bun's module loader. */
-export function compileSvelteRuneModuleForBun(
-  source: string,
-  path: string,
-  generate: SvelteGenerationTarget,
-  development?: boolean,
-): { contents: string; loader: 'js'; resolveDir: string } {
-  const moduleSource = path.endsWith('.ts') ? typeScriptTranspiler.transformSync(source) : source;
-  const result = compileModule(moduleSource, {
-    filename: path,
-    generate,
-    dev: development ?? environmentConfiguration().nodeEnv !== 'production',
-  });
-
-  return { contents: result.js.code, loader: 'js', resolveDir: dirname(path) };
+  return pluginOptions;
 }
 
 /** Creates the Bun plugin used to compile Svelte source in tests. */
 export function sveltePlugin(options: SvelteCompilerPluginOptions = {}): BunPlugin {
-  const generate = options.generate ?? 'client';
-  const injectCss = options.injectCss ?? false;
-
-  return {
-    name: `svelte-${generate}`,
-    setup(builder) {
-      builder.onLoad({ filter: /\.svelte$/ }, async ({ path }) =>
-        compileSvelteComponentForBun(
-          await Bun.file(path).text(),
-          path,
-          { generate, injectCss },
-          {
-            allowStyleBlock: options.allowStyleBlock,
-            filename: options.filename,
-            transformServerOutput: options.transformServerOutput,
-          },
-          options.development,
-        ),
-      );
-
-      builder.onLoad({ filter: /\.svelte\.[jt]s$/ }, async ({ path }) =>
-        compileSvelteRuneModuleForBun(
-          await Bun.file(path).text(),
-          path,
-          generate,
-          options.development,
-        ),
-      );
-    },
-  };
+  return createSveltePlugin(bunPluginSvelteOptions(options));
 }

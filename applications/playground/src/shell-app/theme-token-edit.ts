@@ -22,14 +22,15 @@ import {
   type OverrideScope,
   type ThemeEnvelope,
 } from './theme-draft-types.ts';
-import type { DraftEdit } from './theme-draft.ts';
+import type { DraftEdit, ResetScope } from './theme-draft.ts';
 import { getNode } from './theme-override-tree.ts';
 import type { ThemePreviewContext } from './theme-preview-message.ts';
 import { trustedThemeSources } from './theme-recipe-trust.ts';
 
-export type EditScope = 'shared' | 'color-mode' | 'motion-mode';
+export type EditScope = 'palette' | 'shared' | 'color-mode' | 'motion-mode';
 
 const SCOPE_LABELS: Record<EditScope, string> = {
+  palette: 'Whole palette, both modes',
   shared: 'Shared (all modes)',
   'color-mode': 'Current color mode',
   'motion-mode': 'Current motion mode',
@@ -46,13 +47,43 @@ export function overrideScopeFor(
   context: ThemePreviewContext,
 ): OverrideScope | null {
   if (scope === 'shared') return 'shared';
-  if (scope === 'color-mode') return context.colorMode;
+  // A palette writes each color mode's own document; the editor reads the one in view.
+  if (scope === 'color-mode' || scope === 'palette') return context.colorMode;
   if (context.motion === 'reduced') return 'reduced';
   return context.motion === 'forced-reduced-motion' ? 'forcedReduced' : null;
 }
 
+const RESET_REACH: Record<OverrideScope, string> = {
+  shared: '',
+  light: ' in light mode',
+  dark: ' in dark mode',
+  reduced: ' for reduced motion',
+  forcedReduced: ' for forced reduced motion',
+};
+
+/**
+ * What an editor's "Reset to Cinder's value" removes (UX audit A1): this token in the scope
+ * "Apply to" names, never another mode behind the person's back. The shared scope reaches every
+ * mode, so it resets everywhere, as before.
+ */
+export function fieldReset(
+  envelope: ThemeEnvelope | null,
+  path: string,
+  scope: OverrideScope | null,
+): { scope: ResetScope; label: string } {
+  const source = envelope === null ? path : sourcePathOf(envelope, path);
+  if (scope === null || scope === 'shared') {
+    return { scope: { kind: 'field', path: source }, label: `Reset ${path}` };
+  }
+  return {
+    scope: { kind: 'field', path: source, scopes: [scope] },
+    label: `Reset ${path}${RESET_REACH[scope]}`,
+  };
+}
+
 export function scopeOptions(
   context: ThemePreviewContext,
+  paletteAnchor = false,
 ): Array<{ value: EditScope; label: string; disabled: boolean }> {
   const colorLabel = `${SCOPE_LABELS['color-mode']} (${context.colorMode})`;
   const motionLabel =
@@ -60,6 +91,9 @@ export function scopeOptions(
       ? `${SCOPE_LABELS['motion-mode']} (default motion has no overrides)`
       : `${SCOPE_LABELS['motion-mode']} (${context.motion})`;
   return [
+    ...(paletteAnchor
+      ? [{ value: 'palette' as const, label: SCOPE_LABELS.palette, disabled: false }]
+      : []),
     { value: 'shared', label: SCOPE_LABELS.shared, disabled: false },
     { value: 'color-mode', label: colorLabel, disabled: false },
     { value: 'motion-mode', label: motionLabel, disabled: context.motion === 'default' },

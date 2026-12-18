@@ -222,10 +222,10 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/chat/src/lib/components/chat/artifact/artifact-panel.svelte': [
     { declaration: 'box-shadow: inset 0 -1px 0 var(--cinder-border-muted);', category: 'hairline' },
   ],
-  'components/core/src/components/button-group/button-group.css': [
+  'components/button/src/components/button-group/button-group.css': [
     { declaration: 'background: var(--cinder-border-strong);', category: 'hairline' },
   ],
-  'components/core/src/components/matrix-chart/matrix-chart.css': [
+  'components/chart/src/components/matrix-chart/matrix-chart.css': [
     // The 1px outline of a matrix cell with no value, drawn over the page canvas.
     { declaration: 'stroke: var(--cinder-border);', category: 'hairline' },
   ],
@@ -245,18 +245,18 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       occurrences: 2,
     },
   ],
-  'components/core/src/components/chip/chip.css': [
+  'components/chip/src/components/chip/chip.css': [
     { declaration: 'var(--cinder-border-strong) 65%', category: 'mix' },
   ],
-  'components/core/src/components/color-field/color-field.css': [
+  'components/color-field/src/components/color-field/color-field.css': [
     { declaration: 'var(--cinder-border) 45%,', category: 'area', audit: 'color-field' },
     { declaration: 'var(--cinder-border) 55%,', category: 'area', audit: 'color-field' },
   ],
   // The hue and alpha rails' hover edge: a 1px ring outside the rail, drawn where a border would be.
-  'components/core/src/components/color-picker/color-picker.css': [
+  'components/color-picker/src/components/color-picker/color-picker.css': [
     { declaration: 'box-shadow: 0 0 0 1px var(--cinder-border-strong);', category: 'hairline' },
   ],
-  'components/core/src/components/data-grid/data-grid.css': [
+  'components/data-grid/src/components/data-grid/data-grid.css': [
     {
       declaration:
         'inset -1px 0 0 var(--cinder-border), 2px 0 6px var(--cinder-scroll-shadow-color);',
@@ -268,7 +268,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/error-state/error-state.css': [
+  'components/error-state/src/components/error-state/error-state.css': [
     // A neutral bordered row draws its box in the muted hairline a list row uses. The alias feeds
     // `border-color` on the row, a 1px edge, so it is no fill (COR-2534).
     { declaration: '--_cinder-error-state-edge: var(--cinder-border-muted);', category: 'alias' },
@@ -277,34 +277,34 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     { declaration: 'background-color: var(--cinder-border-muted);', category: 'hairline' },
     { declaration: 'background-color: var(--cinder-border-strong);', category: 'hairline' },
   ],
-  'components/core/src/components/command-palette/command-palette.css': [
+  'components/command-palette/src/components/command-palette/command-palette.css': [
     {
       declaration: 'background: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'command-palette',
     },
   ],
-  'components/core/src/components/inspector-row/inspector-row.css': [
+  'components/inspector/src/components/inspector-row/inspector-row.css': [
     {
       declaration: 'background: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'inspector-row',
     },
   ],
-  'components/core/src/components/modal/modal.css': [
+  'components/modal/src/components/modal/modal.css': [
     { declaration: 'background: var(--cinder-border-contrast);', category: 'area', audit: 'modal' },
   ],
-  'components/core/src/components/drawer/drawer.css': [
+  'components/drawer/src/components/drawer/drawer.css': [
     {
       declaration: 'background: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'drawer',
     },
   ],
-  'components/core/src/components/feed-boundary/feed-boundary.css': [
+  'components/feed/src/components/feed-boundary/feed-boundary.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
   ],
-  'components/core/src/components/feed-event/feed-event.css': [
+  'components/feed/src/components/feed-event/feed-event.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
     {
       declaration: 'background: var(--cinder-border-contrast);',
@@ -315,7 +315,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/kbd/src/components/kbd/kbd.css': [
     { declaration: 'box-shadow: inset 0 -1px 0 var(--cinder-border-muted);', category: 'hairline' },
   ],
-  'components/core/src/components/_internal/media-controls.css': [
+  'components/media-player/src/components/_internal/media-controls.css': [
     {
       declaration: 'background-color: var(--cinder-border-contrast);',
       category: 'area',
@@ -330,7 +330,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'mega-menu',
     },
   ],
-  'components/core/src/components/parameter-field/parameter-field.css': [
+  'components/parameter-field/src/components/parameter-field/parameter-field.css': [
     // CIN-603 moved this from `border.muted` to the 3:1 tier, now `border.contrast`.
     {
       declaration: 'background: var(--cinder-border-contrast);',
@@ -352,7 +352,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'resizable-panels',
     },
   ],
-  'components/core/src/components/run-step-timeline/run-step-timeline.css': [
+  'components/run-step-timeline/src/components/run-step-timeline/run-step-timeline.css': [
     // The item's connector and the rail-through segment past a nested row: both 1px wide.
     {
       declaration: 'background: var(--cinder-border-muted);',
@@ -381,7 +381,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   ],
   // COR-2312: the selected and pressed segment's 1px ring, drawn as an inset shadow so the
   // segment keeps its size. It sits directly on the raised pill, so it composites once.
-  'components/core/src/components/segmented-control/segmented-control.css': [
+  'components/segmented-control/src/components/segmented-control/segmented-control.css': [
     {
       declaration: 'inset 0 0 0 1px var(--cinder-border-contrast);',
       category: 'hairline',
@@ -395,7 +395,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'slider',
     },
   ],
-  'components/core/src/components/statistic-group/statistic-group.css': [
+  'components/statistic/src/components/statistic-group/statistic-group.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'occlusion' },
   ],
   'components/status-dot/src/components/status-dot/status-dot.css': [
@@ -417,7 +417,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  'components/core/src/components/timeline/timeline.css': [
+  'components/timeline/src/components/timeline/timeline.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
   ],
   'components/foundation/src/styles/components/_row-item.css': [

@@ -11,10 +11,11 @@
   import { Button, Select } from '@lostgradient/cinder';
   import { tick, untrack } from 'svelte';
 
-  import { describeContexts, groupAcrossMotion } from './theme-check-grouping.ts';
+  import { describeContexts, distinctOutcome, groupAcrossMotion } from './theme-check-grouping.ts';
   import { themePreviewSceneById } from './theme-preview-scenes.ts';
   import type { OutputGamut } from './theme-chroma-grid.ts';
   import {
+    allRecords,
     countReport,
     exportReadiness,
     isReportCurrent,
@@ -51,12 +52,15 @@
      * the checks drawer) without restarting the checks. Without it the panel runs its own.
      */
     session?: ThemeChecksSession;
+    /** After a finding is shown: on a phone the drawer closes so the editor sheet can open. */
+    onshown?: () => void;
   };
   let {
     workbench,
     controller,
     evaluator = defaultThemeEvaluator(),
     session: sharedSession,
+    onshown,
   }: Props = $props();
 
   /** The evaluation target fixes are computed for; sRGB unless the author picks Display P3. */
@@ -112,6 +116,9 @@
       items: groupAcrossMotion(findings.filter((finding) => finding.severity === severity)),
     })).filter((group) => group.items.length > 0),
   );
+  const records = $derived(report === null ? [] : allRecords(report));
+  const passed = $derived(distinctOutcome(records, 'pass'));
+  const exempt = $derived(distinctOutcome(records, 'exempt'));
   /** The summary counts what the list shows; source diagnostics are listed one by one. */
   const shownCounts = $derived(
     Object.fromEntries(
@@ -156,6 +163,7 @@
     const sceneTitle =
       scene === undefined ? undefined : themePreviewSceneById(scene.sceneId)?.title;
     session.announcement = `Showing ${record.tokenPaths[0] ?? 'the affected tokens'} in the editor, ${describeContexts([record.context])}${sceneTitle === undefined ? '' : `, previewing ${sceneTitle}`}.`;
+    onshown?.();
   }
 
   // --- navigation and focus ---------------------------------------------------------------
@@ -307,8 +315,9 @@
             {/if}
           </li>
         {/each}
-        <li><span class="counts__plain">Checks passed: {counts.pass}</span></li>
-        <li><span class="counts__plain">Not applicable: {counts.exempt}</span></li>
+        <!-- Counted once across motion settings, as the findings are (UX audit C5). -->
+        <li><span class="counts__plain">Checks passed: {passed}</span></li>
+        <li><span class="counts__plain">Not applicable: {exempt}</span></li>
       </ul>
     {/if}
     {#if report.sourceValidity.status === 'invalid'}

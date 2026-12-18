@@ -9,8 +9,11 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
-import { CINDER_PACKAGE_ROOT, componentsRootOf } from '../discover-component-directories.ts';
 import { familyPackageRoots } from './component-families.ts';
+import { componentsRootOf } from './component-meta.ts';
+
+/** Cinder's package root, the default for every generator stage. */
+export const CINDER_PACKAGE_ROOT = join(import.meta.dir, '../../../../components/core');
 
 export type ComponentPackage = {
   /** Absolute package root. */

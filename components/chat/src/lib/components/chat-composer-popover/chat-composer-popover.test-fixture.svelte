@@ -9,8 +9,9 @@
 </script>
 
 <script lang="ts">
-  import ChatInput from '../chat/input/chat-input.svelte';
   import type { MessageInput } from '../chat/conversation-model.ts';
+  import RichTextComposer from './chat-composer-popover-rich-text.test-fixture.svelte';
+  import TextareaComposer from './chat-composer-popover-textarea.test-fixture.svelte';
   import ChatComposerPopover from './chat-composer-popover.svelte';
   import type {
     ChatComposerPopoverSelection,
@@ -27,6 +28,8 @@
     replaceWithSelectedCommand?: boolean;
     replaceWithSelectedCommandImperatively?: boolean;
     throwOnSelected?: boolean;
+    /** A `contenteditable` composer, as Chat's rich text editor is, in place of the textarea. */
+    richText?: boolean;
   };
 
   let {
@@ -39,6 +42,7 @@
     replaceWithSelectedCommand = false,
     replaceWithSelectedCommandImperatively = false,
     throwOnSelected = false,
+    richText = false,
   }: Props = $props();
   const commands = $derived(
     commandItems ?? [
@@ -84,23 +88,11 @@
   onDismiss={onDismissed}
 >
   {#snippet composer(composerProps)}
-    <ChatInput
-      bind:this={composerApi}
-      id="test-chat-input"
-      bind:value
-      allowAttachments={false}
-      placeholder="Message"
-      onsubmit={(message) => onSubmitted(message)}
-      composerRole={composerProps.composerRole}
-      composerAriaExpanded={composerProps.composerAriaExpanded}
-      composerAriaControls={composerProps.composerAriaControls}
-      composerAriaActiveDescendant={composerProps.composerAriaActiveDescendant}
-      composerAriaAutocomplete={composerProps.composerAriaAutocomplete}
-      onComposerInput={composerProps.onComposerInput}
-      oncomposerkeydown={composerProps.oncomposerkeydown}
-      oncomposerselectionchange={composerProps.oncomposerselectionchange}
-      oncomposerblur={composerProps.oncomposerblur}
-    />
+    {#if richText}
+      <RichTextComposer bind:value {composerProps} {onSubmitted} />
+    {:else}
+      <TextareaComposer bind:this={composerApi} bind:value {composerProps} {onSubmitted} />
+    {/if}
   {/snippet}
 
   {#snippet item({ item })}

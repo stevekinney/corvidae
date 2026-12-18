@@ -18,7 +18,7 @@ const h = useHarness();
 const { settle, start, byLabel, click } = h;
 const rowOf = (path: string) => sourceTokenRow(path, 'dimension');
 
-describe('the Source and dependencies model', () => {
+describe('the Where this value comes from model', () => {
   const chain = fixtureDraft(
     overlayTokens({ probe: { $type: 'dimension', $value: '{fx.c}' } }),
     'inspect',
@@ -100,7 +100,7 @@ describe('the Source and dependencies model', () => {
   });
 });
 
-describe('the Source and dependencies disclosure', () => {
+describe('the Where this value comes from disclosure', () => {
   async function mountDisclosure(row: ReturnType<typeof rowOf>, open = true) {
     const { controller, workbench } = await start();
     workbench.sourceDisclosureOpen = open;
@@ -165,6 +165,8 @@ describe('following a dependent and returning', () => {
   test('Follow selects the dependent through the workbench; Back returns and refocuses the trigger', async () => {
     const { controller, workbench } = await start();
     workbench.selectToken('radius.large');
+    // The list sits in the editor's Advanced section.
+    workbench.advancedOpen = true;
     workbench.sourceDisclosureOpen = true;
     h.mount(ThemeWorkbenchEditor, { workbench, controller });
     await settle();

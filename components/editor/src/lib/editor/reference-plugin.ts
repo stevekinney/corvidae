@@ -128,7 +128,7 @@ export function createReferenceSchemaPlugins(schemes: ResolvedReferenceSchemes):
     ],
     toDOM: (node: ProseMirrorNode) => {
       const { label, scheme, id } = node.attrs as Record<string, string>;
-      // The markup is the display Chip's own (`components/core/src/components/chip/chip.svelte`):
+      // The markup is the display Chip's own (`components/chip/src/components/chip/chip.svelte`):
       // its class, neutral variant, medium size and label element, so its stylesheet draws the
       // chip and nothing here re-creates it. `data-cinder-reference` is the editor's hook.
       return [

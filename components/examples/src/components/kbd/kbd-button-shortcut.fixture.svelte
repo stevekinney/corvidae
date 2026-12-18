@@ -1,9 +1,9 @@
 <script lang="ts">
-  import Button from '@lostgradient/cinder/components/button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import type {
     ButtonSize,
     ButtonVariant,
-  } from '@lostgradient/cinder/components/button/button.types.ts';
+  } from '@lostgradient/button/components/button/button.types.ts';
 
   // Every variant the shortcut chip must hold on, at every size from small to large, each beside
   // the same button without a shortcut so a test can compare their heights.

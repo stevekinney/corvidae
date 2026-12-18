@@ -25,7 +25,7 @@
   let failure = $state('');
 
   const OUTCOME_LABELS: Record<PreflightOutcome, string> = {
-    'cinder-envelope': 'Cinder Theme v1 envelope',
+    'cinder-envelope': 'Theme source file',
     'dtcg-document': 'DTCG token document',
     'unsupported-profile': 'Unsupported profile',
     invalid: 'Invalid input',
@@ -96,8 +96,9 @@
 <Modal {open} title="Import theme" onDismiss={onClose} describedById="theme-import-intro">
   <div class="import" data-testid="import-dialog">
     <p id="theme-import-intro" class="import__intro">
-      Choose a Cinder Theme v1 file or a DTCG token document, or paste JSON. The file is checked
-      first and nothing changes until you apply it. Nothing is uploaded or fetched.
+      Choose a theme source file (.cinder-theme.json) exported from here, or a DTCG token document,
+      or paste JSON. The file is checked first and nothing changes until you apply it. Nothing is
+      uploaded or fetched.
     </p>
     <div class="sr-only" role="status" aria-live="polite" data-testid="import-announcer">
       {announcement}

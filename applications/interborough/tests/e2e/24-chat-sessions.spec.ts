@@ -354,7 +354,7 @@ test.describe('a new chat', () => {
     // The agent is named where a message goes to it, and no line under the title repeats it.
     const conversationRegion = page.getByRole('region', { name: 'Conversation' });
     await expect(conversationRegion.getByRole('textbox', { name: 'Message' })).toHaveAttribute(
-      'placeholder',
+      'aria-placeholder',
       'Message Tool runner…',
     );
     await expect(conversationRegion.getByText('demo:tool-runner', { exact: true })).toHaveCount(0);
@@ -409,7 +409,7 @@ test.describe('a new chat', () => {
     await expect(failure).toContainText(
       `${CHAT_COPY.newChatWelcome.startFailed.lead} The thread is busy. ${CHAT_COPY.newChatWelcome.startFailed.kept}`,
     );
-    await expect(composer(page)).toHaveValue('A first message that is refused');
+    await expect(composer(page)).toHaveText('A first message that is refused');
     await expect(page).toHaveURL(/\/chats\/new\?agent=demo(?::|%3A)assistant$/);
     refuse = false;
     await failure

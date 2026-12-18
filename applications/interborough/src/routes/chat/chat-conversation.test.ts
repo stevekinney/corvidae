@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
+import { replaceTextIn } from '@lostgradient/testing/content-editable';
 import { quietFor } from '@lostgradient/testing/wait-until';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
@@ -24,9 +25,12 @@ import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import {
   AGENT,
   bureau as bureauOf,
+  composerEditorOf,
+  composerTextOf,
   CONTEXT,
   landAt,
   loadedComposer,
+  typeInComposer,
 } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import ChatConversation from './chat-conversation.svelte';
@@ -86,7 +90,7 @@ const sse = (events: readonly unknown[]) =>
 
 async function sendMessage(container: HTMLElement, text: string): Promise<void> {
   const box = await loadedComposer(container);
-  await fireEvent.input(box, { target: { value: text } });
+  await replaceTextIn(box, text);
   await fireEvent.keyDown(box, { key: 'Enter' });
 }
 
@@ -270,7 +274,7 @@ describe('a new chat', () => {
 
     await fireEvent.click(await findByRole('button', { name: 'Say hello' }));
 
-    await waitFor(() => expect(container.querySelector('textarea')?.value).toBe('Say hello'));
+    await waitFor(() => expect(composerTextOf(container)).toBe('Say hello'));
     expect(runs).toEqual([]);
 
     await fireEvent.click(await findByRole('button', { name: /Researcher/ }));
@@ -292,7 +296,7 @@ describe('a new chat', () => {
       isNew: true,
     });
 
-    await waitFor(() => expect(container.querySelector('textarea')?.value).toBe('refund'));
+    await waitFor(() => expect(composerTextOf(container)).toBe('refund'));
     expect(runs).toEqual([]);
   });
 
@@ -337,7 +341,7 @@ describe('a new chat', () => {
 
     await findByText('Hello from the agent.');
     // The text went through the composer, and the started chat cleared it as it clears a typed one.
-    await waitFor(() => expect(container.querySelector('textarea')?.value).toBe(''));
+    await waitFor(() => expect(composerTextOf(container)).toBe(''));
     expect(bodies).toHaveLength(1);
     expect(bodies[0]?.messages.findLast((message) => message.role === 'user')?.content).toBe(
       'What did I approve yesterday?',
@@ -389,7 +393,7 @@ describe('a new chat', () => {
 
     const retry = await findByRole('button', { name: 'Retry' });
     expect(bodies).toHaveLength(1);
-    expect(container.querySelector('textarea')?.value).toBe('What did I approve yesterday?');
+    await waitFor(() => expect(composerTextOf(container)).toBe('What did I approve yesterday?'));
 
     await fireEvent.click(retry);
 
@@ -410,8 +414,8 @@ describe('a new chat', () => {
       isNew: true,
     });
 
-    await waitFor(() => expect(container.querySelector('textarea')).not.toBeNull());
-    expect(container.querySelector('textarea')?.value).toBe('');
+    await waitFor(() => expect(composerEditorOf(container)).not.toBeNull());
+    expect(composerTextOf(container)).toBe('');
   });
 
   test('names an agent whose display name is its identifier in words, in the greeting and in the row', async () => {
@@ -464,16 +468,14 @@ describe('a new chat', () => {
       agentName: 'assistant',
       isNew: true,
     });
-    const box = container.querySelector('textarea');
-    if (box === null) throw new Error('The composer did not render.');
-    await fireEvent.input(box, { target: { value: 'half a thought' } });
+    await typeInComposer(container, 'half a thought');
     const prompt = await findByRole('button', { name: 'Say hello' });
 
     await fireEvent.click(prompt);
-    await waitFor(() => expect(box.value).toBe('Say hello'));
+    await waitFor(() => expect(composerTextOf(container)).toBe('Say hello'));
     await fireEvent.click(prompt);
 
-    expect(box.value).toBe('Say hello');
+    expect(composerTextOf(container)).toBe('Say hello');
   });
 
   test('replaces ?agent= when the agent is changed, without adding a history entry', async () => {
@@ -1433,7 +1435,7 @@ describe('a decision made somewhere else, while the Bureau’s feed is live', ()
       await until(() => expect(bureauEvents.status).toBe('live'));
       const container = document.body;
       const box = await loadedComposer(container);
-      await fireEvent.input(box, { target: { value: 'Refund it' } });
+      await replaceTextIn(box, 'Refund it');
       await fireEvent.keyDown(box, { key: 'Enter' });
       await until(() =>
         expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
@@ -1523,7 +1525,7 @@ describe('a decision made somewhere else, while the Bureau’s feed is live', ()
       await until(() => expect(bureauEvents.status).toBe('live'));
       const container = document.body;
       const box = await loadedComposer(container);
-      await fireEvent.input(box, { target: { value: 'Refund it' } });
+      await replaceTextIn(box, 'Refund it');
       await fireEvent.keyDown(box, { key: 'Enter' });
       await until(() =>
         expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
@@ -1717,7 +1719,7 @@ describe('attachments', () => {
     const { container, findByText } = open();
     await findByText('Plan the week');
 
-    await waitFor(() => expect(container.querySelector('textarea')).not.toBeNull());
+    await waitFor(() => expect(composerEditorOf(container)).not.toBeNull());
     expect(picker(container)).toBeNull();
   });
 
@@ -1890,7 +1892,7 @@ describe('attachments', () => {
     });
     await findByText('Plan the week');
     // The agents are known by now, which is what would turn the picker on.
-    await waitFor(() => expect(container.querySelector('textarea')).not.toBeNull());
+    await waitFor(() => expect(composerEditorOf(container)).not.toBeNull());
     await quietFor(100);
 
     expect(picker(container)).toBeNull();
@@ -2528,8 +2530,8 @@ describe('a stop before the run’s first event', () => {
 
     // The page says the turn is stopped, and its composer takes nothing: Enter sends no follow-up.
     await waitFor(() => expect(queryByText('Stopping…')).not.toBeNull());
-    const composer = container.querySelector('textarea');
-    expect(composer?.disabled).toBe(true);
+    const composer = composerEditorOf(container);
+    expect(composer?.getAttribute('aria-disabled')).toBe('true');
     await fireEvent.keyDown(composer!, { key: 'Enter' });
     expect(stub.calls.map((call) => call.method)).not.toContain('bureau.contexts.input');
     expect(starts).toHaveLength(1);
@@ -2539,6 +2541,6 @@ describe('a stop before the run’s first event', () => {
 
     await waitFor(() => expect(cancels).toHaveLength(1));
     await waitFor(() => expect(queryByText('Stopping…')?.textContent ?? null).toBeNull());
-    expect(container.querySelector('textarea')?.disabled).toBe(false);
+    expect(composerEditorOf(container)?.hasAttribute('aria-disabled')).toBe(false);
   });
 });

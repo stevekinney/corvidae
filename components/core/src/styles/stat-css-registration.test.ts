@@ -6,9 +6,11 @@ describe('stat CSS registration', () => {
   test('components.css imports statistic.css and statistic-group.css', async () => {
     const componentsCssPath = join(import.meta.dir, 'components.css');
     const contents = await Bun.file(componentsCssPath).text();
-    expect(contents).toMatch(/@import\s+['"]\.\.\/components\/statistic\/statistic\.css['"];/);
     expect(contents).toMatch(
-      /@import\s+['"]\.\.\/components\/statistic-group\/statistic-group\.css['"];/,
+      /@import\s+['"]@lostgradient\/statistic\/components\/statistic\/statistic\.css['"];/,
+    );
+    expect(contents).toMatch(
+      /@import\s+['"]@lostgradient\/statistic\/components\/statistic-group\/statistic-group\.css['"];/,
     );
   });
 

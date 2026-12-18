@@ -7,7 +7,6 @@ import {
   THEME_PREVIEW_STATES,
   themePreviewExampleIds,
   themePreviewSceneById,
-  themePreviewScenesInCategory,
 } from './theme-preview-scenes.ts';
 
 describe('the preview scene manifest', () => {
@@ -65,7 +64,7 @@ describe('the preview scene manifest', () => {
 
   it('backs every category except Foundations with at least one example', () => {
     for (const category of THEME_PREVIEW_CATEGORIES) {
-      const scenes = themePreviewScenesInCategory(category);
+      const scenes = THEME_PREVIEW_SCENES.filter((scene) => scene.category === category);
       expect(scenes.length).toBeGreaterThan(0);
       for (const scene of scenes) {
         expect(scene.examples.length > 0).toBe(category !== 'Foundations');

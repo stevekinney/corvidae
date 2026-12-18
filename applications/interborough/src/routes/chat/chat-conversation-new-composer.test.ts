@@ -13,7 +13,14 @@ import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
 import { chooseOption, optionDescriptions, optionLabels } from '~/src/lib/listbox.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient } from '~/src/lib/query.ts';
-import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import {
+  AGENT,
+  bureau,
+  composerPlaceholderOf,
+  CONTEXT,
+  landAt,
+  typeInComposer,
+} from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
 
 const SONNET = { provider: 'anthropic', model: 'claude-sonnet-5', displayName: 'Claude Sonnet 5' };
@@ -155,8 +162,9 @@ function mount(props: Record<string, unknown> = {}) {
 }
 
 const footer = (container: HTMLElement) => container.querySelector('.chat-input-footer-left')!;
+/** The composer's editor host, there from the composer's first frame while its editor loads. */
 const editor = (container: HTMLElement) =>
-  container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor');
+  container.querySelector<HTMLElement>('.chat-input-editor');
 
 describe('a new chat with a model agent and a provider', () => {
   test('puts the agent at the top, and Model, Effort and Permissions in the control row', async () => {
@@ -172,7 +180,7 @@ describe('a new chat with a model agent and a provider', () => {
     expect(agent.textContent).toContain('Tool runner');
     // The avatar spells the agent's identifier.
     expect(agent.querySelector('.ib-agent-select__avatar')?.textContent?.trim()).toBe('TR');
-    expect(editor(container)?.placeholder).toBe('Message Tool runner…');
+    await waitFor(() => expect(composerPlaceholderOf(container)).toBe('Message Tool runner…'));
   });
 
   test('says under each Permissions option what it does, in the words an open chat uses (17g)', async () => {
@@ -225,8 +233,7 @@ describe('a new chat with a model agent and a provider', () => {
     expect(container.querySelector('#weft-chat-permission')?.textContent).toContain('Always asks');
     expect(container.querySelector('#weft-chat-model')?.textContent).toContain('Claude Haiku 5');
 
-    const box = editor(container)!;
-    await fireEvent.input(box, { target: { value: 'Please refund order 4471.' } });
+    const box = await typeInComposer(container, 'Please refund order 4471.');
     await fireEvent.keyDown(box, { key: 'Enter' });
 
     await waitFor(() => expect(steers).toHaveLength(3));
@@ -246,8 +253,7 @@ describe('a new chat with a model agent and a provider', () => {
     );
 
     await chooseOption(container, 'Always asks', 'weft-chat-permission');
-    const box = editor(container)!;
-    await fireEvent.input(box, { target: { value: 'Hello' } });
+    const box = await typeInComposer(container, 'Hello');
     await fireEvent.keyDown(box, { key: 'Enter' });
 
     await waitFor(() => expect(steers).toHaveLength(1));
@@ -266,8 +272,7 @@ describe('a new chat with a model agent and a provider', () => {
 
     await chooseOption(container, 'High', 'weft-chat-effort');
     await chooseOption(container, 'Always asks', 'weft-chat-permission');
-    const box = editor(container)!;
-    await fireEvent.input(box, { target: { value: 'Hello' } });
+    const box = await typeInComposer(container, 'Hello');
     await fireEvent.keyDown(box, { key: 'Enter' });
 
     await waitFor(() =>
@@ -285,8 +290,7 @@ describe('a new chat with a model agent and a provider', () => {
     const { container } = mount();
     await waitFor(() => expect(editor(container)).not.toBeNull());
 
-    const box = editor(container)!;
-    await fireEvent.input(box, { target: { value: 'Hello' } });
+    const box = await typeInComposer(container, 'Hello');
     await fireEvent.keyDown(box, { key: 'Enter' });
 
     await waitFor(() => expect(runs).toHaveLength(1));

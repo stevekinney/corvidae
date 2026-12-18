@@ -655,7 +655,7 @@ describe('Steps checklist — a quiet action leading a wrapped row (CSS contract
     }
     // The Button's own face: a 1px border, transparent on the quiet variants.
     const buttonCss = readFileSync(
-      new URL('../../../../core/src/components/button/button.css', import.meta.url),
+      new URL('../../../../button/src/components/button/button.css', import.meta.url),
       'utf8',
     );
     expect(buttonCss).toContain('border: 1px solid var(--cinder-button-border);');

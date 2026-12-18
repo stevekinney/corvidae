@@ -320,7 +320,7 @@
           "sourceDirectory": {
             "type": "string",
             "description": "The directory the component lives in, relative to the repository root, with forward slashes. Core lists components that still live inside it and those in its family dependencies, so this is the one place a source link reads the location from.",
-            "examples": ["components/core/src/components/button"]
+            "examples": ["components/button/src/components/button"]
           },
           "artifacts": {
             "type": "object",
@@ -345,13 +345,13 @@
               },
               "constraints": {
                 "type": "string",
-                "description": "Package-relative source path for the constraints artifact.",
-                "examples": ["src/components/button/button.constraints.json"]
+                "description": "Package-relative path for the constraints artifact: the copy in the package's own `.metadata/`.",
+                "examples": [".metadata/button/constraints.json"]
               },
               "enhancement": {
                 "type": "string",
-                "description": "Package-relative source path for the enhancement artifact.",
-                "examples": ["src/components/json-editor/json-editor-enhancement.ts"]
+                "description": "Package-relative path for the enhancement artifact: the copy in the package's own `.metadata/`.",
+                "examples": [".metadata/json-editor/json-editor-enhancement.ts"]
               }
             }
           },

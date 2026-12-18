@@ -49,6 +49,14 @@ export { DEFAULT_DEBOUNCE_MS } from './types.ts';
 
 export { createEditor, destroyEditor } from './editor.ts';
 
+// A message composer's editor, for a host that draws its own chrome (Chat's composer).
+export {
+  createRichComposer,
+  type ComposerAnchor,
+  type ComposerLinkState,
+  type RichComposer,
+} from './rich-composer.ts';
+
 // Position mapping (DEP-39)
 export {
   buildTextToProseMirrorPositionMap,

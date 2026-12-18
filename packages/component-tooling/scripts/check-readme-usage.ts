@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { extractUsageFence, matchesComponentTag } from './extract-readme-usage-example.ts';
@@ -10,17 +10,20 @@ import {
   toIdentifier,
 } from './readme-usage-contract.ts';
 
-const COMPONENTS_ROOT = join(import.meta.dir, '../../../components/core/src/components');
-
 export type ReadmeUsageFailure = {
   componentId: string;
   reason: 'no-heading' | 'no-fence' | 'no-matching-tag';
   readmePath: string;
 };
 
-export function findReadmeUsageFailures(
-  rootDirectory = COMPONENTS_ROOT,
-): ReadonlyArray<ReadmeUsageFailure> {
+/** The failures under `rootDirectory`, or under every Cinder family's components when omitted. */
+export function findReadmeUsageFailures(rootDirectory?: string): ReadonlyArray<ReadmeUsageFailure> {
+  if (rootDirectory === undefined) {
+    return cinderPackageRoots().flatMap((root) => {
+      const components = join(root, 'src', 'components');
+      return existsSync(components) ? findReadmeUsageFailures(components) : [];
+    });
+  }
   const failures: ReadmeUsageFailure[] = [];
   for (const { componentId, directory } of discoverReadmeComponents(rootDirectory)) {
     if (COMPOSE_ONLY_LEAF_EXEMPTIONS.has(componentId)) continue;
@@ -47,10 +50,7 @@ const FAILURE_REASONS: Record<ReadmeUsageFailure['reason'], string> = {
 };
 
 function main(): void {
-  // Cinder's components and each Cinder family's.
-  const failures = cinderPackageRoots().flatMap((root) =>
-    findReadmeUsageFailures(join(root, 'src', 'components')),
-  );
+  const failures = findReadmeUsageFailures();
   if (failures.length === 0) {
     process.stdout.write('check-readme-usage — OK (every component README has a usage example).\n');
     return;

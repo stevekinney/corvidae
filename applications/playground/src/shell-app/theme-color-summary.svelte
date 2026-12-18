@@ -96,7 +96,7 @@
 
   <dl class="facts">
     <div>
-      <dt>Authored color space</dt>
+      <dt>Color space</dt>
       <dd data-testid="color-space">{spaceLabel}</dd>
     </div>
     <div>
@@ -108,7 +108,7 @@
       <dd data-testid="color-gamut">{gamutSummary(gamut)}</dd>
     </div>
     <div>
-      <dt>Effective background</dt>
+      <dt>Shown on</dt>
       <dd data-testid="color-background">
         {#if background === null}
           Unknown
@@ -149,8 +149,8 @@
   </section>
 
   {#if steps.length > 0}
-    <section class="steps" aria-label="Tiers drawn from this color" data-testid="color-alpha-steps">
-      <h3>Tiers drawn from this color</h3>
+    <section class="steps" aria-label="Shades made from this color" data-testid="color-alpha-steps">
+      <h3>Shades made from this color</h3>
       <ul class="steps__list">
         {#each steps as step (step.path)}
           <li class="steps__item" data-testid={`alpha-step-${step.path}`}>
@@ -181,7 +181,7 @@
     </section>
   {/if}
 
-  <Collapsible trigger="Dependent roles" bind:open={dependentsOpen}>
+  <Collapsible variant="flat" trigger="Colors that follow this one" bind:open={dependentsOpen}>
     <div data-testid="color-dependents">
       {#if dependents === null}
         <p class="muted">Tracing dependents…</p>
@@ -189,7 +189,7 @@
         <p class="muted">{dependents.message}</p>
       {:else if dependents.paths.length === 0}
         <p class="muted">
-          No alias or recipe reads this role in the {context.colorMode} color mode.
+          No other color follows this one in {context.colorMode} mode.
         </p>
       {:else}
         <ul>

@@ -63,6 +63,8 @@ afterAll(() => {
 
 const { render, cleanup, fireEvent, getByRole, waitFor } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor } = await import('./input/rich-composer-test-support.ts');
+const { replaceTextIn } = await import('@lostgradient/testing/content-editable');
 
 afterEach(() => {
   cleanup();
@@ -1294,8 +1296,7 @@ describe('Chat — a send is the person returning to the end after a press (COR-
 
     // The person sends a message: the transcript is at the end again, and what the run adds
     // follows it.
-    const editor = view.container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    await fireEvent.input(editor, { target: { value: 'fail-command' } });
+    await replaceTextIn(await composerEditor(view.container), 'fail-command');
     await tick();
     await fireEvent.click(getByRole(view.container, 'button', { name: 'Send message' }));
     await corrected();

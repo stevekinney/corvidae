@@ -8,4 +8,7 @@ export const chatAppFixtureDeclarations = {
   'chat-mcp-app-fill': ['assertion'],
   'chat-conversation-list': ['assertion'],
   'conversation-markdown': ['assertion'],
+  // The composer's rich text editor: empty, holding formatted Markdown, disabled with a draft, and
+  // with a file attached; the host reads the name from `?fixture=` (`chat-composer.svelte`).
+  'chat-composer': ['assertion', 'formatted', 'disabled', 'attachment'],
 } as const satisfies Record<string, readonly string[]>;
