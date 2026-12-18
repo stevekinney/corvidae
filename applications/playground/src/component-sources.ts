@@ -175,7 +175,9 @@ export function createCinderComponentSource(
       for (const sourceDirectory of manifestSourceDirectories(source).values()) {
         roots.add(dirname(join(repositoryRoot, sourceDirectory)));
       }
-      return [...roots];
+      // Core holds no `src/components` once every family has moved out; a root that is not on
+      // disk holds no component, and a caller that reads or watches each root would fail on it.
+      return [...roots].filter((root) => existsSync(root));
     },
     exampleRoots: () => cinderExampleRoots(packageRoot),
     componentFile: (relativePath) => fileInRoots(source.componentRoots(), relativePath),

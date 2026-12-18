@@ -20,7 +20,7 @@ test('every component source entry imports its co-located stylesheet', async () 
   const missing: string[] = [];
   let sidecarCount = 0;
   // Every Cinder component, in core or a family workspace.
-  for (const component of await discoverCinderComponentDirectories()) {
+  for (const component of discoverCinderComponentDirectories()) {
     if (!existsSync(join(component.directory, `${component.name}.css`))) continue;
     sidecarCount++;
     const entry = join(component.directory, 'index.ts');

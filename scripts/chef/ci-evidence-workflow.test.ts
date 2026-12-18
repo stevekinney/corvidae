@@ -489,11 +489,29 @@ describe('readJUnitArtifactReports', () => {
     expect(() => readJUnitArtifactReports(directory)).toThrow('report exceeds maximum size');
   });
 
-  test('rejects an excessive report count before parsing unbounded input', () => {
+  test('accepts a report count at the bound and rejects one above it', () => {
     const directory = artifactFixture();
-    for (let index = 0; index <= MAX_JUNIT_REPORTS; index += 1)
+    for (let index = 0; index < MAX_JUNIT_REPORTS; index += 1)
       writeFileSync(join(directory, `${index}.xml`), '<testsuite/>');
+    expect(readJUnitArtifactReports(directory)).toHaveLength(MAX_JUNIT_REPORTS);
+    writeFileSync(join(directory, `${MAX_JUNIT_REPORTS}.xml`), '<testsuite/>');
     expect(() => readJUnitArtifactReports(directory)).toThrow('too many reports');
+  });
+
+  test('covers the repository workspace inventory with room to grow', () => {
+    // One report per workspace, and the root and sharded lanes' reports besides (23 in the heavy
+    // run of 2026-12-18). Half as many again as the workspaces, plus the lanes, must fit, so the
+    // next workspace addition that crowds the bound fails here and not in the hosted aggregate.
+    const globs = (
+      JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
+        workspaces: string[];
+      }
+    ).workspaces;
+    const workspaces = globs.flatMap((glob) => [
+      ...new Bun.Glob(`${glob}/package.json`).scanSync({ cwd: process.cwd() }),
+    ]);
+    expect(workspaces.length).toBeGreaterThan(250);
+    expect(Math.ceil(workspaces.length * 1.5) + 64).toBeLessThanOrEqual(MAX_JUNIT_REPORTS);
   });
 });
 

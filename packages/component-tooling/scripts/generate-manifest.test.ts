@@ -95,7 +95,7 @@ describe('component-owned artifacts', () => {
         { name: 'second-editor', sourcePath: enhancementPath },
       ]);
       expect(enhancementArtifactPath('second-editor', componentsRoot)).toBe(
-        'src/components/second-editor/second-editor-enhancement.ts',
+        '.metadata/second-editor/second-editor-enhancement.ts',
       );
       expect(discoverComponentEnhancements([{ name: 'missing-editor' }], componentsRoot)).toEqual(
         [],
@@ -110,7 +110,7 @@ describe('component-owned artifacts', () => {
     const jsonEditor = manifest.components.find((component) => component.id === 'json-editor');
 
     expect(jsonEditor?.artifacts.enhancement).toBe(
-      'src/components/json-editor/json-editor-enhancement.ts',
+      '.metadata/json-editor/json-editor-enhancement.ts',
     );
   });
 });

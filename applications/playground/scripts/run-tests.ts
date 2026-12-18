@@ -165,6 +165,7 @@ export const BUILD_PIPELINE_MODULE_NAMES = [
   'fixture-bundle.ts',
   'native-documents.ts',
   'playground-server.ts',
+  'static-asset-fingerprints.ts',
   'static-export.ts',
   'theme-builder-bundle.ts',
 ] as const;

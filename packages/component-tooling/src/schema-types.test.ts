@@ -18,7 +18,7 @@ import { readComponentSchema } from '../scripts/lib/metadata-files.ts';
 
 describe('generated component schemas — class prop narrowing', () => {
   test('no schema lists `class` under unsupportedProps', async () => {
-    const components = await discoverCinderComponentDirectories();
+    const components = discoverCinderComponentDirectories();
     expect(components.length).toBeGreaterThan(100);
 
     const offenders = components

@@ -8,7 +8,7 @@
  * and is dead-code-eliminated from production bundles. A bare `console.warn` in
  * component source ships the warning string (and internal naming) to end users.
  *
- * This script walks `components/core/src/components/**` and fails on any
+ * This script walks every Cinder workspace's `src/components/**` and fails on any
  * `.svelte` or `.ts` file that calls `console.warn` directly. `dev-warn.ts`
  * itself is the single allowed `console.warn` call site.
  *
@@ -21,15 +21,15 @@
  */
 
 import { Glob } from 'bun';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cinderSourceRoots } from './lib/component-families.ts';
+import { cinderSourceRoots, componentsDirectoriesOf } from './lib/component-families.ts';
 import { DEFAULT_FILE_SCAN_CONCURRENCY, mapWithConcurrencyLimit } from './validation-utilities.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 // Core's, the foundation workspace's and each Cinder family's components.
-const componentsRoots = cinderSourceRoots(resolve(scriptDirectory, '../../../components/core')).map(
-  (workspace) => join(workspace, 'src', 'components'),
+const componentsRoots = componentsDirectoriesOf(
+  cinderSourceRoots(resolve(scriptDirectory, '../../../components/core')),
 );
 
 /**

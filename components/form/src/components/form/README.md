@@ -27,7 +27,7 @@ Use native validation and form controls as usual. The component owns only submit
 
 Validation never disables the submit button. Pressing it runs `onSubmit`, and once the handler settles `Form` moves focus to the first control that reports a problem (`aria-invalid="true"`, or `data-cinder-invalid="true"` on a custom control), skipping disabled ones, so the person lands on the first message, which sits under its field. Set `focusProblemOnSubmit={false}` when the page manages focus itself. `focusFirstProblem(form)` is exported for a page that needs the same move outside a submit.
 
-The form is a single column up to 720px by default (`--cinder-form-reading-column-width` changes the width), as a New goal page reads, and spaces its children with the spacing scale. Set `readingColumn={false}` to fill the container. For the bar at the end of the form, with the unsaved-change count and the failed-save message, see [`FormActions`](../form-actions/README.md).
+The form is a single column up to 720px by default (`--cinder-form-reading-column-width` changes the width), as a New goal page reads, and spaces its children with the spacing scale. Set `readingColumn={false}` to fill the container. For the bar at the end of the form, with the unsaved-change count and the failed-save message, see [`FormActions`](../../../../form-actions/src/components/form-actions/README.md).
 
 ## Props
 

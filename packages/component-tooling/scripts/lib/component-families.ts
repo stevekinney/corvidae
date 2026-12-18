@@ -2,11 +2,10 @@
  * Where a component package's components live, as core's manifest enumerates them.
  *
  * A package's components are the directories of its own components root. Core (`@lostgradient/cinder`)
- * additionally lists the components of its _family dependencies_: the `workspace:` dependencies in
+ * holds none: it lists the components of its _family dependencies_, the `workspace:` dependencies in
  * `package.json` that sit in the same `components/` directory as core and hold at least one component
- * of their own. Foundation and tokens are dependencies of the same kind, but own no component
- * directory, so they list nothing. Until every family is extracted (COR-2091), components still
- * inside core and components in families are listed together, each exactly once.
+ * of their own, each exactly once. Foundation and tokens are dependencies of the same kind, but own
+ * no component directory, so they list nothing.
  *
  * Every consumer that needs to find a component (the manifest generator, the playground, the
  * source fingerprint, the browser-fixture manifest and the design-system build) reads this one
@@ -17,10 +16,13 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 import {
-  discoverComponentDirectories,
+  declaredComponentDirectories,
+  declaredComponents,
   type DiscoveredComponent,
-} from '../discover-component-directories.ts';
-import { discoverMetaComponents } from './component-meta.ts';
+} from './component-meta.ts';
+
+/** The dependencies of core that hold no family: the shared partials and the tokens. */
+const SHARED_WORKSPACES = new Set(['foundation', 'tokens']);
 
 /** One component and where it lives. */
 export type ResolvedComponent = {
@@ -56,7 +58,15 @@ export function familyPackageRoots(coreRoot: string): string[] {
       readFileSync(join(packageRoot, 'package.json'), 'utf8'),
     ) as { name?: string };
     if (packageName !== name) continue;
-    if (discoverMetaComponents(packageRoot).length === 0) continue;
+    // Foundation and tokens are dependencies of the same kind that own no component of their own.
+    // Judged by name and directory, never by the family map, which `derive-families.ts` derives
+    // from the families this finds.
+    if (
+      SHARED_WORKSPACES.has(name.slice('@lostgradient/'.length)) ||
+      !existsSync(join(packageRoot, 'src', 'components'))
+    ) {
+      continue;
+    }
     roots.push(packageRoot);
   }
   return roots;
@@ -106,6 +116,16 @@ export function cinderSourceRoots(coreRoot: string = CORE_ROOT): string[] {
 }
 
 /**
+ * The `src/components` directory of each package root that has one. Core is the aggregator and
+ * holds none, so a scan that read `join(root, 'src', 'components')` of every root would fail on it.
+ */
+export function componentsDirectoriesOf(roots: readonly string[]): string[] {
+  return roots
+    .map((root) => join(root, 'src', 'components'))
+    .filter((directory) => existsSync(directory));
+}
+
+/**
  * The file `src/components/<path>` (`alert/alert.css`) of whichever Cinder package holds it, core
  * first, else core's path: a component keeps that path when it moves to a family workspace.
  */
@@ -128,14 +148,15 @@ export function cinderFamilyDirectories(coreRoot: string = CORE_ROOT): string[] 
 }
 
 /**
- * Every Cinder component directory (`discoverComponentDirectories` over {@link cinderPackageRoots}),
+ * Every Cinder component directory (`declaredComponentDirectories` over {@link cinderPackageRoots}),
  * sorted by name, so a check over Cinder's components sees each family's too.
  */
-export async function discoverCinderComponentDirectories(
+export function discoverCinderComponentDirectories(
   coreRoot: string = CORE_ROOT,
-): Promise<DiscoveredComponent[]> {
-  const found = await Promise.all(cinderPackageRoots(coreRoot).map(discoverComponentDirectories));
-  return found.flat().toSorted((left, right) => left.name.localeCompare(right.name));
+): DiscoveredComponent[] {
+  return cinderPackageRoots(coreRoot)
+    .flatMap((root) => declaredComponentDirectories(root))
+    .toSorted((left, right) => left.name.localeCompare(right.name));
 }
 
 function posixRelative(from: string, to: string): string {
@@ -144,8 +165,8 @@ function posixRelative(from: string, to: string): string {
 
 /**
  * Every component of the package at `packageRoot`, sorted by id. With `includeFamilies`, the
- * components of its family dependencies join them. A component id found twice throws, naming both
- * directories.
+ * components of its family dependencies join them (core holds none of its own, so they are all of
+ * them). A component id found twice throws, naming both directories.
  */
 export function resolvePackageComponents(
   packageRoot: string,
@@ -154,10 +175,11 @@ export function resolvePackageComponents(
 ): ResolvedComponent[] {
   const root = realpathSync(packageRoot);
   const repository = realpathSync(repositoryRoot);
+  // Core's own directory lists nothing while it holds no component, which is its settled state.
   const roots = [root, ...(options.includeFamilies === true ? familyPackageRoots(root) : [])];
   const byId = new Map<string, ResolvedComponent>();
   for (const ownerRoot of roots) {
-    for (const component of discoverMetaComponents(ownerRoot)) {
+    for (const component of declaredComponents(ownerRoot)) {
       const resolved: ResolvedComponent = {
         id: component.id,
         directory: component.directory,

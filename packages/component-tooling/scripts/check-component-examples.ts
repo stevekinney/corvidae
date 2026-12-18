@@ -71,6 +71,8 @@ function formatSchemaErrors(errors: ErrorObject[] | null | undefined): string {
 
 async function componentLocations(): Promise<ComponentLocation[]> {
   const locations: ComponentLocation[] = [];
+  // Core holds no component directory; each family's own check covers its components.
+  if (!existsSync(COMPONENTS_ROOT)) return locations;
   const entries = await readdir(COMPONENTS_ROOT, { withFileTypes: true });
 
   for (const entry of entries) {

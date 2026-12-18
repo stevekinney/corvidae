@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 import {
   ARCHETYPE_STYLES_MARKER,
   archetypeExportName,
@@ -308,7 +310,7 @@ describe('the shared layout', () => {
 
 describe('Select', () => {
   test('never shows the browser caret: it is appearance none with Cinder’s own chevron after it', () => {
-    const css = read(join(cinderRoot, 'src/components/select/select.css'));
+    const css = read(cinderSource('components', 'select', 'select.css'));
     expect(css).toMatch(/\.cinder-select\s*\{[^}]*appearance:\s*none/);
     for (const { name, text } of markupFragments()) {
       const selects = text.match(/<select\b/g)?.length ?? 0;

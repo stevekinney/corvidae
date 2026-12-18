@@ -28,7 +28,11 @@ import {
   packageRelative,
   type ComponentPackage,
 } from './lib/component-package.ts';
-import { componentMetadataPath, manifestMetadataPath } from './lib/metadata-files.ts';
+import {
+  componentMetadataPath,
+  enhancementMetadataPath,
+  manifestMetadataPath,
+} from './lib/metadata-files.ts';
 import { parseJsonFile, readJsonFile } from './lib/read-json-file.ts';
 import {
   readPackageRules,
@@ -199,21 +203,22 @@ function hasConstraintsArtifact(directory: string, id: string): boolean {
 }
 
 /**
- * Package-relative paths of a component's machine-readable files: the derived schema, variables
- * and examples copy in `.metadata/<id>/`, the authored constraints and enhancement beside the
- * component.
+ * Package-relative paths of a component's machine-readable files, all in the package's own
+ * `.metadata/<id>/`: the derived schema and variables, and copies of the authored examples,
+ * constraints and enhancement module. Cinder's manifest names a family's component by a path in
+ * Cinder's own `.metadata/`, never into the family workspace.
  */
 function artifactPath(
   id: string,
-  suffix: string,
+  suffix: 'schema' | 'variables' | 'examples' | 'constraints' | 'enhancement',
   pkg: ComponentPackage = componentPackage(),
-  directory: string = join(pkg.componentsRoot, id),
 ): string {
-  if (suffix === 'schema' || suffix === 'variables' || suffix === 'examples') {
-    return packageRelative(pkg, componentMetadataPath(pkg.root, id, suffix));
-  }
-  const filename = suffix === 'enhancement' ? `${id}-enhancement.ts` : `${id}.${suffix}.json`;
-  return packageRelative(pkg, join(directory, filename));
+  return packageRelative(
+    pkg,
+    suffix === 'enhancement'
+      ? enhancementMetadataPath(pkg.root, id)
+      : componentMetadataPath(pkg.root, id, suffix),
+  );
 }
 
 /** Return the manifest subpath when this component owns a runtime enhancement. */
@@ -222,8 +227,8 @@ export function enhancementArtifactPath(
   componentsRoot: string = COMPONENTS_ROOT,
 ): string | undefined {
   const enhancement = discoverComponentEnhancements([{ name: id }], componentsRoot)[0];
-  // Only Cinder ships enhancements, and its manifest names them by their package path.
-  return enhancement === undefined ? undefined : `src/components/${id}/${id}-enhancement.ts`;
+  // Only Cinder ships enhancements, and its manifest names the copy in its own `.metadata/`.
+  return enhancement === undefined ? undefined : `.metadata/${id}/${id}-enhancement.ts`;
 }
 
 // ---------------------------------------------------------------------------
@@ -371,12 +376,12 @@ export async function buildManifest(
         artifacts.examples = artifactPath(meta.id, 'examples', pkg);
       }
       if (hasConstraintsFlag) {
-        artifacts.constraints = artifactPath(meta.id, 'constraints', pkg, location.directory);
+        artifacts.constraints = artifactPath(meta.id, 'constraints', pkg);
       }
       const enhancementArtifact =
         pkg.isCinder &&
         discoverComponentEnhancements([{ name: meta.id }], dirname(location.directory))[0]
-          ? artifactPath(meta.id, 'enhancement', pkg, location.directory)
+          ? artifactPath(meta.id, 'enhancement', pkg)
           : undefined;
       if (enhancementArtifact !== undefined) {
         artifacts.enhancement = enhancementArtifact;

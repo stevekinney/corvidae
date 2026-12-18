@@ -29,6 +29,13 @@
  * The `families` stage creates one workspace per selected family with `create-package`'s manifest
  * and moves the family's component directories and the modules `families.json` gives it.
  *
+ * A test that reads a file of a workspace its own does not declare, by a relative path or through
+ * the `cinderSource` helpers (`lib/cross-package-reads.ts`), names a dependency no manifest holds,
+ * so Turborepo cannot know to run it when that file changes. The `examples` stage sends such a test
+ * of a layer's family to the examples workspace with the cross-family tests, and the `reads` stage
+ * (`bun .../extract-families.ts reads`) does the same for the tests the family workspaces already
+ * hold.
+ *
  * Both stages then rewrite what pointed at the old places: every relative import, export, dynamic
  * import, `@import` and `mock.module` specifier, resolved where its file was before the move;
  * every package specifier that names a moved file; every path a file builds from
@@ -59,6 +66,7 @@ import {
   isTestFile,
   REPOSITORY_ROOT,
 } from './derive-families.ts';
+import { componentsWorkspaceOf, unreadableReads } from './lib/cross-package-reads.ts';
 
 const CORE = 'components/core';
 const CORE_PACKAGE = '@lostgradient/cinder';
@@ -81,7 +89,9 @@ const UNREWRITTEN = new Set([
 ]);
 
 export type Stage =
-  { kind: 'examples'; layer: number } | { kind: 'families'; layer: number; half?: 1 | 2 };
+  | { kind: 'examples'; layer: number }
+  | { kind: 'families'; layer: number; half?: 1 | 2 }
+  | { kind: 'reads' };
 
 /** One workspace of the split: core, the examples, or a family. */
 interface Workspace {
@@ -242,6 +252,9 @@ function mapPath(plan: Plan, path: string): string {
   const moved = plan.moves.get(path);
   if (moved !== undefined) return moved;
   if (plan.before.has(path)) return path;
+  // The directory every family's components once shared has no one new place: the last stage of
+  // the split leaves it holding only cross-family tests, which is not where a mention of it points.
+  if (path === `${CORE}/src/components`) return path;
   const prefix = `${path}/`;
   let target: string | undefined;
   for (const file of plan.before) {
@@ -443,14 +456,52 @@ function rewriteFile(plan: Plan, file: string): void {
   }
 }
 
-const REPOSITORY_PATH = /components\/core\/(?:src|scripts)\/[\w.@/-]*[\w@-]/g;
+/**
+ * A repository-relative path. Not `cinder/components/core/...`, which names a file by the
+ * repository's published name, in the layout of another checkout.
+ */
+const REPOSITORY_PATH =
+  /(?<!\bcinder\/)components\/[a-z][a-z0-9-]*\/(?:src|scripts)\/[\w.@/-]*[\w@-]/g;
+/**
+ * Display data, not a reference to a file: the paths an `ApprovalCard` example lists in
+ * `filesTouched` are what the card renders, whatever files exist. A mention is display data when the
+ * nearest `filesTouched` before it has no closing bracket between it and the mention.
+ */
+function isDisplayData(source: string, offset: number): boolean {
+  const property = source.lastIndexOf('filesTouched', offset);
+  return property !== -1 && !source.slice(property, offset).includes(']');
+}
 
-/** Rewrites each repository-relative mention of a moved path in a text file. */
+/**
+ * Rewrites each repository-relative mention of a moved path in a text file, other than a path
+ * written as display data.
+ */
 function rewriteMentions(plan: Plan, file: string): void {
-  if (UNREWRITTEN.has(file)) return;
+  // A criteria ledger records the paths as they were when its evidence was gathered, and the
+  // coordinator's tests and fixtures name paths as the examples of a simulated diff, not as files.
+  if (
+    UNREWRITTEN.has(file) ||
+    file.startsWith('documentation/criteria-ledger/') ||
+    file.startsWith('scripts/chef/')
+  ) {
+    return;
+  }
   const source = readFileSync(join(plan.root, file), 'utf8');
-  if (!source.includes('components/core/')) return;
-  const text = source.replace(REPOSITORY_PATH, (path) => {
+  if (!source.includes('components/')) return;
+  const text = source.replace(REPOSITORY_PATH, (path, offset: number) => {
+    if (isDisplayData(source, offset)) return path;
+    // A path into core's component source that names no file now (an earlier layer moved it): the
+    // one workspace that holds a component file of that name after the run.
+    const stale = /^components\/core\/src\/components\/([^/]+\/[\w.@/-]*[\w@-])$/.exec(path);
+    if (stale !== null && !plan.before.has(path) && !hasDirectory(plan, path)) {
+      let holders = holdersCache.get(plan);
+      if (holders === undefined) {
+        holders = componentFileHolders(plan);
+        holdersCache.set(plan, holders);
+      }
+      const heldAt = holders.get(stale[1] as string);
+      if (heldAt !== undefined) return heldAt;
+    }
     // The longest prefix that names a file or directory.
     for (let candidate = path; candidate.includes('/'); candidate = posix.dirname(candidate)) {
       if (!plan.before.has(candidate) && !hasDirectory(plan, candidate)) continue;
@@ -458,6 +509,64 @@ function rewriteMentions(plan: Plan, file: string): void {
       return mapped === candidate ? path : `${mapped}${path.slice(candidate.length)}`;
     }
     return path;
+  });
+  if (text !== source) {
+    writeFileSync(join(plan.root, file), text);
+    plan.touched.add(file);
+  }
+}
+
+const MARKDOWN_LINK = /(\]\()(\.{1,2}\/[^)#\s]+)([^)]*\))/g;
+
+const COMPONENT_FILE = /(?:^|\/)src\/components\/([^/]+\/.+)$/;
+
+/** Each Cinder component file after the run, by `<id>/<file>`: its one holder, else undefined. */
+function componentFileHolders(plan: Plan): Map<string, string | undefined> {
+  const holders = new Map<string, string | undefined>();
+  for (const path of plan.before) {
+    const after = plan.moves.get(path) ?? path;
+    const match = /^components\/[^/]+\/src\/components\/([^/]+\/.+)$/.exec(after);
+    if (match === null) continue;
+    const key = match[1] as string;
+    holders.set(key, holders.has(key) ? undefined : after);
+  }
+  return holders;
+}
+
+const holdersCache = new WeakMap<Plan, Map<string, string | undefined>>();
+
+/**
+ * Rewrites each relative Markdown link (`](../button/README.md)`) of a document, moved or not,
+ * that names a file this run moves, so it reaches the file from the document's new place. A link
+ * that named no file before the run, but whose `src/components/<id>/<file>` tail one workspace
+ * holds now (a link to a component an earlier layer moved), is pointed there too.
+ */
+function rewriteMarkdownLinks(plan: Plan, file: string): void {
+  if (!file.endsWith('.md') || file.startsWith('documentation/criteria-ledger/')) return;
+  const source = readFileSync(join(plan.root, file), 'utf8');
+  const oldDirectory = posix.dirname(plan.origins.get(file) ?? file);
+  const newDirectory = posix.dirname(file);
+  const text = source.replace(MARKDOWN_LINK, (whole, open: string, link: string, rest: string) => {
+    const oldTarget = posix.normalize(posix.join(oldDirectory, link));
+    let newTarget: string;
+    if (plan.before.has(oldTarget)) {
+      newTarget = plan.moves.get(oldTarget) ?? oldTarget;
+    } else {
+      const tail = COMPONENT_FILE.exec(oldTarget);
+      if (tail === null) return whole;
+      let holders = holdersCache.get(plan);
+      if (holders === undefined) {
+        holders = componentFileHolders(plan);
+        holdersCache.set(plan, holders);
+      }
+      const heldAt = holders.get(tail[1] as string);
+      if (heldAt === undefined) return whole;
+      newTarget = heldAt;
+    }
+    if (posix.normalize(posix.join(newDirectory, link)) === newTarget) return whole;
+    let relative = posix.relative(newDirectory, newTarget);
+    if (!relative.startsWith('.')) relative = `./${relative}`;
+    return `${open}${relative}${rest}`;
   });
   if (text !== source) {
     writeFileSync(join(plan.root, file), text);
@@ -506,6 +615,80 @@ function namedFiles(plan: Plan, local: string, content: string): string[] {
 }
 
 /**
+ * Whether a path a file of family `home` (still in core) reads belongs to what the family will
+ * hold or depend on: its own files, a family it declares, or anything outside core's component
+ * source. Core's own files are not: a family cannot depend on core.
+ */
+function readableFrom(
+  plan: Plan,
+  home: string,
+  ownerOf: (local: string) => string,
+  testDependencies: ReadonlySet<string> = new Set(),
+): (path: string) => boolean {
+  // Its runtime dependencies, and the families its own tests and fixtures import, which its
+  // manifest declares as development dependencies.
+  const declared = new Set([
+    ...(plan.families.packages[home]?.dependencies ?? []),
+    ...testDependencies,
+  ]);
+  return (path) => {
+    // Core's own root and `src` are the root of whichever package the file moves into.
+    if (path === CORE || path === `${CORE}/src`) return true;
+    if (!path.startsWith(`${CORE}/`)) {
+      // A family extracted earlier, or another workspace: readable only when declared. The shared
+      // partials and tokens every family may read.
+      const workspace = componentsWorkspaceOf(path);
+      return (
+        workspace === undefined ||
+        workspace === home ||
+        declared.has(workspace) ||
+        ['foundation', 'tokens'].includes(workspace)
+      );
+    }
+    const acceptable = (owner: string): boolean =>
+      owner === home ||
+      declared.has(owner) ||
+      !['core', ...Object.keys(plan.families.packages)].includes(owner);
+    if (plan.before.has(path)) return acceptable(ownerOf(coreLocal(path)));
+    if (!hasDirectory(plan, path)) return true;
+    // A directory read: what the family will hold is every file under it, each by its own owner.
+    for (const file of plan.before) {
+      if (file.startsWith(`${path}/`) && !acceptable(ownerOf(coreLocal(file)))) return false;
+    }
+    return true;
+  };
+}
+
+/**
+ * The reads stage's moves: each test of a family workspace that reads a file of a workspace the
+ * family does not declare moves to the examples workspace, which depends on every family through
+ * core and so may read any of them. The planner of the examples stage applies the same rule to a
+ * family's tests while they are still in core.
+ */
+function planReads(plan: Plan): void {
+  for (const workspace of plan.workspaces.values()) {
+    if (plan.families.packages[workspace.name]?.kind !== 'family') continue;
+    const manifest = readJson<Manifest>(plan.root, `${workspace.directory}/package.json`);
+    const declared = new Set(
+      Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })
+        .filter((name) => name.startsWith(SCOPE))
+        .map((name) => name.slice(SCOPE.length)),
+    );
+    for (const file of plan.before) {
+      if (!file.startsWith(`${workspace.directory}/src/`) || !isTestFile(file)) continue;
+      if (!CODE_FILE.test(file)) continue;
+      const reads = unreadableReads(readFileSync(join(plan.root, file), 'utf8'), file, (path) => {
+        const target = componentsWorkspaceOf(path);
+        return target === undefined || target === workspace.name || declared.has(target);
+      });
+      if (reads.length === 0) continue;
+      plan.moves.set(file, `${EXAMPLES}/${file.slice(workspace.directory.length + 1)}`);
+      plan.log.push(`${file}: reads ${reads.join(', ')}`);
+    }
+  }
+}
+
+/**
  * The examples stage's moves: every `examples/` directory of a core component; every test that
  * imports an example or mounts them all; and each test or fixture of the layer's families that
  * needs core, or a family extracted after its own, with the tests that import or build it.
@@ -530,6 +713,27 @@ function planExamples(plan: Plan, layer: number): void {
       moving.add(local);
   }
   const layerFamilies = new Set(selectFamilies(families, layer));
+  const testDependencyCache = new Map<string, Set<string>>();
+  const testDependenciesOf = (home: string): Set<string> => {
+    let found = testDependencyCache.get(home);
+    if (found === undefined) {
+      found = new Set<string>();
+      for (const local of core) {
+        if (!isTestFile(local) || !CODE_FILE.test(local) || ownerOf(local) !== home) continue;
+        for (const target of localImports(plan, local, read(local))) {
+          const owner = ownerOf(target);
+          if (owner !== home && families.packages[owner]?.kind === 'family') found.add(owner);
+        }
+        // A family already extracted is imported by its package name.
+        for (const match of read(local).matchAll(/['"]@lostgradient\/([a-z0-9-]+)[/'"]/g)) {
+          const name = match[1] ?? '';
+          if (name !== home && families.packages[name]?.kind === 'family') found.add(name);
+        }
+      }
+      testDependencyCache.set(home, found);
+    }
+    return found;
+  };
   const extractedAfter = (needed: string, family: string): boolean => {
     if (needed === 'core') return true;
     const entry = families.packages[needed];
@@ -540,9 +744,12 @@ function planExamples(plan: Plan, layer: number): void {
   for (const local of core) {
     if (!isTestFile(local) || !CODE_FILE.test(local)) continue;
     const component = /^src\/components\/([^/]+)\//.exec(local)?.[1];
-    if (component === undefined) continue;
-    // A test of the component's directory, whether the map gives it to the family or to core.
-    const family = ownerOf(`src/components/${component}/${component}.svelte`);
+    // A test of the component's directory, whether the map gives it to the family or to core; or a
+    // test elsewhere (`src/test/`) that the map gives a family as one of its modules.
+    const family =
+      component === undefined
+        ? ownerOf(local)
+        : ownerOf(`src/components/${component}/${component}.svelte`);
     const home = families.packages[family]?.kind === 'family' ? family : undefined;
     if (home === undefined || !layerFamilies.has(home)) continue;
     // What it needs: the owner of every source module it reaches through test files.
@@ -553,6 +760,12 @@ function planExamples(plan: Plan, layer: number): void {
       const file = queue.shift() as string;
       const text = read(file);
       if (/(['"])@lostgradient\/cinder(?:\/[^'"]*)?\1/.test(text)) needsLater = true;
+      // A path it reads that its family will not hold or depend on is a dependency no manifest
+      // declares: only the examples workspace may read across families.
+      const readable = readableFrom(plan, home, ownerOf, testDependenciesOf(home));
+      if (unreadableReads(text, `${CORE}/${file}`, readable, { skipImports: true }).length > 0) {
+        needsLater = true;
+      }
       for (const target of localImports(plan, file, text)) {
         if (seen.has(target)) continue;
         seen.add(target);
@@ -578,6 +791,14 @@ function planExamples(plan: Plan, layer: number): void {
     if (component === undefined) continue;
     if (layerFamilies.has(ownerOf(`src/components/${component}/${component}.svelte`))) {
       moving.add(move.file);
+    }
+  }
+  // The stage past the last family layer (`--layer 9`) empties core's `src/components`: what is
+  // left there is a test of several families at once (no component directory remains to hold
+  // it), so it joins the examples workspace beside the other cross-family tests.
+  if (layer >= families.layers.length - 1) {
+    for (const local of core) {
+      if (local.startsWith('src/components/')) moving.add(local);
     }
   }
   // The tests that import or build a moving file move with it, to a fixpoint.
@@ -769,13 +990,99 @@ function familyManifest(name: string, lanes: { fast: boolean; slow: boolean }): 
     scripts: {
       types: scripts['types'] ?? '',
       metadata: `bun ${TOOLING_SCRIPTS}/generate-component-artifacts.ts --package-root .`,
-      lint: `${scripts['lint']} && bun ${TOOLING_SCRIPTS}/generate-component-artifacts.ts --package-root . --check`,
+      lint: `${scripts['lint']} && bun ${TOOLING_SCRIPTS}/generate-component-artifacts.ts --package-root . --check && bun ${TOOLING_SCRIPTS}/check-cross-package-reads.ts`,
       typecheck:
         'svelte-check --workspace . --tsconfig ./tsconfig.browser.json --fail-on-warnings && svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings',
       ...testScripts,
       'lint:fix': scripts['lint:fix'] ?? '',
     },
   };
+}
+
+/**
+ * Brings a workspace's test scripts, and the commands its README lists, in line with the tests it
+ * holds after a move: a lane with no test gets no script (`bun test` fails when it finds none),
+ * and a lane with one gets the script every workspace of the split shares.
+ */
+function syncTestScripts(plan: Plan, workspace: Workspace): void {
+  const path = `${workspace.directory}/package.json`;
+  const manifest = readJson<Manifest>(plan.root, path);
+  const tests = [
+    ...new Bun.Glob('src/**/*.test.ts').scanSync({ cwd: join(plan.root, workspace.directory) }),
+  ];
+  const isSlow = (file: string) => /\.(?:slow|integration)\.test\.ts$/.test(file);
+  const lanes = { fast: tests.some((file) => !isSlow(file)), slow: tests.some(isSlow) };
+  const shared = examplesManifest().scripts ?? {};
+  const scripts: Record<string, string> = {};
+  for (const [name, command] of Object.entries(manifest.scripts ?? {})) {
+    if (name === 'test' && !lanes.fast) continue;
+    if (name === 'test:slow' && !lanes.slow) continue;
+    scripts[name] = command;
+    if (name === 'test' && lanes.slow && manifest.scripts?.['test:slow'] === undefined) {
+      scripts['test:slow'] = shared['test:slow'] ?? '';
+    }
+  }
+  if (lanes.fast && scripts['test'] === undefined) scripts['test'] = shared['test'] ?? '';
+  if (lanes.slow && scripts['test:slow'] === undefined) {
+    scripts['test:slow'] = shared['test:slow'] ?? '';
+  }
+  manifest.scripts = scripts;
+  writeText(plan, path, `${JSON.stringify(manifest, null, 2)}\n`);
+  const readme = `${workspace.directory}/README.md`;
+  if (existsSync(join(plan.root, readme))) {
+    const text = readFileSync(join(plan.root, readme), 'utf8');
+    const updated = text.replace(
+      /```bash\n(?:bun run [^\n]+\n)+```/,
+      readmeCommands(lanes).slice(readmeCommands(lanes).indexOf('```bash')).trimEnd(),
+    );
+    writeText(plan, readme, updated);
+  }
+}
+
+/**
+ * The files of a new family workspace, as `[path below the workspace, content]`: what the
+ * `families` stage writes, for `create-component.ts` to write for a component with no family yet.
+ * The family's entries name the component's barrel; its stylesheet entry starts empty, since a
+ * new component has no stylesheet until it is written.
+ */
+export function familyScaffoldFiles(
+  name: string,
+  components: readonly string[],
+  generated: readonly { path: string; content: string }[] = [],
+): { path: string; content: string }[] {
+  const lanes = { fast: true, slow: false };
+  const workspace: Workspace = {
+    name,
+    directory: `components/${name}`,
+    packageName: `${SCOPE}${name}`,
+  };
+  const others = [
+    { path: 'tsconfig.json', content: TSCONFIG },
+    { path: 'tsconfig.browser.json', content: TSCONFIG_BROWSER },
+    { path: 'bunfig.toml', content: BUNFIG },
+    { path: 'src/ambient.d.ts', content: AMBIENT },
+    { path: 'README.md', content: familyReadme(workspace, components, lanes) },
+    {
+      path: 'src/index.ts',
+      content: `/** The components of \`${workspace.packageName}\`, which \`${CORE_PACKAGE}\` re-exports from its root. */\n${components
+        .toSorted()
+        .map(
+          (component) =>
+            `export { default as ${pascalName(component)} } from './components/${component}/index.ts';`,
+        )
+        .join('\n')}\n`,
+    },
+    {
+      path: 'src/styles/index.css',
+      content: `/* The stylesheets of \`${workspace.packageName}\`, in Cinder's cascade order. */\n`,
+    },
+  ];
+  // The manifest declares what the workspace's own files and the generated component's import.
+  const manifest = {
+    ...familyManifest(name, lanes),
+    ...scaffoldDependencies(name, [...others, ...generated]),
+  };
+  return [{ path: 'package.json', content: `${JSON.stringify(manifest, null, 2)}\n` }, ...others];
 }
 
 function scaffold(plan: Plan, workspace: Workspace): void {
@@ -862,18 +1169,30 @@ function importedPackages(
   plan: Plan,
   directory: string,
 ): { runtime: Set<string>; development: Set<string> } {
-  const runtime = new Set<string>();
-  const development = new Set<string>();
   const files = [
     ...new Bun.Glob('src/**/*.{ts,svelte,css}').scanSync({ cwd: join(plan.root, directory) }),
   ];
-  for (const file of files) {
+  return packagesImportedBy(
+    files.map((file) => ({
+      path: file,
+      text: readFileSync(join(plan.root, directory, file), 'utf8'),
+    })),
+  );
+}
+
+/** The bare packages some files import, split by source and test files; a pure read of their text. */
+function packagesImportedBy(files: readonly { path: string; text: string }[]): {
+  runtime: Set<string>;
+  development: Set<string>;
+} {
+  const runtime = new Set<string>();
+  const development = new Set<string>();
+  for (const { path, text: source } of files) {
+    if (!/\.(?:ts|svelte|css)$/.test(path)) continue;
     // Comments name no import: a block comment, or a line comment's whole line ("the difference
     // from 'stick-to-bottom'" would otherwise read as an import of a package of that name).
-    const text = readFileSync(join(plan.root, directory, file), 'utf8')
-      .replaceAll(/\/\*[\s\S]*?\*\//g, '')
-      .replaceAll(/^\s*\/\/.*$/gm, '');
-    const target = isTestFile(file) ? development : runtime;
+    const text = source.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/^\s*\/\/.*$/gm, '');
+    const target = isTestFile(path) ? development : runtime;
     for (const match of text.matchAll(SPECIFIER)) {
       const name = packageNameOf(match[3] ?? '');
       if (name !== undefined) target.add(name);
@@ -889,6 +1208,14 @@ function sortRecord(record: Record<string, string>): Record<string, string> {
 
 /** Every range a dependency is declared with across the workspaces this run reads. */
 function knownRanges(plan: Plan): Map<string, string> {
+  return declaredRanges(
+    plan.root,
+    [...plan.workspaces.values()].map((workspace) => workspace.packageName),
+  );
+}
+
+/** Every range the shared workspaces declare, and `workspace:*` for each workspace named. */
+function declaredRanges(root: string, workspacePackages: readonly string[]): Map<string, string> {
   const ranges = new Map<string, string>();
   const sources = [
     'components/core',
@@ -898,15 +1225,14 @@ function knownRanges(plan: Plan): Map<string, string> {
     'testing/testing',
   ];
   for (const directory of sources) {
-    const manifest = readJson<Manifest>(plan.root, `${directory}/package.json`);
+    const manifest = readJson<Manifest>(root, `${directory}/package.json`);
     for (const record of [manifest.dependencies, manifest.devDependencies]) {
       for (const [name, range] of Object.entries(record ?? {}))
         if (!ranges.has(name)) ranges.set(name, range);
     }
     ranges.set(manifest.name, 'workspace:*');
   }
-  for (const workspace of plan.workspaces.values())
-    ranges.set(workspace.packageName, 'workspace:*');
+  for (const packageName of workspacePackages) ranges.set(packageName, 'workspace:*');
   return ranges;
 }
 
@@ -926,9 +1252,9 @@ const TOOL_DEPENDENCIES = [
 ];
 
 /** The package names of the verification workspaces, `testing/*`. */
-function verificationWorkspaces(plan: Plan): string[] {
-  return [...new Bun.Glob('testing/*/package.json').scanSync({ cwd: plan.root })].map(
-    (path) => readJson<Manifest>(plan.root, path).name,
+function verificationWorkspaces(root: string): string[] {
+  return [...new Bun.Glob('testing/*/package.json').scanSync({ cwd: root })].map(
+    (path) => readJson<Manifest>(root, path).name,
   );
 }
 
@@ -943,14 +1269,36 @@ function writeManifest(
   const { runtime, development } = importedPackages(plan, workspace.directory);
   runtime.delete(workspace.packageName);
   development.delete(workspace.packageName);
-  // A verification workspace (`testing/*`) is only ever a development dependency, even when a test
-  // helper not named as a test (`navigation-bar-test-helpers.ts`) is what imports it.
-  for (const name of verificationWorkspaces(plan)) {
-    if (runtime.delete(name)) development.add(name);
-  }
   if (workspace.name === 'examples') {
     // The examples mount components of every family, through core's root.
     runtime.add(CORE_PACKAGE);
+  }
+  const records = declarationRecords(
+    { runtime, development },
+    ranges,
+    verificationWorkspaces(plan.root),
+    workspace.directory,
+  );
+  manifest.dependencies = records.dependencies;
+  manifest.devDependencies = records.devDependencies;
+  addExportPatterns(plan, workspace, manifest);
+  writeText(plan, path, `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+/**
+ * The `dependencies` and `devDependencies` a workspace declares for the packages its files import.
+ */
+function declarationRecords(
+  imports: { runtime: Set<string>; development: Set<string> },
+  ranges: ReadonlyMap<string, string>,
+  verification: readonly string[],
+  owner: string,
+): { dependencies: Record<string, string>; devDependencies: Record<string, string> } {
+  const { runtime, development } = imports;
+  // A verification workspace (`testing/*`) is only ever a development dependency, even when a test
+  // helper not named as a test (`navigation-bar-test-helpers.ts`) is what imports it.
+  for (const name of verification) {
+    if (runtime.delete(name)) development.add(name);
   }
   runtime.add('svelte');
   for (const tool of TOOL_DEPENDENCIES) if (!runtime.has(tool)) development.add(tool);
@@ -963,22 +1311,44 @@ function writeManifest(
   const range = (name: string) => {
     const value = ranges.get(name);
     if (value === undefined)
-      throw new Error(`${workspace.directory} imports ${name}, which no workspace declares.`);
+      throw new Error(`${owner} imports ${name}, which no workspace declares.`);
     return value;
   };
-  manifest.dependencies = sortRecord(
-    Object.fromEntries([...runtime].map((name) => [name, range(name)])),
-  );
-  // A test may hold an import as text, the fixture of a check that reads source
-  // (`import('some-dev-only-package')`). Core declared every package its tests really import, so a
-  // test's specifier no workspace declares is such text, not a dependency.
-  manifest.devDependencies = sortRecord(
-    Object.fromEntries(
-      [...development].filter((name) => ranges.has(name)).map((name) => [name, range(name)]),
+  return {
+    dependencies: sortRecord(Object.fromEntries([...runtime].map((name) => [name, range(name)]))),
+    // A test may hold an import as text, the fixture of a check that reads source
+    // (`import('some-dev-only-package')`). Core declared every package its tests really import, so a
+    // test's specifier no workspace declares is such text, not a dependency.
+    devDependencies: sortRecord(
+      Object.fromEntries(
+        [...development].filter((name) => ranges.has(name)).map((name) => [name, range(name)]),
+      ),
     ),
+  };
+}
+
+/**
+ * The dependencies a new family's manifest declares for the files `create-component` generates
+ * (the component, its test, the family's barrel): read from what those files import, so a
+ * template that gains an import gains its declaration.
+ */
+export function scaffoldDependencies(
+  name: string,
+  files: readonly { path: string; content: string }[],
+  root: string = REPOSITORY_ROOT,
+): { dependencies: Record<string, string>; devDependencies: Record<string, string> } {
+  const imports = packagesImportedBy(files.map(({ path, content }) => ({ path, text: content })));
+  imports.runtime.delete(`${SCOPE}${name}`);
+  imports.development.delete(`${SCOPE}${name}`);
+  const packageNames = [
+    ...new Bun.Glob('{components,testing,packages}/*/package.json').scanSync({ cwd: root }),
+  ].map((path) => readJson<Manifest>(root, path).name);
+  return declarationRecords(
+    imports,
+    declaredRanges(root, packageNames),
+    verificationWorkspaces(root),
+    `components/${name}`,
   );
-  addExportPatterns(plan, workspace, manifest);
-  writeText(plan, path, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
 /** Adds the `./<dir>/*` subpath patterns other packages import a workspace's files through. */
@@ -994,6 +1364,26 @@ function addExportPatterns(plan: Plan, workspace: Workspace, manifest: Manifest)
 }
 
 /**
+ * Forgets the subpath patterns of `workspace` that no file imports once the moves are done: a file
+ * that imported `@lostgradient/cinder/_internal/x` may itself have moved on to a family, and an
+ * export nothing imports only widens the package's surface.
+ */
+function dropUnimportedPatterns(plan: Plan, workspace: Workspace): void {
+  const patterns = plan.exportPatterns.get(workspace.name);
+  if (patterns === undefined || patterns.size === 0) return;
+  const unimported = new Set(patterns);
+  for (const file of repositoryFiles(plan.root)) {
+    if (unimported.size === 0) break;
+    if (!CODE_FILE.test(file) || file.startsWith('documentation/')) continue;
+    const source = readFileSync(join(plan.root, file), 'utf8');
+    for (const directory of unimported) {
+      if (source.includes(`${workspace.packageName}/${directory}/`)) unimported.delete(directory);
+    }
+  }
+  for (const directory of unimported) patterns.delete(directory);
+}
+
+/**
  * Core's manifest: each extracted family is a workspace dependency; a package only a moved
  * family imported (`qrcode`, with its `@types/qrcode`) leaves core; export patterns added.
  */
@@ -1002,7 +1392,9 @@ function writeCoreManifest(plan: Plan): void {
   const manifest = readJson<Manifest>(plan.root, path);
   const dependencies = { ...manifest.dependencies };
   const devDependencies = { ...manifest.devDependencies };
-  const { runtime: coreImports } = importedPackages(plan, CORE);
+  // A package a core test or fixture still imports stays too (the last layer leaves only those).
+  const { runtime, development } = importedPackages(plan, CORE);
+  const coreImports = new Set([...runtime, ...development]);
   for (const workspace of plan.workspaces.values()) {
     if (['core', 'examples', 'tooling'].includes(workspace.name)) continue;
     dependencies[workspace.packageName] = 'workspace:*';
@@ -1015,7 +1407,16 @@ function writeCoreManifest(plan: Plan): void {
   }
   manifest.dependencies = sortRecord(dependencies);
   if (manifest.devDependencies !== undefined) manifest.devDependencies = devDependencies;
+  dropUnimportedPatterns(plan, plan.workspaces.get('core') as Workspace);
   addExportPatterns(plan, plan.workspaces.get('core') as Workspace, manifest);
+  // The last layer empties core's `src/components`: an export that points into it names nothing.
+  if (!existsSync(join(plan.root, CORE, 'src/components'))) {
+    manifest.exports = Object.fromEntries(
+      Object.entries(manifest.exports ?? {}).filter(
+        ([, target]) => typeof target !== 'string' || !target.startsWith('./src/components/'),
+      ),
+    );
+  }
   writeText(plan, path, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
@@ -1034,31 +1435,50 @@ function writeToolingExports(plan: Plan): void {
 
 /** Moves each allowlist entry whose file moved to the allowlist of the package that holds it. */
 function shardAllowlists(plan: Plan): void {
-  const source = `${CORE}/${ALLOWLIST}`;
-  if (!existsSync(join(plan.root, source))) return;
-  const core = readJson<{ description: string; entries: { file: string }[] }>(plan.root, source);
-  const kept: { file: string }[] = [];
-  const moved = new Map<string, { file: string }[]>();
-  for (const entry of core.entries) {
-    const target = plan.moves.get(`${CORE}/${entry.file}`);
-    const workspace = target === undefined ? undefined : holder(plan, target);
-    if (workspace === undefined || workspace.name === 'core') {
-      kept.push(entry);
-      continue;
+  // Each workspace's allowlist is read before any is written, so an entry moves once.
+  const sources = [...plan.workspaces.values()]
+    .filter((workspace) => existsSync(join(plan.root, workspace.directory, ALLOWLIST)))
+    .map((workspace) => ({
+      directory: workspace.directory,
+      allowlist: readJson<{ description: string; entries: { file: string }[] }>(
+        plan.root,
+        `${workspace.directory}/${ALLOWLIST}`,
+      ),
+    }));
+  const arrivals = new Map<string, { description: string; entries: { file: string }[] }>();
+  const kept = new Map<string, { file: string }[]>();
+  for (const { directory, allowlist } of sources) {
+    for (const entry of allowlist.entries) {
+      const target = plan.moves.get(`${directory}/${entry.file}`);
+      const workspace = target === undefined ? undefined : holder(plan, target);
+      if (target === undefined || workspace === undefined || workspace.directory === directory) {
+        kept.set(directory, [...(kept.get(directory) ?? []), entry]);
+        continue;
+      }
+      const arrival = arrivals.get(workspace.directory) ?? {
+        description: allowlist.description,
+        entries: [],
+      };
+      arrival.entries.push({ ...entry, file: target.slice(workspace.directory.length + 1) });
+      arrivals.set(workspace.directory, arrival);
     }
-    moved.set(workspace.directory, [...(moved.get(workspace.directory) ?? []), entry]);
   }
-  if (moved.size === 0) return;
-  writeText(plan, source, `${JSON.stringify({ ...core, entries: kept }, null, 2)}\n`);
-  for (const [directory, entries] of moved) {
-    const path = `${directory}/${ALLOWLIST}`;
-    const existing = existsSync(join(plan.root, path))
-      ? readJson<{ entries: { file: string }[] }>(plan.root, path).entries
-      : [];
+  if (arrivals.size === 0) return;
+  for (const { directory, allowlist } of sources) {
+    const entries = [...(kept.get(directory) ?? []), ...(arrivals.get(directory)?.entries ?? [])];
+    if (entries.length === allowlist.entries.length && !arrivals.has(directory)) continue;
     writeText(
       plan,
-      path,
-      `${JSON.stringify({ description: core.description, entries: [...existing, ...entries] }, null, 2)}\n`,
+      `${directory}/${ALLOWLIST}`,
+      `${JSON.stringify({ ...allowlist, entries }, null, 2)}\n`,
+    );
+    arrivals.delete(directory);
+  }
+  for (const [directory, { description, entries }] of arrivals) {
+    writeText(
+      plan,
+      `${directory}/${ALLOWLIST}`,
+      `${JSON.stringify({ description, entries }, null, 2)}\n`,
     );
   }
 }
@@ -1222,9 +1642,10 @@ function applyMoves(plan: Plan): void {
   // Remove the directories the moves emptied.
   const directories = new Set<string>();
   for (const from of plan.moves.keys()) {
+    // Up to, not including, the workspace's own directory.
     for (
       let directory = posix.dirname(from);
-      directory.startsWith(`${CORE}/`);
+      directory.split('/').length > 2 && directory.startsWith('components/');
       directory = posix.dirname(directory)
     ) {
       directories.add(directory);
@@ -1276,6 +1697,8 @@ export async function extract(
       packageName: EXAMPLES_PACKAGE,
     });
     planExamples(plan, stage.layer);
+  } else if (stage.kind === 'reads') {
+    planReads(plan);
   } else {
     for (const name of plan.selected) {
       plan.workspaces.set(name, {
@@ -1293,6 +1716,15 @@ export async function extract(
   }
 
   const created = stage.kind === 'examples' ? ['examples'] : plan.selected;
+  // The workspaces a move empties of a test or fills with one: their manifests follow their files.
+  const changed = new Set<string>();
+  if (stage.kind === 'reads') {
+    changed.add('examples');
+    for (const from of plan.moves.keys()) {
+      const name = /^components\/([^/]+)\//.exec(from)?.[1];
+      if (name !== undefined) changed.add(name);
+    }
+  }
   if (stage.kind === 'families') recordCssOrder(plan);
   for (const name of created) scaffold(plan, plan.workspaces.get(name) as Workspace);
   applyMoves(plan);
@@ -1305,13 +1737,21 @@ export async function extract(
   for (const file of after) {
     if (!existsSync(join(root, file)) || file.includes('node_modules/')) continue;
     if (TEXT_FILE.test(file)) rewriteMentions(plan, file);
+    rewriteMarkdownLinks(plan, file);
   }
 
   const ranges = knownRanges(plan);
   for (const workspace of plan.workspaces.values()) {
     if (workspace.name === 'core' || workspace.exactExports === true) continue;
-    if (!created.includes(workspace.name) && !plan.exportPatterns.has(workspace.name)) continue;
+    if (
+      !created.includes(workspace.name) &&
+      !changed.has(workspace.name) &&
+      !plan.exportPatterns.has(workspace.name)
+    ) {
+      continue;
+    }
     writeManifest(plan, workspace, ranges);
+    if (changed.has(workspace.name)) syncTestScripts(plan, workspace);
   }
   writeCoreManifest(plan);
   writeToolingExports(plan);
@@ -1381,17 +1821,22 @@ async function main(argv: string[]): Promise<number> {
   });
   const kind = positionals[0];
   const layer = Number(values.layer ?? Number.NaN);
-  if ((kind !== 'examples' && kind !== 'families') || !Number.isInteger(layer)) {
+  if (
+    (kind !== 'reads' && kind !== 'examples' && kind !== 'families') ||
+    (kind !== 'reads' && !Number.isInteger(layer))
+  ) {
     process.stderr.write(
-      'Usage: extract-families.ts <examples|families> --layer <n> [--half 1|2] [--dry-run]\n',
+      'Usage: extract-families.ts <examples|families> --layer <n> [--half 1|2] [--dry-run]\n       extract-families.ts reads [--dry-run]\n',
     );
     return 2;
   }
   const half = values.half === undefined ? undefined : (Number(values.half) as 1 | 2);
   const stage: Stage =
-    kind === 'examples'
-      ? { kind, layer }
-      : { kind, layer, ...(half === undefined ? {} : { half }) };
+    kind === 'reads'
+      ? { kind }
+      : kind === 'examples'
+        ? { kind, layer }
+        : { kind, layer, ...(half === undefined ? {} : { half }) };
   const result = await extract(REPOSITORY_ROOT, stage, {
     dryRun: values['dry-run'],
     install: !values['no-install'],

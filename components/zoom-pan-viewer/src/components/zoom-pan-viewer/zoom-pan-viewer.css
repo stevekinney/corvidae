@@ -1,0 +1,85 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '@lostgradient/button/components/button/button.css';
+@layer cinder.components {
+  .cinder-zoom-pan-viewer {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-block-size: 12rem;
+    outline: none;
+    /* A bounded viewport: in light the surface is the page's own white, so without an edge the
+       viewer is invisible and its controls and caption float on the page. */
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
+    border-radius: var(--cinder-radius-surface);
+    background: var(--cinder-surface);
+    touch-action: none;
+  }
+  .cinder-zoom-pan-viewer
+    :where(
+      button,
+      a,
+      input,
+      textarea,
+      select,
+      [contenteditable='true'],
+      [role='button'],
+      [role='link']
+    ) {
+    touch-action: auto;
+  }
+  .cinder-zoom-pan-viewer:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+  @media (forced-colors: active) {
+    .cinder-zoom-pan-viewer:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: calc(-1 * var(--cinder-ring-width));
+      box-shadow: none;
+    }
+  }
+  /* The area the content moves in: it takes what the controls leave and clips the zoomed content,
+     so nothing paints under the controls. */
+  .cinder-zoom-pan-viewer__stage {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow: hidden;
+  }
+  /* Content wider than the stage fades out at the inline end, so a diagram cut at the edge reads as
+     something to pan to. The stage keeps content at its own size (legible labels), so the cue is
+     the signal; it is drawn only while the content overflows. */
+  .cinder-zoom-pan-viewer__stage[data-cinder-clipped] {
+    mask-image: linear-gradient(to right, black calc(100% - var(--cinder-space-12)), transparent);
+  }
+  .cinder-zoom-pan-viewer__stage[data-cinder-clipped]:is([dir='rtl'], [dir='rtl'] *) {
+    mask-image: linear-gradient(to left, black calc(100% - var(--cinder-space-12)), transparent);
+  }
+  /* A coarse pointer gets the touch-sized controls. */
+  @media (pointer: coarse) {
+    .cinder-zoom-pan-viewer__controls > * {
+      min-inline-size: 2.75rem;
+      min-block-size: 2.75rem;
+    }
+  }
+  /* No layer promotion: a promoted layer keeps the content as a bitmap at its first scale, so a
+     zoomed diagram was an upscaled, soft image. Left alone, the browser rasterises at the zoomed
+     scale. */
+  .cinder-zoom-pan-viewer__viewport {
+    transform-origin: center;
+    user-select: none;
+    /* The content keeps its own size: a block that took the stage's width shrank a fixed-size
+       diagram to fit a phone, and its 16px labels to 8px. Content wider than the stage is panned,
+       and content narrower than it sits in the middle, not against the inline-start edge. */
+    inline-size: max-content;
+    margin-inline: auto;
+  }
+  /* A bar above the content, at the inline end: the buttons never overlay the diagram's corner. */
+  .cinder-zoom-pan-viewer__controls {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    gap: var(--cinder-space-2);
+    padding: var(--cinder-space-2);
+  }
+}

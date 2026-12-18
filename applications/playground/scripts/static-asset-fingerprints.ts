@@ -97,6 +97,38 @@ function rewriteReferences(
   return rewritten;
 }
 
+// Svelte injects scoped CSS into each document. Extracting it through the route
+// bundle would also load styles for examples the reader hasn't opened.
+async function minifyComponentStyles(html: string): Promise<string> {
+  let css = '';
+  return new HTMLRewriter()
+    .on('style[id^="svelte-"]', {
+      async text(chunk) {
+        css += chunk.text;
+        if (!chunk.lastInTextNode) {
+          chunk.remove();
+          return;
+        }
+        // Keep URLs relative to the document. Bun caches virtual inputs by path.
+        const path = join(import.meta.dir, `${Bun.hash(css)}.css`);
+        const result = await Bun.build({
+          entrypoints: [path],
+          files: { [path]: css },
+          external: ['*'],
+          target: 'browser',
+          minify: true,
+        });
+        if (!result.success)
+          throw new AggregateError(result.logs, 'Could not minify component CSS');
+        const output = await result.outputs[0]!.text();
+        chunk.replace(output.replaceAll('</', '<\\/'), { html: true });
+        css = '';
+      },
+    })
+    .transform(new Response(html))
+    .text();
+}
+
 /**
  * Replaces every emitted JS, CSS, font, and image with an URL containing the
  * complete static asset set's SHA-256 digest. A shared digest ensures that an
@@ -133,7 +165,8 @@ export async function fingerprintStaticAssets(
     if (!textualAsset(filePath)) continue;
     const sourceUrl = outputUrl(outputDirectory, filePath);
     const contents = await readFile(filePath, 'utf8');
-    const rewritten = rewriteReferences(contents, sourceUrl, fingerprintedUrlBySourceUrl);
+    const source = extname(filePath) === '.html' ? await minifyComponentStyles(contents) : contents;
+    const rewritten = rewriteReferences(source, sourceUrl, fingerprintedUrlBySourceUrl);
     if (rewritten !== contents) await writeFile(filePath, rewritten);
   }
 

@@ -235,10 +235,22 @@ function writeComponent(
   write(join(metadataRoot, name, 'variables.json'), JSON.stringify({ variables: [] }));
 }
 
-function writePackage(root: string, name: string, dependencies: Record<string, string> = {}): void {
+function writePackage(
+  root: string,
+  name: string,
+  components: readonly string[],
+  dependencies: Record<string, string> = {},
+): void {
+  // The package declares its components: the manifest generator reads no directory tree.
   write(
     join(root, 'package.json'),
-    JSON.stringify({ name, type: 'module', exports: { '.': './src/index.ts' }, dependencies }),
+    JSON.stringify({
+      name,
+      type: 'module',
+      exports: { '.': './src/index.ts' },
+      dependencies,
+      components,
+    }),
   );
   write(join(root, 'src', 'index.ts'), 'export {};\n');
   write(
@@ -269,10 +281,12 @@ export async function createSyntheticSources(): Promise<SyntheticSources> {
   const chatRoot = join(repositoryRoot, 'components', 'chat');
   const editorRoot = join(repositoryRoot, 'components', 'editor');
 
-  writePackage(coreRoot, '@lostgradient/cinder', { '@lostgradient/family': 'workspace:*' });
-  writePackage(familyRoot, '@lostgradient/family');
-  writePackage(chatRoot, SYNTHETIC_CHAT_PACKAGE_NAME);
-  writePackage(editorRoot, '@lostgradient/editor');
+  writePackage(coreRoot, '@lostgradient/cinder', SYNTHETIC_COMPONENTS.cinder, {
+    '@lostgradient/family': 'workspace:*',
+  });
+  writePackage(familyRoot, '@lostgradient/family', SYNTHETIC_COMPONENTS.family);
+  writePackage(chatRoot, SYNTHETIC_CHAT_PACKAGE_NAME, SYNTHETIC_COMPONENTS.chat);
+  writePackage(editorRoot, '@lostgradient/editor', SYNTHETIC_COMPONENTS.editor);
   mkdirSync(join(coreRoot, 'node_modules', '@lostgradient'), { recursive: true });
   symlinkSync(familyRoot, join(coreRoot, 'node_modules', '@lostgradient', 'family'));
 

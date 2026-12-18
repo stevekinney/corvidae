@@ -16,7 +16,10 @@ const tokens = await Bun.file(
   new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')),
 ).text();
 const stackedListItem = await Bun.file(
-  new URL('../components/stacked-list-item/stacked-list-item.css', import.meta.url),
+  new URL(
+    '../../../data-list/src/components/stacked-list-item/stacked-list-item.css',
+    import.meta.url,
+  ),
 ).text();
 
 /** The body of the one `@media (pointer: coarse)` block in foundation.css. */
