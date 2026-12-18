@@ -213,13 +213,13 @@ export interface ScheduleActivities {
 }
 
 /** The Run `bureauScheduledRunEnded` reads. */
-export interface ScheduledRunRead {
+interface ScheduledRunRead {
   readonly scope: string;
   /** The Run's reference, `<Workflow ID>@<Run ID>`. */
   readonly runId: string;
 }
 
 /** What `bureauStartScheduledRun` did: the Run it started, or why it started none. */
-export type ScheduledRunStarted =
+type ScheduledRunStarted =
   | { readonly outcome: 'started'; readonly runId: string; readonly sessionId: string }
   | { readonly outcome: 'not-started'; readonly reason: string };

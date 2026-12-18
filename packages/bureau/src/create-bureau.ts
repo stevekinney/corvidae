@@ -5150,7 +5150,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     subscribeEventHistory: subscribeToEventHistory,
   });
   // COR-3185: an execution engine that runs its own repeating schedules holds every agent schedule.
-  const routedSchedules = routeEngineSchedules(weftSchedules, selectedExecution?.schedules, {
+  const routedSchedules = routeEngineSchedules(weftSchedules, selectedExecution, {
     created: announceEngineScheduleCreated,
     transitioned: recordEngineScheduleTransition,
     updated: recordScheduleUpdated,

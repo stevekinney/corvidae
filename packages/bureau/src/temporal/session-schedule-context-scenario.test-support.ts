@@ -38,10 +38,15 @@ async function sessionOf(runId: string) {
   const [workflowId, executionRunId] = runId.split('@');
   assert(workflowId !== undefined && executionRunId !== undefined);
   const handle = environment.client.workflow.getHandle(workflowId, executionRunId);
-  await waitUntil(async () => (await handle.describe()).status.name === 'COMPLETED', {
-    message: `Run ${runId} to complete`,
-  });
-  const identity = (await handle.describe()).memo?.['bureauAgentSession'] as
+  await waitUntil(
+    async () => {
+      const description = await handle.describe();
+      return description.status.name === 'COMPLETED';
+    },
+    { message: `Run ${runId} to complete` },
+  );
+  const description = await handle.describe();
+  const identity = description.memo?.['bureauAgentSession'] as
     { sessionId?: string; recurringScheduleId?: string; incarnation?: string } | undefined;
   assert(identity !== undefined);
   return identity;
@@ -140,7 +145,8 @@ try {
       const listed = await bureau.schedules.list({ limit: 1 });
       assert.equal(listed?.total, 2);
       assert.equal(listed?.items.length, 1);
-      assert.deepEqual((await other.schedules.list())?.items, []);
+      const othersListed = await other.schedules.list();
+      assert.deepEqual(othersListed?.items, []);
       assert.equal(await other.schedules.get(continuing.id), null);
       assert.equal(await other.ownerOf({ kind: 'schedule', id: continuing.id }), undefined);
       assert.equal(await bureau.ownerOf({ kind: 'schedule', id: continuing.id }), principal);

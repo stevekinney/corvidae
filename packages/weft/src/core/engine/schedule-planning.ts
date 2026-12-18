@@ -13,6 +13,7 @@ export {
   nextRunnableOccurrence,
   withoutSkip,
 } from './schedule-controls.ts';
+export { scheduleLateAfterMilliseconds, type ScheduleLatenessSource } from './schedule-lateness.ts';
 export {
   describeMissedFires,
   gapMisses,
@@ -31,11 +32,7 @@ export {
   type ScheduleTick,
 } from './schedule-occurrence.ts';
 export { scheduleAfterWork, type PlannedScheduleTimerWork } from './schedule-timer-occurrence.ts';
-export {
-  planScheduleTimerWork,
-  scheduleLateAfterMilliseconds,
-  type ScheduleLatenessSource,
-} from './schedule-timer.ts';
+export { planScheduleTimerWork } from './schedule-timer.ts';
 export { survivingSkips, updatedNextFireAt } from './schedule-update-cadence.ts';
 export { resolveScheduleTimeZone, toScheduleSummary } from './schedules.ts';
 export { matchesScheduleFilter, paginateScheduleSummaries } from './state-utilities.ts';

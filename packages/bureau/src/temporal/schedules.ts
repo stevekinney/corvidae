@@ -63,7 +63,7 @@ function digest(value: unknown): string {
 }
 
 /** What the driver knows of a context a schedule names: its owner and the agent it runs. */
-export interface ScheduledContext {
+interface ScheduledContext {
   readonly principal: string;
   readonly agentName: string | undefined;
 }
@@ -500,7 +500,8 @@ export function createTemporalSchedules(
       return found === undefined ? null : rows;
     },
     async agentName(scheduleId) {
-      return (await find(scheduleId))?.record.schedule.input.agentName;
+      const found = await find(scheduleId);
+      return found?.record.schedule.input.agentName;
     },
     async inputPreview(scheduleId) {
       const found = await find(scheduleId);

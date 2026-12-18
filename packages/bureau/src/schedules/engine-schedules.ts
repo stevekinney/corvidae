@@ -10,7 +10,7 @@ import type {
   ScheduleRevisionGuard,
 } from '../bureau-types/schedules';
 import type { ScheduleTransitionKind } from '../schedule-transition-outbox';
-import type { AgentExecutionSchedules } from '../weft-execution-driver';
+import type { AgentExecutionDriver } from '../weft-execution-driver';
 
 /**
  * How the Bureau records a change the engine committed to one of its schedules, as it records one
@@ -61,9 +61,10 @@ export interface RoutedSchedules {
  */
 export function routeEngineSchedules(
   weft: BureauSchedules,
-  engine: AgentExecutionSchedules | undefined,
+  execution: Pick<AgentExecutionDriver, 'schedules'> | undefined,
   records: EngineScheduleRecords,
 ): RoutedSchedules {
+  const engine = execution?.schedules;
   if (engine === undefined) return { schedules: weft, createFrom: undefined };
   const owned = (scheduleId: string) => engine.owns(scheduleId);
   const create = async (

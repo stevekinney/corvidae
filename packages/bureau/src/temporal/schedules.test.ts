@@ -62,7 +62,7 @@ function controlledTemporal() {
         temporal.executions.get(blocking.split('@')[0] ?? '')?.status.name !== 'RUNNING';
       let result: ScheduledRunResult;
       if (!blockingEnded && advanced.start.overlap === 'skip') {
-        result = { outcome: 'skipped', blockingRunId: blocking! };
+        result = { outcome: 'skipped', blockingRunId: blocking };
       } else {
         started += 1;
         const workflowId = `bureau-${'0'.repeat(63)}${String(started)}`;
@@ -277,9 +277,10 @@ describe('bureau.schedules on Temporal, beside a Weft-backed Bureau', () => {
           })(),
         );
       }
-      expect(transcripts[1]).toEqual(transcripts[0]!);
+      expect(transcripts[1]).toEqual(transcripts[0]);
       // Nothing of it reached the Temporal-backed Bureau's own Weft engine.
-      expect((await both.engine.bureau.durableEngine()?.listSchedules())?.items).toEqual([]);
+      const onWeft = await both.engine.bureau.durableEngine()?.listSchedules();
+      expect(onWeft?.items).toEqual([]);
       expect(
         [...both.temporal.executions.values()].filter(
           ({ type }) => type === scheduleControllerWorkflowName,
@@ -315,7 +316,7 @@ describe('bureau.schedules on Temporal, beside a Weft-backed Bureau', () => {
           return answered;
         }),
       );
-      expect(answers[1]).toEqual(answers[0]!);
+      expect(answers[1]).toEqual(answers[0]);
       expect(answers[0]!.slice(0, specs.length)).toEqual([
         { answer: Date.parse('2026-10-29T09:00:00.000Z') },
         { answer: Date.parse('2026-10-29T09:15:30.000Z') },

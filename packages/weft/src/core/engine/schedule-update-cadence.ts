@@ -5,8 +5,8 @@
 
 import type { ScheduleState } from '../types.ts';
 import { earliestSkippableOccurrence } from './schedule-controls.ts';
+import type { ScheduleLatenessSource } from './schedule-lateness.ts';
 import { isFiringScheduleOccurrence } from './schedule-occurrence.ts';
-import type { ScheduleLatenessSource } from './schedule-timer.ts';
 
 /**
  * The next wake-up an update leaves the schedule at (COR-1985): none for a cancelled schedule, the

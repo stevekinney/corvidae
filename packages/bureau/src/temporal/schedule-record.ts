@@ -65,12 +65,12 @@ function latenessOf(record: ScheduleRecord): ScheduleLatenessSource {
 }
 
 /** The command an occurrence's Run is started under: one per schedule and occurrence. */
-export function occurrenceCommandId(scheduleId: string, occurrence: number): string {
+function occurrenceCommandId(scheduleId: string, occurrence: number): string {
   return `schedule/${scheduleId}/${occurrence}`;
 }
 
 /** The command the `count`th run a person started now is started under. */
-export function manualCommandId(scheduleId: string, count: number): string {
+function manualCommandId(scheduleId: string, count: number): string {
   return `schedule/${scheduleId}/manual/${count}`;
 }
 
@@ -376,10 +376,9 @@ function applyCommand(
   }
   if ('status' in changed && !('id' in changed)) return { record, outcome: changed };
   // A command that leaves the schedule as it was, as a pause of a paused one, writes nothing.
-  const next = changed as StoredSchedule;
   return {
-    record: withSchedule(record, next),
-    outcome: { status: 'applied', changed: next !== schedule },
+    record: withSchedule(record, changed),
+    outcome: { status: 'applied', changed: changed !== schedule },
   };
 }
 

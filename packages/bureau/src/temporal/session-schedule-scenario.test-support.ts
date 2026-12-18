@@ -138,9 +138,13 @@ async function identityOf(runId: string) {
  */
 async function completed(runId: string) {
   const { handle } = await identityOf(runId);
-  await waitUntil(async () => (await handle.describe()).status.name === 'COMPLETED', {
-    message: `Run ${runId} to complete`,
-  });
+  await waitUntil(
+    async () => {
+      const description = await handle.describe();
+      return description.status.name === 'COMPLETED';
+    },
+    { message: `Run ${runId} to complete` },
+  );
 }
 
 /** The controllers, and an occurrence's Run, whose histories replay at the end. */
@@ -208,7 +212,8 @@ try {
     assert.equal(cancelled.status, 'cancelled');
     assert.equal(cancelled.nextFireAt, null);
     await skipTo(updated.nextFireAt! + 3 * HOUR);
-    assert.equal((await summary(bureau, id)).lastFireAt, updated.nextFireAt);
+    const afterCancel = await summary(bureau, id);
+    assert.equal(afterCancel.lastFireAt, updated.nextFireAt);
     assert.equal(asked['reporter'], 4);
     note('AC3: pause, resume, update and cancel');
 
@@ -259,14 +264,15 @@ try {
   assert(patient !== undefined && hasty !== undefined);
   // The controllers take their first task, then every Worker is gone.
   const starter = await worker(false);
+  /** Whether a controller has taken its first task, so it waits for its first occurrence. */
+  const waiting = async (scheduleId: string) => {
+    const history = await environment.client.workflow.getHandle(scheduleId).fetchHistory();
+    return history.events!.length > 3;
+  };
   await starter.runUntil(() =>
-    waitUntil(
-      async () =>
-        (await environment.client.workflow.getHandle(patient.id).fetchHistory()).events!.length >
-          3 &&
-        (await environment.client.workflow.getHandle(hasty.id).fetchHistory()).events!.length > 3,
-      { message: 'both controllers to wait for their first occurrence' },
-    ),
+    waitUntil(async () => (await waiting(patient.id)) && (await waiting(hasty.id)), {
+      message: 'both controllers to wait for their first occurrence',
+    }),
   );
   const outageDue = patient.nextFireAt!;
   const hastyDue = hasty.nextFireAt!;
@@ -321,10 +327,8 @@ try {
       await skipTo(firstOneThirty);
       const night = await firedAt(zoned.id, firstOneThirty);
       await completed(night);
-      assert.equal(
-        (await summary(bureau, zoned.id)).nextFireAt,
-        Date.parse('2027-11-08T09:30:00.000Z'),
-      );
+      const afterNight = await summary(bureau, zoned.id);
+      assert.equal(afterNight.nextFireAt, Date.parse('2027-11-08T09:30:00.000Z'));
       // The repeated 01:30, an hour later, starts nothing.
       await skipTo(Date.parse('2027-11-07T09:45:00.000Z'));
       const afterRepeat = await summary(bureau, zoned.id);
