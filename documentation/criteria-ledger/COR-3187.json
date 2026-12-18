@@ -1,0 +1,74 @@
+{
+  "issue": "COR-3187",
+  "branch": "bureau-temporal/b7-child-agents",
+  "checkedAt": "6598b6f19c49a43d6730d28af10e7cde80d6715f",
+  "briefVersion": "0863f6dd77ba",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/temporal/session-children.integration.test.ts \"delegates to a Temporal child agent and returns its result\" passed; red with delegatedBy dropped (origin deepEqual)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Same test: child is its own bureauChildAgentSession Workflow and Run reference, record childRunId names it, tasks origin names the parent"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/temporal/session-children.integration.test.ts \"cancels and settles Temporal child agents as Weft does\" passed; red with cascade filtered to detach (RUNNING != CANCELLED)"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Same test: failing child settles failed with reason and the parent continues; a child canceled alone reads aborted, Canceled via Bureau"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/temporal/session-children.integration.test.ts \"starts a Temporal child once across retries and Worker restarts\" passed (lost step result, killed Workflow Workers); red with isChildRunTool ignoring the version (not repeat-safe)"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/temporal/session-children.integration.test.ts \"carries taint between a Temporal parent and its child\" passed; red with the settle scan skipped"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/temporal/session-children.integration.test.ts \"keeps Temporal child agents with their owner\" passed; red with the driver owner check ignoring the principal"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/temporal/session-children.integration.test.ts \"enforces Weft limits on Temporal children\" passed, plus child-agents.test.ts (9) for CAS, idempotency, depth and totalDescendants; red with level > levels"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "testing/evaluation/src/fixtures/agent-engine.integration.test.ts \"delegates to a child agent the same on both engines\" passed (3 pass, 24 s); Weft half unchanged"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/temporal/session.integration.test.ts passed (0.1.0 replay), and 7 of 7 base histories recorded before the change replay on the branch"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "driver.ts childAgents supported; session-scenario.test-support.ts 17-key table and driver.test.ts assert it"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "AC5 test asserts exactly one startChildWorkflowExecutionInitiated per child in the parent history and the child parentExecution is the parent Run; no Activity starts, waits or cancels"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/documentation/temporal-execution.md Child agents section: a wait ends a step, children option (resolveAgent, rootAuthority, ledger), what a retry does"
+    }
+  ]
+}
