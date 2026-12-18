@@ -1653,3 +1653,5 @@ Longer-form docs live in `documentation/`:
 ## Roadmap
 
 See the Corvidae [migration inventory](../../MIGRATION.md) for workspace ownership and verification evidence.
+
+Browser applications can expose selected tools through [WebMCP page tools](documentation/webmcp.md).
