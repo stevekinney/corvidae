@@ -18,7 +18,7 @@ import {
  * admits but cannot draw fails there.
  */
 
-export type MatrixAxis = {
+type MatrixAxis = {
   prop: string;
   values: readonly string[];
   /** The schema's default, drawn for the states; the first value when it has none. */
@@ -84,7 +84,7 @@ function axisOf(properties: Record<string, unknown>, names: readonly string[]): 
 }
 
 /** The grid a component's schema allows, or null when it gets none. */
-export function matrixFromSchema(schema: unknown): ComponentMatrix | null {
+function matrixFromSchema(schema: unknown): ComponentMatrix | null {
   const root = recordOf(schema);
   const properties = recordOf(root['properties']);
   const filled: string[] = [];

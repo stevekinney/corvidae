@@ -79,7 +79,7 @@ export function previewExampleComponent(name: string): PreviewExampleComponent |
 }
 
 /** The grid the component's schema allows (UX audit B13), when it has one. */
-export function matrixIn(table: typeof exampleLoaders, name: string): ComponentMatrix | null {
+function matrixIn(table: typeof exampleLoaders, name: string): ComponentMatrix | null {
   return Object.hasOwn(table, name) ? (table[name]!.matrix ?? null) : null;
 }
 

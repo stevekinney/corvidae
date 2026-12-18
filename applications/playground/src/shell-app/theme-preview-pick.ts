@@ -91,11 +91,7 @@ function pickPath(element: Element, stage: Element): Element[] {
 }
 
 /** The public properties the rules matching `element` (and the part it belongs to) read. */
-export function tokensUsedBy(
-  element: Element,
-  stage: Element,
-  allowed: ReadonlySet<string>,
-): string[] {
+function tokensUsedBy(element: Element, stage: Element, allowed: ReadonlySet<string>): string[] {
   const rules = allStyleRules(element.ownerDocument);
   const found = new Set<string>();
   for (const node of pickPath(element, stage)) {
@@ -127,7 +123,7 @@ const KINDS: Readonly<Record<string, string>> = {
 };
 
 /** What was picked, in a few words: its kind and its own words. */
-export function describePicked(element: Element): string {
+function describePicked(element: Element): string {
   const control = element.closest(CONTROL) ?? element;
   const tag = control.tagName.toLowerCase();
   const kind = Object.hasOwn(KINDS, tag) ? KINDS[tag]! : 'This part';

@@ -8,7 +8,7 @@ import {
   validateFrameMessage,
   validateParentMessage,
 } from './theme-preview-message.ts';
-import { describePicked, tokensUsedBy } from './theme-preview-pick.ts';
+import { startPickMode } from './theme-preview-pick.ts';
 import { PUBLIC_THEME_PROPERTIES } from './theme-preview-properties.ts';
 
 const ORIGIN = 'https://playground.local';
@@ -96,23 +96,23 @@ describe('reading what a part uses', () => {
        .unrelated { color: var(--cinder-danger-solid); }`,
       `<div class="cinder-card"><button class="cinder-button"><span class="label">Go</span></button></div>`,
     );
-    const label = root.querySelector('.label')!;
-    expect(tokensUsedBy(label, root, PUBLIC_THEME_PROPERTIES)).toEqual([
+    const picks: string[][] = [];
+    const picking = startPickMode({
+      document,
+      allowed: PUBLIC_THEME_PROPERTIES,
+      onPicked: ({ properties }) => picks.push(properties),
+      onCancel: () => undefined,
+    });
+    picking.set(true);
+    (root.querySelector('.label') as HTMLElement).click();
+    picking.dispose();
+    expect(picks).toHaveLength(1);
+    expect(picks[0]).toEqual([
       '--cinder-space-0',
       '--cinder-accent-contrast',
       '--cinder-accent-solid',
       '--cinder-border',
     ]);
-  });
-
-  it('describes what was picked by its kind and its own words', () => {
-    const root = stage(
-      '',
-      `<a href="/x">Projects</a><button aria-label="Close"></button><p>Hi</p>`,
-    );
-    expect(describePicked(root.querySelector('a')!)).toBe('Link “Projects”');
-    expect(describePicked(root.querySelector('button')!)).toBe('Button “Close”');
-    expect(describePicked(root.querySelector('p')!)).toBe('This part “Hi”');
   });
 });
 

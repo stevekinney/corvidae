@@ -13,7 +13,9 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
       const scenarios = await discoverExamples(kebabName);
       // The grid the theme builder draws above a component's examples (UX audit B13).
       const schema = Bun.file(join(dirname(source.manifestPath), kebabName, 'schema.json'));
-      const matrix = (await schema.exists()) ? componentMatrix(kebabName, await schema.json()) : null;
+      const matrix = (await schema.exists())
+        ? componentMatrix(kebabName, await schema.json())
+        : null;
       return {
         kebabName,
         matrix: JSON.stringify(matrix),

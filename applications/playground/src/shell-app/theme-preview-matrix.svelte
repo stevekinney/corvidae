@@ -9,7 +9,13 @@
 
   import type { ComponentMatrix } from '../component-matrix-axes.ts';
   import { loadPreviewComponent } from './theme-preview-examples.ts';
-  import { cellProps, valueWords, type MatrixCell } from './theme-preview-matrix-cells.ts';
+  import {
+    cellProps,
+    cellWords,
+    matrixCells,
+    valueWords,
+    type MatrixCell,
+  } from './theme-preview-matrix-cells.ts';
 
   type Props = {
     name: string;
@@ -24,6 +30,8 @@
   const columnValues = $derived<readonly (string | null)[]>(matrix.columns?.values ?? [null]);
   const propsFor = (cell: MatrixCell): Record<string, unknown> =>
     cellProps(matrix, name, prefix, cell);
+  // The same cells the mount test draws: one per state, at the initial row and column.
+  const stateCells = $derived(matrixCells(matrix).filter((cell) => cell.state !== null));
 </script>
 
 <section class="matrix" aria-labelledby={`${prefix}-title`} data-testid="component-matrix">
@@ -54,7 +62,9 @@
                   <svelte:boundary>
                     <Cell {...propsFor({ row, column, state: null })} />
                     {#snippet failed()}
-                      <span class="matrix__problem">Not drawn</span>
+                      <span class="matrix__problem">
+                        {cellWords(name, { row, column, state: null })}: not drawn
+                      </span>
                     {/snippet}
                   </svelte:boundary>
                 </td>
@@ -67,18 +77,12 @@
     {#if matrix.states.length > 0}
       <h3 class="matrix__title">States</h3>
       <ul class="matrix__states">
-        {#each matrix.states as state (state)}
-          <li data-state={state}>
+        {#each stateCells as cell (cell.state)}
+          <li data-state={cell.state}>
             <svelte:boundary>
-              <Cell
-                {...propsFor({
-                  row: matrix.rows?.initial ?? null,
-                  column: matrix.columns?.initial ?? null,
-                  state,
-                })}
-              />
+              <Cell {...propsFor(cell)} />
               {#snippet failed()}
-                <span class="matrix__problem">Not drawn</span>
+                <span class="matrix__problem">{cellWords(name, cell)}: not drawn</span>
               {/snippet}
             </svelte:boundary>
           </li>
