@@ -2424,7 +2424,10 @@ describe('RunStepTimeline narrative variant', () => {
   test('the label takes only its own width, details triggers are quiet and the fold action is a 24px target', () => {
     const { readFileSync } = require('node:fs');
     const css = readFileSync(
-      new URL('./run-step-timeline.css', import.meta.url).pathname,
+      new URL(
+        '../../../../run-step-timeline/src/components/run-step-timeline/run-step-timeline.css',
+        import.meta.url,
+      ).pathname,
       'utf8',
     ) as string;
     expect(css).toMatch(/__label \{[^}]*flex: 0 1 auto/s);

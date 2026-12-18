@@ -8,7 +8,10 @@
 
 <script lang="ts">
   import Skeleton from '@lostgradient/skeleton/components/skeleton/skeleton.svelte';
-  import { createAreaPath, createLinePath } from '@lostgradient/chart/_internal/chart/chart-paths.ts';
+  import {
+    createAreaPath,
+    createLinePath,
+  } from '@lostgradient/chart/_internal/chart/chart-paths.ts';
   import { createLinearScale } from '@lostgradient/chart/_internal/chart/chart-scale.ts';
   import { resolveChartTheme } from '@lostgradient/chart/_internal/chart/chart-utilities.ts';
   import type { StatisticProps } from './statistic.types.ts';

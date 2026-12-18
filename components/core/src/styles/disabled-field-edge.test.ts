@@ -17,14 +17,14 @@ const SHARED = new URL(import.meta.resolve('@lostgradient/foundation/components/
 
 /** The stylesheets of the fields that draw their own boxed edge. */
 const FIELD_STYLESHEETS = [
-  '../components/input/input.css',
+  '../../../input/src/components/input/input.css',
   '../../../textarea/src/components/textarea/textarea.css',
-  '../components/select/select.css',
-  '../components/multi-select/multi-select.css',
-  '../components/combobox/combobox.css',
+  '../../../select/src/components/select/select.css',
+  '../../../multi-select/src/components/multi-select/multi-select.css',
+  '../../../combobox/src/components/combobox/combobox.css',
   '../../../tag-input/src/components/tag-input/tag-input.css',
-  '../components/date-range-field/date-range-field.css',
-  '../components/date-picker/date-picker.css',
+  '../../../date-range-field/src/components/date-range-field/date-range-field.css',
+  '../../../date-picker/src/components/date-picker/date-picker.css',
 ] as const;
 
 /** Rules that paint the disabled edge without being a field's box, with the reason. */

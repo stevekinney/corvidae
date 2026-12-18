@@ -20,8 +20,7 @@ afterEach(() => {
   cleanup();
   document.body.replaceChildren();
 });
-const { default: Wrapper } =
-  await import('@lostgradient/table/test/fixtures/table-fixture.svelte');
+const { default: Wrapper } = await import('@lostgradient/table/test/fixtures/table-fixture.svelte');
 const { stubCutLayout } = await import('@lostgradient/foundation/_internal/cut-layout-stub.ts');
 
 // Strip the @layer wrapper: happy-dom does not apply layer-nested rules to

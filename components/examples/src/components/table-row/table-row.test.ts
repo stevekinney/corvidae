@@ -6,8 +6,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
-const { default: Wrapper } =
-  await import('@lostgradient/table/test/fixtures/table-fixture.svelte');
+const { default: Wrapper } = await import('@lostgradient/table/test/fixtures/table-fixture.svelte');
 const { default: InvalidSelectionFixture } =
   await import('@lostgradient/table/test/fixtures/table-row-invalid-selection-fixture.svelte');
 
@@ -127,7 +126,9 @@ describe('TableRow selected state (round 4)', () => {
   });
 
   test('the stylesheet tints and bars a selected row like the current one, and keeps a disabled box a box', async () => {
-    const css = await Bun.file(new URL('../table/table.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../table/src/components/table/table.css', import.meta.url),
+    ).text();
     expect(css).toMatch(
       /\.cinder-table__row:is\(\[data-cinder-open\], \[data-cinder-current\], \[data-cinder-selected\]\)\s+> :first-child \{[^}]*box-shadow: inset/s,
     );

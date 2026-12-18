@@ -6,8 +6,11 @@ import { parse, type Rule } from 'postcss';
 
 import { componentStylesheetImportIndex } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
-import type { ScheduleFire, ScheduleValue } from './schedule-builder.types.ts';
-import { availableTimeZones } from './schedule-builder.utilities.ts';
+import type {
+  ScheduleFire,
+  ScheduleValue,
+} from '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.types.ts';
+import { availableTimeZones } from '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.utilities.ts';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
 // reads `globalThis.document` / `window` at module-init (top-level, not inside test bodies),
@@ -15,7 +18,8 @@ import { availableTimeZones } from './schedule-builder.utilities.ts';
 setupHappyDom();
 
 const { cleanup, fireEvent, render, waitFor } = await import('@testing-library/svelte');
-const { default: ScheduleBuilder } = await import('./schedule-builder.svelte');
+const { default: ScheduleBuilder } =
+  await import('../../../../schedule-builder/src/components/schedule-builder/schedule-builder.svelte');
 
 /** A cron no Repeats choice produces, so the builder opens on Custom cron. */
 const CUSTOM_CRON: ScheduleValue = { cron: '0 9 1-7 * *', timeZone: 'UTC' };
@@ -543,7 +547,13 @@ describe('ScheduleBuilder', () => {
 
   describe('runs panel', () => {
     test('the default panel is flat: no inset fill, border or padding box', () => {
-      const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+      const css = readFileSync(
+        new URL(
+          '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
+          import.meta.url,
+        ),
+        'utf8',
+      );
       const rule = css.match(/\.cinder-schedule-builder__panel\s*\{([^}]*)\}/)?.[1] ?? '';
 
       expect(rule).not.toBe('');
@@ -1039,7 +1049,13 @@ describe('ScheduleBuilder', () => {
     });
 
     test('uses the form field error style instead of a style of its own', () => {
-      const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+      const css = readFileSync(
+        new URL(
+          '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
+          import.meta.url,
+        ),
+        'utf8',
+      );
       expect(css).toContain(
         "@import '@lostgradient/form-field/components/form-field/form-field.css'",
       );
@@ -1156,14 +1172,26 @@ describe('ScheduleBuilder', () => {
   describe('CSS snapshot', () => {
     test('CSS file exists, is non-empty, and declares its cascade layer', async () => {
       const { readFileSync } = await import('node:fs');
-      const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+      const css = readFileSync(
+        new URL(
+          '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
+          import.meta.url,
+        ),
+        'utf8',
+      );
       expect(css).toContain('cinder-schedule-builder');
       expect(css).toContain('@layer cinder.components');
     });
 
     test('the seven day toggles shrink to the width they have, so none runs off a narrow screen', async () => {
       const { readFileSync } = await import('node:fs');
-      const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+      const css = readFileSync(
+        new URL(
+          '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
+          import.meta.url,
+        ),
+        'utf8',
+      );
       // Seven equal tracks, 3rem each at most, none narrower than its label: a flex group was only as
       // wide as its labels, which left each day a 25px sliver.
       expect(css).toMatch(
@@ -1176,7 +1204,13 @@ describe('ScheduleBuilder', () => {
 
     test('a chosen day is a solid accent fill with no second ring, and focus is a separate outer ring', async () => {
       const { readFileSync } = await import('node:fs');
-      const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+      const css = readFileSync(
+        new URL(
+          '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
+          import.meta.url,
+        ),
+        'utf8',
+      );
       expect(css).toMatch(
         /\.cinder-chip\[aria-pressed='true'\]\[data-cinder-variant\] \{[^}]*background-color: var\(--cinder-accent-solid\);[^}]*color: var\(--cinder-accent-contrast\);[^}]*box-shadow: none;/,
       );
@@ -1191,7 +1225,13 @@ describe('ScheduleBuilder', () => {
 
     test('an unchosen day sits on the field surface with the field edge, a chosen one is semibold', async () => {
       const { readFileSync } = await import('node:fs');
-      const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+      const css = readFileSync(
+        new URL(
+          '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
+          import.meta.url,
+        ),
+        'utf8',
+      );
       expect(css).toMatch(
         /\.cinder-chip\[aria-pressed='false'\]\[data-cinder-variant\]:not\(:disabled\) \{[^}]*background-color: var\(--cinder-control-background\);[^}]*border-color: var\(--cinder-control-border\);[^}]*font-weight: var\(--cinder-font-medium\);/,
       );
@@ -1202,7 +1242,13 @@ describe('ScheduleBuilder', () => {
 
     test('a day is the height of the At field beside the group, not the chip toolbar step', async () => {
       const { readFileSync } = await import('node:fs');
-      const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+      const css = readFileSync(
+        new URL(
+          '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
+          import.meta.url,
+        ),
+        'utf8',
+      );
       expect(css).toMatch(
         /__weekday-group > \.cinder-chip \{[^}]*box-sizing: border-box;[^}]*min-block-size: var\(--cinder-control-height-md\);/,
       );
@@ -1215,7 +1261,13 @@ describe('ScheduleBuilder', () => {
 
     test('a Select that shares a row with a field keeps its height on a coarse pointer (COR-3023)', () => {
       const stylesheet = parse(
-        readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8'),
+        readFileSync(
+          new URL(
+            '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
+            import.meta.url,
+          ),
+          'utf8',
+        ),
       );
       // On a coarse pointer a Select is drawn at its painted height and a field at the 44px control
       // step, so what each drawn select inherits decides whether the pair lines up.
@@ -1246,7 +1298,13 @@ describe('ScheduleBuilder', () => {
 
     test('aggregates the styles of the fields it composes before the component layer', async () => {
       const { readFileSync } = await import('node:fs');
-      const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+      const css = readFileSync(
+        new URL(
+          '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
+          import.meta.url,
+        ),
+        'utf8',
+      );
       for (const imported of ['chip', 'combobox', 'form-field', 'input', 'select']) {
         const at = componentStylesheetImportIndex(css, imported);
         expect(at).toBeGreaterThan(css.indexOf('@layer cinder.tokens'));
@@ -1257,7 +1315,13 @@ describe('ScheduleBuilder', () => {
 });
 
 describe('ScheduleBuilder layout rules (audit)', () => {
-  const stylesheet = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+  const stylesheet = readFileSync(
+    new URL(
+      '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
+      import.meta.url,
+    ),
+    'utf8',
+  );
 
   test('the weekday segments leave the label the whole segment: no check inside the joined group', () => {
     expect(stylesheet).toMatch(
@@ -1293,7 +1357,12 @@ describe('ScheduleBuilder layout rules (audit)', () => {
 
 describe('layout rules that keep the form from breaking', () => {
   test('five cron fields never wrap four over one, and a day never shrinks below its label', async () => {
-    const css = await Bun.file(new URL('./schedule-builder.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL(
+        '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
+        import.meta.url,
+      ),
+    ).text();
     expect(css).toMatch(
       /__cron-fields \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/s,
     );
@@ -1307,13 +1376,22 @@ describe('layout rules that keep the form from breaking', () => {
 
 describe('ScheduleBuilder Days label, hover and heading spacing', () => {
   test('the day toggles carry a visible Days label, answer hover, and headings sit nearer their lines', () => {
-    const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+    const css = readFileSync(
+      new URL(
+        '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(css).toMatch(/__weekday-group\s*>\s*\.cinder-chip:hover:not\(:disabled\)/);
     expect(css).toMatch(
       /\.cinder-schedule-builder__preview \{[^}]*margin-block-start: var\(--cinder-space-3\)/s,
     );
     const source = readFileSync(
-      new URL('./schedule-builder-fields.svelte', import.meta.url),
+      new URL(
+        '../../../../schedule-builder/src/components/schedule-builder/schedule-builder-fields.svelte',
+        import.meta.url,
+      ),
       'utf8',
     );
     expect(source).toContain('cinder-schedule-builder__days');

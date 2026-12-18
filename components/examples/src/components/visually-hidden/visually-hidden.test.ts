@@ -9,7 +9,8 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
-const { default: VisuallyHidden } = await import('./visually-hidden.svelte');
+const { default: VisuallyHidden } =
+  await import('../../../../visually-hidden/src/components/visually-hidden/visually-hidden.svelte');
 // createRawSnippet must be imported dynamically so Bun's svelte plugin (which patches
 // the svelte package to resolve to the client build) applies before this import resolves.
 const { createRawSnippet } = await import('svelte');

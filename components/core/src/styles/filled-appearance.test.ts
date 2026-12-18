@@ -41,11 +41,13 @@ function flatten(path: string): string {
     .replace(/\s+\)/g, ')');
 }
 
-const inputCss = flatten('../components/input/input.css');
-const textareaCss = flatten('../components/textarea/textarea.css');
-const selectCss = flatten('../components/select/select.css');
-const comboboxCss = flatten('../components/combobox/combobox.css');
-const multiSelectCss = flatten('../components/multi-select/multi-select.css');
+const inputCss = flatten('../../../input/src/components/input/input.css');
+const textareaCss = flatten('../../../textarea/src/components/textarea/textarea.css');
+const selectCss = flatten('../../../select/src/components/select/select.css');
+const comboboxCss = flatten('../../../combobox/src/components/combobox/combobox.css');
+const multiSelectCss = flatten(
+  '../../../multi-select/src/components/multi-select/multi-select.css',
+);
 const fieldChevronCss = flatten(
   import.meta.resolve('@lostgradient/foundation/components/_field-chevron.css'),
 );

@@ -43,7 +43,7 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
   test('a card with the default edge draws the page edge', () => {
     expect(
       declarations(
-        css('../components/card/card.css'),
+        css('../../../card/src/components/card/card.css'),
         ".cinder-card[data-cinder-edge='none']",
         'border-color',
       ),
@@ -55,31 +55,31 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
   // layout. Each surface draws the edge on a `::after` overlay over its own box instead.
   const OVERLAY_SURFACES = [
     [
-      '../components/sidebar/sidebar.css',
+      '../../../side-navigation/src/components/sidebar/sidebar.css',
       '.cinder-sidebar',
       'border-inline-end',
       'var(--_cinder-page-edge)',
     ],
     [
-      '../components/grouped-list/grouped-list.css',
+      '../../../grouped-list/src/components/grouped-list/grouped-list.css',
       '.cinder-grouped-list__group',
       'border',
       'var(--_cinder-grouped-list-group-edge, var(--_cinder-page-edge))',
     ],
     [
-      '../components/list-detail/list-detail.css',
+      '../../../list-detail/src/components/list-detail/list-detail.css',
       '.cinder-list-detail__panels',
       'border',
       'var(--_cinder-page-edge)',
     ],
     [
-      '../components/steps/steps.css',
+      '../../../steps/src/components/steps/steps.css',
       ".cinder-steps[data-cinder-variant='checklist'] .cinder-steps__list",
       'border',
       'var(--_cinder-page-edge)',
     ],
     [
-      '../components/inspector/inspector.css',
+      '../../../inspector/src/components/inspector/inspector.css',
       '.cinder-inspector__group',
       'border',
       'var(--_cinder-page-edge)',
@@ -88,19 +88,19 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
     // surface radius), so on the white page they need its edge too. The loading placeholder stands
     // in for a GroupedList, so it draws the same edge and nothing moves when the list arrives.
     [
-      '../components/form-section/form-section.css',
+      '../../../form-section/src/components/form-section/form-section.css',
       ".cinder-form-section[data-grouped='true'] .cinder-form-section__grid",
       'border',
       'var(--_cinder-page-edge)',
     ],
     [
-      '../components/statistic-group/statistic-group.css',
+      '../../../statistic/src/components/statistic-group/statistic-group.css',
       ".cinder-statistic-group[data-cinder-variant='default']",
       'border',
       'var(--_cinder-page-edge)',
     ],
     [
-      '../components/skeleton/skeleton.css',
+      '../../../skeleton/src/components/skeleton/skeleton.css',
       '.cinder-skeleton-grouped',
       'border',
       'var(--_cinder-page-edge)',
@@ -135,7 +135,7 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
   // a negative end margin so it takes no room, pinned to both inline ends so it never scrolls, and
   // stacked above the rows and the fade. A table with no scroll box draws it on its own `::after`.
   test('a framed Table scroll box draws the page edge on a sticky overlay that never scrolls', () => {
-    const source = css('../components/table/table.css');
+    const source = css('../../../table/src/components/table/table.css');
     const edge = '.cinder-table-scroll:not([data-cinder-frameless])::before';
     expect(declarations(source, edge, 'content')).toContain("''");
     expect(declarations(source, edge, 'position')).toContain('sticky');
@@ -152,7 +152,7 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
   });
 
   test('a framed Table with no scroll box draws the page edge on its own overlay', () => {
-    const source = css('../components/table/table.css');
+    const source = css('../../../table/src/components/table/table.css');
     const table =
       '.cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless])';
     expect(declarations(source, table, 'position')).toContain('relative');
@@ -161,7 +161,7 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
   });
 
   test('a framed Table inside a Card keeps its muted border and draws no page edge', () => {
-    const source = css('../components/table/table.css');
+    const source = css('../../../table/src/components/table/table.css');
     expect(
       declarations(
         source,
@@ -174,7 +174,7 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
   // A grouped FormSection with the muted tone already draws its own quiet border, in both themes, so
   // the page-edge overlay stands down there: one edge, never two stacked lines (design review round 3).
   test('a muted grouped FormSection draws one edge, its own border, and no page-edge overlay', () => {
-    const source = css('../components/form-section/form-section.css');
+    const source = css('../../../form-section/src/components/form-section/form-section.css');
     const muted =
       ".cinder-form-section[data-grouped='true'][data-cinder-border-tone='muted'] .cinder-form-section__grid";
     expect(declarations(source, muted, 'border')).toContain(
@@ -188,7 +188,7 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
   test('a GroupedList inside a grouped FormSection draws no edge of its own', () => {
     expect(
       declarations(
-        css('../components/form-section/form-section.css'),
+        css('../../../form-section/src/components/form-section/form-section.css'),
         ".cinder-form-section[data-grouped='true'] .cinder-form-section__grid",
         '--_cinder-grouped-list-group-edge',
       ),
@@ -198,7 +198,7 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
   test('a framed DescriptionList already draws its edge on an overlay', () => {
     expect(
       declarations(
-        css('../components/description-list/description-list.css'),
+        css('../../../description-list/src/components/description-list/description-list.css'),
         ".cinder-description-list[data-cinder-variant='fields'][data-cinder-framed]::before",
         'border',
       ),

@@ -15,19 +15,25 @@ async function sheet(path: string): Promise<string> {
   return Bun.file(cinderPath(path, import.meta.url)).text();
 }
 
-const skeleton = await sheet('./skeleton.css');
-const table = await sheet('../table/table.css');
-const stackedListItem = await sheet('../stacked-list-item/stacked-list-item.css');
-const dataList = await sheet('../data-list/data-list.css');
+const skeleton = await sheet('../../../../skeleton/src/components/skeleton/skeleton.css');
+const table = await sheet('../../../../table/src/components/table/table.css');
+const stackedListItem = await sheet(
+  '../../../../data-list/src/components/stacked-list-item/stacked-list-item.css',
+);
+const dataList = await sheet('../../../../data-list/src/components/data-list/data-list.css');
 const groupLabel = await sheet(
   import.meta.resolve('@lostgradient/foundation/components/_group-label.css'),
 );
-const groupedListItem = await sheet('../grouped-list-item/grouped-list-item.css');
-const formField = await sheet('../form-field/form-field.css');
-const formSection = await sheet('../form-section/form-section.css');
-const input = await sheet('../input/input.css');
-const card = await sheet('../card/card.css');
-const feed = await sheet('../feed/feed.css');
+const groupedListItem = await sheet(
+  '../../../../grouped-list/src/components/grouped-list-item/grouped-list-item.css',
+);
+const formField = await sheet('../../../../form-field/src/components/form-field/form-field.css');
+const formSection = await sheet(
+  '../../../../form-section/src/components/form-section/form-section.css',
+);
+const input = await sheet('../../../../input/src/components/input/input.css');
+const card = await sheet('../../../../card/src/components/card/card.css');
+const feed = await sheet('../../../../feed/src/components/feed/feed.css');
 const foundation = await sheet(import.meta.resolve('@lostgradient/foundation/foundation.css'));
 
 /** A loaded status-first list draws no border of its own: not the list, and not a row. */
@@ -63,7 +69,7 @@ function declared(css: string, selector: string, property: string): string {
 
 test('table rows inherit Table cell padding, line height, and selection sizing', async () => {
   expect(skeleton).toContain("@import '@lostgradient/table/components/table/table.css';");
-  const source = await sheet('./skeleton.svelte');
+  const source = await sheet('../../../../skeleton/src/components/skeleton/skeleton.svelte');
   expect(source).toContain('<Table fit {selectable}');
   expect(source).toContain('<TableRow selectionDisabled>');
   expect(source).toContain('<TableCell align=');
@@ -120,7 +126,7 @@ describe('the list placeholder is as tall as a two-line StackedListItem', () => 
   });
 
   test('the markup is the row layout in the row classes, status column and phone form included', async () => {
-    const markup = await sheet('./skeleton.svelte');
+    const markup = await sheet('../../../../skeleton/src/components/skeleton/skeleton.svelte');
     for (const name of [
       'cinder-stacked-list-item cinder-stacked-list-item--lines cinder-stacked-list-item--status-leading',
       'cinder-stacked-list-item--status-column',

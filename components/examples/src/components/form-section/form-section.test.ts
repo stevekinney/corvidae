@@ -8,9 +8,13 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
-const { default: FormSection } = await import('./form-section.svelte');
+const { default: FormSection } =
+  await import('../../../../form-section/src/components/form-section/form-section.svelte');
 
-const formSectionStyles = readFileSync(new URL('./form-section.css', import.meta.url), 'utf8');
+const formSectionStyles = readFileSync(
+  new URL('../../../../form-section/src/components/form-section/form-section.css', import.meta.url),
+  'utf8',
+);
 
 const emptySnippet = createRawSnippet(() => ({
   render: () => `<span></span>`,

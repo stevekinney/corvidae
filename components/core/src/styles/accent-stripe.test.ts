@@ -38,13 +38,23 @@ function stripeRules(css: string): string[] {
   return found;
 }
 
-const callout = load('../components/callout/callout.css');
-const calloutMarkup = load('../components/callout/callout.svelte');
-const capabilityGate = load('../components/capability-gate/capability-gate.css');
-const jsonSchemaEditor = load('../components/json-schema-editor/json-schema-editor.css');
-const navigationBar = load('../components/navigation-bar/navigation-bar.css');
-const navigationItem = load('../components/navigation-item/navigation-item.css');
-const runStepTimeline = load('../components/run-step-timeline/run-step-timeline.css');
+const callout = load('../../../callout/src/components/callout/callout.css');
+const calloutMarkup = load('../../../callout/src/components/callout/callout.svelte');
+const capabilityGate = load(
+  '../../../capability-gate/src/components/capability-gate/capability-gate.css',
+);
+const jsonSchemaEditor = load(
+  '../../../json-schema-editor/src/components/json-schema-editor/json-schema-editor.css',
+);
+const navigationBar = load(
+  '../../../navigation-bar/src/components/navigation-bar/navigation-bar.css',
+);
+const navigationItem = load(
+  '../../../navigation-item/src/components/navigation-item/navigation-item.css',
+);
+const runStepTimeline = load(
+  '../../../run-step-timeline/src/components/run-step-timeline/run-step-timeline.css',
+);
 const statusSurface = load(
   import.meta.resolve('@lostgradient/foundation/components/_status-surface.css'),
 );

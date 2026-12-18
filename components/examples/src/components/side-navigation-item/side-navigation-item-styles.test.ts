@@ -19,8 +19,12 @@ function loadCss(relativePath: string): string {
   return readFileSync(cinderPath(relativePath, import.meta.url), 'utf8');
 }
 
-const navigationItemCss = loadCss('../navigation-item/navigation-item.css');
-const sideNavigationItemCss = loadCss('./side-navigation-item.css');
+const navigationItemCss = loadCss(
+  '../../../../navigation-item/src/components/navigation-item/navigation-item.css',
+);
+const sideNavigationItemCss = loadCss(
+  '../../../../side-navigation/src/components/side-navigation-item/side-navigation-item.css',
+);
 
 function rulesFor(css: string, selector: string): Rule[] {
   const matches: Rule[] = [];
@@ -271,7 +275,9 @@ describe('vertical navigation item: disabled (COR-2665)', () => {
 });
 
 describe('side navigation group: shared reason (COR-2680)', () => {
-  const groupCss = loadCss('../side-navigation-group/side-navigation-group.css');
+  const groupCss = loadCss(
+    '../../../../side-navigation/src/components/side-navigation-group/side-navigation-group.css',
+  );
 
   test('the group reason is in the disabled colour at the extra-small size', () => {
     const [reason] = rulesFor(groupCss, '.cinder-side-navigation-group__reason');

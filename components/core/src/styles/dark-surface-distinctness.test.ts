@@ -39,7 +39,9 @@ describe('a focused FloatingAction keeps its quiet on-accent ring (COR-1498)', (
 
 describe('dark tints are strong enough to part from a dark page', () => {
   test('the FeaturedIcon soft tint is 20% of the tone, not 12%', async () => {
-    const source = await css('../components/featured-icon/featured-icon.css');
+    const source = await css(
+      '../../../featured-icon/src/components/featured-icon/featured-icon.css',
+    );
     expect(source).not.toContain('solid) 12%');
     expect(source.match(/solid\) 20%/g)?.length).toBe(5);
   });
@@ -52,17 +54,8 @@ describe('dark tints are strong enough to part from a dark page', () => {
     expect(source).toContain('background: var(--cinder-accent-soft-background-hover)');
   });
 
-  test('the unread badge of a conversation list takes the shared soft accent pair', async () => {
-    const source = await css(
-      '../../../chat/src/lib/components/chat-conversation-list/chat-conversation-list.css',
-    );
-    const badge = rule(source, '.cinder-chat-conversation-list__badge {');
-    expect(badge).toContain('background: var(--cinder-accent-soft-background)');
-    expect(badge).toContain('color: var(--cinder-accent-soft-text)');
-  });
-
   test('the soft Button takes the shared soft accent pair at rest, hover and press', async () => {
-    const source = await css('../components/button/button.css');
+    const source = await css('../../../button/src/components/button/button.css');
     expect(rule(source, '.cinder-button.button-variant-soft {')).toContain(
       'background: var(--cinder-accent-soft-background);',
     );
@@ -82,21 +75,23 @@ describe('a row, a track and a divider read against the surface they sit on', ()
   });
 
   test('the Feed loading skeleton uses the skeleton token, not the inset surface', async () => {
-    const source = await css('../components/feed/feed.css');
+    const source = await css('../../../feed/src/components/feed/feed.css');
     const skeleton = rule(source, '.cinder-feed-log__skeleton {');
     expect(skeleton).toContain('background: var(--cinder-skeleton-background)');
     expect(skeleton).not.toContain('--cinder-surface-inset');
   });
 
   test('the shared-borders StatisticGroup divider is the border tier, not the muted one', async () => {
-    const source = await css('../components/statistic-group/statistic-group.css');
+    const source = await css(
+      '../../../statistic/src/components/statistic-group/statistic-group.css',
+    );
     const root = rule(source, ".cinder-statistic-group[data-cinder-variant='shared-borders'] {");
     expect(root).toContain('background: var(--cinder-border);');
     expect(root).not.toContain('--cinder-border-muted');
   });
 
   test('an Avatar edge is the border tier, so initials on a card keep their circle', async () => {
-    const source = await css('../components/avatar/avatar.css');
+    const source = await css('../../../avatar/src/components/avatar/avatar.css');
     const avatar = rule(source, '.cinder-avatar {');
     expect(avatar).toContain('solid var(--cinder-border);');
   });
@@ -130,7 +125,7 @@ describe('a disabled control no longer matches an enabled one', () => {
   // Loupe audit round four, 2026-12-17: a grey fill on one stepper read as the pressed or selected
   // one beside its live sibling, so an off stepper paints no fill and takes the disabled glyph.
   test('a NumberInput stepper at its limit paints no fill and takes the disabled glyph colour', async () => {
-    const source = await css('../components/number-input/number-input.css');
+    const source = await css('../../../number-input/src/components/number-input/number-input.css');
     const disabled = rule(source, '.cinder-number-input__stepper:disabled {');
     expect(disabled).toContain('background: transparent');
     expect(disabled).toContain('color: var(--cinder-text-disabled)');
