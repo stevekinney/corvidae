@@ -1,3 +1,9 @@
+<script lang="ts" module>
+  export const title = 'Reversible preview';
+  export const description =
+    'Preview each change, save once on completion, and restore the starting value on cancellation.';
+</script>
+
 <script lang="ts">
   import { Button, Slider } from '@lostgradient/cinder';
 
