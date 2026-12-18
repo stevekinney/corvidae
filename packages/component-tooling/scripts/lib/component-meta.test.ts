@@ -19,9 +19,11 @@ import {
 const components = COMPONENT_PACKAGE_ROOTS.flatMap(discoverMetaComponents);
 
 describe('authored component metadata', () => {
-  test('finds the components of all four packages', () => {
+  test('finds the components of every component package', () => {
     const packages = new Set(components.map((component) => component.packageRoot));
-    expect(packages.size).toBe(4);
+    // Cinder's core and each of its family workspaces, chat, editor and terminal.
+    expect(packages.size).toBe(COMPONENT_PACKAGE_ROOTS.length);
+    expect(packages.size).toBeGreaterThanOrEqual(4);
     expect(components.length).toBeGreaterThan(200);
   });
 

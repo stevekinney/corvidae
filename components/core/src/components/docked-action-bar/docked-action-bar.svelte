@@ -8,7 +8,7 @@
   import { trackKeyboardInset } from '@lostgradient/foundation/_internal/keyboard-inset.ts';
   import { trackDockedBar } from '@lostgradient/foundation/_internal/docked-bar-height.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import StaleRegion from '../stale-region/stale-region.svelte';
+  import StaleRegion from '@lostgradient/stale-region/components/stale-region/stale-region.svelte';
   import type { DockedActionBarProps } from './docked-action-bar.types.ts';
 
   let {

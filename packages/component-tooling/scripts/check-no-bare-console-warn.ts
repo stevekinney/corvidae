@@ -21,13 +21,15 @@
  */
 
 import { Glob } from 'bun';
-import { dirname, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cinderSourceRoots } from './lib/component-families.ts';
 import { DEFAULT_FILE_SCAN_CONCURRENCY, mapWithConcurrencyLimit } from './validation-utilities.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const componentsRoots = ['core', 'foundation'].map((workspace) =>
-  resolve(scriptDirectory, `../../../components/${workspace}/src/components`),
+// Core's, the foundation workspace's and each Cinder family's components.
+const componentsRoots = cinderSourceRoots(resolve(scriptDirectory, '../../../components/core')).map(
+  (workspace) => join(workspace, 'src', 'components'),
 );
 
 /**

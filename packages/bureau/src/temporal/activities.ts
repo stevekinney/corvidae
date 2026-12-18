@@ -19,6 +19,7 @@ import {
   type OperativeExecuteOptions,
   type OperativeHookMap,
   type PersistedSessionTaint,
+  type RunEvent,
   type RunResult,
   type SessionTaintedEvent,
   type SessionTaintTracker,
@@ -43,6 +44,7 @@ import type { AssetService } from '../assets/types';
 import type { BureauMemoryAuthorityOptions } from '../bureau-types/options';
 import { BUREAU_PLUGIN_NAME, BUREAU_PLUGIN_VERSION } from '../plugins/bureau-plugin';
 import { pluginTool } from '../plugins/plugin-tools';
+import { type RunErrorObservation, trackRunFailure } from '../run-outcome-details';
 import { withDefaultToolboxRequestContext } from '../run-request-context';
 import { extendToolbox } from '../toolbox-additions';
 import {
@@ -61,8 +63,10 @@ import {
 } from './step-calls';
 import {
   createStepAskRecords,
+  fenceApprovedCall,
   isAsk,
   isHeldApproval,
+  settlementEnds,
   settleToolApproval,
   unsettleableApproval,
   unsignedApproval,
@@ -76,6 +80,7 @@ import {
   type SessionActivities,
   type SessionSeed,
   type StepRequest,
+  type StoredRunFailure,
   type StoredRunResult,
 } from './contract';
 import { advanceGoal, type GoalAttemptAuthorizer } from './goal-advance';
@@ -336,7 +341,50 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-function storeResult(result: RunResult, request: StepRequest): StoredRunResult {
+/**
+ * What the step's run said of the error that ends it (COR-3188), read from its events as a Weft
+ * run's feed reads them (`trackRunFailure`): its `RunErrorEvent`'s code, kind and step, and the
+ * call whose error it carries. The run counts its steps from zero and runs this step alone, so its
+ * step is the Run's `step`. `undefined` when the run raised no such event.
+ */
+async function runFailureOf(
+  run: AsyncIterable<RunEvent>,
+  runId: string,
+  step: number,
+): Promise<StoredRunFailure | undefined> {
+  let observed: RunErrorObservation | undefined;
+  const failure = trackRunFailure(runId, {
+    record: (_runId, event) => {
+      observed = event;
+    },
+  });
+  try {
+    for await (const event of run) {
+      const fields = event as unknown as Record<string, unknown>;
+      if (event.type === 'tool.settled') failure.toolSettled(fields);
+      else if (event.type === 'run.error') failure.runError(fields);
+    }
+  } catch {
+    // A run whose events end in an error still answers its result, which the step reads.
+  }
+  if (observed === undefined) return undefined;
+  const { code, kind } = observed.error;
+  if (typeof code !== 'string' || typeof kind !== 'string') return undefined;
+  return {
+    code,
+    kind,
+    step: step - 1 + observed.step,
+    ...(observed.toolCall === undefined
+      ? {}
+      : { toolCall: { name: observed.toolCall.name, callId: observed.toolCall.callId } }),
+  };
+}
+
+function storeResult(
+  result: RunResult,
+  request: StepRequest,
+  failure: StoredRunFailure | undefined,
+): StoredRunResult {
   const { conversation, steps, error, schemaValidation, ...data } = result;
   return {
     ...data,
@@ -351,6 +399,8 @@ function storeResult(result: RunResult, request: StepRequest): StoredRunResult {
       })),
     })),
     ...(error === undefined ? {} : { error: errorMessage(error) }),
+    // Only a result that ends in an error carries why, as only a failed Weft task keeps a failure.
+    ...(error === undefined || failure === undefined ? {} : { failure }),
     ...(schemaValidation === undefined
       ? {}
       : {
@@ -650,17 +700,18 @@ export function createTemporalSessionActivities({
       stopWhen: stopWhen.maximumSteps(1),
     });
     const input = addPendingInput(request, definition.instructions);
-    const result = await agent
-      .run(input, {
-        agentName: request.agentName,
-        signal,
-        ...(guardrails === undefined ? {} : { inheritedGuardrails: guardrails }),
-        sessionTaint: {
-          ...(request.taint === undefined ? {} : { initial: request.taint }),
-          onTainted: raise,
-        },
-      })
-      .result();
+    const run = agent.run(input, {
+      agentName: request.agentName,
+      signal,
+      ...(guardrails === undefined ? {} : { inheritedGuardrails: guardrails }),
+      sessionTaint: {
+        ...(request.taint === undefined ? {} : { initial: request.taint }),
+        onTainted: raise,
+      },
+    });
+    // Read from the run's first event, before anything is awaited, so no event is missed.
+    const failure = runFailureOf(run, run.id, request.step);
+    const result = await run.result();
     signal.throwIfAborted();
     if (taintFailure !== undefined) throw taintFailure;
     // An earlier attempt still running after Temporal gave up on it can flag the recall, and
@@ -686,7 +737,7 @@ export function createTemporalSessionActivities({
           )
       : undefined;
     if (unheld !== undefined) throw unsignedApproval(unheld.toolName);
-    const stored = storeResult(result, request);
+    const stored = storeResult(result, request, await failure);
     const last = stored.steps.at(-1);
     return {
       result: stored,
@@ -703,15 +754,35 @@ export function createTemporalSessionActivities({
     request: ApprovalSettlementRequest,
     signal: AbortSignal,
   ): Promise<ApprovalSettlement> {
-    const definition = await pinnedDefinition(request, signal);
-    const tools = definition.toolbox;
-    if (
-      approvalStateStore === undefined ||
-      tools === undefined ||
-      !hasSignedApprovalState(tools, approvalStateStore)
-    ) {
-      throw unsettleableApproval(request.approval.toolName);
+    const { activityId, attempt, retryPolicy } = Context.current().info;
+    const activity = { id: activityId, attempt, maximumAttempts: retryPolicy?.maximumAttempts };
+    const tenant = savedResultTenant(request.scope, request.principal);
+    const settleable = async () => {
+      const pinned = await pinnedDefinition(request, signal);
+      const pinnedTools = pinned.toolbox;
+      if (
+        approvalStateStore === undefined ||
+        pinnedTools === undefined ||
+        !hasSignedApprovalState(pinnedTools, approvalStateStore)
+      ) {
+        throw unsettleableApproval(request.approval.toolName);
+      }
+      return { definition: pinned, tools: pinnedTools, approvalStateStore };
+    };
+    let prepared: Awaited<ReturnType<typeof settleable>>;
+    try {
+      prepared = await settleable();
+    } catch (error) {
+      // A failure no later attempt retries, non-retryable or on the last attempt, answers the
+      // approver, so this attempt claims the call first: an earlier attempt that stalled before
+      // its own claim then never runs it. A failure Temporal retries leaves the claim to the
+      // attempt that settles.
+      if (settlementEnds(error, activity)) {
+        await fenceApprovedCall(request, { savedResults, tenant, activity });
+      }
+      throw error;
     }
+    const { definition, tools } = prepared;
     const toolbox = wrappedTools(request, tools, savedResults, requestAuthorityValidator, true);
     const requestContext = stepRequestContext(request, true);
     let raised: PersistedSessionTaint | undefined;
@@ -719,14 +790,13 @@ export function createTemporalSessionActivities({
       raised ??= persistedSessionTaintOf(event, Date.now(), request.executionId);
     };
     const agent = createAgent({ ...definition, maximumSteps: 1 });
-    const { activityId, attempt } = Context.current().info;
     const settled = await settleToolApproval(request, {
-      activity: { id: activityId, attempt },
+      activity,
       toolbox: toolbox ?? tools,
       tools,
-      approvalStateStore,
+      approvalStateStore: prepared.approvalStateStore,
       savedResults,
-      tenant: savedResultTenant(request.scope, request.principal),
+      tenant,
       requestContext,
       authorityCurrent: async () =>
         request.requestContext === undefined ||

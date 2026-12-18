@@ -17,8 +17,9 @@ import { lineOf, runCountGuard } from './owner-rule-guard-support';
 export const SCANNED_DIRECTORIES = [
   'applications/interborough/src',
   'components/chat/src',
-  // The examples beside each Cinder and Editor component, without the components themselves.
-  'components/core/src/components/*/examples',
+  // Cinder's examples, in the examples workspace, and those beside each Editor component, without
+  // the components themselves.
+  'components/examples/src/components/*/examples',
   'components/editor/src/lib/components/*/examples',
   'applications/playground/src',
 ];

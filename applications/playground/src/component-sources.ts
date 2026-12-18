@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { cinderExampleRoots } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 
 import { COMPOUND_COMPONENT_PARENTS } from './shell-app/compound-families.generated.ts';
 import { resolveSafePath } from './traversal-guard.ts';
@@ -92,6 +94,12 @@ export type ComponentSource = {
    * Cinder the `src/components` of each family dependency its manifest lists a component from.
    */
   componentRoots(): readonly string[];
+  /**
+   * Every directory that holds this source's `<component>/examples/` folders: `componentsRoot`
+   * for a package that keeps its examples beside its components, and for Cinder the examples
+   * workspace's `src/components`.
+   */
+  exampleRoots(): readonly string[];
   /** The absolute directory of one component, wherever its package keeps it. */
   componentDirectory(componentName: string): string;
   /**
@@ -123,10 +131,11 @@ function ownRootLocations(
   componentsRoot: string,
 ): Pick<
   ComponentSource,
-  'componentRoots' | 'componentDirectory' | 'componentFile' | 'sourceDirectory'
+  'componentRoots' | 'exampleRoots' | 'componentDirectory' | 'componentFile' | 'sourceDirectory'
 > {
   return {
     componentRoots: () => [componentsRoot],
+    exampleRoots: () => [componentsRoot],
     componentFile: (relativePath) => fileInRoots([componentsRoot], relativePath),
     componentDirectory: (componentName) => join(componentsRoot, componentName),
     sourceDirectory: (componentName) =>
@@ -164,6 +173,7 @@ export function createCinderComponentSource(
       }
       return [...roots];
     },
+    exampleRoots: () => cinderExampleRoots(packageRoot),
     componentFile: (relativePath) => fileInRoots(source.componentRoots(), relativePath),
     componentDirectory(componentName) {
       const sourceDirectory = manifestSourceDirectories(source).get(componentName);
@@ -194,6 +204,9 @@ export const CINDER_COMPONENT_SOURCE: ComponentSource =
 const DOCUMENTATION_CINDER_COMPONENT_SET = new Set<string>(DOCUMENTATION_CINDER_COMPONENTS);
 const CINDER_ROOT_BARREL_IMPORT = /import\s*\{([^}]+)\}\s*from\s*['"]@lostgradient\/cinder['"]/gu;
 const RELATIVE_IMPLEMENTATION_IMPORT = /from\s+['"](\.{1,2}\/[^'"]+\.(?:svelte|ts))['"]/gu;
+/** A family workspace's component module, by package: `@lostgradient/<family>/components/<path>`. */
+const FAMILY_IMPLEMENTATION_IMPORT =
+  /from\s+['"]@lostgradient\/([\w-]+)\/components\/([^'"]+\.(?:svelte|ts))['"]/gu;
 /** A relative stylesheet imported for its side effect: `import './prosemirror.css';`. */
 const SIDE_EFFECT_STYLESHEET_IMPORT = /^[ \t]*import\s+['"](\.{1,2}\/[^'"]+\.css)['"]/gmu;
 
@@ -293,11 +306,17 @@ export function componentExportNameFor(source: ComponentSource, componentName: s
 }
 
 /**
- * The directory holding a component's `*.example.svelte` files: `examples/` beside the component
- * in the package that owns it, so an example edit reaches only that package and its dependents.
+ * The directory holding a component's `*.example.svelte` files: `<component>/examples/` under the
+ * source's example root that has it (Cinder's sit in the examples workspace, which depends on core
+ * and every family, so an example edit reaches no component package), or beside the component in
+ * the package that owns it; with neither, under the first example root.
  */
 export function exampleDirectory(source: ComponentSource, componentName: string): string {
-  return join(source.componentDirectory(componentName), 'examples');
+  const directories = [
+    ...source.exampleRoots().map((root) => join(root, componentName, 'examples')),
+    join(source.componentDirectory(componentName), 'examples'),
+  ];
+  return directories.find((directory) => existsSync(directory)) ?? directories[0]!;
 }
 
 /** The absolute path of one example file, keyed the way the playground names it. */
@@ -416,6 +435,21 @@ function implementationDependencies(
       componentRoots,
       recordsComponents,
       resolve(dirname(resolvedPath), match[1]!),
+      dependencies,
+      visitedPaths,
+    );
+  }
+  // A Cinder family imports a component another family holds by package
+  // (`@lostgradient/form-field/components/form-field/form-field.svelte`, COR-2087).
+  for (const match of source.matchAll(FAMILY_IMPLEMENTATION_IMPORT)) {
+    const root = componentRoots.find(
+      (candidate) => basename(dirname(dirname(resolve(candidate)))) === match[1],
+    );
+    if (root === undefined) continue;
+    implementationDependencies(
+      componentRoots,
+      recordsComponents,
+      join(root, match[2]!),
       dependencies,
       visitedPaths,
     );

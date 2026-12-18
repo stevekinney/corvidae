@@ -621,7 +621,7 @@ describe('live preview accessible names', () => {
   ] as const)('labels the %s control the Playground mounts', async (kebabName, name) => {
     // The component file rather than the package root, so the test compiles one component graph.
     const module: { default: unknown } = await import(
-      join(CINDER_COMPONENT_SOURCE.componentsRoot, kebabName, `${kebabName}.svelte`)
+      join(CINDER_COMPONENT_SOURCE.componentDirectory(kebabName), `${kebabName}.svelte`)
     );
     const mountErrors: MountErrorRecord = {};
     const element = document.createElement('div');

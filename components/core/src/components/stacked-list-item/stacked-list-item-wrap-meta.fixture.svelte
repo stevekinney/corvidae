@@ -1,6 +1,6 @@
 <script lang="ts">
   import { DataList } from '../data-list/index.ts';
-  import { StatusDot } from '../status-dot/index.ts';
+  import { StatusDot } from '@lostgradient/status-dot/components/status-dot/index.ts';
   import { StackedListItem } from './index.ts';
 
   let { leadingAlways = false }: { leadingAlways?: boolean } = $props();

@@ -1,9 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, sep as pathSeparator, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { Glob } from 'bun';
 import { parse, type Root } from 'postcss';
+
+import { cinderPackageRoots } from './lib/component-families.ts';
 
 /**
  * Aggregator-completeness gate for `src/styles/components.css`.
@@ -77,7 +79,18 @@ function extractRelativeImportSpecifier(params: string): string | undefined {
     raw = quoted[2];
   }
 
-  return raw.startsWith('.') ? raw : undefined;
+  // A Cinder family's stylesheet is imported by package (`@lostgradient/<family>/components/...`).
+  return raw.startsWith('.') || raw.startsWith('@lostgradient/') ? raw : undefined;
+}
+
+/** The file an `@import` specifier names from `file`, or undefined when it resolves to none. */
+function resolveImport(file: string, specifier: string): string | undefined {
+  if (specifier.startsWith('.')) return resolve(dirname(file), specifier);
+  try {
+    return realpathSync(Bun.resolveSync(specifier, dirname(file)));
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -139,7 +152,8 @@ export function computeImportClosure(entryFile: string): Set<string> {
 
     const root = parse(readFileSync(file, 'utf8'), { from: file });
     for (const specifier of honoredImportSpecifiers(root)) {
-      stack.push(resolve(dirname(file), specifier));
+      const target = resolveImport(file, specifier);
+      if (target !== undefined) stack.push(target);
     }
   }
 
@@ -153,23 +167,29 @@ export function computeImportClosure(entryFile: string): Set<string> {
  * file. An empty array means the aggregate bundle is complete.
  */
 export function checkAggregatorCompleteness(
-  componentsDirectory: string,
+  componentsDirectories: string | readonly string[],
   aggregatorFile: string,
 ): AggregatorViolation[] {
-  const reachable = computeImportClosure(aggregatorFile);
+  const reachable = new Set([...computeImportClosure(aggregatorFile)].map(realPath));
   const excludedPaths = new Set(AGGREGATOR_EXCLUSIONS.map((exclusion) => exclusion.path));
 
   // `**/*.css` (not `*/*.css`) so a deeper partial like
   // `<component>/internal/<name>.css` can't ship unstyled by hiding below the
-  // first directory level.
+  // first directory level. Each Cinder family's components count as core's did.
   const componentCssGlob = new Glob('**/*.css');
-  const componentCssFiles = [
-    ...componentCssGlob.scanSync({ cwd: componentsDirectory, absolute: true }),
-  ].toSorted();
+  const componentCssFiles = (
+    typeof componentsDirectories === 'string' ? [componentsDirectories] : componentsDirectories
+  )
+    .flatMap((componentsDirectory) =>
+      [...componentCssGlob.scanSync({ cwd: componentsDirectory, absolute: true })].map(
+        (absolutePath) => ({ componentsDirectory, absolutePath }),
+      ),
+    )
+    .toSorted((left, right) => left.absolutePath.localeCompare(right.absolutePath));
 
   const violations: AggregatorViolation[] = [];
-  for (const absolutePath of componentCssFiles) {
-    if (reachable.has(absolutePath)) continue;
+  for (const { componentsDirectory, absolutePath } of componentCssFiles) {
+    if (reachable.has(realPath(absolutePath))) continue;
     // Normalize to forward slashes so the comparison against the (POSIX-keyed)
     // exclusion list — and the reported path — are stable on Windows, where
     // `relative()` yields backslashes.
@@ -190,13 +210,19 @@ export function checkAggregatorCompleteness(
   return violations;
 }
 
+function realPath(path: string): string {
+  return existsSync(path) ? realpathSync(path) : path;
+}
+
 function main(): void {
   const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-  const componentsSource = join(resolve(scriptDirectory, '../../../components/core'), 'src');
-  const componentsDirectory = join(componentsSource, 'components');
-  const aggregatorFile = join(componentsSource, 'styles', 'components.css');
+  const coreRoot = resolve(scriptDirectory, '../../../components/core');
+  const aggregatorFile = join(coreRoot, 'src', 'styles', 'components.css');
 
-  const violations = checkAggregatorCompleteness(componentsDirectory, aggregatorFile);
+  const violations = checkAggregatorCompleteness(
+    cinderPackageRoots(coreRoot).map((root) => join(root, 'src', 'components')),
+    aggregatorFile,
+  );
   if (violations.length === 0) {
     process.stdout.write('aggregator:check — styles/components.css imports every component CSS.\n');
     process.exitCode = 0;

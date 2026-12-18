@@ -34,7 +34,8 @@ try {
     await Bun.write(
       entry,
       {
-        cinder: 'export * from "@lostgradient/cinder"; import "@lostgradient/cinder/styles";',
+        cinder:
+          'export * from "@lostgradient/cinder"; import "@lostgradient/cinder/styles"; import "@lostgradient/cinder/divider/styles";',
         editor: 'export * from "@lostgradient/editor";',
         chat: 'export * from "@lostgradient/chat"; import "@lostgradient/chat/styles";',
       }[name],

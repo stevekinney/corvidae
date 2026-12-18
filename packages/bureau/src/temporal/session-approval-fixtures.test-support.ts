@@ -338,6 +338,11 @@ export interface ApprovalActivityOptions {
   readonly holdSettlement?: (id: string) => Promise<void>;
   /** Holds an approved `transfer` of `id` once it has started, until the promise settles. */
   readonly holdEffect?: (id: string) => Promise<void>;
+  /**
+   * How long each approval's binding lasts, from when the call asks (COR-3183); left out, ten
+   * minutes, long enough for a killed Worker's Activity to time out and run again.
+   */
+  readonly approvalBindingTtlMs?: number;
 }
 
 /**
@@ -419,8 +424,7 @@ export function approvalActivities(options: ApprovalActivityOptions): SessionAct
       {
         approvalSecret: APPROVAL_SECRET,
         approvalStateStore: approvals,
-        // Long enough for a killed Worker's Activity to time out and run again.
-        approvalBindingTtlMs: 10 * 60 * 1000,
+        approvalBindingTtlMs: options.approvalBindingTtlMs ?? 10 * 60 * 1000,
       },
     );
     // The step index each taint was raised at, by Run, so a test can read the one an approved

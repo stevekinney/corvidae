@@ -1228,6 +1228,99 @@ describe('Chat — a finished reply that grows its action row stays in view', ()
   });
 });
 
+describe('Chat — an output a press opens above the latest reply (COR-3314)', () => {
+  test('leaves the pressed control where it was and offers Jump to latest, though the end is under its threshold', async () => {
+    const { view, timeline, state, boxChanged, rowChanged, layOut, rowGrows } = renderChat(
+      { scrollHeight: 580, clientHeight: 400, scrollTop: 0 },
+      MASKED,
+    );
+    const container = view.container.querySelector<HTMLElement>('.chat-container')!;
+    rowGrows(520);
+    layOut();
+    boxChanged();
+    // The finished chat rests with its last row on the end of the reading box, nothing to jump to.
+    expect(state.scrollTop).toBe(120);
+    await tick();
+    expect(container.hasAttribute('data-jump-visible')).toBe(false);
+
+    // A command's step is pressed open: its output opens above the latest reply.
+    const control = document.createElement('button');
+    control.setAttribute('aria-expanded', 'false');
+    control.getBoundingClientRect = () => ({ top: 100, bottom: 120, height: 20 }) as DOMRect;
+    timeline.querySelector('.chat-message-wrapper')!.append(control);
+    await fireEvent.click(control);
+    rowGrows(640);
+    layOut();
+    rowChanged();
+    await tick();
+
+    // The transcript is not rested away from the control, and the reply that is now under the
+    // composer fade is one press from view, 180 from the end and under the 200 threshold.
+    expect(state.scrollTop).toBe(120);
+    expect(state.scrollHeight - state.scrollTop - state.clientHeight).toBe(180);
+    expect(container.hasAttribute('data-jump-visible')).toBe(true);
+  });
+});
+
+describe('Chat — a send is the person returning to the end after a press (COR-3314)', () => {
+  test('rows that arrive after the send are followed, and none is counted as unread', async () => {
+    const sent: string[] = [];
+    const { view, timeline, state, boxChanged, rowChanged, layOut, rowGrows, conversation } =
+      renderChat(
+        { scrollHeight: 580, clientHeight: 400, scrollTop: 0 },
+        {
+          ...MASKED,
+          onSubmit: (submitted: { message: { content: string } }) =>
+            sent.push(submitted.message.content),
+        },
+      );
+    const container = view.container.querySelector<HTMLElement>('.chat-container')!;
+    rowGrows(520);
+    layOut();
+    boxChanged();
+    await tick();
+
+    // A step is pressed open above the latest reply: Jump to latest is offered.
+    const control = document.createElement('button');
+    control.setAttribute('aria-expanded', 'false');
+    control.getBoundingClientRect = () => ({ top: 100, bottom: 120, height: 20 }) as DOMRect;
+    timeline.querySelector('.chat-message-wrapper')!.append(control);
+    await fireEvent.click(control);
+    rowGrows(640);
+    layOut();
+    rowChanged();
+    await tick();
+    expect(container.hasAttribute('data-jump-visible')).toBe(true);
+
+    // The person sends a message: the transcript is at the end again, and what the run adds
+    // follows it.
+    const editor = view.container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+    await fireEvent.input(editor, { target: { value: 'fail-command' } });
+    await tick();
+    await fireEvent.click(getByRole(view.container, 'button', { name: 'Send message' }));
+    await corrected();
+    expect(sent).toEqual(['fail-command']);
+    await view.rerender({
+      conversation: appendAssistantMessage(
+        appendUserMessage(conversation, 'fail-command'),
+        'The command failed.',
+      ),
+    });
+    rowGrows(900);
+    layOut();
+    rowChanged();
+    await corrected();
+
+    expect(state.scrollTop).toBe(900 - 400);
+    // The rest's own scroll is heard, as a browser reports it.
+    timeline.dispatchEvent(new Event('scroll'));
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await tick();
+    expect(container.hasAttribute('data-jump-visible')).toBe(false);
+    expect(view.container.querySelector('[aria-label*="new message" i]')).toBeNull();
+  });
+});
+
 describe('Chat — a transcript a person took to its true end is theirs there', () => {
   test('it stays at its end through a late row change, a box change and a message', async () => {
     const { view, conversation, timeline, state, boxChanged, rowChanged, layOut, rowGrows } =

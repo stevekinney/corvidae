@@ -20,6 +20,7 @@ import type {
 } from 'armorer';
 import type { ConversationHistory } from 'conversationalist';
 
+import type { ApprovalDecisionSurface } from '../bureau-types/reviews';
 import { canonicalJson } from '../canonical-json';
 import type { GoalState } from '../goal-state';
 
@@ -77,6 +78,12 @@ export const sessionHeldApprovalQuery = 'bureau/session/approval/held';
  */
 export const APPROVAL_SETTLEMENT_FAILED = 'bureau/session/approval/settlement-failed';
 export const sessionReviewReceiptQuery = 'bureau/session/review/receipt';
+/**
+ * Every review a Run holds or held, with what `bureau.reviews` lists and reads of each (COR-3184):
+ * the review before the first step and each held call, pending or closed. A Run from before it
+ * registers no handler, so the driver reads such a Run's pending reviews from its state Query.
+ */
+export const sessionReviewsQuery = 'bureau/session/reviews';
 export const sessionStateQuery = 'bureau/session/state';
 export const sessionMemoKey = 'bureauAgentSession';
 
@@ -184,6 +191,20 @@ export interface ReviewCommand {
    * driver never sends it to the Run, so no Run history holds it.
    */
   readonly reviewer?: Principal;
+  /**
+   * Set by the driver alone, never by a caller (COR-3183): the driver read the held call's approval
+   * as past its binding's `expiresAt`, as Weft's list leaves an expired review out. The Run then
+   * answers only the decision ID it is already settling, once it settles, and any other decision
+   * on the call as one on a review no longer pending.
+   */
+  readonly pastExpiry?: true;
+  /**
+   * Where the person decided a tool approval (COR-3188), as Weft's
+   * `ResolveReviewInput.decisionSurface`: `bureau.reviews.resolve` passes the caller's, for a tool
+   * approval only. The Run keeps it on the review it closes and the settling Activity on the
+   * outcome row's `approvalDecision`. A field an older Run ignores: it issues no command.
+   */
+  readonly decisionSurface?: ApprovalDecisionSurface;
 }
 
 export type ReviewOutcome =
@@ -221,6 +242,12 @@ export interface ReviewWait {
    * review policy can match it (COR-3182).
    */
   readonly action?: ToolAction;
+  /**
+   * When a held call's approval lapses (COR-3183): its signed binding's `expiresAt`, in epoch
+   * milliseconds, as Weft expires the call's review. Absent for a Run started before approvals
+   * expired, and for the review before the first step, which never expires.
+   */
+  readonly expiresAt?: number;
 }
 
 /** The review ID of the tool approval that holds `callId` in a Run (COR-3182). */
@@ -250,6 +277,37 @@ export interface HeldApprovalQuery {
   readonly agentName: string;
 }
 
+/**
+ * One review a Run holds or held, as {@link sessionReviewsQuery} answers it (COR-3184). `status`
+ * is Weft's review status: `pending` while the Run holds it, then how it closed. A decided review
+ * names who decided it and when, with the reason given; an expired one is decided by
+ * `system:expiry` at the binding's expiry, as Weft's expiry pass records it.
+ */
+export interface SessionReviewRecord {
+  /** `tool-approval` for a held call, `human-wait` for the review before the first step. */
+  readonly kind: 'tool-approval' | 'human-wait';
+  readonly wait: ReviewWait;
+  /** When the Run asked, in epoch milliseconds of Workflow time. */
+  readonly requestedAt: number;
+  readonly status: 'pending' | 'approved' | 'denied' | 'rejected' | 'expired' | 'canceled';
+  /** A tool approval's signed approval, as the Run held it. */
+  readonly approval?: HeldApproval;
+  readonly decidedBy?: string;
+  /** When it closed, in epoch milliseconds. */
+  readonly decidedAt?: number;
+  readonly reason?: string;
+  /** Where a decided tool approval was decided, when its decision said (COR-3188). */
+  readonly decisionSurface?: ApprovalDecisionSurface;
+}
+
+/** What {@link sessionReviewsQuery} answers (COR-3184). */
+export interface SessionReviews {
+  /** The agent the Run runs, as Weft names it on each review. */
+  readonly agentName: string;
+  /** The review before the first step, then each held call, oldest first. */
+  readonly reviews: readonly SessionReviewRecord[];
+}
+
 /** How the owner decided a held call, as the settling Activity is told (COR-3182). */
 interface ApprovalDecision {
   readonly decision: ReviewCommand['decision'];
@@ -258,6 +316,8 @@ interface ApprovalDecision {
   readonly reason?: string;
   /** The arguments an `approve` resumes the call with, when the decider named them. */
   readonly arguments?: JSONValue;
+  /** Where the decider decided, when the decision said (COR-3188). */
+  readonly decisionSurface?: ApprovalDecisionSurface;
 }
 
 /** What settling a decided tool approval asks a Worker to do (COR-3182). */
@@ -312,6 +372,11 @@ export interface SessionState {
   readonly verdict: GoalAttemptVerdict | undefined;
   /** The tool calls the Run holds for an owner decision (COR-3182), oldest first. */
   readonly approvals?: readonly ReviewWait[];
+  /**
+   * The held calls whose approval lapsed before anyone decided them (COR-3183), oldest first, each
+   * with the Workflow time it lapsed at. Absent for a Run started before approvals expired.
+   */
+  readonly expired?: readonly { readonly wait: ReviewWait; readonly at: number }[];
 }
 
 export interface StepRequest {
@@ -346,7 +411,24 @@ export type StoredRunResult = Omit<
   readonly steps: readonly StoredStep[];
   readonly error?: string;
   readonly schemaValidation?: { readonly success: boolean; readonly error?: string };
+  /**
+   * What the run's `RunErrorEvent` said of the error that ended the step (COR-3188), as Weft keeps
+   * it for a task's failure. Absent from a result with no error, and from one an older Worker wrote.
+   */
+  readonly failure?: StoredRunFailure;
 };
+
+/** The error that ended a step, as its run's `RunErrorEvent` named it (COR-3188). */
+export interface StoredRunFailure {
+  /** `AgentRunError.code`, as the run raised it. */
+  readonly code: string;
+  /** `AgentRunError.kind`, as the run raised it. */
+  readonly kind: string;
+  /** The failing step's index in the Run, from zero. */
+  readonly step: number;
+  /** The tool call whose error ended the step, by the tool's name and the call's ID. */
+  readonly toolCall?: { readonly name: string; readonly callId: string };
+}
 
 interface StepOutcome {
   readonly result: StoredRunResult;

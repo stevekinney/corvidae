@@ -9,7 +9,9 @@ import {
   appendUserMessage,
   createConversationHistory,
 } from '../builders.ts';
+import { DEFAULT_CHAT_LABELS } from '../chat-labels.ts';
 import type { Message } from '../conversation-model.ts';
+import { toolCallStatusText } from '../message/tool-call-summary.ts';
 import { getMessages } from '../utilities/index.ts';
 import {
   APPROVAL_BOTTOM_CLEARANCE,
@@ -83,7 +85,10 @@ function withDeadline(messages: readonly Message[], expiresAt: string): readonly
 describe('approval drawer words', () => {
   test('say exactly what is waiting and what the action does', () => {
     // Short enough to sit on one line beside Review on a 320px phone (COR-2327).
-    expect(APPROVAL_DRAWER_TEXT).toBe('Waiting for your approval.');
+    // The reminder and the approval row's badge name the waiting state in the same words, and the
+    // default label a host can replace is the same sentence (COR-3315).
+    expect(APPROVAL_DRAWER_TEXT).toBe(`${toolCallStatusText('waiting')}.`);
+    expect(DEFAULT_CHAT_LABELS.approvalWaitingText).toBe(APPROVAL_DRAWER_TEXT);
     expect(APPROVAL_DRAWER_ACTION).toBe('Review approval');
     expect(APPROVAL_DRAWER_TEXT).not.toContain(String.fromCodePoint(0xb7));
   });

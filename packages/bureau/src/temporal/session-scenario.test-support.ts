@@ -266,10 +266,10 @@ try {
         memory: 'supported',
         guardrails: 'supported',
         toolApproval: 'supported',
-        expiringWait: 'unsupported',
+        expiringWait: 'supported',
         recurringSchedule: 'unsupported',
         childAgents: 'unsupported',
-        tasks: 'unsupported',
+        tasks: 'supported',
         existingContext: 'supported',
       });
       const request = { principal, agentName: 'fixture', commandId: 'start', input: 'start' };

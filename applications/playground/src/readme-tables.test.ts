@@ -46,7 +46,7 @@ describe('wrapReadmeTables', () => {
     async (name) => {
       await initializeHighlighter();
       const markdown = await Bun.file(
-        join(CINDER_COMPONENT_SOURCE.componentsRoot, name, 'README.md'),
+        join(CINDER_COMPONENT_SOURCE.componentDirectory(name), 'README.md'),
       ).text();
       const names = readmeTableNames(renderMarkdown(markdown).html);
 

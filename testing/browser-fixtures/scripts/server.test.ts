@@ -7,7 +7,7 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 import { expect, spyOn, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, resolve } from 'node:path';
+import { basename, dirname, relative, resolve } from 'node:path';
 import type { Component } from 'svelte';
 import { appFixtureDeclarations } from '../src/app-fixture-declarations.ts';
 import { defaultManifestLayout } from './prepare-manifest.ts';
@@ -115,13 +115,16 @@ test('a failed rebuild answers requests with an error until the next build succe
   }
 });
 
-test('the generated fixture map contains exactly the two owning component directories', async () => {
+test('the generated fixture map contains exactly the owning component directories', async () => {
   const { fixtureModules } = await import('../.playwright/fixture-modules.ts');
   const sourceRoot = resolve(import.meta.dirname, '../src');
-  const expected = [
-    '../../../components/core/src/components/*/*-fixtures.ts',
-    '../../../components/chat/src/lib/components/*/*-fixtures.ts',
-  ].flatMap((pattern) => Array.from(new Bun.Glob(pattern).scanSync({ cwd: sourceRoot })));
+  // Cinder's component roots (core's, each family workspace's and the examples workspace's) and
+  // Chat's.
+  const expected = defaultManifestLayout.fixtureRoots.flatMap((root) =>
+    Array.from(new Bun.Glob('*/*-fixtures.ts').scanSync({ cwd: root })).map((path) =>
+      relative(sourceRoot, resolve(root, path)),
+    ),
+  );
   const paths = Object.keys(fixtureModules);
   expect(paths.toSorted()).toEqual(expected.toSorted());
   expect(paths.length).toBeGreaterThan(0);

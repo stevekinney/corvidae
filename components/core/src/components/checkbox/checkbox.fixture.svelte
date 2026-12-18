@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Checkbox } from './index.ts';
-  import { CheckboxGroup } from '../checkbox-group/index.ts';
+  import { CheckboxGroup } from '@lostgradient/checkbox-group/components/checkbox-group/index.ts';
 
   const longLabel =
     'Archive every receipt that arrives from the shop and file it under the quarter it was issued, so the accountant can find it without asking anyone';

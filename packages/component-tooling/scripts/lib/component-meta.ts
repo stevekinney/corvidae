@@ -18,6 +18,7 @@ import { categories, statusLevels } from '../../src/manifest.meta.ts';
 import { componentsRootOf } from '../discover-component-directories.ts';
 import {
   claimsWithMissingTest,
+  claimsWithUnknownDecision,
   parseRuleClaims,
   ruleClaimsSchema,
   type RuleClaim,
@@ -33,12 +34,34 @@ export type { CategoryId, SettableVariable, StatusLevel };
 
 const cinderRoot = join(import.meta.dir, '../../../../components/core');
 
+/**
+ * Cinder's family workspaces, by directory name: core's `workspace:` dependencies under
+ * `components/` that hold components. (`component-families.ts` finds the same set through the
+ * resolver; it imports this module, so this one reads the manifest itself.)
+ */
+function cinderFamilyNames(): string[] {
+  const manifest = JSON.parse(readFileSync(join(cinderRoot, 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>;
+  };
+  return Object.entries(manifest.dependencies ?? {})
+    .filter(([name, range]) => range.startsWith('workspace:') && name.startsWith('@lostgradient/'))
+    .map(([name]) => name.slice('@lostgradient/'.length))
+    .filter(
+      (name) =>
+        name !== 'foundation' &&
+        name !== 'tokens' &&
+        existsSync(join(cinderRoot, '..', name, 'src', 'components')),
+    )
+    .toSorted();
+}
+
 /** The repository the tests a claim cites are found in. */
 const REPOSITORY_ROOT = join(cinderRoot, '..', '..');
 
-/** The four packages whose components carry a `<name>.meta.json`. */
+/** The packages whose components carry a `<name>.meta.json`: core first, then its families. */
 export const COMPONENT_PACKAGE_ROOTS: readonly string[] = [
   'core',
+  ...cinderFamilyNames(),
   'chat',
   'editor',
   'terminal',
@@ -492,7 +515,10 @@ export function readComponentMeta(
   const missing = [
     ...(parsed.metadata.rules === undefined
       ? []
-      : claimsWithMissingTest(parsed.metadata.rules, repositoryRoot)),
+      : [
+          ...claimsWithMissingTest(parsed.metadata.rules, repositoryRoot),
+          ...claimsWithUnknownDecision(parsed.metadata.rules, repositoryRoot),
+        ]),
     // So is a listed variable: the component's own stylesheet must read it.
     ...(parsed.metadata.settableVariables === undefined
       ? []

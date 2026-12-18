@@ -4,7 +4,7 @@ import { componentMatrix } from './component-matrix-axes.ts';
 
 import { componentExportNameFor, examplePath } from './component-sources.ts';
 import { discoverComponentDefinitions, discoverExamples } from './discover.ts';
-import { PLAYGROUND_ROOT } from './playground-paths.ts';
+import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 
 export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
   const definitions = await discoverComponentDefinitions();
@@ -59,11 +59,25 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
   };
 }
 
+/**
+ * The stylesheets of every component workspace under `components/<package>/src/`: core, chat,
+ * editor and each family. Anchored at the repository's `components/` directory, so a
+ * playground-owned stylesheet and a dependency's keep bundling. Naming the packages instead
+ * left each extracted family's CSS in the initial payload of every route (COR-2087).
+ */
+const ROUTE_STYLES_FILTER = new RegExp(
+  `^${escapeRegularExpression(join(REPOSITORY_ROOT, 'components'))}[/\\\\][^/\\\\]+[/\\\\]src[/\\\\].*\\.css$`,
+);
+
+function escapeRegularExpression(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+}
+
 /** Package CSS is served by the route's Cinder sidecars, including lazy example dependencies. */
 export const routeStylesPlugin: Bun.BunPlugin = {
   name: 'cinder-route-styles',
   setup(build) {
-    build.onLoad({ filter: /[/\\]components[/\\](?:core|chat|editor)[/\\].*\.css$/ }, () => ({
+    build.onLoad({ filter: ROUTE_STYLES_FILTER }, () => ({
       loader: 'css',
       contents: '',
     }));

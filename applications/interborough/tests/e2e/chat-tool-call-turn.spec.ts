@@ -30,6 +30,7 @@ import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BARRIER_URL, E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
+import { expectReplyLineOnOneRowAtPhoneWidths } from './reply-line.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -643,6 +644,7 @@ for (const width of [375, 1280]) {
     await send('Use the latest notes.');
     await expect(transcript.getByText('steered:Use the latest notes.')).toBeVisible();
     await expect(transcript.getByText('Sent while Codex Chat Proof was working')).toBeVisible();
+    if (width === 375) await expectReplyLineOnOneRowAtPhoneWidths(page);
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex delivered follow-up',

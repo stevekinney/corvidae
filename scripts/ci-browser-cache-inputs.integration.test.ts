@@ -157,22 +157,29 @@ describe.each([
       [
         ENSURE_CINDER_GENERATED,
         {
-          // The helper walks Cinder's and the tokens workspace's `src` and `scripts`, reads the
-          // tokens workspace's manifest, and reads the root `workspaces` and the workspace
-          // manifests they list only to find the ones named `@lostgradient/cinder` and
-          // `@lostgradient/tokens`. It also counts `.metadata/guidance.json` among Cinder's outputs,
-          // and reads Cinder's `documentation` directory and `README.md` as inputs of it. The
-          // guidance's other sources (the brand book, the recipe and the page archetypes) sit under
-          // `scripts`. It also reads `rules.meta.json` at the root of core and of each workspace core
-          // vendors (`ruleClaimRoots(cinder, true)`: foundation and tokens), because the manifest
-          // takes its package-level rule claims from them.
-          fingerprint: '96f07e5565d522569ba9e370e8f55d2be1a18ce23ef506aa927bc6adcd13dbaf',
+          // The helper walks Cinder's and the tokens workspace's `src` and `scripts` and each
+          // Cinder family workspace's `src`, reads the tokens workspace's and the families'
+          // manifests, and reads the root `workspaces` and the workspace manifests they list only
+          // to find the ones named `@lostgradient/cinder`, `@lostgradient/tokens` and the
+          // families Cinder depends on. It also counts `.metadata/guidance.json` among Cinder's
+          // outputs, and reads Cinder's `documentation` directory and `README.md` as inputs of it.
+          // The guidance's other sources (the brand book, the recipe and the page archetypes) sit
+          // under `scripts`. It also reads `rules.meta.json` at the root of core and of each
+          // workspace core vendors (`ruleClaimRoots(cinder, true)`: foundation and tokens),
+          // because the manifest takes its package-level rule claims from them. It also counts
+          // `.metadata/token-readers.json` among Cinder's outputs and reads foundation's
+          // `src/styles`, because the tokens a component reads include those of the shared partials
+          // its markup names. `.metadata/decisions.json` is written from the settled-decisions
+          // ledger beside the workspaces, so the helper counts that file's modification time too.
+          fingerprint: 'e0488d797f4c166431f8655583a2ea1ecbc6986def33623752861a76cdd7d8a0',
           inputs: [
-            '$TURBO_ROOT$/components/core/{src,scripts,documentation}/**',
+            '$TURBO_ROOT$/components/*/src/**',
+            '$TURBO_ROOT$/components/*/package.json',
+            '$TURBO_ROOT$/components/{core,tokens}/scripts/**',
+            '$TURBO_ROOT$/components/core/documentation/**',
             '$TURBO_ROOT$/components/core/README.md',
+            '$TURBO_ROOT$/components/ui.decisions.json',
             ...CINDER_RULE_FILES,
-            '$TURBO_ROOT$/components/tokens/{src,scripts}/**',
-            '$TURBO_ROOT$/components/tokens/package.json',
             '$TURBO_ROOT$/package.json',
             '$TURBO_ROOT$/bun.lock',
           ],

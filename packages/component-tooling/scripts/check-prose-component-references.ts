@@ -3,6 +3,8 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
+import { cinderPackageRoots } from './lib/component-families.ts';
+
 const scriptDirectory = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const packageRoot = resolve(scriptDirectory, '../../../components/core');
 const repositoryRoot = resolve(packageRoot, '..', '..');
@@ -126,10 +128,23 @@ export function findProseReferenceFailures(input: {
   return [...failures.values()];
 }
 
+/**
+ * The files matching `pattern` in Cinder and each Cinder family (`cinderPackageRoots`), each with
+ * the root it was found under; a family's component keeps the path it had in Cinder.
+ */
+async function cinderFiles(pattern: string): Promise<{ root: string; filePath: string }[]> {
+  const found: { root: string; filePath: string }[] = [];
+  for (const root of cinderPackageRoots(packageRoot)) {
+    for await (const filePath of new Glob(pattern).scan({ cwd: root })) {
+      found.push({ root, filePath });
+    }
+  }
+  return found;
+}
+
 async function componentNames(): Promise<Set<string>> {
   const names = new Set<string>();
-  const components = new Glob('src/components/**/*.svelte');
-  for await (const filePath of components.scan({ cwd: packageRoot })) {
+  for (const { filePath } of await cinderFiles('src/components/**/*.svelte')) {
     const segments = filePath.split('/');
     const sourceName = segments.at(-1)?.replace(/\.svelte$/, '');
     const componentSegments = segments.slice(2, -1);
@@ -151,9 +166,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 async function exampleIds(): Promise<Set<string>> {
   const ids = new Set<string>();
-  const examples = new Glob('src/components/**/*.examples.json');
-  for await (const filePath of examples.scan({ cwd: packageRoot })) {
-    const parsed: unknown = await Bun.file(join(packageRoot, filePath)).json();
+  for (const { root, filePath } of await cinderFiles('src/components/**/*.examples.json')) {
+    const parsed: unknown = await Bun.file(join(root, filePath)).json();
     if (!isRecord(parsed) || !Array.isArray(parsed['examples'])) continue;
     for (const example of parsed['examples']) {
       if (isRecord(example) && typeof example['id'] === 'string') ids.add(example['id']);
@@ -181,9 +195,11 @@ function publicExports(): Set<string> {
 
 export async function proseSourcePaths(): Promise<string[]> {
   const files = ['.metadata/components.json'];
+  // A family's documents as paths from `packageRoot` (`../<family>/src/components/...`).
   for (const pattern of ['src/components/**/*.meta.json', 'src/components/**/*.md']) {
-    const sources = new Glob(pattern);
-    for await (const filePath of sources.scan({ cwd: packageRoot })) files.push(filePath);
+    for (const { root, filePath } of await cinderFiles(pattern)) {
+      files.push(relative(packageRoot, join(root, filePath)));
+    }
   }
   // The foundation workspace's shared-component documents (COR-2084), as paths from `packageRoot`.
   for await (const filePath of new Glob('src/components/**/*.md').scan({ cwd: foundationRoot })) {

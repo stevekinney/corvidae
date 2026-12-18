@@ -21,7 +21,7 @@ import { readFile } from 'node:fs/promises';
 
 import { describe, expect, test } from 'bun:test';
 
-import { discoverComponentDirectories } from '@lostgradient/component-tooling/scripts/discover-component-directories.ts';
+import { discoverCinderComponentDirectories } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 import { readComponentVariables } from '@lostgradient/component-tooling/scripts/lib/metadata-files.ts';
 
 const TOKEN_REGISTRY = Bun.resolveSync('@lostgradient/tokens/registry.json', import.meta.dir);
@@ -36,9 +36,12 @@ interface ComponentVariables {
   variables: string[];
 }
 
-/** Every component's variables, as the `metadata` task wrote them to `.metadata/<id>/variables.json`. */
+/**
+ * Every Cinder component's variables, in core or a family workspace, as the `metadata` task wrote
+ * them to `.metadata/<id>/variables.json`.
+ */
 async function loadAllComponentVariables(): Promise<ComponentVariables[]> {
-  const components = await discoverComponentDirectories();
+  const components = await discoverCinderComponentDirectories();
   return components.map(({ name }) => ({
     componentName: name,
     variables: [...readComponentVariables(name)],

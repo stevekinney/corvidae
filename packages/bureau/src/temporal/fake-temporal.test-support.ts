@@ -3,9 +3,21 @@
  * unit tests that must stop a start between two of its calls. It keeps one execution per Workflow
  * ID, refuses a second start of an ID as `REJECT_DUPLICATE` does, and lists by the `WorkflowId
  * STARTS_WITH` and `WorkflowType` clauses the driver writes. A Workflow runs only when the test
- * says: `complete` closes one with a result.
+ * says: `complete` closes one with a result, and `fail` closes one with a failure. A call made
+ * under `withDeadline` fails as a gRPC deadline does only when the test calls `expireDeadlines`.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import { WorkflowExecutionAlreadyStartedError, WorkflowNotFoundError } from '@temporalio/client';
+
+/** The error a gRPC call answers once its deadline passed, as `isGrpcDeadlineError` reads it. */
+function deadlineExceeded(): Error {
+  return Object.assign(new Error('4 DEADLINE_EXCEEDED: Deadline exceeded'), {
+    code: 4,
+    details: 'Deadline exceeded',
+    metadata: {},
+  });
+}
 
 export interface FakeExecution {
   readonly type: string;
@@ -17,6 +29,8 @@ export interface FakeExecution {
   readonly memo: Record<string, unknown>;
   readonly args: readonly unknown[];
   result?: unknown;
+  /** What `result` throws for an execution that closed with a failure. */
+  failure?: unknown;
   /** What a Query of the execution answers, by Query name. */
   queries: Map<string, (...args: unknown[]) => unknown>;
 }
@@ -26,6 +40,10 @@ export interface FakeTemporalOptions {
   readonly beforeStart?: (type: string, workflowId: string) => Promise<void> | void;
   /** Answers an Update to an execution. */
   readonly onUpdate?: (execution: FakeExecution, name: string, args: readonly unknown[]) => unknown;
+  /** Awaited before a visibility listing yields its first execution, so a test can hold it. */
+  readonly beforeList?: () => Promise<void> | void;
+  /** Awaited before `describe` answers, so a test can hold a description. */
+  readonly beforeDescribe?: (workflowId: string) => Promise<void> | void;
 }
 
 function matches(execution: FakeExecution, query: string): boolean {
@@ -54,6 +72,12 @@ function matches(execution: FakeExecution, query: string): boolean {
 export function createFakeTemporal(options: FakeTemporalOptions = {}) {
   const executions = new Map<string, FakeExecution>();
   const canceled: string[] = [];
+  /** The deadline a call runs under, as the client's `withDeadline` scopes it. */
+  const deadlines = new AsyncLocalStorage<number>();
+  /** Fails each call still running under a deadline, as the server does once it passes. */
+  const expiries = new Set<(error: Error) => void>();
+  /** Whether each visibility listing ran under a deadline, in the order they were made. */
+  const listings: { readonly underDeadline: boolean }[] = [];
 
   function found(workflowId: string, runId?: string): FakeExecution {
     const execution = executions.get(workflowId);
@@ -133,11 +157,14 @@ export function createFakeTemporal(options: FakeTemporalOptions = {}) {
       return {
         workflowId,
         async describe() {
+          await options.beforeDescribe?.(workflowId);
           const execution = found(workflowId, runId);
           return { ...execution, status: { ...execution.status } };
         },
         async result() {
-          return found(workflowId, runId).result;
+          const execution = found(workflowId, runId);
+          if (execution.failure !== undefined) throw execution.failure;
+          return execution.result;
         },
         async query(name: string, ...args: unknown[]) {
           const answer = found(workflowId, runId).queries.get(name);
@@ -157,12 +184,24 @@ export function createFakeTemporal(options: FakeTemporalOptions = {}) {
       };
     },
     list({ query }: { readonly query: string }) {
+      listings.push({ underDeadline: deadlines.getStore() !== undefined });
       const listed = [...executions.values()]
         .filter((execution) => matches(execution, query))
         .map((execution) => ({ ...execution, status: { ...execution.status } }));
       return (async function* () {
+        await options.beforeList?.();
         yield* listed;
       })();
+    },
+    /** Runs `call` under `deadline`, which passes only when the test calls `expireDeadlines`. */
+    async withDeadline<R>(deadline: number, call: () => Promise<R>): Promise<R> {
+      const expiry = Promise.withResolvers<never>();
+      expiries.add(expiry.reject);
+      try {
+        return await Promise.race([deadlines.run(deadline, call), expiry.promise]);
+      } finally {
+        expiries.delete(expiry.reject);
+      }
     },
   };
 
@@ -172,12 +211,27 @@ export function createFakeTemporal(options: FakeTemporalOptions = {}) {
     workflow,
     executions,
     canceled,
+    listings,
     /** Closes a running execution with a result, as its Workflow returning it does. */
     complete(workflowId: string, result: unknown, at?: Date) {
       const execution = found(workflowId);
       execution.result = result;
       close(execution, 'COMPLETED');
       if (at !== undefined) execution.closeTime = at;
+    },
+    /** Closes a running execution with `status`, its `result` throwing `failure`. */
+    fail(workflowId: string, failure: unknown, status = 'FAILED') {
+      const execution = found(workflowId);
+      execution.failure = failure;
+      close(execution, status);
+    },
+    /** How many calls are running under a deadline now. */
+    pendingDeadlines: () => expiries.size,
+    /** Fails every call running under a deadline now, as the server does once it passes. */
+    expireDeadlines() {
+      const expired = [...expiries];
+      expiries.clear();
+      for (const expire of expired) expire(deadlineExceeded());
     },
   };
 }

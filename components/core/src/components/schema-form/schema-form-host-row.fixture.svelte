@@ -14,7 +14,7 @@
   import type { Snippet } from 'svelte';
 
   import DurationField from '../duration-field/duration-field.svelte';
-  import FormSection from '../form-section/form-section.svelte';
+  import FormSection from '@lostgradient/form-section/components/form-section/form-section.svelte';
   import NumberInput from '../number-input/number-input.svelte';
   import Segment from '../segment/segment.svelte';
   import SegmentedControl from '../segmented-control/segmented-control.svelte';

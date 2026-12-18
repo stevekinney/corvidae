@@ -26,10 +26,10 @@ const features = {
   memory: 'supported',
   guardrails: 'supported',
   toolApproval: 'supported',
-  expiringWait: 'unsupported',
+  expiringWait: 'supported',
   recurringSchedule: 'unsupported',
   childAgents: 'unsupported',
-  tasks: 'unsupported',
+  tasks: 'supported',
   existingContext: 'supported',
 } as const;
 
@@ -55,6 +55,25 @@ it('reports the Temporal driver feature keys and keeps its operation keys', () =
     authorizeGoalAttempt: () => undefined,
   })('scope');
   expect(withGoals.capabilities).toEqual({ ...operations, goalAttempt: 'supported', ...features });
+});
+
+it('refuses a review list timeout Temporal cannot use as a deadline when it is constructed', () => {
+  const withTimeout = (reviewListTimeoutMilliseconds: number) => () =>
+    createTemporalBureauExecution({
+      client,
+      taskQueue: 'queue',
+      resolveAgent: () => undefined,
+      reviewListTimeoutMilliseconds,
+    });
+  // A deadline this far out makes every gRPC call of the listing throw, which would leave each
+  // Run out of the list instead of failing here.
+  for (const refused of [3_600_001, Number.MAX_SAFE_INTEGER, 0, -1, Number.NaN]) {
+    expect(withTimeout(refused)).toThrow(
+      'A review list timeout must be a positive number of milliseconds, at most one hour',
+    );
+  }
+  expect(withTimeout(3_600_000)).not.toThrow();
+  expect(withTimeout(1)).not.toThrow();
 });
 
 const principal = 'owner';

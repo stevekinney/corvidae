@@ -1,0 +1,51 @@
+{
+  "name": "@lostgradient/examples",
+  "private": true,
+  "description": "Every Cinder component's examples, and the tests and fixtures that mount components of more than one family. It depends on Cinder and its families; nothing depends on it.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./components/*": "./src/components/*"
+  },
+  "scripts": {
+    "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src && bun ../../scripts/check-inherited-key-reads.ts",
+    "typecheck": "svelte-check --workspace . --tsconfig ./tsconfig.browser.json --fail-on-warnings && svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "TZ=UTC LANG=en_US.UTF-8 bun ../../scripts/bun-test-junit.ts --conditions browser --conditions svelte --parallel=4 --path-ignore-patterns='**/*.slow.test.ts' --path-ignore-patterns='**/*.integration.test.ts' src",
+    "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src"
+  },
+  "dependencies": {
+    "@lostgradient/cinder": "workspace:*",
+    "@lucide/svelte": "catalog:",
+    "svelte": "catalog:"
+  },
+  "devDependencies": {
+    "@lostgradient/access-gate": "workspace:*",
+    "@lostgradient/capability-gate": "workspace:*",
+    "@lostgradient/card": "workspace:*",
+    "@lostgradient/checkbox-group": "workspace:*",
+    "@lostgradient/component-tooling": "workspace:*",
+    "@lostgradient/disclosure-trigger": "workspace:*",
+    "@lostgradient/form": "workspace:*",
+    "@lostgradient/form-field": "workspace:*",
+    "@lostgradient/foundation": "workspace:*",
+    "@lostgradient/link": "workspace:*",
+    "@lostgradient/slider": "workspace:*",
+    "@lostgradient/stale-region": "workspace:*",
+    "@lostgradient/steps": "workspace:*",
+    "@lostgradient/tag-input": "workspace:*",
+    "@lostgradient/testing": "workspace:*",
+    "@lostgradient/textarea": "workspace:*",
+    "@lostgradient/toggle": "workspace:*",
+    "@lostgradient/toolbar": "workspace:*",
+    "@lostgradient/typescript": "workspace:*",
+    "@testing-library/svelte": "catalog:",
+    "@types/bun": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "svelte-check": "catalog:",
+    "typescript": "catalog:"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ]
+}

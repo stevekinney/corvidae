@@ -2,7 +2,8 @@
  * An Activity Worker for the tool-approval scenario in a process of its own, which the test starts
  * and kills by SIGKILL when the scenario asks (COR-3182). With `park`, it holds each settlement of
  * an approved call before the call runs. The scenario owns the Temporal server, the stores and the
- * journal.
+ * journal. The expiry scenario (COR-3183) also gives it the Workflow code, so it runs the Runs
+ * too, and the lifetime of each approval's binding.
  */
 import { DefaultLogger, NativeConnection, Runtime, Worker } from '@temporalio/worker';
 
@@ -12,8 +13,17 @@ import {
   savedResultFile,
 } from './session-approval-fixtures.test-support';
 
-const [address, namespace, taskQueue, journalPath, approvalPath, savedPath, mode] =
-  process.argv.slice(2);
+const [
+  address,
+  namespace,
+  taskQueue,
+  journalPath,
+  approvalPath,
+  savedPath,
+  mode,
+  workflowsPath,
+  bindingTtl,
+] = process.argv.slice(2);
 if (
   address === undefined ||
   namespace === undefined ||
@@ -35,11 +45,15 @@ try {
     connection,
     namespace,
     taskQueue,
+    ...(workflowsPath === undefined || workflowsPath === '' ? {} : { workflowsPath }),
     activities: approvalActivities({
       journalPath,
       approvals: approvalStore(approvalPath, journalPath),
       savedResults: savedResultFile(savedPath),
       parkSettlement: mode === 'park',
+      ...(bindingTtl === undefined || bindingTtl === ''
+        ? {}
+        : { approvalBindingTtlMs: Number(bindingTtl) }),
     }),
   });
   await worker.run();

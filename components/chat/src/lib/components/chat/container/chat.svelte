@@ -474,6 +474,7 @@
     getJumpThreshold: () => jumpThreshold,
     // Jump to latest is not offered while the transcript rests where the page keeps it.
     getResting: () => autoScroll.resting(),
+    getLatestHidden: () => autoScroll.latestHidden(),
     onScrollStateChange: handleScrollStateChange,
     onReachBottom: () => {
       // The sentinel fires when the user reaches the bottom via
@@ -610,6 +611,9 @@
       if (!editing) {
         scrollState.setAtBottom(true);
         updateAtBottomBinding(true);
+        // A send is the person returning to the end, after a press or a scroll: what the run adds
+        // after it is followed, as it is for a transcript nobody took (COR-3314).
+        autoScroll.pageScrolled();
       }
       void tick().then(() => {
         if (editing) {

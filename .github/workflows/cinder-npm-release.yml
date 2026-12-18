@@ -259,7 +259,14 @@ jobs:
               jq -e --arg source "git+$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" '.repository.url == $source' > /dev/null
           fi
           bunx publint run --strict "$tarball"
-          bunx attw --profile esm-only "$tarball"
+          # Cinder's `./markup-reference` export names a Markdown file, which attw cannot resolve as
+          # types or JavaScript. It stays published, so the check leaves that one entry point out.
+          attw_arguments=()
+          if [[ "$PACKAGE" == cinder ]]; then
+            attw_arguments+=(--exclude-entrypoints ./markup-reference)
+          fi
+          # The tarball comes before the variadic flag, which would otherwise take it as an entry point.
+          bunx attw "$tarball" --profile esm-only "${attw_arguments[@]}"
       - name: Record and scan the package
         if: ${{ inputs.package == 'cinder' || inputs.package == 'armorer' }}
         env:

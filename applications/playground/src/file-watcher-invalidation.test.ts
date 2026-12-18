@@ -119,6 +119,27 @@ describe('startWatcher with watch events that carry no filename', () => {
     return { callbacks };
   }
 
+  it("watches the tree that holds each source's examples, scoping an example edit to its component", async () => {
+    const watched: { path: string; callback: WatchCallback }[] = [];
+    startWatcher(((path: string, ...rest: unknown[]) => {
+      const callback = rest.find((argument) => typeof argument === 'function') as WatchCallback;
+      watched.push({ path, callback });
+      return { close() {} };
+    }) as unknown as Parameters<typeof startWatcher>[0]);
+    for (const source of componentSources()) {
+      for (const root of source.exampleRoots()) {
+        const entry = watched.find(({ path }) => !relative(path, root).startsWith('..'));
+        expect(entry, root).toBeDefined();
+        const before = await waitForPendingRebuild();
+        entry?.callback(
+          'change',
+          join(relative(entry.path, root), 'button', 'examples', 'basic.example.svelte'),
+        );
+        expect(await waitForPendingRebuild()).toBeGreaterThan(before);
+      }
+    }
+  });
+
   it('invalidates when any watched tree reports a change without naming the file', async () => {
     const { callbacks } = registerFakeWatchers();
     expect(callbacks.length).toBeGreaterThan(0);

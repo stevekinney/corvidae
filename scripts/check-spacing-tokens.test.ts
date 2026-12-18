@@ -66,7 +66,7 @@ describe('spacing tokens', () => {
         'components/core/src/components/button/button.css',
         'components/core/src/components/button/button.svelte',
         'components/core/src/components/button/button.ts',
-        'components/core/src/components/button/examples/long-labels.example.svelte',
+        'components/examples/src/components/button/examples/long-labels.example.svelte',
       ]),
     ).toEqual([
       'components/core/src/components/button/button.css',

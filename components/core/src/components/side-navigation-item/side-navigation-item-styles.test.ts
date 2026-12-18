@@ -4,15 +4,19 @@
  * forced-colors fallbacks cannot be evaluated here, so these pin the declarations.
  */
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'bun:test';
 import { parse, type Rule } from 'postcss';
 
 import { isUnderForcedColors } from '@lostgradient/component-tooling/test/focus-ring-helpers.ts';
 
+import {
+  cinderPath,
+  componentStylesheetImportIndex,
+} from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 function loadCss(relativePath: string): string {
-  return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8');
+  return readFileSync(cinderPath(relativePath, import.meta.url), 'utf8');
 }
 
 const navigationItemCss = loadCss('../navigation-item/navigation-item.css');
@@ -238,8 +242,10 @@ describe('side navigation item: indicators and the collapsed rail (rows 02q, 03b
   });
 
   test('carries the StatusDot, Badge and Tooltip styles it renders', () => {
-    for (const sheet of ['status-dot/status-dot', 'badge/badge', 'tooltip/tooltip']) {
-      expect(sideNavigationItemCss).toContain(`@import '../${sheet}.css';`);
+    for (const sheet of ['status-dot', 'badge', 'tooltip']) {
+      expect(componentStylesheetImportIndex(sideNavigationItemCss, sheet), sheet).toBeGreaterThan(
+        -1,
+      );
     }
   });
 });

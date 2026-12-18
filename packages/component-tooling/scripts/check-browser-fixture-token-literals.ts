@@ -9,9 +9,12 @@ import { COLOR_PROBES } from './check-component-css-raw-colors.ts';
 
 const repository = resolve(import.meta.dir, '../../..');
 const baselinePath = join(import.meta.dir, 'browser-fixture-token-literals-baseline.json');
+// Cinder's fixture hosts sit beside its components in core and each family workspace, and in the
+// examples workspace for those that mount components of more than one family: every
+// `components/<workspace>/src/components`.
 const fixtureLocations = [
   { directory: 'testing/browser-fixtures/src/fixtures', pattern: '**/*.{css,svelte}' },
-  { directory: 'components/core/src/components', pattern: '**/*.fixture.svelte' },
+  { directory: 'components', pattern: '*/src/components/**/*.fixture.svelte' },
 ];
 
 type FixtureLiteral = { line: number; property: string; value: string };

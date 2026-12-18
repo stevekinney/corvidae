@@ -31,12 +31,15 @@ export type ReviewsDependencies = {
  * order; the other three operations are the Bureau's own, unchanged.
  */
 export function createReviews(dependencies: ReviewsDependencies): BureauReviews {
+  const list = (): PendingReview[] => [
+    ...dependencies.listSessionReviews(),
+    ...dependencies.listRunHumanWaits(),
+  ];
   return {
     mayRemember: dependencies.mayRemember,
-    list: (): PendingReview[] => [
-      ...dependencies.listSessionReviews(),
-      ...dependencies.listRunHumanWaits(),
-    ],
+    list,
+    // The Bureau's own reviews; an execution engine's join them in `routeEngineReviews`.
+    listPending: async () => list(),
     listResolved: dependencies.listResolved,
     get: dependencies.get,
     pendingOf: dependencies.pendingOf,

@@ -10,7 +10,8 @@
  *
  * The default mode is each package's `metadata` Turborepo task. It writes only the ignored
  * `.metadata/` directory (see `lib/metadata-files.ts`): each component's schema and variables, a
- * copy of its authored examples and constraints, the package's `components.json`, and Cinder's A2UI catalog and guidance, as
+ * copy of its authored examples and constraints, the package's `components.json` and
+ * `token-readers.json`, and Cinder's A2UI catalog and guidance, as
  * plain JSON with no Prettier pass. It never writes a committed file, so its outputs cannot
  * invalidate its own cache.
  *
@@ -23,7 +24,15 @@
  * registries). It generates in memory, so it needs no `metadata` run first.
  */
 
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 import { componentPackage, type ComponentPackage } from './lib/component-package.ts';
@@ -49,17 +58,52 @@ function writeJson(path: string, value: unknown): void {
 }
 
 /** The `metadata` task: regenerate the package's `.metadata/` from scratch. */
-async function runMetadataMode(pkg: ComponentPackage): Promise<void> {
+/**
+ * Writes `.metadata/` for `pkg`. With `withFamilies` (Cinder only, `--families`), each Cinder
+ * family's `.metadata/` is written first in the same run, from one worker pass over every
+ * component, the way each family's own `metadata` task writes it: a fresh checkout's recovery
+ * (`ensure-cinder-generated.ts`) then starts one process rather than one per family. Turborepo
+ * runs each family's task itself (core's `metadata` depends on `^metadata`), so it never passes it.
+ */
+async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Promise<void> {
   const { discoverComponentDirectories } = await import('./discover-component-directories.ts');
   const { generateComponentMetadataInWorkers } =
     await import('./generate-component-metadata-parallel.ts');
-  const { componentMetadataPath, metadataRoot, relocatedJsonDocument } =
-    await import('./lib/metadata-files.ts');
-  const components = await discoverComponentDirectories(pkg.root);
-  if (components.length === 0) throw new Error(`${pkg.name} has no component directories`);
+  const { familyPackageRoots } = await import('./lib/component-families.ts');
+  const packages =
+    withFamilies && pkg.isCinder
+      ? [...familyPackageRoots(pkg.root).map((root) => componentPackage(root)), pkg]
+      : [pkg];
+  const discovered = await Promise.all(
+    packages.map((entry) => discoverComponentDirectories(entry.root)),
+  );
+  for (const [index, entry] of packages.entries()) {
+    if (discovered[index]!.length === 0)
+      throw new Error(`${entry.name} has no component directories`);
+  }
   // Each worker owns its ts-morph globals; it handles its partition sequentially. Do not remove
   // the old output until both workers have succeeded and their complete result set is verified.
-  const results = await generateComponentMetadataInWorkers(components);
+  const results = await generateComponentMetadataInWorkers(discovered.flat());
+  let offset = 0;
+  for (const [index, entry] of packages.entries()) {
+    const components = discovered[index]!;
+    await writePackageMetadata(
+      entry,
+      components,
+      results.slice(offset, offset + components.length),
+    );
+    offset += components.length;
+  }
+}
+
+/** Writes one package's `.metadata/` from its components' generated results. */
+async function writePackageMetadata(
+  pkg: ComponentPackage,
+  components: readonly { directory: string; name: string }[],
+  results: readonly { schema: unknown; variables: unknown }[],
+): Promise<void> {
+  const { componentMetadataPath, metadataRoot, relocatedJsonDocument } =
+    await import('./lib/metadata-files.ts');
   rmSync(metadataRoot(pkg.root), { recursive: true, force: true });
   for (const [index, { directory, name }] of components.entries()) {
     const result = results[index]!;
@@ -77,15 +121,49 @@ async function runMetadataMode(pkg: ComponentPackage): Promise<void> {
       );
     }
   }
+  if (pkg.isCinder) await copyFamilyMetadata(pkg.root);
   const { writeManifest } = await import('./generate-manifest.ts');
   await writeManifest(pkg.root);
+  const { buildCinderTokenReaders, buildTokenReaders } = await import('./lib/token-readers.ts');
+  const { tokenReadersMetadataPath } = await import('./lib/metadata-files.ts');
+  // Cinder answers for every component, wherever it lives.
+  writeJson(
+    tokenReadersMetadataPath(pkg.root),
+    pkg.isCinder ? await buildCinderTokenReaders(pkg.root) : await buildTokenReaders(pkg.root),
+  );
   if (pkg.isCinder) {
     const { writeA2uiCatalogMetadata } = await import('./generate-a2ui-catalog.ts');
     await writeA2uiCatalogMetadata();
     const { writeGuidanceMetadata } = await import('./generate-guidance.ts');
     await writeGuidanceMetadata(pkg.root);
+    const { writeDecisionsMetadata } = await import('./generate-decisions.ts');
+    await writeDecisionsMetadata(pkg.root);
   }
   process.stdout.write(`metadata — ${pkg.name}: ${components.length} component(s)\n`);
+}
+
+/**
+ * Cinder publishes every component's metadata under its own `.metadata/<id>/`, wherever the
+ * component lives, so the core's `metadata` task (which runs after each family's, `^metadata`)
+ * copies each family's per-component directories in. A family whose metadata is missing stops it.
+ */
+async function copyFamilyMetadata(coreRoot: string): Promise<void> {
+  const { familyPackageRoots } = await import('./lib/component-families.ts');
+  const { metadataRoot } = await import('./lib/metadata-files.ts');
+  const target = metadataRoot(coreRoot);
+  for (const root of familyPackageRoots(coreRoot)) {
+    const source = metadataRoot(root);
+    if (!existsSync(join(source, 'components.json'))) {
+      throw new Error(`${root} has no .metadata; run its metadata task before core's.`);
+    }
+    for (const entry of readdirSync(source, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (existsSync(join(target, entry.name))) {
+        throw new Error(`.metadata/${entry.name} comes from both core and ${root}.`);
+      }
+      cpSync(join(source, entry.name), join(target, entry.name), { recursive: true });
+    }
+  }
 }
 
 /** The commands that make what `--check` compares current again. */
@@ -186,7 +264,7 @@ async function main(): Promise<void> {
     );
     return runFixMode(pkg, names[0]);
   }
-  return runMetadataMode(pkg);
+  return runMetadataMode(pkg, args.includes('--families'));
 }
 
 if (import.meta.main) await main();

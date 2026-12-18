@@ -1,6 +1,16 @@
 export const SCREENSHOT_HELPER_PATH = 'testing/testing/src/helpers/screenshot.ts';
 export const HISTORICAL_CAPTURE_HELPER = 'historical-capture-helper.ts';
-export const FIXTURE_RASTERIZATION_FLAG = '--disable-skia-runtime-opts';
+/**
+ * Every Chromium switch a fixture capture adds, each passed as its own `args` element. Partial
+ * raster is off because Chromium re-rasterizes an invalidated rectangle after earlier tests in a
+ * shard, which flips an anti-aliased pixel between renders of one commit (COR-3321).
+ */
+export const FIXTURE_RASTERIZATION_SWITCHES = [
+  '--disable-skia-runtime-opts',
+  '--disable-partial-raster',
+] as const;
+/** The receipt value: the switches in order, separated by one space (no switch contains whitespace). */
+export const FIXTURE_RASTERIZATION_FLAG = FIXTURE_RASTERIZATION_SWITCHES.join(' ');
 export const FIXTURE_RASTERIZATION_RECEIPT = 'fixture-rasterization.txt';
 export const CAPTURE_PLAYWRIGHT_CONFIG = 'testing/browser-fixtures/.capture-playwright.config.ts';
 
@@ -23,7 +33,7 @@ export default {
         ...use,
         launchOptions: {
           ...launchOptions,
-          args: [...(launchOptions.args ?? []), '${FIXTURE_RASTERIZATION_FLAG}'],
+          args: [...(launchOptions.args ?? []), ...${JSON.stringify(FIXTURE_RASTERIZATION_SWITCHES)}],
         },
       },
     };

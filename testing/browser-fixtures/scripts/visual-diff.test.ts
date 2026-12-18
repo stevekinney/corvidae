@@ -15,6 +15,10 @@ import { dirname, join } from 'node:path';
 import { PNG } from 'pngjs';
 
 import { diffReport } from '../../../scripts/chef/design-verdict.ts';
+import {
+  FIXTURE_RASTERIZATION_FLAG,
+  FIXTURE_RASTERIZATION_SWITCHES,
+} from './historical-capture.ts';
 import { planFixtureComparison } from './visual-diff-selection.ts';
 import { runVisualDiff } from './visual-diff.ts';
 
@@ -166,7 +170,7 @@ function focusedComparison(armComponentSlugs = { before: ['button'], after: ['bu
         shards: 6,
         requestedScope: scope,
         componentScope: scope,
-        chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+        chromiumRasterizationFlag: FIXTURE_RASTERIZATION_FLAG,
         imageCount: images.length,
       }),
     );
@@ -250,6 +254,7 @@ test.each([
   'inventory',
   'dimensions',
   'incomplete',
+  'single-switch',
 ] as const)('refuses %s repeat evidence before producing output', async (failure) => {
   const { args, out, beforeRepeat } = focusedComparison();
   const receipt = join(beforeRepeat, 'run.json');
@@ -262,6 +267,11 @@ test.each([
   if (failure === 'shards') writeFileSync(receipt, JSON.stringify({ ...record, shards: 5 }));
   if (failure === 'scope')
     writeFileSync(receipt, JSON.stringify({ ...record, componentScope: 'accordion' }));
+  if (failure === 'single-switch')
+    writeFileSync(
+      receipt,
+      JSON.stringify({ ...record, chromiumRasterizationFlag: FIXTURE_RASTERIZATION_SWITCHES[0] }),
+    );
   if (failure === 'inventory') {
     cpSync(image, join(dirname(image), 'other.png'));
     rmSync(image);
@@ -277,6 +287,24 @@ test.each([
   expect(await runVisualDiff(args, () => {})).toBe(1);
   expect(existsSync(out)).toBe(false);
 });
+
+test.each(['before', 'after'] as const)(
+  'refuses a %s render made with only the first Chromium switch, so it is never compared against a new one',
+  async (arm) => {
+    const { args, out } = focusedComparison();
+    const receipt = join(dirname(out), arm, 'run.json');
+    const record = JSON.parse(readFileSync(receipt, 'utf8'));
+    expect(record.chromiumRasterizationFlag).toBe(FIXTURE_RASTERIZATION_FLAG);
+    writeFileSync(
+      receipt,
+      JSON.stringify({ ...record, chromiumRasterizationFlag: FIXTURE_RASTERIZATION_SWITCHES[0] }),
+    );
+    const errors: string[] = [];
+    expect(await runVisualDiff(args, (error) => errors.push(error))).toBe(1);
+    expect(errors.join('')).toContain('chromiumRasterizationFlag');
+    expect(existsSync(out)).toBe(false);
+  },
+);
 
 const changing = 'segmented-control';
 // The workspace a changed component lives in: core, or the family workspace it moved to.

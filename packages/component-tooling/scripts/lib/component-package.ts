@@ -6,16 +6,22 @@
  * in `src/lib/components/`.
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 import { CINDER_PACKAGE_ROOT, componentsRootOf } from '../discover-component-directories.ts';
+import { familyPackageRoots } from './component-families.ts';
 
 export type ComponentPackage = {
   /** Absolute package root. */
   root: string;
-  /** The package name, which is also the import specifier its components ship under. */
+  /** The package name. */
   name: string;
+  /**
+   * The import specifier its components ship under: the package name, or Cinder's for a Cinder
+   * family (`familyPackageRoots`), whose components are imported from `@lostgradient/cinder`.
+   */
+  publicImport: string;
   /** Absolute directory holding the component directories. */
   componentsRoot: string;
   /** Cinder alone has a root barrel, a CSS aggregator, constraints and an a2ui catalog. */
@@ -32,12 +38,25 @@ export function componentPackage(root: string = CINDER_PACKAGE_ROOT): ComponentP
   if (!name.startsWith('@lostgradient/')) {
     throw new Error(`${absolute}/package.json does not name a @lostgradient package`);
   }
+  const isCinder = absolute === resolve(CINDER_PACKAGE_ROOT);
   return {
     root: absolute,
     name,
+    publicImport: !isCinder && isCinderFamily(absolute) ? cinderName() : name,
     componentsRoot: componentsRootOf(absolute),
-    isCinder: absolute === resolve(CINDER_PACKAGE_ROOT),
+    isCinder,
   };
+}
+
+function cinderName(): string {
+  return (
+    JSON.parse(readFileSync(join(CINDER_PACKAGE_ROOT, 'package.json'), 'utf8')) as { name: string }
+  ).name;
+}
+
+function isCinderFamily(root: string): boolean {
+  if (!existsSync(join(CINDER_PACKAGE_ROOT, 'package.json'))) return false;
+  return familyPackageRoots(CINDER_PACKAGE_ROOT).includes(realpathSync(root));
 }
 
 /** A path inside the package, relative to its root, with forward slashes. */

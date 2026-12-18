@@ -13,12 +13,12 @@
 
 import { describe, expect, test } from 'bun:test';
 
-import { discoverComponentDirectories } from '../scripts/discover-component-directories.ts';
+import { discoverCinderComponentDirectories } from '../scripts/lib/component-families.ts';
 import { readComponentSchema } from '../scripts/lib/metadata-files.ts';
 
 describe('generated component schemas — class prop narrowing', () => {
   test('no schema lists `class` under unsupportedProps', async () => {
-    const components = await discoverComponentDirectories();
+    const components = await discoverCinderComponentDirectories();
     expect(components.length).toBeGreaterThan(100);
 
     const offenders = components

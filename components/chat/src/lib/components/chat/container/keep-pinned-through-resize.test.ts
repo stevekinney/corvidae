@@ -62,6 +62,7 @@ async function rowsHeard(): Promise<void> {
 function transcriptOf(
   layout: { rowsEnd: number; clientHeight: number; scrollTop?: number },
   held?: () => boolean,
+  left?: () => void,
 ) {
   const transcript = document.createElement('div');
   document.body.append(transcript);
@@ -102,6 +103,7 @@ function transcriptOf(
       kept.rested();
     },
     held,
+    left,
   );
   /** The transcript is scrolled to `top`, and the scroll is heard. */
   const scrolledTo = (top: number): void => {
@@ -461,6 +463,53 @@ describe('keepPinnedThroughResize', () => {
     opened.state.rowsEnd = 760;
     changed(opened.row);
     expect(opened.state.scrollTop).toBe(360);
+  });
+
+  test('a press on a disclosure is never rested away from, however the rows it opens grow, and the latest row is offered instead (COR-3314)', () => {
+    /** A disclosure pressed in a transcript resting at 300, after a wheel that took it to `from` if given. */
+    const pressed = (left: () => void, from?: number) => {
+      const page = transcriptOf({ rowsEnd: 700, clientHeight: 400 }, undefined, left);
+      page.scrolledTo(300);
+      if (from !== undefined) {
+        page.transcript.dispatchEvent(new Event('wheel'));
+        page.scrolledTo(from);
+      }
+      const button = document.createElement('button');
+      button.setAttribute('aria-expanded', 'false');
+      button.getBoundingClientRect = () => ({ top: 100, bottom: 120, height: 20 }) as DOMRect;
+      page.row.append(button);
+      button.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+      return page;
+    };
+
+    let looked = 0;
+    const page = pressed(() => (looked += 1));
+    // The output the press opened: the transcript and the control stay where they were.
+    page.state.rowsEnd = 760;
+    changed(page.row);
+    expect(page.state.scrollTop).toBe(300);
+    expect(page.kept.following()).toBe(false);
+    expect(page.asked()).toBe(0);
+    expect(page.kept.latestHidden()).toBe(true);
+    expect(looked).toBe(1);
+    // And again, far past the box: never carried on, so the control is never carried out of view.
+    page.state.rowsEnd = 1400;
+    changed(page.row);
+    expect(page.state.scrollTop).toBe(300);
+    expect(page.asked()).toBe(0);
+    expect(page.kept.latestHidden()).toBe(true);
+
+    // A person who scrolls takes the transcript: nothing is offered for that.
+    page.transcript.dispatchEvent(new Event('wheel'));
+    expect(page.kept.latestHidden()).toBe(false);
+
+    // A press after the person scrolled does not give the transcript back.
+    const scrolled = pressed(() => {}, 200);
+    scrolled.state.rowsEnd = 720;
+    changed(scrolled.row);
+    expect(scrolled.state.scrollTop).toBe(200);
+    expect(scrolled.kept.following()).toBe(false);
+    expect(scrolled.asked()).toBe(0);
   });
 
   test('something that takes the transcript back toward its start in the frame of a change is not undone', () => {

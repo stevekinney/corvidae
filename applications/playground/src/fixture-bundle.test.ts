@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 import { resolveFixtureFilePath } from '@lostgradient/testing';
 
@@ -17,7 +17,8 @@ import {
 import { loadFixtureFile } from './fixture-loader.ts';
 import { incrementRebuildGeneration } from './rebuild-generation.ts';
 
-const COMPONENTS_ROOT = CINDER_COMPONENT_SOURCE.componentsRoot;
+/** The directory that holds Input's component directory: core's, or its family workspace's. */
+const COMPONENTS_ROOT = dirname(CINDER_COMPONENT_SOURCE.componentDirectory('input'));
 
 describe('publishFixtureArtifacts', () => {
   it('evicts old fixture entries without deleting chunks retained by a newer entry', async () => {

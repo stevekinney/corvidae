@@ -174,7 +174,7 @@ describe('transcript presentation', () => {
   test('a host Branch is ordered after Quote and Regenerate by its class', () => {
     const source = readFileSync(new URL('./chat-message.svelte', import.meta.url), 'utf8');
     expect(source).toMatch(
-      /\.chat-message-line-actions > :global\(\.cinder-chat-branch-action\) \{\s*order: 1;/,
+      /\.chat-message-line-actions\s*> :global\(\.cinder-tooltip-wrapper:has\(> \.cinder-chat-branch-action\)\) \{\s*order: 1;/,
     );
   });
 

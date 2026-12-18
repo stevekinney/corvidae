@@ -21,10 +21,11 @@
  *   memory-canary: peak RSS <N> MB (<bytes> bytes) over <M> suites, Bun <version>
  */
 
-import { dirname, join, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TEST_TIMEOUT_ARGUMENT } from '../../../scripts/test-deadlines.ts';
 import { environmentConfiguration } from './environment-configuration.ts';
+import { cinderComponentFile } from './lib/component-families.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(scriptDirectory, '../../../components/core');
@@ -50,7 +51,11 @@ export const CANARY_COMPONENT_SLUGS = [
 const BUN_TEST_FLAGS = ['--conditions', 'browser', '--conditions', 'svelte', '--parallel=1'];
 
 function componentTestDirectories(slugs: readonly string[]): string[] {
-  return slugs.map((slug) => join('src', 'components', slug));
+  // A family's component keeps its `src/components/<slug>` path inside its own package.
+  return slugs.map(
+    (slug) =>
+      `./${relative(packageRoot, dirname(cinderComponentFile(`${slug}/${slug}.svelte`, packageRoot)))}`,
+  );
 }
 
 export type CanaryResult = {

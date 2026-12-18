@@ -45,6 +45,13 @@ export interface PinnedThroughResize {
    * taken it away. There is nothing later to jump to then, whatever its distance from its end.
    */
   following(): boolean;
+  /**
+   * Whether the transcript was left by pressing a disclosure, no scrolling input has followed, and
+   * what its last row draws is now below the reading box: the rows the press opened carried it
+   * there, and a press is never rested away from (COR-2725). There is
+   * something later to jump to then, however near the true end is.
+   */
+  latestHidden(): boolean;
   /** Stops looking. */
   stop(): void;
 }
@@ -117,11 +124,15 @@ export function startSideRest(transcript: HTMLElement): number | null {
  * is where the pin would rest it, and `rest` is not asked. The move it made there is read as any
  * scroll that is heard is read, so whose the transcript is once the hold is over does not depend
  * on which code made the last scroll.
+ *
+ * `left` is told when the layout changed under a transcript that is not rested again, so what
+ * shows how far it is from its end (Jump to latest) is looked at again, with no scroll to say so.
  */
 export function keepPinnedThroughResize(
   transcript: HTMLElement,
   rest: () => void,
   held: () => boolean = () => false,
+  left: () => void = () => {},
 ): PinnedThroughResize {
   if (typeof ResizeObserver === 'undefined') {
     return {
@@ -129,6 +140,7 @@ export function keepPinnedThroughResize(
       takenToEnd: () => false,
       pageScrolled: () => {},
       following: () => false,
+      latestHidden: () => false,
       stop: () => {},
     };
   }
@@ -196,6 +208,8 @@ export function keepPinnedThroughResize(
   let touched = false;
   // Whether a person took the transcript to its true end, and it has not left it since.
   let toEnd = false;
+  // The disclosure a person pressed, until they scroll or the page rests the transcript again.
+  let opened: Element | null = null;
   const personInput = (event: Event): void => {
     touched = true;
     if (event.type === 'pointerdown' && event.target !== transcript) return;
@@ -204,6 +218,7 @@ export function keepPinnedThroughResize(
       if (typeof key !== 'string' || !SCROLL_KEYS.has(key)) return;
     }
     input = true;
+    opened = null;
   };
   // A person pressing a disclosure in the transcript (a row that expands, a summary that opens) is
   // reading what is there: the rows it grows are theirs, and the control they pressed stays under
@@ -211,9 +226,16 @@ export function keepPinnedThroughResize(
   // away; it is followed again once they bring it back to where it rests.
   const pressed = (event: Event): void => {
     if (!(event.target instanceof Element)) return;
-    if (event.target.closest('[aria-expanded], summary') === null) return;
+    const control = event.target.closest('[aria-expanded], summary');
+    if (control === null) return;
     following = false;
     toEnd = false;
+    opened = control;
+  };
+  // How far below the reading box what the last row draws now is.
+  const hiddenBelow = (): number => {
+    const side = startSideRest(transcript);
+    return side === null ? 0 : side - transcript.scrollTop;
   };
   // The layout changed. A transcript that rests where it was left is rested again; one that has
   // been taken back toward its start in this frame, with its scroll not heard yet, is not (the
@@ -236,6 +258,7 @@ export function keepPinnedThroughResize(
       following = false;
     }
     if (following) rest();
+    else left();
     restingTop = transcript.scrollTop;
     leftIn = layoutNow();
   };
@@ -280,7 +303,10 @@ export function keepPinnedThroughResize(
       following = true;
       input = false;
       touched = false;
+      opened = null;
     },
+    latestHidden: () =>
+      !following && opened !== null && opened.isConnected && hiddenBelow() > REST_TOLERANCE,
     takenToEnd: () => toEnd,
     following: () => following,
     pageScrolled: () => {
@@ -290,6 +316,7 @@ export function keepPinnedThroughResize(
       input = false;
       touched = false;
       toEnd = false;
+      opened = null;
     },
     stop: () => {
       layout.disconnect();

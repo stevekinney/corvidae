@@ -73,7 +73,7 @@ describe('CONTEXT_REQUIRED_PARTS', () => {
     const { join } = await import('node:path');
     for (const part of CONTEXT_REQUIRED_PARTS) {
       const source = await Bun.file(
-        join(CINDER_COMPONENT_SOURCE.componentsRoot, part, `${part}.svelte`),
+        join(CINDER_COMPONENT_SOURCE.componentDirectory(part), `${part}.svelte`),
       ).text();
       // Anchored on `Context(` so an unrelated `getBoundingClientRect(` cannot
       // satisfy the guard — the point is that the part still reads CONTEXT.
@@ -93,7 +93,9 @@ describe('LIST_ITEM_PARTS', () => {
     const { join } = await import('node:path');
     const listItemRoots: string[] = [];
     for (const part of Object.keys(COMPOUND_COMPONENT_PARENTS)) {
-      const file = Bun.file(join(CINDER_COMPONENT_SOURCE.componentsRoot, part, `${part}.svelte`));
+      const file = Bun.file(
+        join(CINDER_COMPONENT_SOURCE.componentDirectory(part), `${part}.svelte`),
+      );
       if (CONTEXT_REQUIRED_PARTS.has(part) || !(await file.exists())) continue;
       const source = await file.text();
       const markup = source

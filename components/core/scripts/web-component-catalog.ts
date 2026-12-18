@@ -1,6 +1,7 @@
 import { basename, join } from 'node:path';
 import ts from 'typescript';
 import type { ComponentSchemaOutput } from '../../../packages/component-tooling/scripts/generate-component-schema.ts';
+import { cinderComponentFile } from '../../../packages/component-tooling/scripts/lib/component-families.ts';
 
 export type PropertyOptions = {
   type?: 'Array' | 'Boolean' | 'Number' | 'Object';
@@ -73,7 +74,7 @@ export async function readWebComponentCatalog(root: string) {
   if (configuration.error) throw new Error(`Unable to read ${configurationPath}`);
   const { options } = ts.parseJsonConfigFileContent(configuration.config, ts.sys, root);
   const typesFiles = manifest.components.map(({ id }) =>
-    join(root, 'src/components', id, `${id}.types.ts`),
+    cinderComponentFile(`${id}/${id}.types.ts`, root),
   );
   const program = ts.createProgram(typesFiles, options);
   const checker = program.getTypeChecker();

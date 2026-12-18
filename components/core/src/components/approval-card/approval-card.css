@@ -3,20 +3,20 @@
  * internally, so `cinder/approval-card/styles` must include their styling when
  * consumers import the component-specific style sidecar. Sibling paths mirror
  * between `src/` and generated `dist/`. */
-@import '../alert/alert.css';
+@import '@lostgradient/alert/components/alert/alert.css';
 @import '../badge/badge.css';
 @import '../button/button.css';
-@import '../card/card.css';
+@import '@lostgradient/card/components/card/card.css';
 @import '../checkbox/checkbox.css';
 @import '../code-block/code-block.css';
 @import '../copy-button/copy-button.css';
 @import '../description-list/description-list.css';
 @import '../json-editor/json-editor.css';
-@import '../json-viewer/json-viewer.css';
-@import '../link/link.css';
+@import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
+@import '@lostgradient/link/components/link/link.css';
 @import '../payload-inspector/payload-inspector.css';
-@import '../status-dot/status-dot.css';
-@import '../textarea/textarea.css';
+@import '@lostgradient/status-dot/components/status-dot/status-dot.css';
+@import '@lostgradient/textarea/components/textarea/textarea.css';
 @import '../tooltip/tooltip.css';
 
 @layer cinder.components {
