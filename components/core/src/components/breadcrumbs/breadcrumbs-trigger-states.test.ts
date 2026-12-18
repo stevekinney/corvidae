@@ -41,9 +41,19 @@ describe('Breadcrumbs title switcher', () => {
 });
 
 describe('docked sheet and focus air', () => {
-  test('the current-page popover stays anchored to its trigger on a phone, never a bottom sheet', async () => {
+  test('a text-only popover hides the docked sheet title that repeats it, and clears the Close button', async () => {
+    const css = await Bun.file(new URL('./breadcrumbs.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-popover\[data-cinder-sheet='docked'\]:has\(\.cinder-breadcrumbs__popover-text\)\s*>\s*\.cinder-popover__sheet-title\s*\{[^}]*display:\s*none;/,
+    );
+    expect(css).toMatch(
+      /\.cinder-popover\[data-cinder-sheet='docked'\]\s+\.cinder-breadcrumbs__popover-text\s*\{[^}]*padding-inline-end:\s*calc\(var\(--_cinder-popover-close-size\) \+ var\(--cinder-space-1\)\);/,
+    );
+  });
+
+  test('the current-page popover docks as a bottom sheet on a phone (COR-2438 16g)', async () => {
     const source = await Bun.file(new URL('./breadcrumbs.svelte', import.meta.url)).text();
-    expect(source).toMatch(/<Popover[^>]*focusManagement="preserve"[^>]*sheetBelow=\{false\}/s);
+    expect(source).not.toContain('sheetBelow={false}');
   });
 
   test('the list leaves room for the first crumb link padding as well as its ring, so the ring is not cut flat', () => {
@@ -55,8 +65,8 @@ describe('docked sheet and focus air', () => {
     expect(list.get('margin')).toContain('calc(var(--_cinder-breadcrumbs-list-inline) * -1)');
   });
 
-  test('the trail line grows with the text, so a crumb is never clipped at a large text size', () => {
-    expect(declarations('.cinder-breadcrumbs__list').get('line-height')).toBe('1.5385');
+  test("the trail line is the type scale's 20px line (COR-2438)", () => {
+    expect(declarations('.cinder-breadcrumbs__list').get('line-height')).toBe('1.25rem');
   });
 
   test('a crumb link has inline padding, given back by a negative margin, so its ring does not hug the text', async () => {
