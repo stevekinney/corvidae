@@ -20,6 +20,8 @@ import {
 } from '@lostgradient/tokens/runtime/contrast';
 import { readOklchToken, readTranslucentToken } from '@lostgradient/tokens/test/contrast-readers';
 
+import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 const css = await Bun.file(
   new URL(import.meta.resolve('@lostgradient/foundation/components/_translucent-surface.css')),
 ).text();

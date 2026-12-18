@@ -259,6 +259,7 @@
     "@lostgradient/visually-hidden": "workspace:*",
     "@lostgradient/week-schedule": "workspace:*",
     "@lostgradient/zoom-pan-viewer": "workspace:*",
+    "esm-env": "catalog:",
     "svelte": "catalog:",
     "zod": "catalog:"
   },

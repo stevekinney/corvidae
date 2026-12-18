@@ -2,6 +2,7 @@
 import { CONTROL_SIZE_NAMES } from '@lostgradient/foundation/_internal/control-size-names.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { isAbsolute } from 'node:path';
 import { parse } from 'postcss';
 
 import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
@@ -19,7 +20,7 @@ const sizes = ['sm', 'md', 'lg'] as const;
 
 /** The value of `property` in the first rule whose selector is exactly `selector`. */
 function declarationValue(path: string, selector: string, property: string): string | undefined {
-  const root = parse(readFileSync(cinderSource(path), 'utf8'));
+  const root = parse(readFileSync(isAbsolute(path) ? path : cinderSource(path), 'utf8'));
   let found: string | undefined;
   root.walkRules((rule) => {
     if (found !== undefined || rule.selector.replace(/\s+/g, ' ') !== selector) return;

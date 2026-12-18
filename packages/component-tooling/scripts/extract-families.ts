@@ -1079,7 +1079,9 @@ function writeCoreManifest(plan: Plan): void {
   const manifest = readJson<Manifest>(plan.root, path);
   const dependencies = { ...manifest.dependencies };
   const devDependencies = { ...manifest.devDependencies };
-  const { runtime: coreImports } = importedPackages(plan, CORE);
+  // A package a core test or fixture still imports stays too (the last layer leaves only those).
+  const { runtime, development } = importedPackages(plan, CORE);
+  const coreImports = new Set([...runtime, ...development]);
   for (const workspace of plan.workspaces.values()) {
     if (['core', 'examples', 'tooling'].includes(workspace.name)) continue;
     dependencies[workspace.packageName] = 'workspace:*';

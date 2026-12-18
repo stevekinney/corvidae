@@ -16,7 +16,10 @@ import {
   requiredConstraints,
   statusLevels,
 } from '@lostgradient/component-tooling/manifest.meta';
-import { discoverCinderComponentDirectories } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
+import {
+  cinderPackageRoots,
+  discoverCinderComponentDirectories,
+} from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 import type {
   ComponentMetadata,
   ExtractError,

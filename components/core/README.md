@@ -83,7 +83,7 @@ import buttonConstraints from '@lostgradient/cinder/button/constraints' with { t
 - **Schema** (`./<component-id>/schema`): a JSON Schema document for the component's props.
 - **Variables** (`./<component-id>/variables`): the public CSS custom property names it declares.
 - **Examples** (`./<component-id>/examples`): canonical usage snippets, when it has them.
-- **Constraints** (`./<component-id>/constraints`): cross-prop rules, authored as `src/components/<component-id>/<component-id>.constraints.json` when present.
+- **Constraints** (`./<component-id>/constraints`): cross-prop rules, authored as `src/components/<component-id>/<component-id>.constraints.json` in the component's family workspace (`components/<family>`) when present, and copied here to `.metadata/<component-id>/constraints.json`.
 
 The package also exports `./token-readers`: for each component id, the design tokens its stylesheets read with `var()`, including through the shared stylesheets it imports.
 
@@ -252,7 +252,7 @@ bun run typecheck
 bun run test
 ```
 
-After editing component source under `src/components/<component-id>/`, run `bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix` to refresh the README's generated regions and the root registries; the `metadata` task regenerates schemas, variables, examples and the manifest in `.metadata/`. Token corpus changes use `bun run tokens:generate`.
+Cinder's components live in their family workspaces (`components/<family>/src/components/<component-id>/`); this package holds none. After editing a component's source, run `bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix` to refresh the README's generated regions and the root registries; the `metadata` task regenerates schemas, variables, examples and the manifest in `.metadata/`. Token corpus changes use `bun run tokens:generate`.
 
 From the Corvidae root, `bunx turbo run lint typecheck test --filter=@lostgradient/cinder` checks this workspace and `bun run validate` checks the complete repository. Browser fixtures and interaction tests live in `testing/browser-fixtures`. Cinder has no library build or publishing step.
 

@@ -57,7 +57,8 @@ const CINDER_PACKAGES = cinderSourceDirectories().map((source) =>
 
 /** `scanGlob` across Cinder and every family workspace: a component's files live in its family. */
 async function scanCinder(pattern: string): Promise<string[]> {
-  return (await Promise.all(CINDER_PACKAGES.map((root) => scanGlob(pattern, root)))).flat();
+  const perPackage = await Promise.all(CINDER_PACKAGES.map((root) => scanGlob(pattern, root)));
+  return perPackage.flat();
 }
 
 /**

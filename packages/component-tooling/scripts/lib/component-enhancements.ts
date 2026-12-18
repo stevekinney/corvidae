@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { DiscoveredComponent } from './component-meta.ts';
+
 export type ComponentEnhancement = {
   name: string;
   sourcePath: string;
