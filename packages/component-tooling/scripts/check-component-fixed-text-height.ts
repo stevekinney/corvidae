@@ -47,16 +47,23 @@
  */
 
 import { Glob } from 'bun';
-import { join, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
 import { parse } from 'postcss';
+
+import { cinderSourceRoots } from './lib/component-families.ts';
 
 const repository = resolve(import.meta.dir, '../../..');
 const baselinePath = join(import.meta.dir, 'component-fixed-text-height-baseline.json');
-const roots = [
-  { directory: 'components/core/src/components', pattern: '**/*.css' },
-  { directory: 'components/core/src/styles', pattern: 'utilities.css' },
-  { directory: 'components/core/src/styles', pattern: 'components/*.css' },
-];
+/** Cinder's source: core, the foundation workspace and each family, as repository paths. */
+const sourceDirectories = cinderSourceRoots().map((root) =>
+  relative(repository, root).split(sep).join('/'),
+);
+const roots = sourceDirectories.flatMap((directory) => [
+  { directory: `${directory}/src/components`, pattern: '**/*.css' },
+  { directory: `${directory}/src/styles`, pattern: 'utilities.css' },
+  { directory: `${directory}/src/styles`, pattern: 'components/*.css' },
+]);
 
 type Baseline = Record<string, readonly string[]>;
 
@@ -146,6 +153,7 @@ export async function currentSites(): Promise<Baseline> {
   const found: Record<string, string[]> = {};
   for (const { directory, pattern } of roots) {
     const cwd = join(repository, directory);
+    if (!existsSync(cwd)) continue;
     for await (const relativePath of new Glob(pattern).scan({ cwd })) {
       const sites = fixedTextHeightSites(await Bun.file(join(cwd, relativePath)).text());
       if (sites.length > 0) found[`${directory}/${relativePath}`] = sites;
