@@ -20,7 +20,13 @@ import {
  * per-test deadline already; running them in `test:slow`, serially after the fast phase, keeps
  * their contention out of the fast lane without changing any assertion.
  */
-const COMPONENTS_DIR = CINDER_COMPONENT_SOURCE.componentsRoot;
+/** Every component of Cinder, wherever its family workspace keeps it (core holds none). */
+async function analyzeEveryCinderComponent() {
+  const perRoot = await Promise.all(
+    CINDER_COMPONENT_SOURCE.componentRoots().map((root) => analyzeAll(root)),
+  );
+  return perRoot.flat();
+}
 
 function componentPath(name: string): string {
   return join(CINDER_COMPONENT_SOURCE.componentDirectory(name), `${name}.svelte`);
@@ -30,7 +36,7 @@ describe('shared ts-morph project over the full inventory', () => {
   it('reuses a single Project across one analyzeAll run', async () => {
     resetProject();
     const before = getProjectCreationCount();
-    await analyzeAll(COMPONENTS_DIR);
+    await analyzeEveryCinderComponent();
     const after = getProjectCreationCount();
     // ~100 concurrent analyzeComponent calls must share a single Project, so
     // exactly one new instance is created for the whole run.
@@ -38,10 +44,10 @@ describe('shared ts-morph project over the full inventory', () => {
   });
 
   it('creates exactly one new Project after a reset', async () => {
-    await analyzeAll(COMPONENTS_DIR);
+    await analyzeEveryCinderComponent();
     resetProject();
     const before = getProjectCreationCount();
-    await analyzeAll(COMPONENTS_DIR);
+    await analyzeEveryCinderComponent();
     expect(getProjectCreationCount() - before).toBe(1);
   });
 

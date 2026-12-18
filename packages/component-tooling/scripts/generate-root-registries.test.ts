@@ -141,11 +141,12 @@ describe('root registries', () => {
   test('a registry hand-edited out of step with the component directories fails the check', async () => {
     const root = copyPackage();
     const index = read(root, INDEX);
-    const line = "export { default as Tooltip } from './components/tooltip/index.ts';\n";
+    const line =
+      "export { default as Tooltip } from '@lostgradient/tooltip/components/tooltip/index.ts';\n";
     expect(index).toContain(line);
     writeFileSync(join(root, INDEX), index.replace(line, ''));
     const css = read(root, COMPONENTS_CSS);
-    const tooltip = "@import '../components/tooltip/tooltip.css';\n";
+    const tooltip = "@import '@lostgradient/tooltip/components/tooltip/tooltip.css';\n";
     expect(css).toContain(tooltip);
     // The region's first import, whichever package holds it.
     const regionStart = css.indexOf('*/', css.indexOf('<generated:component-imports>')) + 3;

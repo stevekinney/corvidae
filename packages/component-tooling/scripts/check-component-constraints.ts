@@ -24,7 +24,8 @@ import type {
   ConstraintSeverity,
   Predicate,
 } from '../../../components/foundation/src/_internal/constraints.ts';
-import { discoverComponentDirectories } from './discover-component-directories.ts';
+import { discoverCinderComponentDirectories } from './lib/component-families.ts';
+import { declaredComponentDirectories } from './lib/component-meta.ts';
 import { isObjectRecord } from './validation-utilities.ts';
 
 // ---------------------------------------------------------------------------
@@ -324,7 +325,12 @@ export function checkConstraintsDocument(
 /** Every problem with the authored constraints of the package's components; empty when none. */
 export async function checkComponentConstraints(packageRoot?: string): Promise<ConstraintIssue[]> {
   const issues: ConstraintIssue[] = [];
-  for (const component of await discoverComponentDirectories(packageRoot)) {
+  // No package named: every Cinder component's, in its family workspace (core holds none).
+  const components =
+    packageRoot === undefined
+      ? discoverCinderComponentDirectories()
+      : declaredComponentDirectories(packageRoot);
+  for (const component of components) {
     const file = `${component.name}.constraints.json`;
     const path = join(component.directory, file);
     if (!existsSync(path)) continue;

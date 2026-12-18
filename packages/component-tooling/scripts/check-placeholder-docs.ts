@@ -10,14 +10,14 @@ import { Glob } from 'bun';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { cinderPackageRoots } from './lib/component-families.ts';
+import { cinderPackageRoots, componentsDirectoriesOf } from './lib/component-families.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 
 /** Cinder's `src/components` and each Cinder family's. */
 function componentsRoots(): string[] {
-  return cinderPackageRoots(resolve(scriptDirectory, '../../../components/core')).map((root) =>
-    join(root, 'src', 'components'),
+  return componentsDirectoriesOf(
+    cinderPackageRoots(resolve(scriptDirectory, '../../../components/core')),
   );
 }
 

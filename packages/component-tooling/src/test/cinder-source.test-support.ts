@@ -52,6 +52,13 @@ export function cinderPath(relativePath: string, base: string): string {
     const below = relative(source, path);
     if (!below.startsWith('..') && !isAbsolute(below)) return cinderSource(...below.split(sep));
   }
+  // A path below another workspace's `src` (the examples workspace, which mounts every family's
+  // components under the same `src/components/<name>` layout) names Cinder's file of that path.
+  const elsewhere = /[\\/]components[\\/][^\\/]+[\\/]src[\\/](.+)$/.exec(path);
+  if (elsewhere !== null) {
+    const found = cinderSource(...(elsewhere[1] as string).split(/[\\/]/));
+    if (existsSync(found)) return found;
+  }
   return path;
 }
 

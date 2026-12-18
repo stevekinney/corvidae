@@ -18,10 +18,14 @@ import { parseJUnit } from './evidence-provider.ts';
 
 export class CiEvidenceWorkflowError extends Error {}
 
-// The authenticated P07 reference inventory has 73 reports totaling 24.5 MB; the largest is 4.5 MB
-// and reports are five directories below their artifact root. These bounds leave headroom without
-// allowing one downloaded artifact to consume the aggregate runner's memory unboundedly.
-export const MAX_JUNIT_REPORTS = 128;
+// The heavy run of the package split (run 50262723352) produced 269 reports: one `fast.xml` per
+// workspace that has tests (246 of 269 workspaces) and 23 more from the root and sharded lanes.
+// The count is bounded by the workspace count, which a unit test checks (see
+// `ci-evidence-workflow.test.ts`), so the next workspace addition fails there and not in the hosted
+// aggregate. Reports sit five directories below their artifact root. The total-size cap, not this
+// count, is the resource guard: it stops one downloaded artifact consuming the aggregate runner's
+// memory unboundedly.
+export const MAX_JUNIT_REPORTS = 512;
 export const MAX_JUNIT_REPORT_BYTES = 8 * 1024 * 1024;
 export const MAX_JUNIT_TOTAL_BYTES = 64 * 1024 * 1024;
 export const MAX_JUNIT_DIRECTORY_DEPTH = 8;
