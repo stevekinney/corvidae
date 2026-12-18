@@ -457,6 +457,17 @@ test('C5: one count per finding, a short context, and Show in editor beside the 
   await expect(page.getByTestId('selected-token-path')).toHaveText(/^text\./);
   await expect(panel).toBeVisible();
 
+  // In two columns the editor sits under the preview where the drawer would cover it, so Show in
+  // editor closes the drawer there and the token's editor is in view.
+  await resizeAndSettle(page, { width: 1024, height: 800 });
+  await openChecks(page);
+  await page
+    .getByRole('button', { name: /^Show in editor/ })
+    .first()
+    .click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByTestId('selected-token-path').first()).toBeInViewport();
+
   // On a phone the drawer fills the screen, so Show in editor closes it and opens the sheet.
   await resizeAndSettle(page, { width: 375, height: 812 });
   // The issue count hangs off the Checks button, so the phone bar keeps one row.
@@ -526,7 +537,8 @@ test('C6: Export names the files after the theme, shows both ways to load it, an
   await name.fill('Harbor Lights');
   const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: /^Download CSS/ }).click();
-  expect((await download).suggestedFilename()).toBe('harbor-lights.css');
+  const downloaded = await download;
+  expect(downloaded.suggestedFilename()).toBe('harbor-lights.css');
   // The long digest breaks inside the dialog instead of running off its edge.
   const base = (await dialog.getByTestId('export-base').boundingBox())!;
   const body = (await dialog.getByTestId('export-dialog').boundingBox())!;

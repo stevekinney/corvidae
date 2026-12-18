@@ -25,13 +25,15 @@
   let { workbench, controller, layout }: Props = $props();
 
   /*
-   * On a phone the drawer fills the screen, so a finding shown in the editor would be shown
-   * behind it: the drawer closes and the editor sheet opens on the token (UX audit C5).
+   * Only the three-column layout keeps the editor clear of the drawer. In two columns the editor
+   * sits under the preview, starting where the drawer covers it, and on a phone the drawer fills
+   * the screen: there a finding shown in the editor closes the drawer, and on a phone the editor
+   * sheet opens on the token (UX audit C5).
    */
   function shown(): void {
-    if (layout !== 'mobile') return;
+    if (layout === 'desktop') return;
     workbench.checksOpen = false;
-    workbench.openEditorSheet({ takeFocus: true });
+    if (layout === 'mobile') workbench.openEditorSheet({ takeFocus: true });
   }
 
   const evaluator = defaultThemeEvaluator();
@@ -79,7 +81,7 @@
     bind:open={() => workbench.checksOpen, (next) => (workbench.checksOpen = next)}
     title="Checks"
     placement="left"
-    size="md"
+    size={layout === 'desktop' ? 'sm' : 'md'}
     modal={false}
     focusOnOpen
     triggerRef={trigger()}
