@@ -91,11 +91,17 @@ const button = (label: string) =>
     (candidate) => candidate.textContent?.trim() === label,
   )!;
 
-async function typeInto(element: HTMLInputElement, text: string): Promise<void> {
+async function typeInto(
+  element: HTMLInputElement | HTMLTextAreaElement,
+  text: string,
+): Promise<void> {
   element.value = text;
   element.dispatchEvent(new Event('input', { bubbles: true }));
   await settle();
 }
+
+/** The font stack's one field (UX audit B9). */
+const families = () => target.querySelector<HTMLTextAreaElement>('textarea[id$="-families"]')!;
 
 /** The Apply inside the revision-bound impact list, not the editor's own Apply. */
 const impactApply = () =>
@@ -389,28 +395,26 @@ group('the mounted editors', () => {
     },
   );
 
+  // UX audit B9: one comma-separated field, so a brand font goes first by typing it there.
   scenario(
-    'the font stack reorders, adds and removes with buttons and keeps the order it was given',
+    'the font stack is one field, first choice first, and keeps the order it was given',
     async () => {
       const { controller } = await open('font.mono');
-      const names = () =>
-        [...target.querySelectorAll<HTMLInputElement>('input[id*="-family-"]')].map((i) => i.value);
-      const first = names() as [string, string];
-      target
-        .querySelector<HTMLButtonElement>(`button[aria-label="Move ${first[0]} down"]`)!
-        .click();
-      await settle();
-      expect(names().slice(0, 2)).toEqual([first[1], first[0]]);
-      expect(document.activeElement?.id ?? '').toContain('-down-1');
-      await typeInto(input('-add'), 'Fira Code');
-      await click('Add family');
-      expect(names().at(-1)).toBe('Fira Code');
+      const field = families();
+      expect(target.querySelectorAll('input[id*="-family-"]')).toHaveLength(0);
+      const before = field.value.split(', ');
+      expect(before.length).toBeGreaterThan(1);
+      await typeInto(field, `"Fira Code", ${before.join(', ')},`);
+      // A trailing comma, mid-typing, stays in the field and adds no empty family.
+      expect(field.value.endsWith(',')).toBe(true);
       await click('Apply');
       const node = (shared(controller) as { font: { mono: { $value: string[] } } }).font.mono;
-      expect(node.$value.slice(0, 2)).toEqual([first[1], first[0]]);
-      expect(node.$value.at(-1)).toBe('Fira Code');
-      expect(Array.isArray(node.$value)).toBe(true);
+      expect(node.$value).toEqual(['Fira Code', ...before]);
       expect(entries(controller)).toBe(1);
+      // The preview draws the stack in its own fonts instead of printing it a third time.
+      const sample = target.querySelector<HTMLElement>('[data-testid="font-sample"]')!;
+      expect(sample.getAttribute('style')).toContain('Fira Code');
+      expect(target.querySelector('[data-testid="preview-value"]')).toBeNull();
     },
   );
 

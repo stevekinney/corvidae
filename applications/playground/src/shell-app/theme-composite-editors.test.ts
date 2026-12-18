@@ -221,7 +221,10 @@ const buttons = (label: string) =>
   );
 const button = (label: string) => buttons(label)[0]!;
 
-async function typeInto(element: HTMLInputElement, text: string): Promise<void> {
+async function typeInto(
+  element: HTMLInputElement | HTMLTextAreaElement,
+  text: string,
+): Promise<void> {
   element.value = text;
   element.dispatchEvent(new Event('input', { bubbles: true }));
   await settle();
@@ -439,7 +442,10 @@ describe('the other composites', () => {
     const { controller } = await open('fx.typography', 'typography');
     await typeInto(input('fontWeight-amount'), 'bold');
     await typeInto(input('lineHeight-amount'), '1.6');
-    await click('Move system-ui up');
+    await typeInto(
+      target.querySelector<HTMLTextAreaElement>('textarea[id$="-families"]')!,
+      'system-ui, Inter, sans-serif',
+    );
     await click('Apply');
     const value = lightNode(controller, 'fx.typography')!['$value'] as JsonObject;
     expect(value['fontFamily']).toEqual(['system-ui', 'Inter', 'sans-serif']);

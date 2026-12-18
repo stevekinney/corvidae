@@ -276,7 +276,6 @@
           label={fieldLabel}
           disabled={locked}
           onchange={edited}
-          announce={(message) => (controller.announcement = message)}
           onenter={() => void apply()}
         />
       {:else if fields.kind === 'cubicBezier'}

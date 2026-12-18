@@ -144,22 +144,19 @@ test.describe('number, weight and bezier tokens', () => {
 });
 
 test.describe('font stacks', () => {
-  test('reorders with the keyboard and flags fonts this browser lacks', async ({ page }) => {
+  // UX audit B9: one field, first choice first; Enter applies it.
+  test('puts a family first by typing it there, and flags fonts this browser lacks', async ({
+    page,
+  }) => {
     await select(page, 'font.mono');
     await expect(page.getByTestId('environment-dependent').first()).toContainText(
       'Environment-dependent',
     );
-    const names = () =>
-      page
-        .locator('input[id*="-font-mono-family-"]')
-        .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
-    const first = await names();
-    const down = page.getByRole('button', { name: `Move ${first[0]} down` });
-    await down.focus();
-    await page.keyboard.press('Enter');
-    const reordered = await names();
-    expect(reordered.slice(0, 2)).toEqual([first[1], first[0]]);
-    await apply(page).click();
+    const families = page.getByLabel('Font families');
+    const typed = await families.inputValue();
+    const first = typed.split(', ');
+    await families.fill([first[1], first[0], ...first.slice(2)].join(', '));
+    await families.press('Enter');
     await expect(page.getByTestId('stack-font.mono')).toContainText(first[1]!);
     const stack = page.getByRole('list', { name: 'Monospace family fallback order' });
     await expect(stack.locator('li').first()).toHaveText(first[1]!);
@@ -417,7 +414,7 @@ test.describe('labels and layout', () => {
       await select(page, path);
       const names = await page.evaluate(() => {
         const editor = document.querySelector('[data-testid="foundation-token-editor"]')!;
-        return [...editor.querySelectorAll('input, select, [role="slider"]')]
+        return [...editor.querySelectorAll('input, select, textarea, [role="slider"]')]
           .filter((control) => !/-(scope|locked)$/.test(control.id))
           .map((control) => {
             const element = control as HTMLInputElement;

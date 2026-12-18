@@ -70,7 +70,6 @@
         {disabled}
         onchange={(next) => set(spec.key, next)}
         onreplace={() => set(spec.key, literalFor(member, spec))}
-        {announce}
         {onenter}
       />
     {/if}

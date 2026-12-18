@@ -37,7 +37,7 @@ export const UNITS: Record<'dimension' | 'duration', readonly string[]> = {
   duration: ['ms', 's'],
 };
 
-export const MAX_FAMILIES = 20;
+const MAX_FAMILIES = 20;
 
 export type FoundationFields =
   | { kind: 'dimension' | 'duration'; amount: string; unit: string }
