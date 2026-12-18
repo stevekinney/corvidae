@@ -59,17 +59,8 @@ export class ThemeWebFonts {
 
   #sync(): void {
     if (typeof document === 'undefined') return;
-    const themeId = this.#themeId;
     syncWebFontLinks(document, this.families, (family, state) => {
       this.states = { ...this.states, [family]: state };
-      // A family Google does not have stays listed with its reason for this visit, but is not
-      // kept: the next visit would only ask again.
-      if (state === 'failed' && themeId !== null && themeId === this.#themeId) {
-        writeWebFonts(
-          themeId,
-          this.families.filter((loaded) => loaded !== family),
-        );
-      }
     });
   }
 }

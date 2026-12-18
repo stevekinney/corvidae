@@ -219,27 +219,8 @@
     onkeydown={discard}
     role="presentation"
   >
-    <dl class="values">
-      <div>
-        <dt>Cinder’s value</dt>
-        <dd><code data-testid="shipped-value">{shipped}</code></dd>
-      </div>
-      <div>
-        <dt>Your value</dt>
-        <dd><code data-testid="draft-value">{current}</code></dd>
-      </div>
-    </dl>
-
-    <ThemeFoundationTokenPreview {row} values={controller.draftValues} />
-
-    <Select
-      id={`${idBase}-scope`}
-      label="Apply to"
-      {options}
-      value={scopeChoice}
-      onchange={(event) => (scopeChoice = event.currentTarget.value as EditScope)}
-    />
-
+    <!-- The field leads, as the color editor's value does (UX audit B4): the sheet opens on
+         what can be changed, then where it applies, then the sample and the values compared. -->
     {#if mode === 'alias'}
       <p class="note" data-testid="alias-note">
         <!-- One target per mode is listed once; "same as" is the list's word for it. -->
@@ -291,6 +272,27 @@
         />
       {/if}
     {/if}
+
+    <Select
+      id={`${idBase}-scope`}
+      label="Apply to"
+      {options}
+      value={scopeChoice}
+      onchange={(event) => (scopeChoice = event.currentTarget.value as EditScope)}
+    />
+
+    <ThemeFoundationTokenPreview {row} values={controller.draftValues} />
+
+    <dl class="values">
+      <div>
+        <dt>Cinder’s value</dt>
+        <dd><code data-testid="shipped-value">{shipped}</code></dd>
+      </div>
+      <div>
+        <dt>Your value</dt>
+        <dd><code data-testid="draft-value">{current}</code></dd>
+      </div>
+    </dl>
 
     <Checkbox
       id={`${idBase}-locked`}

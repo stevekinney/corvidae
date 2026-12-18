@@ -843,9 +843,15 @@ test('B9: Load from Google Fonts loads a missing family, keeps it, and exports i
   page,
 }) => {
   const asked: string[] = [];
+  // Off for one visit below, as when the device is offline or a blocker stops Google.
+  let reachable = true;
   await page.route('https://fonts.googleapis.com/**', async (route) => {
     const url = route.request().url();
     asked.push(url);
+    if (!reachable) {
+      await route.abort('internetdisconnected');
+      return;
+    }
     if (!url.includes('family=Harbor+Serif')) {
       await route.fulfill({ status: 400, body: 'No such family' });
       return;
@@ -909,24 +915,88 @@ test('B9: Load from Google Fonts loads a missing family, keeps it, and exports i
   ).toBe(true);
   await page.keyboard.press('Escape');
 
+  // A visit that cannot reach Google keeps the family: it says it did not load, and the export
+  // still loads it. The next visit that can reach Google draws it again.
+  reachable = false;
+  await page.reload();
+  await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+  await selectToken(page, 'Foundations', 'font.sans');
+  await expect(page.getByTestId('web-font').filter({ hasText: 'Harbor Serif' })).toContainText(
+    'didn’t load',
+  );
+  const offline = problems.filter((problem) => problem.includes('ERR_INTERNET_DISCONNECTED'));
+  expect(offline.length).toBeGreaterThan(0);
+  // In place: the console tracker keeps writing to this same array.
+  problems.splice(0, problems.length, ...problems.filter((problem) => !offline.includes(problem)));
+  reachable = true;
+  await page.reload();
+  await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+  await selectToken(page, 'Foundations', 'font.sans');
+  await expect(page.getByTestId('web-font').filter({ hasText: 'Harbor Serif' })).toContainText(
+    'loads from Google Fonts',
+  );
+
   // A family Google does not have says so; Stop loading forgets it.
   await families.fill(`Nope Sans, ${await families.inputValue()}`);
   await families.press('Enter');
   await page.getByTestId('load-web-font').first().click();
   await expect(page.getByTestId('web-font').filter({ hasText: 'Nope Sans' })).toContainText(
-    'Google Fonts has no family by that name',
+    'didn’t load',
   );
   // The browser reports Google's answer for that name, once, from the builder; the preview is
   // never asked for a family that did not load. Only that report is expected.
   const answered = problems.filter((problem) => problem.includes('status of 400'));
   expect(answered).toHaveLength(1);
   problems = problems.filter((problem) => !answered.includes(problem));
-  await expect(reloaded.locator('link[data-web-font="Nope Sans"]')).toHaveCount(0);
+  await expect((await previewFrame(page)).locator('link[data-web-font="Nope Sans"]')).toHaveCount(
+    0,
+  );
   await page
     .getByTestId('web-font')
     .filter({ hasText: 'Harbor Serif' })
     .locator('xpath=..')
     .getByRole('button', { name: 'Stop loading' })
     .click();
-  await expect(reloaded.locator('link[data-web-font="Harbor Serif"]')).toHaveCount(0);
+  const back = await previewFrame(page);
+  await expect(back.locator('link[data-web-font="Harbor Serif"]')).toHaveCount(0);
+});
+
+// On a phone, an editor sheet opens on what can be changed. The foundation editor led with the
+// two read-only values, the sample and Apply to, so the field itself started below the fold
+// (found in the state captures, 2026-12-18; the color editor's B4 order, applied to the rest).
+// Export's stylesheet line broke inside its quote, leaving `';` alone on a line at 375px.
+test('on a phone, a foundation sheet opens on its field, and Export breaks its path at a slash', async ({
+  page,
+}) => {
+  const phone = { width: 375, height: 760 };
+  await openBuilder(page, phone);
+  await selectToken(page, 'Foundations', 'font.sans');
+  const field = page.getByRole('textbox', { name: /font families/i });
+  await expect(field).toBeVisible();
+  const box = (await field.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(phone.height);
+  const applyTo = page.getByRole('combobox', { name: 'Apply to' });
+  expect(box.y).toBeLessThan((await applyTo.boundingBox())!.y);
+  expect(box.y).toBeLessThan((await page.getByTestId('shipped-value').boundingBox())!.y);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const usage = page.getByTestId('export-css-usage-stylesheet');
+  await expect(usage).toBeVisible({ timeout: 60_000 });
+  // Copying still gives the plain line: the break points add no text.
+  await expect(usage).toContainText("@import '@lostgradient/cinder/styles/index.css';");
+  const fragments = await usage.evaluate((pre) => {
+    const text = pre.querySelector('code')!;
+    const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const at = node.textContent!.indexOf("index.css';");
+      if (at === -1) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + "index.css';".length);
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    }
+    return -1;
+  });
+  expect(fragments).toBe(1);
 });

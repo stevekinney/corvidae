@@ -91,7 +91,7 @@
   const WEB_FONT_WORDS = {
     loading: 'is loading from Google Fonts.',
     loaded: 'loads from Google Fonts, here and in the exported CSS.',
-    failed: 'didn’t load: Google Fonts has no family by that name.',
+    failed: 'didn’t load from Google Fonts. Check the name, or try again when you’re online.',
   } as const;
 
   // Enter applies, as in every other field of the editor; a family list never needs a new line.

@@ -274,7 +274,7 @@ import './{artifact.files[0].filename}';</code
                 ></pre>
               <p class="export__usage-label">From a stylesheet:</p>
               <pre class="export__usage" data-testid="export-css-usage-stylesheet"><code
-                  >@import '@lostgradient/cinder/styles/index.css';
+                  >@import '@lostgradient/cinder/<wbr />styles/<wbr />index.css';
 @import './{artifact.files[0].filename}';</code
                 ></pre>
               {#if (snapshot?.webFonts ?? []).length > 0}
@@ -395,7 +395,8 @@ import './{artifact.files[0].filename}';</code
   .export__usage {
     margin: 0;
     padding: var(--cinder-space-2) var(--cinder-space-3);
-    /* A long path wraps rather than hiding past the edge on a phone. */
+    /* A long path wraps rather than hiding past the edge on a phone: at a slash, where the
+       markup offers a break, and anywhere only when a single part is wider than the box. */
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     border-radius: var(--cinder-radius-sm);
