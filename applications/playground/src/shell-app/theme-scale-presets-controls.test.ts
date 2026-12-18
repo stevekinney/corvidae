@@ -9,6 +9,7 @@ import { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
 import { createEnvelope } from './theme-envelope.ts';
 import { createRuntimeEvaluator } from './theme-runtime-evaluator.ts';
 import ThemeScalePresets from './theme-scale-presets.svelte';
+import { overrideValue } from './theme-token-edit.ts';
 import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
 setupHappyDom();
@@ -105,6 +106,30 @@ describe('the preset controls', () => {
     const followers = new Set(named(following));
     expect(followers.size).toBeGreaterThan(0);
     for (const path of named(leftAlone)) expect(followers.has(path)).toBe(false);
+  });
+
+  // A value an earlier preset wrote read as one the person typed, so the next preset kept it and
+  // said it was already applied: Rounder, then Sharper, left Rounder's corners in place.
+  test('one preset after another replaces what the earlier one wrote', async () => {
+    const { controller } = await open({ scale: 'radius', review: false });
+    const medium = () => overrideValue(controller.draft!.envelope, 'shared', 'radius.medium');
+    button('Rounder (1.25)').click();
+    await settle();
+    const rounder = JSON.stringify(medium());
+    button('Sharper (0.75)').click();
+    await settle();
+    const sharper = JSON.stringify(medium());
+    expect(sharper).not.toBe(rounder);
+    expect(target.textContent).not.toContain('already applied');
+    expect(target.textContent).not.toContain('you set yourself');
+    expect(target.querySelector('[data-testid="presets-radius-active"]')?.textContent).toContain(
+      'Sharper',
+    );
+    button('Standard (1)').click();
+    await settle();
+    expect(target.querySelector('[data-testid="presets-radius-active"]')?.textContent).toContain(
+      'Standard',
+    );
   });
 
   test('Apply is one undoable transaction, reapplying says so, and a stale proposal cannot apply', async () => {

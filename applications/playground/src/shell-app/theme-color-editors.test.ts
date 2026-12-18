@@ -235,6 +235,30 @@ describe('the color editor', () => {
     expect(overrideValue(controller.draft!.envelope, 'dark', 'accent.solid')).toBeUndefined();
   });
 
+  // Typing on or discarding changed only the typed text, not the revision, so a fit still running
+  // committed the color the person had moved past.
+  test('a palette still being fitted when the person types on is dropped, and the new text stays', async () => {
+    const { controller } = await open('accent.solid');
+    await type(`${ACCENT}-text`, 'oklch(0.6 0.1 250)');
+    button('Apply')!.click();
+    await type(`${ACCENT}-text`, 'oklch(0.5 0.2 30)');
+    await until(() => text('palette-drawing') === undefined);
+    expect(controller.history!.entries).toHaveLength(0);
+    expect(overrideValue(controller.draft!.envelope, 'dark', 'accent.solid')).toBeUndefined();
+    expect(byId<HTMLInputElement>(`${ACCENT}-text`)!.value).toBe('oklch(0.5 0.2 30)');
+  });
+
+  // The fit measured a translucent main color as opaque and then kept it translucent: a
+  // see-through primary fill under its label, past the checks it was fitted to.
+  test('a translucent main color is refused for the whole palette, with the reason', async () => {
+    const { controller } = await open('accent.solid');
+    await type(`${ACCENT}-text`, 'oklch(0.52 0.24 272 / 0)');
+    await press('Apply');
+    await until(() => text('palette-drawing') === undefined);
+    expect(controller.history!.entries).toHaveLength(0);
+    expect(target.textContent).toContain('A whole palette is drawn from an opaque color');
+  });
+
   test('Adjust each color in the palette opens the palette panel', async () => {
     const { workbench } = await open('accent.solid');
     await press('Adjust each color in the palette');

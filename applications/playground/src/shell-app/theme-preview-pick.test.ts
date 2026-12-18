@@ -116,6 +116,36 @@ describe('reading what a part uses', () => {
   });
 });
 
+describe('what a pick can reach', () => {
+  // Cinder portals a popover to the body, outside the stage, so its panel and buttons could be
+  // neither named nor kept from acting while Find a token was on.
+  it('names a part of an overlay portaled to the body, and keeps it from acting', () => {
+    const style = document.createElement('style');
+    style.textContent = '.cinder-popover button { background: var(--cinder-accent-solid); }';
+    document.head.append(style);
+    document.body.innerHTML = `<div id="app"><main class="stage"><p>Page</p></main></div>
+      <div class="cinder-popover"><button type="button">Edit profile</button></div>
+      <script type="application/json">{}</script>`;
+    const picks: string[] = [];
+    const picking = startPickMode({
+      document,
+      allowed: PUBLIC_THEME_PROPERTIES,
+      onPicked: ({ properties, description }) =>
+        picks.push(`${description}: ${properties.join(', ')}`),
+      onCancel: () => undefined,
+    });
+    picking.set(true);
+    let acted = false;
+    const button = document.querySelector('.cinder-popover button') as HTMLButtonElement;
+    button.addEventListener('click', () => (acted = true));
+    button.click();
+    (document.querySelector('#app') as HTMLElement).click();
+    picking.dispose();
+    expect(picks).toEqual(['Button “Edit profile”: --cinder-accent-solid']);
+    expect(acted).toBe(false);
+  });
+});
+
 describe('pick mode in the frame', () => {
   it('names a clicked part instead of acting on it, and stops on Escape', () => {
     document.head.innerHTML =

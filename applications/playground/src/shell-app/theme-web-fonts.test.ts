@@ -92,6 +92,24 @@ describe('the stylesheet links', () => {
       'https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&display=swap',
     );
   });
+
+  // Opening another theme with the same family (Duplicate, or switching) keeps its link, and the
+  // store forgets its states on open; a kept link that said nothing left the family "loading" in
+  // the editor and out of the preview for good.
+  it('say how a kept family stands, so a new listener hears it', () => {
+    for (const link of document.head.querySelectorAll('link[data-web-font]')) link.remove();
+    syncWebFontLinks(document, ['Inter', 'Lora']);
+    const [inter] = document.head.querySelectorAll<HTMLLinkElement>('link[data-web-font]');
+    inter!.dispatchEvent(new Event('error'));
+    const heard: string[] = [];
+    syncWebFontLinks(document, ['Inter', 'Lora'], (family, state) =>
+      heard.push(`${family} ${state}`),
+    );
+    // Each kept family is heard once; Lora settles however this test DOM's fetch ends.
+    expect(heard).toHaveLength(2);
+    expect(heard[0]).toBe('Inter failed');
+    expect(heard[1]).toMatch(/^Lora (loading|failed)$/);
+  });
 });
 
 describe('fonts in the preview message', () => {

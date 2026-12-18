@@ -258,10 +258,15 @@
     if (envelope === null || family === undefined || draft === null) return;
     // The fit takes a moment. An undo, another edit or a switch of theme meanwhile makes the
     // state it was drawn from stale, and committing it would overwrite that change.
+    // Typing on or Discard draft change only the typed text, not the revision, so the text the
+    // fit started from fences it too: a stale fit never keeps a color the person moved past.
     const { id } = envelope;
     const { revision } = draft;
+    const typedText = text;
     const isCurrent = (): boolean =>
-      controller.draft?.envelope.id === id && controller.draft.revision === revision;
+      controller.draft?.envelope.id === id &&
+      controller.draft.revision === revision &&
+      text === typedText;
     const fitted = await fittedPaletteState({
       color,
       family,

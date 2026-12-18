@@ -16,6 +16,8 @@ const MOST_FAMILIES = 8;
 const MOST_NAME_LENGTH = 64;
 const STORAGE_PREFIX = 'cinder-theme-builder:web-fonts:';
 const LINK_ATTRIBUTE = 'data-web-font';
+/** Where a link keeps how its family settled, so a later sync can say so again. */
+const STATE_ATTRIBUTE = 'data-web-font-state';
 
 const GOOGLE_FONTS_STYLESHEET_ORIGIN = 'https://fonts.googleapis.com';
 
@@ -86,7 +88,9 @@ export type WebFontState = 'loading' | 'loaded' | 'failed';
 
 /**
  * Make `document` load exactly `families` from Google Fonts: a stylesheet link per family, added
- * or removed to match. `onState` hears each family's outcome once its stylesheet settles.
+ * or removed to match. `onState` hears each family's outcome once its stylesheet settles, and, for
+ * a link this sync keeps, how it already stands: opening another theme with the same family keeps
+ * its link, and a listener that heard nothing would wait on it forever.
  */
 export function syncWebFontLinks(
   document: Document,
@@ -96,23 +100,32 @@ export function syncWebFontLinks(
   const wanted = new Set(webFontList(families));
   for (const link of document.head.querySelectorAll<HTMLLinkElement>(`link[${LINK_ATTRIBUTE}]`)) {
     const family = link.getAttribute(LINK_ATTRIBUTE) ?? '';
-    if (wanted.has(family)) wanted.delete(family);
-    else link.remove();
+    if (!wanted.has(family)) {
+      link.remove();
+      continue;
+    }
+    wanted.delete(family);
+    const state = link.getAttribute(STATE_ATTRIBUTE);
+    onState?.(family, state === 'loaded' || state === 'failed' ? state : 'loading');
   }
   for (const family of wanted) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = googleFontsHref(family);
     link.setAttribute(LINK_ATTRIBUTE, family);
+    const settle = (state: WebFontState): void => {
+      link.setAttribute(STATE_ATTRIBUTE, state);
+      onState?.(family, state);
+    };
     link.addEventListener('load', () => {
       // The stylesheet only declares the faces; ask for one so the family is drawn at once.
       void document.fonts
         ?.load(`16px "${family}"`)
-        .then((faces) => onState?.(family, faces.length > 0 ? 'loaded' : 'failed'))
-        .catch(() => onState?.(family, 'failed'));
+        .then((faces) => settle(faces.length > 0 ? 'loaded' : 'failed'))
+        .catch(() => settle('failed'));
     });
-    link.addEventListener('error', () => onState?.(family, 'failed'));
-    onState?.(family, 'loading');
+    link.addEventListener('error', () => settle('failed'));
+    settle('loading');
     document.head.append(link);
   }
 }

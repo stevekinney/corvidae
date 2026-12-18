@@ -34,6 +34,16 @@ type FromColor = {
   locked: ReadonlySet<string>;
 };
 
+/**
+ * A family is drawn from an opaque color: its roles keep their own opacity and the contrast fit
+ * measures them opaque, so a translucent main color would be fitted as one color and kept as
+ * another, a see-through fill under its label. Said rather than dropped.
+ */
+export const TRANSLUCENT_PALETTE_MESSAGE =
+  'A whole palette is drawn from an opaque color. Remove the transparency, or choose Current color mode in Apply to.';
+
+const isTranslucent = (color: DtcgColor): boolean => (color.alpha ?? 1) < 1;
+
 /** Both color modes, every role: what setting a family's main color writes. */
 function wholeFamily(proposal: PaletteProposal): PaletteSelection {
   const keys = PALETTE_COLOR_MODES.flatMap((mode) => proposal.modes[mode].map((role) => role.key));
@@ -82,6 +92,7 @@ function keepTyped(
  * typed or dragged: it is quick, and Apply fits it before anything is kept.
  */
 export function paletteDraftState(input: FromColor): EditableState | null {
+  if (isTranslucent(input.color)) return null;
   const result = buildPaletteProposal({ ...input, seed: authoredText(input.color), gamut: 'srgb' });
   if (!result.ok) return null;
   const state = applyPaletteState(input.envelope, result.proposal, wholeFamily(result.proposal));
@@ -103,6 +114,7 @@ export async function fittedPaletteState(
     isCurrent?: () => boolean;
   },
 ): Promise<FittedPalette> {
+  if (isTranslucent(input.color)) return { ok: false, message: TRANSLUCENT_PALETTE_MESSAGE };
   const result = buildPaletteProposal({ ...input, seed: authoredText(input.color), gamut: 'srgb' });
   if (!result.ok) return result;
   const selection = wholeFamily(result.proposal);

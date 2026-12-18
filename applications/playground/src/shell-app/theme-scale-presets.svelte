@@ -248,9 +248,11 @@
       ? 'Locked'
       : row.status === 'overridden'
         ? 'Has an override; select to replace it'
-        : row.status === 'applied'
-          ? 'Already applied'
-          : 'No override';
+        : row.status === 'preset'
+          ? 'Set by a preset; replaced'
+          : row.status === 'applied'
+            ? 'Already applied'
+            : 'No override';
   /** A rem value with its pixels beside it, so 0.46875rem reads as 7.5px too (UX audit B7). */
   const shown = (row: ProposalRow['base']): string =>
     row.unit === 'rem'

@@ -56,7 +56,12 @@ export function parseMultiplier(
 }
 
 export type Dimension = { value: number; unit: string };
-type RowStatus = 'new' | 'overridden' | 'applied' | 'locked';
+/**
+ * `preset` is a value some preset would write from the same base: a person moving from Rounder to
+ * Sharper replaces it as they would no override at all, while a value they typed (`overridden`)
+ * waits for Review each value.
+ */
+type RowStatus = 'new' | 'preset' | 'overridden' | 'applied' | 'locked';
 
 export type ProposalRow = {
   path: string;
@@ -272,7 +277,11 @@ export function buildProposal(input: ProposalInput): Proposal {
         ? 'new'
         : jsonEquals(existing, dimensionValue(proposed))
           ? 'applied'
-          : 'overridden';
+          : SCALE_PRESETS.some((preset) =>
+                jsonEquals(existing, dimensionValue(scaleDimension(base, preset.factor))),
+              )
+            ? 'preset'
+            : 'overridden';
     rows.push({
       path,
       name: row.name,
@@ -283,7 +292,7 @@ export function buildProposal(input: ProposalInput): Proposal {
       existing,
       laterLayers: later(path),
       selectable: status !== 'locked',
-      selectedByDefault: status === 'new' || status === 'applied',
+      selectedByDefault: status === 'new' || status === 'preset' || status === 'applied',
     });
   }
   const preset = SCALE_PRESETS.find((entry) => entry.factor === factor);
@@ -411,13 +420,26 @@ const buttonCornerNode = (step: string): JsonObject => ({
   $value: `{${step}}`,
 });
 
-/** Whether every button corner follows its radius step in this scope. */
+/**
+ * The button corners the link may change: a protected one keeps its value, as every other scale
+ * and palette operation leaves a protected token alone.
+ */
+const linkableCorners = (envelope: ThemeEnvelope) => {
+  const locked = new Set(envelope.locked ?? []);
+  return BUTTON_CORNERS.filter(([button]) => !locked.has(button));
+};
+
+/** Whether every unprotected button corner follows its radius step in this scope. */
 export function buttonsFollowCorners(envelope: ThemeEnvelope, scope: OverrideScope): boolean {
-  return BUTTON_CORNERS.every(([button, step]) =>
-    jsonEquals(
-      getNode(envelope.overrides[scope], sourcePathOf(envelope, button)) ?? null,
-      buttonCornerNode(step),
-    ),
+  const corners = linkableCorners(envelope);
+  return (
+    corners.length > 0 &&
+    corners.every(([button, step]) =>
+      jsonEquals(
+        getNode(envelope.overrides[scope], sourcePathOf(envelope, button)) ?? null,
+        buttonCornerNode(step),
+      ),
+    )
   );
 }
 
@@ -429,7 +451,7 @@ export function withButtonCorners(
   follow: boolean,
 ): EditableState {
   let tree = state.overrides[scope];
-  for (const [button, step] of BUTTON_CORNERS) {
+  for (const [button, step] of linkableCorners(envelope)) {
     const path = sourcePathOf(envelope, button);
     tree = follow ? setNode(tree, path, buttonCornerNode(step)) : removeNode(tree, path);
   }

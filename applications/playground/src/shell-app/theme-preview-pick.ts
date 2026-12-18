@@ -136,6 +136,9 @@ function describePicked(element: Element): string {
 
 export type PickMode = { set: (active: boolean) => void; dispose: () => void };
 
+/** Body children that are the page's machinery, never a portaled layer of the preview. */
+const NOT_A_LAYER = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'LINK', 'NOSCRIPT']);
+
 export function startPickMode(options: {
   document: Document;
   allowed: ReadonlySet<string>;
@@ -153,17 +156,26 @@ export function startPickMode(options: {
     target?.setAttribute(TARGET_ATTRIBUTE, '');
   };
   const stage = (): Element | null => document.querySelector('main.stage');
-  const inStage = (node: EventTarget | null): Element | null => {
+  /**
+   * The part of the preview a node belongs to: the stage, or a layer Cinder portaled to the body
+   * (a popover, menu or tooltip opened in the preview), which the preview themes as well.
+   */
+  const regionOf = (node: EventTarget | null): Element | null => {
     const root = stage();
-    return root !== null && node instanceof Element && root.contains(node) && node !== root
-      ? node
-      : null;
+    if (root === null || !(node instanceof Element)) return null;
+    if (root.contains(node)) return node === root ? null : root;
+    let layer: Element | null = node;
+    while (layer !== null && layer.parentElement !== document.body) layer = layer.parentElement;
+    if (layer === null || layer.contains(root) || NOT_A_LAYER.has(layer.tagName)) return null;
+    return layer;
   };
+  const inStage = (node: EventTarget | null): Element | null =>
+    regionOf(node) === null ? null : (node as Element);
   const pick = (element: Element): void => {
-    const root = stage();
-    if (root === null) return;
+    const region = regionOf(element);
+    if (region === null) return;
     options.onPicked({
-      properties: tokensUsedBy(element, root, options.allowed),
+      properties: tokensUsedBy(element, region, options.allowed),
       description: describePicked(element),
     });
   };
