@@ -1,6 +1,6 @@
 # Armorer Public API Reference
 
-Armorer is a private workspace library. Import its supported runtime, type, adapter, registry, and test utilities from `armorer`. The [package manifest](../package.json) also exposes three subpaths that keep optional or platform-specific dependencies out of the root: `armorer/protocol` (the dependency-free tool protocol), `armorer/open-ai/agents` (the OpenAI Agents SDK integration, which loads `@openai/agents`), and `armorer/coding` (the Bun-only coding tools). Every capability group below comes from the root unless its section names a subpath.
+Armorer is a private workspace library. Import its supported runtime, type, adapter, registry, and test utilities from `armorer`. The [package manifest](../package.json) defines the supported workspace subpaths, which isolate optional or platform-specific dependencies from the root. Browser page-tool registration is available through [`armorer/webmcp`](webmcp.md). Every capability group below comes from the root unless its section names a subpath.
 
 ```typescript
 import { createTool, createToolbox, createRegistry, defineTool } from 'armorer';
