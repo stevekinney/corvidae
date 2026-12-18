@@ -35,7 +35,6 @@
     "./*/examples": "./.metadata/*/examples.json",
     "./*/constraints": "./.metadata/*/constraints.json",
     "./test/*": "./src/test/*",
-    "./_internal/*": "./src/_internal/*",
     "./panel/*": "./src/panel/*"
   },
   "scripts": {

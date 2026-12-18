@@ -446,9 +446,25 @@ function rewriteFile(plan: Plan, file: string): void {
   }
 }
 
-const REPOSITORY_PATH = /components\/core\/(?:src|scripts)\/[\w.@/-]*[\w@-]/g;
+/**
+ * A repository-relative path. Not `cinder/components/core/...`, which names a file by the
+ * repository's published name, in the layout of another checkout.
+ */
+const REPOSITORY_PATH = /(?<!\bcinder\/)components\/core\/(?:src|scripts)\/[\w.@/-]*[\w@-]/g;
+/**
+ * Display data, not a reference to a file: the paths an `ApprovalCard` example lists in
+ * `filesTouched` are what the card renders, whatever files exist. A mention is display data when the
+ * nearest `filesTouched` before it has no closing bracket between it and the mention.
+ */
+function isDisplayData(source: string, offset: number): boolean {
+  const property = source.lastIndexOf('filesTouched', offset);
+  return property !== -1 && !source.slice(property, offset).includes(']');
+}
 
-/** Rewrites each repository-relative mention of a moved path in a text file. */
+/**
+ * Rewrites each repository-relative mention of a moved path in a text file, other than a path
+ * written as display data.
+ */
 function rewriteMentions(plan: Plan, file: string): void {
   // A criteria ledger records the paths as they were when its evidence was gathered, and the
   // coordinator's tests and fixtures name paths as the examples of a simulated diff, not as files.
@@ -461,7 +477,8 @@ function rewriteMentions(plan: Plan, file: string): void {
   }
   const source = readFileSync(join(plan.root, file), 'utf8');
   if (!source.includes('components/core/')) return;
-  const text = source.replace(REPOSITORY_PATH, (path) => {
+  const text = source.replace(REPOSITORY_PATH, (path, offset: number) => {
+    if (isDisplayData(source, offset)) return path;
     // The longest prefix that names a file or directory.
     for (let candidate = path; candidate.includes('/'); candidate = posix.dirname(candidate)) {
       if (!plan.before.has(candidate) && !hasDirectory(plan, candidate)) continue;
@@ -1071,6 +1088,26 @@ function addExportPatterns(plan: Plan, workspace: Workspace, manifest: Manifest)
 }
 
 /**
+ * Forgets the subpath patterns of `workspace` that no file imports once the moves are done: a file
+ * that imported `@lostgradient/cinder/_internal/x` may itself have moved on to a family, and an
+ * export nothing imports only widens the package's surface.
+ */
+function dropUnimportedPatterns(plan: Plan, workspace: Workspace): void {
+  const patterns = plan.exportPatterns.get(workspace.name);
+  if (patterns === undefined || patterns.size === 0) return;
+  const unimported = new Set(patterns);
+  for (const file of repositoryFiles(plan.root)) {
+    if (unimported.size === 0) break;
+    if (!CODE_FILE.test(file) || file.startsWith('documentation/')) continue;
+    const source = readFileSync(join(plan.root, file), 'utf8');
+    for (const directory of unimported) {
+      if (source.includes(`${workspace.packageName}/${directory}/`)) unimported.delete(directory);
+    }
+  }
+  for (const directory of unimported) patterns.delete(directory);
+}
+
+/**
  * Core's manifest: each extracted family is a workspace dependency; a package only a moved
  * family imported (`qrcode`, with its `@types/qrcode`) leaves core; export patterns added.
  */
@@ -1094,6 +1131,7 @@ function writeCoreManifest(plan: Plan): void {
   }
   manifest.dependencies = sortRecord(dependencies);
   if (manifest.devDependencies !== undefined) manifest.devDependencies = devDependencies;
+  dropUnimportedPatterns(plan, plan.workspaces.get('core') as Workspace);
   addExportPatterns(plan, plan.workspaces.get('core') as Workspace, manifest);
   // The last layer empties core's `src/components`: an export that points into it names nothing.
   if (!existsSync(join(plan.root, CORE, 'src/components'))) {

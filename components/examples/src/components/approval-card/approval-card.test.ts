@@ -56,7 +56,7 @@ function approvalCardProps(overrides: Partial<ApprovalCardProps> = {}): Approval
     operation: {
       kind: 'command',
       command: 'bun run --filter=@lostgradient/cinder test',
-      filesTouched: ['components/approval-card/src/components/approval-card/approval-card.svelte'],
+      filesTouched: ['components/core/src/components/approval-card/approval-card.svelte'],
       argsPreview: { dryRun: false, retries: 1 },
     },
     env: ['DATABASE_URL=postgres://fake-secret-value', 'OPENAI_API_KEY'],
