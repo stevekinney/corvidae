@@ -7,5 +7,4 @@ The Cinder `form-section` family: `form-section`. `@lostgradient/cinder` depends
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

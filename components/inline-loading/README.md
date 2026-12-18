@@ -7,5 +7,4 @@ The Cinder `inline-loading` family: `inline-loading`. `@lostgradient/cinder` dep
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

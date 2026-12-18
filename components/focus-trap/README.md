@@ -7,5 +7,4 @@ The Cinder `focus-trap` family: `focus-trap`. `@lostgradient/cinder` depends on 
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

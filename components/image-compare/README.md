@@ -7,5 +7,4 @@ The Cinder `image-compare` family: `image-compare`. `@lostgradient/cinder` depen
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

@@ -32,7 +32,6 @@
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/tokens": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
-    "@lucide/svelte": "catalog:",
     "@testing-library/svelte": "catalog:",
     "@types/bun": "catalog:",
     "oxlint": "catalog:",

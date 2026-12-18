@@ -7,5 +7,4 @@ The Cinder `label` family: `label`. `@lostgradient/cinder` depends on this priva
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

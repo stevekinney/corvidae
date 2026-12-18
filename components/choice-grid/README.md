@@ -7,5 +7,4 @@ The Cinder `choice-grid` family: `choice-grid`, `choice-grid-item`. `@lostgradie
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

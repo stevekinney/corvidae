@@ -21,7 +21,7 @@ import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
 
 import type { Manifest } from './generate-manifest.ts';
 import { exampleFileIds, syncExampleCode } from './lib/component-example-code.ts';
-import { discoverMetaComponents, readComponentMeta } from './lib/component-meta.ts';
+import { declaredComponents, readComponentMeta } from './lib/component-meta.ts';
 import {
   componentPackage,
   packageRelative,
@@ -262,7 +262,7 @@ export function validateExamplePairing(
  */
 function validateExampleCoverage(): string[] {
   const issues: string[] = [];
-  const components = discoverMetaComponents(PACKAGE_ROOT);
+  const components = declaredComponents(PACKAGE_ROOT);
   const rootsByPart = new Map<string, string>();
   const composeOnly = new Set<string>();
   for (const component of components) {

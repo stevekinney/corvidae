@@ -7,5 +7,4 @@ The Cinder `map-marker` family: `map-marker`. `@lostgradient/cinder` depends on 
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

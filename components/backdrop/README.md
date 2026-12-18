@@ -7,5 +7,4 @@ The Cinder `backdrop` family: `backdrop`. `@lostgradient/cinder` depends on this
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

@@ -142,3 +142,27 @@ describe('documentationComponentStylesheetUrl over the real Cinder', () => {
     ).toBeNull();
   });
 });
+
+describe('a Cinder page links only its own dependency closure', () => {
+  it('links the sidecars of the button page, never the full component list', async () => {
+    const urls = documentationExampleStylesheetUrls(
+      CINDER_COMPONENT_SOURCE,
+      'button',
+      await discoverExamples('button'),
+    );
+
+    // Every sidecar stylesheet the source tree holds, as the regression would load them all.
+    const everySidecar = CINDER_COMPONENT_SOURCE.componentRoots().flatMap((root) =>
+      readdirSync(root).filter((name) => existsSync(join(root, name, `${name}.css`))),
+    );
+
+    expect(everySidecar.length).toBeGreaterThan(urls.length);
+    expect(urls).not.toContain('/components/carousel/carousel.css');
+    // The page links each sidecar once, and only sidecars of components that exist.
+    expect(new Set(urls).size).toBe(urls.length);
+    for (const url of urls) {
+      const name = /^\/components\/([^/]+)\/\1\.css$/u.exec(url)?.[1];
+      expect(everySidecar).toContain(name as string);
+    }
+  });
+});

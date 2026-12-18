@@ -7,5 +7,4 @@ The Cinder `copy-button` family: `copy-button`. `@lostgradient/cinder` depends o
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

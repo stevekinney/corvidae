@@ -7,7 +7,7 @@ setupHappyDom();
 
 const { cleanup, render } = await import('@testing-library/svelte');
 const { default: Footer } = await import('./footer.svelte');
-const { default: RssIcon } = await import('@lucide/svelte/icons/rss');
+const { default: RssIcon } = await import('../../test/fixtures/social-icon-fixture.svelte');
 // createRawSnippet must be imported dynamically so Bun's svelte plugin (which patches
 // the svelte package to resolve to the client build) applies before this import resolves.
 const svelte = await import('svelte');

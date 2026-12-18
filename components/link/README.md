@@ -7,5 +7,4 @@ The Cinder `link` family: `link`. `@lostgradient/cinder` depends on this private
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

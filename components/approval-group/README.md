@@ -7,5 +7,4 @@ The Cinder `approval-group` family: `approval-group`. `@lostgradient/cinder` dep
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

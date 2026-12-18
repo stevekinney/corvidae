@@ -7,5 +7,4 @@ The Cinder `feed` family: `feed`, `feed-boundary`, `feed-event`. `@lostgradient/
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

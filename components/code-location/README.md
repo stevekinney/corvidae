@@ -7,5 +7,4 @@ The Cinder `code-location` family: `code-location`. `@lostgradient/cinder` depen
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

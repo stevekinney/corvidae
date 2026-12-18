@@ -102,6 +102,10 @@
         "./tool-sources": {
           "types": "./dist/integrations/tool-sources/index.d.ts",
           "default": "./dist/integrations/tool-sources/index.js"
+        },
+        "./webmcp": {
+          "types": "./dist/webmcp.d.ts",
+          "default": "./dist/webmcp.js"
         }
       }
     },

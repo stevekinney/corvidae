@@ -7,5 +7,4 @@ The Cinder `capability-gate` family: `capability-gate`. `@lostgradient/cinder` d
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```
