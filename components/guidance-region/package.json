@@ -26,6 +26,7 @@
     "@lostgradient/button": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/popover": "workspace:*",
+    "@lostgradient/stack": "workspace:*",
     "svelte": "catalog:"
   },
   "devDependencies": {

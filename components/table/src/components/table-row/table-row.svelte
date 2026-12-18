@@ -14,7 +14,7 @@
     tryGetTableSectionContext,
   } from '../table/table.context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import Checkbox from '../checkbox/checkbox.svelte';
+  import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
 
   let {

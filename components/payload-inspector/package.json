@@ -34,7 +34,6 @@
     "@lostgradient/segmented-control": "workspace:*",
     "@lostgradient/source-diff-viewer": "workspace:*",
     "@lostgradient/table": "workspace:*",
-    "@lostgradient/tooltip": "workspace:*",
     "@lucide/svelte": "catalog:",
     "svelte": "catalog:"
   },

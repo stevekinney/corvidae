@@ -24,9 +24,11 @@
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src"
   },
   "dependencies": {
+    "@lostgradient/button": "workspace:*",
     "@lostgradient/form-field": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/kbd": "workspace:*",
+    "@lucide/svelte": "catalog:",
     "svelte": "catalog:"
   },
   "devDependencies": {

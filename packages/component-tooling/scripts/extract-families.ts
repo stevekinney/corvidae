@@ -1683,7 +1683,12 @@ export async function extract(
     before: new Set(before),
     moves: new Map(),
     origins: new Map(),
-    selected: stage.kind === 'families' ? selectFamilies(families, stage.layer, stage.half) : [],
+    selected:
+      stage.kind === 'families'
+        ? selectFamilies(families, stage.layer, stage.half).filter(
+            (name) => !existsSync(join(root, 'components', name, 'package.json')),
+          )
+        : [],
     workspaces: readWorkspaces(root, families),
     touched: new Set(),
     exportPatterns: new Map(),

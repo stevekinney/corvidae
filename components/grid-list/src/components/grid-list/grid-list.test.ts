@@ -130,6 +130,6 @@ describe('GridList selection checkbox', () => {
 
   test('the sidecar brings the checkbox styles the item draws', async () => {
     const css = await Bun.file(new URL('./grid-list.css', import.meta.url)).text();
-    expect(css).toContain("@import '../checkbox/checkbox.css';");
+    expect(css).toContain("@import '@lostgradient/checkbox/components/checkbox/checkbox.css';");
   });
 });

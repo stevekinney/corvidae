@@ -1,3 +1,4 @@
+import '@lostgradient/form-field/components/form-field/form-field.css';
 import './select.css';
 import Select from './select.svelte';
 

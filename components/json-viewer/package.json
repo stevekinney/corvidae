@@ -24,6 +24,7 @@
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src"
   },
   "dependencies": {
+    "@lostgradient/copy-button": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "svelte": "catalog:"
   },
@@ -35,6 +36,7 @@
     "@types/bun": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
+    "postcss": "catalog:",
     "svelte-check": "catalog:",
     "typescript": "catalog:"
   },

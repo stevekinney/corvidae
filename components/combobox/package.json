@@ -30,6 +30,7 @@
     "@lostgradient/popover": "workspace:*",
     "@lostgradient/search-field": "workspace:*",
     "@lostgradient/skeleton": "workspace:*",
+    "@lostgradient/spinner": "workspace:*",
     "svelte": "catalog:"
   },
   "devDependencies": {

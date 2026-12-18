@@ -25,6 +25,7 @@
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src"
   },
   "dependencies": {
+    "@lostgradient/form-field": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/popover": "workspace:*",
     "@lostgradient/text": "workspace:*",
