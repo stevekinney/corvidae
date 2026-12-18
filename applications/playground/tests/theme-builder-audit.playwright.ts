@@ -973,8 +973,14 @@ test('on a phone, a foundation sheet opens on its field, and Export breaks its p
   await selectToken(page, 'Foundations', 'font.sans');
   const field = page.getByRole('textbox', { name: /font families/i });
   await expect(field).toBeVisible();
+  // The sheet slides up as it opens: wait for the field to come to rest inside the screen.
+  await expect
+    .poll(async () => {
+      const rect = (await field.boundingBox())!;
+      return rect.y + rect.height <= phone.height;
+    })
+    .toBe(true);
   const box = (await field.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(phone.height);
   const applyTo = page.getByRole('combobox', { name: 'Apply to' });
   expect(box.y).toBeLessThan((await applyTo.boundingBox())!.y);
   expect(box.y).toBeLessThan((await page.getByTestId('shipped-value').boundingBox())!.y);
