@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3185",
+  "branch": "bureau-temporal/b8-schedules",
+  "checkedAt": "d46240804bfd28a6d09d42e437b1259dd1049c8d",
+  "briefVersion": "1733540567b7",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "session-schedules.integration.test.ts (session-schedule-scenario AC1 step): a 1h interval schedule skipped twice starts two Runs, each its own Workflow ID and session, memo recurringScheduleId = schedule ID; red first on base: driver.test 'reports the Temporal driver feature keys' and schedules.test import failure"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "temporal/schedules.test.ts table test: nextFireAt equal on Weft and Temporal for '0 9 * * 1-5', a six-field spec, day-of-month plus day-of-week and '5/15'; '@daily' and a seven-field spec refused on both with 'Cron expression must have 5 fields or 6 fields with seconds'"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "session-schedule-scenario AC3 step (pause, resume, cadence update, cancel on the time-skipping server) and the schedules.test.ts two-engine transcript rows for each control, revision guards and refusals, deep-equal to Weft"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Outage: a patient schedule starts one Run when a Worker returns 3 s late, and a schedule past the late limit records Weft's row {scheduleId, occurrence, reason:'late', count, recordedAt} (session-schedule-scenario). Overlap follows the B8 addendum ('copy Weft's overlap and catch-up semantics'): Weft's overlap skip bumps skippedCount/lastSkippedAt and writes no missed row, so Temporal does the same (asserted in the scenario and the two-engine transcript). Coordinator to confirm against the issue's wording."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "schedules.test.ts RPC test: bob's get/pause/resume/update/skip/run now/missed/cancel answer exactly as an unknown ID, his list is empty, the schedule is unchanged; session-schedule-context-scenario: another Bureau lists none, reads null, ownerOf undefined"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "session.integration.test.ts passes, including the 0.1.0 single-occurrence schedule and the recorded 0.1.0 history replay; the controller is a new Workflow type, so no patch; session Run code unchanged apart from the memo field"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "schedules.test.ts 'answers every operation on an agent schedule as Weft does, and makes no Weft schedule': create, get, list paging, pause/resume/cancel (no-op and stale), update, skip/unskip, run now, missed, agentName, inputPreview, continuesChat, blocker, reassign, bad revision/occurrence, and schedules.events deep-equal on both engines; the Temporal Bureau's own Weft engine lists no schedule. Red first on commit 5463e37: the no-Weft-schedule assertion failed (schedule created on Weft)"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "driver.test.ts 17-key table and session-scenario capabilities assert recurringSchedule 'supported'; red first on base: 'reports the Temporal driver feature keys and keeps its operation keys' failed"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "testing/evaluation/README.md Scheduled execution row rewritten, no longer unverified; agent-engine.integration.test.ts unchanged and passes (4 pass) unloaded and under load"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/documentation/temporal-execution.md: Repeating schedule row, Repeating schedules section (controller, IDs, late limit option, resolveScheduledAgent, visibility list with no custom search attribute, memo keys and size, overlap, outages, DST, upgrade types), capability table and verify list updated; no server setup beyond standard visibility"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "session-schedule-scenario AC11: a 01:30 America/Los_Angeles schedule on 2027-11-07 starts once, the repeated 01:30 starts nothing; schedules.test.ts 'starts a daily 01:30 once on fall-back day, as Weft does'"
+    }
+  ]
+}
