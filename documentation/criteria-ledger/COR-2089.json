@@ -1,0 +1,144 @@
+{
+  "issue": "COR-2089",
+  "branch": "cor-2089",
+  "checkedAt": "ffbf404b466616f13c259697191becf7a36c4300",
+  "briefVersion": "0bb62123b580",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-2089 AC1",
+      "status": "met-on-branch",
+      "evidence": "families.json layer 2: 24 families, every components/<family> directory exists, and git ls-files components/core/src/components lists nothing (scratch final/ac1-check.txt, plus layer table in the handoff)."
+    },
+    {
+      "id": "COR-2089 AC2",
+      "status": "met-on-branch",
+      "evidence": "bunx turbo run lint typecheck test --filter='./components/*' (plus component-tooling and playground) exits 0, 1011 of 1011 tasks at the final tree (scratch ac2-run10.log; earlier runs ac2-run1..9.log kept, with the failures each found fixed)."
+    },
+    {
+      "id": "COR-2089 AC3",
+      "status": "met-on-branch",
+      "evidence": "export-names.ts components/core/src/index.ts is byte-identical to the base 9bf7a69125 (scratch final/export-names-base.txt vs export-names-head3.txt, cmp exit 0)."
+    },
+    {
+      "id": "COR-2089 AC4",
+      "status": "met-on-branch",
+      "evidence": "css-fingerprint all.css and index.css (full and shipping entries) and --rules are byte-identical to the base (scratch final/css-fingerprint-*.txt, css-rules-*.txt); resolved theme hashes are part of that output; the packed tarball was built and checked (scratch release/)."
+    },
+    {
+      "id": "COR-2089 AC5",
+      "status": "met-on-branch",
+      "evidence": "css-serving-parity.ts is deleted on main (brief note), so the comparison is the throwaway recorder and comparator in scratch. Dev: 250 URLs on each side, 199 identical, 51 differ only in @import URLs, 0 disallowed (ac5/dev-compare.txt). Static export: 244 URLs, 172 identical, 72 differ only in @import URLs and the build digest in absolute asset URLs, 0 disallowed (ac5/static-compare.txt). Playground bun run build exits 0, 4291 files for 215 components as on the base (ac5/head-build.log)."
+    },
+    {
+      "id": "COR-2089 AC6",
+      "status": "met-on-branch",
+      "evidence": "components/core/src/exports-surface.test.ts passes (3 tests) in the AC2 run and alone after the last change."
+    },
+    {
+      "id": "COR-2089 AC7",
+      "status": "met-on-branch",
+      "evidence": "Sharded inherited-key-reads allowlists: 74 entries and 103 sites in 18 files at head, 74 entries and 103 sites in 15 files at the base (scratch final/allowlist-head2.txt)."
+    },
+    {
+      "id": "COR-2089 AC8",
+      "status": "not-met",
+      "evidence": "No main.yml run exists for the pushed branch; the coordinator dispatches it. The browser suites are not run on this host."
+    },
+    {
+      "id": "COR-2090 AC1",
+      "status": "met-on-branch",
+      "evidence": "families.json layers 3 and 4: 14 and 37 families, every directory exists, nothing tracked under core's src/components."
+    },
+    {
+      "id": "COR-2090 AC2",
+      "status": "met-on-branch",
+      "evidence": "Same AC2 run as COR-2089: 1011 of 1011 tasks, exit 0 (scratch ac2-run10.log)."
+    },
+    {
+      "id": "COR-2090 AC3",
+      "status": "met-on-branch",
+      "evidence": "Same export-names comparison as COR-2089 AC3: byte-identical to the base."
+    },
+    {
+      "id": "COR-2090 AC4",
+      "status": "met-on-branch",
+      "evidence": "Same css-fingerprint comparison as COR-2089 AC4: all.css, index.css and --rules byte-identical to the base."
+    },
+    {
+      "id": "COR-2090 AC5",
+      "status": "met-on-branch",
+      "evidence": "Same dev and static served-stylesheet comparison as COR-2089 AC5, 0 disallowed differences under D4 (ac5/dev-compare.txt, ac5/static-compare.txt)."
+    },
+    {
+      "id": "COR-2090 AC6",
+      "status": "met-on-branch",
+      "evidence": "exports-surface.test.ts passes (scratch ac2-run10.log, core test task)."
+    },
+    {
+      "id": "COR-2090 AC7",
+      "status": "met-on-branch",
+      "evidence": "Allowlist sum unchanged: 74 entries, 103 sites (scratch final/allowlist-head2.txt)."
+    },
+    {
+      "id": "COR-2090 AC8",
+      "status": "not-met",
+      "evidence": "No main.yml run exists for the pushed branch; the coordinator dispatches it."
+    },
+    {
+      "id": "COR-2091 AC1",
+      "status": "met-on-branch",
+      "evidence": "families.json layers 5 to 8 (19, 10, 7, 4 families after the D2 merge of markdown and markdown-field into markdown-view): every directory exists, git ls-files components/core/src/components lists nothing."
+    },
+    {
+      "id": "COR-2091 AC2",
+      "status": "met-on-branch",
+      "evidence": "Same AC2 run: 1011 of 1011 tasks, exit 0 (scratch ac2-run10.log)."
+    },
+    {
+      "id": "COR-2091 AC3",
+      "status": "met-on-branch",
+      "evidence": "export-names byte-identical to the base."
+    },
+    {
+      "id": "COR-2091 AC4",
+      "status": "met-on-branch",
+      "evidence": "css-fingerprint and --rules byte-identical to the base. The packed Cinder tarball passes publint --strict, attw (esm-only, ./markup-reference excluded) and verify-cinder-release.ts against the packed markdown tarball; it names no family workspace (scratch release/)."
+    },
+    {
+      "id": "COR-2091 AC5",
+      "status": "met-on-branch",
+      "evidence": "Dev and static comparisons with 0 disallowed differences; per-route decoded payload at the base: / 484411 (same), /page/chat 2503649 (same), /page/button 888362 against 888372 (10 bytes fewer); transfer sizes within 9 bytes (scratch ac5/head-payload.json against base-payload.json)."
+    },
+    {
+      "id": "COR-2091 AC6",
+      "status": "met-on-branch",
+      "evidence": "exports-surface.test.ts passes."
+    },
+    {
+      "id": "COR-2091 AC7",
+      "status": "met-on-branch",
+      "evidence": "Allowlist sum unchanged: 74 entries, 103 sites."
+    },
+    {
+      "id": "COR-2091 AC8",
+      "status": "met-on-branch",
+      "evidence": "components/core/src/components does not exist (ls exits 2 after the full AC2 run, core test:slow and focused checks; git ls-files lists nothing). A test that created empty components/core/src/components/{button,diff-viewer} directories is fixed in components/core/src/components.test.ts, which now writes under the temporary directory."
+    },
+    {
+      "id": "COR-2091 AC9",
+      "status": "met-on-branch",
+      "evidence": "packages/component-tooling/scripts/discover-component-directories.ts and lib/discover-components.ts are deleted; the manifest generator takes its directories from the package's own and its families' src/components (component-meta.ts discoverComponentDirectories)."
+    },
+    {
+      "id": "COR-2091 AC10",
+      "status": "met-on-branch",
+      "evidence": "Core's manifest lists the same 237 component ids as the base (sorted diff empty, scratch final/ids-base.txt vs ids-head2.txt). Field by field, only sourceDirectory (156), the constraints and enhancement paths (5, D1) and four rules[].test paths differ."
+    },
+    {
+      "id": "COR-2091 AC11",
+      "status": "not-met",
+      "evidence": "No main.yml run exists for the pushed branch; the coordinator dispatches it."
+    }
+  ]
+}
