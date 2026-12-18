@@ -358,6 +358,9 @@
        overlap. */
     .cinder-filter-bar__applied {
       margin-block-start: var(--cinder-space-4);
+      /* A chip that fills the line has its remove control's 44px hit area hang 14px past its end;
+         the line holds that room itself, so the hit area is whole and never widens the page. */
+      padding-inline-end: var(--cinder-space-4);
     }
 
     /* The search icon ends the row, and its 44px hit area hangs 6px past its 32px face. The row
