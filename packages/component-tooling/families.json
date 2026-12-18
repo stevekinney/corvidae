@@ -573,6 +573,7 @@
       "components": ["command-item", "command-menu"],
       "dependencies": ["foundation", "kbd", "popover", "portal"],
       "modules": [
+        "src/test/fixtures/command-menu-caret-source-fixture.svelte",
         "src/test/fixtures/command-menu-fixture.svelte",
         "src/test/fixtures/command-menu-host-fixture.svelte"
       ]
@@ -873,6 +874,7 @@
         "src/styles/comfortable-density.test.ts",
         "src/styles/component-css-layer-invariant.slow.test.ts",
         "src/styles/components.css",
+        "src/styles/field-text-floor.slow.test.ts",
         "src/styles/filled-appearance.test.ts",
         "src/styles/group-label.test.ts",
         "src/styles/index.css",
