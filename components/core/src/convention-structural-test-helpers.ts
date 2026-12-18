@@ -147,7 +147,7 @@ export function getPublicComponentSvelteFiles(): string[] {
       }
     }
   }
-  return [...files].toSorted();
+  return [...files].sort();
 }
 
 export function getAllComponentSvelteFiles(): string[] {
@@ -157,7 +157,7 @@ export function getAllComponentSvelteFiles(): string[] {
     if (!existsSync(componentsDirectory)) continue;
     for (const file of glob.scanSync({ cwd: componentsDirectory })) files.add(file);
   }
-  return [...files].toSorted();
+  return [...files].sort();
 }
 
 function toPascal(kebab: string): string {
