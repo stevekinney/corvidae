@@ -101,7 +101,11 @@
   }
 
   .cinder-avatar-group .cinder-avatar-group__trigger:focus-visible .cinder-avatar {
-    box-shadow: var(--_cinder-focus-ring-filled-shadow);
+    /* One quiet band (COR-1498): the standard ring at the global offset, with no page-coloured gap
+       before it. */
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset, 0px) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset, 0px) + var(--cinder-ring-width)) var(--cinder-ring-color);
   }
 
   /* The count chip is an outlined counter on the surface, not a filled disc: an avatar is filled,

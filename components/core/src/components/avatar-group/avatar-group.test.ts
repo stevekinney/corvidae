@@ -215,8 +215,9 @@ describe('AvatarGroup', () => {
   // A child's box-shadow paints over its parent's, so the focus ring must live on the avatar.
   test('the focus ring replaces the avatar surface ring instead of hiding under it', async () => {
     const css = await Bun.file(new URL('./avatar-group.css', import.meta.url)).text();
+    // One quiet band (COR-1498): the standard ring, with no page-coloured gap.
     expect(css).toMatch(
-      /\.cinder-avatar-group \.cinder-avatar-group__trigger:focus-visible \.cinder-avatar \{\s*box-shadow: var\(--_cinder-focus-ring-filled-shadow\);/,
+      /\.cinder-avatar-group \.cinder-avatar-group__trigger:focus-visible \.cinder-avatar \{[^}]*box-shadow:\s*0 0 0 var\(--cinder-ring-offset, 0px\) var\(--cinder-ring-offset-color\),\s*0 0 0 calc\(var\(--cinder-ring-offset, 0px\) \+ var\(--cinder-ring-width\)\) var\(--cinder-ring-color\);/,
     );
   });
 
