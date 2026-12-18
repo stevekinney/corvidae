@@ -18,6 +18,7 @@ import {
   oklchText,
   parseColorText,
   readDtcgColor,
+  stepRounded,
   type DtcgColor,
 } from './theme-color-model.ts';
 import type { JsonObject, JsonValue, OverrideScope, ThemeEnvelope } from './theme-draft-types.ts';
@@ -99,8 +100,10 @@ export function pickerBinding(color: DtcgColor): PickerBinding {
 export function colorFromPicker(picked: string, writeSpace: 'srgb' | 'oklch'): DtcgColor | null {
   const parsed = parseColorText(picked);
   if (!parsed.ok) return null;
-  if (writeSpace === 'oklch') return oklchColor(authoredOklch(parsed.color));
-  return convertTo(parsed.color, 'srgb');
+  // Rounded to each channel's step: a drag never writes more precision than a field edits.
+  if (writeSpace === 'oklch') return stepRounded(oklchColor(authoredOklch(parsed.color)));
+  const srgb = convertTo(parsed.color, 'srgb');
+  return srgb === null ? null : stepRounded(srgb);
 }
 
 /** The path→document location of a token's source node in the embedded base, if any. */

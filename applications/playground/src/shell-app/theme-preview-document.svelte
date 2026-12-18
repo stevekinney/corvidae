@@ -9,7 +9,12 @@
 
   import Example from './theme-preview-example.svelte';
   import Everything, { EVERYTHING_EXAMPLES } from './theme-preview-everything.svelte';
-  import { loadPreviewExample } from './theme-preview-examples.ts';
+  import {
+    loadPreviewComponent,
+    loadPreviewExample,
+    previewComponentMatrix,
+  } from './theme-preview-examples.ts';
+  import Matrix from './theme-preview-matrix.svelte';
   import { previewSelectionOrEverything } from './theme-preview-selection.ts';
   import Specimens from './theme-preview-specimens.svelte';
 
@@ -56,8 +61,18 @@
     }
     return selection.scene.examples;
   });
+  const matrix = $derived(
+    selection.kind === 'component' ? previewComponentMatrix(selection.component.name) : null,
+  );
   // Settled, not all: an example that fails shows its own one-line problem in place.
-  const loaded = $derived(Promise.allSettled(exampleIds.map(loadPreviewExample)));
+  const loaded = $derived(
+    Promise.allSettled([
+      ...exampleIds.map(loadPreviewExample),
+      ...(matrix !== null && selection.kind === 'component'
+        ? [loadPreviewComponent(selection.component.name)]
+        : []),
+    ]),
+  );
 
   $effect(() => {
     const current = loaded;
@@ -84,6 +99,13 @@
     {:else}
       <h1 class="scene-title">{selection.title}</h1>
       {#if selection.kind === 'component'}
+        {#if matrix !== null}
+          <Matrix
+            name={selection.component.name}
+            {matrix}
+            prefix={`preview-matrix-${selection.component.name}`}
+          />
+        {/if}
         {#each selection.component.scenarios as scenario (scenario)}
           {@const exampleId = `${selection.component.name}/${scenario}`}
           <Example id={exampleId} prefix={prefixOf('component', exampleId)} titled />

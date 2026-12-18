@@ -31,6 +31,11 @@
     <ThemeFoundationScalePreview scale={scale[0]} {values} current={row.path} />
   {:else if row.profile?.id === 'font-size' && px !== undefined}
     <p class="sample" style={`font-size: ${clamp(px, MAX_SAMPLE)}px;`}>Aa The quick brown fox</p>
+  {:else if row.type === 'fontFamily' && css !== undefined}
+    <!-- The stack is printed just above as Your value; here it is drawn (UX audit B9). -->
+    <p class="sample" style={`font-family: ${css};`} data-testid="font-sample">
+      Aa The quick brown fox jumps over the lazy dog 0123456789
+    </p>
   {:else if row.profile?.id === 'font-weight' && css !== undefined}
     <p class="sample" style={`font-weight: ${css};`}>Aa The quick brown fox</p>
   {:else if row.profile?.id === 'line-height' && css !== undefined}
@@ -50,9 +55,11 @@
     <span class="bar" style={`inline-size: ${clamp(Math.abs(px), MAX_BAR)}px;`} aria-hidden="true"
     ></span>
   {/if}
-  <figcaption>
-    Draft <code data-testid="preview-value">{css ?? 'Not evaluated yet'}</code>
-  </figcaption>
+  {#if row.type !== 'fontFamily' || css === undefined}
+    <figcaption>
+      Draft <code data-testid="preview-value">{css ?? 'Not evaluated yet'}</code>
+    </figcaption>
+  {/if}
 </figure>
 
 <style>

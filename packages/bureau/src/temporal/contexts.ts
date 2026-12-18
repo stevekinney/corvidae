@@ -45,6 +45,7 @@ import {
   type ForkSessionResult,
 } from '../session-fork';
 import {
+  childSessionWorkflowName,
   commandMemoKey,
   contextRecordMemoKey,
   contextRecordWorkflowName,
@@ -99,6 +100,14 @@ export const identitySchema = z.object({
   incarnation: z.string().min(1).optional(),
   parentContextId: z.string().min(1).optional(),
   forkedFromMessageId: z.string().min(1).nullable().optional(),
+  delegatedBy: z
+    .object({
+      runId: z.string().min(1),
+      contextId: z.string().min(1),
+      agentName: z.string().min(1),
+      toolCallId: z.string().min(1),
+    })
+    .optional(),
 });
 
 const recordSchema = z.object({
@@ -166,7 +175,8 @@ export function sessionIdentityOf(info: WorkflowExecutionInfo): SessionIdentity 
   if (
     info.type !== sessionWorkflowName &&
     info.type !== contextSessionWorkflowName &&
-    info.type !== goalAttemptWorkflowName
+    info.type !== goalAttemptWorkflowName &&
+    info.type !== childSessionWorkflowName
   ) {
     return undefined;
   }

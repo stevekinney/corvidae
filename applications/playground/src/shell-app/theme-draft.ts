@@ -149,7 +149,13 @@ export function applyEdit(draft: ThemeDraft, edit: DraftEdit): EditResult {
 }
 
 export type ResetScope =
-  | { kind: 'field'; path: string }
+  /**
+   * One token. With `scopes`, only those override documents and the contexts they reach
+   * (a light-mode reset leaves dark mode alone); without, every scope, as Cinder ships it.
+   */
+  | { kind: 'field'; path: string; scopes?: readonly OverrideScope[] }
+  /** Several tokens in every scope at once, such as a palette family. */
+  | { kind: 'fields'; paths: readonly string[] }
   | { kind: 'category'; prefix: string }
   | { kind: 'color-mode'; colorMode: 'light' | 'dark' }
   | { kind: 'theme' };
@@ -182,15 +188,21 @@ export function resetState(state: EditableState, scope: ResetScope): EditableSta
       return { ...state, overrides, cssOverrides };
     }
     case 'field': {
+      const scopes = scope.scopes ?? OVERRIDE_SCOPES;
       let overrides = state.overrides;
-      for (const name of OVERRIDE_SCOPES) {
+      for (const name of scopes) {
         overrides = { ...overrides, [name]: removeNode(overrides[name], scope.path) };
       }
       return {
         ...state,
         overrides,
-        cssOverrides: withoutCss(state.cssOverrides, scope.path, ALL_CONTEXTS),
+        cssOverrides: withoutCss(state.cssOverrides, scope.path, contextsReachedBy(scopes)),
       };
+    }
+    case 'fields': {
+      let next = state;
+      for (const path of scope.paths) next = resetState(next, { kind: 'field', path });
+      return next;
     }
     case 'category': {
       let overrides = state.overrides;
@@ -215,6 +227,20 @@ const ALL_CONTEXTS: readonly ThemeContextId[] = [
   'dark/reduced',
   'dark/forced-reduced-motion',
 ];
+
+/** The contexts an override document reaches: `shared` reaches all of them. */
+function contextsReachedBy(scopes: readonly OverrideScope[]): readonly ThemeContextId[] {
+  return ALL_CONTEXTS.filter((context) => {
+    const [colorMode, motion] = context.split('/');
+    return scopes.some(
+      (scope) =>
+        scope === 'shared' ||
+        scope === colorMode ||
+        (scope === 'reduced' && motion === 'reduced') ||
+        (scope === 'forcedReduced' && motion === 'forced-reduced-motion'),
+    );
+  });
+}
 
 function emptyScopes(): ThemeOverrides {
   return { shared: {}, light: {}, dark: {}, reduced: {}, forcedReduced: {} };

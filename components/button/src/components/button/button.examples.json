@@ -31,7 +31,7 @@
       "id": "loading",
       "title": "Loading state",
       "description": "A permanent loading button alongside one that toggles loading on click; both render the spinner and set aria-busy.",
-      "code": "<script lang=\"ts\">\n  import { Button } from '@lostgradient/cinder';\n  let loading = $state(false);\n\n  async function handleClick() {\n    loading = true;\n    await new Promise((resolve) => setTimeout(resolve, 2000));\n    loading = false;\n  }\n</script>\n\n<div class=\"example-preview-row\">\n  <Button variant=\"primary\" label=\"Saving...\" loading />\n  <Button variant=\"primary\" label=\"Save changes\" {loading} onclick={handleClick} />\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Button } from '@lostgradient/cinder';\n  let loading = $state(false);\n\n  async function handleClick() {\n    loading = true;\n    await new Promise((resolve) => setTimeout(resolve, 2000));\n    loading = false;\n  }\n</script>\n\n<div class=\"example-preview-row\">\n  <Button variant=\"primary\" label=\"Saving…\" loading />\n  <Button variant=\"primary\" label=\"Save changes\" {loading} onclick={handleClick} />\n</div>\n"
     },
     {
       "id": "primary",

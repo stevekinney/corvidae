@@ -95,9 +95,9 @@ test.describe('number, weight and bezier tokens', () => {
     await select(page, 'opacity.disabled');
     await field(page, 'opacity.disabled').fill('1.5');
     await expect(field(page, 'opacity.disabled')).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByText('Cinder limit', { exact: false }).first()).toBeVisible();
+    await expect(page.getByText('Out of range', { exact: false }).first()).toBeVisible();
     await field(page, 'opacity.disabled').fill('0.55');
-    const slider = page.getByRole('slider', { name: /Opacity disabled slider/ });
+    const slider = page.getByRole('slider', { name: 'Value slider' });
     await slider.focus();
     await page.keyboard.down('ArrowLeft');
     await page.keyboard.down('ArrowLeft');
@@ -144,22 +144,19 @@ test.describe('number, weight and bezier tokens', () => {
 });
 
 test.describe('font stacks', () => {
-  test('reorders with the keyboard and flags fonts this browser lacks', async ({ page }) => {
+  // UX audit B9: one field, first choice first; Enter applies it.
+  test('puts a family first by typing it there, and flags fonts this browser lacks', async ({
+    page,
+  }) => {
     await select(page, 'font.mono');
     await expect(page.getByTestId('environment-dependent').first()).toContainText(
       'Environment-dependent',
     );
-    const names = () =>
-      page
-        .locator('input[id*="-font-mono-family-"]')
-        .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
-    const first = await names();
-    const down = page.getByRole('button', { name: `Move ${first[0]} down` });
-    await down.focus();
-    await page.keyboard.press('Enter');
-    const reordered = await names();
-    expect(reordered.slice(0, 2)).toEqual([first[1], first[0]]);
-    await apply(page).click();
+    const families = page.getByLabel('Font families');
+    const typed = await families.inputValue();
+    const first = typed.split(', ');
+    await families.fill([first[1], first[0], ...first.slice(2)].join(', '));
+    await families.press('Enter');
     await expect(page.getByTestId('stack-font.mono')).toContainText(first[1]!);
     const stack = page.getByRole('list', { name: 'Monospace family fallback order' });
     await expect(stack.locator('li').first()).toHaveText(first[1]!);
@@ -223,11 +220,15 @@ test.describe('the Foundations category', () => {
 test.describe('scale presets', () => {
   const spacing = (page: Page) => page.getByTestId('presets-spacing');
   const proposal = (page: Page) => page.getByTestId('proposal-spacing');
+  /** Turn on Review each value, so a preset lists its values before applying (UX audit B7). */
+  const review = (section: ReturnType<Page['getByTestId']>) =>
+    section.getByRole('button', { name: 'Review each value' }).click();
 
   test('Compact, Standard and Comfortable are reviewed, applied once, and undone as one step', async ({
     page,
   }) => {
     await select(page, 'space.2');
+    await review(spacing(page));
     await spacing(page).getByRole('button', { name: 'Compact (0.75)' }).click();
     await expect(proposal(page)).toContainText('Shared (all modes)');
     await expect(proposal(page).locator('tbody tr')).toHaveCount(19);
@@ -248,10 +249,11 @@ test.describe('scale presets', () => {
       .click();
     await expect(page.getByTestId('presets-spacing-result')).toContainText('No change');
 
-    // Compact's values are now explicit overrides, so replacing them takes an explicit choice.
+    // Compact wrote its values as overrides, but a preset's values are not ones the person typed:
+    // the next preset replaces them without a choice per row (UX audit B7, PR #1774's review).
     await spacing(page).getByRole('button', { name: 'Comfortable (1.25)' }).click();
-    await expect(proposal(page).locator('tr[data-status="overridden"]')).toHaveCount(18);
-    await spacing(page).getByRole('button', { name: 'Select all rows' }).click();
+    await expect(proposal(page).locator('tr[data-status="preset"]')).toHaveCount(18);
+    await expect(proposal(page).locator('tr[data-status="overridden"]')).toHaveCount(0);
     await spacing(page)
       .getByRole('button', { name: /^Apply( to \d+ tokens?)?$/ })
       .click();
@@ -268,6 +270,7 @@ test.describe('scale presets', () => {
     page,
   }) => {
     await select(page, 'space.2');
+    await review(spacing(page));
     await spacing(page).getByRole('button', { name: 'Comfortable (1.25)' }).click();
     await spacing(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(proposal(page)).toHaveCount(0);
@@ -276,17 +279,23 @@ test.describe('scale presets', () => {
     // The radius presets are a family tool of a radius token.
     await select(page, 'radius.medium');
     const radius = page.getByTestId('presets-radius');
+    // Review each value stays on from spacing to radius.
+    await expect(radius.getByRole('button', { name: 'Review each value' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await radius.getByRole('button', { name: 'Standard (1)' }).click();
     await radius.getByRole('button', { name: /^Apply( to \d+ tokens?)?$/ }).click();
     await expect(page.getByTestId('presets-radius-active')).toContainText('Standard');
     await expect(undo(page)).toBeEnabled();
-    await radius.getByRole('button', { name: 'Comfortable (1.25)' }).click();
+    await radius.getByRole('button', { name: 'Rounder (1.25)' }).click();
     await radius.getByRole('button', { name: 'Select all rows' }).click();
     // The chosen preset shows in the preview before Apply, and Cancel puts it back.
     await expect.poll(() => frameVar(page, '--cinder-radius-md')).toBe('0.625rem');
     await expect(page.getByTestId('proposal-preview-note')).toBeVisible();
-    // Beside the preview, the proposal is its own box in the editor column.
+    // Beside the preview, a hairline sets the proposal off in the editor column, not a box.
     await expect(page.getByTestId('proposal-radius')).toHaveCSS('border-top-width', '1px');
+    await expect(page.getByTestId('proposal-radius')).toHaveCSS('border-left-width', '0px');
     // The proposal's hidden table heads stay inside the editor column: the page itself never
     // grows taller than the screen and scrolls the app bar away.
     expect(
@@ -295,7 +304,7 @@ test.describe('scale presets', () => {
     await radius.getByRole('button', { name: 'Cancel' }).click();
     await expect.poll(() => frameVar(page, '--cinder-radius-md')).not.toBe('0.625rem');
     await expect(page.getByTestId('proposal-preview-note')).toHaveCount(0);
-    await radius.getByRole('button', { name: 'Comfortable (1.25)' }).click();
+    await radius.getByRole('button', { name: 'Rounder (1.25)' }).click();
     await radius.getByRole('button', { name: 'Select all rows' }).click();
     await radius.getByRole('button', { name: /^Apply to \d+ tokens$/ }).click();
     await expect.poll(() => frameVar(page, '--cinder-radius-md')).toBe('0.625rem');
@@ -314,7 +323,7 @@ test.describe('scale presets', () => {
     await select(page, 'radius.medium');
     const radius = page.getByTestId('presets-radius');
     await page.getByRole('button', { name: 'Change every radius step at once' }).click();
-    await expect(radius.getByRole('button', { name: 'Compact (0.75)' })).toBeFocused();
+    await expect(radius.getByRole('button', { name: 'Sharper (0.75)' })).toBeFocused();
     await expect(radius.getByRole('heading', { name: 'Radius presets' })).toBeInViewport();
     expect(await pageOverflow()).toBe(0);
     await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeInViewport();
@@ -326,8 +335,7 @@ test.describe('scale presets', () => {
     await select(page, 'radius.medium');
     const radius = page.getByTestId('presets-radius');
     await radius.getByLabel('Radius custom multiplier').fill('3');
-    await radius.getByRole('button', { name: 'Review values' }).click();
-    await radius.getByRole('button', { name: /^Apply( to \d+ tokens?)?$/ }).click();
+    await radius.getByRole('button', { name: 'Apply multiplier' }).click();
     await expect.poll(() => frameVar(page, '--cinder-radius-sm')).toBe('1.125rem');
     const checkbox = page.frameLocator('iframe').locator('input.cinder-checkbox').first();
     const shape = await checkbox.evaluate((node) => ({
@@ -353,15 +361,16 @@ test.describe('scale presets', () => {
     page,
   }) => {
     await select(page, 'space.4');
-    await page.getByLabel('Lock Space 4 (space.4)').check();
+    await page.getByLabel('Protect this value').check();
     // The lock is a commit the runtime evaluates first; the proposal is made once it has landed.
     await expect(undo(page)).toBeEnabled();
+    await review(spacing(page));
     await spacing(page).getByRole('button', { name: 'Compact (0.75)' }).click();
     const locked = proposal(page).locator('tr[data-path="space.4"] input[type="checkbox"]');
     await expect(locked).toBeDisabled();
     await expect(locked).not.toBeChecked();
     // Changing the theme after the proposal was made makes it stale.
-    await page.getByLabel('Lock Space 4 (space.4)').uncheck();
+    await page.getByLabel('Protect this value').uncheck();
     await expect(page.getByTestId('proposal-spacing-stale')).toBeVisible();
     await expect(
       spacing(page).getByRole('button', { name: /^Apply( to \d+ tokens?)?$/ }),
@@ -370,6 +379,10 @@ test.describe('scale presets', () => {
 
   test('the whole preset flow works from the keyboard', async ({ page }) => {
     await select(page, 'space.2');
+    const toggle = spacing(page).getByRole('button', { name: 'Review each value' });
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     const compact = spacing(page).getByRole('button', { name: 'Compact (0.75)' });
     await compact.focus();
     await page.keyboard.press('Enter');
@@ -383,12 +396,13 @@ test.describe('scale presets', () => {
     await page.keyboard.press('Enter');
     await expect.poll(() => frameVar(page, '--cinder-space-4')).toBe('0.75rem');
     expect(await frameVar(page, '--cinder-space-2')).toBe('0.5rem');
-    await expect(page.getByTestId('presets-spacing-active')).toContainText('No named preset');
+    await expect(page.getByTestId('presets-spacing-active')).toContainText('Your own values');
   });
 });
 
 test.describe('labels and layout', () => {
-  test('every editor control has a programmatic label naming the token and context', async ({
+  // UX audit C2: each control names its part; the editor's heading names the token.
+  test('every editor control has a programmatic label of its own, without the token’s address', async ({
     page,
   }) => {
     for (const path of [
@@ -401,7 +415,7 @@ test.describe('labels and layout', () => {
       await select(page, path);
       const names = await page.evaluate(() => {
         const editor = document.querySelector('[data-testid="foundation-token-editor"]')!;
-        return [...editor.querySelectorAll('input, select, [role="slider"]')]
+        return [...editor.querySelectorAll('input, select, textarea, [role="slider"]')]
           .filter((control) => !/-(scope|locked)$/.test(control.id))
           .map((control) => {
             const element = control as HTMLInputElement;
@@ -414,7 +428,8 @@ test.describe('labels and layout', () => {
       });
       expect(names.length, path).toBeGreaterThan(0);
       for (const { id: controlId, name } of names) {
-        expect(name, `${path}: ${controlId}`).toContain(path);
+        expect(name, `${path}: ${controlId}`).not.toBe('');
+        expect(name, `${path}: ${controlId}`).not.toContain(path);
       }
     }
   });
@@ -436,7 +451,8 @@ test.describe('labels and layout', () => {
     await resizeAndSettle(page, { width: 390, height: 800 });
     await select(page, 'radius.medium');
     const radius = page.getByTestId('presets-radius');
-    await radius.getByRole('button', { name: 'Comfortable (1.25)' }).click();
+    await radius.getByRole('button', { name: 'Review each value' }).click();
+    await radius.getByRole('button', { name: 'Rounder (1.25)' }).click();
     const radiusProposal = page.getByTestId('proposal-radius');
     await expect(radiusProposal).toBeVisible();
     await expect(radiusProposal).toHaveCSS('border-top-width', '0px');

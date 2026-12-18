@@ -122,7 +122,7 @@ describe('malformed members are named by path', () => {
 
   test('shadow: a bad blur and a negative blur', () => {
     expect(Object.keys(typed('shadow', 'blur', 'abc', 1))).toEqual(['layers.1.blur']);
-    expect(typed('shadow', 'blur', '-2')['layers.0.blur']).toContain('Cinder limit');
+    expect(typed('shadow', 'blur', '-2')['layers.0.blur']).toContain('Out of range');
   });
 
   test('shadow: an unparseable color; gradient: a position beyond 1 and fewer than two stops', () => {
@@ -137,7 +137,7 @@ describe('malformed members are named by path', () => {
     const position = stops.layers[2]!.members['position'] as { fields: { amount: string } };
     position.fields.amount = '2';
     const far = compositeToValue(stops);
-    expect(far.ok ? '' : far.errors['layers.2.position']).toContain('Cinder limit');
+    expect(far.ok ? '' : far.errors['layers.2.position']).toContain('Out of range');
     const one = errorsFor('gradient', (value) => [layer(value, 0)]);
     expect(one['layers']).toBe('A gradient needs at least two stops.');
   });
@@ -160,7 +160,7 @@ describe('malformed members are named by path', () => {
       return value;
     });
     expect(bezier['timingFunction']).toContain('between 0 and 1');
-    expect(typed('typography', 'lineHeight', '-1')['lineHeight']).toContain('Cinder limit');
+    expect(typed('typography', 'lineHeight', '-1')['lineHeight']).toContain('Out of range');
     expect(typed('typography', 'fontWeight', 'heavyish')['fontWeight']).toContain('heavyish');
   });
 });
@@ -221,7 +221,10 @@ const buttons = (label: string) =>
   );
 const button = (label: string) => buttons(label)[0]!;
 
-async function typeInto(element: HTMLInputElement, text: string): Promise<void> {
+async function typeInto(
+  element: HTMLInputElement | HTMLTextAreaElement,
+  text: string,
+): Promise<void> {
   element.value = text;
   element.dispatchEvent(new Event('input', { bubbles: true }));
   await settle();
@@ -244,7 +247,8 @@ const lightNode = (controller: ThemeBuilderController, path: string) =>
 const entries = (controller: ThemeBuilderController) => controller.history!.entries.length;
 
 describe('shadow layers', () => {
-  test('every member of every layer is a labeled field with the token and scope in its name', async () => {
+  // UX audit C2: a field names its part, not the token's whole address again.
+  test('every member of every layer is a labeled field named for its part', async () => {
     await open('fx.shadow', 'shadow');
     const layers = target.querySelectorAll('[data-testid="composite-layer"]');
     expect(layers).toHaveLength(2);
@@ -258,7 +262,7 @@ describe('shadow layers', () => {
     const blur = input('layer-0-blur-amount');
     const label = target.querySelector(`label[for="${blur.id}"]`)!.textContent;
     expect(label).toContain('Fx shadow');
-    expect(label).toContain('fx.shadow');
+    expect(label).not.toContain('fx.shadow');
     expect(label).toContain('layer 1');
     expect(label).toContain('blur');
   });
@@ -301,9 +305,7 @@ describe('shadow layers', () => {
     expect((lightNode(controller, 'fx.shadow')!['$value'] as JsonObject[])[1]!['offsetX']).toBe(
       '{fx.a}',
     );
-    await click(
-      'Replace Fx shadow (fx.shadow, light mode) shadow layer 2 offset x reference with a literal',
-    );
+    await click('Replace Fx shadow shadow layer 2 offset x reference with a literal');
     expect(input('layer-1-offsetX-amount').value).toBe('4');
     await click('Apply');
     expect((lightNode(controller, 'fx.shadow')!['$value'] as JsonObject[])[1]!['offsetX']).toEqual({
@@ -327,7 +329,7 @@ describe('shadow layers', () => {
   test('Add layer appends a layer; Apply then Undo restores the exact overrides', async () => {
     const { controller } = await open('fx.shadow', 'shadow');
     const before = controller.draft!.envelope.overrides;
-    await click('Add a shadow layer to Fx shadow (fx.shadow, light mode)');
+    await click('Add a shadow layer to Fx shadow');
     expect(target.querySelectorAll('[data-testid="composite-layer"]')).toHaveLength(3);
     await click('Apply');
     expect((lightNode(controller, 'fx.shadow')!['$value'] as JsonValue[]).length).toBe(3);
@@ -346,7 +348,7 @@ describe('shadow layers', () => {
     await typeInto(input('layer-0-blur-amount'), '9');
     await click('Apply');
     expect(controller.draftValues.get(row.cssProperty)).not.toBe(shipped);
-    await click('Reset field');
+    await click('Reset to Cinder’s value');
     expect(controller.draftValues.get(row.cssProperty)).toBe(shipped);
     expect(controller.draft!.envelope.overrides.light).toEqual({});
     await controller.undo();
@@ -358,7 +360,7 @@ describe('the other composites', () => {
   test('border: width, color and style are all editable and style survives', async () => {
     const { controller } = await open('fx.border', 'border');
     await typeInto(input('width-amount'), '3');
-    await click('Replace Fx border (fx.border, light mode) color reference with a literal');
+    await click('Replace Fx border color reference with a literal');
     await typeInto(input('color-text'), 'oklch(0.5 0.2 270)');
     await choose(target.querySelector<HTMLSelectElement>('select[id$="style-named"]')!, 'dashed');
     await click('Apply');
@@ -418,7 +420,7 @@ describe('the other composites', () => {
 
   test('strokeStyle: the dash array reorders and keeps its reference', async () => {
     const { controller } = await open('fx.stroke', 'strokeStyle');
-    await click('Move Fx stroke (fx.stroke, light mode) stroke dash 3 up');
+    await click('Move Fx stroke stroke dash 3 up');
     await click('Apply');
     expect(lightNode(controller, 'fx.stroke')!['$value']).toEqual({
       dashArray: [{ value: 2, unit: 'px' }, { value: 6, unit: 'px' }, '{fx.a}'],
@@ -440,7 +442,10 @@ describe('the other composites', () => {
     const { controller } = await open('fx.typography', 'typography');
     await typeInto(input('fontWeight-amount'), 'bold');
     await typeInto(input('lineHeight-amount'), '1.6');
-    await click('Move system-ui up');
+    await typeInto(
+      target.querySelector<HTMLTextAreaElement>('textarea[id$="-families"]')!,
+      'system-ui, Inter, sans-serif',
+    );
     await click('Apply');
     const value = lightNode(controller, 'fx.typography')!['$value'] as JsonObject;
     expect(value['fontFamily']).toEqual(['system-ui', 'Inter', 'sans-serif']);

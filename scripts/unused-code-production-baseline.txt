@@ -889,6 +889,7 @@
 ["exports","applications/playground/src/shell-app/theme-palette-proposal.ts","roleKey"]
 ["exports","applications/playground/src/shell-app/theme-preview-applier.ts","MOTION_CONTEXT_ATTRIBUTE"]
 ["exports","applications/playground/src/shell-app/theme-preview-applier.ts","PORTAL_MARKER_ATTRIBUTE"]
+["exports","applications/playground/src/shell-app/theme-preview-examples.ts","exampleComponentsIn"]
 ["exports","applications/playground/src/shell-app/theme-preview-examples.ts","exampleLoaderIn"]
 ["exports","applications/playground/src/shell-app/theme-preview-message.ts","MAX_THEME_PREVIEW_MESSAGE_BYTES"]
 ["exports","applications/playground/src/shell-app/theme-preview-message.ts","MAX_THEME_PREVIEW_PROPERTY_RECORDS"]
