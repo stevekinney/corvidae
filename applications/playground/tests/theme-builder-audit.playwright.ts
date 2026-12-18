@@ -632,7 +632,7 @@ test('B13 on a phone: the grid’s hint says it scrolls sideways only when it do
 }) => {
   const hint = page.getByTestId('component-matrix').locator('.matrix__hint');
   const sideways = 'Scroll the grid sideways for the larger sizes.';
-  await page.setViewportSize({ width: 375, height: 800 });
+  await resizeAndSettle(page, { width: 375, height: 800 });
   await page.goto('/theme-builder/preview?scene=component:button');
   const scroller = page.getByTestId('component-matrix').locator('.matrix__scroll');
   await expect(scroller.locator('tbody tr')).toHaveCount(9);
@@ -659,7 +659,7 @@ test('B13 on a phone: the grid’s hint says it scrolls sideways only when it do
     await expect.poll(ringInside).toBe(true);
   }
 
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await resizeAndSettle(page, { width: 1280, height: 800 });
   await expect(hint).not.toContainText(sideways);
 });
 
@@ -669,7 +669,7 @@ test('B13 on a phone: the grid’s hint says it scrolls sideways only when it do
 test('the Button page: a one-digit badge is round, and a link keeps its label inside at 200% text', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
+  await resizeAndSettle(page, { width: 375, height: 800 });
   await page.goto('/theme-builder/preview?scene=component:button');
   const badge = page.locator('[data-example="button/top-bar-icons"] .cinder-badge').first();
   await expect(badge).toBeVisible();
@@ -693,7 +693,7 @@ test('the Button page: a one-digit badge is round, and a link keeps its label in
       return text.top >= rect.top - 0.5 && text.bottom <= rect.bottom + 0.5
         ? []
         : [
-            `${button.closest('td')?.dataset.cell}: ${text.top}..${text.bottom} in ${rect.top}..${rect.bottom}`,
+            `${button.closest('td')?.dataset['cell']}: ${text.top}..${text.bottom} in ${rect.top}..${rect.bottom}`,
           ];
     }),
   );
