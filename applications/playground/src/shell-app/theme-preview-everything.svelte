@@ -126,19 +126,29 @@
 
   <section class="everything__section" aria-labelledby="everything-settings">
     <h2 id="everything-settings">Settings</h2>
-    <div class="everything__grid">
-      {@render examples(EVERYTHING_EXAMPLES.settings)}
-      <Select
-        id="everything-region"
-        label="Region"
-        value="us-east"
-        options={[
-          { value: 'us-east', label: 'United States, east' },
-          { value: 'eu-west', label: 'Europe, west' },
-          { value: 'ap-south', label: 'Asia Pacific, south' },
-        ]}
-      />
-      <Slider label="Seats" value={12} min={1} max={50} />
+    <!--
+      Two stacks, not a cell each: the account form is as tall as everything beside it, so a grid
+      row per pair left an empty block above the second pair in the narrow column.
+    -->
+    <div class="everything__grid" data-testid="everything-settings">
+      <div class="everything__stack">
+        {@render examples(EVERYTHING_EXAMPLES.settings.slice(0, 1))}
+        <Select
+          id="everything-region"
+          label="Region"
+          value="us-east"
+          options={[
+            { value: 'us-east', label: 'United States, east' },
+            { value: 'eu-west', label: 'Europe, west' },
+            { value: 'ap-south', label: 'Asia Pacific, south' },
+          ]}
+        />
+      </div>
+      <div class="everything__stack">
+        {@render examples(EVERYTHING_EXAMPLES.settings.slice(1, 3))}
+        <Slider label="Seats" value={12} min={1} max={50} />
+        {@render examples(EVERYTHING_EXAMPLES.settings.slice(3))}
+      </div>
     </div>
   </section>
 

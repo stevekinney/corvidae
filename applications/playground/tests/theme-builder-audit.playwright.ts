@@ -752,6 +752,12 @@ test('C9: Everything’s headings say something no label repeats, and the callou
   const steps = await box('steps/status');
   expect(steps.x).toBeGreaterThan(callouts.x + callouts.width);
   expect(steps.y).toBeLessThan(callouts.y + callouts.height);
+
+  // The same in Settings: the radio group’s column goes on under it, not below the account form.
+  const account = await box('form-section/account-settings');
+  const toggles = await box('toggle/basic');
+  expect(toggles.x).toBeGreaterThan(account.x + account.width);
+  expect(toggles.y).toBeLessThan(account.y + account.height);
 });
 
 // UX audit B9 (owner decision 2026-12-17, Google Fonts only): a family this device lacks loads
