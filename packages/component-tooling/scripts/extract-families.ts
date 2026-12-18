@@ -990,7 +990,7 @@ function familyManifest(name: string, lanes: { fast: boolean; slow: boolean }): 
     scripts: {
       types: scripts['types'] ?? '',
       metadata: `bun ${TOOLING_SCRIPTS}/generate-component-artifacts.ts --package-root .`,
-      lint: `${scripts['lint']} && bun ${TOOLING_SCRIPTS}/generate-component-artifacts.ts --package-root . --check`,
+      lint: `${scripts['lint']} && bun ${TOOLING_SCRIPTS}/generate-component-artifacts.ts --package-root . --check && bun ${TOOLING_SCRIPTS}/check-cross-package-reads.ts`,
       typecheck:
         'svelte-check --workspace . --tsconfig ./tsconfig.browser.json --fail-on-warnings && svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings',
       ...testScripts,
@@ -1048,6 +1048,7 @@ function syncTestScripts(plan: Plan, workspace: Workspace): void {
 export function familyScaffoldFiles(
   name: string,
   components: readonly string[],
+  generated: readonly { path: string; content: string }[] = [],
 ): { path: string; content: string }[] {
   const lanes = { fast: true, slow: false };
   const workspace: Workspace = {
@@ -1055,8 +1056,7 @@ export function familyScaffoldFiles(
     directory: `components/${name}`,
     packageName: `${SCOPE}${name}`,
   };
-  return [
-    { path: 'package.json', content: `${JSON.stringify(familyManifest(name, lanes), null, 2)}\n` },
+  const others = [
     { path: 'tsconfig.json', content: TSCONFIG },
     { path: 'tsconfig.browser.json', content: TSCONFIG_BROWSER },
     { path: 'bunfig.toml', content: BUNFIG },
@@ -1077,6 +1077,12 @@ export function familyScaffoldFiles(
       content: `/* The stylesheets of \`${workspace.packageName}\`, in Cinder's cascade order. */\n`,
     },
   ];
+  // The manifest declares what the workspace's own files and the generated component's import.
+  const manifest = {
+    ...familyManifest(name, lanes),
+    ...scaffoldDependencies(name, [...others, ...generated]),
+  };
+  return [{ path: 'package.json', content: `${JSON.stringify(manifest, null, 2)}\n` }, ...others];
 }
 
 function scaffold(plan: Plan, workspace: Workspace): void {
@@ -1163,18 +1169,30 @@ function importedPackages(
   plan: Plan,
   directory: string,
 ): { runtime: Set<string>; development: Set<string> } {
-  const runtime = new Set<string>();
-  const development = new Set<string>();
   const files = [
     ...new Bun.Glob('src/**/*.{ts,svelte,css}').scanSync({ cwd: join(plan.root, directory) }),
   ];
-  for (const file of files) {
+  return packagesImportedBy(
+    files.map((file) => ({
+      path: file,
+      text: readFileSync(join(plan.root, directory, file), 'utf8'),
+    })),
+  );
+}
+
+/** The bare packages some files import, split by source and test files; a pure read of their text. */
+function packagesImportedBy(files: readonly { path: string; text: string }[]): {
+  runtime: Set<string>;
+  development: Set<string>;
+} {
+  const runtime = new Set<string>();
+  const development = new Set<string>();
+  for (const { path, text: source } of files) {
+    if (!/\.(?:ts|svelte|css)$/.test(path)) continue;
     // Comments name no import: a block comment, or a line comment's whole line ("the difference
     // from 'stick-to-bottom'" would otherwise read as an import of a package of that name).
-    const text = readFileSync(join(plan.root, directory, file), 'utf8')
-      .replaceAll(/\/\*[\s\S]*?\*\//g, '')
-      .replaceAll(/^\s*\/\/.*$/gm, '');
-    const target = isTestFile(file) ? development : runtime;
+    const text = source.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/^\s*\/\/.*$/gm, '');
+    const target = isTestFile(path) ? development : runtime;
     for (const match of text.matchAll(SPECIFIER)) {
       const name = packageNameOf(match[3] ?? '');
       if (name !== undefined) target.add(name);
@@ -1190,6 +1208,14 @@ function sortRecord(record: Record<string, string>): Record<string, string> {
 
 /** Every range a dependency is declared with across the workspaces this run reads. */
 function knownRanges(plan: Plan): Map<string, string> {
+  return declaredRanges(
+    plan.root,
+    [...plan.workspaces.values()].map((workspace) => workspace.packageName),
+  );
+}
+
+/** Every range the shared workspaces declare, and `workspace:*` for each workspace named. */
+function declaredRanges(root: string, workspacePackages: readonly string[]): Map<string, string> {
   const ranges = new Map<string, string>();
   const sources = [
     'components/core',
@@ -1199,15 +1225,14 @@ function knownRanges(plan: Plan): Map<string, string> {
     'testing/testing',
   ];
   for (const directory of sources) {
-    const manifest = readJson<Manifest>(plan.root, `${directory}/package.json`);
+    const manifest = readJson<Manifest>(root, `${directory}/package.json`);
     for (const record of [manifest.dependencies, manifest.devDependencies]) {
       for (const [name, range] of Object.entries(record ?? {}))
         if (!ranges.has(name)) ranges.set(name, range);
     }
     ranges.set(manifest.name, 'workspace:*');
   }
-  for (const workspace of plan.workspaces.values())
-    ranges.set(workspace.packageName, 'workspace:*');
+  for (const packageName of workspacePackages) ranges.set(packageName, 'workspace:*');
   return ranges;
 }
 
@@ -1227,9 +1252,9 @@ const TOOL_DEPENDENCIES = [
 ];
 
 /** The package names of the verification workspaces, `testing/*`. */
-function verificationWorkspaces(plan: Plan): string[] {
-  return [...new Bun.Glob('testing/*/package.json').scanSync({ cwd: plan.root })].map(
-    (path) => readJson<Manifest>(plan.root, path).name,
+function verificationWorkspaces(root: string): string[] {
+  return [...new Bun.Glob('testing/*/package.json').scanSync({ cwd: root })].map(
+    (path) => readJson<Manifest>(root, path).name,
   );
 }
 
@@ -1244,14 +1269,36 @@ function writeManifest(
   const { runtime, development } = importedPackages(plan, workspace.directory);
   runtime.delete(workspace.packageName);
   development.delete(workspace.packageName);
-  // A verification workspace (`testing/*`) is only ever a development dependency, even when a test
-  // helper not named as a test (`navigation-bar-test-helpers.ts`) is what imports it.
-  for (const name of verificationWorkspaces(plan)) {
-    if (runtime.delete(name)) development.add(name);
-  }
   if (workspace.name === 'examples') {
     // The examples mount components of every family, through core's root.
     runtime.add(CORE_PACKAGE);
+  }
+  const records = declarationRecords(
+    { runtime, development },
+    ranges,
+    verificationWorkspaces(plan.root),
+    workspace.directory,
+  );
+  manifest.dependencies = records.dependencies;
+  manifest.devDependencies = records.devDependencies;
+  addExportPatterns(plan, workspace, manifest);
+  writeText(plan, path, `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+/**
+ * The `dependencies` and `devDependencies` a workspace declares for the packages its files import.
+ */
+function declarationRecords(
+  imports: { runtime: Set<string>; development: Set<string> },
+  ranges: ReadonlyMap<string, string>,
+  verification: readonly string[],
+  owner: string,
+): { dependencies: Record<string, string>; devDependencies: Record<string, string> } {
+  const { runtime, development } = imports;
+  // A verification workspace (`testing/*`) is only ever a development dependency, even when a test
+  // helper not named as a test (`navigation-bar-test-helpers.ts`) is what imports it.
+  for (const name of verification) {
+    if (runtime.delete(name)) development.add(name);
   }
   runtime.add('svelte');
   for (const tool of TOOL_DEPENDENCIES) if (!runtime.has(tool)) development.add(tool);
@@ -1264,22 +1311,44 @@ function writeManifest(
   const range = (name: string) => {
     const value = ranges.get(name);
     if (value === undefined)
-      throw new Error(`${workspace.directory} imports ${name}, which no workspace declares.`);
+      throw new Error(`${owner} imports ${name}, which no workspace declares.`);
     return value;
   };
-  manifest.dependencies = sortRecord(
-    Object.fromEntries([...runtime].map((name) => [name, range(name)])),
-  );
-  // A test may hold an import as text, the fixture of a check that reads source
-  // (`import('some-dev-only-package')`). Core declared every package its tests really import, so a
-  // test's specifier no workspace declares is such text, not a dependency.
-  manifest.devDependencies = sortRecord(
-    Object.fromEntries(
-      [...development].filter((name) => ranges.has(name)).map((name) => [name, range(name)]),
+  return {
+    dependencies: sortRecord(Object.fromEntries([...runtime].map((name) => [name, range(name)]))),
+    // A test may hold an import as text, the fixture of a check that reads source
+    // (`import('some-dev-only-package')`). Core declared every package its tests really import, so a
+    // test's specifier no workspace declares is such text, not a dependency.
+    devDependencies: sortRecord(
+      Object.fromEntries(
+        [...development].filter((name) => ranges.has(name)).map((name) => [name, range(name)]),
+      ),
     ),
+  };
+}
+
+/**
+ * The dependencies a new family's manifest declares for the files `create-component` generates
+ * (the component, its test, the family's barrel): read from what those files import, so a
+ * template that gains an import gains its declaration.
+ */
+export function scaffoldDependencies(
+  name: string,
+  files: readonly { path: string; content: string }[],
+  root: string = REPOSITORY_ROOT,
+): { dependencies: Record<string, string>; devDependencies: Record<string, string> } {
+  const imports = packagesImportedBy(files.map(({ path, content }) => ({ path, text: content })));
+  imports.runtime.delete(`${SCOPE}${name}`);
+  imports.development.delete(`${SCOPE}${name}`);
+  const packageNames = [
+    ...new Bun.Glob('{components,testing,packages}/*/package.json').scanSync({ cwd: root }),
+  ].map((path) => readJson<Manifest>(root, path).name);
+  return declarationRecords(
+    imports,
+    declaredRanges(root, packageNames),
+    verificationWorkspaces(root),
+    `components/${name}`,
   );
-  addExportPatterns(plan, workspace, manifest);
-  writeText(plan, path, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
 /** Adds the `./<dir>/*` subpath patterns other packages import a workspace's files through. */

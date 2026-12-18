@@ -53,7 +53,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { collectPropConventionViolations } from './check-prop-conventions.ts';
@@ -416,14 +416,7 @@ export interface PlannedFile {
 export function planFiles(context: CreationContext): PlannedFile[] {
   const { name, directory } = context;
   assertScaffoldPropConventions(context);
-  const workspaceFiles = context.newFamily
-    ? familyScaffoldFiles(context.family, [name]).map(({ path, content }) => ({
-        path: join(context.familyRoot, path),
-        content,
-      }))
-    : [];
-  return [
-    ...workspaceFiles,
+  const componentFiles: PlannedFile[] = [
     { path: join(directory, `${name}.svelte`), content: renderSvelte(context) },
     { path: join(directory, `${name}.meta.json`), content: renderMeta(context) },
     { path: join(directory, `${name}.types.ts`), content: renderTypes(context) },
@@ -435,6 +428,21 @@ export function planFiles(context: CreationContext): PlannedFile[] {
     },
     { path: join(directory, 'README.md'), content: renderReadme(context) },
   ];
+  // The new family's manifest declares what these files import, so it is read from them.
+  const workspaceFiles = context.newFamily
+    ? familyScaffoldFiles(
+        context.family,
+        [name],
+        componentFiles.map(({ path, content }) => ({
+          path: relative(context.familyRoot, path),
+          content,
+        })),
+      ).map(({ path, content }) => ({
+        path: join(context.familyRoot, path),
+        content,
+      }))
+    : [];
+  return [...workspaceFiles, ...componentFiles];
 }
 
 /**

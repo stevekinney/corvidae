@@ -302,6 +302,30 @@ describe('planFiles', () => {
       expect.arrayContaining(['metadata', 'lint', 'typecheck', 'test']),
     );
   });
+
+  it('declares every package its generated files import, in the new family manifest', () => {
+    const files = planFiles(buildContext('my-widget'));
+    const manifest = JSON.parse(
+      files.find((file) => file.path.endsWith('components/my-widget/package.json'))!.content,
+    ) as { dependencies: Record<string, string>; devDependencies: Record<string, string> };
+    const declared = new Set([
+      ...Object.keys(manifest.dependencies),
+      ...Object.keys(manifest.devDependencies),
+    ]);
+    const imported = new Set<string>();
+    for (const { path, content } of files) {
+      if (!/\.(?:ts|svelte)$/.test(path)) continue;
+      for (const match of content.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*)['"]([^'"\n]+)['"]/g)) {
+        const specifier = match[1] ?? '';
+        if (/^(?:\.|\/|node:|bun:)/.test(specifier)) continue;
+        const parts = specifier.split('/');
+        imported.add(specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? ''));
+      }
+    }
+    expect(imported.size).toBeGreaterThan(0);
+    // The component imports foundation and the test imports testing-library and the testing package.
+    expect([...imported].filter((name) => !declared.has(name))).toEqual([]);
+  });
 });
 
 function temporaryContext(root: string, inputName: string): CreationContext {
