@@ -350,10 +350,11 @@
    * each reach the shared 44px contact floor through an invisible hit area, rather than making a
    * dense filter row taller or letting the remove action become a narrow icon target. */
   @media (any-pointer: coarse) {
-    /* Each control owns a 44px hit area, 6px past its 32px face on each side, so the applied line
-       keeps 12px from the controls above and the two hit areas never overlap. */
+    /* Each control owns a 44px hit area, up to 10px past its face on each side (a 24px chip is the
+       most), so the applied line keeps 16px from the controls above and the hit areas never
+       overlap. */
     .cinder-filter-bar__applied {
-      margin-block-start: var(--cinder-space-3);
+      margin-block-start: var(--cinder-space-4);
     }
 
     /* The search icon ends the row, and its 44px hit area hangs 6px past its 32px face. The row
