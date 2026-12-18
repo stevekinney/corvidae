@@ -218,6 +218,6 @@ describe('FindBar', () => {
     expect(css).toContain(
       "@import '@lostgradient/form-field/components/form-field/form-field.css';",
     );
-    expect(css).toContain("@import '../input/input.css';");
+    expect(css).toContain("@import '@lostgradient/input/components/input/input.css';");
   });
 });

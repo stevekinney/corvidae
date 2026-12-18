@@ -8,7 +8,7 @@ setupHappyDom();
 
 const { cleanup, render } = await import('@testing-library/svelte');
 const { default: DockedActionBar } =
-  await import('@lostgradient/cinder/components/docked-action-bar/docked-action-bar.svelte');
+  await import('@lostgradient/docked-action-bar/components/docked-action-bar/docked-action-bar.svelte');
 const { default: Harness } = await import('./docked-action-bar-harness.test.svelte');
 const { DOCKED_BAR_HEIGHT_PROPERTY, trackDockedBar } =
   await import('@lostgradient/foundation/_internal/docked-bar-height.ts');
@@ -18,7 +18,7 @@ const { createRawSnippet, flushSync } = await import('svelte');
 
 const cssText = await Bun.file(
   new URL(
-    '../../../../core/src/components/docked-action-bar/docked-action-bar.css',
+    '../../../../docked-action-bar/src/components/docked-action-bar/docked-action-bar.css',
     import.meta.url,
   ),
 ).text();
@@ -138,13 +138,13 @@ describe('DockedActionBar', () => {
     ).toBe(false);
     const css = await Bun.file(
       new URL(
-        '../../../../core/src/components/docked-action-bar/docked-action-bar.css',
+        '../../../../docked-action-bar/src/components/docked-action-bar/docked-action-bar.css',
         import.meta.url,
       ),
     ).text();
     const source = await Bun.file(
       new URL(
-        '../../../../core/src/components/docked-action-bar/docked-action-bar.svelte',
+        '../../../../docked-action-bar/src/components/docked-action-bar/docked-action-bar.svelte',
         import.meta.url,
       ),
     ).text();

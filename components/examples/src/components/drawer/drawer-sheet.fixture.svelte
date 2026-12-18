@@ -3,8 +3,8 @@
   import { Button } from '@lostgradient/cinder/components/button/index.ts';
   import { GroupedList } from '@lostgradient/cinder/components/grouped-list/index.ts';
   import { GroupedListItem } from '@lostgradient/cinder/components/grouped-list-item/index.ts';
-  import { Drawer } from '@lostgradient/cinder/components/drawer/index.ts';
-  import type { DrawerDetent } from '@lostgradient/cinder/components/drawer/index.ts';
+  import { Drawer } from '@lostgradient/drawer/components/drawer/index.ts';
+  import type { DrawerDetent } from '@lostgradient/drawer/components/drawer/index.ts';
 
   type FixtureProps = {
     open?: boolean;

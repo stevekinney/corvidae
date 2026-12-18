@@ -1,7 +1,7 @@
+import type { InputProps } from '@lostgradient/input/components/input/input.types.ts';
 import type { Snippet } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import type { HTMLInputAttributes } from 'svelte/elements';
-import type { InputProps } from '../input/input.types.ts';
 export interface NumberInputSchemaProps {
   id: string;
   value?: number | null;

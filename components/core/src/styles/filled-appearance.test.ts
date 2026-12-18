@@ -28,7 +28,7 @@ import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.t
 setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
-const { default: Input } = await import('../components/input/input.svelte');
+const { default: Input } = await import('@lostgradient/input/components/input/input.svelte');
 const { default: Textarea } =
   await import('@lostgradient/textarea/components/textarea/textarea.svelte');
 const { default: Select } = await import('../components/select/select.svelte');

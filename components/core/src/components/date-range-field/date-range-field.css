@@ -1,7 +1,7 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '@lostgradient/calendar/components/calendar/calendar.css';
 @import '@lostgradient/grid/components/grid/grid.css';
-@import '../input/input.css';
+@import '@lostgradient/input/components/input/input.css';
 @import '../popover/popover.css';
 
 @layer cinder.components {

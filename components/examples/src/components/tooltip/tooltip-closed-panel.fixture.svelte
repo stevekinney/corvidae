@@ -1,6 +1,6 @@
 <script lang="ts">
   import Button from '@lostgradient/cinder/components/button/button.svelte';
-  import { Tooltip } from '@lostgradient/cinder/components/tooltip/index.ts';
+  import { Tooltip } from '@lostgradient/tooltip/components/tooltip/index.ts';
 </script>
 
 <!-- A box with a transform, as a floating control or an animated card has, that clips its overflow.

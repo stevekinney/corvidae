@@ -1,7 +1,7 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '@lostgradient/collapsible/components/collapsible/collapsible.css';
 @import '../code-block/code-block.css';
-@import '../input/input.css';
+@import '@lostgradient/input/components/input/input.css';
 @import '@lostgradient/textarea/components/textarea/textarea.css';
 @layer cinder.components {
   /**

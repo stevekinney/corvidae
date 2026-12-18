@@ -33,13 +33,13 @@
       "id": "checkbox-task-circle",
       "decision": "The Checkbox task variant is a 20px circle that keeps the same checked accent fill and check glyph as the square 18px box.",
       "kind": "owner",
-      "source": "COR-2316; components/core/src/components/checkbox/checkbox-task.test.ts; components/core/src/components/checkbox/checkbox.css",
+      "source": "COR-2316; components/checkbox/src/components/checkbox/checkbox-task.test.ts; components/checkbox/src/components/checkbox/checkbox.css",
       "decidedBy": "owner",
       "decidedAt": "2026-11-11",
       "subject": "Checkbox variant=task",
       "meta": {
         "rows": [17, 34],
-        "pinnedBy": "components/core/src/components/checkbox/checkbox-task.test.ts"
+        "pinnedBy": "components/checkbox/src/components/checkbox/checkbox-task.test.ts"
       }
     },
     {

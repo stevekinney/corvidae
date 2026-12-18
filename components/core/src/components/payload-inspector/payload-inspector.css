@@ -3,12 +3,12 @@
 @import '../button/button.css';
 @import '../code-block/code-block.css';
 @import '../copy-button/copy-button.css';
-@import '../inline-loading/inline-loading.css';
+@import '@lostgradient/inline-loading/components/inline-loading/inline-loading.css';
 @import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
 @import '../segmented-control/segmented-control.css';
 @import '../source-diff-viewer/source-diff-viewer.css';
 @import '../table/table.css';
-@import '../tooltip/tooltip.css';
+@import '@lostgradient/tooltip/components/tooltip/tooltip.css';
 
 @layer cinder.components {
   /* One card for every shape of payload: a header row (the Fields / JSON switch at the start, the

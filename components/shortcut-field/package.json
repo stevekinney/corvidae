@@ -1,0 +1,46 @@
+{
+  "name": "@lostgradient/shortcut-field",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./.types/src/index.d.ts",
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./styles": "./src/styles/index.css",
+    "./*/schema": "./.metadata/*/schema.json",
+    "./*/variables": "./.metadata/*/variables.json",
+    "./*/examples": "./.metadata/*/examples.json",
+    "./*/constraints": "./.metadata/*/constraints.json",
+    "./components/*": "./src/components/*"
+  },
+  "scripts": {
+    "types": "bun ../../packages/component-tooling/scripts/emit-declarations.ts",
+    "metadata": "bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --package-root .",
+    "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src && bun ../../scripts/check-inherited-key-reads.ts && bun ../../packages/component-tooling/scripts/check-prop-conventions.ts src/components && bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --package-root . --check",
+    "typecheck": "svelte-check --workspace . --tsconfig ./tsconfig.browser.json --fail-on-warnings && svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "TZ=UTC LANG=en_US.UTF-8 bun ../../scripts/bun-test-junit.ts --conditions browser --conditions svelte --path-ignore-patterns='**/*.slow.test.ts' --path-ignore-patterns='**/*.integration.test.ts' src",
+    "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src"
+  },
+  "dependencies": {
+    "@lostgradient/form-field": "workspace:*",
+    "@lostgradient/foundation": "workspace:*",
+    "@lostgradient/kbd": "workspace:*",
+    "svelte": "catalog:"
+  },
+  "devDependencies": {
+    "@lostgradient/component-tooling": "workspace:*",
+    "@lostgradient/testing": "workspace:*",
+    "@lostgradient/typescript": "workspace:*",
+    "@testing-library/svelte": "catalog:",
+    "@types/bun": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "svelte-check": "catalog:",
+    "typescript": "catalog:"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ]
+}

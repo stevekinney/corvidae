@@ -18,7 +18,7 @@
   import Button from '../button/button.svelte';
   import CodeBlock from '../code-block/code-block.svelte';
   import CopyButton from '../copy-button/copy-button.svelte';
-  import InlineLoading from '../inline-loading/inline-loading.svelte';
+  import InlineLoading from '@lostgradient/inline-loading/components/inline-loading/inline-loading.svelte';
   import JsonViewer from '@lostgradient/json-viewer/components/json-viewer/json-viewer.svelte';
   import Segment from '../segment/segment.svelte';
 

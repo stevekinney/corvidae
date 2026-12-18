@@ -315,7 +315,7 @@ describe('direct test selection', () => {
       'applications/interborough/scripts/design-review-capture.test.ts',
     ],
     [
-      'components/core/src/components/quota-meter/quota-meter.examples.json',
+      'components/quota-meter/src/components/quota-meter/quota-meter.examples.json',
       'packages/component-tooling/scripts/lib/metadata-files.test.ts',
     ],
     ['package.json', 'scripts/chef/text-guards.test.ts'],

@@ -294,17 +294,17 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/core/src/components/modal/modal.css': [
     { declaration: 'background: var(--cinder-border-contrast);', category: 'area', audit: 'modal' },
   ],
-  'components/core/src/components/drawer/drawer.css': [
+  'components/drawer/src/components/drawer/drawer.css': [
     {
       declaration: 'background: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'drawer',
     },
   ],
-  'components/core/src/components/feed-boundary/feed-boundary.css': [
+  'components/feed/src/components/feed-boundary/feed-boundary.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
   ],
-  'components/core/src/components/feed-event/feed-event.css': [
+  'components/feed/src/components/feed-event/feed-event.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
     {
       declaration: 'background: var(--cinder-border-contrast);',

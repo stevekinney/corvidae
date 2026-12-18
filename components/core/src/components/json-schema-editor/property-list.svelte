@@ -34,13 +34,13 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
   import Button from '../button/button.svelte';
-  import Checkbox from '../checkbox/checkbox.svelte';
+  import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
   import Chip from '../chip/chip.svelte';
   import { default as Badge } from '../badge/index.ts';
   import { default as Collapsible } from '@lostgradient/collapsible/components/collapsible/index.ts';
   import { default as Dropdown } from '../dropdown/index.ts';
   import { default as Table } from '../table/index.ts';
-  import Input from '../input/input.svelte';
+  import Input from '@lostgradient/input/components/input/input.svelte';
   import PropertyEditor from './property-editor.svelte';
   import { calculatePropertyValidationErrorCount } from './property-list-validation.ts';
 

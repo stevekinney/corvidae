@@ -18,7 +18,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import { tick } from 'svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import Checkbox from '../checkbox/checkbox.svelte';
+  import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
   import Combobox from '../combobox/combobox.svelte';
   import type {
     InvocationRule,

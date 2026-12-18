@@ -30,7 +30,7 @@
   import { createPortalAttachment } from '@lostgradient/portal/components/portal/index.ts';
   import { anchorIsInModalDialog } from '@lostgradient/portal/components/portal/portal.utilities-top-layer.svelte.ts';
   import { findNearestOpenTopLayer } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
-  import Tooltip from '../tooltip/tooltip.svelte';
+  import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import type { MultiSelectItem, MultiSelectProps } from './multi-select.types.ts';
 
   const CLEAR_LABEL = 'Clear selected items';

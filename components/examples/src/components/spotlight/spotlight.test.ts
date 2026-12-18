@@ -9,7 +9,7 @@ setupHappyDom();
 const { render } = await import('@testing-library/svelte');
 const { createRawSnippet } = await import('svelte');
 const { default: Spotlight } =
-  await import('@lostgradient/cinder/components/spotlight/spotlight.svelte');
+  await import('@lostgradient/spotlight/components/spotlight/spotlight.svelte');
 const { default: SnippetValue } = await import('./spotlight-value.fixture.svelte');
 
 const caveat = createRawSnippet(() => ({ render: () => '<span>Updated 12 min ago</span>' }));
@@ -56,7 +56,7 @@ describe('Spotlight', () => {
   // carries Cinder's colour, through a Cinder token, not default ink and not a page style.
   test('value is drawn in the accent text colour through its Cinder token, not default ink', () => {
     const css = readFileSync(
-      new URL('../../../../core/src/components/spotlight/spotlight.css', import.meta.url),
+      new URL('../../../../spotlight/src/components/spotlight/spotlight.css', import.meta.url),
       'utf8',
     );
     const valueRule = /\.cinder-spotlight__value \{([^}]*)\}/.exec(css)?.[1] ?? '';
@@ -98,7 +98,7 @@ describe('Spotlight action', () => {
 
   test('the action sits at the end of the value’s first line, centred on it, and wraps only when it must', () => {
     const css = readFileSync(
-      new URL('../../../../core/src/components/spotlight/spotlight.css', import.meta.url),
+      new URL('../../../../spotlight/src/components/spotlight/spotlight.css', import.meta.url),
       'utf8',
     ).replace(/\s+/g, ' ');
     expect(css).toMatch(

@@ -64,7 +64,7 @@ applications/interborough/tests/e2e/fixtures.ts
 components/core/documentation/tokens.md
 components/core/scripts/tokens/docs-section-foundation.ts
 components/core/src/_internal/toast-context.ts
-components/core/src/components/docked-action-bar/README.md
+components/docked-action-bar/src/components/docked-action-bar/README.md
 components/core/src/components/filter-bar/filter-bar.utilities.test.ts
 components/core/src/components/filter-bar/filter-bar.utilities.ts
 components/core/src/components/list-detail/README.md

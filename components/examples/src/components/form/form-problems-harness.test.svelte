@@ -1,6 +1,6 @@
 <script lang="ts">
   import Form from '@lostgradient/form/components/form/form.svelte';
-  import Input from '@lostgradient/cinder/components/input/input.svelte';
+  import Input from '@lostgradient/input/components/input/input.svelte';
 
   let {
     focusProblemOnSubmit = true,

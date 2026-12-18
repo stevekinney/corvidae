@@ -1,5 +1,5 @@
 <script lang="ts">
-  import DockedActionBar from '../docked-action-bar/docked-action-bar.svelte';
+  import DockedActionBar from '@lostgradient/docked-action-bar/components/docked-action-bar/docked-action-bar.svelte';
   import Button from '../button/button.svelte';
   import Combobox from './combobox.svelte';
 

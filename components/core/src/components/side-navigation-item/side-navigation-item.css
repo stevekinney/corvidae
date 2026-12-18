@@ -5,7 +5,7 @@
 @import '../badge/badge.css';
 @import '@lostgradient/navigation-item/components/navigation-item/navigation-item.css';
 @import '@lostgradient/status-dot/components/status-dot/status-dot.css';
-@import '../tooltip/tooltip.css';
+@import '@lostgradient/tooltip/components/tooltip/tooltip.css';
 
 @layer cinder.components {
   /* ========================================

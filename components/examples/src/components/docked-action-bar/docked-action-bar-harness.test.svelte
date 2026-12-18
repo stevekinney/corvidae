@@ -1,6 +1,6 @@
 <script lang="ts">
   import Button from '@lostgradient/cinder/components/button/button.svelte';
-  import DockedActionBar from '@lostgradient/cinder/components/docked-action-bar/docked-action-bar.svelte';
+  import DockedActionBar from '@lostgradient/docked-action-bar/components/docked-action-bar/docked-action-bar.svelte';
 
   let { off = false, reason }: { off?: boolean; reason?: string } = $props();
   let pressed = $state(0);

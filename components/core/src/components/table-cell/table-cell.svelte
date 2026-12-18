@@ -11,7 +11,7 @@
   import { columnOf, spanOf } from '../table/table-column.ts';
   import type { TableCellProps } from './table-cell.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import FullTextTooltip from '../../_internal/full-text-tooltip.svelte';
+  import FullTextTooltip from '@lostgradient/tooltip/_internal/full-text-tooltip.svelte';
 
   let {
     align = 'left',

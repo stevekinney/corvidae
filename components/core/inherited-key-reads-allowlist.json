@@ -8,12 +8,6 @@
       "reason": "the key is the literal prefix `metric` followed by an index"
     },
     {
-      "file": "src/components/navigation-bar/navigation-bar-interaction-snippet-helpers.ts",
-      "expression": "clicks[key]",
-      "count": 3,
-      "reason": "a documentation demo: the keys are the data-key attributes of the demo buttons"
-    },
-    {
       "file": "src/components/source-diff-viewer/source-diff-viewer.path-normalization.ts",
       "expression": "escapes[next]",
       "count": 1,
