@@ -71,10 +71,11 @@ export function routeEngineSchedules(
     options: CreateScheduleOptions | undefined,
     source: string | undefined,
   ) => {
-    // Who asked is read before the first await, as Weft's create reads it.
+    // What and who asked are read before the first await, as Weft's create reads them.
     const actor = options?.actor;
-    const created = await engine.create(definition, options);
-    records.created(created.id, definition, actor, source);
+    const asked = structuredClone(definition);
+    const created = await engine.create(asked, options);
+    records.created(created.id, asked, actor, source);
     return created;
   };
   /** Records a transition the engine committed, when it changed the schedule. */
