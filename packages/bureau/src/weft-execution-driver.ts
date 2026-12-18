@@ -11,8 +11,21 @@ import {
   snapshotPayload,
 } from '@lostgradient/operative';
 
+import type {
+  ScheduleFilter,
+  ScheduleMissedFire,
+  ScheduleSummary,
+  ScheduleTriggerResult,
+} from '@lostgradient/weft';
+
 import { BureauError, toBadRequest } from './bureau-errors';
 import type { BureauContexts, ContextDeletionReport } from './bureau-types/contexts';
+import type {
+  CreateScheduleOptions,
+  DurableScheduleDefinition,
+  DurableScheduleUpdate,
+  ScheduleRevisionGuard,
+} from './bureau-types/schedules';
 import type { BureauReviews, PendingReview } from './bureau-types/reviews';
 import type { GoalState } from './goal-state';
 import type { BureauGoalCreateOutcome, BureauGoalRequest, BureauGoals } from './goal-types';
@@ -185,8 +198,54 @@ export interface AgentExecutionTasks {
   result(id: string): Promise<RunResult>;
 }
 
+/**
+ * The repeating schedules an execution engine runs itself (COR-3185), which `bureau.schedules`
+ * serves on a Bureau built with that engine: every agent schedule it creates, and each schedule
+ * {@link AgentExecutionSchedules.owns} claims, never acting on Weft for one. Each member answers as
+ * the same `bureau.schedules` member does on a Weft-backed Bureau, with Weft's errors, and, like
+ * it, authorizes no caller: that is the caller's to do, through `bureau.ownerOf`.
+ */
+export interface AgentExecutionSchedules {
+  /** Whether `scheduleId` has the shape of a schedule this engine holds. */
+  owns(scheduleId: string): boolean;
+  /** The schedule's owner of record, or `undefined` when the engine holds no such schedule. */
+  owner(scheduleId: string): Promise<string | undefined>;
+  /** Creates an agent schedule on the engine, as `bureau.schedules.create` does on Weft. */
+  create(
+    definition: DurableScheduleDefinition,
+    options?: CreateScheduleOptions,
+  ): Promise<ScheduleSummary>;
+  /** The schedule's summary, or `null` when the engine holds no such schedule. */
+  get(scheduleId: string): Promise<ScheduleSummary | null>;
+  /** Every schedule of this Bureau the engine holds that `filter` matches, unpaged. */
+  list(filter?: ScheduleFilter): Promise<ScheduleSummary[]>;
+  pause(scheduleId: string, guard?: ScheduleRevisionGuard): Promise<true>;
+  resume(scheduleId: string, guard?: ScheduleRevisionGuard): Promise<true>;
+  cancel(
+    scheduleId: string,
+    guard?: ScheduleRevisionGuard & { readonly dryRun?: boolean | undefined },
+  ): Promise<true>;
+  update(
+    scheduleId: string,
+    update: DurableScheduleUpdate,
+    guard?: ScheduleRevisionGuard,
+  ): Promise<true>;
+  skipNext(scheduleId: string, guard?: ScheduleRevisionGuard, occurrence?: number): Promise<true>;
+  unskip(scheduleId: string, occurrence: number, guard?: ScheduleRevisionGuard): Promise<true>;
+  runNow(scheduleId: string): Promise<ScheduleTriggerResult>;
+  missed(
+    scheduleId: string,
+    options?: { readonly limit?: number | undefined },
+  ): Promise<ScheduleMissedFire[] | null>;
+  agentName(scheduleId: string): Promise<string | undefined>;
+  inputPreview(scheduleId: string): Promise<string | undefined>;
+  continuesChat(scheduleId: string): Promise<boolean | undefined>;
+}
+
 /** The fixed interactions supported by a durable agent execution driver. */
 export interface AgentExecutionDriver {
+  /** The repeating schedules this engine runs, when it runs its own rather than Weft's (COR-3185). */
+  readonly schedules?: AgentExecutionSchedules;
   /** The contexts this engine holds, when it holds its own rather than Weft's (COR-3189). */
   readonly contexts?: AgentExecutionContexts;
   /** The goals this engine runs, when it runs its own rather than Weft's (COR-3186). */

@@ -354,9 +354,9 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
     const candidates = continuing
       .flatMap((info) => {
         const identity = sessionIdentityOf(info);
+        // A scheduled Run that continues the context belongs to it too (COR-3185).
         return identity?.scope === scope &&
           identity.sessionId === contextId &&
-          identity.scheduleId === undefined &&
           identity.incarnation !== undefined
           ? [{ info, identity }]
           : [];
@@ -386,7 +386,7 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
           info !== undefined &&
           identity?.scope === scope &&
           identity.sessionId === contextId &&
-          identity.scheduleId === undefined
+          identity.incarnation !== undefined
         ) {
           byId.set(workflowId, { info, identity });
         }
@@ -877,7 +877,7 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
       for (const info of await listed(`WorkflowType IN (${quotedTypes()})`)) {
         const identity = rootIdentityOf(info);
         if (identity?.scope !== scope) continue;
-        if (identity.scheduleId === undefined && identity.incarnation !== undefined) {
+        if (identity.incarnation !== undefined) {
           ids.add(identity.sessionId);
         } else if (sessionIdOf(identity, info.workflowId) === info.workflowId) {
           ids.add(info.workflowId);

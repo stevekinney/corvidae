@@ -1381,6 +1381,9 @@ export async function bureauChildAgentSession(
  */
 export async function bureauContextRecord(): Promise<void> {}
 
+/** A repeating schedule's controller (COR-3185), a Workflow type of its own. */
+export { bureauScheduleController } from './schedule-controller';
+
 /**
  * Runs a session. `onValidatorFailure` is given a goal attempt's validator failure instead of the
  * session failing with it; only a goal's own attempt (COR-3186) passes one.

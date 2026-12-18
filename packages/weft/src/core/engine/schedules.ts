@@ -101,7 +101,7 @@ export type ScheduleCallbacks = {
  * (`current`), else UTC. An interval schedule counts elapsed time, so it has no zone to name and is
  * always read as UTC (naming `UTC` is accepted so a view round-trips).
  */
-function resolveScheduleTimeZone(
+export function resolveScheduleTimeZone(
   spec: NormalizedScheduleSpec,
   named: string | undefined,
   current: string | undefined,
@@ -210,6 +210,7 @@ export async function listSchedules(
   return paginateScheduleSummaries(items, normalizedFilter);
 }
 
+/** A schedule's state as its summary reads it: everything but the `input` each run starts with. */
 export function toScheduleSummary(state: ScheduleState): ScheduleSummary {
   const { input: _input, ...summary } = state;
   const projectedSummary = {

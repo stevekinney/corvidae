@@ -94,6 +94,8 @@ import {
   type StoredToolResult,
 } from './contract';
 import { advanceGoal, type GoalAttemptAuthorizer } from './goal-advance';
+import { createScheduleActivities } from './schedule-activities';
+import type { ScheduleActivities } from './schedule-contract';
 import {
   checkChildAgentOptions,
   createDeferredChildTools,
@@ -635,7 +637,7 @@ export function createTemporalSessionActivities({
   approvalStateStore,
   assets,
   children,
-}: TemporalSessionActivityOptions): SessionActivities {
+}: TemporalSessionActivityOptions): SessionActivities & ScheduleActivities {
   checkChildAgentOptions(children);
   // Initialized once per Worker, as a Weft-backed Bureau initializes its memory once; a failed
   // initialization is tried again by the next step.
@@ -1025,6 +1027,8 @@ export function createTemporalSessionActivities({
     return { conversation: history, results, ...(raised === undefined ? {} : { taint: raised }) };
   }
   return {
+    // A repeating schedule's controller (COR-3185).
+    ...createScheduleActivities(),
     bureauAgentStep: agentStep(false),
     bureauRetryingAgentStep: agentStep(false),
     bureauContextAgentStep: agentStep(true),

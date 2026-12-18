@@ -37,6 +37,7 @@ import {
 } from './contexts';
 import { createTemporalGoals } from './goals';
 import { createTemporalReviews, type RoutedDecision, type TemporalReviewRun } from './reviews';
+import { createTemporalSchedules } from './schedules';
 import { createTemporalTasks } from './tasks';
 import type {
   AgentExecutionDriver,
@@ -125,9 +126,44 @@ export interface TemporalBureauExecutionOptions {
    * when the driver is constructed.
    */
   readonly reviewListTimeoutMilliseconds?: number;
+  /**
+   * The poll interval a repeating schedule's late limit is read from, in milliseconds (COR-3185),
+   * as a Weft engine's `schedulerPollIntervalMs` is: an occurrence its controller reaches more than
+   * this and one more second after it was due starts nothing and is recorded as missed (`late`).
+   * Give it the Weft engine's own value. Left out, 1 second, Weft's default, so the limit is 2
+   * seconds. A schedule keeps the value it was created with.
+   */
+  readonly schedulerPollIntervalMilliseconds?: number;
 }
 
 const missing = { status: 'not-found' } as const;
+
+/** Weft's default scheduler poll interval, which Bureau's engine keeps unless configured. */
+const DEFAULT_SCHEDULER_POLL_INTERVAL_MILLISECONDS = 1000;
+
+/**
+ * The scheduled start of each driver this module builds (COR-3185): a start that names the
+ * schedule whose occurrence it is, which `AgentExecutionStart` does not carry. Only the schedule
+ * controller's Activity reads it, through {@link startScheduledRun}.
+ */
+const scheduledStarts = new WeakMap<
+  AgentExecutionDriver,
+  (request: AgentExecutionStart, scheduleId: string) => ReturnType<AgentExecutionDriver['start']>
+>();
+
+/**
+ * Starts one occurrence of the schedule `scheduleId` on a driver from
+ * {@link createTemporalBureauExecution}, as `start` does, with the occurrence's Run naming its
+ * schedule. Any other driver starts nothing.
+ */
+export function startScheduledRun(
+  driver: AgentExecutionDriver,
+  request: AgentExecutionStart,
+  scheduleId: string,
+): ReturnType<AgentExecutionDriver['start']> {
+  const start = scheduledStarts.get(driver);
+  return start === undefined ? Promise.resolve(missing) : start(request, scheduleId);
+}
 /**
  * How many Workflow IDs a continuing start tries (COR-3189): it moves to the next only after an
  * archive that did not commit took the one before, each after the start stalled past its claim.
@@ -405,8 +441,15 @@ export function createTemporalBureauExecution({
   resolveFreshAttemptSource,
   reviewPolicy,
   reviewListTimeoutMilliseconds,
+  schedulerPollIntervalMilliseconds = DEFAULT_SCHEDULER_POLL_INTERVAL_MILLISECONDS,
 }: TemporalBureauExecutionOptions): (scope: string) => AgentExecutionDriver {
   if (taskQueue.trim().length === 0) toBadRequest('A Temporal task queue is required');
+  if (
+    !Number.isSafeInteger(schedulerPollIntervalMilliseconds) ||
+    schedulerPollIntervalMilliseconds < 1
+  ) {
+    toBadRequest('A scheduler poll interval must be a positive whole number of milliseconds');
+  }
   if (
     reviewListTimeoutMilliseconds !== undefined &&
     !(
@@ -449,7 +492,8 @@ export function createTemporalBureauExecution({
       toolApproval: 'supported',
       // A held call's approval lapses at its binding's expiry, as on Weft (COR-3183).
       expiringWait: 'supported',
-      recurringSchedule: 'unsupported',
+      // A schedule is a controller Workflow that runs Weft's own schedule code (COR-3185).
+      recurringSchedule: 'supported',
       // A session dispatches, waits on and cancels child agents between steps, as on Weft (COR-3187).
       childAgents: 'supported',
       // Each Run is a task of `bureau.tasks`, read from visibility and the Run (COR-3188).
@@ -661,6 +705,7 @@ export function createTemporalBureauExecution({
     async function continueContext(
       { agentName, commandId, contextId, input, principal, signal }: AgentExecutionStart,
       authority: StoredRequestContext | undefined,
+      scheduleId?: string,
     ): ReturnType<AgentExecutionDriver['start']> {
       if (typeof contextId !== 'string' || contextId.trim().length === 0) {
         toBadRequest('"contextId" must be a non-empty string');
@@ -690,6 +735,8 @@ export function createTemporalBureauExecution({
           serializeTaskInput(input),
           authority ?? null,
         ]),
+        // A schedule's occurrence names its schedule (COR-3185).
+        ...(scheduleId === undefined ? {} : { scheduleId }),
       } as const;
       for (let attempt = 0; attempt < CONTINUING_START_ATTEMPTS; attempt += 1) {
         // An exact retry answers first, as Weft's ledger does, before the archive is checked.
@@ -854,12 +901,13 @@ export function createTemporalBureauExecution({
     async function startSession(
       request: AgentExecutionStart,
       goal?: Pick<AgentExecutionGoalAttempt, 'goalId' | 'attemptIndex'>,
+      scheduleId?: string,
     ): ReturnType<AgentExecutionDriver['start']> {
       const { agentName, commandId, contextId, input, principal, requestContext, signal } = request;
       validateCommand(principal, commandId);
       const authority = await checkedAuthority(requestContext, agentName);
       if (contextId !== undefined && goal === undefined) {
-        return continueContext(request, authority);
+        return continueContext(request, authority, scheduleId);
       }
       const seed = initialInput(input);
       signal?.throwIfAborted();
@@ -874,6 +922,8 @@ export function createTemporalBureauExecution({
         digest: digest(authority === undefined ? [agentName, seed] : [agentName, seed, authority]),
         agentName,
         ...(goal === undefined ? {} : { goalId: goal.goalId }),
+        // A schedule's occurrence names its schedule, and is a session of its own (COR-3185).
+        ...(scheduleId === undefined ? {} : { scheduleId }),
       };
       const existing = await describe(workflows.getHandle(workflowId));
       if (existing !== undefined) return admittedOrRefused(existing, identity);
@@ -909,6 +959,25 @@ export function createTemporalBureauExecution({
     const driver: AgentExecutionDriver = {
       capabilities,
       goals,
+      // COR-3185: this Bureau's repeating agent schedules, each a controller Workflow.
+      schedules: createTemporalSchedules({
+        scope,
+        client,
+        taskQueue,
+        definitionOf: async (agentName) => {
+          const registered = await resolveAgent(agentName);
+          return registered === undefined
+            ? undefined
+            : (definitionSchema.parse(registered) as TemporalAgentDefinition);
+        },
+        context: async (contextId) => {
+          const context = await contexts.resolve(contextId);
+          return context === undefined
+            ? undefined
+            : { principal: context.principal, agentName: context.agentName };
+        },
+        pollIntervalMilliseconds: schedulerPollIntervalMilliseconds,
+      }),
       // COR-3184: the reviews of this Bureau's Runs, which `bureau.reviews` serves. A decision goes
       // through `review` below as the Run's owner, after the management operations checked the
       // caller.
@@ -1346,6 +1415,9 @@ export function createTemporalBureauExecution({
         }
       },
     };
+    scheduledStarts.set(driver, (request, scheduleId) =>
+      startSession(request, undefined, scheduleId),
+    );
     return driver;
   };
 }

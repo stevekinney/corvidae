@@ -181,8 +181,15 @@ export interface ContextRecord {
   readonly deleted: boolean;
 }
 
+/**
+ * The session a Run belongs to. A Run a native one-time schedule started is a session of its own,
+ * under its Workflow ID; a scheduled Run that continues a context (COR-3185) names its incarnation,
+ * and belongs to the context as every continuing Run does.
+ */
 export function sessionIdOf(identity: SessionIdentity, workflowId: string): string {
-  return identity.scheduleId === undefined ? identity.sessionId : workflowId;
+  return identity.scheduleId === undefined || identity.incarnation !== undefined
+    ? identity.sessionId
+    : workflowId;
 }
 
 export type SessionSeed = SessionInputPayload | { readonly conversation: ConversationHistory };
