@@ -3,7 +3,8 @@
    * The checks drawer (COR-259, COR-487). The checks themselves run for the whole page from here,
    * whether the drawer is open or not, so the app bar's issue count is always current; the drawer
    * only shows the report. It is not modal: choosing a finding selects its token and scene, and
-   * the editor and preview stay in view beside it. Mounted once the draft controller exists, so
+   * the editor and preview stay in view beside it, because the drawer opens on the left, over the
+   * token list, not over the editor column on the right (UX audit C5). Mounted once the draft controller exists, so
    * the session is built on the worker evaluator the page installs, never the in-thread fallback.
    */
   import { Drawer } from '@lostgradient/cinder';
@@ -13,10 +14,27 @@
   import { runChecks, ThemeChecksSession } from './theme-check-session.svelte.ts';
   import ThemeChecksPanel from './theme-checks-panel.svelte';
   import { defaultThemeEvaluator } from './theme-runtime-evaluator.ts';
+  import type { WorkbenchLayout } from './theme-workbench-layout.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
-  type Props = { workbench: ThemeWorkbenchState; controller: ThemeBuilderController };
-  let { workbench, controller }: Props = $props();
+  type Props = {
+    workbench: ThemeWorkbenchState;
+    controller: ThemeBuilderController;
+    layout: WorkbenchLayout;
+  };
+  let { workbench, controller, layout }: Props = $props();
+
+  /*
+   * Only the three-column layout keeps the editor clear of the drawer. In two columns the editor
+   * sits under the preview, starting where the drawer covers it, and on a phone the drawer fills
+   * the screen: there a finding shown in the editor closes the drawer, and on a phone the editor
+   * sheet opens on the token (UX audit C5).
+   */
+  function shown(): void {
+    if (layout === 'desktop') return;
+    workbench.checksOpen = false;
+    if (layout === 'mobile') workbench.openEditorSheet({ takeFocus: true });
+  }
 
   const evaluator = defaultThemeEvaluator();
   const session = new ThemeChecksSession(evaluator);
@@ -62,14 +80,14 @@
   <Drawer
     bind:open={() => workbench.checksOpen, (next) => (workbench.checksOpen = next)}
     title="Checks"
-    placement="right"
-    size="md"
+    placement="left"
+    size={layout === 'desktop' ? 'sm' : 'md'}
     modal={false}
     focusOnOpen
     triggerRef={trigger()}
     class="theme-checks-drawer"
   >
-    <ThemeChecksPanel {workbench} {controller} {evaluator} {session} />
+    <ThemeChecksPanel {workbench} {controller} {evaluator} {session} onshown={shown} />
   </Drawer>
 </div>
 

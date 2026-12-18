@@ -126,19 +126,29 @@
 
   <section class="everything__section" aria-labelledby="everything-settings">
     <h2 id="everything-settings">Settings</h2>
-    <div class="everything__grid">
-      {@render examples(EVERYTHING_EXAMPLES.settings)}
-      <Select
-        id="everything-region"
-        label="Region"
-        value="us-east"
-        options={[
-          { value: 'us-east', label: 'United States, east' },
-          { value: 'eu-west', label: 'Europe, west' },
-          { value: 'ap-south', label: 'Asia Pacific, south' },
-        ]}
-      />
-      <Slider label="Seats" value={12} min={1} max={50} />
+    <!--
+      Two stacks, not a cell each: the account form is as tall as everything beside it, so a grid
+      row per pair left an empty block above the second pair in the narrow column.
+    -->
+    <div class="everything__grid" data-testid="everything-settings">
+      <div class="everything__stack">
+        {@render examples(EVERYTHING_EXAMPLES.settings.slice(0, 1))}
+        <Select
+          id="everything-region"
+          label="Region"
+          value="us-east"
+          options={[
+            { value: 'us-east', label: 'United States, east' },
+            { value: 'eu-west', label: 'Europe, west' },
+            { value: 'ap-south', label: 'Asia Pacific, south' },
+          ]}
+        />
+      </div>
+      <div class="everything__stack">
+        {@render examples(EVERYTHING_EXAMPLES.settings.slice(1, 3))}
+        <Slider label="Seats" value={12} min={1} max={50} />
+        {@render examples(EVERYTHING_EXAMPLES.settings.slice(3))}
+      </div>
     </div>
   </section>
 
@@ -150,9 +160,18 @@
   </section>
 
   <section class="everything__section" aria-labelledby="everything-feedback">
-    <h2 id="everything-feedback">Status</h2>
+    <!-- Not "Status": the segmented control above already carries that word as its label. -->
+    <h2 id="everything-feedback">Messages and progress</h2>
+    <!--
+      The callouts are as tall as the progress bar and the steps together, so those two share the
+      column beside them; a grid cell each left an empty block beside the callouts (UX audit C9).
+    -->
     <div class="everything__grid">
-      {@render examples(EVERYTHING_EXAMPLES.feedback)}
+      {@render examples(EVERYTHING_EXAMPLES.feedback.slice(0, 1))}
+      <div class="everything__stack">
+        {@render examples(EVERYTHING_EXAMPLES.feedback.slice(1, 3))}
+      </div>
+      {@render examples(EVERYTHING_EXAMPLES.feedback.slice(3))}
     </div>
   </section>
 
@@ -239,6 +258,12 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-5);
     align-items: start;
+  }
+  .everything__stack {
+    display: grid;
+    gap: var(--cinder-space-5);
+    align-content: start;
+    min-width: 0;
   }
   .everything__prose {
     margin: 0;

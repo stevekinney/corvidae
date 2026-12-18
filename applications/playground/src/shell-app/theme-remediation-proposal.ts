@@ -100,6 +100,11 @@ export type RemediationFailure = {
   restore: RemediationProposal | null;
   /** A precise manual instruction when nothing can be offered as a button. */
   manual: string | null;
+  /**
+   * The palette family whose changed colors the finding sits in, when going back to Cinder's
+   * family is the repair to offer (UX audit A2): the paths to reset, as the editor names them.
+   */
+  family?: { name: string; paths: readonly string[] };
 };
 
 export type RemediationResult = { ok: true; proposal: RemediationProposal } | RemediationFailure;

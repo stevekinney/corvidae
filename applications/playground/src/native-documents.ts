@@ -18,6 +18,7 @@ import { getRebuildGeneration } from './rebuild-generation.ts';
 import { DEPICT_THEME_VARIABLES, FAVICON_HREF, PRE_PAINT_THEME_SCRIPT } from './render-shell.ts';
 import { isLiveReloadAdvertised } from './sse-broadcast.ts';
 import { stripInlineSourcemaps } from './strip-inline-sourcemaps.ts';
+import { shippedThemeValuesPlugin } from './theme-shipped-values-plugin.ts';
 
 const template = `<!DOCTYPE html>
 <html lang="en">
@@ -61,11 +62,14 @@ export function createNativeDocuments(
   };
 
   async function buildDocuments() {
-    const loaders = await exampleLoaderPlugin();
+    const [loaders, shippedValues] = await Promise.all([
+      exampleLoaderPlugin(),
+      shippedThemeValuesPlugin(),
+    ]);
     const generation = await buildProduction({
       projectDirectory: PLAYGROUND_ROOT,
-      browserPlugins: [loaders, routeStylesPlugin],
-      serverPlugins: [loaders, routeStylesPlugin],
+      browserPlugins: [loaders, shippedValues, routeStylesPlugin],
+      serverPlugins: [loaders, shippedValues, routeStylesPlugin],
       optimizeImports: PLAYGROUND_IMPORT_OPTIMIZATION,
       componentCss: 'injected',
       componentFilename: repositoryRelativePath,

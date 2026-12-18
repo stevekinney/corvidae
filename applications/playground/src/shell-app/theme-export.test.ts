@@ -54,10 +54,12 @@ describe('the snapshot', () => {
 describe('the source envelope', () => {
   const source = artifact(released, 'source');
 
-  test('is labeled Cinder Theme v1, not DTCG, and named by theme and short id', () => {
-    expect(source.title).toContain('Cinder Theme v1');
+  // Named after the theme alone, with a plain heading (UX audit C6); the description still says
+  // what the format is.
+  test('is called the source file, says it is not DTCG, and is named after the theme', () => {
+    expect(source.title).toBe('Source file');
     expect(source.description).toContain('not a standard DTCG document');
-    expect(source.files[0]?.filename).toBe('edited-theme-theme-aa.cinder-theme.json');
+    expect(source.files[0]?.filename).toBe('edited-theme.cinder-theme.json');
     expect(source.caveat).toBeNull();
   });
 
@@ -193,7 +195,7 @@ describe('deployment CSS', () => {
   test('is a complete theme in the cinder-theme layer, with the edits and CSS-only edit', () => {
     expect(css.available).toBe(true);
     const text = css.files[0]!.text;
-    expect(css.files[0]!.filename).toBe('edited-theme-theme-aa.cinder-theme.css');
+    expect(css.files[0]!.filename).toBe('edited-theme.css');
     expect(text).toContain('@layer cinder-theme {');
     expect(text).toContain('--cinder-radius-md: 5px;');
     expect(text).toContain('--cinder-carousel-slide-size: 80%;');

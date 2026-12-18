@@ -165,7 +165,7 @@ group('the proposal', () => {
     const changes = changeRows.map(([path, , before, after]) => `${path} ${before} ${after}`);
     expect(new Set(changes).size).toBe(changes.length);
     // Named in words, as the checks list names them, never as raw context ids.
-    expect(changeRows.some(([, where]) => where === 'light mode, every motion setting')).toBe(true);
+    expect(changeRows.some(([, where]) => where === 'light mode')).toBe(true);
     expect(changeRows.every(([, where]) => !(where ?? '').includes('/'))).toBe(true);
     expect(
       proposal.querySelectorAll('[data-testid="remediation-measurements"] tbody tr').length,

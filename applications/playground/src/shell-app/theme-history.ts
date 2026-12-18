@@ -24,11 +24,6 @@ export type ThemeHistory = {
   gesture: { kind: TransactionKind; label: string; pushed: boolean } | null;
 };
 
-/** The most recent applied transaction, or `undefined` when nothing is applied. */
-export function latestEntry(history: ThemeHistory | null): HistoryEntry | undefined {
-  return history === null || history.cursor === 0 ? undefined : history.entries[history.cursor - 1];
-}
-
 export function createHistory(initial: EditableState): ThemeHistory {
   return { baseline: initial, entries: [], cursor: 0, limitNotice: false, gesture: null };
 }

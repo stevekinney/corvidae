@@ -20,7 +20,9 @@
 
   import {
     CATALOGUE_GROUPS,
-    describeColorValue,
+    catalogueRowByPath,
+    catalogueRows,
+    describeValue,
     filterRows,
     filterRowsBy,
     rowsForView,
@@ -31,6 +33,8 @@
     type CatalogueRow,
   } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
+  import { resolveDerivedColors } from './theme-derived-swatches.ts';
+  import { shippedSeed } from './theme-shipped-seed.ts';
   import type { WorkbenchLayout } from './theme-workbench-layout.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
@@ -51,13 +55,12 @@
   );
   const sections = $derived(sectionsOf(rows));
   const groups = CATALOGUE_GROUPS.filter((group) => rowsInGroup(group.id).length > 0);
-  // Plain names for what a row shows: a linked token reads "from accent.text", a computed one
-  // reads "accent.solid + surface.base". The editor still says alias and recipe where it
-  // explains how one works.
+  // Plain words for the two kinds of row (UX audit C1): a copy reads "same as accent.text", a
+  // derived color "from accent.solid". Short enough that Colors only keeps its count beside it.
   const FILTERS = [
     { id: 'changed', label: 'Changed' },
-    { id: 'alias', label: 'Linked' },
-    { id: 'recipe', label: 'Computed' },
+    { id: 'alias', label: 'Copies' },
+    { id: 'recipe', label: 'Derived' },
   ] as const;
   const filtering = $derived(
     workbench.filter.trim() !== '' ||
@@ -66,12 +69,40 @@
       workbench.filters.recipe,
   );
 
+  /*
+   * Until the evaluator answers, a row shows Cinder's own value, built into the page, so the
+   * list has values and swatches from the first paint (UX audit B1). A token you changed shows
+   * Cinder's value for that moment, then yours.
+   */
+  const seed = $derived(shippedSeed(workbench.context));
+
   function draftOf(row: CatalogueRow): string | undefined {
-    return controller?.draftValues.get(row.cssProperty);
+    return controller?.draftValues.get(row.cssProperty) ?? seed.get(row.cssProperty);
   }
 
   function shippedOf(row: CatalogueRow): string | undefined {
-    return controller?.shippedValues.get(row.cssProperty);
+    return controller?.shippedValues.get(row.cssProperty) ?? seed.get(row.cssProperty);
+  }
+
+  /*
+   * A derived color’s swatch: what it resolves to in the theme, read in the browser once the
+   * page starts (UX audit B2). The row’s text still names the tokens it comes from.
+   */
+  const COLOR_PROPERTIES = catalogueRows
+    .filter((row) => row.type === 'color')
+    .map((row) => row.cssProperty);
+  let resolver = $state<HTMLElement>();
+  let derivedColors = $state.raw<ReadonlyMap<string, string>>(new Map());
+  $effect(() => {
+    const host = resolver;
+    if (host === undefined) return;
+    const draft = controller?.draftValues;
+    const values = draft !== undefined && draft.size > 0 ? draft : seed;
+    derivedColors = resolveDerivedColors(host, values, COLOR_PROPERTIES);
+  });
+
+  function swatchOf(row: CatalogueRow, value: string | undefined): string | undefined {
+    return isLiteralColor(value) ? value : derivedColors.get(row.cssProperty);
   }
 
   function isLiteralColor(value: string | undefined): value is string {
@@ -82,37 +113,44 @@
     return changed.has(row.path);
   }
 
-  const tabStopPath = $derived(
-    rows.some((row) => row.path === workbench.selectedTokenPath)
-      ? workbench.selectedTokenPath
-      : (rows[0]?.path ?? null),
-  );
   const groupLabel = (id: CatalogueGroupId): string =>
     groups.find((group) => group.id === id)?.label ?? id;
 
-  /** When a search finds nothing here, the first other category where it finds something. */
+  /**
+   * A search's matches in the other categories, listed under this one's (UX audit B11): a
+   * search used to cover only the open tab and say how many matched elsewhere.
+   */
   const elsewhere = $derived.by(() => {
-    if (rows.length > 0 || workbench.filter.trim() === '' || workbench.filters.color) return null;
-    for (const group of groups) {
-      if (group.id === workbench.groupId) continue;
-      const matches = filterRowsBy(
-        filterRows(rowsInGroup(group.id), workbench.filter),
-        workbench.filters,
-        changed,
+    if (workbench.filter.trim() === '' || workbench.filters.color) return [];
+    return groups
+      .filter((group) => group.id !== workbench.groupId)
+      .flatMap((group) =>
+        sectionsOf(
+          filterRowsBy(
+            filterRows(rowsInGroup(group.id), workbench.filter),
+            workbench.filters,
+            changed,
+          ),
+        ).map((section) => ({
+          ...section,
+          id: `${group.id}-${section.id}`,
+          label: `${group.label}: ${section.label}`,
+        })),
       );
-      const first = matches[0];
-      if (first !== undefined) {
-        return { id: group.id, label: group.label, count: matches.length, first: first.path };
-      }
-    }
-    return null;
   });
-
-  /** Show the category with matches, selecting its first match so the editor shows a listed token. */
-  function showElsewhere(target: { id: CatalogueGroupId; first: string }): void {
-    workbench.selectToken(target.first);
-    workbench.selectGroup(target.id);
-  }
+  /** Every row the list shows, in order: this category's matches, then the others'. */
+  const shownSections = $derived([
+    ...sections.map((section) => ({ ...section, other: false })),
+    ...elsewhere.map((section) => ({ ...section, other: true })),
+  ]);
+  const shownRows = $derived(
+    shownSections.flatMap((section) => section.rows.map((entry) => entry.row)),
+  );
+  const tabStopPath = $derived(
+    shownRows.some((row) => row.path === workbench.selectedTokenPath)
+      ? workbench.selectedTokenPath
+      : (shownRows[0]?.path ?? null),
+  );
 
   // Only the `?filter=color` link turns Colors only on. Once it has been on, its chip stays, unpressed
   // after it is turned off: removing the chip would drop keyboard focus to the page, and the chip is
@@ -124,11 +162,11 @@
 
   // Colors only lists the colors of every category together, which is why its tabs are gone and
   // its count is larger than the Colors tab's; the count says so, briefly enough to stay on the
-  // filters' row.
+  // filters' row. A search counts every row it lists, other categories' matches included.
   const countText = $derived(
     workbench.filters.color
       ? `${rows.length} ${rows.length === 1 ? 'color' : 'colors'}, every category`
-      : `${rows.length} ${rows.length === 1 ? 'token' : 'tokens'}`,
+      : `${shownRows.length} ${shownRows.length === 1 ? 'token' : 'tokens'}`,
   );
 
   const START = startingSelection();
@@ -142,8 +180,11 @@
     workbench.openEditorSheet({ takeFocus: true });
   }
 
+  /** Select a row; one from another category also opens that category, search and all. */
   function choose(row: CatalogueRow): void {
     workbench.selectToken(row.path);
+    if (row.group !== workbench.groupId && !workbench.filters.color)
+      workbench.selectGroup(row.group);
     if (layout === 'mobile') workbench.openEditorSheet();
   }
 
@@ -154,7 +195,9 @@
 
   /*
    * Roving focus: the rows are one tab stop, and the arrow keys, Home, and End move between
-   * them across sections.
+   * them across sections. Selection follows the focus, so the row with the ring is the one the
+   * editor shows (UX audit B14). It stays in the open category: a match listed from another
+   * category is chosen with Enter, which also opens that category.
    */
   function rovingFocus(container: HTMLElement): () => void {
     const onKeydown = (event: KeyboardEvent): void => {
@@ -170,7 +213,13 @@
           : event.key === 'End'
             ? buttons.length - 1
             : Math.min(buttons.length - 1, Math.max(0, current + step));
-      buttons[next]?.focus();
+      const target = buttons[next];
+      if (target === undefined) return;
+      target.focus();
+      const path = target.dataset['tokenPath'];
+      const inView =
+        workbench.filters.color || catalogueRowByPath(path ?? null)?.group === workbench.groupId;
+      if (path !== undefined && inView) workbench.selectToken(path);
     };
     container.addEventListener('keydown', onKeydown);
     return () => container.removeEventListener('keydown', onKeydown);
@@ -344,19 +393,9 @@
     {/if}
   </div>
 
-  {#if rows.length === 0}
+  {#if shownRows.length === 0}
     <div class="tokens__empty">
-      {#if elsewhere !== null}
-        <EmptyState
-          kind="filtered"
-          title={`Nothing in ${groupLabel(workbench.groupId)} matches`}
-          description={`${elsewhere.count} ${elsewhere.count === 1 ? 'token matches' : 'tokens match'} in ${elsewhere.label}.`}
-          onClearFilters={clearFilters}
-        />
-        <Button variant="secondary" onclick={() => showElsewhere(elsewhere)}>
-          Show {elsewhere.label}
-        </Button>
-      {:else if filtering}
+      {#if filtering}
         <EmptyState
           kind="filtered"
           title="No tokens match"
@@ -378,7 +417,15 @@
       bind:this={listElement}
       {@attach rovingFocus}
     >
-      {#each sections as section (section.id)}
+      {#if rows.length === 0}
+        <p class="tokens__none" role="status">
+          Nothing in {groupLabel(workbench.groupId)} matches; these are in other categories.
+        </p>
+      {/if}
+      {#each shownSections as section, index (section.id)}
+        {#if section.other && !shownSections[index - 1]?.other && rows.length > 0}
+          <p class="tokens__none" role="status">Also in other categories:</p>
+        {/if}
         <section class="family" aria-labelledby={`token-family-${section.id}`}>
           <h3 id={`token-family-${section.id}`}>{section.label}</h3>
           <ul>
@@ -405,25 +452,22 @@
                   </span>
                   <span class="row__value" id={`token-value-${row.path.replaceAll('.', '-')}`}>
                     {#if row.type === 'color'}
+                      {@const swatch = swatchOf(row, value)}
                       <!--
-                        Only a literal color is drawn: a value that reads another property would
-                        resolve against this page's own tokens, not the theme's.
+                        A value that reads another property is drawn as the theme resolves it,
+                        never against this page's own tokens.
                       -->
                       <span
                         class="row__swatch"
-                        style:--swatch={isLiteralColor(value) ? value : undefined}
-                        data-empty={isLiteralColor(value) ? undefined : 'true'}
+                        style:--swatch={swatch}
+                        data-empty={swatch === undefined ? 'true' : undefined}
                         aria-hidden="true"
                       ></span>
                     {/if}
-                    <!-- A derived color names the tokens it comes from, which also says why its
-                         swatch is empty; the editor shows the full expression. -->
+                    <!-- A derived color names the tokens it comes from; the editor shows the
+                         full expression. -->
                     <span class="row__text" data-testid="row-value"
-                      >{value === undefined
-                        ? '…'
-                        : row.type === 'color'
-                          ? describeColorValue(value)
-                          : value}</span
+                      >{value === undefined ? '…' : describeValue(value)}</span
                     >
                     {#if isChanged(row) && shippedOf(row) !== undefined && shippedOf(row) !== value}
                       <span class="sr-only">, shipped value {shippedOf(row)}</span>
@@ -437,9 +481,14 @@
       {/each}
     </div>
   {/if}
+  <!-- Holds the theme's values while derived swatches are read; never shown. -->
+  <div class="resolver" bind:this={resolver} aria-hidden="true"></div>
 </section>
 
 <style>
+  .resolver {
+    display: none;
+  }
   .tokens {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
@@ -487,6 +536,12 @@
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
     white-space: nowrap;
+  }
+  .tokens__none {
+    margin: 0;
+    padding: 10px 12px 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
   .tokens__empty {
     display: grid;

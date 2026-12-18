@@ -25,7 +25,7 @@ export const THEME_PREVIEW_CATEGORIES = [
   'Application',
 ] as const;
 
-export type ThemePreviewCategory = (typeof THEME_PREVIEW_CATEGORIES)[number];
+type ThemePreviewCategory = (typeof THEME_PREVIEW_CATEGORIES)[number];
 
 export const THEME_PREVIEW_STATES = [
   'default',
@@ -95,13 +95,15 @@ export const THEME_PREVIEW_SCENES: readonly ThemePreviewScene[] = [
     id: 'components/button-variants',
     category: 'Components',
     title: 'Button variants',
-    examples: ['button/variants'],
+    // Sizes, disabled and loading as well as the variants (UX audit B13): four resting buttons
+    // left most of the button's size and state tokens with nothing to change.
+    examples: ['button/variants', 'button/sizes', 'button/disabled', 'button/loading'],
     states: {
       default: rendered(),
       hover: interaction(),
       'focus-visible': interaction(),
       'active-selected': interaction('Pressed state.'),
-      disabled: NOT_DISABLED_HERE,
+      disabled: rendered('The disabled example.'),
       invalid: NO_INVALID,
       open: NO_OVERLAY_OPEN,
     },
@@ -333,12 +335,6 @@ export const THEME_PREVIEW_SCENES: readonly ThemePreviewScene[] = [
 
 export function themePreviewSceneById(id: string): ThemePreviewScene | undefined {
   return THEME_PREVIEW_SCENES.find((scene) => scene.id === id);
-}
-
-export function themePreviewScenesInCategory(
-  category: ThemePreviewCategory,
-): readonly ThemePreviewScene[] {
-  return THEME_PREVIEW_SCENES.filter((scene) => scene.category === category);
 }
 
 /** Every distinct example id any scene references. */

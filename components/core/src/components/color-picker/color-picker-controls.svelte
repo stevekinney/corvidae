@@ -193,7 +193,8 @@
       class="cinder-color-picker__format"
       disabled={!internalValue || disabled}
     >
-      <span class="cinder-color-picker__hex-value">{hexValue || '—'}</span>
+      <!-- Named like the RGB and HSL rows: an unlabeled hex value read as a stray string. -->
+      <span>HEX <span class="cinder-color-picker__hex-value">{hexValue || '—'}</span></span>
     </CopyButton>
     <CopyButton
       value={formatRgb}
