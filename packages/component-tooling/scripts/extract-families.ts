@@ -490,6 +490,18 @@ function rewriteMentions(plan: Plan, file: string): void {
   if (!source.includes('components/')) return;
   const text = source.replace(REPOSITORY_PATH, (path, offset: number) => {
     if (isDisplayData(source, offset)) return path;
+    // A path into core's component source that names no file now (an earlier layer moved it): the
+    // one workspace that holds a component file of that name after the run.
+    const stale = /^components\/core\/src\/components\/([^/]+\/[\w.@/-]*[\w@-])$/.exec(path);
+    if (stale !== null && !plan.before.has(path) && !hasDirectory(plan, path)) {
+      let holders = holdersCache.get(plan);
+      if (holders === undefined) {
+        holders = componentFileHolders(plan);
+        holdersCache.set(plan, holders);
+      }
+      const heldAt = holders.get(stale[1] as string);
+      if (heldAt !== undefined) return heldAt;
+    }
     // The longest prefix that names a file or directory.
     for (let candidate = path; candidate.includes('/'); candidate = posix.dirname(candidate)) {
       if (!plan.before.has(candidate) && !hasDirectory(plan, candidate)) continue;
@@ -611,19 +623,39 @@ function readableFrom(
   plan: Plan,
   home: string,
   ownerOf: (local: string) => string,
+  testDependencies: ReadonlySet<string> = new Set(),
 ): (path: string) => boolean {
-  const declared = new Set(plan.families.packages[home]?.dependencies ?? []);
+  // Its runtime dependencies, and the families its own tests and fixtures import, which its
+  // manifest declares as development dependencies.
+  const declared = new Set([
+    ...(plan.families.packages[home]?.dependencies ?? []),
+    ...testDependencies,
+  ]);
   return (path) => {
-    if (!path.startsWith(`${CORE}/`)) return true;
-    const exists = plan.before.has(path) || hasDirectory(plan, path);
-    if (!exists) return true;
-    const local = coreLocal(path);
-    const owner = ownerOf(plan.before.has(path) ? local : `${local}/`);
-    return (
+    // Core's own root and `src` are the root of whichever package the file moves into.
+    if (path === CORE || path === `${CORE}/src`) return true;
+    if (!path.startsWith(`${CORE}/`)) {
+      // A family extracted earlier, or another workspace: readable only when declared. The shared
+      // partials and tokens every family may read.
+      const workspace = componentsWorkspaceOf(path);
+      return (
+        workspace === undefined ||
+        workspace === home ||
+        declared.has(workspace) ||
+        ['foundation', 'tokens'].includes(workspace)
+      );
+    }
+    const acceptable = (owner: string): boolean =>
       owner === home ||
       declared.has(owner) ||
-      !['core', ...Object.keys(plan.families.packages)].includes(owner)
-    );
+      !['core', ...Object.keys(plan.families.packages)].includes(owner);
+    if (plan.before.has(path)) return acceptable(ownerOf(coreLocal(path)));
+    if (!hasDirectory(plan, path)) return true;
+    // A directory read: what the family will hold is every file under it, each by its own owner.
+    for (const file of plan.before) {
+      if (file.startsWith(`${path}/`) && !acceptable(ownerOf(coreLocal(file)))) return false;
+    }
+    return true;
   };
 }
 
@@ -681,6 +713,27 @@ function planExamples(plan: Plan, layer: number): void {
       moving.add(local);
   }
   const layerFamilies = new Set(selectFamilies(families, layer));
+  const testDependencyCache = new Map<string, Set<string>>();
+  const testDependenciesOf = (home: string): Set<string> => {
+    let found = testDependencyCache.get(home);
+    if (found === undefined) {
+      found = new Set<string>();
+      for (const local of core) {
+        if (!isTestFile(local) || !CODE_FILE.test(local) || ownerOf(local) !== home) continue;
+        for (const target of localImports(plan, local, read(local))) {
+          const owner = ownerOf(target);
+          if (owner !== home && families.packages[owner]?.kind === 'family') found.add(owner);
+        }
+        // A family already extracted is imported by its package name.
+        for (const match of read(local).matchAll(/['"]@lostgradient\/([a-z0-9-]+)[/'"]/g)) {
+          const name = match[1] ?? '';
+          if (name !== home && families.packages[name]?.kind === 'family') found.add(name);
+        }
+      }
+      testDependencyCache.set(home, found);
+    }
+    return found;
+  };
   const extractedAfter = (needed: string, family: string): boolean => {
     if (needed === 'core') return true;
     const entry = families.packages[needed];
@@ -691,9 +744,12 @@ function planExamples(plan: Plan, layer: number): void {
   for (const local of core) {
     if (!isTestFile(local) || !CODE_FILE.test(local)) continue;
     const component = /^src\/components\/([^/]+)\//.exec(local)?.[1];
-    if (component === undefined) continue;
-    // A test of the component's directory, whether the map gives it to the family or to core.
-    const family = ownerOf(`src/components/${component}/${component}.svelte`);
+    // A test of the component's directory, whether the map gives it to the family or to core; or a
+    // test elsewhere (`src/test/`) that the map gives a family as one of its modules.
+    const family =
+      component === undefined
+        ? ownerOf(local)
+        : ownerOf(`src/components/${component}/${component}.svelte`);
     const home = families.packages[family]?.kind === 'family' ? family : undefined;
     if (home === undefined || !layerFamilies.has(home)) continue;
     // What it needs: the owner of every source module it reaches through test files.
@@ -706,7 +762,8 @@ function planExamples(plan: Plan, layer: number): void {
       if (/(['"])@lostgradient\/cinder(?:\/[^'"]*)?\1/.test(text)) needsLater = true;
       // A path it reads that its family will not hold or depend on is a dependency no manifest
       // declares: only the examples workspace may read across families.
-      if (unreadableReads(text, `${CORE}/${file}`, readableFrom(plan, home, ownerOf)).length > 0) {
+      const readable = readableFrom(plan, home, ownerOf, testDependenciesOf(home));
+      if (unreadableReads(text, `${CORE}/${file}`, readable, { skipImports: true }).length > 0) {
         needsLater = true;
       }
       for (const target of localImports(plan, file, text)) {

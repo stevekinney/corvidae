@@ -26,6 +26,16 @@ describe('relativePathReads', () => {
     expect(relativePathReads(source, 'components/chip/src/a.test.ts')).toEqual([]);
   });
 
+  test('leaves out an import specifier only when asked, so a path read stays', () => {
+    const source =
+      "import a from '../card/card.svelte';\nconst b = await import('../chip/chip.svelte');\nexport { c } from '../tag/tag.ts';\nconst css = readFileSync(new URL('../skeleton/skeleton.css', import.meta.url));";
+    const file = 'components/core/src/components/chip/chip.test.ts';
+    expect(relativePathReads(source, file)).toHaveLength(4);
+    expect(relativePathReads(source, file, { skipImports: true })).toEqual([
+      'components/core/src/components/skeleton/skeleton.css',
+    ]);
+  });
+
   test('names the directory before a template expression or a glob', () => {
     const source = 'const a = `../../card/${name}/x.css`; const b = "../../*/y.css";';
     expect(relativePathReads(source, 'components/chip/src/a.test.ts')).toEqual([

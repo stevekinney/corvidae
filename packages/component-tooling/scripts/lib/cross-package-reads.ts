@@ -14,6 +14,8 @@ import { posix } from 'node:path';
 const PATH_LITERAL = /(['"`])(\.{1,2}\/[^'"`\n]*)\1/g;
 const HELPER_IMPORT =
   /\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"][^'"]*cinder-source\.test-support(?:\.ts)?['"]/g;
+/** What precedes the literal of an import specifier: `from`, `import(` or a bare `import`. */
+const IMPORT_SPECIFIER = /(?:\bfrom|\bimport\s*\(?)\s*$/;
 /** The helper that only reads its text argument, never a file. */
 const PURE_HELPER = 'componentStylesheetImportIndex';
 
@@ -22,10 +24,22 @@ const PURE_HELPER = 'componentStylesheetImportIndex';
  * `file` (a repository path). A literal that continues into a template expression, or into a glob,
  * names the directory before it.
  */
-export function relativePathReads(source: string, file: string): string[] {
+export function relativePathReads(
+  source: string,
+  file: string,
+  { skipImports = false }: { skipImports?: boolean } = {},
+): string[] {
   const directory = posix.dirname(file);
   const targets = new Set<string>();
   for (const match of source.matchAll(PATH_LITERAL)) {
+    // The move script rewrites an import of a file it moves and declares the dependency itself, so
+    // while a file is still in core only the paths it reads by other means are in question.
+    if (
+      skipImports &&
+      IMPORT_SPECIFIER.test(source.slice(Math.max(0, match.index - 16), match.index))
+    ) {
+      continue;
+    }
     const literal = (match[2] ?? '').split(/\$\{|\*/)[0] ?? '';
     // A literal that never leaves its own directory names a sibling, which no package boundary can cut.
     if (!literal.includes('../')) continue;
@@ -63,8 +77,9 @@ export function unreadableReads(
   source: string,
   file: string,
   isReadable: (path: string) => boolean,
+  options: { skipImports?: boolean } = {},
 ): string[] {
-  const reads = relativePathReads(source, file).filter((path) => !isReadable(path));
+  const reads = relativePathReads(source, file, options).filter((path) => !isReadable(path));
   if (readsThroughCinderSourceHelpers(source)) reads.push('cinder-source.test-support helpers');
   return reads;
 }

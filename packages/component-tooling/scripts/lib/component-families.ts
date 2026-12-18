@@ -148,7 +148,7 @@ export function cinderFamilyDirectories(coreRoot: string = CORE_ROOT): string[] 
 }
 
 /**
- * Every Cinder component directory (`discoverComponentDirectories` over {@link cinderPackageRoots}),
+ * Every Cinder component directory (`declaredComponentDirectories` over {@link cinderPackageRoots}),
  * sorted by name, so a check over Cinder's components sees each family's too.
  */
 export function discoverCinderComponentDirectories(
