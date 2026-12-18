@@ -20,7 +20,12 @@ import {
 } from '@lostgradient/tokens/runtime/contrast';
 import { readOklchToken } from '@lostgradient/tokens/test/contrast-readers';
 
-const navigationItemCss = await Bun.file(new URL('./navigation-item.css', import.meta.url)).text();
+const navigationItemCss = await Bun.file(
+  new URL(
+    '../../../../navigation-item/src/components/navigation-item/navigation-item.css',
+    import.meta.url,
+  ),
+).text();
 
 const SELECTED = ".cinder-navigation-item[data-variant='vertical'][data-active='true']";
 

@@ -300,7 +300,7 @@ describe('direct test selection', () => {
     ],
     [
       'components/data-list/src/components/stacked-list-item/stacked-list-item.css',
-      'components/skeleton/src/components/skeleton/skeleton-footprint.test.ts',
+      'components/examples/src/components/skeleton/skeleton-footprint.test.ts',
     ],
     [
       'components/tokens/src/tokens/sets/semantic.tokens.json',

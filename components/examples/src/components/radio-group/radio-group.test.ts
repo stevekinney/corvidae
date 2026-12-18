@@ -11,8 +11,9 @@ setupHappyDom();
 
 const { render, fireEvent } = await import('@testing-library/svelte');
 const { createRawSnippet, mount, unmount } = await import('svelte');
-const { default: RadioGroup } = await import('./radio-group.svelte');
-const { default: Radio } = await import('../_radio/radio.svelte');
+const { default: RadioGroup } =
+  await import('@lostgradient/radio-group/components/radio-group/radio-group.svelte');
+const { default: Radio } = await import('@lostgradient/radio-group/components/_radio/radio.svelte');
 
 /**
  * RadioGroup uses Svelte context, so we need to render a parent that contains
@@ -28,7 +29,8 @@ const { default: Radio } = await import('../_radio/radio.svelte');
 // Dedicated test fixture (under-test-only) that wires RadioGroup with N Radio
 // children. Kept under src/test/fixtures so the convention test and exports
 // drift test don't consider it a public component.
-const { default: Wrapper } = await import('../../test/fixtures/radio-group-fixture.svelte');
+const { default: Wrapper } =
+  await import('@lostgradient/radio-group/test/fixtures/radio-group-fixture.svelte');
 
 describe('RadioGroup', () => {
   test('renders a fieldset with the given legend', () => {
@@ -501,7 +503,8 @@ describe('Radio indicator', () => {
 // Import from the public index to exercise the Object.assign export path.
 // Must be at file level (like the other await imports above) because bun
 // only supports top-level await at module scope, not inside describe callbacks.
-const { default: RadioGroupPublic } = await import('./index.ts');
+const { default: RadioGroupPublic } =
+  await import('@lostgradient/radio-group/components/radio-group/index.ts');
 
 describe('RadioGroup.Option namespace (public API contract)', () => {
   test('RadioGroup.Option is a callable Svelte component via the namespace', () => {
@@ -670,7 +673,9 @@ describe('RadioGroup — row-direction cascade (COR-452)', () => {
       ...flattenCssRules(
         join(import.meta.dir, '../../../../form-field/src/components/form-field/form-field.css'),
       ),
-      ...flattenCssRules(join(import.meta.dir, 'radio-group.css')),
+      ...flattenCssRules(
+        join(import.meta.dir, '../../../../radio-group/src/components/radio-group/radio-group.css'),
+      ),
     ];
     expectRowDirectionCascade(rules);
   });

@@ -3,16 +3,18 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
+import type { StepItem, StepItemState } from '@lostgradient/steps/components/steps/steps.types.ts';
 import { setupHappyDom } from '@lostgradient/testing';
-import type { StepItem, StepItemState } from './steps.types.ts';
 
 setupHappyDom();
 
 const { cleanup, render } = await import('@testing-library/svelte');
 const { createRawSnippet } = await import('svelte');
-const { default: Steps } = await import('./steps.svelte');
+const { default: Steps } = await import('@lostgradient/steps/components/steps/steps.svelte');
 
-const stepsCss = await Bun.file(new URL('./steps.css', import.meta.url)).text();
+const stepsCss = await Bun.file(
+  new URL('../../../../steps/src/components/steps/steps.css', import.meta.url),
+).text();
 
 afterEach(() => {
   cleanup();

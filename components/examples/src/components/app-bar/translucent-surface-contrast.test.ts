@@ -89,7 +89,9 @@ describe('the translucent surface', () => {
         "@import '@lostgradient/foundation/components/_translucent-surface.css';",
       );
     }
-    const appBar = await Bun.file(new URL('./app-bar.css', import.meta.url)).text();
+    const appBar = await Bun.file(
+      new URL('../../../../app-bar/src/components/app-bar/app-bar.css', import.meta.url),
+    ).text();
     expect(appBar).not.toMatch(/\.cinder-translucent-surface\s*\{/);
   });
 });

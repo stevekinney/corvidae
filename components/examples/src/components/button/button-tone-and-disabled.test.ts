@@ -20,13 +20,14 @@ import { parse, type AtRule, type Container, type Document, type Rule } from 'po
 import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 
-import { retoningSelectors } from './button-retoning.test-support.ts';
-import type { ButtonVariant } from './button.types.ts';
+import { retoningSelectors } from '@lostgradient/button/components/button/button-retoning.test-support.ts';
+import type { ButtonVariant } from '@lostgradient/button/components/button/button.types.ts';
 
 setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
-const { default: InDangerCard } = await import('./button-in-danger-card.fixture.svelte');
+const { default: InDangerCard } =
+  await import('@lostgradient/button/components/button/button-in-danger-card.fixture.svelte');
 
 function loadCss(path: string): string {
   return readFileSync(cinderSource(path), 'utf8');

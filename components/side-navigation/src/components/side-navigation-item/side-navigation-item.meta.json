@@ -21,7 +21,7 @@
       "id": "UI-223",
       "handling": "default",
       "note": "A vertical item row sets a minimum block size and no fixed height, so it grows with its text. The group trigger beside it is not claimed.",
-      "test": "components/side-navigation/src/components/side-navigation-item/side-navigation-item-styles.test.ts"
+      "test": "components/examples/src/components/side-navigation-item/side-navigation-item-styles.test.ts"
     }
   ]
 }

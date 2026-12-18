@@ -3,13 +3,13 @@ import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
-import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import type {
   BarChartPlacedBar,
   BarChartSeries,
   ChartMarkContext,
   ChartXValue,
-} from '../chart.types.ts';
+} from '@lostgradient/chart/components/chart.types.ts';
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 
 setupHappyDom();
 
@@ -26,7 +26,8 @@ afterAll(() => {
 
 const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
 const { createRawSnippet } = await import('svelte');
-const { default: BarChart } = await import('./bar-chart.svelte');
+const { default: BarChart } =
+  await import('@lostgradient/chart/components/bar-chart/bar-chart.svelte');
 
 afterEach(() => cleanup());
 
@@ -153,7 +154,9 @@ describe('BarChart', () => {
   });
 
   test('the rounding is a clip of the bar box on one end, never rx on every corner', async () => {
-    const css = await Bun.file(new URL('./bar-chart.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../chart/src/components/bar-chart/bar-chart.css', import.meta.url),
+    ).text();
     expect(css).not.toMatch(/\brx:/);
     for (const [end, radii] of [
       ['top', 'var(--_cinder-bar-radius) var(--_cinder-bar-radius) 0 0'],
@@ -597,15 +600,23 @@ describe('BarChart', () => {
   });
 
   test('bar-chart CSS has a rule for data-cinder-active bars', async () => {
-    const cssText = await Bun.file(new URL('./bar-chart.css', import.meta.url)).text();
+    const cssText = await Bun.file(
+      new URL('../../../../chart/src/components/bar-chart/bar-chart.css', import.meta.url),
+    ).text();
     expect(cssText).toContain('.cinder-bar-chart__bar[data-cinder-active]');
   });
 
   test('cartesian mark transitions are interruptible and respect reduced motion', async () => {
     const [lineStyles, areaStyles, barStyles] = await Promise.all([
-      Bun.file(new URL('../line-chart/line-chart.css', import.meta.url)).text(),
-      Bun.file(new URL('../area-chart/area-chart.css', import.meta.url)).text(),
-      Bun.file(new URL('./bar-chart.css', import.meta.url)).text(),
+      Bun.file(
+        new URL('../../../../chart/src/components/line-chart/line-chart.css', import.meta.url),
+      ).text(),
+      Bun.file(
+        new URL('../../../../chart/src/components/area-chart/area-chart.css', import.meta.url),
+      ).text(),
+      Bun.file(
+        new URL('../../../../chart/src/components/bar-chart/bar-chart.css', import.meta.url),
+      ).text(),
     ]);
 
     expect(lineStyles).toContain('transition: d 0.3s ease');

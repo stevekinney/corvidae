@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
-const kbdCss = await Bun.file(new URL('./kbd.css', import.meta.url)).text();
+const kbdCss = await Bun.file(
+  new URL('../../../../kbd/src/components/kbd/kbd.css', import.meta.url),
+).text();
 const buttonCss = await Bun.file(
   new URL('../../../../button/src/components/button/button.css', import.meta.url),
 ).text();

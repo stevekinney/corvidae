@@ -3,7 +3,12 @@ import { describe, expect, test } from 'bun:test';
 // COR-2445 AC6 (COR-2320 AC10): on the accent and night hero the segmented control's focus ring is
 // at least 3:1 against the band (WCAG 1.4.11). The option reads a private ring hook, and the hero
 // sets it to its white ring; the public ring token, indigo, is about 2.3:1 on the accent band.
-const control = await Bun.file(new URL('./segmented-control.css', import.meta.url)).text();
+const control = await Bun.file(
+  new URL(
+    '../../../../segmented-control/src/components/segmented-control/segmented-control.css',
+    import.meta.url,
+  ),
+).text();
 const hero = await Bun.file(
   new URL('../../../../page-header/src/components/page-header/page-header.css', import.meta.url),
 ).text();

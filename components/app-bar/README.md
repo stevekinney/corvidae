@@ -7,5 +7,4 @@ The Cinder `app-bar` family: `app-bar`. `@lostgradient/cinder` depends on this p
 ```bash
 bun run lint
 bun run typecheck
-bun run test
 ```

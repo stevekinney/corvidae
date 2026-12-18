@@ -457,8 +457,7 @@
         "src/components/_internal/chart-data-table.svelte",
         "src/components/_internal/chart-tooltip.css",
         "src/components/_internal/chart-tooltip.svelte",
-        "src/components/chart.types.ts",
-        "src/test/focus-ring-recipe.test.ts"
+        "src/components/chart.types.ts"
       ]
     },
     "checkbox": {

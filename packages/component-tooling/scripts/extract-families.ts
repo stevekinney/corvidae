@@ -29,6 +29,13 @@
  * The `families` stage creates one workspace per selected family with `create-package`'s manifest
  * and moves the family's component directories and the modules `families.json` gives it.
  *
+ * A test that reads a file of a workspace its own does not declare, by a relative path or through
+ * the `cinderSource` helpers (`lib/cross-package-reads.ts`), names a dependency no manifest holds,
+ * so Turborepo cannot know to run it when that file changes. The `examples` stage sends such a test
+ * of a layer's family to the examples workspace with the cross-family tests, and the `reads` stage
+ * (`bun .../extract-families.ts reads`) does the same for the tests the family workspaces already
+ * hold.
+ *
  * Both stages then rewrite what pointed at the old places: every relative import, export, dynamic
  * import, `@import` and `mock.module` specifier, resolved where its file was before the move;
  * every package specifier that names a moved file; every path a file builds from
@@ -59,6 +66,7 @@ import {
   isTestFile,
   REPOSITORY_ROOT,
 } from './derive-families.ts';
+import { componentsWorkspaceOf, unreadableReads } from './lib/cross-package-reads.ts';
 
 const CORE = 'components/core';
 const CORE_PACKAGE = '@lostgradient/cinder';
@@ -81,7 +89,9 @@ const UNREWRITTEN = new Set([
 ]);
 
 export type Stage =
-  { kind: 'examples'; layer: number } | { kind: 'families'; layer: number; half?: 1 | 2 };
+  | { kind: 'examples'; layer: number }
+  | { kind: 'families'; layer: number; half?: 1 | 2 }
+  | { kind: 'reads' };
 
 /** One workspace of the split: core, the examples, or a family. */
 interface Workspace {
@@ -450,7 +460,8 @@ function rewriteFile(plan: Plan, file: string): void {
  * A repository-relative path. Not `cinder/components/core/...`, which names a file by the
  * repository's published name, in the layout of another checkout.
  */
-const REPOSITORY_PATH = /(?<!\bcinder\/)components\/core\/(?:src|scripts)\/[\w.@/-]*[\w@-]/g;
+const REPOSITORY_PATH =
+  /(?<!\bcinder\/)components\/[a-z][a-z0-9-]*\/(?:src|scripts)\/[\w.@/-]*[\w@-]/g;
 /**
  * Display data, not a reference to a file: the paths an `ApprovalCard` example lists in
  * `filesTouched` are what the card renders, whatever files exist. A mention is display data when the
@@ -476,7 +487,7 @@ function rewriteMentions(plan: Plan, file: string): void {
     return;
   }
   const source = readFileSync(join(plan.root, file), 'utf8');
-  if (!source.includes('components/core/')) return;
+  if (!source.includes('components/')) return;
   const text = source.replace(REPOSITORY_PATH, (path, offset: number) => {
     if (isDisplayData(source, offset)) return path;
     // The longest prefix that names a file or directory.
@@ -592,6 +603,60 @@ function namedFiles(plan: Plan, local: string, content: string): string[] {
 }
 
 /**
+ * Whether a path a file of family `home` (still in core) reads belongs to what the family will
+ * hold or depend on: its own files, a family it declares, or anything outside core's component
+ * source. Core's own files are not: a family cannot depend on core.
+ */
+function readableFrom(
+  plan: Plan,
+  home: string,
+  ownerOf: (local: string) => string,
+): (path: string) => boolean {
+  const declared = new Set(plan.families.packages[home]?.dependencies ?? []);
+  return (path) => {
+    if (!path.startsWith(`${CORE}/`)) return true;
+    const exists = plan.before.has(path) || hasDirectory(plan, path);
+    if (!exists) return true;
+    const local = coreLocal(path);
+    const owner = ownerOf(plan.before.has(path) ? local : `${local}/`);
+    return (
+      owner === home ||
+      declared.has(owner) ||
+      !['core', ...Object.keys(plan.families.packages)].includes(owner)
+    );
+  };
+}
+
+/**
+ * The reads stage's moves: each test of a family workspace that reads a file of a workspace the
+ * family does not declare moves to the examples workspace, which depends on every family through
+ * core and so may read any of them. The planner of the examples stage applies the same rule to a
+ * family's tests while they are still in core.
+ */
+function planReads(plan: Plan): void {
+  for (const workspace of plan.workspaces.values()) {
+    if (plan.families.packages[workspace.name]?.kind !== 'family') continue;
+    const manifest = readJson<Manifest>(plan.root, `${workspace.directory}/package.json`);
+    const declared = new Set(
+      Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })
+        .filter((name) => name.startsWith(SCOPE))
+        .map((name) => name.slice(SCOPE.length)),
+    );
+    for (const file of plan.before) {
+      if (!file.startsWith(`${workspace.directory}/src/`) || !isTestFile(file)) continue;
+      if (!CODE_FILE.test(file)) continue;
+      const reads = unreadableReads(readFileSync(join(plan.root, file), 'utf8'), file, (path) => {
+        const target = componentsWorkspaceOf(path);
+        return target === undefined || target === workspace.name || declared.has(target);
+      });
+      if (reads.length === 0) continue;
+      plan.moves.set(file, `${EXAMPLES}/${file.slice(workspace.directory.length + 1)}`);
+      plan.log.push(`${file}: reads ${reads.join(', ')}`);
+    }
+  }
+}
+
+/**
  * The examples stage's moves: every `examples/` directory of a core component; every test that
  * imports an example or mounts them all; and each test or fixture of the layer's families that
  * needs core, or a family extracted after its own, with the tests that import or build it.
@@ -639,6 +704,11 @@ function planExamples(plan: Plan, layer: number): void {
       const file = queue.shift() as string;
       const text = read(file);
       if (/(['"])@lostgradient\/cinder(?:\/[^'"]*)?\1/.test(text)) needsLater = true;
+      // A path it reads that its family will not hold or depend on is a dependency no manifest
+      // declares: only the examples workspace may read across families.
+      if (unreadableReads(text, `${CORE}/${file}`, readableFrom(plan, home, ownerOf)).length > 0) {
+        needsLater = true;
+      }
       for (const target of localImports(plan, file, text)) {
         if (seen.has(target)) continue;
         seen.add(target);
@@ -870,6 +940,46 @@ function familyManifest(name: string, lanes: { fast: boolean; slow: boolean }): 
       'lint:fix': scripts['lint:fix'] ?? '',
     },
   };
+}
+
+/**
+ * Brings a workspace's test scripts, and the commands its README lists, in line with the tests it
+ * holds after a move: a lane with no test gets no script (`bun test` fails when it finds none),
+ * and a lane with one gets the script every workspace of the split shares.
+ */
+function syncTestScripts(plan: Plan, workspace: Workspace): void {
+  const path = `${workspace.directory}/package.json`;
+  const manifest = readJson<Manifest>(plan.root, path);
+  const tests = [
+    ...new Bun.Glob('src/**/*.test.ts').scanSync({ cwd: join(plan.root, workspace.directory) }),
+  ];
+  const isSlow = (file: string) => /\.(?:slow|integration)\.test\.ts$/.test(file);
+  const lanes = { fast: tests.some((file) => !isSlow(file)), slow: tests.some(isSlow) };
+  const shared = examplesManifest().scripts ?? {};
+  const scripts: Record<string, string> = {};
+  for (const [name, command] of Object.entries(manifest.scripts ?? {})) {
+    if (name === 'test' && !lanes.fast) continue;
+    if (name === 'test:slow' && !lanes.slow) continue;
+    scripts[name] = command;
+    if (name === 'test' && lanes.slow && manifest.scripts?.['test:slow'] === undefined) {
+      scripts['test:slow'] = shared['test:slow'] ?? '';
+    }
+  }
+  if (lanes.fast && scripts['test'] === undefined) scripts['test'] = shared['test'] ?? '';
+  if (lanes.slow && scripts['test:slow'] === undefined) {
+    scripts['test:slow'] = shared['test:slow'] ?? '';
+  }
+  manifest.scripts = scripts;
+  writeText(plan, path, `${JSON.stringify(manifest, null, 2)}\n`);
+  const readme = `${workspace.directory}/README.md`;
+  if (existsSync(join(plan.root, readme))) {
+    const text = readFileSync(join(plan.root, readme), 'utf8');
+    const updated = text.replace(
+      /```bash\n(?:bun run [^\n]+\n)+```/,
+      readmeCommands(lanes).slice(readmeCommands(lanes).indexOf('```bash')).trimEnd(),
+    );
+    writeText(plan, readme, updated);
+  }
 }
 
 function scaffold(plan: Plan, workspace: Workspace): void {
@@ -1159,31 +1269,50 @@ function writeToolingExports(plan: Plan): void {
 
 /** Moves each allowlist entry whose file moved to the allowlist of the package that holds it. */
 function shardAllowlists(plan: Plan): void {
-  const source = `${CORE}/${ALLOWLIST}`;
-  if (!existsSync(join(plan.root, source))) return;
-  const core = readJson<{ description: string; entries: { file: string }[] }>(plan.root, source);
-  const kept: { file: string }[] = [];
-  const moved = new Map<string, { file: string }[]>();
-  for (const entry of core.entries) {
-    const target = plan.moves.get(`${CORE}/${entry.file}`);
-    const workspace = target === undefined ? undefined : holder(plan, target);
-    if (workspace === undefined || workspace.name === 'core') {
-      kept.push(entry);
-      continue;
+  // Each workspace's allowlist is read before any is written, so an entry moves once.
+  const sources = [...plan.workspaces.values()]
+    .filter((workspace) => existsSync(join(plan.root, workspace.directory, ALLOWLIST)))
+    .map((workspace) => ({
+      directory: workspace.directory,
+      allowlist: readJson<{ description: string; entries: { file: string }[] }>(
+        plan.root,
+        `${workspace.directory}/${ALLOWLIST}`,
+      ),
+    }));
+  const arrivals = new Map<string, { description: string; entries: { file: string }[] }>();
+  const kept = new Map<string, { file: string }[]>();
+  for (const { directory, allowlist } of sources) {
+    for (const entry of allowlist.entries) {
+      const target = plan.moves.get(`${directory}/${entry.file}`);
+      const workspace = target === undefined ? undefined : holder(plan, target);
+      if (target === undefined || workspace === undefined || workspace.directory === directory) {
+        kept.set(directory, [...(kept.get(directory) ?? []), entry]);
+        continue;
+      }
+      const arrival = arrivals.get(workspace.directory) ?? {
+        description: allowlist.description,
+        entries: [],
+      };
+      arrival.entries.push({ ...entry, file: target.slice(workspace.directory.length + 1) });
+      arrivals.set(workspace.directory, arrival);
     }
-    moved.set(workspace.directory, [...(moved.get(workspace.directory) ?? []), entry]);
   }
-  if (moved.size === 0) return;
-  writeText(plan, source, `${JSON.stringify({ ...core, entries: kept }, null, 2)}\n`);
-  for (const [directory, entries] of moved) {
-    const path = `${directory}/${ALLOWLIST}`;
-    const existing = existsSync(join(plan.root, path))
-      ? readJson<{ entries: { file: string }[] }>(plan.root, path).entries
-      : [];
+  if (arrivals.size === 0) return;
+  for (const { directory, allowlist } of sources) {
+    const entries = [...(kept.get(directory) ?? []), ...(arrivals.get(directory)?.entries ?? [])];
+    if (entries.length === allowlist.entries.length && !arrivals.has(directory)) continue;
     writeText(
       plan,
-      path,
-      `${JSON.stringify({ description: core.description, entries: [...existing, ...entries] }, null, 2)}\n`,
+      `${directory}/${ALLOWLIST}`,
+      `${JSON.stringify({ ...allowlist, entries }, null, 2)}\n`,
+    );
+    arrivals.delete(directory);
+  }
+  for (const [directory, { description, entries }] of arrivals) {
+    writeText(
+      plan,
+      `${directory}/${ALLOWLIST}`,
+      `${JSON.stringify({ description, entries }, null, 2)}\n`,
     );
   }
 }
@@ -1347,9 +1476,10 @@ function applyMoves(plan: Plan): void {
   // Remove the directories the moves emptied.
   const directories = new Set<string>();
   for (const from of plan.moves.keys()) {
+    // Up to, not including, the workspace's own directory.
     for (
       let directory = posix.dirname(from);
-      directory.startsWith(`${CORE}/`);
+      directory.split('/').length > 2 && directory.startsWith('components/');
       directory = posix.dirname(directory)
     ) {
       directories.add(directory);
@@ -1401,6 +1531,8 @@ export async function extract(
       packageName: EXAMPLES_PACKAGE,
     });
     planExamples(plan, stage.layer);
+  } else if (stage.kind === 'reads') {
+    planReads(plan);
   } else {
     for (const name of plan.selected) {
       plan.workspaces.set(name, {
@@ -1418,6 +1550,15 @@ export async function extract(
   }
 
   const created = stage.kind === 'examples' ? ['examples'] : plan.selected;
+  // The workspaces a move empties of a test or fills with one: their manifests follow their files.
+  const changed = new Set<string>();
+  if (stage.kind === 'reads') {
+    changed.add('examples');
+    for (const from of plan.moves.keys()) {
+      const name = /^components\/([^/]+)\//.exec(from)?.[1];
+      if (name !== undefined) changed.add(name);
+    }
+  }
   if (stage.kind === 'families') recordCssOrder(plan);
   for (const name of created) scaffold(plan, plan.workspaces.get(name) as Workspace);
   applyMoves(plan);
@@ -1436,8 +1577,15 @@ export async function extract(
   const ranges = knownRanges(plan);
   for (const workspace of plan.workspaces.values()) {
     if (workspace.name === 'core' || workspace.exactExports === true) continue;
-    if (!created.includes(workspace.name) && !plan.exportPatterns.has(workspace.name)) continue;
+    if (
+      !created.includes(workspace.name) &&
+      !changed.has(workspace.name) &&
+      !plan.exportPatterns.has(workspace.name)
+    ) {
+      continue;
+    }
     writeManifest(plan, workspace, ranges);
+    if (changed.has(workspace.name)) syncTestScripts(plan, workspace);
   }
   writeCoreManifest(plan);
   writeToolingExports(plan);
@@ -1507,17 +1655,22 @@ async function main(argv: string[]): Promise<number> {
   });
   const kind = positionals[0];
   const layer = Number(values.layer ?? Number.NaN);
-  if ((kind !== 'examples' && kind !== 'families') || !Number.isInteger(layer)) {
+  if (
+    (kind !== 'reads' && kind !== 'examples' && kind !== 'families') ||
+    (kind !== 'reads' && !Number.isInteger(layer))
+  ) {
     process.stderr.write(
-      'Usage: extract-families.ts <examples|families> --layer <n> [--half 1|2] [--dry-run]\n',
+      'Usage: extract-families.ts <examples|families> --layer <n> [--half 1|2] [--dry-run]\n       extract-families.ts reads [--dry-run]\n',
     );
     return 2;
   }
   const half = values.half === undefined ? undefined : (Number(values.half) as 1 | 2);
   const stage: Stage =
-    kind === 'examples'
-      ? { kind, layer }
-      : { kind, layer, ...(half === undefined ? {} : { half }) };
+    kind === 'reads'
+      ? { kind }
+      : kind === 'examples'
+        ? { kind, layer }
+        : { kind, layer, ...(half === undefined ? {} : { half }) };
   const result = await extract(REPOSITORY_ROOT, stage, {
     dryRun: values['dry-run'],
     install: !values['no-install'],

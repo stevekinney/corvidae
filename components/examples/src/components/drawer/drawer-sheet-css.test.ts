@@ -2,7 +2,9 @@ import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { describe, expect, test } from 'bun:test';
 import { parse } from 'postcss';
 
-const drawerCss = await Bun.file(new URL('./drawer.css', import.meta.url)).text();
+const drawerCss = await Bun.file(
+  new URL('../../../../drawer/src/components/drawer/drawer.css', import.meta.url),
+).text();
 
 /**
  * The last value any rule with this exact selector gives the property, outside the media queries

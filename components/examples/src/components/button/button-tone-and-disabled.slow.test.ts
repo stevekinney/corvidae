@@ -11,7 +11,7 @@ import { expect, test } from 'bun:test';
 
 import { cinderSourceDirectories } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 
-import { retoningSelectors } from './button-retoning.test-support.ts';
+import { retoningSelectors } from '@lostgradient/button/components/button/button-retoning.test-support.ts';
 
 test('no Cinder stylesheet re-tones a Button from a tone, variant or status ancestor', () => {
   const offenders: string[] = [];

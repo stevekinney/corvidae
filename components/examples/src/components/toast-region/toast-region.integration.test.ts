@@ -13,9 +13,13 @@ setupHappyDom();
 
 const { cleanup, fireEvent, render, waitFor } = await import('@testing-library/svelte');
 const { createRawSnippet, tick, flushSync } = await import('svelte');
-const { default: Wrapper } = await import('../../test/fixtures/toast-fixture.svelte');
+const { default: Wrapper } =
+  await import('@lostgradient/toast-region/test/fixtures/toast-fixture.svelte');
 
-const TOAST_REGION_SOURCE = join(import.meta.dir, 'toast-region.svelte');
+const TOAST_REGION_SOURCE = join(
+  import.meta.dir,
+  '../../../../toast-region/src/components/toast-region/toast-region.svelte',
+);
 const REPOSITORY_ROOT = join(import.meta.dir, '../../../../core');
 // Resolve Svelte's server index from this process so the SSR subprocess works
 // regardless of where `node_modules` lives — in a git worktree it is hoisted to
@@ -1222,7 +1226,12 @@ describe('toast variant icons', () => {
     // The unrelated dismiss-button "X" icon is out of scope for this item and keeps
     // its own literal <svg> (it carries `aria-hidden="true"` directly, so this
     // targeted string does not match it).
-    const source = await Bun.file(new URL('./toast-region.svelte', import.meta.url)).text();
+    const source = await Bun.file(
+      new URL(
+        '../../../../toast-region/src/components/toast-region/toast-region.svelte',
+        import.meta.url,
+      ),
+    ).text();
     expect(source).not.toContain('<svg viewBox="0 0 20 20" fill="currentColor">');
     expect(source).toMatch(
       /import\s+CircleCheck\s+from\s+['"]@lucide\/svelte\/icons\/circle-check['"]/,

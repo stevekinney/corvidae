@@ -18,11 +18,16 @@ setupHappyDom();
 
 const { cleanup, fireEvent, render, waitFor } = await import('@testing-library/svelte');
 const { flushSync } = await import('svelte');
-const { default: FilterBar } = await import('./filter-bar.svelte');
-const { foldableFacetKeys, isCollapsible } = await import('./filter-bar.utilities.ts');
+const { default: FilterBar } =
+  await import('@lostgradient/filter-bar/components/filter-bar/filter-bar.svelte');
+const { foldableFacetKeys, isCollapsible } =
+  await import('@lostgradient/filter-bar/components/filter-bar/filter-bar.utilities.ts');
 const { declarationsFor } = await import('@lostgradient/component-tooling/test/css.ts');
 
-const filterBarCss = readFileSync(new URL('./filter-bar.css', import.meta.url), 'utf8');
+const filterBarCss = readFileSync(
+  new URL('../../../../filter-bar/src/components/filter-bar/filter-bar.css', import.meta.url),
+  'utf8',
+);
 
 beforeEach(() => document.body.replaceChildren());
 afterEach(() => cleanup());

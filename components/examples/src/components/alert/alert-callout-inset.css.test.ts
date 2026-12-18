@@ -24,7 +24,10 @@ function inlinePadding(stylesheetUrl: URL, selector: string): string | undefined
 }
 
 describe('Alert and Callout inline padding', () => {
-  const alert = inlinePadding(new URL('./alert.css', import.meta.url), '.cinder-alert');
+  const alert = inlinePadding(
+    new URL('../../../../alert/src/components/alert/alert.css', import.meta.url),
+    '.cinder-alert',
+  );
   const callout = inlinePadding(
     new URL('../../../../callout/src/components/callout/callout.css', import.meta.url),
     '.cinder-callout',

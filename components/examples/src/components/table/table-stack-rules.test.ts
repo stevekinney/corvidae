@@ -8,15 +8,20 @@ import { describe, expect, test } from 'bun:test';
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { parse } from 'postcss';
 
-import { stackStyle, stylesheetCoversLength } from './table-stack-rules.ts';
+import {
+  stackStyle,
+  stylesheetCoversLength,
+} from '@lostgradient/table/components/table/table-stack-rules.ts';
 import {
   containerRules,
   DEFAULT_QUERIES,
   stackDeclarations,
   stylesheetStackRules,
-} from './table-stack.test-support.ts';
+} from '@lostgradient/table/components/table/table-stack.test-support.ts';
 
-const tableCss = await Bun.file(new URL('./table.css', import.meta.url)).text();
+const tableCss = await Bun.file(
+  new URL('../../../../table/src/components/table/table.css', import.meta.url),
+).text();
 const dataTableCss = await Bun.file(
   new URL('../../../../data-table/src/components/data-table/data-table.css', import.meta.url),
 ).text();
