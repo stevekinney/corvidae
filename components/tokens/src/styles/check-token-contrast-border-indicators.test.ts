@@ -217,7 +217,7 @@ describe('the warning indicator clears 3:1 on every surface a lone dot sits on',
   // bare solid.
   it('FeedEvent warning dot fills with the warning solid deepened toward the text colour', () => {
     const body = ruleBody(
-      readFileSync(join(componentsDirectory, 'feed-event/feed-event.css'), 'utf8'),
+      readFileSync(cinderSource('components', 'feed-event/feed-event.css'), 'utf8'),
       "[data-cinder-tone='warning'] .cinder-feed-event-dot {",
     );
     expect(body).toMatch(

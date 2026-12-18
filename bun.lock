@@ -229,7 +229,6 @@
       "name": "@lostgradient/alert",
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
-        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {

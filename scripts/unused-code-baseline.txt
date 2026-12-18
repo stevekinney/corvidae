@@ -4118,5 +4118,5 @@
 ["files","components/examples/src/components/dropdown/examples/open-menu.example.svelte","components/examples/src/components/dropdown/examples/open-menu.example.svelte"]
 ["files","components/examples/src/components/speed-dial/examples/open-actions.example.svelte","components/examples/src/components/speed-dial/examples/open-actions.example.svelte"]
 ["files","components/examples/src/components/command-menu/examples/open-menu.example.svelte","components/examples/src/components/command-menu/examples/open-menu.example.svelte"]
-["files","components/core/src/test/fixtures/toast-effect-fixture.svelte","components/core/src/test/fixtures/toast-effect-fixture.svelte"]
-["files","components/core/src/test/fixtures/toast-effect-probe.svelte","components/core/src/test/fixtures/toast-effect-probe.svelte"]
+["files","components/toast-region/src/test/fixtures/toast-effect-fixture.svelte","components/toast-region/src/test/fixtures/toast-effect-fixture.svelte"]
+["files","components/toast-region/src/test/fixtures/toast-effect-probe.svelte","components/toast-region/src/test/fixtures/toast-effect-probe.svelte"]
