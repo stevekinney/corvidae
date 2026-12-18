@@ -249,10 +249,11 @@ test.describe('scale presets', () => {
       .click();
     await expect(page.getByTestId('presets-spacing-result')).toContainText('No change');
 
-    // Compact's values are now explicit overrides, so replacing them takes an explicit choice.
+    // Compact wrote its values as overrides, but a preset's values are not ones the person typed:
+    // the next preset replaces them without a choice per row (UX audit B7, PR #1774's review).
     await spacing(page).getByRole('button', { name: 'Comfortable (1.25)' }).click();
-    await expect(proposal(page).locator('tr[data-status="overridden"]')).toHaveCount(18);
-    await spacing(page).getByRole('button', { name: 'Select all rows' }).click();
+    await expect(proposal(page).locator('tr[data-status="preset"]')).toHaveCount(18);
+    await expect(proposal(page).locator('tr[data-status="overridden"]')).toHaveCount(0);
     await spacing(page)
       .getByRole('button', { name: /^Apply( to \d+ tokens?)?$/ })
       .click();
