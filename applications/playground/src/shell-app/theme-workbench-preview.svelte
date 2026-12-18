@@ -26,6 +26,7 @@
   import { catalogueRowByPath, catalogueRowByProperty } from './theme-builder-catalogue.ts';
   import { MARK_MILLISECONDS } from './theme-preview-change-marks.ts';
   import { ThemePreviewHost } from './theme-preview-host.ts';
+  import { useWebFonts } from './theme-web-fonts-store.svelte.ts';
   import ThemePreviewNote from './theme-preview-note.svelte';
   import {
     THEME_PREVIEW_MOTIONS,
@@ -78,6 +79,8 @@
       `${previewPath ?? '/theme-builder/preview'}?scene=${encodeURIComponent(workbench.sceneId)}`,
   );
 
+  const webFonts = useWebFonts();
+
   const host = new ThemePreviewHost({
     frameWindow: () => frame?.contentWindow ?? null,
     origin: typeof window === 'undefined' ? '' : window.location.origin,
@@ -123,6 +126,7 @@
       context: workbench.context,
       sceneId: workbench.sceneId,
       properties: workbench.properties,
+      fonts: webFonts?.ready ?? [],
     });
   }
 
@@ -138,6 +142,17 @@
     void workbench.openedRevision;
     void frame;
     untrack(sendCurrentState);
+  });
+
+  // Loading or dropping a Google font is not an edit: it asks for a new revision of its own, so
+  // the frame, which ignores a revision it has seen, takes the new list.
+  let fontsSent: string | null = null;
+  $effect(() => {
+    const families = (webFonts?.ready ?? []).join('\n');
+    untrack(() => {
+      if (fontsSent !== null && families !== fontsSent) workbench.refreshPreview();
+      fontsSent = families;
+    });
   });
 
   /*

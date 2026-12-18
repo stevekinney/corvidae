@@ -26,6 +26,7 @@
   import { observeLayout, type WorkbenchLayout } from './theme-workbench-layout.ts';
   import ThemeWorkbenchPreview from './theme-workbench-preview.svelte';
   import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
+  import { provideWebFonts, ThemeWebFonts } from './theme-web-fonts-store.svelte.ts';
   import ThemeWorkbenchToolbar from './theme-workbench-toolbar.svelte';
 
   type Props = {
@@ -38,6 +39,13 @@
     controller?: ThemeBuilderController;
   };
   let { workbench = new ThemeWorkbenchState(), editor, previewPath, controller }: Props = $props();
+
+  // The open theme's Google fonts (UX audit B9), for the font field and the preview.
+  const webFonts = new ThemeWebFonts();
+  provideWebFonts(webFonts);
+  $effect(() => {
+    webFonts.open(controller?.library.activeId ?? null);
+  });
 
   let layout = $state<WorkbenchLayout>('desktop');
   let announcement = $state('');

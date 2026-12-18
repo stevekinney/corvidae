@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -750,4 +752,100 @@ test('C9: Everything’s headings say something no label repeats, and the callou
   const steps = await box('steps/status');
   expect(steps.x).toBeGreaterThan(callouts.x + callouts.width);
   expect(steps.y).toBeLessThan(callouts.y + callouts.height);
+});
+
+// UX audit B9 (owner decision 2026-12-17, Google Fonts only): a family this device lacks loads
+// from Google Fonts on request, in the builder and the preview, stays with the theme in this
+// browser, and the exported CSS starts by loading it. Google's hosts are answered here, so the
+// test never leaves the machine; the face is a font this machine already has.
+test('B9: Load from Google Fonts loads a missing family, keeps it, and exports its @import', async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  await page.route('https://fonts.googleapis.com/**', async (route) => {
+    const url = route.request().url();
+    asked.push(url);
+    if (!url.includes('family=Harbor+Serif')) {
+      await route.fulfill({ status: 400, body: 'No such family' });
+      return;
+    }
+    await route.fulfill({
+      contentType: 'text/css',
+      body: '@font-face { font-family: "Harbor Serif"; src: local("Georgia"), local("Times New Roman"), local("DejaVu Serif"); font-weight: 100 900; }',
+    });
+  });
+  await openBuilder(page, DESKTOP);
+  // Nothing is asked of Google until someone chooses Load.
+  expect(asked).toEqual([]);
+  await selectToken(page, 'Foundations', 'font.sans');
+  const families = page.getByLabel('Font families');
+  await families.fill(`Harbor Serif, ${await families.inputValue()}`);
+  await families.press('Enter');
+  await expect(page.getByTestId('stack-font.sans')).toContainText('Harbor Serif');
+  await waitForPreviewApplied(page);
+  await expect(page.getByTestId('environment-dependent').first()).toContainText('Harbor Serif');
+  // Only a family ahead of the first one this device has is offered: one after system-ui, such
+  // as Segoe UI, would never be drawn.
+  await expect(page.getByTestId('load-web-font')).toHaveCount(1);
+  await page.getByTestId('load-web-font').first().click();
+  await expect(page.getByTestId('web-font')).toContainText(
+    'Harbor Serif loads from Google Fonts, here and in the exported CSS.',
+  );
+  expect(asked[0]).toBe(
+    'https://fonts.googleapis.com/css2?family=Harbor+Serif:wght@400;500;600;700&display=swap',
+  );
+
+  // The preview loads it too, and draws its text in it.
+  const frame = await previewFrame(page);
+  await expect(frame.locator('link[data-web-font="Harbor Serif"]')).toHaveCount(1);
+  await expect
+    .poll(() => frame.evaluate(() => document.fonts.check('16px "Harbor Serif"')))
+    .toBe(true);
+
+  // It stays with the theme across a reload.
+  await expect(page.getByTestId('save-state')).toHaveText('Saved locally');
+  await page.reload();
+  await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+  await selectToken(page, 'Foundations', 'font.sans');
+  await expect(page.getByTestId('web-font')).toContainText('Harbor Serif');
+  const reloaded = await previewFrame(page);
+  await expect(reloaded.locator('link[data-web-font="Harbor Serif"]')).toHaveCount(1);
+
+  // The exported CSS starts by loading it, and Export says so.
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export theme' });
+  await expect(dialog.getByTestId('export-base')).toBeVisible({ timeout: 60_000 });
+  await expect(dialog.getByTestId('export-web-fonts')).toContainText(
+    'The file starts by loading Harbor Serif from Google Fonts.',
+  );
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: /^Download CSS/ }).click();
+  const file = await download;
+  const path = await file.path();
+  const css = await readFile(path, 'utf8');
+  expect(
+    css.startsWith('@import url("https://fonts.googleapis.com/css2?family=Harbor+Serif:'),
+  ).toBe(true);
+  await page.keyboard.press('Escape');
+
+  // A family Google does not have says so; Stop loading forgets it.
+  await families.fill(`Nope Sans, ${await families.inputValue()}`);
+  await families.press('Enter');
+  await page.getByTestId('load-web-font').first().click();
+  await expect(page.getByTestId('web-font').filter({ hasText: 'Nope Sans' })).toContainText(
+    'Google Fonts has no family by that name',
+  );
+  // The browser reports Google's answer for that name, once, from the builder; the preview is
+  // never asked for a family that did not load. Only that report is expected.
+  const answered = problems.filter((problem) => problem.includes('status of 400'));
+  expect(answered).toHaveLength(1);
+  problems = problems.filter((problem) => !answered.includes(problem));
+  await expect(reloaded.locator('link[data-web-font="Nope Sans"]')).toHaveCount(0);
+  await page
+    .getByTestId('web-font')
+    .filter({ hasText: 'Harbor Serif' })
+    .locator('xpath=..')
+    .getByRole('button', { name: 'Stop loading' })
+    .click();
+  await expect(reloaded.locator('link[data-web-font="Harbor Serif"]')).toHaveCount(0);
 });

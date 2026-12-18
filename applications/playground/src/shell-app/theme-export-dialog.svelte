@@ -265,6 +265,11 @@ import './{artifact.files[0].filename}';</code
                   >@import '@lostgradient/cinder/styles/index.css';
 @import './{artifact.files[0].filename}';</code
                 ></pre>
+              {#if (snapshot?.webFonts ?? []).length > 0}
+                <p class="export__usage-label" data-testid="export-web-fonts">
+                  The file starts by loading {(snapshot?.webFonts ?? []).join(', ')} from Google Fonts.
+                </p>
+              {/if}
             {/if}
             <Collapsible
               variant="flat"

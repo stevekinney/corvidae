@@ -172,6 +172,11 @@ export class ThemeWorkbenchState {
     this.revision += 1;
   }
 
+  /** Send the preview the same state again, as a new revision: something outside it changed. */
+  refreshPreview(): void {
+    this.revision += 1;
+  }
+
   /** The context the controls show: the pending change if there is one, else the applied one. */
   get requestedContext(): ThemePreviewContext {
     return this.pendingContext ?? this.context;

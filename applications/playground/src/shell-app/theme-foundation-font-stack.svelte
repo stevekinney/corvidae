@@ -3,11 +3,12 @@
    * The font stack editor (COR-489): one comma-separated field, first choice first, so a brand
    * font goes at the front by typing it there (UX audit B9: seven boxed rows, each with Move up,
    * Move down and Remove, and a new family added after sans-serif). Only fonts the browser
-   * already has are drawn and nothing is fetched or uploaded; a named family this browser cannot
-   * find is flagged "environment-dependent" under the field, and `environmentDependentFamilies`
-   * is the same hook the export and report surfaces use.
+   * already has are drawn, and nothing is fetched or uploaded unless someone loads a family from
+   * Google Fonts (UX audit B9). A named family this browser cannot find is flagged
+   * "environment-dependent" under the field, with Load from Google Fonts beside it inside the
+   * workbench; `environmentDependentFamilies` is the same hook the export and report surfaces use.
    */
-  import { Textarea } from '@lostgradient/cinder';
+  import { Button, Textarea } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
 
   import {
@@ -17,6 +18,8 @@
     type FontProbe,
   } from './theme-font-availability.ts';
   import type { FieldErrors, FoundationFields } from './theme-foundation-values.ts';
+  import { useWebFonts } from './theme-web-fonts-store.svelte.ts';
+  import { isGoogleFamilyName } from './theme-web-fonts.ts';
 
   type Stack = Extract<FoundationFields, { kind: 'fontFamily' }>;
 
@@ -67,9 +70,29 @@
       Object.entries(errors).find(([key]) => key.startsWith('family-'))?.[1] ??
       undefined,
   );
+  const webFonts = useWebFonts();
+  const loading = (family: string): boolean =>
+    webFonts?.families.some((loaded) => loaded.toLowerCase() === family.toLowerCase()) ?? false;
   const missing = $derived(
-    fields.families.filter((family) => !isGenericFamily(family) && !probe(family)),
+    fields.families.filter(
+      (family) => !isGenericFamily(family) && !loading(family) && !probe(family),
+    ),
   );
+  const fromGoogle = $derived(fields.families.filter((family) => loading(family)));
+  // Loading a family only changes what is drawn when it comes before the first one this device
+  // has: after system-ui, a missing Segoe UI is never reached, so it gets no Load button.
+  const reached = $derived.by(() => {
+    const first = fields.families.findIndex(
+      (family) => isGenericFamily(family) || loading(family) || probe(family),
+    );
+    return new Set(first === -1 ? fields.families : fields.families.slice(0, first));
+  });
+
+  const WEB_FONT_WORDS = {
+    loading: 'is loading from Google Fonts.',
+    loaded: 'loads from Google Fonts, here and in the exported CSS.',
+    failed: 'didn’t load: Google Fonts has no family by that name.',
+  } as const;
 
   // Enter applies, as in every other field of the editor; a family list never needs a new line.
   function keydown(event: KeyboardEvent): void {
@@ -99,16 +122,54 @@
     />
   </div>
   {#each missing as family (family)}
-    <p class="stack__notice" data-testid="environment-dependent">
-      <strong>{family}</strong>: {ENVIRONMENT_DEPENDENT_NOTICE}
-    </p>
+    <div class="stack__row">
+      <p class="stack__notice" data-testid="environment-dependent">
+        <strong>{family}</strong>: {ENVIRONMENT_DEPENDENT_NOTICE}
+      </p>
+      {#if webFonts !== null && reached.has(family) && isGoogleFamilyName(family)}
+        <Button
+          variant="secondary"
+          size="sm"
+          {disabled}
+          onclick={() => webFonts.load(family)}
+          data-testid="load-web-font"
+        >
+          Load from Google Fonts
+        </Button>
+      {/if}
+    </div>
   {/each}
+  {#if webFonts !== null}
+    {#each fromGoogle as family (family)}
+      <div class="stack__row">
+        <p class="stack__notice" data-testid="web-font" role="status">
+          <strong>{family}</strong>
+          {WEB_FONT_WORDS[webFonts.states[family] ?? 'loading']}
+        </p>
+        <Button variant="ghost" size="sm" {disabled} onclick={() => webFonts.unload(family)}>
+          Stop loading
+        </Button>
+      </div>
+    {/each}
+  {/if}
 </div>
 
 <style>
   .stack {
     display: grid;
     gap: 4px;
+    min-width: 0;
+  }
+  /* The words, then the action at the row's end; the action wraps under them when narrow. */
+  .stack__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+  .stack__row .stack__notice {
+    flex: 1 1 14rem;
     min-width: 0;
   }
   .stack__notice {

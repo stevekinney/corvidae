@@ -1,3 +1,4 @@
+import { webFontList } from './theme-web-fonts.ts';
 /**
  * The parent-to-frame protocol between the theme builder and its preview iframe.
  *
@@ -63,6 +64,8 @@ export type ThemePreviewApplyMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_TYP
   context: ThemePreviewContext;
   sceneId: string;
   properties: readonly ThemePreviewProperty[];
+  /** Google Fonts families the theme loads (UX audit B9); absent when it loads none. */
+  fonts?: readonly string[];
 };
 
 /** Drop every applied property, keeping only the context and scene. */
@@ -366,7 +369,22 @@ export function validateParentMessage(
   }
   const parsed = parseProperties(data['properties'], options.allowedProperties);
   if ('error' in parsed) return { status: 'rejected', error: parsed.error };
-  return { status: 'accepted', message: { ...base, type, properties: parsed.properties } };
+  const fonts = data['fonts'];
+  if (fonts === undefined) {
+    return { status: 'accepted', message: { ...base, type, properties: parsed.properties } };
+  }
+  // Only Google Fonts family names, each once: a name can never become a different URL.
+  if (
+    !Array.isArray(fonts) ||
+    webFontList(fonts).length !== fonts.length ||
+    fonts.length !== new Set(fonts).size
+  ) {
+    return reject('malformed-message', 'fonts must be Google Fonts family names, each once');
+  }
+  return {
+    status: 'accepted',
+    message: { ...base, type, properties: parsed.properties, fonts: fonts as string[] },
+  };
 }
 
 export type FrameMessageOptions = {
@@ -476,6 +494,7 @@ export function createApplyMessage(input: {
   context: ThemePreviewContext;
   sceneId: string;
   properties: readonly ThemePreviewProperty[];
+  fonts?: readonly string[];
 }): ThemePreviewApplyMessage {
   return {
     protocol: THEME_PREVIEW_PROTOCOL,

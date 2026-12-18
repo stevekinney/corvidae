@@ -21,6 +21,7 @@ import {
   type ThemePreviewContext,
 } from './theme-preview-message.ts';
 import { startPickMode } from './theme-preview-pick.ts';
+import { syncWebFontLinks } from './theme-web-fonts.ts';
 
 export type ThemePreviewFrameOptions = {
   window: Window;
@@ -95,6 +96,8 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     }
     const apply = (): void => {
       if (message.type === THEME_PREVIEW_MESSAGE_TYPES.apply) {
+        // The theme's Google fonts load beside its values (UX audit B9).
+        syncWebFontLinks(frameWindow.document, message.fonts ?? []);
         applier.apply(message.context, message.properties);
       } else {
         applier.reset(message.context);

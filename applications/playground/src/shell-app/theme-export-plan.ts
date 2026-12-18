@@ -28,6 +28,7 @@ import {
 } from './theme-export-report.ts';
 import type { ExportSnapshot } from './theme-export-snapshot.ts';
 import { renderTailwindAliases } from './theme-export-tailwind.ts';
+import { webFontImports } from './theme-web-fonts.ts';
 
 type ExportKind = 'source' | 'css' | 'tailwind' | 'portable' | 'portable-subset' | 'report';
 
@@ -92,9 +93,12 @@ function cssFile(snapshot: ExportSnapshot): ReportFile {
     // the slug is cut at 40 characters); the name is what a person recognizes, so it wins.
     filename: `${themeFileSlug(envelope.name)}.css`,
     mime: 'text/css',
-    text: renderThemeStylesheet(stylesheetProperties(snapshot), {
-      identity: `${envelope.name}, revision ${snapshot.revision}, Cinder ${envelope.base.packageVersion} ${envelope.base.sourceDigest}`,
-    }),
+    // The theme's Google fonts load first: an @import must come before every rule (UX audit B9).
+    text:
+      webFontImports(snapshot.webFonts ?? []) +
+      renderThemeStylesheet(stylesheetProperties(snapshot), {
+        identity: `${envelope.name}, revision ${snapshot.revision}, Cinder ${envelope.base.packageVersion} ${envelope.base.sourceDigest}`,
+      }),
   };
 }
 
