@@ -84,15 +84,29 @@ export async function workerScenarioOutcome(
   finished: string,
   ...extra: string[]
 ): Promise<{ outcome: unknown; verified: string[] }> {
+  return workerScenarioOutcomeOn('session-approval-worker', name, finished, ...extra);
+}
+
+/**
+ * Runs a scenario as {@link workerScenarioOutcome} does, whose Worker processes run the support
+ * file `worker`: the child-agent scenario's Workflow Worker (COR-3187), for one.
+ */
+export async function workerScenarioOutcomeOn(
+  worker: string,
+  name: string,
+  finished: string,
+  ...extra: string[]
+): Promise<{ outcome: unknown; verified: string[] }> {
   const progress = new Progress();
   let verified: string[] = [];
   const outcome = await guarded(name, progress, async () => {
-    verified = await runWorkerScenario(name, finished, progress, extra);
+    verified = await runWorkerScenario(worker, name, finished, progress, extra);
   });
   return { outcome, verified };
 }
 
 async function runWorkerScenario(
+  worker: string,
   name: string,
   finished: string,
   progress: Progress,
@@ -101,7 +115,7 @@ async function runWorkerScenario(
   const binary = await resolveNativeNode();
   const bundle = await bundleForNode([
     join(import.meta.dir, `${name}.test-support.ts`),
-    join(import.meta.dir, 'session-approval-worker.test-support.ts'),
+    join(import.meta.dir, `${worker}.test-support.ts`),
   ]);
   const workers: ReturnType<typeof spawnWithHangGuard>[] = [];
   try {
@@ -138,14 +152,11 @@ async function runWorkerScenario(
               line.slice(APPROVAL_WORKER_START.length),
             ) as string[];
             workers.push(
-              spawnWithHangGuard(
-                [binary, built('session-approval-worker.test-support'), ...workerArguments],
-                {
-                  stdin: 'pipe',
-                  stdout: 'ignore',
-                  stderr: 'pipe',
-                },
-              ),
+              spawnWithHangGuard([binary, built(`${worker}.test-support`), ...workerArguments], {
+                stdin: 'pipe',
+                stdout: 'ignore',
+                stderr: 'pipe',
+              }),
             );
             answer();
           } else if (line === APPROVAL_WORKER_KILL) {

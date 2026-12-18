@@ -309,6 +309,12 @@ export interface SettlementDependencies {
   readonly now?: () => number;
   /** The attempt's abort signal, read only before the attempt claims the call. */
   readonly signal: AbortSignal;
+  /**
+   * Answers the approved call again when an earlier attempt may have run it, for a tool whose call
+   * runs nothing, such as a child-run tool (COR-3187 correction 1), which saves no result to read
+   * back: `undefined` for any other tool, whose saved result is read instead.
+   */
+  readonly rerun?: (approval: HeldApproval, executed: unknown) => Promise<unknown> | undefined;
 }
 
 /** The name a settlement record carries where a saved result carries its tool's. */
@@ -457,7 +463,19 @@ async function runApproved(
   // Weft passes the reviewer's arguments to `resumeApproval` whenever the decision names them.
   const edited = Object.hasOwn(decision, 'arguments');
   const executed = edited ? decision.arguments : approval.arguments;
-  const mayHaveRun = () => savedApprovedResult(approval, executed, dependencies);
+  const mayHaveRun = async (): Promise<ToolExecutionResult> => {
+    const again = dependencies.rerun?.(approval, executed);
+    if (again === undefined) return savedApprovedResult(approval, executed, dependencies);
+    const answer = await again;
+    return {
+      callId: approval.callId,
+      toolCallId: approval.callId,
+      toolName: approval.toolName,
+      outcome: 'success',
+      content: typeof answer === 'string' ? answer : JSON.stringify(answer),
+      result: answer,
+    };
+  };
   const record = settlementRecord(request, dependencies);
   // An earlier attempt claimed the call, and may have run it.
   if (await record.begun()) return mayHaveRun();

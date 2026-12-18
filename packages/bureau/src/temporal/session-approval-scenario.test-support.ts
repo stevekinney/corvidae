@@ -232,7 +232,15 @@ function lossyActivities(): SessionActivities {
   return {
     ...real,
     bureauApprovalAgentStep: lose(real.bureauApprovalAgentStep, ['lost-ask']),
+    // A Run started since child agents runs its steps as `bureauDelegatingAgentStep` (COR-3187).
+    bureauDelegatingAgentStep: lose(real.bureauDelegatingAgentStep, ['lost-ask']),
     bureauSettleToolApproval: lose(real.bureauSettleToolApproval, [
+      'lost-safe',
+      'lost-unsafe',
+      'lost-purged',
+    ]),
+    // A Run started since child agents settles its decisions as this type (COR-3187).
+    bureauSettleDelegatingToolApproval: lose(real.bureauSettleDelegatingToolApproval, [
       'lost-safe',
       'lost-unsafe',
       'lost-purged',
@@ -279,14 +287,14 @@ function localActivities(): SessionActivities {
     holdSettlement: (id) => holds.get(id) ?? Promise.resolve(),
     holdEffect: (id) => effectHolds.get(id) ?? Promise.resolve(),
   });
-  return {
-    ...real,
-    bureauSettleToolApproval: async (request) => {
+  const abandoning =
+    (settle: SessionActivities['bureauSettleToolApproval']) =>
+    async (request: Parameters<SessionActivities['bureauSettleToolApproval']>[0]) => {
       const plan = abandonments.get(request.executionId);
       if (plan === undefined || Context.current().info.attempt !== 1) {
-        return real.bureauSettleToolApproval(request);
+        return settle(request);
       }
-      const running = real.bureauSettleToolApproval(request);
+      const running = settle(request);
       running.then(
         () => plan.ended.resolve('settled'),
         (error: unknown) => plan.ended.resolve((error as { type?: string }).type ?? String(error)),
@@ -300,7 +308,12 @@ function localActivities(): SessionActivities {
         'The Worker gave up on the attempt, which still runs.',
         'FIXTURE_ABANDONED',
       );
-    },
+    };
+  return {
+    ...real,
+    bureauSettleToolApproval: abandoning(real.bureauSettleToolApproval),
+    // A Run started since child agents settles its decisions as this type (COR-3187).
+    bureauSettleDelegatingToolApproval: abandoning(real.bureauSettleDelegatingToolApproval),
   };
 }
 

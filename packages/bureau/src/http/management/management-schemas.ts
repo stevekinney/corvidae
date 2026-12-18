@@ -191,7 +191,8 @@ export const taskViewSchema = z.object({
   stalledSince: z.string().nullable(),
   /**
    * Why a failed task failed (COR-2531), or `null` for a task that did not fail and for a failure
-   * nothing described. `step` is the step it failed at (its index and a label: the failing tool's
+   * nothing described. The exception is a completed Temporal Run whose result was not read, which
+   * carries `{ errorCode: 'RESULT_UNREAD' }` and `null` elsewhere, never a plain `null`. `step` is the step it failed at (its index and a label: the failing tool's
    * name, `model` for a model step, or for a workflow run the engine's `failedStep.label`),
    * `errorCode` and `errorKind` are the run's error identifiers, and `toolCall` names the tool and
    * the call that failed. It never holds a tool's arguments or error text: the text is
