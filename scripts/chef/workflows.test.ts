@@ -922,7 +922,7 @@ describe('workflow scripts', () => {
   for (const path of [
     'applications/interborough/src/routes/runs/+page.svelte',
     'applications/interborough/src/styles/tokens.css',
-    'components/button/src/components/button/button.svelte',
+    'components/core/src/components/button/button.svelte',
   ]) {
     test(`deliver-issue.js gives interface work to Opus when the issue owns ${path}`, async () => {
       for (const where of ['args', 'brief']) {

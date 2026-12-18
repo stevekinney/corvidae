@@ -1521,7 +1521,7 @@ test('lands the real Health visual plan without importing behavioral-only specif
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test.each([
   [SHARED_PATHS[0]!, true],
-  ['components/button/src/components/button/button.svelte', false],
+  ['components/core/src/components/button/button.svelte', false],
 ] as const)(
   'requires exact, nonempty and symmetric fixture evidence for %s',
   async (path, shared) => {
@@ -1754,7 +1754,7 @@ test('witnesses a changed component by the fixture review, a capture, or both, a
   const comparison = withComparisonArtifacts();
   try {
     const { baseline, head } = comparison;
-    const path = 'components/data-grid/src/components/data-grid/_internal/column-model.svelte.ts';
+    const path = 'components/core/src/components/data-grid/_internal/column-model.svelte.ts';
     const paths = [path];
     const slug = 'data-grid';
     const selected = captureScope(baseline, head, paths);
@@ -1862,8 +1862,8 @@ test.each([
     const component = `components/core/src/components/${slug}/`;
     const fixturePath = `${component}${slug}-fixtures.ts`;
     const moved = mixed === 'moved';
-    const button = 'components/button/src/components/button/button.svelte';
-    const buttonMoved = 'components/button/src/components/button/button-moved.svelte';
+    const button = 'components/core/src/components/button/button.svelte';
+    const buttonMoved = 'components/core/src/components/button/button-moved.svelte';
     const paths = [
       mixed ? `${component}${slug}.svelte` : fixturePath,
       ...(mixed && !moved ? [button] : []),

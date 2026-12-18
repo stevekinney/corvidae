@@ -264,12 +264,12 @@ describe('direct test selection', () => {
       'packages/weft/src/a.test.ts',
     ];
     const exists = present(
-      'components/data-list/src/components/data-list/data-list.types.ts',
+      'components/core/src/components/data-list/data-list.types.ts',
       ...testPaths,
     );
     expect(
       directTests(
-        ['components/data-list/src/components/data-list/data-list.types.ts'],
+        ['components/core/src/components/data-list/data-list.types.ts'],
         exists,
         new Map(),
         testPaths,
@@ -295,12 +295,12 @@ describe('direct test selection', () => {
       'components/core/src/api-contract.test.ts',
     ],
     [
-      'components/empty-state/src/components/empty-state/empty-state.meta.json',
+      'components/core/src/components/empty-state/empty-state.meta.json',
       'components/core/src/manifest.test.ts',
     ],
     [
-      'components/data-list/src/components/stacked-list-item/stacked-list-item.css',
-      'components/skeleton/src/components/skeleton/skeleton-footprint.test.ts',
+      'components/core/src/components/stacked-list-item/stacked-list-item.css',
+      'components/core/src/components/skeleton/skeleton-footprint.test.ts',
     ],
     [
       'components/tokens/src/tokens/sets/semantic.tokens.json',
@@ -315,7 +315,7 @@ describe('direct test selection', () => {
       'applications/interborough/scripts/design-review-capture.test.ts',
     ],
     [
-      'components/quota-meter/src/components/quota-meter/quota-meter.examples.json',
+      'components/core/src/components/quota-meter/quota-meter.examples.json',
       'packages/component-tooling/scripts/lib/metadata-files.test.ts',
     ],
     ['package.json', 'scripts/chef/text-guards.test.ts'],
@@ -1204,7 +1204,7 @@ describe('runChecks', () => {
 
   test('a component change warns with its fixture specs and runs no browser step', async () => {
     const { runner } = fakeRunner({
-      changed: ['components/citation/src/components/citation/citation.svelte'],
+      changed: ['components/core/src/components/citation/citation.svelte'],
     });
     const deps = {
       ...dependencies(runner),

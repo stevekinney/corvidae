@@ -244,8 +244,7 @@ export function captureScope(
   };
 }
 
-export const DATA_GRID_FIXTURE =
-  'components/data-grid/src/components/data-grid/data-grid-fixtures.ts';
+export const DATA_GRID_FIXTURE = 'components/core/src/components/data-grid/data-grid-fixtures.ts';
 
 /** Git observations for an interface diff and a candidate with a concrete schedule witness. */
 export function comparisonAnswers(base: string, head: string, paths: string[]) {
@@ -306,9 +305,8 @@ export function fixtureBatch(revision: string, sources: Record<string, string>) 
   return { [`cat-file --batch${input}`]: reply(stdout) };
 }
 
-export const BUTTON_FIXTURE = 'components/button/src/components/button/button-fixtures.ts';
-export const ACCORDION_FIXTURE =
-  'components/accordion/src/components/accordion/accordion-fixtures.ts';
+export const BUTTON_FIXTURE = 'components/core/src/components/button/button-fixtures.ts';
+export const ACCORDION_FIXTURE = 'components/core/src/components/accordion/accordion-fixtures.ts';
 export const VALID_FIXTURE = "export default [{ name: 'primary', props: { label: 'Café' } }];";
 
 /** One fixture render of the `button` component at `sha`, as `testing/browser-fixtures` records it. */

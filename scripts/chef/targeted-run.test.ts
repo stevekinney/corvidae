@@ -108,13 +108,13 @@ function fake(
 describe('deriveInputs', () => {
   test('reads components, specs and the busiest workspace of unit files from the diff', () => {
     const inputs = deriveInputs([
-      'components/approval-card/src/components/approval-card/approval-card.svelte',
+      'components/core/src/components/approval-card/approval-card.svelte',
       'components/core/src/components/not-fixtured/x.svelte',
       'testing/browser-fixtures/src/fixtures/terminal.svelte',
       'testing/browser-fixtures/tests/approval-card-input-rows.playwright.ts',
       'applications/interborough/tests/e2e/chat-responsive.spec.ts',
-      'components/examples/src/components/approval-card/approval-card.test.ts',
-      'components/examples/src/components/table/table.test.ts',
+      'components/core/src/components/approval-card/approval-card.test.ts',
+      'components/core/src/components/table/table.test.ts',
       'packages/armorer/src/a.test.ts',
       'README.md',
     ]);
@@ -383,7 +383,7 @@ describe('run', () => {
     const changed = [
       'scripts/chef/a.test.ts',
       'applications/interborough/src/application/b.test.ts',
-      'components/examples/src/components/table/table.test.ts',
+      'components/core/src/components/table/table.test.ts',
     ];
     const { dependencies } = fake(changed, [
       'scripts/chef/a.test.ts',
@@ -391,7 +391,7 @@ describe('run', () => {
       'applications/interborough/./bunfig.ui.toml',
       'applications/interborough/src/application/b.test.ts',
       'components/core/package.json',
-      'components/examples/src/components/table/table.test.ts',
+      'components/core/src/components/table/table.test.ts',
     ]);
     const parsed = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
     expect(parsed.requiresFullRun).toBe(false);
@@ -517,7 +517,7 @@ describe('run', () => {
   test('--json with no inputs prints { ref, inputs, command, requiresFullRun } from the plan', () => {
     const { dependencies } = fake([
       'packages/bureau/src/http/__fixtures__/wire-golden/local.openrpc.json',
-      'components/description-list/src/components/description-list/description-list.svelte',
+      'components/core/src/components/description-list/description-list.svelte',
     ]);
     const parsed = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
     expect(Object.keys(parsed).toSorted()).toEqual([
@@ -580,7 +580,7 @@ describe('run', () => {
 
   test('a plan that requires a full run dispatches main.yml, and says so in text and JSON', () => {
     for (const changed of [
-      ['components/description-list/src/components/description-list/description-list.svelte'],
+      ['components/core/src/components/description-list/description-list.svelte'],
       ['components/tokens/src/tokens/sets/colors.tokens.json'],
       ['packages/weft/src/worker/protocol.ts'],
     ]) {
@@ -708,7 +708,7 @@ describe('run', () => {
 
   test('explicit inputs report the whole-suite flag too, yet still dispatch targeted-checks.yml', () => {
     const { dependencies, calls } = fake([
-      'components/description-list/src/components/description-list/description-list.svelte',
+      'components/core/src/components/description-list/description-list.svelte',
     ]);
     const json = JSON.parse(
       run(['--dry-run', '--json', '--fixture-components', 'terminal'], dependencies).output,
