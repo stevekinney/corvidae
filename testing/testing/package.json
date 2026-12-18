@@ -59,6 +59,7 @@
     "@playwright/test": "catalog:",
     "@axe-core/playwright": "catalog:",
     "postcss-value-parser": "catalog:",
+    "@lostgradient/bun-plugin-svelte": "catalog:",
     "@lostgradient/environmentalist": "catalog:"
   },
   "devDependencies": {
