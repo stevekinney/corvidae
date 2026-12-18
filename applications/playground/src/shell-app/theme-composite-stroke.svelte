@@ -112,7 +112,6 @@
               setDash(stroke.dash.map((entry, at2) => (at2 === index ? next : entry)))}
             onreplace={() =>
               setDash(stroke.dash.map((entry, at2) => (at2 === index ? literalFor(entry) : entry)))}
-            {announce}
             {onenter}
           />
           <ThemeReorderControls

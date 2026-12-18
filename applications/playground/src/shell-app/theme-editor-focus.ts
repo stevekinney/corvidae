@@ -3,7 +3,8 @@ import { tick } from 'svelte';
 /**
  * Apply disables itself once the field matches the theme, and a focused button that becomes
  * disabled drops focus to the page, so a keyboard user would start again from the top. Once the
- * apply has settled, put focus back on the editor's first field.
+ * apply has settled, put focus back on the editor's value field (marked `data-editor-field`),
+ * or its first field where none is marked: the color editor's picker comes before its value.
  *
  * After a tap, focus goes to the editor's heading instead: focus in a text field opens the
  * on-screen keyboard, which would cover the preview strip and its change report on a phone.
@@ -28,8 +29,15 @@ export async function keepFocusAfterApply(button: HTMLElement, activation: Event
   if (!lost) return;
   const target = tapped
     ? document.getElementById('editor-heading')
-    : button
-        .closest<HTMLElement>('[data-testid$="-token-editor"]')
-        ?.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled])');
+    : editorField(button.closest<HTMLElement>('[data-testid$="-token-editor"]'));
   target?.focus({ preventScroll: true });
+}
+
+function editorField(editor: HTMLElement | null): HTMLElement | null {
+  if (editor === null) return null;
+  const usable = ':is(input, textarea):not([disabled])';
+  return (
+    editor.querySelector<HTMLElement>(`[data-editor-field]${usable}`) ??
+    editor.querySelector<HTMLElement>(usable)
+  );
 }

@@ -2,6 +2,7 @@
  * What the route component tests share: a Bureau that answers each JSON-RPC operation from a
  * table, and a happy-dom window with a real origin to navigate in.
  */
+import { replaceTextIn } from '@lostgradient/testing/content-editable';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { Window } from 'happy-dom';
 
@@ -82,20 +83,60 @@ export function bureau(
 }
 
 /**
- * The open chat's composer once the first read of its thread has settled, for a test that sends:
+ * The open chat's composer, the editable element of its rich text editor, once the first read of
+ * its thread has settled and the editor has loaded, for a test that sends (type into it with
+ * `@lostgradient/testing/content-editable`):
  * until then the transcript is drawn loading and Send waits for it (COR-2327 B3), so an Enter
  * sends nothing. It waits through `waitUntil`, whose turns are not faked, so a test under fake
  * timers can use it as well as one on the real clock.
  */
-export async function loadedComposer(container: ParentNode): Promise<HTMLTextAreaElement> {
-  const ready = (): HTMLTextAreaElement | null =>
+export async function loadedComposer(container: ParentNode): Promise<HTMLElement> {
+  const ready = (): HTMLElement | null =>
     container.querySelector('[data-chat-availability="loading"]') === null
-      ? container.querySelector<HTMLTextAreaElement>('textarea')
+      ? container.querySelector<HTMLElement>('.chat-input-editor[data-ready] .ProseMirror')
       : null;
   await waitUntil(() => ready() !== null, {
     message: 'the chat to be read, with its composer on screen',
   });
   return ready()!;
+}
+
+/**
+ * The chat composer's editable element once its rich text editor has loaded, or `null` before
+ * then. The composer loads its editor after it mounts, so a test waits for this, not the form.
+ */
+export function composerEditorOf(container: ParentNode): HTMLElement | null {
+  return container.querySelector<HTMLElement>('.chat-input-editor[data-ready] .ProseMirror');
+}
+
+/** The composer's editor, waiting until it has loaded. */
+export async function composerEditor(container: ParentNode): Promise<HTMLElement> {
+  await waitUntil(() => composerEditorOf(container) !== null, {
+    message: 'the composer’s editor to load',
+  });
+  return composerEditorOf(container)!;
+}
+
+/**
+ * The text in the composer, its blocks joined by a blank line, or `undefined` before its editor
+ * has loaded: what a person reads in the box, where a textarea's `value` was read before.
+ */
+export function composerTextOf(container: ParentNode): string | undefined {
+  const editor = composerEditorOf(container);
+  if (editor === null) return undefined;
+  return [...editor.children].map((block) => block.textContent ?? '').join('\n\n');
+}
+
+/** The composer's placeholder, which it shows as `aria-placeholder` on its editor. */
+export function composerPlaceholderOf(container: ParentNode): string | null | undefined {
+  return composerEditorOf(container)?.getAttribute('aria-placeholder');
+}
+
+/** Replaces what the composer holds with `text`, typed into its editor once it has loaded. */
+export async function typeInComposer(container: ParentNode, text: string): Promise<HTMLElement> {
+  const editor = await composerEditor(container);
+  await replaceTextIn(editor, text);
+  return editor;
 }
 
 /** Gives happy-dom's `about:blank` window a real origin, so `pushState` takes effect, at `path`. */

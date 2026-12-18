@@ -235,8 +235,16 @@ export function retryActivities(options: RetryActivityOptions): SessionActivitie
     bureauRetryingAgentStep: (request) => pick(request.agentName).bureauRetryingAgentStep(request),
     bureauContextAgentStep: (request) => pick(request.agentName).bureauContextAgentStep(request),
     bureauApprovalAgentStep: (request) => pick(request.agentName).bureauApprovalAgentStep(request),
+    bureauDelegatingAgentStep: (request) =>
+      pick(request.agentName).bureauDelegatingAgentStep(request),
     bureauSettleToolApproval: (request) =>
       pick(request.agentName).bureauSettleToolApproval(request),
+    bureauSettleDelegatingToolApproval: (request) =>
+      pick(request.agentName).bureauSettleDelegatingToolApproval(request),
+    bureauSettleChildCalls: (request) => pick(request.agentName).bureauSettleChildCalls(request),
+    bureauPrepareChildAgent: (request) => guarded.bureauPrepareChildAgent(request),
+    bureauReleaseChildAgent: (request) => guarded.bureauReleaseChildAgent(request),
+    bureauRecordChildAudit: (request) => guarded.bureauRecordChildAudit(request),
     bureauValidateGoalAttempt: (request) => guarded.bureauValidateGoalAttempt(request),
     bureauAdvanceGoal: (request) => guarded.bureauAdvanceGoal(request),
   };

@@ -228,15 +228,15 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
    * rather than as six separate boolean props.
    */
   capabilities?: ChatCapabilities;
-  /** Explicit role for the composer textarea, for overlay patterns such as ARIA comboboxes. */
+  /** Role for the composer's editor, for overlay patterns such as ARIA comboboxes. Default `textbox`. */
   composerRole?: string | undefined;
-  /** `aria-expanded` passed to the composer textarea for overlays such as slash-command menus. */
+  /** `aria-expanded` passed to the composer's editor for overlays such as slash-command menus. */
   composerAriaExpanded?: boolean | 'true' | 'false' | undefined;
-  /** `aria-controls` passed to the composer textarea for overlays such as slash-command menus. */
+  /** `aria-controls` passed to the composer's editor for overlays such as slash-command menus. */
   composerAriaControls?: string | undefined;
-  /** `aria-activedescendant` passed to the composer textarea for overlays such as slash-command menus. */
+  /** `aria-activedescendant` passed to the composer's editor for overlays such as slash-command menus. */
   composerAriaActiveDescendant?: string | undefined;
-  /** `aria-autocomplete` passed to the composer textarea for overlays such as slash-command menus. */
+  /** `aria-autocomplete` passed to the composer's editor for overlays such as slash-command menus. */
   composerAriaAutocomplete?: 'none' | 'inline' | 'list' | 'both' | undefined;
   /** Use the virtualized message render path for long transcripts. The complete `ConversationHistory` remains unchanged; only the DOM window is reduced. Default `false`. */
   virtualized?: boolean;
@@ -279,8 +279,6 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
   composerToolbar?: Snippet<[ChatComposerToolbarContext]>;
   /** Show a row of Bold, Italic, Code, Link, and List buttons above the composer's text, with the words of their shortcuts at its right, while the composer has focus. Link is Cmd or Ctrl with Shift and K; plain Cmd or Ctrl with K is left to the host. Default `false`. */
   composerFormattingToolbar?: boolean;
-  /** Style Markdown in place in the composer while it still sends Markdown. Default `true`. */
-  composerMarkdownStyling?: boolean;
   /** The line under the composer, such as a reconnect, queued follow-ups or the host's own note; or, with `kind: 'blocked'`, the whole composer: one compact row that says why sending is off, in place of the text box and the controls. When omitted, the composer shows its hint. */
   composerStatus?: ChatComposerStatus | undefined;
   /** Deliver follow-ups to the current turn as soon as the person sends them. */
@@ -595,29 +593,24 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
   onAttachmentRemove?: (attachment: ChatAttachment) => void;
   onAttachmentFailure?: (file: File, error: string) => void;
   /**
-   * Called with the composer's current plain-text value after user input or
-   * `insertAtRange()`. The optional event exposes the textarea for
-   * composer-bound overlays without reaching into `.chat-input-editor` DOM
-   * directly; programmatic range insertion omits the event.
+   * Called with the composer's Markdown after an edit in the composer, a restored paste, or
+   * `setComposerValue()` changes it.
    */
   onComposerInput?: (value: string, event?: Event) => void;
   /**
-   * Called before Chat's internal composer key handling when a keydown
-   * originates from the composer textarea. Call `event.preventDefault()` to
-   * let an overlay consume Arrow keys, Enter, or Escape before Enter-to-send.
-   * Chat does not call this hook during IME composition, so Enter can still
+   * Called before Chat's internal composer key handling with each keydown in the composer's
+   * editor. Call `event.preventDefault()` to let an overlay consume Arrow keys, Enter, or Escape
+   * before Enter-to-send. Chat does not call this hook during IME composition, so Enter can still
    * confirm the active candidate instead of sending.
    */
   oncomposerkeydown?: (event: KeyboardEvent) => void;
   /**
-   * Called after pointer or selection activity may have moved the composer
-   * caret without changing text. Overlay primitives can resync their active
-   * token from the textarea selection.
+   * Called after pointer or key activity may have moved the composer caret without changing text.
    */
   oncomposerselectionchange?: (event: Event) => void;
   /**
-   * Called when focus leaves the composer textarea. Overlay primitives can use
-   * this to dismiss without preventing native focus movement.
+   * Called when focus leaves the composer's editor. Overlay primitives can use this to dismiss
+   * without preventing native focus movement.
    */
   oncomposerblur?: (event: FocusEvent) => void;
 };

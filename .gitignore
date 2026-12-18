@@ -69,3 +69,6 @@ tmp/
 # Turborepo
 .turbo
 /.codex/environments
+
+# Loupe ui-verify records, written by each capture
+.loupe/

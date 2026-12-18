@@ -9,6 +9,7 @@ import {
   chooseThemeMenuItem,
   closeChecks,
   hasNoHorizontalOverflow,
+  openAdvanced,
   openBuilder,
   openChecks,
   previewFrame,
@@ -150,6 +151,9 @@ test.describe('axe on every builder surface and state', () => {
 
   async function makeFailingDraft(page: Page): Promise<void> {
     await select(page, 'Colors', 'text.default');
+    // A family's main color repairs contrast across its palette by default (UX audit A5); one
+    // mode alone keeps the pale value, so the failure is real.
+    await page.getByLabel('Apply to').selectOption('color-mode');
     await page.locator('[id="theme-builder-color-text-default-text"]').fill('oklch(0.93 0.01 245)');
     await page.getByRole('button', { name: 'Apply', exact: true }).click();
     await openChecks(page);
@@ -202,15 +206,19 @@ test.describe('axe on every builder surface and state', () => {
     await select(page, 'Colors', 'accent.solid');
     await page.getByRole('button', { name: 'Create palette' }).click();
     await page.locator('[id="palette-seed"]').fill('#0ea5e9');
+    await page.getByRole('button', { name: 'Review each color' }).click();
     await expect(page.getByTestId('palette-roles-light')).toBeVisible();
     await clean(page, 'palette proposal');
-    await page.getByRole('button', { name: 'Preview Application' }).click();
     await expect(page.getByTestId('proposal-preview-note')).toBeVisible();
     await clean(page, 'palette proposal previewed');
   });
 
   test('proposals: a spacing preset and an alias replacement', async ({ page }) => {
     await select(page, 'Foundations', 'space.2');
+    await page
+      .getByTestId('presets-spacing')
+      .getByRole('button', { name: 'Review each value' })
+      .click();
     await page
       .getByTestId('presets-spacing')
       .getByRole('button', { name: 'Compact (0.75)' })
@@ -281,11 +289,12 @@ test.describe('axe on every builder surface and state', () => {
     await clean(page, 'import dialog with a supported result');
   });
 
-  test('the Source and dependencies disclosure', async ({ page }) => {
+  test('the Where this value comes from disclosure', async ({ page }) => {
     await select(page, 'Foundations', 'radius.large');
+    await openAdvanced(page);
     await page.locator('#theme-source-radius-large-header').click();
     await expect(page.getByTestId('source-disclosure')).toBeVisible();
-    await clean(page, 'source and dependencies disclosure');
+    await clean(page, 'where this value comes from disclosure');
   });
 
   test('the checks panel, passing and failing', async ({ page }) => {

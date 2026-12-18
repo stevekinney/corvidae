@@ -1,12 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openBuilder, selectToken, trackConsoleProblems } from './support/theme-builder.ts';
+import {
+  openAdvanced,
+  openBuilder,
+  selectToken,
+  trackConsoleProblems,
+} from './support/theme-builder.ts';
 
 /**
  * Composite, alias and recipe editing in a real browser (COR-488): a public shadow edited
  * member by member and reordered with the keyboard, an alias rebound with its impact shown
  * first and undone in one step, a recipe override that rejects `url(…)` and `;`, and the
- * Source and dependencies disclosure with Follow and Back to originating token.
+ * Where this value comes from disclosure with Follow and Back to originating token.
  */
 
 let problems: string[] = [];
@@ -87,7 +92,7 @@ test.describe('alias rebinding', () => {
     await select(page, 'Foundations', 'radius.surface');
     const panel = page.getByTestId('reference-panel');
     await expect(panel.getByTestId('reference-alias')).toBeVisible();
-    await panel.getByRole('button', { name: 'Rebind alias' }).click();
+    await panel.getByRole('button', { name: 'Link to another token' }).click();
     await panel.locator('input[id$="-search"]').fill('radius.small');
     const before = await frameVar(page, '--cinder-radius-surface');
     await panel.getByRole('button', { name: 'Alias radius.surface to radius.small' }).click();
@@ -169,11 +174,13 @@ test.describe('CSS-only tokens', () => {
   });
 });
 
-test.describe('Source and dependencies', () => {
+test.describe('Where this value comes from', () => {
   test('lists dependents by context; Follow and Back return to the originating token', async ({
     page,
   }) => {
     await select(page, 'Foundations', 'radius.large');
+    // It sits in the editor's Advanced section (UX audit B4, C8).
+    await openAdvanced(page);
     const trigger = page.locator('#theme-source-radius-large-header');
     await trigger.click();
     const disclosure = page.getByTestId('source-disclosure');

@@ -534,7 +534,9 @@ export interface TaskView {
   /**
    * COR-2531 — why a failed task failed (see {@link TaskFailure}), read from its record in any
    * process and after a restart, or from the engine for a workflow run; `null` for a task that did
-   * not fail and for a failure nothing described. Each field of it is `null` when not known.
+   * not fail and for a failure nothing described, except a completed Temporal Run whose result was
+   * not read, which carries `{ errorCode: 'RESULT_UNREAD' }`. Each field of it is `null` when not
+   * known.
    */
   readonly failure: TaskFailureView | null;
   /**

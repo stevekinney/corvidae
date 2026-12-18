@@ -200,7 +200,7 @@ async function seedDenseChatSurface(harness: Locator): Promise<void> {
   });
   await expect.poll(async () => timeline.evaluate((element) => element.scrollTop)).toBe(0);
   await expect(harness.locator('.chat-jump-button')).toBeVisible();
-  const composer = harness.locator('textarea.chat-input-editor').first();
+  const composer = harness.locator('.chat-input-editor .ProseMirror').first();
   await composer.fill('Keyboard focus ring check');
   await expect(harness.locator('.chat-input-send')).toBeEnabled();
 }
@@ -216,7 +216,7 @@ test.describe('domain focus rings -- chat harness', () => {
       const messageCopy = harness.locator('.chat-message-action-button.chat-message-copy').first();
       const jumpToLatest = harness.locator('.chat-jump-button');
       const sendButton = harness.locator('.chat-input-send');
-      const composer = harness.locator('textarea.chat-input-editor').first();
+      const composer = harness.locator('.chat-input-editor .ProseMirror').first();
       await expect(timeline).toBeVisible();
       await expect(messageCopy).toBeAttached();
       await expect(jumpToLatest).toBeVisible();

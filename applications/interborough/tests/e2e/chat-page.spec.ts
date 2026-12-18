@@ -405,7 +405,7 @@ test.describe('an open chat while it loads (17j, 17y)', () => {
     await expect(state).toContainText('Loading this chat…');
     // The editor stays, with the agent's placeholder, and Send waits for the history.
     const composer = loading.getByRole('textbox', { name: 'Message' });
-    await expect(composer).toHaveAttribute('placeholder', 'Message Tool runner…');
+    await expect(composer).toHaveAttribute('aria-placeholder', 'Message Tool runner…');
     await expect(composer).toBeEditable();
     await expect(loading.getByRole('button', { name: 'Loading…' })).toBeDisabled();
     // The breadcrumb does not show the chat's identifier while the read is out.
@@ -426,9 +426,7 @@ test.describe('an open chat while it loads (17j, 17y)', () => {
     release();
     await expect(page.getByTestId('chat-unavailable')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue(
-      'Typed while it loads',
-    );
+    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveText('Typed while it loads');
   });
 
   test('holds the transcript loading, with no empty state, no Connect state and no prompt, until the chat’s history arrives (COR-2327 B3)', async ({
@@ -456,7 +454,7 @@ test.describe('an open chat while it loads (17j, 17y)', () => {
     // The agents are read: the composer names Tool runner.
     const open = page.getByRole('region', { name: 'Open chat' });
     await expect(open.getByRole('textbox', { name: 'Message' })).toHaveAttribute(
-      'placeholder',
+      'aria-placeholder',
       'Message Tool runner…',
     );
 

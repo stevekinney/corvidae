@@ -31,7 +31,10 @@ export const linkInputRulePlugin = createLazyInputRule(async (ctx) => {
       const baseMarks = state.storedMarks ?? state.selection.$from.marks();
       const marks = mark.addToSet(baseMarks);
 
-      return state.tr.replaceWith(startPos, end, state.schema.text(text, marks));
+      // Text typed after the link is not part of it.
+      return state.tr
+        .replaceWith(startPos, end, state.schema.text(text, marks))
+        .removeStoredMark(linkMark);
     },
     { inCodeMark: false },
   );

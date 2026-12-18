@@ -1133,6 +1133,14 @@ describe('ColorPicker layout: no-swatches state', () => {
     expect(hexText.textContent?.trim()).toBe(hidden.value);
   });
 
+  test('every format row names its format before its value, the hex row as well', () => {
+    const { container } = render(ColorPicker, { value: '#3b82f6', name: 'p' });
+    const rows = [...container.querySelectorAll('.cinder-color-picker__format')].map((row) =>
+      row.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(rows.map((text) => text?.split(' ')[0])).toEqual(['HEX', 'RGB', 'HSL']);
+  });
+
   test('footer shows dash placeholder when no color is set', () => {
     const { container } = render(ColorPicker, {});
     const hexText = q(container, '.cinder-color-picker__hex-value');

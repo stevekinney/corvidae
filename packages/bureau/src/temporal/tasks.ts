@@ -38,6 +38,7 @@ import type {
 } from '../weft-execution-driver';
 import { sessionIdentityOf } from './contexts';
 import {
+  childSessionWorkflowName,
   contextSessionWorkflowName,
   goalAttemptWorkflowName,
   type SessionIdentity,
@@ -99,7 +100,12 @@ const UNREAD_RESULT_FAILURE: TaskFailure = { errorCode: 'RESULT_UNREAD' };
 const UNKNOWN_ERROR_CODE = 'UNKNOWN';
 
 /** The session Workflow types, whose Runs are tasks. */
-const SESSION_TYPES = [sessionWorkflowName, contextSessionWorkflowName, goalAttemptWorkflowName]
+const SESSION_TYPES = [
+  sessionWorkflowName,
+  contextSessionWorkflowName,
+  goalAttemptWorkflowName,
+  childSessionWorkflowName,
+]
   .map((name) => `'${name}'`)
   .join(', ');
 
@@ -217,7 +223,17 @@ function outcomeOf(
  * attempt's command names (`goal/<goal>/<index>`). Any other Run records none.
  */
 function originOf(identity: SessionIdentity): TaskOrigin | null {
-  const { goalId, commandId } = identity;
+  const { goalId, commandId, delegatedBy } = identity;
+  // A child agent's Run names the Run that dispatched it, as Weft's child task does (COR-3187).
+  if (delegatedBy !== undefined) {
+    return {
+      kind: 'agent',
+      parentRunId: delegatedBy.runId,
+      parentContextId: delegatedBy.contextId,
+      agentName: delegatedBy.agentName,
+      toolCallId: delegatedBy.toolCallId,
+    };
+  }
   if (goalId === undefined) return null;
   const prefix = `goal/${goalId}/`;
   const index = commandId.startsWith(prefix) ? commandId.slice(prefix.length) : '';
@@ -422,8 +438,9 @@ export function createTemporalTasks(dependencies: TemporalTasksDependencies): Ag
     /**
      * Every session Run of this Bureau whose memo may match `filter`. Visibility lists them under
      * the deadline, and a listing that does not finish by then, or fails, fails as
-     * `STORAGE_UNAVAILABLE`, as Weft's listing of its engine's runs fails with its store: no
-     * listing is answered, or stored, with Runs missing. Each Run is then read under a deadline of
+     * `STORAGE_UNAVAILABLE`: a Temporal Run is Temporal's durable task record, so a listing that
+     * cannot read the records fails, as Weft's does when its task-record store fails. No listing
+     * is answered, or stored, with Runs missing. Each Run is then read under a deadline of
      * its own, a few at a time, and one that does not answer is still listed, with its Workflow's
      * status and marked unread.
      */

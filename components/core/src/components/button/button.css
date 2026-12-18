@@ -459,6 +459,12 @@
     text-underline-offset: 0.15em;
   }
 
+  /* A link has no block padding to hand the label's overhang back to, so the label keeps its
+     own line inside the box rather than reaching past it at large text sizes. */
+  .cinder-button.button-variant-link .cinder-button__label {
+    margin-block: 0;
+  }
+
   .cinder-button.button-variant-link[data-cinder-loading] {
     background: transparent;
     color: var(--cinder-accent-text);

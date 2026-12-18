@@ -344,7 +344,7 @@ for (const width of assertedWidths([1280, 768, 375] as const)) {
           await expect(page.getByRole('heading', { level: 1 })).toHaveText(
             'What should Workflow author do?',
           );
-          await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue(
+          await expect(page.getByRole('textbox', { name: 'Message' })).toHaveText(
             'Help me build a workflow that ',
           );
           await captureForDesignReview(page, {

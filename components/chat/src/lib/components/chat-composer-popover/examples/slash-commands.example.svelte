@@ -62,27 +62,22 @@
   const conversation = createConversation({ id: 'composer-popover-example' });
 
   // The example opens with a slash already typed, so the command list is on screen before anyone
-  // touches the composer. The slash goes through the composer's own input path, as typing would.
-  function typeSlashOnMount(node: HTMLElement) {
-    const frame = requestAnimationFrame(() => {
-      const field = node.querySelector('textarea');
-      if (!field) return;
-      field.value = '/';
-      field.setSelectionRange(1, 1);
-      field.dispatchEvent(new InputEvent('input', { bubbles: true }));
-    });
-    return () => cancelAnimationFrame(frame);
-  }
+  // touches the composer. The slash goes through the composer's public API, as a host's prefill would.
+  $effect(() => {
+    chat?.setComposerValue('/');
+  });
 
   function handleSelect(selection: ChatComposerPopoverSelection<SlashCommand>) {
-    chat?.insertAtRange(selection.range, selection.item.insert);
+    const { start, end } = selection.range;
+    chat?.setComposerValue(`${value.slice(0, start)}${selection.item.insert}${value.slice(end)}`);
+    chat?.focusInput();
     selectedCommand = selection.item.label;
   }
 </script>
 
 <ChatComposerPopover id={popoverId} bind:value items={commands} onSelect={handleSelect}>
   {#snippet composer(composerProps)}
-    <div style="height: 28rem;" {@attach typeSlashOnMount}>
+    <div style="height: 28rem;">
       <Chat
         bind:this={chat}
         id={chatId}

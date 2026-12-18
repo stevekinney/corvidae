@@ -49,9 +49,9 @@ function expectDeclaration(block: string, property: string, value: string): void
 }
 
 describe('ChatInput layout CSS', () => {
-  test('gives the native textarea composer non-zero tokenized horizontal padding', async () => {
+  test('gives the editor and its placeholder the same non-zero tokenized horizontal padding', async () => {
     const chatInputSource = stripCssComments(await Bun.file(chatInputPath).text());
-    const editorBlocks = cssBlocks(chatInputSource, '.chat-input-editor {');
+    const editorBlocks = cssBlocks(chatInputSource, '.chat-input-placeholder {');
 
     expectDeclaration(
       editorBlocks.find((block) => block.includes('padding-inline:')) ?? '',
@@ -60,7 +60,7 @@ describe('ChatInput layout CSS', () => {
     );
   });
 
-  test('keeps the composer height compact without editor wrapper variables', async () => {
+  test('keeps the composer height compact, with no MarkdownEditor card around the editor', async () => {
     const chatInputSource = stripCssComments(await Bun.file(chatInputPath).text());
 
     const chatContainerBlock =
@@ -70,8 +70,8 @@ describe('ChatInput layout CSS', () => {
     // The row is as tall as Send, a compact painted button, never the 44px hit area.
     expectDeclaration(chatContainerBlock, 'min-block-size', 'var(--_chat-input-row-height)');
     expect(chatInputSource).not.toContain('--editor-min-height');
-    expect(chatInputSource).not.toContain('markdown-editor');
-    expect(chatInputSource).not.toContain('ProseMirror');
+    // The composer mounts the editor engine bare: MarkdownEditor's card would be a box in the box.
+    expect(chatInputSource).not.toContain('MarkdownEditor');
   });
 
   test('keeps the attachment strip a content-sized row that wraps and never clips a chip', async () => {
@@ -105,9 +105,14 @@ describe('ChatInput layout CSS', () => {
 
   test('keeps the editor as tall as Send and centres its first line, trimming only surrounding inset', async () => {
     const chatInputSource = stripCssComments(await Bun.file(chatInputPath).text());
-    const editor = cssBlocks(chatInputSource, '.chat-input-editor {')[0] ?? '';
+    const editor =
+      cssBlocks(chatInputSource, '.chat-input-editor :global(.ProseMirror) {')[0] ?? '';
     expectDeclaration(editor, 'min-block-size', 'var(--_chat-input-row-height)');
-    expectDeclaration(editor, 'padding-block', 'calc((var(--_chat-input-row-height) - 1lh) / 2)');
+    const inset =
+      cssBlocks(chatInputSource, '.chat-input-placeholder {').find((block) =>
+        block.includes('padding-block'),
+      ) ?? '';
+    expectDeclaration(inset, 'padding-block', 'calc((var(--_chat-input-row-height) - 1lh) / 2)');
     expect(chatInputSource).toMatch(
       /\.chat-input \{[^}]*padding:\s*var\(--cinder-space-0-5, 0\.125rem\) 0;/,
     );

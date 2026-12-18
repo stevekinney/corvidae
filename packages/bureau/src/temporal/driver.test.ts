@@ -28,7 +28,7 @@ const features = {
   toolApproval: 'supported',
   expiringWait: 'supported',
   recurringSchedule: 'unsupported',
-  childAgents: 'unsupported',
+  childAgents: 'supported',
   tasks: 'supported',
   existingContext: 'supported',
 } as const;

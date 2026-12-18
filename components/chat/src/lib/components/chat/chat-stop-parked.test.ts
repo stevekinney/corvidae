@@ -40,6 +40,8 @@ afterAll(() => {
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor } = await import('./input/rich-composer-test-support.ts');
+const { typeInto } = await import('@lostgradient/testing/content-editable');
 
 afterEach(() => {
   cleanup();
@@ -94,9 +96,7 @@ describe('Chat parked approval stop', () => {
       id: 'chat-stop-parked-default',
       conversation: approvalConversation('stop-parked-default'),
     });
-    const editor = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-
-    await fireEvent.input(editor, { target: { value: 'Add this after approval.' } });
+    await typeInto(await composerEditor(container), 'Add this after approval.');
 
     expect(container.querySelector('button[aria-label="Stop generating"]')).toBeNull();
     expect(container.querySelector('button[aria-label="Queue message"]')).not.toBeNull();

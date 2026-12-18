@@ -177,7 +177,7 @@ describe('lossless download', () => {
     });
     if (!edit.ok) throw new Error('edit refused');
     const download = envelopeDownload(edit.draft.envelope);
-    expect(download.filename).toBe('alpha-a.cinder-theme.json');
+    expect(download.filename).toBe('alpha.cinder-theme.json');
     const parsed = parseThemeEnvelope(download.text);
     expect(parsed.ok && parsed.envelope).toEqual(edit.draft.envelope);
   });

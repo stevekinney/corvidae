@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   chooseCategory,
+  openAdvanced,
   previewFrame,
   selectContext,
   trackConsoleProblems,
@@ -36,6 +37,8 @@ async function openColors(page: Page, path = 'accent.solid'): Promise<void> {
   await waitForPreviewApplied(page);
   await page.locator(`[data-token-path="${path}"]`).click();
   await expect(page.getByTestId('color-token-editor')).toBeVisible();
+  // These tests read the color space, channels, authored form and comparison under Advanced.
+  await openAdvanced(page);
 }
 
 /**
@@ -49,7 +52,12 @@ async function showPaletteGenerator(page: Page): Promise<void> {
 }
 
 const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: true });
-// The app bar's Undo; applying a palette also shows an Undo in its toast.
+
+/** A family's main color sets its whole palette by default; these tests edit one mode. */
+async function oneMode(page: Page): Promise<void> {
+  await page.getByLabel('Apply to').selectOption('color-mode');
+}
+// The app bar's Undo.
 const undo = (page: Page) =>
   page.locator('header.app-bar').getByRole('button', { name: 'Undo', exact: true });
 
@@ -184,10 +192,10 @@ test.describe('on a phone', () => {
         return fieldBox.y + fieldBox.height <= applyBox.y;
       })
       .toBe(true);
-    // The half-height sheet folds the other ways in, which once pushed Apply out of view.
-    await expect(field(page, 'l-input')).toHaveCount(0);
-    await page.getByRole('button', { name: 'More ways to set the color' }).click();
-    await expect(field(page, 'l-input')).toBeVisible();
+    // The half-height sheet folds the picker away, which once pushed Apply out of view.
+    await expect(page.getByTestId('color-picker-region')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    await expect(page.getByTestId('color-picker-region')).toBeVisible();
   });
 
   test('Enter on a button in the editor presses that button instead of applying the color', async ({
@@ -196,7 +204,9 @@ test.describe('on a phone', () => {
     await page.goto('/theme-builder?filter=color');
     await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
     await page.locator(`[data-token-path="accent.solid"]`).click();
-    const more = page.getByRole('button', { name: 'More ways to set the color' });
+    // The sheet's one disclosure: Enter toggles it and never applies the color.
+    const more = page.getByRole('button', { name: 'Advanced', exact: true });
+    await expect(more).toBeVisible();
     await more.focus();
     await expect(more).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('Enter');
@@ -279,11 +289,26 @@ test.describe('on a phone', () => {
   });
 });
 
-test("a family's main color leads to the palette that sets light and dark together", async ({
+test("a family's main color sets light and dark mode, and the colors drawn from it, in one step", async ({
   page,
 }) => {
   await openColors(page);
-  await page.getByRole('button', { name: 'Create a palette from this color' }).click();
+  await expect(page.getByLabel('Apply to')).toHaveValue('palette');
+  await field(page, 'text').fill('oklch(0.6 0.1 250)');
+  await apply(page).click();
+  // Dark mode moves too, and where readable text on the color needed it to move, it says so.
+  await expect(page.getByTestId('compare-dark')).toContainText(/oklch\([\d.]+ 0\.1 250\)/);
+  await expect(page.getByTestId('compare-light')).toContainText(/oklch\([\d.]+ 0\.1 250\)/);
+  await expect(page.getByTestId('color-editor-notice')).toContainText(
+    'To keep text on it readable',
+  );
+  await waitForPreviewApplied(page);
+  // One step: a single Undo takes the whole family back.
+  await undo(page).click();
+  await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.72 0.14 270)');
+  await expect(undo(page)).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Adjust each color in the palette' }).click();
   await expect(
     page.getByRole('heading', { name: 'Create a palette from one color' }),
   ).toBeVisible();
@@ -291,6 +316,7 @@ test("a family's main color leads to the palette that sets light and dark togeth
 
 test('light and dark are edited independently and compared side by side', async ({ page }) => {
   await openColors(page);
+  await oneMode(page);
   await field(page, 'text').fill('oklch(0.6 0.1 250)');
   await apply(page).click();
   await expect(page.getByTestId('compare-light')).toContainText('oklch(0.6 0.1 250)');
@@ -336,6 +362,8 @@ test('a Display P3 source survives edits, a reload and the picker unconverted', 
   await page.reload();
   await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
   await page.locator('[data-token-path="accent.solid"]').click();
+  // Advanced starts closed on a fresh page.
+  await openAdvanced(page);
   await expect(page.getByTestId('color-space')).toHaveText('Display P3');
   await expect(authored(page)).toHaveText('color(display-p3 0.2 0.3 0.9)');
   await expect.poll(() => frameVariable(page, '--cinder-accent-solid')).toContain('display-p3');
@@ -371,9 +399,10 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
 
   await showPaletteGenerator(page);
   await expect(page.getByTestId('palette-panel')).toBeVisible();
+  await page.locator('[id="palette-seed"]').fill('#0ea5e9');
+  await page.getByRole('button', { name: 'Review each color' }).click();
   // The note on the gamut says what happens to a color in words, with no internal identifier.
   await expect(page.getByTestId('palette-algorithm')).not.toContainText(/grid|\(/);
-  await page.locator('[id="palette-seed"]').fill('#0ea5e9');
   await expect(page.getByTestId('palette-roles-light')).toBeVisible();
   await expect(page.getByTestId('palette-roles-dark')).toBeVisible();
   await expect(
@@ -390,8 +419,8 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
     'oklch(0.68469 0.14787 237.322)',
   );
 
-  // The preview shows the proposal before Apply; the draft is untouched.
-  await page.getByRole('button', { name: 'Preview Application' }).click();
+  // The preview shows the proposal before Apply, saying so in the bar under it; the draft is
+  // untouched.
   await expect(page.getByTestId('proposal-preview-note')).toBeVisible();
   await waitForPreviewApplied(page);
   expect(await frameVariable(page, '--cinder-accent-solid')).toMatch(/^oklch\(5\d/);
@@ -415,39 +444,26 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
   await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.72 0.14 270)');
 });
 
-test('applying a palette says so where the panel was, with an Undo', async ({ page }) => {
+// UX audit B3: no toast for an edit; the app bar says what happened, beside its Undo.
+test('applying a palette says so in the app bar, and its Undo takes it back', async ({ page }) => {
   await openColors(page);
   const shipped = (await authored(page).textContent())!;
   await showPaletteGenerator(page);
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
   await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
   await page.getByRole('button', { name: 'Apply palette' }).click();
-  const toast = page
-    .locator('.cinder-toast-region')
-    .getByText(/^Applied the Accent palette to \d+ roles? in (light|dark|light and dark) mode\.$/);
-  await expect(toast).toBeVisible();
-  await page.locator('.cinder-toast-region').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByTestId('history-notice')).toHaveText(
+    'Applied the Accent palette. Undo brings it back.',
+  );
+  await expect(page.locator('.cinder-toast-region')).toHaveCount(0);
+  await undo(page).click();
   await expect(authored(page)).toHaveText(shipped);
   await expect(undo(page)).toBeDisabled();
 });
 
-// Its Undo belongs to the palette: once another edit lands, the toast is withdrawn.
-test("a later edit withdraws the palette toast's Undo", async ({ page }) => {
-  await openColors(page);
-  await showPaletteGenerator(page);
-  await page.locator('[id="palette-seed"]').fill('#0ea5e9');
-  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
-  await page.getByRole('button', { name: 'Apply palette' }).click();
-  const toastUndo = page.locator('.cinder-toast-region').getByRole('button', { name: 'Undo' });
-  await expect(toastUndo).toBeVisible();
-  await field(page, 'text').fill('oklch(0.5 0.12 250)');
-  await apply(page).click();
-  await expect(authored(page)).toHaveText('oklch(0.5 0.12 250)');
-  await expect(toastUndo).toHaveCount(0);
-});
-
 test('a locked role and an existing override are never silently replaced', async ({ page }) => {
   await openColors(page);
+  await oneMode(page);
   await field(page, 'text').fill('oklch(0.6 0.1 250)');
   await apply(page).click();
   await expect(authored(page)).toHaveText('oklch(0.6 0.1 250)');

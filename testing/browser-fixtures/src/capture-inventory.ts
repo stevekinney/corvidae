@@ -11,6 +11,7 @@ import {
 } from '@lostgradient/testing';
 import { basename } from 'node:path';
 import { environmentConfiguration } from '../environment-configuration.ts';
+import { sweepRendersComponent } from './screenshot-sweep-scope.ts';
 
 // These cases produce screenshots outside the sweep. Playwright tests and the renderer's
 // inventory both use the same keys, so a shard cannot silently omit one of these images.
@@ -55,10 +56,7 @@ export function screenshotSweepEntries(
   scope: string | undefined,
 ): ComponentEntry[] {
   const slugs = parseComponentFilter(scope, new Set(entries.map(({ slug }) => slug)));
-  // Terminal and Chat stress capture their own cases outside this sweep.
-  return applyComponentFilter(entries, slugs).filter(
-    ({ slug }) => slug !== 'terminal' && slug !== 'chat-stress',
-  );
+  return applyComponentFilter(entries, slugs).filter(({ slug }) => sweepRendersComponent(slug));
 }
 
 /** Compute the inventory before Playwright starts, using only archived fixture declarations. */

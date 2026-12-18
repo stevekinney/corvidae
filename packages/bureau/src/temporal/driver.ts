@@ -450,7 +450,8 @@ export function createTemporalBureauExecution({
       // A held call's approval lapses at its binding's expiry, as on Weft (COR-3183).
       expiringWait: 'supported',
       recurringSchedule: 'unsupported',
-      childAgents: 'unsupported',
+      // A session dispatches, waits on and cancels child agents between steps, as on Weft (COR-3187).
+      childAgents: 'supported',
       // Each Run is a task of `bureau.tasks`, read from visibility and the Run (COR-3188).
       tasks: 'supported',
       existingContext: 'supported',

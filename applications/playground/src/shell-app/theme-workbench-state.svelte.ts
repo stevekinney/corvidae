@@ -12,12 +12,11 @@
  * selected token is not in the category being shown.
  */
 
-import type { ToastApi } from '@lostgradient/cinder';
 import type { PaletteFamily } from '@lostgradient/cinder/tokens/runtime';
 import {
   catalogueRowByPath,
+  groupStartPath,
   NO_FILTERS,
-  rowsInGroup,
   startingSelection,
   type CatalogueFilters,
   type CatalogueGroupId,
@@ -41,14 +40,6 @@ export type PreviewStatus = {
 export type SaveStatus = 'saved' | 'unsaved';
 
 export class ThemeWorkbenchState {
-  /** The page's toast region, once it mounts; null where no region is (component tests). */
-  toaster: ToastApi | null = null;
-  /**
-   * The toast whose Undo is bound to one transaction, while it shows. `isCurrent` is false once
-   * the theme or the latest transaction changed; the toast region then withdraws it, so its Undo
-   * can never revert another theme's edit or a later one.
-   */
-  undoOffer = $state.raw<{ toast: string; isCurrent: () => boolean } | null>(null);
   themeName = $state('Cinder default');
   selectedTokenPath = $state<string | null>(startingSelection().path);
   /** The context the preview shows: the last one whose map has landed. */
@@ -63,6 +54,8 @@ export class ThemeWorkbenchState {
   sceneId = $state(EVERYTHING_PREVIEW_ID);
   /** How many places in the preview the latest edit changed, as the frame measured it. */
   changeReport = $state.raw<{ revision: number; places: number } | null>(null);
+  /** The revision whose change report has had its moment: its note goes with its outlines. */
+  changeReportFaded = $state.raw<number | null>(null);
   /**
    * The revision the builder opened on, once the stored draft has rendered. Loading is not an
    * edit, so only revisions after it are reported as changes.
@@ -88,8 +81,19 @@ export class ThemeWorkbenchState {
   editorSheetTakesFocus = $state(false);
   /** Whether the phone layout shows the preview at full height instead of as a strip. */
   previewExpanded = $state(false);
+  /** Pick mode (UX audit B12): a click in the preview names the tokens under it. */
+  picking = $state(false);
+  /** What the last pick named: the part, and the token paths its rules read. */
+  picked = $state.raw<{ description: string; paths: readonly string[] } | null>(null);
   /** Whether the editor shows the palette generator (COR-263) in place of the selected token. */
   paletteOpen = $state(false);
+  /** Whether an editor's Advanced section is open; it stays as chosen from token to token. */
+  advancedOpen = $state(false);
+  /**
+   * Whether a scale preset lists every value before applying; off, it applies at once (UX audit
+   * B7). It stays as chosen from token to token and from spacing to radius.
+   */
+  reviewPresets = $state(false);
   /** The family and seed the palette generator starts from when a color editor opens it. */
   paletteStart = $state.raw<{ family: PaletteFamily; seed: string } | null>(null);
 
@@ -168,6 +172,11 @@ export class ThemeWorkbenchState {
     this.revision += 1;
   }
 
+  /** Send the preview the same state again, as a new revision: something outside it changed. */
+  refreshPreview(): void {
+    this.revision += 1;
+  }
+
   /** The context the controls show: the pending change if there is one, else the applied one. */
   get requestedContext(): ThemePreviewContext {
     return this.pendingContext ?? this.context;
@@ -237,15 +246,24 @@ export class ThemeWorkbenchState {
     const report = this.changeReport;
     return report !== null &&
       report.revision === this.revision &&
+      report.revision !== this.changeReportFaded &&
       this.openedRevision !== null &&
       report.revision > this.openedRevision
       ? report
       : null;
   }
 
-  /** Whether the preview has a note: a value previewed or not applied yet, or what a change did. */
+  /**
+   * Whether the preview has a note: a proposal or a value previewed, a value not applied yet, or
+   * what a change did.
+   */
   get hasPreviewNote(): boolean {
-    return this.livePreview || this.previewIsLastValid || this.shownChangeReport !== null;
+    return (
+      this.proposalPreview ||
+      this.livePreview ||
+      this.previewIsLastValid ||
+      this.shownChangeReport !== null
+    );
   }
 
   /**
@@ -270,8 +288,8 @@ export class ThemeWorkbenchState {
   selectGroup(groupId: CatalogueGroupId): void {
     this.groupId = groupId;
     if (catalogueRowByPath(this.selectedTokenPath)?.group === groupId) return;
-    const first = rowsInGroup(groupId)[0];
-    if (first !== undefined) this.selectToken(first.path);
+    const first = groupStartPath(groupId);
+    if (first !== null) this.selectToken(first);
   }
 
   setFilter(filter: string): void {

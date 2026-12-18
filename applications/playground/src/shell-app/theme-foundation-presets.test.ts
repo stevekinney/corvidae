@@ -243,7 +243,8 @@ describe('applying a proposal', () => {
     expect(activePreset(controller.draft!.envelope, light, 'shared', 'spacing')).toBe(
       'comfortable',
     );
-    expect(activePreset(controller.draft!.envelope, light, 'shared', 'radius')).toBeNull();
+    // Radius is untouched, so it shows Standard: every step already holds its base value.
+    expect(activePreset(controller.draft!.envelope, light, 'shared', 'radius')).toBe('standard');
   });
 
   test('a locked member is listed, cannot be selected, and is never written', async () => {

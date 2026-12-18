@@ -61,21 +61,16 @@ afterAll(() => {
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerDisabled, sendFromComposer } =
+  await import('./input/rich-composer-test-support.ts');
 
 afterEach(() => {
   cleanup();
   document.body.replaceChildren();
 });
 
-function composerOf(container: HTMLElement): HTMLTextAreaElement {
-  return container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-}
-
 async function submit(container: HTMLElement, text: string): Promise<void> {
-  const composer = composerOf(container);
-  await fireEvent.input(composer, { target: { value: text } });
-  await fireEvent.keyDown(composer, { key: 'Enter' });
-  await tick();
+  await sendFromComposer(container, text);
 }
 
 function sendNowButton(container: HTMLElement): HTMLButtonElement | undefined {
@@ -138,7 +133,7 @@ describe('Chat follow-ups during a run', () => {
       adapter,
     });
 
-    expect(composerOf(container).disabled).toBe(true);
+    expect(await composerDisabled(container)).toBe(true);
     expect(container.querySelector('button[aria-label="Stop generating"]')).not.toBeNull();
     // One Stop in the place of Send, not a Stop beside a Send for a follow-up.
     expect(container.querySelector('[data-chat-side-stop]')).toBeNull();
@@ -171,7 +166,7 @@ describe('Chat follow-ups during a run', () => {
       adapter,
     });
 
-    expect(composerOf(container).disabled).toBe(false);
+    expect(await composerDisabled(container)).toBe(false);
     // Nothing typed: Stop replaces Send.
     expect(container.querySelector('button[aria-label="Send message"]')).toBeNull();
     const stop = container.querySelector<HTMLButtonElement>('button[aria-label="Stop generating"]');
@@ -186,7 +181,7 @@ describe('Chat follow-ups during a run', () => {
     expect(stops).toBe(1);
   });
 
-  test('keeps the composer disabled during a run when the adapter has no sendRunInput', () => {
+  test('keeps the composer disabled during a run when the adapter has no sendRunInput', async () => {
     const adapter: ChatAdapter = { sendMessage: async () => undefined };
     const { container } = render(Chat, {
       id: 'chat-closed',
@@ -195,7 +190,7 @@ describe('Chat follow-ups during a run', () => {
       adapter,
     });
 
-    expect(composerOf(container).disabled).toBe(true);
+    expect(await composerDisabled(container)).toBe(true);
     expect(container.querySelector('button[aria-label="Send message"]')).toBeNull();
     // Stop replaces Send here rather than sitting beside it.
     expect(container.querySelectorAll('button[aria-label="Stop generating"]')).toHaveLength(1);
@@ -373,7 +368,7 @@ describe('Chat follow-ups wired to the session controller', () => {
     );
     const run = controller.adapter.sendMessage({ role: 'user', content: 'start' }, []);
     await settle();
-    expect(composerOf(rendered.container).disabled).toBe(false);
+    expect(await composerDisabled(rendered.container)).toBe(false);
 
     await submitNow(rendered.container, 'a follow-up');
     await settle();
@@ -444,7 +439,7 @@ describe('Chat follow-ups wired to the session controller', () => {
     expect(retry).not.toBeNull();
     // The run keeps streaming: Stop is still offered and the composer is still live.
     expect(rendered.container.querySelector('button[aria-label="Stop generating"]')).not.toBeNull();
-    expect(composerOf(rendered.container).disabled).toBe(false);
+    expect(await composerDisabled(rendered.container)).toBe(false);
 
     await fireEvent.click(retry);
     await settle();

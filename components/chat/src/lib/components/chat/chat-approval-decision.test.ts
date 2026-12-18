@@ -56,6 +56,8 @@ afterAll(() => {
 const { render, fireEvent, cleanup, getByRole, queryByRole } =
   await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor } = await import('./input/rich-composer-test-support.ts');
+const { replaceTextIn } = await import('@lostgradient/testing/content-editable');
 
 afterEach(() => {
   cleanup();
@@ -101,8 +103,8 @@ function resumedConversation(id: string): ConversationHistory {
   );
 }
 
-function composerOf(container: HTMLElement): HTMLTextAreaElement {
-  return container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+async function typeInComposer(container: HTMLElement, text: string): Promise<void> {
+  await replaceTextIn(await composerEditor(container), text);
 }
 
 function drawerOf(container: HTMLElement): HTMLElement | null {
@@ -378,7 +380,8 @@ describe('Chat composer drawer for a waiting approval', () => {
     });
     const card = getByRole(container, 'article', { name: QUESTION });
     const drawer = await settledDrawer(container);
-    composerOf(container).focus();
+    const editor = await composerEditor(container);
+    editor.focus();
 
     await fireEvent.click(getByRole(drawer, 'button', { name: 'Review approval' }));
     await tick();
@@ -428,7 +431,7 @@ describe('Chat composer drawer for a waiting approval', () => {
     await arrivalFrame();
 
     expect(drawerOf(container)).toBeNull();
-    await fireEvent.input(composerOf(container), { target: { value: 'one more thing' } });
+    await typeInComposer(container, 'one more thing');
     await tick();
     expect(sendButton(container).getAttribute('aria-label')).toBe('Send message');
     expect(drawerOf(container)).toBeNull();
@@ -475,7 +478,7 @@ describe('Chat composer drawer for a waiting approval', () => {
     expect(sendButton(container).getAttribute('aria-label')).toBe('Send message');
     expect(container.querySelector('[data-chat-queue-icon]')).toBeNull();
 
-    await fireEvent.input(composerOf(container), { target: { value: 'one more thing' } });
+    await typeInComposer(container, 'one more thing');
     await tick();
 
     const send = sendButton(container);
@@ -498,7 +501,7 @@ describe('Chat composer drawer for a waiting approval', () => {
     expect(reminder()).toBe(APPROVAL_DRAWER_TEXT);
     expect(container.querySelector('#chat-drawer-queue-note-input-queue-note')).toBeNull();
 
-    await fireEvent.input(composerOf(container), { target: { value: 'one more thing' } });
+    await typeInComposer(container, 'one more thing');
     await tick();
 
     expect(reminder()).toBe(`${APPROVAL_DRAWER_TEXT} ${note}`);

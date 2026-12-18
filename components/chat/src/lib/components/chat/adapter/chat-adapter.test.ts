@@ -54,6 +54,8 @@ afterAll(() => {
 });
 
 const { default: Chat } = await import('../chat.svelte');
+const { composerEditor } = await import('../input/rich-composer-test-support.ts');
+const { typeInto } = await import('@lostgradient/testing/content-editable');
 const { default: ChatHistoryPaginationFixture } =
   await import('../chat-history-pagination-fixture.svelte');
 const { default: AdapterSwitchFixture } = await import('./chat-adapter-switch-fixture.svelte');
@@ -1259,9 +1261,7 @@ describe('ChatAdapter — command equivalence', () => {
       expect(scrollCalls).toEqual([]);
       expect(container.querySelector('.chat-jump-button')).not.toBeNull();
 
-      const composer = container.querySelector<HTMLTextAreaElement>('.chat-input-editor')!;
-      composer.value = 'A new message';
-      composer.dispatchEvent(new Event('input', { bubbles: true }));
+      await typeInto(await composerEditor(container), 'A new message');
       flushSync();
       container.querySelector<HTMLButtonElement>('.chat-input-send')!.click();
       await tick();
@@ -1695,13 +1695,9 @@ describe('ChatAdapter — subscribe lifecycle', () => {
       adapter,
     });
 
-    const textarea = container.querySelector<HTMLTextAreaElement>('.chat-input-editor');
-    if (!textarea) throw new Error('composer textarea not found');
-    textarea.value = 'hello';
-    expect(() => {
-      textarea.dispatchEvent(new Event('input', { bubbles: true }));
-      flushSync();
-    }).not.toThrow();
+    const editor = await composerEditor(container);
+    await typeInto(editor, 'hello');
+    expect(() => flushSync()).not.toThrow();
 
     // Flush the queued microtask so the deferred write lands.
     await Promise.resolve();

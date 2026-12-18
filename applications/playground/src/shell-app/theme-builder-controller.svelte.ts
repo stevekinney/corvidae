@@ -37,6 +37,7 @@ import {
   type ThemeEntry,
 } from './theme-library.ts';
 import { MAX_THEME_NAME_LENGTH } from './theme-names.ts';
+import { readWebFonts, writeWebFonts } from './theme-web-fonts.ts';
 
 export type OperationResult = { ok: true; id: string } | { ok: false; message: string };
 
@@ -152,6 +153,8 @@ export class ThemeBuilderController extends ThemeBuilderCore {
 
   async duplicateTheme(id: string): Promise<OperationResult> {
     const result = this.#adopt(duplicateTheme(this.library, id, this.#newId()));
+    // A copy loads the same Google fonts as the theme it copies (UX audit B9).
+    if (result.ok) writeWebFonts(result.id, readWebFonts(id));
     if (result.ok)
       await this.#afterActiveChange(result.id, `Duplicated as ${this.#nameOf(result.id)}`);
     return result;
@@ -198,6 +201,7 @@ export class ThemeBuilderController extends ThemeBuilderCore {
     const result = this.#adopt(permanentlyDeleteTheme(this.library, id));
     if (!result.ok || entry === undefined) return result;
     await this.persistence?.removePermanently(id, entry.draft.revision);
+    writeWebFonts(id, []);
     this.announcement = `Permanently deleted ${name}`;
     return result;
   }

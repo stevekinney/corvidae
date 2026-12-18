@@ -189,7 +189,13 @@ describe('Chat hydration', () => {
       expect(result.container.querySelector('.chat-empty')?.textContent).toContain(
         'No messages yet',
       );
-      expect(result.container.querySelector('#stable-empty-chat-input-editor')).not.toBeNull();
+      // The editor's host and its drawn placeholder hydrate as served; the editor itself, which
+      // takes the composer's id, mounts in the browser afterwards.
+      expect(result.ssrHtml).toContain('chat-input-editor');
+      expect(result.container.querySelector('.chat-input-editor')).not.toBeNull();
+      expect(result.container.querySelector('.chat-input-placeholder')?.textContent).toBe(
+        'Type a message…',
+      );
       expect(result.container.querySelector('#stable-empty-chat-status')?.textContent).toContain(
         '0 messages in conversation',
       );

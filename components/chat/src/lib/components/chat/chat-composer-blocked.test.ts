@@ -14,6 +14,8 @@ setupHappyDom();
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: ChatInput } = await import('./input/chat-input.svelte');
+const { composerEditor, composerText } = await import('./input/rich-composer-test-support.ts');
+const { typeInto } = await import('@lostgradient/testing/content-editable');
 
 afterEach(() => {
   cleanup();
@@ -76,7 +78,7 @@ describe('a blocked composer', () => {
     const row = container.querySelector('[data-chat-composer-status="blocked"]')!;
     expect(row.textContent).toContain(BLOCKED_REASON);
     expect(row.querySelector('svg.lucide-triangle-alert')).not.toBeNull();
-    expect(container.querySelector('textarea')).toBeNull();
+    expect(container.querySelector('.chat-input-editor')).toBeNull();
     expect(container.querySelector('button[aria-label="Attach file"]')).toBeNull();
     expect(container.querySelector('[data-chat-send]')).toBeNull();
     expect(container.querySelector('.chat-input-hint')).toBeNull();
@@ -130,12 +132,10 @@ describe('a blocked composer', () => {
   test('keeps the typed draft and the attached files across a blocked stretch', async () => {
     const view = render(ChatInput, { id: 'blocked-draft', value: 'half a thought' });
     await view.rerender({ status: { kind: 'blocked', reason: BLOCKED_REASON } });
-    expect(view.container.querySelector('textarea')).toBeNull();
+    expect(view.container.querySelector('.chat-input-editor')).toBeNull();
 
     await view.rerender({ status: undefined });
-    expect(view.container.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe(
-      'half a thought',
-    );
+    expect(await composerText(view.container)).toBe('half a thought');
   });
 });
 
@@ -177,7 +177,7 @@ describe('the live composer', () => {
     expect(send.querySelector('svg.lucide-send-horizontal')).not.toBeNull();
     expect(send.disabled).toBe(true);
 
-    await fireEvent.input(view.container.querySelector('textarea')!, { target: { value: 'hi' } });
+    await typeInto(await composerEditor(view.container), 'hi');
     expect(send.disabled).toBe(false);
   });
 

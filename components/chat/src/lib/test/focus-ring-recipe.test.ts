@@ -218,7 +218,7 @@ describe('Chat focus-ring recipes', () => {
   });
 
   test('the elevated composer draws the focus ring around itself, over its shadow, and an outline under forced colours', () => {
-    const focusRules = findRules(styles.input, '.chat-input:has(.chat-input-editor:focus)');
+    const focusRules = findRules(styles.input, '.chat-input:has(.chat-input-editor:focus-within)');
     const base = focusRules.find((rule) => !isUnderForcedColors(rule));
     const shadow = declarationValue(base!, 'box-shadow');
     expect(shadow).toContain('var(--cinder-shadow-md)');
@@ -235,7 +235,7 @@ describe('Chat focus-ring recipes', () => {
     expect(declarationValue(ready!, 'border-color')).toContain('var(--cinder-accent-solid)');
     const focusedReady = findRules(
       styles.input,
-      '.chat-input[data-ready]:has(.chat-input-editor:focus)',
+      '.chat-input[data-ready]:has(.chat-input-editor:focus-within)',
     ).find((rule) => !isUnderForcedColors(rule));
     const focusedShadow = declarationValue(focusedReady!, 'box-shadow') ?? '';
     expect(focusedShadow.indexOf('var(--cinder-ring-color)')).toBeGreaterThan(-1);

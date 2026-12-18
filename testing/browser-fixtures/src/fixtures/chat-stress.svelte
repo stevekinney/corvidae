@@ -388,7 +388,7 @@
     if (draft === undefined || composer === undefined) return;
     // Putting the text back reads and writes the composer's own state; this effect watches only
     // the chat binding, so it runs once, when the chat appears.
-    untrack(() => composer.insertAtRange({ start: 0, end: 0 }, draft));
+    untrack(() => composer.setComposerValue(draft));
   });
 
   // Ready when the case's chat has mounted and drawn; a failure never marks the page ready.

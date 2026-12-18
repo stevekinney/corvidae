@@ -259,6 +259,23 @@ describe('committing', () => {
     controller.clearInputBuffer('radius.medium@source');
     expect(workbench.previewIsLastValid).toBe(false);
   });
+
+  test('a commit or an undo that changes a token drops the unapplied draft typed against it', async () => {
+    const { controller } = tab(memoryThemeStore());
+    await controller.start();
+    const typed = { text: '9px', error: null };
+    const dark = 'radius.medium@dark/default';
+    const light = 'radius.medium@light/default';
+    controller.setInputBuffer(dark, typed);
+    controller.setInputBuffer(light, typed);
+    // A dark-mode change leaves the light-mode draft standing.
+    await controller.commit(setRadius(4, 'dark'));
+    expect(controller.draft!.inputBuffer).toEqual({ [light]: typed });
+
+    controller.setInputBuffer(dark, typed);
+    await controller.undo();
+    expect(controller.draft!.inputBuffer).toEqual({ [light]: typed });
+  });
 });
 
 describe('history and reset', () => {

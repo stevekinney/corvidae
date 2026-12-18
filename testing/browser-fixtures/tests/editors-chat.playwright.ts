@@ -164,7 +164,7 @@ test.describe('chat input shortcut', () => {
     await page.goto(CHAT_ROUTE, { waitUntil: 'load' });
     await page.waitForSelector('#app > *', { state: 'visible' });
 
-    const composer = page.locator('textarea.chat-input-editor').first();
+    const composer = page.locator('.chat-input-editor .ProseMirror').first();
     await expect(composer).toBeVisible();
     await composer.focus();
 

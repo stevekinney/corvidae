@@ -8,9 +8,16 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 
 import { quietFor } from '@lostgradient/testing/wait-until';
 
+import { replaceTextIn } from '@lostgradient/testing/content-editable';
 import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
-import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
+import {
+  bureau,
+  composerEditor,
+  CONTEXT,
+  landAt,
+  loadedComposer,
+} from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
 import ChatPage from './chat-page.test-harness.svelte';
 
@@ -223,7 +230,7 @@ describe('a chat that opens on an approval', () => {
       const found = container.querySelector<HTMLElement>('[data-chat-approval-open]');
       if (found === null || document.activeElement !== found) throw new Error('Not focused yet.');
     });
-    const box = container.querySelector<HTMLTextAreaElement>('textarea')!;
+    const box = await composerEditor(container);
     box.focus();
     await quietFor(250);
     expect(document.activeElement).toBe(box);
@@ -251,7 +258,7 @@ describe('a chat that opens on an approval', () => {
     const { container, findByRole } = mount();
 
     await findByRole('heading', { level: 1 });
-    await waitFor(() => expect(container.querySelector('textarea')).not.toBeNull());
+    await composerEditor(container);
     expect(container.querySelector('[data-chat-approval-open]')).toBeNull();
     expect(document.activeElement?.hasAttribute('data-chat-approval-open')).toBe(false);
   });
@@ -295,7 +302,7 @@ describe('a chat that opens on an approval', () => {
     const { container } = mount();
 
     const box = await loadedComposer(container);
-    await fireEvent.input(box, { target: { value: 'Refund it' } });
+    await replaceTextIn(box, 'Refund it');
     await fireEvent.keyDown(box, { key: 'Enter' });
     const row = await waitFor(() => {
       const found = container.querySelector<HTMLElement>('[data-chat-approval-open]');

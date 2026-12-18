@@ -29,6 +29,7 @@
     type FoundationKind,
   } from './theme-foundation-values.ts';
   import {
+    fieldReset,
     buildEdit,
     defaultScope,
     editorMode,
@@ -36,14 +37,14 @@
     overrideScopeFor,
     overrideValue,
     scopeOptions,
-    sourcePathOf,
     type EditScope,
   } from './theme-token-edit.ts';
   import ThemeDetachControl from './theme-detach-control.svelte';
   import GenericTokenEditor from './theme-token-editor-generic.svelte';
   import type { TokenEditorProps } from './theme-token-editors.ts';
+  import ThemeEditorAdvanced from './theme-editor-advanced.svelte';
 
-  let { controller, workbench, row }: TokenEditorProps = $props();
+  let { controller, workbench, row, compact = false }: TokenEditorProps = $props();
 
   const kind = $derived(foundationKindOf(row.type) as FoundationKind);
 
@@ -65,14 +66,10 @@
   const options = $derived(scopeOptions(workbench.context));
   const overridden = $derived(controller.changedPaths.has(row.path));
 
-  const contextLabel = $derived(
-    scopeChoice === 'shared'
-      ? 'shared, all modes'
-      : scopeChoice === 'color-mode'
-        ? `${workbench.context.colorMode} mode`
-        : `${workbench.context.motion} motion`,
-  );
-  const fieldLabel = (part: string): string => `${row.name} ${part} (${row.path}, ${contextLabel})`;
+  // The editor's heading names the token and "Apply to" names the scope, so a field says only
+  // which part it is ("Value", "Unit"), not the whole address again (UX audit C2).
+  const fieldLabel = (part: string): string =>
+    part === 'slider' ? 'Value slider' : part.charAt(0).toUpperCase() + part.slice(1);
 
   const committedValue = $derived.by(() => {
     if (envelope === null) return undefined;
@@ -107,6 +104,7 @@
   });
 
   const dirty = $derived(serializeFields(fields) !== committedText);
+  const drafted = $derived(buffered !== undefined || dirty);
   const built = $derived(valueFromFields(row, fields));
   const fieldErrors = $derived(dirty && !built.ok ? built.errors : {});
   const runtimeError = $derived(buffered?.error ?? undefined);
@@ -187,9 +185,10 @@
   };
   onDestroy(() => ongesture.end());
 
+  /** Back to Cinder's value in the scope "Apply to" names (UX audit A1). */
   async function resetField(): Promise<void> {
-    const path = envelope === null ? row.path : sourcePathOf(envelope, row.path);
-    await controller.reset({ kind: 'field', path }, `Reset ${row.path}`);
+    const reset = fieldReset(envelope, row.path, scope);
+    await controller.reset(reset.scope, reset.label);
     controller.clearInputBuffer(key);
   }
 
@@ -197,16 +196,21 @@
     // An overlay holding this editor (the phone's editor sheet) already took Escape and closed,
     // which destroyed this component before the key reached it here.
     if (event.defaultPrevented) return;
-    if (event.key !== 'Escape' || (buffered === undefined && !dirty)) return;
+    if (event.key !== 'Escape' || !drafted) return;
     event.preventDefault();
     event.stopPropagation();
+    discardDraft();
+  }
+
+  /** Drop what was typed and not applied; the saved value stays (UX audit A3). */
+  function discardDraft(): void {
     fields = committedFields ?? blankFields(kind);
     controller.clearInputBuffer(key);
   }
 </script>
 
 {#if mode === 'css-only'}
-  <GenericTokenEditor {controller} {workbench} {row} />
+  <GenericTokenEditor {controller} {workbench} {row} {compact} />
 {:else}
   <div
     class="foundation"
@@ -215,30 +219,12 @@
     onkeydown={discard}
     role="presentation"
   >
-    <dl class="values">
-      <div>
-        <dt>Cinder’s value</dt>
-        <dd><code data-testid="shipped-value">{shipped}</code></dd>
-      </div>
-      <div>
-        <dt>Your value</dt>
-        <dd><code data-testid="draft-value">{current}</code></dd>
-      </div>
-    </dl>
-
-    <ThemeFoundationTokenPreview {row} values={controller.draftValues} />
-
-    <Select
-      id={`${idBase}-scope`}
-      label="Apply to"
-      {options}
-      value={scopeChoice}
-      onchange={(event) => (scopeChoice = event.currentTarget.value as EditScope)}
-    />
-
+    <!-- The field leads, as the color editor's value does (UX audit B4): the sheet opens on
+         what can be changed, then where it applies, then the sample and the values compared. -->
     {#if mode === 'alias'}
       <p class="note" data-testid="alias-note">
-        This token is an alias{row.aliases.length > 0 ? ` of ${row.aliases.join(', ')}` : ''}.
+        <!-- One target per mode is listed once; "same as" is the list's word for it. -->
+        This token is the same as {[...new Set(row.aliases)].join(', ') || 'another token'}.
         Replacing it with a literal shows every change first; it is never severed silently.
       </p>
       <ThemeDetachControl {controller} {workbench} {row} {scope} disabled={locked} />
@@ -271,7 +257,6 @@
           label={fieldLabel}
           disabled={locked}
           onchange={edited}
-          announce={(message) => (controller.announcement = message)}
           onenter={() => void apply()}
         />
       {:else if fields.kind === 'cubicBezier'}
@@ -288,23 +273,58 @@
       {/if}
     {/if}
 
+    <Select
+      id={`${idBase}-scope`}
+      label="Apply to"
+      {options}
+      value={scopeChoice}
+      onchange={(event) => (scopeChoice = event.currentTarget.value as EditScope)}
+    />
+
+    <ThemeFoundationTokenPreview {row} values={controller.draftValues} />
+
+    <dl class="values">
+      <div>
+        <dt>Cinder’s value</dt>
+        <dd><code data-testid="shipped-value">{shipped}</code></dd>
+      </div>
+      <div>
+        <dt>Your value</dt>
+        <dd><code data-testid="draft-value">{current}</code></dd>
+      </div>
+    </dl>
+
     <Checkbox
       id={`${idBase}-locked`}
-      label={`Lock ${row.name} (${row.path})`}
-      description="A locked token is skipped by scale presets and cannot be edited here."
+      label="Protect this value"
+      description="Presets that change a whole scale skip it, and it cannot be edited until you turn this off."
       checked={locked}
       onValueChange={(next) => void controller.setLocked(row.path, next)}
     />
 
     <div class="actions">
-      <Button label="Apply" variant="primary" disabled={!editable} onclick={() => void apply()} />
+      <!-- Apply waits for something typed: an unchanged value has nothing to keep (UX audit B10),
+           while invalid text still answers Apply with its error. -->
       <Button
-        label="Reset field"
-        variant="secondary"
-        disabled={!overridden || locked}
-        onclick={() => void resetField()}
+        label="Apply"
+        variant="primary"
+        disabled={!editable || !drafted}
+        onclick={() => void apply()}
       />
+      <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
+           value is offered once nothing waits, so the two never sit side by side (UX audit A3). -->
+      {#if drafted}
+        <Button label="Discard draft" variant="secondary" onclick={discardDraft} />
+      {:else}
+        <Button
+          label="Reset to Cinder’s value"
+          variant="ghost"
+          disabled={!overridden || locked}
+          onclick={() => void resetField()}
+        />
+      {/if}
     </div>
+    <ThemeEditorAdvanced {controller} {workbench} {row} {compact} />
   </div>
 {/if}
 

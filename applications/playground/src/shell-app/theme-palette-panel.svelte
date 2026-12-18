@@ -8,11 +8,21 @@
    * applies, the proposal is fitted to the contrast checks (`theme-palette-contrast.ts`), and
    * the checks run again afterwards.
    */
-  import { Button, Callout, Checkbox, Input, Select } from '@lostgradient/cinder';
+  import {
+    Button,
+    Callout,
+    Checkbox,
+    Collapsible,
+    ColorPicker,
+    Input,
+    Select,
+  } from '@lostgradient/cinder';
   import { onDestroy, untrack } from 'svelte';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import type { OutputGamut } from './theme-chroma-grid.ts';
+  import { colorsByMode } from './theme-color-editing.ts';
+  import { displayText } from './theme-color-model.ts';
   import ThemePaletteRoles from './theme-palette-roles.svelte';
   import {
     applyPaletteState,
@@ -20,13 +30,12 @@
     familyMembers,
     PALETTE_COLOR_MODES,
     PALETTE_FAMILY_OPTIONS,
+    paletteFamilyOf,
     selectedRoles,
     type PaletteColorMode,
     type PaletteProposal,
   } from './theme-palette-proposal.ts';
-  import { latestEntry } from './theme-history.ts';
   import { fitPaletteToContrast, PaletteFitCancelled } from './theme-palette-contrast.ts';
-  import { themePreviewScenesInCategory } from './theme-preview-scenes.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
   import type { PaletteFamily } from '@lostgradient/cinder/tokens/runtime';
 
@@ -40,17 +49,49 @@
   let { controller, workbench, onClose, inSheet = false }: Props = $props();
 
   // A color editor can open the panel on its own family with its typed color as the seed.
+  // Otherwise it opens on the selected color's family, or Accent, starting from the color that
+  // family has now (UX audit B6: an empty field left a first-time visitor nowhere to start).
   const start = untrack(() => workbench.paletteStart);
   let seed = $state(start?.seed ?? '');
-  let family = $state<PaletteFamily>(start?.family ?? 'accent');
+  let family = $state<PaletteFamily>(
+    start?.family ?? untrack(() => paletteFamilyOf(workbench.selectedTokenPath ?? '')) ?? 'accent',
+  );
+  /** Once the seed is typed or picked, choosing another family no longer replaces it. */
+  let seedChosen = $state(start !== null && start.seed !== '');
   let gamut = $state<OutputGamut>('srgb');
   let selectedModes = $state<ReadonlySet<PaletteColorMode>>(new Set(PALETTE_COLOR_MODES));
   let included = $state<ReadonlySet<string>>(new Set());
+  /**
+   * Replace every role you set before, including the ones the contrast fit adds after the
+   * proposal is drawn. A mode rather than a set, so the fit (which reads the set) never loops.
+   */
+  let replaceAll = $state(false);
   let previewing = false;
+
+  /** The keys of the roles in a proposal that already carry an override. */
+  function keysOverridden(source: PaletteProposal | null): ReadonlySet<string> {
+    if (source === null) return new Set();
+    return new Set(
+      PALETTE_COLOR_MODES.flatMap((mode) => source.modes[mode])
+        .filter((role) => role.override !== null && role.skipped === null)
+        .map((role) => role.key),
+    );
+  }
   let applying = $state(false);
   let message = $state<string | null>(null);
 
   const envelope = $derived(controller.draft?.envelope ?? null);
+  // The family's main color as it stands, in light mode, the mode the palette is drawn from.
+  $effect(() => {
+    if (seedChosen || envelope === null) return;
+    const anchor = familyMembers(family).find((member) => member.anchor);
+    const current = anchor === undefined ? null : colorsByMode(envelope, anchor.path).light;
+    if (current !== null) seed = displayText(current);
+  });
+  function chooseSeed(next: string): void {
+    seedChosen = true;
+    seed = next;
+  }
   const result = $derived(
     envelope === null || seed.trim() === ''
       ? null
@@ -66,7 +107,7 @@
   let fitTicket = 0;
   $effect(() => {
     const base = generated;
-    const overrides = included;
+    const overrides = replaceAll ? keysOverridden(generated) : included;
     const locked = controller.lockedPaths;
     const revision = controller.draft?.revision ?? 0;
     const ticket = ++fitTicket;
@@ -101,14 +142,14 @@
   });
   const proposal = $derived(fitted ?? generated);
   const seedError = $derived(result !== null && !result.ok ? result.message : undefined);
-  const selection = $derived({ modes: selectedModes, includeOverrides: included });
+  const effectiveIncluded = $derived(replaceAll ? keysOverridden(proposal) : included);
+  const selection = $derived({ modes: selectedModes, includeOverrides: effectiveIncluded });
   const chosen = $derived(proposal === null ? [] : selectedRoles(proposal, selection));
-  const overrideCount = $derived(
-    proposal === null
-      ? 0
-      : PALETTE_COLOR_MODES.flatMap((mode) => proposal.modes[mode]).filter(
-          (role) => role.override !== null && role.skipped === null,
-        ).length,
+  /** Roles that already carry an override, which the palette replaces only when included. */
+  const overriddenKeys = $derived([...keysOverridden(proposal)]);
+  const overrideCount = $derived(overriddenKeys.length);
+  const allIncluded = $derived(
+    replaceAll || overriddenKeys.every((key) => effectiveIncluded.has(key)),
   );
   const familyLabel = $derived(
     PALETTE_FAMILY_OPTIONS.find((option) => option.id === family)?.label,
@@ -140,12 +181,6 @@
     return next;
   }
 
-  function showScene(category: 'Components' | 'Application'): void {
-    const first = themePreviewScenesInCategory(category)[0];
-    if (first !== undefined) workbench.selectScene(first.id);
-    workbench.showPreview();
-  }
-
   async function apply(): Promise<void> {
     if (envelope === null || fitted === null || chosen.length === 0 || applying) return;
     const toApply = fitted;
@@ -168,34 +203,10 @@
     }
     const summary = `Applied the ${familyLabel} palette to ${changedRoles} ${changedRoles === 1 ? 'role' : 'roles'} in ${modes.join(' and ')} mode.`;
     controller.announcement = `${summary} It is fitted to the contrast checks; the full checks run again now.`;
-    // The panel closes, so say what happened where the person is looking, with a way back.
-    // The toast is its own live region, so it is the only announcement while it shows.
-    if (workbench.toaster !== null) {
-      controller.announcement = '';
-      // The toast's Undo belongs to this palette's transaction, not to whatever Undo would do
-      // later: once the theme changes or another transaction lands, it is withdrawn.
-      const theme = controller.draft?.envelope.id;
-      const applied = latestEntry(controller.history);
-      const isCurrent = (): boolean =>
-        outcome.changed &&
-        controller.draft?.envelope.id === theme &&
-        latestEntry(controller.history) === applied;
-      // Cinder's Undo toast stays until it is pressed or withdrawn, so withdrawing it matters.
-      const toast = workbench.toaster.show(summary, {
-        variant: 'success',
-        ...(outcome.changed
-          ? {
-              undo: () => {
-                if (isCurrent()) void controller.undo();
-              },
-              onClose: () => {
-                if (workbench.undoOffer?.toast === toast) workbench.undoOffer = null;
-              },
-            }
-          : {}),
-      });
-      if (outcome.changed) workbench.undoOffer = { toast, isCurrent };
-    }
+    // The panel closes, so the app bar says what happened, in the cell it keeps for that; the
+    // bar's Undo takes it back (UX audit B3: no toast for an edit).
+    if (outcome.changed)
+      controller.noteAction(`Applied the ${familyLabel} palette. Undo brings it back.`);
     onClose();
     // Land on the family's main color with the preview in front, not on whatever was selected.
     // On a phone that means closing the sheet the palette was in, which would cover the preview.
@@ -224,8 +235,8 @@
 >
   <h3 id="palette-heading" class:sr-only={inSheet}>Create a palette from one color</h3>
   <p class="note">
-    Generate a family from one seed color. The proposal is built from the shipped baseline, so your
-    current overrides never move an offset or an anchor. Nothing changes until you apply.
+    Pick one color and get a matching family for light and dark mode. It starts from Cinder’s own
+    colors, so what you have already changed does not shift it. Nothing changes until you apply.
   </p>
 
   <div class="inputs-frame">
@@ -233,10 +244,10 @@
       <Input
         id="palette-seed"
         label="Seed color"
-        description="Any literal color, for example #3366ff or oklch(0.6 0.2 260)."
+        description="Any color, for example #3366ff or oklch(0.6 0.2 260)."
         value={seed}
         {...seedError === undefined ? {} : { error: seedError }}
-        onValueChange={(next) => (seed = next)}
+        onValueChange={chooseSeed}
       />
       <Select
         id="palette-family"
@@ -248,74 +259,61 @@
         value={family}
         onchange={(event) => (family = event.currentTarget.value as PaletteFamily)}
       />
-      <Select
-        id="palette-gamut"
-        label="Output gamut"
-        options={[
-          { value: 'srgb', label: 'sRGB' },
-          { value: 'display-p3', label: 'Display P3' },
-        ]}
-        value={gamut}
-        onchange={(event) => (gamut = event.currentTarget.value as OutputGamut)}
-      />
     </div>
   </div>
-
-  <p class="note" data-testid="palette-algorithm">
-    Each color is an OKLCH value. Where a color would fall outside {gamut === 'srgb'
-      ? 'sRGB'
-      : 'Display P3'}, its chroma is lowered until it fits, so no channel is clipped. Each role
-    keeps its alpha.
-  </p>
+  {#if seedError === undefined && seed.trim() !== ''}
+    <div class="picker" data-testid="palette-picker">
+      <ColorPicker
+        label="Color picker for the seed color"
+        format="oklch"
+        value={seed}
+        onValueCommit={chooseSeed}
+      />
+    </div>
+  {/if}
 
   {#if proposal !== null}
-    {#each PALETTE_COLOR_MODES as mode (mode)}
-      <section class="mode" aria-labelledby={`palette-mode-${mode}`}>
-        <div class="mode__header">
-          <h4 id={`palette-mode-${mode}`}>{mode === 'light' ? 'Light' : 'Dark'} mode</h4>
-          <Checkbox
-            id={`palette-apply-${mode}`}
-            label={`Apply to ${mode} mode`}
-            checked={selectedModes.has(mode)}
-            onValueChange={(on) => (selectedModes = toggle(selectedModes, mode, on))}
-          />
-        </div>
-        <ThemePaletteRoles
-          roles={proposal.modes[mode]}
-          {mode}
-          locked={controller.lockedPaths}
-          {included}
-          onLock={(path, on) => void controller.setLocked(path, on)}
-          onInclude={(key, on) => (included = toggle(included, key, on))}
+    <div class="modes" role="group" aria-label="Apply to">
+      {#each PALETTE_COLOR_MODES as mode (mode)}
+        <Checkbox
+          id={`palette-apply-${mode}`}
+          label={`Apply to ${mode} mode`}
+          checked={selectedModes.has(mode)}
+          onValueChange={(on) => (selectedModes = toggle(selectedModes, mode, on))}
         />
-      </section>
-    {/each}
+      {/each}
+    </div>
 
     {#if overrideCount > 0}
+      <!-- Setting the main color writes every role of its family, so a second palette would find
+           nothing it may replace and Apply would stay off with no way forward. Replacing them all
+           is one deliberate click; each role can still be kept under Review each color. -->
       <Callout variant="warning" title="Existing overrides">
-        Some roles already carry an explicit override. They are listed above and are replaced only
-        when you include them.
+        {#if allIncluded}
+          Every color you set before is included and will be replaced. Untick one under Review each
+          color to keep it.
+        {:else}
+          Some colors already carry a value you set. They are replaced only when you include them.
+        {/if}
+        {#if !allIncluded}
+          <div class="callout-action">
+            <Button
+              label={`Replace all ${overrideCount}`}
+              variant="secondary"
+              size="sm"
+              onclick={() => (replaceAll = true)}
+            />
+          </div>
+        {/if}
       </Callout>
     {/if}
 
-    <div class="preview-actions" role="group" aria-label="Preview the proposal">
-      <Button
-        label="Preview Components"
-        variant="secondary"
-        onclick={() => showScene('Components')}
-      />
-      <Button
-        label="Preview Application"
-        variant="secondary"
-        onclick={() => showScene('Application')}
-      />
-    </div>
     <p class="note" role="status" data-testid="palette-fit">
       {#if fitting}
         Fitting the palette to the contrast checks in light and dark mode…
       {:else if fitted !== null}
         Fitted to the contrast checks: where a color could not pass as generated, its lightness
-        moved, and the role says so. Checks run again after you apply.
+        moved. Review each color says which.
       {/if}
     </p>
   {/if}
@@ -324,39 +322,76 @@
     <p class="error" role="alert">{message}</p>
   {/if}
 
-  <div class="actions">
-    <Button
-      label="Apply palette"
-      variant="primary"
-      disabled={chosen.length === 0 || applying || fitted === null}
-      loading={fitting}
-      loadingStatus="Fitting the palette to the contrast checks"
-      onclick={() => void apply()}
-    />
-    <Button label="Cancel" variant="secondary" onclick={cancel} />
+  <!-- Apply comes straight after the choices and stays pinned in view; the per-color list is
+       long, so it folds away below rather than pushing Apply several screens down (UX audit B6). -->
+  <div class="footer">
+    <div class="actions">
+      <Button
+        label="Apply palette"
+        variant="primary"
+        disabled={chosen.length === 0 || applying || fitted === null}
+        loading={fitting}
+        loadingStatus="Fitting the palette to the contrast checks"
+        onclick={() => void apply()}
+      />
+      <Button label="Cancel" variant="secondary" onclick={cancel} />
+      <p class="count" aria-live="polite" data-testid="palette-count">
+        {chosen.length}
+        {chosen.length === 1 ? 'color' : 'colors'} will change.
+      </p>
+    </div>
   </div>
-  <p class="count" aria-live="polite" data-testid="palette-count">
-    {chosen.length}
-    {chosen.length === 1 ? 'role' : 'roles'} will change.
-  </p>
+
+  {#if proposal !== null}
+    <Collapsible variant="flat" trigger="Review each color" data-testid="palette-review">
+      <div class="review">
+        <Select
+          id="palette-gamut"
+          label="Output gamut"
+          options={[
+            { value: 'srgb', label: 'sRGB (every screen)' },
+            { value: 'display-p3', label: 'Display P3 (wide-color screens)' },
+          ]}
+          value={gamut}
+          onchange={(event) => (gamut = event.currentTarget.value as OutputGamut)}
+        />
+        <p class="note" data-testid="palette-algorithm">
+          Each color is an OKLCH value. Where a color would fall outside {gamut === 'srgb'
+            ? 'sRGB'
+            : 'Display P3'}, its chroma is lowered until it fits, so no channel is clipped. Each
+          color keeps its alpha.
+        </p>
+        {#each PALETTE_COLOR_MODES as mode (mode)}
+          <section class="mode" aria-labelledby={`palette-mode-${mode}`}>
+            <h4 id={`palette-mode-${mode}`}>{mode === 'light' ? 'Light' : 'Dark'} mode</h4>
+            <ThemePaletteRoles
+              roles={proposal.modes[mode]}
+              {mode}
+              locked={controller.lockedPaths}
+              included={effectiveIncluded}
+              onLock={(path, on) => void controller.setLocked(path, on)}
+              onInclude={(key, on) => {
+                included = toggle(effectiveIncluded, key, on);
+                replaceAll = false;
+              }}
+            />
+          </section>
+        {/each}
+      </div>
+    </Collapsible>
+  {/if}
 </section>
 
 <style>
   .palette,
-  .mode {
+  .mode,
+  .review {
     display: grid;
     gap: 12px;
     min-width: 0;
   }
-  .palette {
-    padding: 12px;
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-md);
-  }
-  .palette[data-in-sheet] {
-    padding: 0;
-    border: 0;
-  }
+  /* The panel takes the editor's place and, like the editor, draws no box of its own (UX audit
+     C8). */
   .sr-only {
     position: absolute;
     width: 1px;
@@ -388,8 +423,7 @@
     color: var(--cinder-status-danger-text);
     font-size: var(--cinder-text-sm);
   }
-  /* The seed, with its long description, takes a row; the two choices share the next one, so
-     three fields never leave one alone on a row. */
+  /* The seed and the family share a row when there is room for both. */
   .inputs-frame {
     container: palette-inputs / inline-size;
   }
@@ -402,21 +436,35 @@
     .inputs {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .inputs > :global(:first-child) {
-      grid-column: 1 / -1;
-    }
   }
-  .mode__header,
-  .actions,
-  .preview-actions {
+  .review {
+    padding-block-start: 8px;
+  }
+  .modes,
+  .actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
   }
-  .actions,
-  .preview-actions {
+  .modes,
+  .actions {
     justify-content: flex-start;
+  }
+  .modes {
+    gap: 16px;
+  }
+  /* Pinned like the editor's Apply row, over the surface the editor sits on. */
+  .footer {
+    position: sticky;
+    inset-block-end: calc(-1 * var(--_theme-editor-end-inset, 0px));
+    z-index: 1;
+    padding-block: 8px;
+    border-block-start: 1px solid var(--cinder-border-muted);
+    background: var(--_theme-editor-surface, var(--cinder-surface-raised));
+  }
+  .callout-action {
+    margin-block-start: 8px;
   }
 </style>
