@@ -245,7 +245,6 @@
             triggerRef={triggerElement}
             label={item.label}
             focusManagement="preserve"
-            sheetBelow={false}
           >
             {#if item.popover === true}
               <p
