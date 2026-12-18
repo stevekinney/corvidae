@@ -422,8 +422,9 @@ export function createTemporalTasks(dependencies: TemporalTasksDependencies): Ag
     /**
      * Every session Run of this Bureau whose memo may match `filter`. Visibility lists them under
      * the deadline, and a listing that does not finish by then, or fails, fails as
-     * `STORAGE_UNAVAILABLE`, as Weft's listing of its engine's runs fails with its store: no
-     * listing is answered, or stored, with Runs missing. Each Run is then read under a deadline of
+     * `STORAGE_UNAVAILABLE`: a Temporal Run is Temporal's durable task record, so a listing that
+     * cannot read the records fails, as Weft's does when its task-record store fails. No listing
+     * is answered, or stored, with Runs missing. Each Run is then read under a deadline of
      * its own, a few at a time, and one that does not answer is still listed, with its Workflow's
      * status and marked unread.
      */
