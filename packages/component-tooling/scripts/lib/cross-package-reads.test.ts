@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-import type { DerivedFamilies } from '../derive-families.ts';
-import { FAMILIES_PATH, isTestFile, REPOSITORY_ROOT } from '../derive-families.ts';
+import { crossPackageReadOffenders, READS_EVERYTHING } from '../check-cross-package-reads.ts';
+import { REPOSITORY_ROOT } from '../derive-families.ts';
 import {
-  componentsWorkspaceOf,
   readsThroughCinderSourceHelpers,
   relativePathReads,
   unreadableReads,
@@ -24,6 +25,47 @@ describe('relativePathReads', () => {
     const source =
       "import x from './x.ts';\nconst css = readFileSync(join(import.meta.dir, 'x.css'));";
     expect(relativePathReads(source, 'components/chip/src/a.test.ts')).toEqual([]);
+  });
+
+  test('resolves a segmented join the way it resolves a literal', () => {
+    const file = 'components/chip/src/components/chip/chip.test.ts';
+    expect(
+      relativePathReads("join(import.meta.dir, '..', '..', '..', '..', 'badge', 'src')", file),
+    ).toEqual(['components/badge/src']);
+    // The `'../..'` literal alone names the directory two levels up, which the run continues.
+    expect(relativePathReads("resolve(HERE, '../..', 'tag', 'tag.css')", file)).toEqual([
+      'components/chip/src',
+      'components/chip/src/tag/tag.css',
+    ]);
+    // A join that stays below the file's directory leaves nothing to read.
+    expect(relativePathReads("join(import.meta.dir, 'fixtures', 'a.css')", file)).toEqual([]);
+  });
+
+  test('names a workspace anchored at the repository root only when asked', () => {
+    const file = 'components/chip/src/components/chip/chip.test.ts';
+    const source = [
+      "const a = join(repositoryRoot, 'components', 'tokens', 'src', 'tokens.css');",
+      "const b = readFileSync('components/button/src/button.css');",
+      'const c = `${repositoryRoot}/components/card/src/card.css`;',
+    ].join('\n');
+    expect(relativePathReads(source, file)).toEqual([]);
+    expect(relativePathReads(source, file, { anchored: true })).toEqual([
+      'components/button/src/button.css',
+      'components/card/src/card.css',
+      'components/tokens/src/tokens.css',
+    ]);
+  });
+
+  test('reads nothing from a comment', () => {
+    const file = 'components/chip/src/a.test.ts';
+    const source = [
+      '// see `components/button/src/button.css` and ../../button/x.css',
+      '/**',
+      ' * join(root, "components", "tokens") and "../../card/card.css"',
+      ' */',
+      'const a = 1;',
+    ].join('\n');
+    expect(relativePathReads(source, file, { anchored: true })).toEqual([]);
   });
 
   test('leaves out an import specifier only when asked, so a path read stays', () => {
@@ -75,35 +117,60 @@ describe('unreadableReads', () => {
   });
 });
 
-describe('a family test', () => {
-  const families = JSON.parse(readFileSync(FAMILIES_PATH, 'utf8')) as DerivedFamilies;
+describe('a components workspace test', () => {
+  const workspaces = [
+    ...new Bun.Glob('*/package.json').scanSync({ cwd: join(REPOSITORY_ROOT, 'components') }),
+  ]
+    .map((path) => path.slice(0, path.indexOf('/')))
+    .toSorted();
 
   test('reads no file of a workspace its package does not declare', () => {
-    const offenders: string[] = [];
-    for (const [name, entry] of Object.entries(families.packages)) {
-      if (entry.kind !== 'family') continue;
-      const root = join(REPOSITORY_ROOT, 'components', name);
-      const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
-        dependencies?: Record<string, string>;
-        devDependencies?: Record<string, string>;
-      };
-      const declared = new Set(
-        Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })
-          .filter((dependency) => dependency.startsWith('@lostgradient/'))
-          .map((dependency) => dependency.slice('@lostgradient/'.length)),
-      );
-      for (const path of new Bun.Glob('src/**/*.{ts,svelte}').scanSync({ cwd: root })) {
-        if (!isTestFile(path)) continue;
-        const file = relative(REPOSITORY_ROOT, join(root, path));
-        const reads = unreadableReads(readFileSync(join(root, path), 'utf8'), file, (read) => {
-          const target = componentsWorkspaceOf(read);
-          return target === undefined || target === name || declared.has(target);
-        });
-        if (reads.length > 0) offenders.push(`${file}: ${reads.join(', ')}`);
-      }
-    }
     // A test that does is moved to components/examples (`extract-families.ts reads`), which
-    // depends on every family through core; Turborepo cannot see the dependency otherwise.
+    // depends on every family through core, or its workspace declares the dependency; Turborepo
+    // cannot see the dependency otherwise.
+    const offenders = workspaces.flatMap((workspace) => crossPackageReadOffenders(workspace));
+    expect(workspaces.length).toBeGreaterThan(190);
     expect(offenders).toEqual([]);
+  });
+
+  test("runs the check in its workspace's lint lane, so a change to the workspace runs it", () => {
+    const missing = workspaces.filter((workspace) => {
+      if (READS_EVERYTHING.has(workspace)) return false;
+      const manifest = JSON.parse(
+        readFileSync(join(REPOSITORY_ROOT, 'components', workspace, 'package.json'), 'utf8'),
+      ) as { scripts?: Record<string, string> };
+      return manifest.scripts?.['lint']?.includes('check-cross-package-reads.ts') !== true;
+    });
+    expect(missing).toEqual([]);
+  });
+
+  test('is caught reading a sibling by a path no declaration covers', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'cross-package-reads-'));
+    try {
+      for (const name of ['reader', 'sibling', 'declared']) {
+        await mkdir(join(root, 'components', name, 'src'), { recursive: true });
+        await writeFile(join(root, 'components', name, 'src', 'x.css'), '.x {}\n');
+        await writeFile(
+          join(root, 'components', name, 'package.json'),
+          JSON.stringify({
+            name: `@lostgradient/${name}`,
+            ...(name === 'reader' ? { devDependencies: { '@lostgradient/declared': 'x' } } : {}),
+          }),
+        );
+      }
+      const test = [
+        "readFileSync(join(import.meta.dir, '..', '..', 'sibling', 'src', 'x.css'));",
+        "readFileSync('components/sibling/src/x.css');",
+        "readFileSync(join(root, 'components', 'sibling', 'src', 'x.css'));",
+        "readFileSync(new URL('../../declared/src/x.css', import.meta.url));",
+      ].join('\n');
+      await writeFile(join(root, 'components', 'reader', 'src', 'x.test.ts'), test);
+      const offenders = crossPackageReadOffenders('reader', root);
+      expect(offenders).toHaveLength(1);
+      expect(offenders[0]).toContain('components/sibling/src');
+      expect(offenders[0]).not.toContain('declared');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });

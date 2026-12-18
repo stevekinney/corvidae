@@ -12,6 +12,10 @@
 import { posix } from 'node:path';
 
 const PATH_LITERAL = /(['"`])(\.{1,2}\/[^'"`\n]*)\1/g;
+const STRING = String.raw`(?:'[^'\n]*'|"[^"\n]*"|\`[^\`\n]*\`)`;
+/** Two or more string arguments in a row: the segments of a `join(...)` or `resolve(...)`. */
+const SEGMENT_RUN = new RegExp(`${STRING}(?:\\s*,\\s*${STRING})+`, 'g');
+const ANCHORED_LITERAL = /(['"`])(?:\$\{[^}]*\}\/)?(components\/[a-z0-9-]+(?:\/[^'"`\n]*)?)\1/g;
 const HELPER_IMPORT =
   /\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"][^'"]*cinder-source\.test-support(?:\.ts)?['"]/g;
 /** What precedes the literal of an import specifier: `from`, `import(` or a bare `import`. */
@@ -25,12 +29,34 @@ const PURE_HELPER = 'componentStylesheetImportIndex';
  * names the directory before it.
  */
 export function relativePathReads(
-  source: string,
+  text: string,
   file: string,
-  { skipImports = false }: { skipImports?: boolean } = {},
+  { skipImports = false, anchored = false }: { skipImports?: boolean; anchored?: boolean } = {},
 ): string[] {
+  // A comment reads nothing: a block comment that starts its line, and a line comment.
+  const source = text.replaceAll(/^\s*\/\*[\s\S]*?\*\//gm, '').replaceAll(/^\s*\/\/.*$/gm, '');
   const directory = posix.dirname(file);
   const targets = new Set<string>();
+  // Segmented paths: `join(dir, '..', '..', 'badge', 'src')` leaves the directory the same way a
+  // `'../../badge/src'` literal does, and `join(root, 'components', 'tokens')` names a workspace.
+  for (const run of source.matchAll(SEGMENT_RUN)) {
+    const segments = [...(run[0] ?? '').matchAll(/(['"`])([^'"`\n]*)\1/g)].map(
+      (segment) => segment[2] ?? '',
+    );
+    if (segments.some((segment) => segment.includes('$'))) continue;
+    if (segments[0]?.startsWith('..') === true) {
+      targets.add(posix.normalize(posix.join(directory, ...segments)).replace(/\/$/, ''));
+    } else if (anchored && segments[0] === 'components') {
+      targets.add(posix.normalize(segments.join('/')).replace(/\/$/, ''));
+    }
+  }
+  if (anchored) {
+    // A path anchored at the repository root: `'components/tokens/src/x.css'`, or one that
+    // continues from a template expression (`${root}/components/tokens/...`).
+    for (const match of source.matchAll(ANCHORED_LITERAL)) {
+      targets.add((match[2] ?? '').split(/\$\{|\*/)[0]?.replace(/\/$/, '') ?? '');
+    }
+  }
   for (const match of source.matchAll(PATH_LITERAL)) {
     // The move script rewrites an import of a file it moves and declares the dependency itself, so
     // while a file is still in core only the paths it reads by other means are in question.
@@ -77,10 +103,12 @@ export function unreadableReads(
   source: string,
   file: string,
   isReadable: (path: string) => boolean,
-  options: { skipImports?: boolean } = {},
+  options: { skipImports?: boolean; anchored?: boolean; helpersReadable?: boolean } = {},
 ): string[] {
   const reads = relativePathReads(source, file, options).filter((path) => !isReadable(path));
-  if (readsThroughCinderSourceHelpers(source)) reads.push('cinder-source.test-support helpers');
+  if (options.helpersReadable !== true && readsThroughCinderSourceHelpers(source)) {
+    reads.push('cinder-source.test-support helpers');
+  }
   return reads;
 }
 

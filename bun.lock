@@ -690,9 +690,12 @@
       },
       "devDependencies": {
         "@floating-ui/dom": "catalog:",
+        "@lostgradient/button": "workspace:*",
         "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/markdown-view": "workspace:*",
         "@lostgradient/operative": "workspace:*",
         "@lostgradient/testing": "workspace:*",
+        "@lostgradient/tokens": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lucide/svelte": "catalog:",
         "@playwright/test": "catalog:",
