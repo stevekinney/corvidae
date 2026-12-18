@@ -203,8 +203,8 @@ test('C3: the token list names what a value reads by its path, never by a CSS na
 });
 
 /** Whether the color value field is whole on screen and clear of the editor's pinned Apply row. */
-async function valueFieldClear(page: Page): Promise<boolean> {
-  const value = page.locator('[id="theme-builder-color-accent-solid-text"]');
+async function valueFieldClear(page: Page, path = 'accent.solid'): Promise<boolean> {
+  const value = page.locator(`[id="theme-builder-color-${path.replaceAll('.', '-')}-text"]`);
   const field = (await value.boundingBox())!;
   const actions = (await page
     .locator('[data-testid="color-token-editor"] .actions')
@@ -620,4 +620,65 @@ test('B13: a component’s grid shows each variant at each size, and a size toke
   await expect(
     scene.locator('[data-example="button/disabled"] button:disabled').first(),
   ).toBeVisible();
+});
+
+// UX audit B12: Find a token names the tokens a part of the preview reads, by pointer or by
+// keyboard, without acting on the part, and opens the chosen one in the editor.
+test('B12: Find a token lists what a clicked part reads, and opens one in the editor', async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  const toggle = page.getByTestId('find-token');
+  const bar = page.getByTestId('pick-bar');
+  const picked = bar.getByRole('list', { name: 'Tokens it uses' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(bar).toContainText('Click part of the preview');
+
+  const frame = await previewFrame(page);
+  const address = frame.url();
+  // A link is named, not followed.
+  await frame.getByRole('link', { name: 'Projects' }).first().click();
+  await expect(bar).toContainText('Link “Projects” uses');
+  expect(frame.url()).toBe(address);
+
+  // The primary button reads the accent: colors come first, and the rest wait behind Show all.
+  await frame.getByRole('button', { name: 'Sign up' }).first().click();
+  await expect(bar).toContainText('Button “Sign up” uses');
+  await expect(picked.getByRole('button', { name: 'accent.solid', exact: true })).toBeVisible();
+  await expect(picked.getByRole('button', { name: 'button.height.sm', exact: true })).toHaveCount(
+    0,
+  );
+  await picked.getByRole('button', { name: /^Show all \d+$/ }).click();
+  await picked.getByRole('button', { name: 'button.height.sm', exact: true }).click();
+  await expect(page.getByTestId('selected-token-path')).toHaveText('button.height.sm');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(bar).toHaveCount(0);
+
+  // By keyboard: Enter on the part with focus names it, and Escape stops picking.
+  await toggle.click();
+  await frame.getByRole('button', { name: 'Invite' }).first().focus();
+  await page.keyboard.press('Enter');
+  await expect(bar).toContainText('Button “Invite” uses');
+  await page.keyboard.press('Escape');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('B12 on a phone: Find a token sits under the strip, and a pick opens the editor sheet', async ({
+  page,
+}) => {
+  await openBuilder(page, { width: 375, height: 812 });
+  const toggle = page.getByTestId('find-token');
+  await expect(toggle).toBeInViewport();
+  await toggle.click();
+  const frame = await previewFrame(page);
+  await frame.getByRole('button', { name: 'Sign up' }).first().click();
+  const bar = page.getByTestId('pick-bar');
+  await bar.getByRole('button', { name: 'accent.contrast', exact: true }).click();
+  await expect(
+    page.getByTestId('selected-token-path').filter({ visible: true }).first(),
+  ).toHaveText('accent.contrast');
+  // The sheet opens on the chosen color's value, as it does from the token list.
+  await expect(page.getByTestId('color-token-editor')).toBeVisible();
+  await expect.poll(() => valueFieldClear(page, 'accent.contrast')).toBe(true);
 });

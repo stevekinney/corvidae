@@ -18,10 +18,12 @@
     SegmentedControl,
     Select,
   } from '@lostgradient/cinder';
+  import Crosshair from '@lucide/svelte/icons/crosshair';
   import Maximize2 from '@lucide/svelte/icons/maximize-2';
   import Minimize2 from '@lucide/svelte/icons/minimize-2';
   import { onMount, untrack } from 'svelte';
 
+  import { catalogueRowByPath, catalogueRowByProperty } from './theme-builder-catalogue.ts';
   import { MARK_MILLISECONDS } from './theme-preview-change-marks.ts';
   import { ThemePreviewHost } from './theme-preview-host.ts';
   import ThemePreviewNote from './theme-preview-note.svelte';
@@ -48,6 +50,9 @@
    * has the bar, and nothing shifts when the script reads the width.
    */
   let mounted = $state(false);
+  /** A pick shows its first few tokens until this asks for the rest. */
+  const FIRST_PICKED = 8;
+  let showAllPicked = $state(false);
   onMount(() => {
     mounted = true;
   });
@@ -79,6 +84,29 @@
     onReady: () => {
       workbench.noteFrameLoading();
       sendCurrentState();
+      // A reloaded frame starts with pick mode off.
+      if (workbench.picking) host.pick(true);
+    },
+    onPicked: (message) => {
+      if (message.cancelled) {
+        workbench.picking = false;
+        return;
+      }
+      // Only names the catalogue lists are offered, whatever the frame sent. Colors come first:
+      // they are what someone pointing at a part most often means to change.
+      const rows = message.properties.flatMap((property) => {
+        const row = catalogueRowByProperty(property);
+        return row === undefined ? [] : [row];
+      });
+      const paths = rows
+        .map((row, index) => ({ row, index }))
+        .toSorted(
+          (a, b) =>
+            Number(b.row.type === 'color') - Number(a.row.type === 'color') || a.index - b.index,
+        )
+        .map(({ row }) => row.path);
+      showAllPicked = false;
+      workbench.picked = { description: message.description, paths: [...new Set(paths)] };
     },
     onApplied: (message) => workbench.noteApplied(message.revision, message.changedPlaces),
     onRejected: (message) =>
@@ -125,6 +153,26 @@
     );
     return () => clearTimeout(timer);
   });
+
+  // Pick mode follows the workbench; turning it off forgets the last pick.
+  $effect(() => {
+    const active = workbench.picking;
+    void frame;
+    untrack(() => {
+      host.pick(active);
+      if (!active) workbench.picked = null;
+    });
+  });
+
+  /** Open a picked token in the editor, as the token list would, and stop picking. */
+  function choosePicked(path: string): void {
+    const row = catalogueRowByPath(path);
+    if (row === undefined) return;
+    workbench.groupId = row.group;
+    workbench.selectToken(path);
+    workbench.picking = false;
+    if (layout === 'mobile') workbench.openEditorSheet({ takeFocus: true });
+  }
 
   function setColorMode(colorMode: ThemePreviewColorMode): void {
     workbench.setContext({ colorMode, motion: workbench.requestedContext.motion });
@@ -193,8 +241,55 @@
             })}
         />
       </div>
+      <!-- On a phone it sits beside Full preview, under the strip it picks from. -->
+      {#if layout !== 'mobile'}
+        {@render findToggle()}
+      {/if}
     </div>
   </div>
+  {#snippet findToggle()}
+    <Button
+      variant="secondary"
+      size="sm"
+      aria-pressed={workbench.picking}
+      onclick={() => (workbench.picking = !workbench.picking)}
+      data-testid="find-token"
+    >
+      <Crosshair size={16} strokeWidth={1.75} aria-hidden="true" />
+      Find a token
+    </Button>
+  {/snippet}
+  {#if workbench.picking}
+    <div class="preview__pick" data-testid="pick-bar">
+      <div class="preview__pick-text" role="status">
+        {#if workbench.picked === null}
+          Click part of the preview, or Tab to it and press Enter, to see which tokens it uses.
+        {:else if workbench.picked.paths.length === 0}
+          {workbench.picked.description} uses no token of its own. Try the part around it.
+        {:else}
+          {workbench.picked.description} uses:
+        {/if}
+      </div>
+      {#if workbench.picked !== null && workbench.picked.paths.length > 0}
+        <ul class="preview__picked" aria-label="Tokens it uses">
+          {#each showAllPicked ? workbench.picked.paths : workbench.picked.paths.slice(0, FIRST_PICKED) as path (path)}
+            <li>
+              <Button variant="ghost" size="sm" onclick={() => choosePicked(path)}>{path}</Button>
+            </li>
+          {/each}
+          {#if !showAllPicked && workbench.picked.paths.length > FIRST_PICKED}
+            <li>
+              <Button variant="link" size="sm" onclick={() => (showAllPicked = true)}>
+                Show all {workbench.picked.paths.length}
+              </Button>
+            </li>
+          {/if}
+        </ul>
+      {/if}
+      <Button variant="secondary" size="sm" onclick={() => (workbench.picking = false)}>Done</Button
+      >
+    </div>
+  {/if}
   {#if workbench.preview.error !== null}
     <div class="preview__notes">
       <Callout variant="danger" title="Preview kept at the last valid revision">
@@ -226,6 +321,9 @@
     <div class="preview__size">
       {#if layout === 'mobile' && !workbench.previewNoteInSheet}
         <ThemePreviewNote {workbench} short />
+      {/if}
+      {#if layout === 'mobile'}
+        {@render findToggle()}
       {/if}
       <Button
         variant="secondary"
@@ -281,6 +379,28 @@
     display: grid;
     gap: 8px;
     padding: 8px 12px 0;
+  }
+  /* One flat row under the bar: what to do, then the tokens a pick named, then Done. */
+  .preview__pick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--cinder-border);
+    font-size: var(--cinder-text-sm);
+  }
+  .preview__pick-text {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+  .preview__picked {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
   .preview__stage {
     position: relative;

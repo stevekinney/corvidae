@@ -81,6 +81,10 @@ export class ThemeWorkbenchState {
   editorSheetTakesFocus = $state(false);
   /** Whether the phone layout shows the preview at full height instead of as a strip. */
   previewExpanded = $state(false);
+  /** Pick mode (UX audit B12): a click in the preview names the tokens under it. */
+  picking = $state(false);
+  /** What the last pick named: the part, and the token paths its rules read. */
+  picked = $state.raw<{ description: string; paths: readonly string[] } | null>(null);
   /** Whether the editor shows the palette generator (COR-263) in place of the selected token. */
   paletteOpen = $state(false);
   /** Whether an editor's Advanced section is open; it stays as chosen from token to token. */

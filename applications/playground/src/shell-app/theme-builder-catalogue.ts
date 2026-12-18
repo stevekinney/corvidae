@@ -373,6 +373,11 @@ export function catalogueRowByPath(path: string | null): CatalogueRow | undefine
 
 const ROW_BY_PROPERTY = new Map(catalogueRows.map((row) => [row.cssProperty, row]));
 
+/** The row a public `--cinder-*` property belongs to, or undefined for one it does not list. */
+export function catalogueRowByProperty(property: string): CatalogueRow | undefined {
+  return ROW_BY_PROPERTY.get(property);
+}
+
 /**
  * The list's short form of a value that reads other properties: the tokens it is made from,
  * named as the list names them ("same as radius.medium", "from accent.solid"), never a CSS

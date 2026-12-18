@@ -7,10 +7,12 @@
 
 import {
   createApplyMessage,
+  createPickMessage,
   validateFrameMessage,
   type ThemePreviewAppliedMessage,
   type ThemePreviewContext,
   type ThemePreviewError,
+  type ThemePreviewPickedMessage,
   type ThemePreviewProperty,
   type ThemePreviewRejectedMessage,
 } from './theme-preview-message.ts';
@@ -22,6 +24,8 @@ export type ThemePreviewHostOptions = {
   onReady: () => void;
   onApplied: (message: ThemePreviewAppliedMessage) => void;
   onRejected: (message: ThemePreviewRejectedMessage) => void;
+  /** What a pick in the frame named, or that Escape there asked to stop picking (UX audit B12). */
+  onPicked?: (message: ThemePreviewPickedMessage) => void;
   /** A message that failed validation outright (wrong sender, origin, shape, or context). */
   onInvalid?: (error: ThemePreviewError) => void;
 };
@@ -57,8 +61,21 @@ export class ThemePreviewHost {
     const message = result.message;
     if (message.type === 'theme-preview:ready') this.#options.onReady();
     else if (message.type === 'theme-preview:applied') this.#options.onApplied(message);
+    else if (message.type === 'theme-preview:picked') this.#options.onPicked?.(message);
     else this.#options.onRejected(message);
   };
+
+  /** Turn the frame's pick mode on or off; returns false when there is no frame to tell. */
+  pick(active: boolean): boolean {
+    const frame = this.#options.frameWindow();
+    if (frame === null) return false;
+    try {
+      frame.postMessage(createPickMessage(active), this.#options.origin);
+    } catch {
+      return false;
+    }
+    return true;
+  }
 
   /** Send the full current state to the frame; returns false when there is no frame yet. */
   send(input: {

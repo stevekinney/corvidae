@@ -12,6 +12,7 @@ import { ThemePreviewApplier } from './theme-preview-applier.ts';
 import { ChangeMarks, measureChange } from './theme-preview-change-marks.ts';
 import {
   createAppliedMessage,
+  createPickedMessage,
   createReadyMessage,
   createRejectedMessage,
   sameThemePreviewContext,
@@ -19,6 +20,7 @@ import {
   validateParentMessage,
   type ThemePreviewContext,
 } from './theme-preview-message.ts';
+import { startPickMode } from './theme-preview-pick.ts';
 
 export type ThemePreviewFrameOptions = {
   window: Window;
@@ -61,6 +63,12 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
   const post = (message: unknown): void => {
     parent?.postMessage(message, origin);
   };
+  const picking = startPickMode({
+    document: frameWindow.document,
+    allowed: options.allowedProperties,
+    onPicked: (picked) => post(createPickedMessage(picked)),
+    onCancel: () => post(createPickedMessage({ properties: [], description: '', cancelled: true })),
+  });
 
   const onMessage = (event: MessageEvent): void => {
     // Only the embedding builder talks to the frame; anything else is not even answered.
@@ -81,6 +89,10 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
       return;
     }
     const message = result.message;
+    if (message.type === THEME_PREVIEW_MESSAGE_TYPES.pick) {
+      picking.set(message.active);
+      return;
+    }
     const apply = (): void => {
       if (message.type === THEME_PREVIEW_MESSAGE_TYPES.apply) {
         applier.apply(message.context, message.properties);
@@ -149,6 +161,7 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     dispose: () => {
       frameWindow.removeEventListener('message', onMessage);
       marks.clear();
+      picking.dispose();
     },
   };
 }
