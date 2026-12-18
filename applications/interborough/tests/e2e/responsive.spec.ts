@@ -277,8 +277,14 @@ async function overflowOf(page: Page): Promise<Overflow> {
               let widest: Element | undefined;
               let reach = 0;
               for (const inner of element.querySelectorAll('*')) {
-                // The region may be scrolled, so measure from its own scroll origin.
-                const right = inner.getBoundingClientRect().right + element.scrollLeft;
+                // The region, or a pane inside it, may be scrolled sideways: measure from the scroll
+                // origin of every box between this one and the region.
+                let shift = 0;
+                for (let up = inner.parentElement; up; up = up.parentElement) {
+                  shift += up.scrollLeft;
+                  if (up === element) break;
+                }
+                const right = inner.getBoundingClientRect().right + shift;
                 if (right > reach) {
                   reach = right;
                   widest = inner;
