@@ -47,7 +47,9 @@
       value={null}
     />
   </div>
-  <!-- The same row with a number that may be unset: "Not set" is whole beside the unit. -->
+  <!-- The same row with a number that may be unset: "Not set" is whole beside the unit, in the
+       words a workflow step offers (the default list spells out "milliseconds", which a 254px
+       card is not meant to hold beside a number). -->
   <div
     class="duration-field-alignment__row duration-field-alignment__row--phone-card"
     data-testid="phone-card-not-set"
@@ -55,6 +57,8 @@
     <DurationField
       id="phone-card-not-set-duration"
       label="Timeout"
+      units={WORD_UNITS}
+      unit="minutes"
       value={null}
       placeholder="Not set"
     />
