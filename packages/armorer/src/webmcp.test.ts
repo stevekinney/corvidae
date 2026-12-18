@@ -1,3 +1,4 @@
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
@@ -52,8 +53,10 @@ describe('registerWebMCPTools', () => {
         color: { type: 'boolean' },
       },
     });
-    await expect(tool.execute({ ...input, copies: 0 })).rejects.toBeDefined();
-    await expect(tool.execute({ ...input, identifier: 'invalid' })).rejects.toBeDefined();
+    expect(await rejectionOf(tool.execute({ ...input, copies: 0 }))).toBeInstanceOf(Error);
+    expect(await rejectionOf(tool.execute({ ...input, identifier: 'invalid' }))).toBeInstanceOf(
+      Error,
+    );
     expect(calls()).toBe(0);
     expect(await tool.execute(input)).toEqual(input);
     expect(calls()).toBe(1);
@@ -110,7 +113,7 @@ describe('registerWebMCPTools', () => {
     dispose();
     dispose();
     expect([...tools.keys()]).toEqual(['unrelated']);
-    await expect(old.execute(input)).rejects.toBeDefined();
+    expect(await rejectionOf(old.execute(input))).toBeInstanceOf(Error);
     registerWebMCPTools(toolbox, ['print'], context);
     expect(tools.has('print')).toBe(true);
     const other = createTool({ name: 'other', description: 'Other', execute: async () => true });
@@ -149,7 +152,7 @@ describe('registerWebMCPTools', () => {
     const pending = tools.get('wait')!.execute({}, { signal: invocation.signal });
     // Cancellation before admission must also prevent execution.
     invocation.abort();
-    await expect(pending).rejects.toBeDefined();
+    expect(await rejectionOf(pending)).toBeInstanceOf(Error);
     if (received) expect(received.aborted).toBe(true);
     lifetime.abort();
     expect(tools.size).toBe(0);
@@ -165,7 +168,7 @@ describe('registerWebMCPTools', () => {
         ['fail'],
         local.context,
       );
-      await expect(local.tools.get('fail')!.execute({})).rejects.toBeDefined();
+      expect(await rejectionOf(local.tools.get('fail')!.execute({}))).toBeInstanceOf(Error);
     }
   });
 });
@@ -211,6 +214,6 @@ it('forwards disposal to an invocation already executing', async () => {
   const signal = await entered.promise;
   dispose();
   expect(signal.aborted).toBe(true);
-  await expect(execution).rejects.toBeDefined();
+  expect(await rejectionOf(execution)).toBeInstanceOf(Error);
   expect(tools.size).toBe(0);
 });
