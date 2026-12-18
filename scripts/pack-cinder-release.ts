@@ -1,5 +1,5 @@
 import { $, type BunPlugin } from 'bun';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { copyFile, cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
@@ -489,6 +489,34 @@ const tokenVersionFile = 'src/tokens/runtime/package-version.generated';
 const tokenVersionLiteral = JSON.stringify(version);
 const tokenVersionSource = `export const VERSION = ${tokenVersionLiteral};\n`;
 
+/**
+ * Cinder vendors the sources of the tokens, foundation and family workspaces beside its own, and the
+ * build resolves their third-party imports from here. Core no longer lists a package only a vendored
+ * workspace imports (`@lucide/svelte`), so each workspace's installed packages are linked into one
+ * `node_modules`, the first workspace listed winning a name.
+ */
+async function linkVendoredNodeModules(scratchRoot: string, workspaces: string[]): Promise<void> {
+  const target = join(scratchRoot, 'node_modules');
+  await mkdir(target);
+  for (const workspace of workspaces) {
+    const installed = join(workspace, 'node_modules');
+    if (!existsSync(installed)) continue;
+    for (const entry of readdirSync(installed, { withFileTypes: true })) {
+      if (entry.name.startsWith('.')) continue;
+      if (entry.name.startsWith('@')) {
+        await mkdir(join(target, entry.name), { recursive: true });
+        for (const scoped of readdirSync(join(installed, entry.name))) {
+          const link = join(target, entry.name, scoped);
+          if (!existsSync(link)) await symlink(join(installed, entry.name, scoped), link);
+        }
+        continue;
+      }
+      const link = join(target, entry.name);
+      if (!existsSync(link)) await symlink(join(installed, entry.name), link);
+    }
+  }
+}
+
 const scratch = await mkdtemp(join(tmpdir(), `corvidae-${name}-release-`));
 try {
   const stage = join(scratch, 'package');
@@ -496,7 +524,14 @@ try {
   // Cinder builds from the staged tree, where the vendored workspaces' sources sit beside its own, so
   // the stage resolves the build's third-party imports through the workspace's `node_modules`.
   const sourceRoot = isCinder ? stage : workspaceRoot;
-  if (isCinder) await symlink(join(workspaceRoot, 'node_modules'), join(scratch, 'node_modules'));
+  if (isCinder) {
+    await linkVendoredNodeModules(scratch, [
+      workspaceRoot,
+      foundationWorkspace,
+      tokensWorkspace,
+      ...familyWorkspaces.map(({ directory }) => directory),
+    ]);
+  }
   for (const directory of ['src', '.types', '.metadata']) {
     await cp(join(workspaceRoot, directory), join(stage, directory), {
       recursive: true,
