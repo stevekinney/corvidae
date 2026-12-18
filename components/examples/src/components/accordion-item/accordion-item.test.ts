@@ -6,14 +6,16 @@ import { createRawSnippet, mount, unmount } from 'svelte';
 import { readComponentVariables } from '@lostgradient/component-tooling/scripts/lib/metadata-files.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
-import type { AccordionItemProps } from './accordion-item.types.ts';
+import type { AccordionItemProps } from '@lostgradient/cinder/components/accordion-item/accordion-item.types.ts';
 
 setupHappyDom();
 
 const { render, fireEvent, within } = await import('@testing-library/svelte');
-const { default: Accordion } = await import('../accordion/accordion.svelte');
-const { default: Badge } = await import('../badge/badge.svelte');
-const { default: AccordionItem } = await import('./accordion-item.svelte');
+const { default: Accordion } =
+  await import('@lostgradient/cinder/components/accordion/accordion.svelte');
+const { default: Badge } = await import('@lostgradient/cinder/components/badge/badge.svelte');
+const { default: AccordionItem } =
+  await import('@lostgradient/cinder/components/accordion-item/accordion-item.svelte');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -476,7 +478,9 @@ describe('AccordionItem', () => {
       '--cinder-accordion-item-trigger-padding-inline',
     ]);
 
-    const css = await Bun.file(new URL('./accordion-item.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL('../../../../core/src/components/accordion-item/accordion-item.css', import.meta.url),
+    ).text();
     const tokenCss = await Bun.file(
       new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')),
     ).text();

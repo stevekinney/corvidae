@@ -45,7 +45,8 @@ mock.module('@floating-ui/dom', () => ({
 }));
 
 const { cleanup, fireEvent, render, screen, waitFor } = await import('@testing-library/svelte');
-const { default: HoverCard } = await import('./hover-card.svelte');
+const { default: HoverCard } =
+  await import('@lostgradient/cinder/components/hover-card/hover-card.svelte');
 const { resetEscapeStack, pushEscapeHandler } =
   await import('@lostgradient/foundation/_internal/overlay.ts');
 
@@ -194,7 +195,9 @@ describe('HoverCard', () => {
   });
 
   test('per-placement CSS owns the diamond arrow static-side offset and rotation', () => {
-    const cssPath = fileURLToPath(new URL('./hover-card.css', import.meta.url));
+    const cssPath = fileURLToPath(
+      new URL('../../../../core/src/components/hover-card/hover-card.css', import.meta.url),
+    );
     const root = parse(readFileSync(cssPath, 'utf8'));
     const rulesByPlacement = new Map<string, Declaration[]>();
     root.walkRules((rule) => {
@@ -524,7 +527,9 @@ describe('HoverCard', () => {
  */
 function findHoverCardPaddingDeclaration(): Declaration | undefined {
   const cssSource = readFileSync(
-    fileURLToPath(new URL('./hover-card.css', import.meta.url)),
+    fileURLToPath(
+      new URL('../../../../core/src/components/hover-card/hover-card.css', import.meta.url),
+    ),
     'utf8',
   );
   const root = parse(cssSource);
@@ -565,7 +570,9 @@ describe('HoverCard CSS — spacing token regression', () => {
 
   test('arrow edges use the full-strength border token', () => {
     const cssSource = readFileSync(
-      fileURLToPath(new URL('./hover-card.css', import.meta.url)),
+      fileURLToPath(
+        new URL('../../../../core/src/components/hover-card/hover-card.css', import.meta.url),
+      ),
       'utf8',
     );
     const arrowBlock = /\.cinder-hover-card__arrow\s*\{([\s\S]*?)\}/.exec(cssSource)?.[1];

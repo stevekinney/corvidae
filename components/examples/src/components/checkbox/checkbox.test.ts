@@ -10,15 +10,16 @@ import { componentStylesheetImportIndex } from '@lostgradient/component-tooling/
 setupHappyDom();
 
 const { cleanup, render, fireEvent, waitFor } = await import('@testing-library/svelte');
-const { default: Checkbox } = await import('./checkbox.svelte');
+const { default: Checkbox } =
+  await import('@lostgradient/cinder/components/checkbox/checkbox.svelte');
 const { default: CheckboxIndeterminateFormResetFixture } =
-  await import('../../test/fixtures/checkbox-indeterminate-form-reset-fixture.svelte');
+  await import('@lostgradient/cinder/test/fixtures/checkbox-indeterminate-form-reset-fixture.svelte');
 const { default: CheckboxFormResetFixture } =
-  await import('../../test/fixtures/checkbox-form-reset-fixture.svelte');
+  await import('@lostgradient/cinder/test/fixtures/checkbox-form-reset-fixture.svelte');
 const { default: CheckboxExternalLabelFixture } =
-  await import('../../test/fixtures/checkbox-external-label-fixture.svelte');
+  await import('@lostgradient/cinder/test/fixtures/checkbox-external-label-fixture.svelte');
 const { default: FormFieldCheckboxFixture } =
-  await import('../../test/fixtures/form-field-checkbox-fixture.svelte');
+  await import('@lostgradient/cinder/test/fixtures/form-field-checkbox-fixture.svelte');
 
 afterEach(() => {
   cleanup();
@@ -27,8 +28,14 @@ afterEach(() => {
 
 describe('Checkbox', () => {
   test('keeps intrinsic layout when all component styles load FormField later', () => {
-    const checkboxStyles = readFileSync(new URL('./checkbox.css', import.meta.url), 'utf8');
-    const allStyles = readFileSync(new URL('../../styles/components.css', import.meta.url), 'utf8');
+    const checkboxStyles = readFileSync(
+      new URL('../../../../core/src/components/checkbox/checkbox.css', import.meta.url),
+      'utf8',
+    );
+    const allStyles = readFileSync(
+      new URL('../../../../core/src/styles/components.css', import.meta.url),
+      'utf8',
+    );
     const checkboxAt = componentStylesheetImportIndex(allStyles, 'checkbox');
     expect(checkboxAt).toBeGreaterThan(-1);
     expect(checkboxAt).toBeLessThan(componentStylesheetImportIndex(allStyles, 'form-field'));
@@ -513,7 +520,10 @@ describe('Checkbox — error live region', () => {
   });
 
   test('the errorless live region has no layout footprint (shared _form-field-error.css, CIN-315 follow-up)', async () => {
-    const checkboxCss = readFileSync(new URL('./checkbox.css', import.meta.url), 'utf8');
+    const checkboxCss = readFileSync(
+      new URL('../../../../core/src/components/checkbox/checkbox.css', import.meta.url),
+      'utf8',
+    );
     const sharedErrorCss = readFileSync(
       new URL(import.meta.resolve('@lostgradient/foundation/components/_form-field-error.css')),
       'utf8',

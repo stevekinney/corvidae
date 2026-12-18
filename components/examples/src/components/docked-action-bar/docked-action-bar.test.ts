@@ -7,7 +7,8 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 setupHappyDom();
 
 const { cleanup, render } = await import('@testing-library/svelte');
-const { default: DockedActionBar } = await import('./docked-action-bar.svelte');
+const { default: DockedActionBar } =
+  await import('@lostgradient/cinder/components/docked-action-bar/docked-action-bar.svelte');
 const { default: Harness } = await import('./docked-action-bar-harness.test.svelte');
 const { DOCKED_BAR_HEIGHT_PROPERTY, trackDockedBar } =
   await import('@lostgradient/foundation/_internal/docked-bar-height.ts');
@@ -15,7 +16,12 @@ const { KEYBOARD_INSET_PROPERTY } =
   await import('@lostgradient/foundation/_internal/keyboard-inset.ts');
 const { createRawSnippet, flushSync } = await import('svelte');
 
-const cssText = await Bun.file(new URL('./docked-action-bar.css', import.meta.url)).text();
+const cssText = await Bun.file(
+  new URL(
+    '../../../../core/src/components/docked-action-bar/docked-action-bar.css',
+    import.meta.url,
+  ),
+).text();
 
 function textSnippet(text: string) {
   return createRawSnippet(() => ({ render: () => `<span>${text}</span>` }));
@@ -130,8 +136,18 @@ describe('DockedActionBar', () => {
         .querySelector('.cinder-docked-action-bar')
         ?.hasAttribute('data-cinder-equal-actions'),
     ).toBe(false);
-    const css = await Bun.file(new URL('./docked-action-bar.css', import.meta.url)).text();
-    const source = await Bun.file(new URL('./docked-action-bar.svelte', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL(
+        '../../../../core/src/components/docked-action-bar/docked-action-bar.css',
+        import.meta.url,
+      ),
+    ).text();
+    const source = await Bun.file(
+      new URL(
+        '../../../../core/src/components/docked-action-bar/docked-action-bar.svelte',
+        import.meta.url,
+      ),
+    ).text();
     expect(css).not.toContain('equal-actions');
     expect(source).not.toContain('equalActions');
     expect(css).toMatch(/\.cinder-docked-action-bar__actions \{[^}]*justify-content: flex-end;/);

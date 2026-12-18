@@ -1,10 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button } from '../button/index.ts';
-  import { GroupedList } from '../grouped-list/index.ts';
-  import { GroupedListItem } from '../grouped-list-item/index.ts';
-  import { Drawer } from './index.ts';
-  import type { DrawerDetent } from './index.ts';
+  import { Button } from '@lostgradient/cinder/components/button/index.ts';
+  import { GroupedList } from '@lostgradient/cinder/components/grouped-list/index.ts';
+  import { GroupedListItem } from '@lostgradient/cinder/components/grouped-list-item/index.ts';
+  import { Drawer } from '@lostgradient/cinder/components/drawer/index.ts';
+  import type { DrawerDetent } from '@lostgradient/cinder/components/drawer/index.ts';
 
   type FixtureProps = {
     open?: boolean;

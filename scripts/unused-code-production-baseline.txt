@@ -3523,7 +3523,7 @@
 ["files","components/examples/src/components/divider/examples/basic.example.svelte","components/examples/src/components/divider/examples/basic.example.svelte"]
 ["files","components/examples/src/components/divider/examples/inset.example.svelte","components/examples/src/components/divider/examples/inset.example.svelte"]
 ["files","components/examples/src/components/divider/examples/vertical.example.svelte","components/examples/src/components/divider/examples/vertical.example.svelte"]
-["files","components/core/src/components/docked-action-bar/docked-action-bar-harness.test.svelte","components/core/src/components/docked-action-bar/docked-action-bar-harness.test.svelte"]
+["files","components/examples/src/components/docked-action-bar/docked-action-bar-harness.test.svelte","components/examples/src/components/docked-action-bar/docked-action-bar-harness.test.svelte"]
 ["files","components/examples/src/components/docked-action-bar/examples/basic.example.svelte","components/examples/src/components/docked-action-bar/examples/basic.example.svelte"]
 ["files","components/examples/src/components/docked-action-bar/examples/decision.example.svelte","components/examples/src/components/docked-action-bar/examples/decision.example.svelte"]
 ["files","components/examples/src/components/docked-action-bar/examples/off.example.svelte","components/examples/src/components/docked-action-bar/examples/off.example.svelte"]

@@ -2682,12 +2682,6 @@
       "because": "it imports or builds src/test/fixtures/input-button-group-fixture.svelte, which core owns"
     },
     {
-      "file": "src/components/checkbox/checkbox.test.ts",
-      "from": "checkbox",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/checkbox-indeterminate-form-reset-fixture.svelte, which core owns"
-    },
-    {
       "file": "src/components/code-block/code-block.bundle.test.ts",
       "from": "code-block",
       "to": "core",
