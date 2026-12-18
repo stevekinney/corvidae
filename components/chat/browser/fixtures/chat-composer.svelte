@@ -13,6 +13,9 @@
   const keepsDrafts = parameters.get('drafts') === '1';
   // `?header=1` puts a row of the host's above the composer's fields, as the agent picker does.
   const showsHeader = parameters.get('header') === '1';
+  // `?focus=1` asks the composer for focus as soon as it is bound, as a host does that fills it
+  // with a prefill, before its editor has loaded.
+  const asksForFocus = parameters.get('focus') === '1';
   const DRAFT_KEY = 'chat-composer-fixture-draft';
 
   const FORMATTED = [
@@ -35,6 +38,7 @@
   let submitted = $state<string>();
   let composer = $state<ReturnType<typeof ChatInput>>();
   let attached = false;
+  let focusAsked = $state(false);
 
   $effect(() => {
     if (fixtureName !== 'attachment' || composer === undefined || attached) return;
@@ -45,6 +49,12 @@
         lastModified: 0,
       }),
     ]);
+  });
+
+  $effect(() => {
+    if (!asksForFocus || composer === undefined || focusAsked) return;
+    focusAsked = true;
+    composer.focus();
   });
 
   function keepDraft(draft: string): void {
@@ -61,7 +71,11 @@
   <span data-testid="chat-composer-header">Echo image</span>
 {/snippet}
 
-<main class="chat-composer-fixture" data-testid="chat-composer-fixture">
+<main
+  class="chat-composer-fixture"
+  data-testid="chat-composer-fixture"
+  data-focus-asked={focusAsked || undefined}
+>
   {#if submitted !== undefined}
     <pre class="chat-composer-fixture-sent" data-testid="chat-composer-submitted">{submitted}</pre>
   {/if}

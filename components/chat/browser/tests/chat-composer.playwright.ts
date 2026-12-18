@@ -83,6 +83,47 @@ test.describe('the rich text composer', () => {
     await expect(page.getByTestId('chat-composer-submitted')).toHaveText(filled);
   });
 
+  // A host that fills the composer and asks for its focus does so before the editor has loaded. The
+  // formatting row opens with that focus, so it opens when focus is asked for and not when the
+  // editor lands: a composer centered in its surface moves by half the row's height when the row
+  // opens, which put the "Starting from Workflows" chip under the composer's top edge for a moment
+  // (COR-3205).
+  test('is one box from the focus request to the editor mounting', async ({ page }) => {
+    await page.addInitScript(() => {
+      const samples: Array<{ ready: boolean; asked: boolean; height: number }> = [];
+      Object.assign(window, { composerSamples: samples });
+      const sample = (): void => {
+        const form = document.querySelector('form.chat-input');
+        if (form !== null) {
+          samples.push({
+            ready: document.querySelector('.chat-input-editor[data-ready]') !== null,
+            asked: document.querySelector('[data-focus-asked]') !== null,
+            height: form.getBoundingClientRect().height,
+          });
+        }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    const url = new URL(fixtureRoute('chat-composer'), 'http://fixture.invalid');
+    url.searchParams.set('focus', '1');
+    await page.goto(`${url.pathname}${url.search}`, { waitUntil: 'load' });
+    await expect(composerOf(page)).toBeFocused();
+    await expect(page.locator('form.chat-input')).toHaveAttribute('data-formatting-open', '');
+    // Let the last frame after the editor mounted be drawn.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+
+    const heights = await page.evaluate(() =>
+      (
+        window as unknown as { composerSamples: Array<{ asked: boolean; height: number }> }
+      ).composerSamples
+        .filter((entry) => entry.asked)
+        .map((entry) => entry.height),
+    );
+    expect(heights.length).toBeGreaterThan(0);
+    expect(new Set(heights.map((height) => Math.round(height * 10))).size).toBe(1);
+  });
+
   // The attachment chips stand as far under the composer's top edge as they stand in from its side
   // when nothing is above them (the formatting row is in the page but hidden while closed), and
   // add no inset of their own under a row the host put above them.

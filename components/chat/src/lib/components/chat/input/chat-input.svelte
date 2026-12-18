@@ -522,7 +522,9 @@
         return undefined;
       })
       .catch((cause: unknown) => {
-        if (!disposed) console.error('The composer editor failed to load.', cause);
+        if (disposed) return;
+        abandonFocusRequest();
+        console.error('The composer editor failed to load.', cause);
       });
     return () => {
       disposed = true;
@@ -618,8 +620,22 @@
 
   /** Focus the editor now, or as soon as it is ready. */
   function focusEditor(): void {
-    if (composer === null) focusWhenReady = true;
-    else composer.focus();
+    if (composer !== null) {
+      composer.focus();
+      return;
+    }
+    focusWhenReady = true;
+    // The focus lands when the engine has loaded, and the formatting row opens with it. Opening
+    // the row now, when the focus is asked for, gives the composer the box it will have once the
+    // editor is there: a composer centered in its surface would otherwise move up by half the
+    // row's height, after the first paint, when the editor mounts.
+    if (formattingToolbar) formattingOpen = true;
+  }
+
+  /** Gives up a focus request that will never land (the engine failed to load), and its row. */
+  function abandonFocusRequest(): void {
+    focusWhenReady = false;
+    if (!formElement?.contains(document.activeElement)) formattingOpen = false;
   }
 
   /** Whether `target` is the editor or inside it. */

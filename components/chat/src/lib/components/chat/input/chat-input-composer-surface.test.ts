@@ -234,6 +234,38 @@ describe('the formatting row', () => {
     expect(form.hasAttribute('data-formatting-open')).toBe(false);
   });
 
+  test('opens for a focus asked for before the editor loads, so the composer is the same box once the editor has mounted', async () => {
+    // A composer centered in its surface moves up by half the row's height when the row opens, so
+    // a row that opened only when the editor's focus landed moved the whole block after first paint
+    // (COR-3205: the "Starting from Workflows" chip sat under the composer's top edge).
+    const { container, component } = render(ChatInput, {
+      id: 'surface-early-focus',
+      formattingToolbar: true,
+    });
+    const form = container.querySelector('form.chat-input')!;
+    expect(container.querySelector('.chat-input-editor[data-ready]')).toBeNull();
+    expect(form.hasAttribute('data-formatting-open')).toBe(false);
+
+    (component as unknown as { focus(): void }).focus();
+    await tick();
+    expect(container.querySelector('.chat-input-editor[data-ready]')).toBeNull();
+    expect(form.hasAttribute('data-formatting-open')).toBe(true);
+
+    const editor = await composerEditor(container);
+    await waitUntil(() => document.activeElement === editor, { message: 'the focus to land' });
+    expect(form.hasAttribute('data-formatting-open')).toBe(true);
+  });
+
+  test('draws no row for an early focus request unless the toolbar is on', async () => {
+    const { container, component } = render(ChatInput, { id: 'surface-early-no-format' });
+    (component as unknown as { focus(): void }).focus();
+    await tick();
+    expect(container.querySelector('form.chat-input')!.hasAttribute('data-formatting-open')).toBe(
+      false,
+    );
+    await composerEditor(container);
+  });
+
   test('draws no row unless the toolbar is on', () => {
     const { container } = render(ChatInput, { id: 'surface-no-format' });
     expect(container.querySelector('.chat-input-format')).toBeNull();
