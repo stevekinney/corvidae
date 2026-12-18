@@ -3,6 +3,7 @@
  * keeps its place in the composer with a Retry while text remains sendable. Chat owns the rows;
  * this page owns the upload policy and the Bureau's words.
  */
+import { replaceTextIn } from '@lostgradient/testing/content-editable';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
@@ -99,7 +100,7 @@ describe('a file that does not upload', () => {
       view.container.querySelector('.chat-attachment-preview')?.getAttribute('data-state');
     await waitUntil(() => state() === 'error', { message: 'the upload to fail' });
     const composer = await loadedComposer(view.container);
-    await fireEvent.input(composer, { target: { value: 'Keep the text I wrote.' } });
+    await replaceTextIn(composer, 'Keep the text I wrote.');
     const send = () => view.container.querySelector<HTMLButtonElement>('[data-chat-send]')!;
     expect(send().disabled).toBe(false);
     const retry = view.container.querySelector<HTMLButtonElement>(

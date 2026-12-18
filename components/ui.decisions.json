@@ -19,7 +19,7 @@
       "id": "dark-parts-by-fill-no-page-edge",
       "decision": "In dark mode the canvas sits a fill step below the surface, so a panel parts from the page by fill and draws no page edge; a default (edge none) card has a transparent page edge.",
       "kind": "owner",
-      "source": "COR-2697; components/core/documentation/tokens.md (--cinder-surface-canvas row); components/core/src/components/card/card-css-contract.test.ts",
+      "source": "COR-2697; components/core/documentation/tokens.md (--cinder-surface-canvas row); components/card/src/components/card/card-css-contract.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-25",
       "conditions": ["theme: dark"],
@@ -33,27 +33,27 @@
       "id": "checkbox-task-circle",
       "decision": "The Checkbox task variant is a 20px circle that keeps the same checked accent fill and check glyph as the square 18px box.",
       "kind": "owner",
-      "source": "COR-2316; components/core/src/components/checkbox/checkbox-task.test.ts; components/core/src/components/checkbox/checkbox.css",
+      "source": "COR-2316; components/checkbox/src/components/checkbox/checkbox-task.test.ts; components/checkbox/src/components/checkbox/checkbox.css",
       "decidedBy": "owner",
       "decidedAt": "2026-11-11",
       "subject": "Checkbox variant=task",
       "meta": {
         "rows": [17, 34],
-        "pinnedBy": "components/core/src/components/checkbox/checkbox-task.test.ts"
+        "pinnedBy": "components/checkbox/src/components/checkbox/checkbox-task.test.ts"
       }
     },
     {
       "id": "docked-sheet-actions-wrap-reverse",
       "decision": "In a docked phone sheet the footer actions share one row, the secondary actions at their own width and the confirmation filling the rest; when they do not fit one line the confirmation wraps above the others (flex-wrap: wrap-reverse).",
       "kind": "owner",
-      "source": "COR-2448 AC5; components/core/src/components/modal/modal.css; components/core/src/components/modal/modal-sheet.test.ts",
+      "source": "COR-2448 AC5; components/modal/src/components/modal/modal.css; components/examples/src/components/modal/modal-sheet.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-17",
       "conditions": ["sheet: docked"],
       "subject": "Modal footer, ConfirmDialog actions",
       "meta": {
         "rows": [84],
-        "pinnedBy": "components/core/src/components/modal/modal-sheet.test.ts"
+        "pinnedBy": "components/examples/src/components/modal/modal-sheet.test.ts"
       }
     },
     {
@@ -73,131 +73,131 @@
       "id": "segmented-control-scrolls-never-wraps",
       "decision": "A SegmentedControl is as wide as its options and no wider, never wraps, and scrolls sideways with no scrollbar when it runs out of room; the scroll box hands the options' focus-ring room back with a matching negative margin, and the selected segment draws a 1px contrast-tier ring.",
       "kind": "owner",
-      "source": "COR-2312; components/core/src/components/segmented-control/segmented-control.css; components/core/src/components/segmented-control/segmented-control-width.test.ts",
+      "source": "COR-2312; components/segmented-control/src/components/segmented-control/segmented-control.css; components/segmented-control/src/components/segmented-control/segmented-control-width.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-11",
       "subject": "SegmentedControl",
       "meta": {
         "rows": [284],
-        "pinnedBy": "components/core/src/components/segmented-control/segmented-control-width.test.ts"
+        "pinnedBy": "components/segmented-control/src/components/segmented-control/segmented-control-width.test.ts"
       }
     },
     {
       "id": "segmented-control-overflow-select-opt-in",
       "decision": "With overflow=\"select\" a single-choice SegmentedControl draws the same options as a Select when its segments do not fit, and returns to the strip when the room is there; the default overflow is scroll.",
       "kind": "owner",
-      "source": "COR-2181; components/core/src/components/segmented-control/segmented-control.types.ts; components/core/src/components/segmented-control/README.md",
+      "source": "COR-2181; components/segmented-control/src/components/segmented-control/segmented-control.types.ts; components/segmented-control/src/components/segmented-control/README.md",
       "decidedBy": "owner",
       "decidedAt": "2026-11-18",
       "subject": "SegmentedControl overflow",
       "meta": {
         "rows": [284],
-        "pinnedBy": "components/core/src/components/segmented-control/segmented-control-overflow.test.ts"
+        "pinnedBy": "components/segmented-control/src/components/segmented-control/segmented-control-overflow.test.ts"
       }
     },
     {
       "id": "segmented-control-stacks-when-not-fit",
       "decision": "A horizontal SegmentedControl whose options do not fit the room it has falls back to a stacked radio list, one full-width option per row, instead of cutting the last option off; a density=\"toolbar\" control never stacks.",
       "kind": "owner",
-      "source": "COR-2448 AC3; components/core/src/components/segmented-control/segmented-control-fit.test.ts; components/core/src/components/segmented-control/README.md",
+      "source": "COR-2448 AC3; components/segmented-control/src/components/segmented-control/segmented-control-fit.test.ts; components/segmented-control/src/components/segmented-control/README.md",
       "decidedBy": "owner",
       "decidedAt": "2026-11-17",
       "subject": "SegmentedControl stacked form",
       "meta": {
         "rows": [287],
-        "pinnedBy": "components/core/src/components/segmented-control/segmented-control-fit.test.ts"
+        "pinnedBy": "components/segmented-control/src/components/segmented-control/segmented-control-fit.test.ts"
       }
     },
     {
       "id": "status-dot-neutral-dot-for-running",
       "decision": "A neutral, info or pending StatusDot is drawn in the border-contrast colour (pending as a hollow ring), so a Running dot is not a blue point of interest; the accent and status hues are kept for what needs attention.",
       "kind": "owner",
-      "source": "COR-2314; components/core/src/components/status-dot/status-dot.css (neutral, info and pending rule); components/core/src/components/status-dot/status-dot.words.test.ts",
+      "source": "COR-2314; components/status-dot/src/components/status-dot/status-dot.css (neutral, info and pending rule); components/status-dot/src/components/status-dot/status-dot.words.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-11",
       "subject": "StatusDot",
       "meta": {
         "rows": [396],
-        "pinnedBy": "components/core/src/components/status-dot/status-dot.words.test.ts"
+        "pinnedBy": "components/status-dot/src/components/status-dot/status-dot.words.test.ts"
       }
     },
     {
       "id": "page-header-phone-title-full-row",
       "decision": "On a narrow PageHeader (container under 32rem) the title takes the full row; an inline status drops under it, every action but the create plus drops to its own row, and the plus stays beside the title.",
       "kind": "owner",
-      "source": "Owner decision reversing COR-2337; components/core/src/components/page-header/page-header.css; components/core/src/components/page-header/page-header.test.ts",
+      "source": "Owner decision reversing COR-2337; components/page-header/src/components/page-header/page-header.css; components/page-header/src/components/page-header/page-header.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-11",
       "conditions": ["width: container under 32rem"],
       "subject": "PageHeader",
       "meta": {
         "rows": [296],
-        "pinnedBy": "components/core/src/components/page-header/page-header.test.ts"
+        "pinnedBy": "components/page-header/src/components/page-header/page-header.test.ts"
       }
     },
     {
       "id": "page-header-create-primary-plus",
       "decision": "The PageHeader create action is a primary icon-only plus whose label is only its accessible name and hover title (secondary under a full-page error, drawn last in the actions region).",
       "kind": "owner",
-      "source": "Owner, 2026-12-15, cited in components/core/src/components/page-header/page-header.test.ts (create action describe block)",
+      "source": "Owner, 2026-12-15, cited in components/page-header/src/components/page-header/page-header.test.ts (create action describe block)",
       "decidedBy": "owner",
       "decidedAt": "2026-12-15",
       "subject": "PageHeader create action",
       "meta": {
         "rows": [297],
-        "pinnedBy": "components/core/src/components/page-header/page-header.test.ts"
+        "pinnedBy": "components/page-header/src/components/page-header/page-header.test.ts"
       }
     },
     {
       "id": "banner-message-measure-and-pretty-wrap",
       "decision": "A Banner message never runs wider than 90ch and wraps with text-wrap: pretty (chosen over balance) so its last line is never a lone word.",
       "kind": "owner",
-      "source": "Owner, 2026-11-29 for pretty, 90ch the owner's ninety-character measure (undated); components/core/src/components/banner/banner.css; components/core/src/components/banner/banner-layout.test.ts",
+      "source": "Owner, 2026-11-29 for pretty, 90ch the owner's ninety-character measure (undated); components/banner/src/components/banner/banner.css; components/banner/src/components/banner/banner-layout.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-29",
       "subject": "Banner message",
       "meta": {
         "rows": [269, 270],
-        "pinnedBy": "components/core/src/components/banner/banner-layout.test.ts"
+        "pinnedBy": "components/banner/src/components/banner/banner-layout.test.ts"
       }
     },
     {
       "id": "data-list-row-hairline-inset",
       "decision": "A DataList draws a quiet hairline between its rows, inset to the row's text, and none after the last row of a list or group: the one exception to \"no rules inside groups\".",
       "kind": "owner",
-      "source": "Owner delegated decision, 2026-11-25; components/core/src/components/data-list/data-list.css (Row separators); components/core/src/components/data-list/data-list-separators.test.ts",
+      "source": "Owner delegated decision, 2026-11-25; components/data-list/src/components/data-list/data-list.css (Row separators); components/data-list/src/components/data-list/data-list-separators.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-25",
       "subject": "DataList row separators",
       "meta": {
         "rows": [121, 122],
-        "pinnedBy": "components/core/src/components/data-list/data-list-separators.test.ts"
+        "pinnedBy": "components/data-list/src/components/data-list/data-list-separators.test.ts"
       }
     },
     {
       "id": "tool-call-rail-waiting-badge-after-name",
       "decision": "A ToolCallRail row that waits on the user shows a warning Badge right after the tool name, never words in the result column; the badge is never cut off.",
       "kind": "owner",
-      "source": "COR-2438; components/core/src/components/tool-call-rail/tool-call-rail.css; components/core/src/components/tool-call-rail/tool-call-rail.test.ts",
+      "source": "COR-2438; components/tool-call-rail/src/components/tool-call-rail/tool-call-rail.css; components/tool-call-rail/src/components/tool-call-rail/tool-call-rail.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-21",
       "subject": "ToolCallRail waiting badge",
       "meta": {
         "rows": [403],
-        "pinnedBy": "components/core/src/components/tool-call-rail/tool-call-rail.test.ts"
+        "pinnedBy": "components/tool-call-rail/src/components/tool-call-rail/tool-call-rail.test.ts"
       }
     },
     {
       "id": "approval-card-metadata-gap-and-weight",
       "decision": "ApprovalCard tells its metadata pieces apart by a gap between sibling elements and a step in weight or colour, never by a drawn comma or middle dot.",
       "kind": "owner",
-      "source": "COR-2445 AC12; components/core/src/components/metadata-separators.test.ts",
+      "source": "COR-2445 AC12; components/examples/src/components/metadata-separators.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-18",
       "subject": "ApprovalCard metadata",
       "meta": {
         "rows": [405, 428],
-        "pinnedBy": "components/core/src/components/metadata-separators.test.ts"
+        "pinnedBy": "components/examples/src/components/metadata-separators.test.ts"
       }
     },
     {

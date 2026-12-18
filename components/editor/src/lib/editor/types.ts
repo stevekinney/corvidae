@@ -128,6 +128,13 @@ export interface EditorConfig {
   referenceSchemes?: ReferenceSchemes;
 
   /**
+   * Read a bare address (GFM's literal autolink) as the text it is, as typing it leaves it, so a
+   * document set to `https://example.com/a_b` sends it back as given. A message composer turns
+   * this on; by default a bare address loads as a link. Read when the editor is created.
+   */
+  bareAddressesAsText?: boolean;
+
+  /**
    * Called after every change of the caret context: the text before the caret, whether the caret
    * is in code, or whether the selection is collapsed. Called synchronously while the editor
    * updates, so do not dispatch to the editor from it; read, and defer any edit.

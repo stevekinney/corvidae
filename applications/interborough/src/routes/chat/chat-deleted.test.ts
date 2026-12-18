@@ -9,7 +9,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { breadcrumbTrail } from '~/src/application/breadcrumbs.svelte.ts';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
-import { CONTEXT } from '~/src/lib/route-component.test-support.ts';
+import { composerTextOf, CONTEXT, typeInComposer } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import {
   callsTo,
@@ -27,10 +27,6 @@ afterEach(() => {
 });
 
 const MORE = CHAT_COPY.more;
-
-function composerOf(view: Mounted): HTMLTextAreaElement {
-  return view.getByRole('textbox', { name: /message/i }) as HTMLTextAreaElement;
-}
 
 /** Chat's deleted availability state, when it is drawn. */
 function deletedState(view: Mounted): HTMLElement | null {
@@ -129,8 +125,7 @@ describe('a chat deleted while its page is open', () => {
     const view = mount();
     await view.findByText('Second answer');
 
-    const box = composerOf(view);
-    await fireEvent.input(box, { target: { value: 'Still there?' } });
+    const box = await typeInComposer(view.container, 'Still there?');
     await fireEvent.keyDown(box, { key: 'Enter' });
 
     await untilDeleted(view);
@@ -142,10 +137,9 @@ describe('a chat deleted while its page is open', () => {
     const view = mount();
     await view.findByText('Second answer');
 
-    const box = composerOf(view);
-    await fireEvent.input(box, { target: { value: 'Hello' } });
+    const box = await typeInComposer(view.container, 'Hello');
     await fireEvent.keyDown(box, { key: 'Enter' });
-    await waitFor(() => expect(box.value).toBe(''));
+    await waitFor(() => expect(composerTextOf(view.container)).toBe(''));
 
     expect(deletedState(view)).toBeNull();
   });

@@ -85,6 +85,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
+    "@lostgradient/bun-plugin-svelte": "catalog:",
     "@lostgradient/lifecycle": "workspace:*",
     "@lostgradient/operative-openrouter": "workspace:*",
     "@lostgradient/typescript": "workspace:*",

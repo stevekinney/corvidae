@@ -14,7 +14,7 @@ export const SYNTHETIC_COMPONENTS: ManifestComponent[] = [
     related: ['button-group', 'copy-button'],
     hasConstraints: false,
     hasExamples: false,
-    sourceDirectory: 'components/core/src/components/button',
+    sourceDirectory: 'components/button/src/components/button',
     artifacts: {
       schema: '.metadata/button/schema.json',
       variables: '.metadata/button/variables.json',
@@ -39,7 +39,7 @@ export const SYNTHETIC_COMPONENTS: ManifestComponent[] = [
     related: ['drawer', 'popover'],
     hasConstraints: true,
     hasExamples: true,
-    sourceDirectory: 'components/core/src/components/modal',
+    sourceDirectory: 'components/modal/src/components/modal',
     artifacts: {
       schema: '.metadata/modal/schema.json',
       variables: '.metadata/modal/variables.json',

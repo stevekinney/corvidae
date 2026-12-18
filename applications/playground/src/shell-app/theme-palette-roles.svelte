@@ -32,7 +32,7 @@
       <div class="role__title">
         <strong>{role.name}</strong>
         <code>{role.path}</code>
-        {#if role.anchor}<span class="tag">Anchor</span>{/if}
+        {#if role.anchor}<span class="tag">Your color</span>{/if}
       </div>
       <dl class="role__values">
         <div>
@@ -85,9 +85,9 @@
 </ul>
 
 <style>
+  /* Flat rows divided by a hairline, not a bordered card per color (UX audit C8). */
   .roles {
     display: grid;
-    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -95,13 +95,11 @@
   .role {
     display: grid;
     gap: 6px;
-    padding: 8px;
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-md);
+    padding-block: 10px;
     min-width: 0;
   }
-  .role[data-skipped] {
-    background: var(--cinder-surface-inset);
+  .role + .role {
+    border-block-start: 1px solid var(--cinder-border-muted);
   }
   .role__title {
     display: flex;

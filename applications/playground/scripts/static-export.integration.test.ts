@@ -59,6 +59,32 @@ test('content-addresses static assets and rewrites HTML, JS, and CSS references'
   }
 });
 
+test('compacts scoped component styles without changing other inline text or resolving URLs', async () => {
+  const outputDirectory = await mkdtemp(join(tmpdir(), 'cinder-static-styles-'));
+  const file = join(outputDirectory, 'index.html');
+  const example =
+    '<script type="application/json">"<style id=svelte-demo>  sample  </style>"</script>';
+  const authored = '<style>/* authored */ body { margin: 0; }</style>';
+  try {
+    await writeFile(
+      file,
+      authored +
+        '<style id="svelte-first">/* generated */ .a { background: url(../bg.png); }</style>' +
+        '<style id="svelte-second">.b { display: grid; }</style>' +
+        example,
+    );
+    await fingerprintStaticAssets(outputDirectory);
+    const html = await readFile(file, 'utf8');
+    expect(html).toContain(authored);
+    expect(html).toContain(example);
+    expect(html).not.toContain('/* generated */');
+    expect(html).toContain('../bg.png');
+    expect(html).toContain('<style id="svelte-second">.b{display:grid}');
+  } finally {
+    await rm(outputDirectory, { recursive: true, force: true });
+  }
+});
+
 test('rewrites a relative stylesheet import to the importee, not to a doubled asset path', async () => {
   const outputDirectory = await mkdtemp(join(tmpdir(), 'cinder-static-assets-relative-'));
   try {

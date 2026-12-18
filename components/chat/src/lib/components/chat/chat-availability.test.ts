@@ -46,6 +46,7 @@ afterAll(() => {
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor } = await import('./input/rich-composer-test-support.ts');
 
 afterEach(() => {
   cleanup();
@@ -113,7 +114,7 @@ test('an unconfigured chat with messages keeps them readable and replaces only t
   expect(composerWrapperOf(container).style.display).not.toBe('none');
   const blocked = container.querySelector('[data-chat-composer-status="blocked"]')!;
   expect(blocked.textContent).toContain('Connect a model provider');
-  expect(container.querySelector('textarea.chat-input-editor')).toBeNull();
+  expect(container.querySelector('.chat-input-editor')).toBeNull();
   const connect = buttonNamed(container, 'Connect provider')!;
   expect(blocked.contains(connect)).toBe(true);
   expect(connect.classList.contains('button-variant-primary')).toBe(true);
@@ -140,13 +141,13 @@ describe('a conversation that is loading', () => {
     expect(status.textContent).not.toMatch(/\d/u);
   });
 
-  test('keeps the editor, and Send waits for the history to load', () => {
+  test('keeps the editor, and Send waits for the history to load', async () => {
     const { container } = mountWith('availability-send', { kind: 'loading' });
 
     expect(composerWrapperOf(container).style.display).not.toBe('none');
-    const editor = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    expect(editor.disabled).toBe(false);
-    expect(editor.readOnly).toBe(false);
+    const editor = await composerEditor(container);
+    expect(editor.hasAttribute('aria-disabled')).toBe(false);
+    expect(editor.getAttribute('contenteditable')).toBe('true');
     const send = buttonNamed(container, 'Loading…')!;
     expect(send.disabled).toBe(true);
   });
@@ -229,8 +230,8 @@ describe('a canceled read', () => {
     expect(retry.classList.contains('button-variant-primary')).toBe(true);
     expect(list.classList.contains('button-variant-secondary')).toBe(true);
     // The editor remains mounted and editable, but canceled is not presented as ongoing loading.
-    const editor = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    expect(editor.readOnly).toBe(false);
+    const editor = await composerEditor(container);
+    expect(editor.getAttribute('contenteditable')).toBe('true');
     const send = buttonNamed(container, 'Send message')!;
     expect(send.disabled).toBe(true);
     // The state says what happened once (COR-2327 B6): no notice over the composer, and the reason

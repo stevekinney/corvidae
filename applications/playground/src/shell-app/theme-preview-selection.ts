@@ -55,7 +55,7 @@ export function previewSelectionOrEverything(id: string | null | undefined): Pre
 }
 
 const PREVIEW_GROUPS = {
-  scenes: 'Scenes the checks use',
+  scenes: 'Scenes',
   components: 'Components',
 } as const;
 

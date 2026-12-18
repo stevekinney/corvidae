@@ -5,8 +5,15 @@
  * from scratch—the automated form of the manual steps in the Cinder README's
  * component authoring checklist.
  *
+ * Cinder's components live in family workspaces (`components/<family>`; core holds none). A
+ * component with no `--family` is a family of its own: the script writes the workspace
+ * (`extract-families.ts`'s manifest, tsconfigs, README and entries) and adds it to core's
+ * dependencies. `--family <existing>` puts the component in that family's workspace, and its
+ * barrel gains the export. Either way `families.json` is derived again, so the generators find
+ * the component.
+ *
  * For a component name `<name>` (kebab-case),
- * it writes:
+ * it writes, below `components/<family>/`:
  *
  *   1. `src/components/<name>/<name>.svelte` — instance + module script. The
  *      module script re-exports the props type.
@@ -37,21 +44,24 @@
  * where the new stylesheet is placed by hand first.
  *
  * Usage:
- *   bun scripts/create-component.ts <name>
+ *   bun scripts/create-component.ts <name> [--family <existing-family>]
  *
  * Examples:
- *   bun scripts/create-component.ts my-widget
+ *   bun scripts/create-component.ts my-widget                  # a new family, components/my-widget
+ *   bun scripts/create-component.ts my-widget --family button  # components/button/src/components/my-widget
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { parseArgs } from 'node:util';
 
 import { collectPropConventionViolations } from './check-prop-conventions.ts';
+import { familyScaffoldFiles } from './extract-families.ts';
 import { metaSchemaReference } from './lib/component-meta.ts';
 
-const PACKAGE_ROOT = join(import.meta.dir, '../../../components/core');
-const COMPONENTS_DIR = join(PACKAGE_ROOT, 'src', 'components');
+const REPOSITORY_ROOT = join(import.meta.dir, '../../..');
+const COMPONENTS_ROOT = join(REPOSITORY_ROOT, 'components');
 
 /** A kebab-case component id: lowercase letters/digits separated by single hyphens. */
 const KEBAB_CASE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
@@ -63,6 +73,12 @@ export interface CreationContext {
   name: string;
   /** Pascal-case form: `MyWidget`, `JsonViewer`. */
   pascalName: string;
+  /** The family workspace that holds the component: `components/<family>`. */
+  family: string;
+  /** Absolute path to the family workspace. */
+  familyRoot: string;
+  /** Whether the family is new: the script writes its workspace and adds it to core. */
+  newFamily: boolean;
   /** Absolute path to the new component directory. */
   directory: string;
   /**
@@ -83,25 +99,51 @@ function pascalCase(kebab: string): string {
     .join('');
 }
 
-/** Build the creation context from the raw CLI name, validating the kebab id. */
-export function buildContext(inputName: string): CreationContext {
+/**
+ * Build the creation context from the raw CLI name, validating the kebab id. With `family`, the
+ * component goes in that existing family workspace; without it, in a new family named after it.
+ */
+export function buildContext(
+  inputName: string,
+  options: { family?: string; componentsRoot?: string } = {},
+): CreationContext {
   const name = inputName;
+  const componentsRoot = options.componentsRoot ?? COMPONENTS_ROOT;
 
   if (!KEBAB_CASE.test(name)) {
     throw new Error(
       `component name '${name}' is not kebab-case (lowercase, hyphen-separated, e.g. 'my-widget')`,
     );
   }
+  const family = options.family ?? name;
+  if (!KEBAB_CASE.test(family)) {
+    throw new Error(`family name '${family}' is not kebab-case`);
+  }
+  const familyRoot = join(componentsRoot, family);
+  const newFamily = options.family === undefined;
+  if (newFamily && existsSync(familyRoot)) {
+    throw new Error(
+      `components/${family} already exists; pass --family ${family} to add the component to it`,
+    );
+  }
+  if (!newFamily && !existsSync(join(familyRoot, 'package.json'))) {
+    throw new Error(
+      `components/${family} is not a workspace; omit --family to create a family named ${name}`,
+    );
+  }
 
   const pascalName = pascalCase(name);
   const relativeDirectory = name;
-  const directory = join(COMPONENTS_DIR, name);
+  const directory = join(familyRoot, 'src', 'components', name);
   const importPath = '@lostgradient/cinder';
 
   return {
     inputName,
     name,
     pascalName,
+    family,
+    familyRoot,
+    newFamily,
     directory,
     relativeDirectory,
     importPath,
@@ -202,7 +244,8 @@ export { ${pascalName} };
  */
 export function renderReadme(context: CreationContext): string {
   const { pascalName, importPath } = context;
-  const authoringChecklistPath = '../../../README.md#component-authoring-checklist';
+  // The checklist is core's README's, from `components/<family>/src/components/<name>/`.
+  const authoringChecklistPath = '../../../../core/README.md#component-authoring-checklist';
   return `# ${pascalName}
 
 <!-- generated:a11y-record:required -->
@@ -373,7 +416,7 @@ export interface PlannedFile {
 export function planFiles(context: CreationContext): PlannedFile[] {
   const { name, directory } = context;
   assertScaffoldPropConventions(context);
-  return [
+  const componentFiles: PlannedFile[] = [
     { path: join(directory, `${name}.svelte`), content: renderSvelte(context) },
     { path: join(directory, `${name}.meta.json`), content: renderMeta(context) },
     { path: join(directory, `${name}.types.ts`), content: renderTypes(context) },
@@ -385,6 +428,21 @@ export function planFiles(context: CreationContext): PlannedFile[] {
     },
     { path: join(directory, 'README.md'), content: renderReadme(context) },
   ];
+  // The new family's manifest declares what these files import, so it is read from them.
+  const workspaceFiles = context.newFamily
+    ? familyScaffoldFiles(
+        context.family,
+        [name],
+        componentFiles.map(({ path, content }) => ({
+          path: relative(context.familyRoot, path),
+          content,
+        })),
+      ).map(({ path, content }) => ({
+        path: join(context.familyRoot, path),
+        content,
+      }))
+    : [];
+  return [...workspaceFiles, ...componentFiles];
 }
 
 /**
@@ -412,26 +470,86 @@ export async function createOne(context: CreationContext): Promise<void> {
   }
 }
 
+/**
+ * Makes the scaffolded component known to the workspace: core depends on a new family, an existing
+ * family's barrel exports the component. `families.json` is derived afterwards (`main`), which is
+ * where the generators read a family's components from.
+ */
+export function registerComponent(
+  context: CreationContext,
+  repositoryRoot: string = REPOSITORY_ROOT,
+): void {
+  if (context.newFamily) {
+    const corePath = join(repositoryRoot, 'components', 'core', 'package.json');
+    const manifest = JSON.parse(readFileSync(corePath, 'utf8')) as {
+      dependencies: Record<string, string>;
+    };
+    manifest.dependencies[`@lostgradient/${context.family}`] = 'workspace:*';
+    manifest.dependencies = Object.fromEntries(
+      Object.entries(manifest.dependencies).toSorted(([left], [right]) =>
+        left.localeCompare(right),
+      ),
+    );
+    writeFileSync(corePath, `${JSON.stringify(manifest, null, 2)}\n`);
+    return;
+  }
+  const barrel = join(context.familyRoot, 'src', 'index.ts');
+  const line = `export { default as ${context.pascalName} } from './components/${context.name}/index.ts';\n`;
+  const existing = existsSync(barrel) ? readFileSync(barrel, 'utf8') : '';
+  writeFileSync(
+    barrel,
+    `${existing}${existing.endsWith('\n') || existing === '' ? '' : '\n'}${line}`,
+  );
+}
+
 async function main(): Promise<void> {
-  const names = process.argv.slice(2).filter((arg) => !arg.startsWith('-'));
-  if (names.length !== 1) {
-    process.stderr.write('Usage: create-component.ts <name>\n');
+  const { values, positionals } = parseArgs({
+    args: process.argv.slice(2),
+    allowPositionals: true,
+    options: { family: { type: 'string' } },
+  });
+  if (positionals.length !== 1) {
+    process.stderr.write('Usage: create-component.ts <name> [--family <existing-family>]\n');
     process.stderr.write('  e.g. bun scripts/create-component.ts my-widget\n');
     process.exit(1);
   }
 
-  const context = buildContext(names[0]!);
+  let context: CreationContext;
+  try {
+    context = buildContext(
+      positionals[0]!,
+      values.family === undefined ? {} : { family: values.family },
+    );
+  } catch (err) {
+    process.stderr.write(`  ✗ ${err instanceof Error ? err.message : String(err)}\n`);
+    process.exit(1);
+  }
   process.stdout.write(`creating ${context.inputName}…\n`);
   try {
     await createOne(context);
+    registerComponent(context);
   } catch (err) {
     process.stderr.write(
       `  ✗ ${context.inputName}: ${err instanceof Error ? err.message : String(err)}\n`,
     );
     process.exit(1);
   }
+  const root = join(import.meta.dir, '../../..');
+  // A new family joins the workspace graph, then the family map names its component.
+  if (context.newFamily) Bun.spawnSync(['bun', 'install'], { cwd: root, stdout: 'inherit' });
+  const derived = Bun.spawnSync(['bun', join(import.meta.dir, 'derive-families.ts')], {
+    cwd: root,
+    stdout: 'inherit',
+    stderr: 'inherit',
+  });
+  if (derived.exitCode !== 0) {
+    process.stderr.write('  ✗ derive-families.ts failed; run it again once the cause is fixed\n');
+    process.exit(1);
+  }
 
-  process.stdout.write(`  ✓ scaffolded src/components/${context.relativeDirectory}/\n`);
+  process.stdout.write(
+    `  ✓ scaffolded components/${context.family}/src/components/${context.relativeDirectory}/\n`,
+  );
   process.stdout.write('\nNext steps:\n');
   process.stdout.write(
     `  1. Fill in the placeholders of ${context.name}.meta.json and the props stub.\n`,
@@ -443,9 +561,11 @@ async function main(): Promise<void> {
     `  3. Complete ${context.name}.a11y.md with the required human review outcomes.\n`,
   );
   process.stdout.write(
-    `  4. Add ../components/${context.name}/${context.name}.css to src/styles/components-css-order.json where its rules belong in the cascade, then run: bun scripts/generate-component-artifacts.ts --fix (it writes the README regions, the src/index.ts exports and the src/styles/components.css import)\n`,
+    `  4. When it has a stylesheet, import ../components/${context.name}/${context.name}.css in components/${context.family}/src/styles/index.css and add it to components/core/src/styles/components-css-order.json where its rules belong in the cascade, then run, in components/core: bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix (it writes the README regions, the root barrel's exports and the src/styles/components.css import)\n`,
   );
-  process.stdout.write('  5. Verify: bunx turbo run lint --filter=@lostgradient/cinder\n');
+  process.stdout.write(
+    `  5. Verify: bunx turbo run lint --filter=@lostgradient/${context.family} --filter=@lostgradient/cinder\n`,
+  );
 }
 
 if (import.meta.main) {

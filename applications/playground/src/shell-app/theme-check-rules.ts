@@ -157,7 +157,7 @@ export const CHECK_RULES: readonly CheckRule[] = [
   },
   {
     id: 'cinder-polarity-ink',
-    title: 'Polarity ink opposes its surfaces',
+    title: 'Tinted text reads on every surface',
     outcomeSet: 'advisory',
     criterion: null,
     method: 'static',

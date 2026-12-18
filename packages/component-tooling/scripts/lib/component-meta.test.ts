@@ -1,4 +1,13 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
@@ -10,19 +19,63 @@ import {
   COMPONENT_META_SCHEMA_PATH,
   COMPONENT_PACKAGE_ROOTS,
   componentsRootOf,
-  discoverMetaComponents,
+  declaredComponents,
   metaPath,
   parseComponentMeta,
   readComponentMeta,
 } from './component-meta.ts';
 
-const components = COMPONENT_PACKAGE_ROOTS.flatMap(discoverMetaComponents);
+const components = COMPONENT_PACKAGE_ROOTS.flatMap(declaredComponents);
 
 describe('authored component metadata', () => {
+  // The generators read no directory to find a component: a family's come from `families.json`,
+  // any other package's from its `package.json`. The tree is read here, once, to hold both to it.
+  test('declares exactly the component directories the tree holds', () => {
+    const drift: string[] = [];
+    for (const root of COMPONENT_PACKAGE_ROOTS) {
+      const componentsRoot = componentsRootOf(root);
+      const held = existsSync(componentsRoot)
+        ? readdirSync(componentsRoot, { withFileTypes: true })
+            .filter(
+              (entry) =>
+                entry.isDirectory() &&
+                !entry.name.startsWith('_') &&
+                entry.name !== 'icons' &&
+                existsSync(join(componentsRoot, entry.name, `${entry.name}.svelte`)),
+            )
+            .map((entry) => entry.name)
+            .toSorted()
+        : [];
+      const declared = declaredComponents(root).map((component) => component.id);
+      if (JSON.stringify(held) !== JSON.stringify(declared)) {
+        drift.push(`${root}: tree ${held.join(',')} declared ${declared.join(',')}`);
+      }
+    }
+    expect(drift).toEqual([]);
+  });
+
+  test('a declared component with no source is a stale declaration', () => {
+    const root = mkdtempSync(join(tmpdir(), 'declared-components-'));
+    try {
+      mkdirSync(join(root, 'src', 'components'), { recursive: true });
+      writeFileSync(
+        join(root, 'package.json'),
+        JSON.stringify({ name: '@lostgradient/fixture', components: ['ghost'] }),
+      );
+      expect(() => declaredComponents(root)).toThrow(/declares the component "ghost"/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test('finds the components of every component package', () => {
     const packages = new Set(components.map((component) => component.packageRoot));
-    // Cinder's core and each of its family workspaces, chat, editor and terminal.
-    expect(packages.size).toBe(COMPONENT_PACKAGE_ROOTS.length);
+    // Each of Cinder's family workspaces, chat, editor and terminal: core holds no component.
+    const withComponents = COMPONENT_PACKAGE_ROOTS.filter(
+      (root) => declaredComponents(root).length > 0,
+    );
+    expect(packages).toEqual(new Set(withComponents));
+    expect(withComponents.length).toBe(COMPONENT_PACKAGE_ROOTS.length - 1);
     expect(packages.size).toBeGreaterThanOrEqual(4);
     expect(components.length).toBeGreaterThan(200);
   });
@@ -61,7 +114,11 @@ describe('authored component metadata', () => {
   test('every meta.json in the four packages, part files included, validates against its $schema', () => {
     const ajv = new Ajv({ allErrors: true, strict: true });
     const validate = ajv.compile(JSON.parse(readFileSync(COMPONENT_META_SCHEMA_PATH, 'utf8')));
-    const files = COMPONENT_PACKAGE_ROOTS.flatMap((root) =>
+    // Core holds no component directory, so it has no meta.json to read.
+    const packagesWithComponents = COMPONENT_PACKAGE_ROOTS.filter(
+      (root) => declaredComponents(root).length > 0,
+    );
+    const files = packagesWithComponents.flatMap((root) =>
       readdirSync(componentsRootOf(root), { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile() && entry.name.endsWith('.meta.json'))
         .map((entry) => join(entry.parentPath, entry.name)),

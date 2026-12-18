@@ -66,7 +66,8 @@ async function downloadSource(page: Page): Promise<string> {
   const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: /^Download .*\.cinder-theme\.json$/ }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(/-[0-9a-f-]{8}\.cinder-theme\.json$/);
+  // Named after the theme alone (UX audit C6).
+  expect(file.suggestedFilename()).toMatch(/^[a-z0-9-]+\.cinder-theme\.json$/);
   const saved = await file.path();
   const text = await readFile(saved, 'utf8');
   await dialog
@@ -148,7 +149,7 @@ test.describe('export and re-import', () => {
     await dialog.getByRole('button', { name: 'Other formats' }).click();
     await expect(dialog.getByTestId('export-tailwind')).toBeVisible();
     await expect(dialog.getByTestId('export-tailwind-blocked')).toHaveCount(0);
-    await expect(dialog.getByTestId('export-source')).toContainText('Cinder Theme v1');
+    await expect(dialog.getByTestId('export-source')).toContainText('Source file');
     // The CSS and source cards say what each file is for; the format's particulars are in Details.
     await dialog
       .getByTestId('export-source-details')

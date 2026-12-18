@@ -83,7 +83,7 @@ import buttonConstraints from '@lostgradient/cinder/button/constraints' with { t
 - **Schema** (`./<component-id>/schema`): a JSON Schema document for the component's props.
 - **Variables** (`./<component-id>/variables`): the public CSS custom property names it declares.
 - **Examples** (`./<component-id>/examples`): canonical usage snippets, when it has them.
-- **Constraints** (`./<component-id>/constraints`): cross-prop rules, authored as `src/components/<component-id>/<component-id>.constraints.json` when present.
+- **Constraints** (`./<component-id>/constraints`): cross-prop rules, authored as `src/components/<component-id>/<component-id>.constraints.json` in the component's family workspace (`components/<family>`) when present, and copied here to `.metadata/<component-id>/constraints.json`.
 
 The package also exports `./token-readers`: for each component id, the design tokens its stylesheets read with `var()`, including through the shared stylesheets it imports.
 
@@ -162,12 +162,12 @@ The root `lint:root` guard `scripts/check-middle-dot-separators.ts` fails on a m
 
 Most defects in a generated page come from how the components are arranged, not from the components. The [brand book](./scripts/design-system/assets/brand-book.md) states the binding composition rules and [Composing a page](./documentation/interface-guide.md#composing-a-page) names the page archetypes. Two rules apply to every page:
 
-- **Record metadata is label and value, not pills.** A [`Badge`](./src/components/badge/README.md) or a [`Chip`](./src/components/chip/README.md) is for a status or a short tag. The label and value metadata of a record (an owner, a created date, a price) goes in a [`DescriptionList`](./src/components/description-list/README.md), or a [`KeyFacts`](./src/components/key-facts/README.md) row for a few typed facts.
-- **An inline choice stays in the page flow.** Do not wrap a form control or an inline choice, such as a [`SegmentedControl`](./src/components/segmented-control/README.md), in a tinted [`Callout`](./src/components/callout/README.md) or [`Alert`](./src/components/alert/README.md). Place it in the flow with a plain label, and keep the callout or alert for a note or a message about it.
+- **Record metadata is label and value, not pills.** A [`Badge`](../badge/src/components/badge/README.md) or a [`Chip`](../chip/src/components/chip/README.md) is for a status or a short tag. The label and value metadata of a record (an owner, a created date, a price) goes in a [`DescriptionList`](../description-list/src/components/description-list/README.md), or a [`KeyFacts`](../key-facts/src/components/key-facts/README.md) row for a few typed facts.
+- **An inline choice stays in the page flow.** Do not wrap a form control or an inline choice, such as a [`SegmentedControl`](../segmented-control/src/components/segmented-control/README.md), in a tinted [`Callout`](../callout/src/components/callout/README.md) or [`Alert`](../alert/src/components/alert/README.md). Place it in the flow with a plain label, and keep the callout or alert for a note or a message about it.
 
-A third applies to lists: trailing row actions sit in a fixed column, so a badge never changes where an action button lands. Put the badge with the metadata in the content column of the [`StackedListItem`](./src/components/stacked-list-item/README.md).
+A third applies to lists: trailing row actions sit in a fixed column, so a badge never changes where an action button lands. Put the badge with the metadata in the content column of the [`StackedListItem`](../data-list/src/components/stacked-list-item/README.md).
 
-A surface of your own docked to the bottom of the page, such as a composer, takes the `dockedToBottom()` attachment, so a [`ToastRegion`](./src/components/toast-region/README.md#where-the-region-sits) sits above it as it sits above a `DockedActionBar` or a bottom `NavigationBar`.
+A surface of your own docked to the bottom of the page, such as a composer, takes the `dockedToBottom()` attachment, so a [`ToastRegion`](../toast-region/src/components/toast-region/README.md#where-the-region-sits) sits above it as it sits above a `DockedActionBar` or a bottom `NavigationBar`.
 
 ## A2UI catalog (experimental)
 
@@ -252,7 +252,7 @@ bun run typecheck
 bun run test
 ```
 
-After editing component source under `src/components/<component-id>/`, run `bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix` to refresh the README's generated regions and the root registries; the `metadata` task regenerates schemas, variables, examples and the manifest in `.metadata/`. Token corpus changes use `bun run tokens:generate`.
+Cinder's components live in their family workspaces (`components/<family>/src/components/<component-id>/`); this package holds none. After editing a component's source, run `bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix` to refresh the README's generated regions and the root registries; the `metadata` task regenerates schemas, variables, examples and the manifest in `.metadata/`. Token corpus changes use `bun run tokens:generate`.
 
 From the Corvidae root, `bunx turbo run lint typecheck test --filter=@lostgradient/cinder` checks this workspace and `bun run validate` checks the complete repository. Browser fixtures and interaction tests live in `testing/browser-fixtures`. Cinder has no library build or publishing step.
 

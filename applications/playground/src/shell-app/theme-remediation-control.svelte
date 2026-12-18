@@ -11,6 +11,7 @@
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import { applyProposal, staleReason } from './theme-remediation-apply.ts';
+  import { sourcePathOf } from './theme-token-edit.ts';
   import type { RemediationFailure, RemediationProposal } from './theme-remediation-proposal.ts';
   import type { RemediationSubject } from './theme-remediation-subject.ts';
   import ThemeRemediationView from './theme-remediation-view.svelte';
@@ -99,6 +100,26 @@
     onfixed(subject.id, outcome.message);
   }
 
+  /** Cinder's colors back for the family the finding sits in; one step Undo takes back. */
+  async function resetFamily(family: { name: string; paths: readonly string[] }): Promise<void> {
+    const envelope = controller.draft?.envelope;
+    if (envelope === undefined || busy) return;
+    busy = true;
+    const label = `Reset the ${family.name} colors`;
+    const outcome = await controller.reset(
+      { kind: 'fields', paths: family.paths.map((path) => sourcePathOf(envelope, path)) },
+      label,
+    );
+    busy = false;
+    if (!outcome.ok) {
+      problem = outcome.message;
+      controller.announcement = outcome.message;
+      return;
+    }
+    reset();
+    onfixed(subject.id, `${label} to Cinder’s. Undo brings yours back.`);
+  }
+
   function cancel(): void {
     reset();
     controller.announcement = 'Cancelled. Nothing changed.';
@@ -152,6 +173,24 @@
             <li>{blocker}</li>
           {/each}
         </ul>
+      {/if}
+      {#if failure.restore === null && failure.family !== undefined}
+        <!-- The repair in plain words first: the family's colors no longer go together, and
+             Cinder's family does (UX audit A2). Editing by hand stays below as the other way. -->
+        <p class="blocked__message" data-testid="remediation-family">
+          The {failure.family.name} colors you set no longer go together. Going back to Cinder’s
+          {failure.family.name} colors fixes this; Undo brings yours back. Or set your
+          {failure.family.name} color again: its Apply fits every {failure.family.name} color to the checks.
+        </p>
+        <div>
+          <Button
+            label={`Reset the ${failure.family.name} colors`}
+            variant="primary"
+            size="sm"
+            disabled={busy}
+            onclick={() => failure?.family !== undefined && void resetFamily(failure.family)}
+          />
+        </div>
       {/if}
       {#if failure.restore === null && failure.manual !== null}
         <p class="blocked__message" data-testid="remediation-manual">{failure.manual}</p>

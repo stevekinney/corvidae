@@ -51,7 +51,11 @@
   const conversation = createConversation({ id: 'composer-popover-example' });
 
   function handleSelect(selection: ChatComposerPopoverSelection<SlashCommand>) {
-    chat?.insertAtRange(selection.range, selection.item.insert);
+    const current = chat?.getComposerValue() ?? '';
+    chat?.setComposerValue(
+      `${current.slice(0, selection.range.start)}${selection.item.insert}${current.slice(selection.range.end)}`,
+    );
+    chat?.focusInput();
     selectedCommand = selection.item.label;
   }
 </script>

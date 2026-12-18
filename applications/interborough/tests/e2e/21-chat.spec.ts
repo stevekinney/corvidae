@@ -95,7 +95,7 @@ test.describe('a session', () => {
     const region = page.getByRole('region', { name: 'Conversation' });
     await expect(region.getByText('demo:assistant', { exact: true })).toHaveCount(0);
     await expect(region.getByRole('textbox', { name: 'Message' })).toHaveAttribute(
-      'placeholder',
+      'aria-placeholder',
       'Message Assistant…',
     );
     // The assistant's reply is scripted, so both turns answer with the same words: the seeded turn's
@@ -370,7 +370,7 @@ test.describe('leaving a chat while its run is going', () => {
     // The page joined the run it left: its transcript is the thread as the Bureau holds it.
     await expect(conversation(page).getByText('Start the work')).toBeVisible();
     // The accepted follow-up is in the transcript, not a draft restored when this route remounts.
-    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue('');
+    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveText('');
     await expectWaiting(request, 1);
 
     await releaseBarrier(request);
@@ -586,7 +586,7 @@ for (const width of [375, 1280] as const) {
         .getByRole('button', { name: 'Refund order 1234' })
         .click();
 
-      await expect(composer(page)).toHaveValue('Refund order 1234');
+      await expect(composer(page)).toHaveText('Refund order 1234');
       await expect(composer(page)).toBeFocused();
       // Filling the composer starts nothing: the address is still the new chat's.
       await expect(page).toHaveURL(/\/chats\/new\?agent=demo(?::|%3A)tool-runner$/);

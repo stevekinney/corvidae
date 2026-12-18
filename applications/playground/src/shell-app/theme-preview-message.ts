@@ -1,3 +1,4 @@
+import { webFontList } from './theme-web-fonts.ts';
 /**
  * The parent-to-frame protocol between the theme builder and its preview iframe.
  *
@@ -47,6 +48,8 @@ export const THEME_PREVIEW_MESSAGE_TYPES = {
   ready: 'theme-preview:ready',
   applied: 'theme-preview:applied',
   rejected: 'theme-preview:rejected',
+  pick: 'theme-preview:pick',
+  picked: 'theme-preview:picked',
 } as const;
 
 type Envelope<Type extends string> = {
@@ -61,6 +64,8 @@ export type ThemePreviewApplyMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_TYP
   context: ThemePreviewContext;
   sceneId: string;
   properties: readonly ThemePreviewProperty[];
+  /** Google Fonts families the theme loads (UX audit B9); absent when it loads none. */
+  fonts?: readonly string[];
 };
 
 /** Drop every applied property, keeping only the context and scene. */
@@ -70,7 +75,16 @@ export type ThemePreviewResetMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_TYP
   sceneId: string;
 };
 
-export type ThemePreviewParentMessage = ThemePreviewApplyMessage | ThemePreviewResetMessage;
+/**
+ * Turn pick mode on or off (UX audit B12). While it is on, a click on the preview, or Enter on
+ * the part that has focus, names the tokens that part reads instead of acting on it.
+ */
+export type ThemePreviewPickMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_TYPES.pick> & {
+  active: boolean;
+};
+
+export type ThemePreviewParentMessage =
+  ThemePreviewApplyMessage | ThemePreviewResetMessage | ThemePreviewPickMessage;
 
 /** The frame booted (or reloaded) and is waiting for its first message. */
 export type ThemePreviewReadyMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_TYPES.ready>;
@@ -93,8 +107,25 @@ export type ThemePreviewRejectedMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_
   detail: string;
 };
 
+/**
+ * The public properties the picked part's own rules read, nearest first, and what it was; or,
+ * with `cancelled`, that Escape in the frame asked to stop picking.
+ */
+export type ThemePreviewPickedMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_TYPES.picked> & {
+  properties: readonly string[];
+  description: string;
+  cancelled: boolean;
+};
+
+/** The most properties one pick reports, and the longest description it carries. */
+export const MAX_PICKED_PROPERTIES = 24;
+const MAX_PICKED_DESCRIPTION = 120;
+
 export type ThemePreviewFrameMessage =
-  ThemePreviewReadyMessage | ThemePreviewAppliedMessage | ThemePreviewRejectedMessage;
+  | ThemePreviewReadyMessage
+  | ThemePreviewAppliedMessage
+  | ThemePreviewRejectedMessage
+  | ThemePreviewPickedMessage;
 
 const THEME_PREVIEW_ERROR_CODES = [
   'wrong-sender',
@@ -297,6 +328,20 @@ export function validateParentMessage(
   if (envelopeError !== null) return { status: 'rejected', error: envelopeError };
   const data = envelope.data as Record<string, unknown>;
   const type = data['type'];
+  if (type === THEME_PREVIEW_MESSAGE_TYPES.pick) {
+    if (typeof data['active'] !== 'boolean') {
+      return reject('malformed-message', 'pick must say whether it is active');
+    }
+    return {
+      status: 'accepted',
+      message: {
+        protocol: THEME_PREVIEW_PROTOCOL,
+        version: THEME_PREVIEW_VERSION,
+        type,
+        active: data['active'],
+      },
+    };
+  }
   if (type !== THEME_PREVIEW_MESSAGE_TYPES.apply && type !== THEME_PREVIEW_MESSAGE_TYPES.reset) {
     return reject('malformed-message', `unknown message type ${String(type)}`);
   }
@@ -324,7 +369,22 @@ export function validateParentMessage(
   }
   const parsed = parseProperties(data['properties'], options.allowedProperties);
   if ('error' in parsed) return { status: 'rejected', error: parsed.error };
-  return { status: 'accepted', message: { ...base, type, properties: parsed.properties } };
+  const fonts = data['fonts'];
+  if (fonts === undefined) {
+    return { status: 'accepted', message: { ...base, type, properties: parsed.properties } };
+  }
+  // Only Google Fonts family names, each once: a name can never become a different URL.
+  if (
+    !Array.isArray(fonts) ||
+    webFontList(fonts).length !== fonts.length ||
+    fonts.length !== new Set(fonts).size
+  ) {
+    return reject('malformed-message', 'fonts must be Google Fonts family names, each once');
+  }
+  return {
+    status: 'accepted',
+    message: { ...base, type, properties: parsed.properties, fonts: fonts as string[] },
+  };
 }
 
 export type FrameMessageOptions = {
@@ -349,6 +409,27 @@ export function validateFrameMessage(
   const base = { protocol: THEME_PREVIEW_PROTOCOL, version: THEME_PREVIEW_VERSION } as const;
   if (type === THEME_PREVIEW_MESSAGE_TYPES.ready) {
     return { status: 'accepted', message: { ...base, type } };
+  }
+  if (type === THEME_PREVIEW_MESSAGE_TYPES.picked) {
+    const { properties, description, cancelled } = data;
+    if (
+      typeof cancelled !== 'boolean' ||
+      !Array.isArray(properties) ||
+      properties.length > MAX_PICKED_PROPERTIES ||
+      !properties.every(
+        (name): name is string =>
+          typeof name === 'string' && PUBLIC_PROPERTY_NAME_PATTERN.test(name),
+      ) ||
+      new Set(properties).size !== properties.length ||
+      typeof description !== 'string' ||
+      description.length > MAX_PICKED_DESCRIPTION
+    ) {
+      return reject('malformed-message', 'picked message is malformed');
+    }
+    return {
+      status: 'accepted',
+      message: { ...base, type, properties, description, cancelled },
+    };
   }
   if (
     type !== THEME_PREVIEW_MESSAGE_TYPES.applied &&
@@ -413,6 +494,7 @@ export function createApplyMessage(input: {
   context: ThemePreviewContext;
   sceneId: string;
   properties: readonly ThemePreviewProperty[];
+  fonts?: readonly string[];
 }): ThemePreviewApplyMessage {
   return {
     protocol: THEME_PREVIEW_PROTOCOL,
@@ -432,6 +514,30 @@ export function createResetMessage(input: {
     version: THEME_PREVIEW_VERSION,
     type: THEME_PREVIEW_MESSAGE_TYPES.reset,
     ...input,
+  };
+}
+
+export function createPickMessage(active: boolean): ThemePreviewPickMessage {
+  return {
+    protocol: THEME_PREVIEW_PROTOCOL,
+    version: THEME_PREVIEW_VERSION,
+    type: THEME_PREVIEW_MESSAGE_TYPES.pick,
+    active,
+  };
+}
+
+export function createPickedMessage(input: {
+  properties: readonly string[];
+  description: string;
+  cancelled?: boolean;
+}): ThemePreviewPickedMessage {
+  return {
+    protocol: THEME_PREVIEW_PROTOCOL,
+    version: THEME_PREVIEW_VERSION,
+    type: THEME_PREVIEW_MESSAGE_TYPES.picked,
+    properties: input.properties.slice(0, MAX_PICKED_PROPERTIES),
+    description: input.description.slice(0, MAX_PICKED_DESCRIPTION),
+    cancelled: input.cancelled ?? false,
   };
 }
 

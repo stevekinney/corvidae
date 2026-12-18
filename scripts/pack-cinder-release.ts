@@ -1,5 +1,5 @@
 import { $, type BunPlugin } from 'bun';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { copyFile, cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
@@ -13,6 +13,7 @@ import editorManifest from '../components/editor/package.json';
 import foundationManifest from '../components/foundation/package.json';
 import tokensManifest from '../components/tokens/package.json';
 import repositoryManifest from '../package.json';
+import { emitDeclarationsForPackages } from '../packages/component-tooling/scripts/emit-declarations.ts';
 import { familyPackageRoots } from '../packages/component-tooling/scripts/lib/component-families.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import {
@@ -106,7 +107,13 @@ function addComponentEntries(
         if (found.includes(true)) entries.set(`./${id}/styles`, stylesheet);
       }
       for (const [kind, path] of Object.entries(artifacts)) {
-        if (path !== undefined) entries.set(`./${id}/${kind}`, `./${path}`);
+        if (path === undefined) continue;
+        // The manifest names the enhancement's copy in `.metadata/`; the export is the module
+        // itself, vendored at its Cinder path, so its relative imports resolve.
+        entries.set(
+          `./${id}/${kind}`,
+          kind === 'enhancement' && isCinder ? `${source}/${id}-enhancement.ts` : `./${path}`,
+        );
       }
     }),
   );
@@ -239,6 +246,7 @@ const { values } = parseArgs({
     'markdown-version': { type: 'string' },
     'cinder-version': { type: 'string' },
     'conversationalist-version': { type: 'string' },
+    'editor-version': { type: 'string' },
     outdir: { type: 'string' },
   },
 });
@@ -247,6 +255,8 @@ const version = values.version;
 const markdownVersion = values['markdown-version'];
 const cinderVersion = values['cinder-version'];
 const conversationalistVersion = values['conversationalist-version'];
+// Chat's composer is the Editor's engine, so Chat names the published Editor.
+const editorVersion = values['editor-version'];
 if (
   (name !== 'cinder' && name !== 'editor' && name !== 'chat') ||
   !version ||
@@ -256,10 +266,11 @@ if (
   (name !== 'cinder' && (!cinderVersion || !versionPattern.test(cinderVersion))) ||
   (name === 'chat' &&
     (!conversationalistVersion || !versionPattern.test(conversationalistVersion))) ||
+  (name === 'chat' && (!editorVersion || !versionPattern.test(editorVersion))) ||
   !values.outdir
 ) {
   throw new Error(
-    'Usage: bun scripts/pack-cinder-release.ts --package <cinder|editor|chat> --version <semver> --markdown-version <semver> [--cinder-version <semver>] [--conversationalist-version <semver>] --outdir <directory>',
+    'Usage: bun scripts/pack-cinder-release.ts --package <cinder|editor|chat> --version <semver> --markdown-version <semver> [--cinder-version <semver>] [--conversationalist-version <semver>] [--editor-version <semver>] --outdir <directory>',
   );
 }
 const isCinder = name === 'cinder';
@@ -273,6 +284,7 @@ const publicDependencies = new Map([
   ['@lostgradient/markdown', markdownVersion],
   ['@lostgradient/cinder', cinderVersion],
   ['conversationalist', conversationalistVersion],
+  ['@lostgradient/editor', editorVersion],
 ]);
 const dependencies = new Map<string, string>();
 // Cinder's family workspaces (`familyPackageRoots`): private, so their sources are vendored like
@@ -445,10 +457,14 @@ async function vendorFoundationClosure(stage: string): Promise<void> {
 }
 
 await ensureCinderGenerated({ stdout: 2 });
-await $`bun run types 1>&2`.cwd(cinderWorkspace);
 if (isCinder) {
-  for (const { directory } of vendoredSources) await $`bun run types 1>&2`.cwd(directory);
+  // One process per share of the vendored workspaces, never one per workspace: each family is a
+  // workspace, and a process each cost more than the release's deadline. The workspaces go in
+  // dependency order, and Cinder's own declarations come after them, since it depends on every
+  // family: a cold tree has no `.types` for a package to read until its dependency has emitted.
+  await emitDeclarationsForPackages(vendoredSources.map(({ directory }) => directory));
 }
+await $`bun run types 1>&2`.cwd(cinderWorkspace);
 if (!isCinder) {
   // The foundation modules a package imports are vendored with their declarations.
   await $`bun run types 1>&2`.cwd(foundationWorkspace);
@@ -483,6 +499,34 @@ const tokenVersionFile = 'src/tokens/runtime/package-version.generated';
 const tokenVersionLiteral = JSON.stringify(version);
 const tokenVersionSource = `export const VERSION = ${tokenVersionLiteral};\n`;
 
+/**
+ * Cinder vendors the sources of the tokens, foundation and family workspaces beside its own, and the
+ * build resolves their third-party imports from here. Core no longer lists a package only a vendored
+ * workspace imports (`@lucide/svelte`), so each workspace's installed packages are linked into one
+ * `node_modules`, the first workspace listed winning a name.
+ */
+async function linkVendoredNodeModules(scratchRoot: string, workspaces: string[]): Promise<void> {
+  const target = join(scratchRoot, 'node_modules');
+  await mkdir(target);
+  for (const workspace of workspaces) {
+    const installed = join(workspace, 'node_modules');
+    if (!existsSync(installed)) continue;
+    for (const entry of readdirSync(installed, { withFileTypes: true })) {
+      if (entry.name.startsWith('.')) continue;
+      if (entry.name.startsWith('@')) {
+        await mkdir(join(target, entry.name), { recursive: true });
+        for (const scoped of readdirSync(join(installed, entry.name))) {
+          const link = join(target, entry.name, scoped);
+          if (!existsSync(link)) await symlink(join(installed, entry.name, scoped), link);
+        }
+        continue;
+      }
+      const link = join(target, entry.name);
+      if (!existsSync(link)) await symlink(join(installed, entry.name), link);
+    }
+  }
+}
+
 const scratch = await mkdtemp(join(tmpdir(), `corvidae-${name}-release-`));
 try {
   const stage = join(scratch, 'package');
@@ -490,7 +534,14 @@ try {
   // Cinder builds from the staged tree, where the vendored workspaces' sources sit beside its own, so
   // the stage resolves the build's third-party imports through the workspace's `node_modules`.
   const sourceRoot = isCinder ? stage : workspaceRoot;
-  if (isCinder) await symlink(join(workspaceRoot, 'node_modules'), join(scratch, 'node_modules'));
+  if (isCinder) {
+    await linkVendoredNodeModules(scratch, [
+      workspaceRoot,
+      foundationWorkspace,
+      tokensWorkspace,
+      ...familyWorkspaces.map(({ directory }) => directory),
+    ]);
+  }
   for (const directory of ['src', '.types', '.metadata']) {
     await cp(join(workspaceRoot, directory), join(stage, directory), {
       recursive: true,

@@ -144,7 +144,7 @@ describe('the question card on a run waiting for you', () => {
     const bar = await view.findByTestId('run-message-blocked');
     expect(bar.textContent).toContain('Connect a model provider to send messages');
     expect(bar.querySelector('[data-chat-composer-status="blocked"]')).not.toBeNull();
-    expect(bar.querySelector('textarea')).toBeNull();
+    expect(bar.querySelector('.chat-input-editor')).toBeNull();
     const connect = bar.querySelector('a')!;
     expect(connect.textContent?.trim()).toBe('Connect a provider');
     expect(connect.getAttribute('href')).toBe('/settings/models');

@@ -3,10 +3,11 @@
  * composer already there, and a Send that cannot be pressed. The skeleton's status line and its
  * Cancel come after ten seconds, which `chat-new-states.spec.ts` runs against the real page.
  */
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
+import { composerEditor } from '~/src/lib/route-component.test-support.ts';
 import NewChatLoading from './new-chat-loading.svelte';
 
 afterEach(() => {
@@ -20,13 +21,9 @@ describe('New chat while its agents load', () => {
     expect(getByTestId('new-chat-loading')).not.toBeNull();
 
     // After the skeleton's own delay the placeholders and the composer are drawn.
-    const box = await waitFor(() => {
-      const found = container.querySelector<HTMLTextAreaElement>('textarea');
-      if (found === null) throw new Error('The composer is not drawn yet.');
-      return found;
-    });
-    expect(box.placeholder).toBe('Message…');
-    expect(box.disabled).toBe(true);
+    const box = await composerEditor(container);
+    expect(box.getAttribute('aria-placeholder')).toBe('Message…');
+    expect(box.getAttribute('aria-disabled')).toBe('true');
     const send = container.querySelector<HTMLButtonElement>('button[data-chat-send]');
     // Send is an icon-only button; its accessible name is the only text it carries.
     expect(send?.getAttribute('aria-label')).toBe('Send message');

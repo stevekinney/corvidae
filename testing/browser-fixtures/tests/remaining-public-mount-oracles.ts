@@ -228,7 +228,7 @@ export const productOracles: Record<string, ProductOracle> = {
   label: { selector: `[class*="cinder-label"]`, text: 'Project name' },
   'locale-provider': { selector: 'p[lang="en-US"]', text: 'Localized content' },
   'chat-composer-popover': {
-    selector: '.chat-input-editor',
+    selector: '.chat-input-editor .ProseMirror',
     attribute: { name: 'role', value: 'combobox' },
   },
   'chat-conversation-header': {

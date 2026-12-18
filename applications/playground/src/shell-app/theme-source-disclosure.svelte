@@ -45,14 +45,15 @@
 
 <div class="disclosure" data-testid="source-disclosure">
   <Collapsible
-    trigger="Source and dependencies"
+    variant="flat"
+    trigger="Where this value comes from"
     {idBase}
     bind:open={workbench.sourceDisclosureOpen}
     animated={false}
     onToggle={(next: boolean) => {
       controller.announcement = next
-        ? 'Source and dependencies expanded'
-        : 'Source and dependencies collapsed';
+        ? 'Where this value comes from, expanded'
+        : 'Where this value comes from, collapsed';
     }}
   >
     <div class="body" aria-busy={result === null || stale}>
@@ -256,10 +257,10 @@
     padding: 0;
     list-style: none;
   }
+  /* Flat rows, not a box per context inside the editor (UX audit C8). */
   .context {
-    padding: 8px;
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-md);
+    padding-block-start: 8px;
+    border-block-start: 1px solid var(--cinder-border-muted);
   }
   .context__title {
     margin: 0;

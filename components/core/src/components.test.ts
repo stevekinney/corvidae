@@ -1,9 +1,11 @@
 import { sveltePlugin, throwingRejectionOf } from '@lostgradient/testing';
 import { describe, expect, test } from 'bun:test';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
+import Button from '@lostgradient/button/components/button/button.svelte';
 import { allowCinderTestStyleBlock } from '@lostgradient/component-tooling/scripts/preload.ts';
-import Button from './components/button/button.svelte';
 
 describe('svelte plugin', () => {
   test('preload permits only colocated Cinder style fixtures', () => {
@@ -30,8 +32,10 @@ describe('svelte plugin', () => {
     expect(typeof Button).toBe('function');
   });
 
-  test('the workspace preload allows styles in colocated component fixtures', async () => {
-    const fixturePath = `${import.meta.dir}/components/button/workspace-style.fixture.svelte`;
+  // Core holds no `src/components` directory, so the real preload is exercised on a file under
+  // `src/test/fixtures/`, which it allows too; the colocated path is covered above.
+  test('the workspace preload allows styles in test fixtures', async () => {
+    const fixturePath = `${import.meta.dir}/test/fixtures/workspace-style-preload.fixture.svelte`;
     await Bun.write(
       fixturePath,
       '<p class="sample">Fixture</p><style>.sample { color: tomato; }</style>',
@@ -52,6 +56,7 @@ describe('svelte plugin', () => {
     type MinimalSetupBuilder = {
       config: { target: 'bun' };
       onLoad(filter: { filter: RegExp }, handler: LoadHandler): void;
+      onResolve(): unknown;
     };
 
     // Plugin registers multiple onLoad handlers (`.svelte` for components, `.svelte.(js|ts)`
@@ -59,6 +64,7 @@ describe('svelte plugin', () => {
     let registeredLoadHandler: LoadHandler | undefined;
     const builderStub: MinimalSetupBuilder = {
       config: { target: 'bun' },
+      onResolve() {},
       onLoad(filter, handler) {
         if (filter.filter.test('fixture.svelte') && !filter.filter.test('fixture.svelte.ts')) {
           registeredLoadHandler = handler;
@@ -66,8 +72,8 @@ describe('svelte plugin', () => {
       },
     };
     // The real builder has more surface; the Bun target does not register the
-    // non-Bun relative-Svelte resolver, so this focused stub only needs onLoad.
-    plugin.setup(builderStub as Parameters<typeof plugin.setup>[0]);
+    // non-Bun relative-Svelte resolver, so this focused stub only needs onLoad and onResolve.
+    plugin.setup(builderStub as unknown as Parameters<typeof plugin.setup>[0]);
 
     if (!registeredLoadHandler) {
       throw new Error('plugin did not register the .svelte onLoad handler');
@@ -99,11 +105,13 @@ describe('svelte plugin', () => {
     type MinimalSetupBuilder = {
       config: { target: 'bun' };
       onLoad(filter: { filter: RegExp }, handler: LoadHandler): void;
+      onResolve(): unknown;
     };
 
     let registeredLoadHandler: LoadHandler | undefined;
     const builderStub: MinimalSetupBuilder = {
       config: { target: 'bun' },
+      onResolve() {},
       onLoad(filter, handler) {
         if (
           filter.filter.test('diff-viewer.svelte') &&
@@ -113,13 +121,15 @@ describe('svelte plugin', () => {
         }
       },
     };
-    plugin.setup(builderStub as Parameters<typeof plugin.setup>[0]);
+    plugin.setup(builderStub as unknown as Parameters<typeof plugin.setup>[0]);
 
     if (!registeredLoadHandler) {
       throw new Error('plugin did not register the .svelte onLoad handler');
     }
 
-    const fixtureDirectory = `${import.meta.dir}/components/diff-viewer`;
+    // Under the temporary directory, never the source tree: core holds no `src/components`.
+    const temporaryDirectory = await mkdtemp(join(tmpdir(), 'cinder-style-allowed-'));
+    const fixtureDirectory = `${temporaryDirectory}/components/diff-viewer`;
     const fixturePath = `${fixtureDirectory}/style-allowed-fixture.svelte`;
     await mkdir(fixtureDirectory, { recursive: true });
     await Bun.write(
@@ -132,7 +142,7 @@ describe('svelte plugin', () => {
       expect(result.loader).toBe('js');
       expect(result.contents).toContain('hi');
     } finally {
-      await Bun.file(fixturePath).delete();
+      await rm(temporaryDirectory, { recursive: true, force: true });
     }
   });
 
@@ -144,19 +154,21 @@ describe('svelte plugin', () => {
     type MinimalSetupBuilder = {
       config: { target: 'bun' };
       onLoad(filter: { filter: RegExp }, handler: LoadHandler): void;
+      onResolve(): unknown;
     };
 
     // Capture the `.svelte.(js|ts)` handler specifically (not the `.svelte` one).
     let registeredLoadHandler: LoadHandler | undefined;
     const builderStub: MinimalSetupBuilder = {
       config: { target: 'bun' },
+      onResolve() {},
       onLoad(filter, handler) {
         if (filter.filter.test('fixture.svelte.ts')) {
           registeredLoadHandler = handler;
         }
       },
     };
-    plugin.setup(builderStub as Parameters<typeof plugin.setup>[0]);
+    plugin.setup(builderStub as unknown as Parameters<typeof plugin.setup>[0]);
 
     if (!registeredLoadHandler) {
       throw new Error('plugin did not register the .svelte.(js|ts) onLoad handler');

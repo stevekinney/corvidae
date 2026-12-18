@@ -57,13 +57,14 @@ function truncateUtf8(text: string, bytes: number): string {
 
 /**
  * Writes a component's guideline page. `readmePath` is the repository-relative path of the
- * component's own README, which a truncated page points to; it defaults to Cinder's layout.
+ * component's own README, which a truncated page points to; it defaults to the README in the
+ * directory the manifest says the component lives in.
  */
 export function componentReadme(
   component: ManifestComponent,
   manifest: ComponentManifest,
   leafReadme: string | undefined,
-  readmePath = `components/core/src/components/${component.id}/README.md`,
+  readmePath = `${component.sourceDirectory}/README.md`,
 ): string {
   const name = component.exportName;
   const exports = new Map(manifest.components.map((entry) => [entry.id, entry.exportName]));

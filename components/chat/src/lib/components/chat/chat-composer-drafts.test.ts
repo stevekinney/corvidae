@@ -39,14 +39,16 @@ afterAll(() => {
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor, composerText } = await import('./input/rich-composer-test-support.ts');
+const { typeInto } = await import('@lostgradient/testing/content-editable');
 
 afterEach(() => {
   cleanup();
   document.body.replaceChildren();
 });
 
-function composerOf(container: HTMLElement): HTMLTextAreaElement {
-  return container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+async function typeInComposer(container: HTMLElement, text: string): Promise<void> {
+  await typeInto(await composerEditor(container), text);
 }
 
 async function settle(): Promise<void> {
@@ -68,7 +70,7 @@ describe('draft isolation between conversations', () => {
       onComposerInput: (text: string) => edits.push(text),
     });
 
-    await fireEvent.input(composerOf(rendered.container), { target: { value: 'for the first' } });
+    await typeInComposer(rendered.container, 'for the first');
 
     expect(edits.at(-1)).toBe('for the first');
   });
@@ -78,13 +80,13 @@ describe('draft isolation between conversations', () => {
       id: 'draft-switch',
       conversation: conversationOf('draft-before'),
     });
-    await fireEvent.input(composerOf(rendered.container), { target: { value: 'for the first' } });
-    expect(composerOf(rendered.container).value).toBe('for the first');
+    await typeInComposer(rendered.container, 'for the first');
+    expect(await composerText(rendered.container)).toBe('for the first');
 
     await rendered.rerender({ conversation: conversationOf('draft-after') });
     await settle();
 
-    expect(composerOf(rendered.container).value).toBe('');
+    expect(await composerText(rendered.container)).toBe('');
   });
 
   test('the same conversation read again keeps its box', async () => {
@@ -92,14 +94,14 @@ describe('draft isolation between conversations', () => {
       id: 'draft-same',
       conversation: conversationOf('draft-same'),
     });
-    await fireEvent.input(composerOf(rendered.container), { target: { value: 'still here' } });
+    await typeInComposer(rendered.container, 'still here');
 
     await rendered.rerender({
       conversation: appendUserMessage(conversationOf('draft-same'), 'one more'),
     });
     await settle();
 
-    expect(composerOf(rendered.container).value).toBe('still here');
+    expect(await composerText(rendered.container)).toBe('still here');
   });
 });
 
@@ -125,11 +127,11 @@ describe('the draft-restored drawer', () => {
     const discard = [...drawer!.querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === 'Discard draft',
     );
-    await fireEvent.input(composerOf(rendered.container), { target: { value: 'old draft' } });
+    await typeInComposer(rendered.container, 'old draft');
 
     await fireEvent.click(discard!);
 
     expect(discarded).toBe(1);
-    expect(composerOf(rendered.container).value).toBe('');
+    expect(await composerText(rendered.container)).toBe('');
   });
 });

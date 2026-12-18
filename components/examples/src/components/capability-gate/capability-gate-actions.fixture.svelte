@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button } from '@lostgradient/cinder/components/button/index.ts';
+  import { Button } from '@lostgradient/button/components/button/index.ts';
   import { CapabilityGate } from '@lostgradient/capability-gate/components/capability-gate/index.ts';
   import type { CapabilityGateState } from '@lostgradient/capability-gate/components/capability-gate/capability-gate.types.ts';
 

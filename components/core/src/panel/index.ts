@@ -23,8 +23,8 @@ import { mount, type Component, type MountOptions } from 'svelte';
 import '../styles/index.css';
 import './panel.css';
 
-export { default as JsonDiffViewer } from '../components/json-diff-viewer/index.ts';
-export type { JsonDiffViewerProps } from '../components/json-diff-viewer/index.ts';
+export { default as JsonDiffViewer } from '@lostgradient/json-diff-viewer/components/json-diff-viewer/index.ts';
+export type { JsonDiffViewerProps } from '@lostgradient/json-diff-viewer/components/json-diff-viewer/index.ts';
 
 /**
  * Each pair is an MCP Apps style variable the host sends and the Cinder token the panel's

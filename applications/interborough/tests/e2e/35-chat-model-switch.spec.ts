@@ -35,7 +35,7 @@ async function send(page: Page, text: string): Promise<void> {
   await untilChatLoaded(page);
   const box = page.getByRole('textbox');
   await box.fill(text);
-  await expect(box).toHaveValue(text);
+  await expect(box).toHaveText(text);
   await box.press('Enter');
 }
 

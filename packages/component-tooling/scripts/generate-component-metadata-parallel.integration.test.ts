@@ -10,7 +10,10 @@ async function failedGeneration() {
   const old = join(root, '.metadata/sentinel');
   await mkdir(component, { recursive: true });
   await mkdir(join(root, '.metadata'), { recursive: true });
-  await writeFile(join(root, 'package.json'), JSON.stringify({ name: '@lostgradient/fixture' }));
+  await writeFile(
+    join(root, 'package.json'),
+    JSON.stringify({ name: '@lostgradient/fixture', components: ['broken'] }),
+  );
   await writeFile(join(component, 'broken.svelte'), '<div></div>');
   await writeFile(join(component, 'broken.types.ts'), 'export const notProps = true;');
   await writeFile(old, 'previous metadata');

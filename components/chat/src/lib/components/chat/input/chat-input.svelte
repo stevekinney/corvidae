@@ -30,7 +30,10 @@
     followUpPlaceholder?: string | undefined;
     /** Accessible label passed to the inner message editor */
     composerLabel?: string;
-    /** Explicit role for the inner message editor, for overlay patterns such as ARIA comboboxes. */
+    /**
+     * Role for the inner message editor, for overlay patterns such as ARIA comboboxes. Default
+     * `textbox`.
+     */
     composerRole?: string | undefined;
     /** `aria-expanded` passed to the inner message editor for composer overlays. */
     composerAriaExpanded?: boolean | 'true' | 'false' | undefined;
@@ -133,17 +136,16 @@
     onsubmit?: (message: MessageInput, attachments: ChatAttachment[]) => void;
     /** Called when stop is requested (transforms send button into stop button when sending=true) */
     onstop?: (() => void) | undefined;
-    /** Called when user input or insertAtRange changes the composer's plain-text value. */
+    /** Called with the composer's Markdown after an edit in it changes it. */
     onComposerInput?: ((value: string, event?: Event) => void) | undefined;
     /**
-     * Called before ChatInput's internal Enter-to-send handling when a keydown
-     * originates from the composer textarea. Calling `preventDefault()` skips
-     * the internal key handling for that event.
+     * Called with each keydown in the composer's editor, before its own keys (Enter to send, the
+     * formatting shortcuts, the editor's keymaps). Calling `preventDefault()` takes the key.
      */
     oncomposerkeydown?: ((event: KeyboardEvent) => void) | undefined;
-    /** Called after pointer or selection activity may have moved the composer caret. */
+    /** Called after pointer or key activity may have moved the composer caret. */
     oncomposerselectionchange?: ((event: Event) => void) | undefined;
-    /** Called when focus leaves the composer textarea. */
+    /** Called when focus leaves the composer's editor. */
     oncomposerblur?: ((event: FocusEvent) => void) | undefined;
     /** Called when an attachment is added */
     onAttachmentAdd?: ((attachment: ChatAttachment) => void) | undefined;
@@ -153,12 +155,6 @@
     onAttachmentFailure?: ((file: File, error: string) => void) | undefined;
 
     // Markdown
-    /**
-     * Style Markdown in place: markers dim, and emphasis, code, links, and list
-     * markers show as they will render. The text stays the Markdown that is sent.
-     * Default `true`.
-     */
-    markdownStyling?: boolean;
     /**
      * Show a row of Bold, Italic, Code, Link, and List buttons above the text, with the words of
      * their shortcuts at its right, while the composer has focus. Default `false`.
@@ -215,9 +211,10 @@
    * ChatInput is a ChatGPT/Claude-style chat composer.
    *
    * Features:
-   * - Uses a native textarea composer so Chat does not require the rich editor bundle
-   * - Keyboard shortcuts: Enter to send, Shift+Enter for newline; Cmd/Ctrl+B, I, E and Cmd/Ctrl+Shift+K format Markdown
-   * - Styles Markdown in place over the textarea, which still holds the Markdown that is sent
+   * - A rich text editor (MarkdownEditor's engine, loaded when the composer mounts in a browser)
+   *   that shows Markdown as formatted content and sends it as Markdown
+   * - Keyboard shortcuts: Enter to send, Shift+Enter for a new line; Cmd/Ctrl+B, I, E and
+   *   Cmd/Ctrl+Shift+K format the selection
    * - IME-aware: composition input (Japanese/Chinese/Korean) won't trigger send
    * - File attachments (images, code, documents) via paste, drag-drop, or file picker
    * - Blocks whitespace-only submit
@@ -258,11 +255,9 @@
     TriangleAlert,
     X,
   } from '@lostgradient/cinder';
-  import {
-    applyComposerFormat,
-    composerShortcutFormat,
-    highlightComposerMarkdown,
-  } from './composer-markdown.ts';
+  import { composerShortcutFormat } from './composer-markdown.ts';
+  // Types only: the engine itself is imported when the composer mounts (see the editor below).
+  import type { ComposerAnchor, ComposerLinkState, RichComposer } from '@lostgradient/editor';
   import { composerControlsFold } from './composer-controls.ts';
   import {
     COMPOSER_DISCARD_DRAFT_LABEL,
@@ -395,7 +390,6 @@
     onAttachmentAdd,
     onAttachmentRemove,
     onAttachmentFailure,
-    markdownStyling = true,
     formattingToolbar = false,
     status,
     answering = false,
@@ -412,7 +406,6 @@
 
   const resolvedComposerLabel = $derived(composerLabel.trim() || 'Message');
 
-  const markdownSegments = $derived(markdownStyling ? highlightComposerMarkdown(value) : []);
   const statusText = $derived(status ? composerStatusText(status) : undefined);
   /** A status drawn as a drawer above the composer (offline, a restored draft), not the line. */
   const drawerStatus = $derived(isComposerDrawerStatus(status) ? status : undefined);
@@ -427,18 +420,6 @@
         : 'neutral',
   );
   const toolbarContext: ChatComposerToolbarContext = { format: applyFormat };
-  let markdownBackdrop = $state<HTMLDivElement | null>(null);
-
-  function syncBackdropScroll(): void {
-    if (!markdownBackdrop || !editorElement) return;
-    markdownBackdrop.scrollTop = editorElement.scrollTop;
-    markdownBackdrop.scrollLeft = editorElement.scrollLeft;
-  }
-
-  $effect(() => {
-    void markdownSegments;
-    syncBackdropScroll();
-  });
 
   const showSendingSpinner = $derived((sending && !allowFollowUp) || starting !== undefined);
   // While a run works and the composer takes follow-ups, the placeholder says what typing does now.
@@ -489,8 +470,178 @@
   let sendButtonRef = $state<HTMLElement | null>(null);
   let stopButtonRef = $state<HTMLElement | null>(null);
   let formElement = $state<HTMLFormElement | null>(null);
-  let editorElement = $state<HTMLTextAreaElement | null>(null);
   let fileInputRef = $state<HTMLInputElement | null>(null);
+
+  // =========================================================================
+  // The editor
+  // =========================================================================
+
+  /** Where the editor mounts; it holds the row's height and the placeholder until then. */
+  let editorHost = $state<HTMLDivElement | null>(null);
+  /** The mounted editor, once its engine has loaded in the browser. */
+  let composer = $state.raw<RichComposer | null>(null);
+  /** The loaded engine module, for the link popover it draws. */
+  let richComposerModule = $state.raw<typeof import('@lostgradient/editor') | null>(null);
+  /** A focus request made before the editor was ready, applied once it is. */
+  let focusWhenReady = false;
+  /** The Markdown the editor last held, to tell the host's changes of `value` from its own. */
+  let editorMarkdown: string | undefined;
+  /** Set while `value` is written into the editor, so that write is not read back as typing. */
+  let writingValue = false;
+
+  // The engine is imported here, when the composer mounts in a browser, never by the module: a
+  // server render and Chat's entry module do not load Milkdown or ProseMirror.
+  $effect(() => {
+    const host = editorHost;
+    if (host === null) return undefined;
+    let disposed = false;
+    let mounted: RichComposer | null = null;
+    void import('@lostgradient/editor')
+      .then(async (module) => {
+        if (disposed) return undefined;
+        const created = await module.createRichComposer(host, {
+          markdown: untrack(() => value),
+          label: untrack(() => resolvedComposerLabel),
+          readonly: untrack(() => disabled || paused),
+          onChange: handleEditorChange,
+          onKeyDown: handleEditorKeyDown,
+          onPaste: handleEditorPaste,
+        });
+        if (disposed) {
+          await created.destroy();
+          return undefined;
+        }
+        mounted = created;
+        editorMarkdown = created.getMarkdown();
+        richComposerModule = module;
+        composer = created;
+        if (focusWhenReady) {
+          focusWhenReady = false;
+          created.focus();
+        }
+        return undefined;
+      })
+      .catch((cause: unknown) => {
+        if (disposed) return;
+        abandonFocusRequest();
+        console.error('The composer editor failed to load.', cause);
+      });
+    return () => {
+      disposed = true;
+      composer = null;
+      const editor = mounted;
+      mounted = null;
+      if (editor !== null) void editor.destroy();
+    };
+  });
+
+  // The host's value (a draft, a prefill, a clear, `setValue`) goes into the editor, including one
+  // set before the editor was ready.
+  $effect(() => {
+    const next = value;
+    const editor = composer;
+    if (editor === null || next === editorMarkdown) return;
+    untrack(() => writeValue(editor, next));
+  });
+
+  function writeValue(editor: RichComposer, next: string): void {
+    if (next === editor.getMarkdown()) {
+      editorMarkdown = next;
+      return;
+    }
+    writingValue = true;
+    try {
+      editor.setMarkdown(next);
+    } finally {
+      writingValue = false;
+    }
+    editorMarkdown = next;
+  }
+
+  function handleEditorChange(): void {
+    const editor = composer;
+    if (writingValue || editor === null) return;
+    const next = editor.getMarkdown();
+    editorMarkdown = next;
+    if (next === value) return;
+    omittedAttachmentStatus = undefined;
+    value = next;
+    onComposerInput?.(next);
+  }
+
+  $effect(() => {
+    composer?.setReadonly(disabled || paused);
+  });
+
+  // The editor's role and state, on the element that takes focus and keys.
+  $effect(() => {
+    const element = composer?.element;
+    if (element === undefined) return;
+    const role = composerRole ?? 'textbox';
+    // A combobox supports neither `aria-multiline` nor `aria-placeholder`: a host that makes the
+    // editor one (a slash menu) gives both up, and the placeholder is still drawn.
+    const textbox = role !== 'combobox';
+    const attributes: Record<string, string | undefined> = {
+      id: `${id}-editor`,
+      role,
+      'aria-label': resolvedComposerLabel,
+      'aria-multiline': textbox ? 'true' : undefined,
+      'aria-disabled': disabled ? 'true' : undefined,
+      'aria-describedby': shortcutDescriptionId,
+      'aria-placeholder': textbox ? resolvedPlaceholder || undefined : undefined,
+      'aria-expanded':
+        composerAriaExpanded === undefined ? undefined : String(composerAriaExpanded),
+      'aria-controls': composerAriaControls,
+      'aria-activedescendant': composerAriaActiveDescendant,
+      'aria-autocomplete': composerAriaAutocomplete,
+      // A paused editor is read-only and keeps focus; a disabled one leaves the tab order.
+      tabindex: disabled ? undefined : '0',
+    };
+    for (const [attribute, attributeValue] of Object.entries(attributes)) {
+      if (attributeValue === undefined) element.removeAttribute(attribute);
+      else element.setAttribute(attribute, attributeValue);
+    }
+  });
+
+  $effect(() => {
+    const element = composer?.element;
+    if (element === undefined) return undefined;
+    const selectionChange = (event: Event): void => oncomposerselectionchange?.(event);
+    const blur = (event: FocusEvent): void => oncomposerblur?.(event);
+    element.addEventListener('pointerup', selectionChange);
+    element.addEventListener('keyup', selectionChange);
+    element.addEventListener('blur', blur);
+    return () => {
+      element.removeEventListener('pointerup', selectionChange);
+      element.removeEventListener('keyup', selectionChange);
+      element.removeEventListener('blur', blur);
+    };
+  });
+
+  /** Focus the editor now, or as soon as it is ready. */
+  function focusEditor(): void {
+    if (composer !== null) {
+      composer.focus();
+      return;
+    }
+    focusWhenReady = true;
+    // The focus lands when the engine has loaded, and the formatting row opens with it. Opening
+    // the row now, when the focus is asked for, gives the composer the box it will have once the
+    // editor is there: a composer centered in its surface would otherwise move up by half the
+    // row's height, after the first paint, when the editor mounts.
+    if (formattingToolbar) formattingOpen = true;
+  }
+
+  /** Gives up a focus request that will never land (the engine failed to load), and its row. */
+  function abandonFocusRequest(): void {
+    focusWhenReady = false;
+    if (!formElement?.contains(document.activeElement)) formattingOpen = false;
+  }
+
+  /** Whether `target` is the editor or inside it. */
+  function isEditorTarget(target: EventTarget | null): boolean {
+    return target instanceof Node && editorHost?.contains(target) === true;
+  }
 
   // Whether the host's controls fold into one: below the fold width of the composer's own width,
   // so a docked side panel and a phone fold them alike, and at any width when their values in full
@@ -550,7 +701,7 @@
   function handleFocusIn(event: FocusEvent): void {
     const target = event.target;
     if (
-      target === editorElement ||
+      isEditorTarget(target) ||
       (target instanceof Element && target.closest('.chat-input-toolbar'))
     ) {
       formattingOpen = true;
@@ -783,11 +934,12 @@
     if (!showSideStopButton) {
       const stopButton = untrack(() => stopButtonRef);
       if (stopButton !== null && document.activeElement === stopButton) {
-        (canSubmit ? send : editorElement)?.focus();
+        if (canSubmit && send !== null) send.focus();
+        else focusEditor();
       }
     }
     if (!showStopButton && !canSubmit && send !== null && send.hasAttribute('data-stop')) {
-      if (document.activeElement === send) editorElement?.focus();
+      if (document.activeElement === send) focusEditor();
     }
   });
 
@@ -867,7 +1019,7 @@
   function discardRestoredDraft(): void {
     const restored = status?.kind === 'draft-restored' ? status : undefined;
     clear();
-    editorElement?.focus();
+    focusEditor();
     restored?.ondiscard?.();
   }
 
@@ -984,7 +1136,6 @@
   function addAttachment(
     file: File,
     restoreText: string | undefined = undefined,
-    restoreRange: { start: number; end: number } | undefined = undefined,
   ): ChatAttachment | null {
     const refusal = refusalOf(file);
     if (refusal) {
@@ -1025,7 +1176,6 @@
           : 'ready',
       ...(restoreText === undefined ? {} : { textContent: restoreText }),
       ...(restoreText === undefined ? {} : { restoreText }),
-      ...(restoreRange === undefined ? {} : { restoreRange }),
     };
 
     attachments = [...attachments, attachment];
@@ -1223,7 +1373,8 @@
     const target = following ?? preceding;
     const control =
       target === undefined || !remaining.includes(target) ? null : removeControlOf(target);
-    (control ?? editorElement)?.focus();
+    if (control === null) focusEditor();
+    else control.focus();
   }
 
   function removeAttachment(attachmentId: string, options: { moveFocus?: boolean } = {}): void {
@@ -1244,31 +1395,13 @@
       URL.revokeObjectURL(attachment.previewUrl);
       attachments = attachments.filter((a) => a.id !== attachmentId);
       if (attachment.restoreText) {
-        const start = Math.min(attachment.restoreRange?.start ?? value.length, value.length);
-        const end = Math.min(attachment.restoreRange?.end ?? value.length, value.length);
-        const insertedLength = attachment.restoreText.length;
-        const replacedLength = end - start;
-        const translatePosition = (position: number): number => {
-          if (position <= start) return position;
-          if (position >= end) return position + insertedLength - replacedLength;
-          return start + insertedLength;
-        };
-        attachments = attachments.map((remainingAttachment) =>
-          remainingAttachment.restoreRange
-            ? {
-                ...remainingAttachment,
-                restoreRange: {
-                  start: translatePosition(remainingAttachment.restoreRange.start),
-                  end: translatePosition(remainingAttachment.restoreRange.end),
-                },
-              }
-            : remainingAttachment,
-        );
-        value = `${value.slice(0, start)}${attachment.restoreText}${value.slice(end)}`;
-        onComposerInput?.(value);
-        const caretIndex = start + attachment.restoreText.length;
-        previousComposerValue = value;
-        queueMicrotask(() => editorElement?.setSelectionRange(caretIndex, caretIndex));
+        // Back where it was pasted, which the editor has kept through every edit since.
+        if (composer === null) {
+          value = `${value}${attachment.restoreText}`;
+          onComposerInput?.(value);
+        } else {
+          composer.restoreAt(attachment.id, attachment.restoreText);
+        }
       }
       onAttachmentRemove?.(attachment);
       announcer.announce(`${kindLabel(attachment.kind)} removed`);
@@ -1285,11 +1418,27 @@
     input.value = '';
   }
 
+  /** A paste outside the editor, such as with focus on a toolbar button. */
   function handlePaste(event: ClipboardEvent): void {
-    if (!allowAttachments) return;
+    // The editor's own pastes reach `handleEditorPaste` first.
+    if (isEditorTarget(event.target)) return;
+    if (takePaste(event)) event.preventDefault();
+  }
+
+  /** A paste in the editor: `true` when it was taken as attachments, so the editor leaves it. */
+  function handleEditorPaste(event: ClipboardEvent): boolean {
+    return takePaste(event);
+  }
+
+  /**
+   * Take pasted files, or a plain-text paste over the large-paste threshold, as attachments. The
+   * large paste's place is held in the editor, so removing the attachment puts the text back there.
+   */
+  function takePaste(event: ClipboardEvent): boolean {
+    if (!allowAttachments) return false;
 
     const items = event.clipboardData?.items;
-    if (!items) return;
+    if (!items) return false;
 
     // Collect all files from clipboard
     const files: File[] = [];
@@ -1305,31 +1454,21 @@
     // If we have files, prevent default and let addAttachment handle all validation
     // (including calling onAttachmentFailure for invalid types/sizes)
     if (files.length > 0) {
-      event.preventDefault();
       files.forEach((file) => addAttachment(file));
-      return;
+      return true;
     }
 
     const pastedText = event.clipboardData?.getData('text/plain') ?? '';
-    if (pastedText.length >= largePasteThreshold) {
-      const file = new File([pastedText], 'pasted-text.txt', {
-        type: 'text/plain',
-        lastModified: 0,
-      });
-      const restoreRange = {
-        start: editorElement?.selectionStart ?? value.length,
-        end: editorElement?.selectionEnd ?? value.length,
-      };
-      if (addAttachment(file, pastedText, { start: restoreRange.start, end: restoreRange.start })) {
-        event.preventDefault();
-        if (editorElement) {
-          editorElement.setRangeText('', restoreRange.start, restoreRange.end, 'start');
-          value = editorElement.value;
-          previousComposerValue = value;
-          onComposerInput?.(value, event);
-        }
-      }
-    }
+    if (pastedText.length < largePasteThreshold) return false;
+    const file = new File([pastedText], 'pasted-text.txt', {
+      type: 'text/plain',
+      lastModified: 0,
+    });
+    const attachment = addAttachment(file, pastedText);
+    if (attachment === null) return false;
+    // The paste replaces the selection, as a paste of the text itself would.
+    composer?.holdPosition(attachment.id);
+    return true;
   }
 
   function handleDrop(event: DragEvent): void {
@@ -1341,7 +1480,8 @@
     // Prevent default (browser opening/downloading the file) and stop propagation
     // only when attachments are enabled and we are actually handling the drop.
     // When attachments are disabled, the event bubbles and the browser's default
-    // behavior is preserved.
+    // behavior is preserved. This runs in the capture phase, so a file dropped on the
+    // editor never reaches the editor's own drop handling.
     event.preventDefault();
     event.stopPropagation();
 
@@ -1390,9 +1530,8 @@
       return;
     }
 
-    // Get the latest content directly from the textarea to avoid bind update lag.
-    // The bound `value` may be stale if the user typed and pressed Enter quickly.
-    const latestContent = editorElement?.value ?? value;
+    // The editor's Markdown as it is now; `value` follows it, and leads it only before it is ready.
+    const latestContent = composer?.getMarkdown() ?? value;
     const trimmedContent = latestContent.trim();
 
     // Re-check for whitespace-only after getting latest content
@@ -1405,21 +1544,16 @@
       return;
     }
 
-    const submittedContent = promotedPastes
-      .map((attachment, index) => ({ attachment, index }))
-      .slice()
-      .sort(
-        (left, right) =>
-          (right.attachment.restoreRange?.start ?? latestContent.length) -
-            (left.attachment.restoreRange?.start ?? latestContent.length) ||
-          right.index - left.index,
-      )
-      .reduce((content, { attachment }) => {
-        const start = Math.min(attachment.restoreRange?.start ?? content.length, content.length);
-        const end = Math.min(attachment.restoreRange?.end ?? start, content.length);
-        return `${content.slice(0, start)}${attachment.restoreText ?? ''}${content.slice(end)}`;
-      }, latestContent)
-      .trim();
+    // Each promoted paste goes into the Markdown as it was pasted, where it was pasted.
+    const pastes = promotedPastes.map((attachment) => ({
+      id: attachment.id,
+      text: attachment.restoreText ?? '',
+    }));
+    const submittedContent = (
+      composer === null
+        ? `${latestContent}${pastes.map((paste) => paste.text).join('')}`
+        : composer.markdownWith(pastes)
+    ).trim();
     if (submittedContent.length === 0 && !hasReadyAttachments) {
       event.preventDefault();
       return;
@@ -1445,7 +1579,6 @@
       if (clearOnSubmit) {
         // Clear state
         value = '';
-        previousComposerValue = '';
         abortUploads();
         attachments.forEach((a) => URL.revokeObjectURL(a.previewUrl));
         attachments = [];
@@ -1455,7 +1588,7 @@
       }
 
       // Restore focus to editor
-      editorElement?.focus();
+      focusEditor();
       omittedAttachmentStatus =
         omittedAttachmentNames.length === 0
           ? undefined
@@ -1471,10 +1604,12 @@
       // This fixes debounce lag and ensures consistent data.
       flushSync(() => {
         value = submittedContent;
-        for (const attachment of promotedPastes) URL.revokeObjectURL(attachment.previewUrl);
+        for (const attachment of promotedPastes) {
+          URL.revokeObjectURL(attachment.previewUrl);
+          composer?.releasePosition(attachment.id);
+        }
         attachments = attachments.filter((attachment) => attachment.restoreText === undefined);
       });
-      previousComposerValue = submittedContent;
     }
   }
 
@@ -1482,41 +1617,54 @@
   // Keyboard Handling
   // =========================================================================
 
-  function handleKeyDown(event: KeyboardEvent): void {
-    // Ignore keydown events during IME composition (e.g., Japanese/Chinese/Korean input).
-    // During composition, Enter confirms the candidate, not sends the message.
-    if (event.isComposing || isComposing) {
-      return;
+  /**
+   * Every keydown in the editor, before its keymaps: `true` takes the key. The host's handler goes
+   * first, then the formatting shortcuts, then Enter, which sends or goes on to the editor.
+   */
+  function handleEditorKeyDown(event: KeyboardEvent): boolean {
+    // During composition (Japanese, Chinese, Korean input) Enter confirms the candidate.
+    if (event.isComposing || isComposing || composer?.isComposing() === true) return false;
+
+    // The link popover moves focus to its address field only once it is placed and painted, so an
+    // Escape pressed as soon as it shows lands here; it closes the popover as it would there.
+    if (event.key === 'Escape' && linkEditing !== null) {
+      closeLinkPopover();
+      return true;
     }
 
-    if (event.target === editorElement) {
-      oncomposerkeydown?.(event);
-      if (event.defaultPrevented) {
-        return;
-      }
-      const format = composerShortcutFormat(event);
-      if (format) {
-        event.preventDefault();
-        applyFormat(format);
-        return;
-      }
+    oncomposerkeydown?.(event);
+    if (event.defaultPrevented) return true;
+
+    const format = composerShortcutFormat(event);
+    if (format) {
+      applyFormat(format);
+      return true;
     }
 
-    if (event.key !== 'Enter' || event.shiftKey || event.altKey) return;
-
-    const modifierPressed = event.metaKey || event.ctrlKey;
-    const shouldSubmit =
-      submitOn === 'modifier-enter'
-        ? modifierPressed
-        : !modifierPressed &&
-          (submitOn === 'enter' || (submitOn === 'enter-if-single-line' && !value.includes('\n')));
-
-    if (shouldSubmit) {
-      event.preventDefault();
-      if (canSubmit) {
-        formElement?.requestSubmit();
-      }
+    if (event.key !== 'Enter' || event.altKey) return false;
+    if (event.shiftKey) {
+      // Shift and Enter is always a new line: a paragraph, a list item or a line of code.
+      composer?.insertNewLine();
+      return true;
     }
+    if (!shouldSubmitOnEnter(event)) return false;
+    if (canSubmit) formElement?.requestSubmit();
+    return true;
+  }
+
+  /**
+   * Whether this Enter sends. Command or Control with Enter always does. A plain Enter does under
+   * `enter` except in a list item or a block of code, where it goes on to the next item or line,
+   * and under `enter-if-single-line` only in a one-line paragraph.
+   */
+  function shouldSubmitOnEnter(event: KeyboardEvent): boolean {
+    if (event.metaKey || event.ctrlKey) return true;
+    if (submitOn === 'modifier-enter') return false;
+    const block = composer?.caretBlock() ?? 'paragraph';
+    if (submitOn === 'enter') return block !== 'list' && block !== 'code';
+    // The editor's own document, not `value`: the Markdown sent drops the empty paragraph a
+    // Shift and Enter leaves, so `value` still reads as one line while the caret is on a second.
+    return block === 'paragraph' && (composer?.isSingleLine() ?? !value.includes('\n'));
   }
 
   function handleCompositionStart(): void {
@@ -1527,113 +1675,45 @@
     isComposing = false;
   }
 
-  // Fires after `bind:value` has already applied the textarea's new value
-  // (Svelte merges the binding's own input listener with this handler on the
-  // same event), so `value` here is always current — never one keystroke stale.
-  let previousComposerValue = value;
-  let pendingInputRange: { start: number; end: number } | null = null;
+  // =========================================================================
+  // Links
+  // =========================================================================
 
-  function translatePromotedPasteRanges(
-    previousValue: string,
-    nextValue: string,
-    replacementRange: { start: number; end: number } | null | undefined = undefined,
-  ): void {
-    let prefixLength = replacementRange?.start ?? 0;
-    let replacedEnd = replacementRange?.end ?? 0;
-    if (!replacementRange) {
-      while (
-        prefixLength < previousValue.length &&
-        prefixLength < nextValue.length &&
-        previousValue[prefixLength] === nextValue[prefixLength]
-      ) {
-        prefixLength += 1;
-      }
-      let suffixLength = 0;
-      while (
-        suffixLength < previousValue.length - prefixLength &&
-        suffixLength < nextValue.length - prefixLength &&
-        previousValue[previousValue.length - 1 - suffixLength] ===
-          nextValue[nextValue.length - 1 - suffixLength]
-      ) {
-        suffixLength += 1;
-      }
-      replacedEnd = previousValue.length - suffixLength;
-    }
-    const insertedLength = nextValue.length - (previousValue.length - (replacedEnd - prefixLength));
-    const translatePosition = (position: number): number => {
-      if (position <= prefixLength) return position;
-      if (position >= replacedEnd) {
-        return position + insertedLength - (replacedEnd - prefixLength);
-      }
-      return prefixLength + insertedLength;
-    };
-    attachments = attachments.map((attachment) =>
-      attachment.restoreRange
-        ? {
-            ...attachment,
-            restoreRange: {
-              start: translatePosition(attachment.restoreRange.start),
-              end: translatePosition(attachment.restoreRange.end),
-            },
-          }
-        : attachment,
-    );
+  /** The link being written or changed in the popover, and the caret it is drawn under. */
+  let linkEditing = $state.raw<(ComposerLinkState & { anchor: ComposerAnchor }) | null>(null);
+
+  function openLinkPopover(editor: RichComposer): void {
+    linkEditing = { ...editor.linkState(), anchor: editor.linkAnchor() };
   }
 
-  $effect(() => {
-    const synchronizedValue = value;
-    if (editorElement?.value === synchronizedValue && synchronizedValue !== previousComposerValue) {
-      translatePromotedPasteRanges(previousComposerValue, synchronizedValue);
-      previousComposerValue = synchronizedValue;
-    }
-  });
-
-  function handleInput(event: Event): void {
-    omittedAttachmentStatus = undefined;
-    if (value !== previousComposerValue) {
-      translatePromotedPasteRanges(previousComposerValue, value, pendingInputRange);
-      previousComposerValue = value;
-    }
-    pendingInputRange = null;
-    onComposerInput?.(value, event);
+  function insertLink(url: string, text: string | undefined = undefined): void {
+    const editing = linkEditing;
+    linkEditing = null;
+    composer?.applyLink(url, text, editing?.href !== undefined);
   }
 
-  function handleBeforeInput(event: InputEvent): void {
-    if (!editorElement) return;
-    if (
-      event.inputType.startsWith('delete') &&
-      event.inputType !== 'deleteContentBackward' &&
-      event.inputType !== 'deleteContentForward'
-    ) {
-      pendingInputRange = null;
-      return;
-    }
-    let start = editorElement.selectionStart;
-    let end = editorElement.selectionEnd;
-    if (start === end && event.inputType === 'deleteContentBackward')
-      start = Math.max(0, start - 1);
-    if (start === end && event.inputType === 'deleteContentForward') {
-      end = Math.min(previousComposerValue.length, end + 1);
-    }
-    pendingInputRange = { start, end };
+  function removeLinkFromPopover(): void {
+    const editing = linkEditing;
+    linkEditing = null;
+    composer?.removeLink(editing?.range ?? null);
   }
 
-  /** Apply the Web IDL unsigned-long coercion used by textarea range methods. */
-  function toUnsignedLong(index: number): number {
-    return index >>> 0;
+  function closeLinkPopover(): void {
+    linkEditing = null;
+    composer?.focus();
   }
 
   // =========================================================================
   // Imperative API
   // =========================================================================
 
+  /** Focus the editor, now or, while its engine loads, as soon as it is ready. */
   export function focus(): void {
-    editorElement?.focus();
+    focusEditor();
   }
 
   export function clear(): void {
     value = '';
-    previousComposerValue = '';
     abortUploads();
     attachments.forEach((a) => URL.revokeObjectURL(a.previewUrl));
     attachments = [];
@@ -1648,61 +1728,33 @@
     return value;
   }
 
-  export function getEditorElement(): HTMLTextAreaElement | null {
-    return editorElement;
+  /**
+   * Replace the composer's content with `markdown` and tell `onComposerInput`. Before the editor
+   * is ready, it shows `markdown` once it is.
+   */
+  export function setValue(markdown: string): void {
+    // The editor takes it from `value` (see the effect that writes `value` into it).
+    if (markdown === value) return;
+    flushSync(() => {
+      value = markdown;
+    });
+    onComposerInput?.(markdown);
   }
 
-  /** Replace a composer range using native textarea range semantics. */
-  export function insertAtRange(range: { start: number; end: number }, text: string): void {
-    if (!editorElement) return;
-
-    const previousValue = editorElement.value;
-    const replacementStart = Math.min(toUnsignedLong(range.start), previousValue.length);
-    const replacementEnd = Math.min(toUnsignedLong(range.end), previousValue.length);
-    editorElement.setRangeText(text, replacementStart, replacementEnd, 'end');
-    const nextValue = editorElement.value;
-    const caret = nextValue.length - (previousValue.length - replacementEnd);
-    const delta = text.length - (replacementEnd - replacementStart);
-    const translatePosition = (position: number): number => {
-      if (position <= replacementStart) return position;
-      if (position >= replacementEnd) return position + delta;
-      return replacementStart + text.length;
-    };
-    attachments = attachments.map((attachment) =>
-      attachment.restoreRange
-        ? {
-            ...attachment,
-            restoreRange: {
-              start: translatePosition(attachment.restoreRange.start),
-              end: translatePosition(attachment.restoreRange.end),
-            },
-          }
-        : attachment,
-    );
-    flushSync(() => {
-      value = nextValue;
-    });
-    previousComposerValue = nextValue;
-    editorElement.focus();
-    editorElement.setSelectionRange(caret, caret);
-    onComposerInput?.(value);
+  /** Send what the composer holds, as Send would; nothing happens while it cannot be sent. */
+  export function submit(): void {
+    if (canSubmit) formElement?.requestSubmit();
   }
 
   /**
-   * Applies a formatting command to the composer's selection: wraps it in
-   * `**`, `*`, or backticks (unwrapping an already-wrapped selection), makes
-   * it a link, or toggles list markers on its lines.
+   * Applies a formatting command to the composer's selection: toggles bold, italic, inline code
+   * or a bullet list, or opens the link popover to link it.
    */
   export function applyFormat(format: ChatComposerFormat): void {
-    if (!editorElement || disabled) return;
-    const edit = applyComposerFormat(
-      editorElement.value,
-      editorElement.selectionStart,
-      editorElement.selectionEnd,
-      format,
-    );
-    insertAtRange({ start: edit.start, end: edit.end }, edit.text);
-    editorElement.setSelectionRange(edit.selectionStart, edit.selectionEnd);
+    const editor = composer;
+    if (editor === null || disabled || paused) return;
+    if (format === 'link') openLinkPopover(editor);
+    else editor.toggle(format);
   }
 
   export function addFiles(files: File[]): void {
@@ -1922,7 +1974,7 @@
       onfocusin={handleFocusIn}
       onfocusout={handleFocusOut}
       onpaste={handlePaste}
-      ondrop={handleDrop}
+      ondropcapture={handleDrop}
       ondragenter={handleDragEnter}
       ondragover={handleDragOver}
       ondragleave={handleDragLeave}
@@ -2112,36 +2164,18 @@
 
       <!-- Editor area -->
       <div class="chat-input-editor-container">
-        {#if markdownStyling}
-          <div bind:this={markdownBackdrop} class="chat-input-markdown" aria-hidden="true">
-            {#each markdownSegments as segment, index (index)}<span
-                class={`chat-input-markdown-${segment.kind}`}>{segment.text}</span
-              >{/each}{#if value === '' || value.endsWith('\n')}&#8203;{/if}
-          </div>
+        <!-- The placeholder is drawn under the editor while it is empty, and while its engine
+             loads; the editor names it to assistive technology with `aria-placeholder`. -->
+        {#if value === ''}
+          <p class="chat-input-placeholder" aria-hidden="true">{resolvedPlaceholder}</p>
         {/if}
-        <textarea
-          bind:this={editorElement}
-          id={`${id}-editor`}
-          bind:value
-          onkeydown={handleKeyDown}
-          onbeforeinput={handleBeforeInput}
-          oninput={handleInput}
-          onpointerup={oncomposerselectionchange}
-          onselect={oncomposerselectionchange}
-          onblur={oncomposerblur}
-          onscroll={syncBackdropScroll}
-          placeholder={resolvedPlaceholder}
-          role={composerRole}
-          aria-label={resolvedComposerLabel}
-          aria-expanded={composerAriaExpanded}
-          aria-controls={composerAriaControls}
-          aria-activedescendant={composerAriaActiveDescendant}
-          aria-autocomplete={composerAriaAutocomplete}
-          {disabled}
-          readonly={paused}
-          class={classNames('chat-input-editor', markdownStyling && 'chat-input-editor-styled')}
-          aria-describedby={shortcutDescriptionId}
-          rows="1"></textarea>
+        <div
+          bind:this={editorHost}
+          class="chat-input-editor"
+          data-disabled={disabled || undefined}
+          data-paused={paused || undefined}
+          data-ready={composer !== null || undefined}
+        ></div>
       </div>
 
       <!-- Footer with actions -->
@@ -2316,6 +2350,21 @@
       {/if}
     </form>
   {/if}
+  <!-- Outside the form, so Enter in its fields never sends the message. -->
+  {#if linkEditing !== null && richComposerModule !== null}
+    <richComposerModule.LinkPopover
+      id={`${id}-link`}
+      mode={linkEditing.href === undefined ? 'insert' : 'edit'}
+      initialUrl={linkEditing.href ?? ''}
+      initialText={linkEditing.text}
+      hasSelection={linkEditing.hasSelection}
+      anchorElement={linkEditing.anchor}
+      oninsert={insertLink}
+      onremove={removeLinkFromPopover}
+      onclose={closeLinkPopover}
+      onOutsideDismiss={() => (linkEditing = null)}
+    />
+  {/if}
   {#if blocked === undefined && notice === undefined}
     {#if omittedAttachmentStatus !== undefined}
       <p class="chat-input-status" data-chat-attachment-omitted>{omittedAttachmentStatus}</p>
@@ -2410,7 +2459,7 @@
     transition: box-shadow var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
-  .chat-input:has(.chat-input-editor:focus) {
+  .chat-input:has(.chat-input-editor:focus-within) {
     box-shadow:
       var(--cinder-shadow-md),
       0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
@@ -2429,7 +2478,7 @@
 
   /* Focused, the solid focus ring stays innermost and the ready ring surrounds it, so the two are
    * told apart: a ring of the focus colour, then the accent tint beyond it. */
-  .chat-input[data-ready]:has(.chat-input-editor:focus) {
+  .chat-input[data-ready]:has(.chat-input-editor:focus-within) {
     box-shadow:
       var(--cinder-shadow-md),
       0 0 0 var(--cinder-ring-width) var(--cinder-ring-color),
@@ -2442,7 +2491,7 @@
       border-color: CanvasText;
     }
 
-    .chat-input:has(.chat-input-editor:focus) {
+    .chat-input:has(.chat-input-editor:focus-within) {
       outline: var(--cinder-ring-width) solid Highlight;
       outline-offset: 1px;
     }
@@ -2615,122 +2664,145 @@
     vertical-align: bottom;
   }
 
-  /* Editor container */
+  /* Editor container. */
   .chat-input-editor-container {
     --_chat-input-row-height: var(--_cinder-painted-height-sm, 1.75rem);
     min-block-size: var(--_chat-input-row-height);
   }
 
-  /* A textarea cannot carry a hit-area pseudo-element, so on a coarse pointer the editor row itself
-   * is a touch target tall. Block padding keeps one line on the centre line Send and Stop share,
-   * because the markdown overlay and the editor both derive their padding from this height. */
+  /* The chips stand as far under the composer's top edge as they stand in from its side, at every
+   * pointer type. */
+  .chat-input-attachment-strip {
+    padding-block-start: calc(var(--cinder-space-3) - var(--cinder-space-0-5));
+  }
+
+  /* Under the agent header row, or the formatting row while it is open (it is in the page and
+   * hidden otherwise), the strip needs no inset of its own: the row above already stands it off the
+   * composer's edge. */
+  .chat-input-header ~ .chat-input-attachment-strip,
+  .chat-input[data-formatting-open] .chat-input-format ~ .chat-input-attachment-strip {
+    padding-block-start: 0;
+  }
+
+  /* On a coarse pointer the editor row itself is a touch target tall. Block padding keeps one line
+   * on the centre line Send and Stop share, because the editor and the placeholder both derive
+   * their padding from this height. */
   @media (any-pointer: coarse) {
     .chat-input-editor-container {
       --_chat-input-row-height: var(--cinder-touch-target-min, 44px);
     }
 
     /* iOS zooms the page when a focused field's text is under 16px, so on a touch screen the
-     * editor and the overlay that mirrors it never go below that, whatever the chat's base size. */
-    .chat-input-editor-container .chat-input-editor,
-    .chat-input-editor-container .chat-input-markdown {
+     * editor and its placeholder never go below that, whatever the chat's base size. */
+    .chat-input-editor-container .chat-input-editor :global(.ProseMirror),
+    .chat-input-editor-container .chat-input-placeholder {
       font-size: max(1rem, var(--cinder-text-base));
     }
   }
 
-  /* The first line shares a centre with Send or Stop: the editor is as tall as that button and its
-   * block padding centres one line in it. */
-  .chat-input-editor {
-    display: block;
-    width: 100%;
-    min-block-size: var(--_chat-input-row-height);
-    max-height: min(12rem, 35dvh);
-    padding-block: calc((var(--_chat-input-row-height) - 1lh) / 2);
-    padding-inline: var(--cinder-space-3);
-    resize: none;
-    field-sizing: content;
-    overflow-y: auto;
-    font: inherit;
-    font-size: var(--cinder-text-base);
-    line-height: var(--cinder-leading-normal);
-    color: var(--cinder-text-default);
-    background: transparent;
-    border: none;
-    border-radius: 0;
-  }
-
-  .chat-input-editor::placeholder {
-    color: var(--cinder-text-subtle);
-  }
-
-  /* Markdown styling: the textarea keeps the text and the caret but draws no
-   * glyphs; a backdrop with the same metrics draws them, styled. Nothing in the
-   * backdrop may change a glyph's width, so strong text is a faux bold and code
-   * keeps the composer's font. */
   .chat-input-editor-container {
     position: relative;
   }
 
-  /* Both layers reserve the same scrollbar gutter, so a classic scrollbar on
-   * a long draft narrows them alike and they wrap at the same places. */
-  .chat-input-editor-styled,
-  .chat-input-markdown {
-    scrollbar-gutter: stable;
+  /* The editor's host holds the row before its engine loads, so the composer does not jump. */
+  .chat-input-editor {
+    min-block-size: var(--_chat-input-row-height);
   }
 
-  .chat-input-editor-styled {
-    position: relative;
-    color: transparent;
-    caret-color: var(--cinder-text-default);
-  }
-
-  /* Stay transparent when disabled, too; the backdrop dims instead. */
-  .chat-input-editor-styled:is(:read-only, :disabled) {
-    color: transparent;
-  }
-
-  .chat-input-markdown:has(~ .chat-input-editor-styled:is(:read-only, :disabled)) {
-    color: var(--cinder-text-muted);
-  }
-
-  .chat-input-editor-styled::selection {
-    color: transparent;
-    background: color-mix(in oklch, var(--cinder-accent-solid) 25%, transparent);
-  }
-
-  .chat-input-markdown {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
+  /* The first line shares a centre with Send or Stop: the editable element is as tall as that
+   * button and its block padding centres one line in it. All of it is the hit area. The editor
+   * draws no border, well or background of its own: the composer is its box. */
+  .chat-input-editor :global(.ProseMirror),
+  .chat-input-placeholder {
     padding-block: calc((var(--_chat-input-row-height) - 1lh) / 2);
     padding-inline: var(--cinder-space-3);
     font: inherit;
     font-size: var(--cinder-text-base);
     line-height: var(--cinder-leading-normal);
+  }
+
+  .chat-input-editor :global(.ProseMirror) {
+    display: block;
+    min-block-size: var(--_chat-input-row-height);
+    max-block-size: min(12rem, 35dvh);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
     color: var(--cinder-text-default);
-    white-space: pre-wrap;
-    overflow-wrap: break-word;
+    background: transparent;
+    outline: none;
+  }
+
+  .chat-input-placeholder {
+    position: absolute;
+    inset: 0 0 auto;
+    margin: 0;
+    overflow: hidden;
+    color: var(--cinder-text-subtle);
+    white-space: nowrap;
+    text-overflow: ellipsis;
     pointer-events: none;
   }
 
-  .chat-input-markdown-marker,
-  .chat-input-markdown-list-marker {
-    color: var(--cinder-text-subtle);
+  .chat-input-editor[data-disabled] :global(.ProseMirror),
+  .chat-input-editor[data-paused] :global(.ProseMirror) {
+    color: var(--cinder-text-muted);
+    cursor: not-allowed;
   }
 
-  .chat-input-markdown-strong {
-    text-shadow: 0.35px 0 0 currentColor;
+  /* Formatted content, as the transcript draws it, in the composer's one font size. */
+  .chat-input-editor :global(.ProseMirror > * + *) {
+    margin-block-start: var(--cinder-space-2);
   }
 
-  .chat-input-markdown-emphasis {
-    font-style: italic;
+  /* A list item sits a line from the next, as a paragraph does: none of the foundation's running
+   * text margin under each item. */
+  .chat-input-editor
+    :global(.ProseMirror :is(p, pre, blockquote, ul, ol, li, h1, h2, h3, h4, h5, h6)) {
+    margin-block: 0;
+    font-size: inherit;
   }
 
-  .chat-input-markdown-code {
+  .chat-input-editor :global(.ProseMirror :is(h1, h2, h3, h4, h5, h6)) {
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  .chat-input-editor :global(.ProseMirror :is(ul, ol)) {
+    padding-inline-start: var(--cinder-space-5);
+  }
+
+  .chat-input-editor :global(.ProseMirror li > p) {
+    margin: 0;
+  }
+
+  .chat-input-editor :global(.ProseMirror blockquote) {
+    padding-inline-start: var(--cinder-space-3);
+    border-inline-start: 2px solid var(--cinder-border-muted);
+    color: var(--cinder-text-muted);
+  }
+
+  .chat-input-editor :global(.ProseMirror code) {
+    padding-inline: var(--cinder-space-0-5);
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-surface-inset);
+    font-family: var(--cinder-font-mono);
+    font-size: 0.9em;
   }
 
-  .chat-input-markdown-link {
+  .chat-input-editor :global(.ProseMirror pre) {
+    padding: var(--cinder-space-2) var(--cinder-space-3);
+    border-radius: var(--cinder-radius-md);
+    background: var(--cinder-surface-inset);
+    font-family: var(--cinder-font-mono);
+    font-size: 0.9em;
+  }
+
+  .chat-input-editor :global(.ProseMirror pre code) {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+  }
+
+  .chat-input-editor :global(.ProseMirror a) {
     color: var(--cinder-accent-text);
     text-decoration: underline;
   }
@@ -2977,16 +3049,6 @@
     }
   }
 
-  .chat-input-editor:focus {
-    outline: none;
-  }
-
-  .chat-input-editor:read-only,
-  .chat-input-editor:disabled {
-    color: var(--cinder-text-muted);
-    cursor: not-allowed;
-  }
-
   /* Footer */
   .chat-input-footer {
     display: flex;
@@ -3106,13 +3168,13 @@
   }
 
   /* A narrow composer (its own width, never the viewport) spends a spacing step less on its sides,
-   * so the field and the controls row gain width: the field's text, and the Markdown overlay that
-   * must sit exactly on it, step from --cinder-space-3 to --cinder-space-2, and the controls row
-   * from --cinder-space-2 to --cinder-space-1-5. The controls keep their 44px targets. Last in the
+   * so the field and the controls row gain width: the field's text, and the placeholder that must
+   * sit exactly on it, step from --cinder-space-3 to --cinder-space-2, and the controls row from
+   * --cinder-space-2 to --cinder-space-1-5. The controls keep their 44px targets. Last in the
    * sheet, so it follows the rules it narrows (COR-2327). */
   @container (max-inline-size: 30rem) {
-    .chat-input-editor,
-    .chat-input-markdown {
+    .chat-input-editor :global(.ProseMirror),
+    .chat-input-placeholder {
       padding-inline: var(--cinder-space-2);
     }
 
