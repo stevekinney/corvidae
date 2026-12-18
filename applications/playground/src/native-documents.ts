@@ -71,7 +71,6 @@ export function createNativeDocuments(
       browserPlugins: [loaders, shippedValues, routeStylesPlugin],
       serverPlugins: [loaders, shippedValues, routeStylesPlugin],
       optimizeImports: PLAYGROUND_IMPORT_OPTIMIZATION,
-      componentCss: 'injected',
       componentFilename: repositoryRelativePath,
       // Bun's preload table lists every lazy example dependency on the first visit.
       browserModulePreload: false,
