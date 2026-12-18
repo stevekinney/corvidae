@@ -86,10 +86,21 @@ for (const theme of THEMES) {
       expect(wrapperMetrics.paddingInlineStart).toBe(wrapperMetrics.expectedPaddingInlineStart);
       expect(wrapperMetrics.paddingInlineEnd).toBe(wrapperMetrics.expectedPaddingInlineEnd);
 
-      await expect(toolbar).toHaveCSS('padding-top', '0px');
-      await expect(toolbar).toHaveCSS('padding-right', '0px');
-      await expect(toolbar).toHaveCSS('padding-bottom', '0px');
-      await expect(toolbar).toHaveCSS('padding-left', '0px');
+      // The scroller keeps the room a button's focus ring needs on every side as padding and hands
+      // it back as a matching negative margin, so the buttons stay where they were.
+      const ringRoom = await toolbar.evaluate((element) => {
+        const computed = getComputedStyle(element);
+        return ['top', 'right', 'bottom', 'left'].map((side) => ({
+          padding: computed.getPropertyValue(`padding-${side}`),
+          margin: computed.getPropertyValue(`margin-${side}`),
+        }));
+      });
+      const room = Number.parseFloat(ringRoom[0]!.padding);
+      expect(room).toBeGreaterThan(0);
+      for (const side of ringRoom) {
+        expect(Number.parseFloat(side.padding)).toBe(room);
+        expect(Number.parseFloat(side.margin)).toBe(-room);
+      }
 
       const toolbarBox = await toolbar.boundingBox();
       const modeToggleBox = await modeToggle.boundingBox();
