@@ -44,7 +44,7 @@ The panel is as tall as its rows up to about half the viewport, then the list sc
 
 <!-- generated:authoring:start -->
 
-Before publishing this component, complete the live [component authoring pre-flight](../../../README.md#component-authoring-checklist).
+Before publishing this component, complete the live [component authoring pre-flight](../../../../core/README.md#component-authoring-checklist).
 <!-- generated:authoring:end -->
 
 ## CSS Variables

@@ -2,7 +2,7 @@
 
 Filterable dropdown that combines a text input with a selectable option list.
 
-Option group headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+Option group headings follow Cinder’s [group label pattern](../../../../core/documentation/interface-guide.md#group-labels).
 
 ## Usage
 

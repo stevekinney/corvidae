@@ -257,6 +257,8 @@
     "@lostgradient/visually-hidden": "workspace:*",
     "@lostgradient/week-schedule": "workspace:*",
     "@lostgradient/zoom-pan-viewer": "workspace:*",
+    "@shikijs/langs": "catalog:",
+    "@shikijs/themes": "catalog:",
     "esm-env": "catalog:",
     "svelte": "catalog:",
     "zod": "catalog:"

@@ -60,7 +60,7 @@ A hard limit stops something when it is reached, so the bar fills in the danger 
 
 <!-- generated:authoring:start -->
 
-Before publishing this component, complete the live [component authoring pre-flight](../../../README.md#component-authoring-checklist).
+Before publishing this component, complete the live [component authoring pre-flight](../../../../core/README.md#component-authoring-checklist).
 <!-- generated:authoring:end -->
 
 ## CSS Variables

@@ -75,7 +75,7 @@ A page that waits on a decision puts it in `decisions`: approve, deny or edit fo
 
 `variant="large"` sets the title at the large page-title step (28px). Once the title scrolls away, a sticky bar shows it at the default page-title size over the content, on a translucent surface that is opaque when the platform cannot blur or the person asks for less transparency. The bar is drawn just before the header, in the page's flow, so it stays stuck for the whole page; the heading itself stays where it is, and the bar is hidden from assistive technology.
 
-`collapsed` is bindable and says whether the title has scrolled away. To show the title in an [`AppBar`](../app-bar/README.md) instead, bind it to the bar's `titleVisible` and turn off the header's own bar with `collapsedBar={false}`.
+`collapsed` is bindable and says whether the title has scrolled away. To show the title in an [`AppBar`](../../../../app-bar/src/components/app-bar/README.md) instead, bind it to the bar's `titleVisible` and turn off the header's own bar with `collapsedBar={false}`.
 
 ```svelte
 <script lang="ts">

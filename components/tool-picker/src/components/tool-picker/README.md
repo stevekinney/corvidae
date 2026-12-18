@@ -6,7 +6,7 @@
 
 The title's line carries a counter ("3 of 9 tools chosen"), a search field sits under it, and the list scrolls inside the dialog under sticky group headers ("Built in, 6", "GitHub, 3, none chosen", "Skills, 2, they follow the tools they use"). The picker edits a copy: Done writes the choices back to `selected` and calls `onDone`; Cancel, Escape and a click outside leave `selected` alone.
 
-The headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+The headings follow Cinder’s [group label pattern](../../../../core/documentation/interface-guide.md#group-labels).
 
 ## Usage
 
@@ -105,7 +105,7 @@ The headings follow Cinder’s [group label pattern](../../../documentation/inte
 
 <!-- generated:authoring:start -->
 
-Before publishing this component, complete the live [component authoring pre-flight](../../../README.md#component-authoring-checklist).
+Before publishing this component, complete the live [component authoring pre-flight](../../../../core/README.md#component-authoring-checklist).
 <!-- generated:authoring:end -->
 
 ## CSS Variables

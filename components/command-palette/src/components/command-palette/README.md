@@ -2,9 +2,9 @@
 
 Modal search overlay for keyboard-first commands, destinations, and record jumpers.
 
-CommandPalette intentionally uses a native modal `<dialog>` for top-layer, backdrop, focus-trap, and `aria-modal` semantics. See the [native dialog contract](https://github.com/stevekinney/cinder/blob/main/docs/decisions/command-palette-native-dialog.md). For a non-modal single-value picker, use [Combobox](../combobox/README.md).
+CommandPalette intentionally uses a native modal `<dialog>` for top-layer, backdrop, focus-trap, and `aria-modal` semantics. See the [native dialog contract](https://github.com/stevekinney/cinder/blob/main/docs/decisions/command-palette-native-dialog.md). For a non-modal single-value picker, use [Combobox](../../../../combobox/src/components/combobox/README.md).
 
-The headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+The headings follow Cinder’s [group label pattern](../../../../core/documentation/interface-guide.md#group-labels).
 
 ## Bottom sheet, key hints and prefixes
 

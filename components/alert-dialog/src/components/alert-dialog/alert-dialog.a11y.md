@@ -2,7 +2,7 @@
 
 ## Dialog model
 
-AlertDialog is a sticky blocking overlay. See [`Modal`](../modal/modal.a11y.md) for the general dialog accessibility contract; this document covers only what AlertDialog adds or restricts.
+AlertDialog is a sticky blocking overlay. See [`Modal`](../../../../modal/src/components/modal/modal.a11y.md) for the general dialog accessibility contract; this document covers only what AlertDialog adds or restricts.
 
 ## ARIA Role
 
@@ -12,7 +12,7 @@ AlertDialog renders `<Modal role="alertdialog">`. The `alertdialog` role signals
 - Requires explicit user response before the session can continue.
 - Should be announced immediately by screen readers on open, with higher assertiveness than `role="dialog"`.
 
-Do not use `alertdialog` for user-initiated confirm/cancel prompts — use [`ConfirmDialog`](../confirm-dialog/confirm-dialog.a11y.md). This applies even when the action is high-impact or affects other users: if the user clicked a button to open the dialog, Escape is a safe exit and `role="dialog"` is correct. Overusing `alertdialog` trains users and assistive technology to ignore it.
+Do not use `alertdialog` for user-initiated confirm/cancel prompts — use [`ConfirmDialog`](../../../../confirm-dialog/src/components/confirm-dialog/confirm-dialog.a11y.md). This applies even when the action is high-impact or affects other users: if the user clicked a button to open the dialog, Escape is a safe exit and `role="dialog"` is correct. Overusing `alertdialog` trains users and assistive technology to ignore it.
 
 ## `aria-describedby`
 
@@ -20,7 +20,7 @@ Do not use `alertdialog` for user-initiated confirm/cancel prompts — use [`Con
 
 Keep `description` short and plain. Screen readers announce the entire `aria-describedby` target as one continuous run; a description containing nested markup, lists, or multiple sentences will be announced as an unbroken blob.
 
-If the urgent message requires rich body content, compose [`Modal`](../modal/README.md) with `role="alertdialog"` directly (and supply `describedById` pointing at a concise summary paragraph in the body).
+If the urgent message requires rich body content, compose [`Modal`](../../../../modal/src/components/modal/README.md) with `role="alertdialog"` directly (and supply `describedById` pointing at a concise summary paragraph in the body).
 
 ## Dismissal model
 

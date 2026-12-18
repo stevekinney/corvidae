@@ -71,7 +71,7 @@ The window listeners attach when the component mounts and detach when it is dest
 
 <!-- generated:authoring:start -->
 
-Before publishing this component, complete the live [component authoring pre-flight](../../../README.md#component-authoring-checklist).
+Before publishing this component, complete the live [component authoring pre-flight](../../../../core/README.md#component-authoring-checklist).
 <!-- generated:authoring:end -->
 
 ## CSS Variables

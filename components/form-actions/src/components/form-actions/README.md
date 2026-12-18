@@ -8,7 +8,7 @@
 - **Failed save**: `error` (and `errorTitle`) draw a danger alert above the buttons. The fields keep what the person entered and Save keeps its label as the retry.
 - **Narrow**: below 28rem of bar width the summary takes its own line and the buttons share the row under it.
 
-Save stays enabled while the form is invalid. [`Form`](../form/README.md) moves focus to the first field with a problem when it is pressed.
+Save stays enabled while the form is invalid. [`Form`](../../../../form/src/components/form/README.md) moves focus to the first field with a problem when it is pressed.
 
 ## Usage
 
@@ -50,7 +50,7 @@ Save stays enabled while the form is invalid. [`Form`](../form/README.md) moves 
 
 <!-- generated:authoring:start -->
 
-Before publishing this component, complete the live [component authoring pre-flight](../../../README.md#component-authoring-checklist).
+Before publishing this component, complete the live [component authoring pre-flight](../../../../core/README.md#component-authoring-checklist).
 <!-- generated:authoring:end -->
 
 ## CSS Variables

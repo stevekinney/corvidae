@@ -4,8 +4,8 @@
 
 Modal is the generic shell. For specialised contracts see:
 
-- [`ConfirmDialog`](../confirm-dialog/confirm-dialog.a11y.md) — inherits `role="dialog"` from Modal; defaults cancel-button focus; the safe choice for binary decisions.
-- [`AlertDialog`](../alert-dialog/alert-dialog.a11y.md) — renders Modal with `role="alertdialog"`, `dismissOnBackdropClick={false}`, `dismissOnEscape={false}`, and no close button.
+- [`ConfirmDialog`](../../../../confirm-dialog/src/components/confirm-dialog/confirm-dialog.a11y.md) — inherits `role="dialog"` from Modal; defaults cancel-button focus; the safe choice for binary decisions.
+- [`AlertDialog`](../../../../alert-dialog/src/components/alert-dialog/alert-dialog.a11y.md) — renders Modal with `role="alertdialog"`, `dismissOnBackdropClick={false}`, `dismissOnEscape={false}`, and no close button.
 
 ## ARIA Roles and Attributes
 

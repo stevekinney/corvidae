@@ -2,7 +2,7 @@
 
 Sentinel-based infinite-scroll trigger with an always-visible button fallback and accessible status states.
 
-Use `LoadMore` to fetch the next page of results as the reader reaches the end of a growing list. Use [`VirtualList`](../virtual-list/README.md) to window rows that are already loaded when rendering every row would be expensive.
+Use `LoadMore` to fetch the next page of results as the reader reaches the end of a growing list. Use [`VirtualList`](../../../../virtual-list/src/components/virtual-list/README.md) to window rows that are already loaded when rendering every row would be expensive.
 
 `onLoadMore` should be provided in real usage. When omitted, the component falls back to a no-op handler.
 
@@ -28,7 +28,7 @@ Use `LoadMore` to fetch the next page of results as the reader reaches the end o
 
 ## The button
 
-The button is Cinder's own [`Button`](../button/README.md) at `size="sm"` and `variant="secondary"`, so it is drawn at the compact size and reaches 44 px on a touch screen only through its invisible hit area, never through its paint. It keeps the `cinder-load-more__button` class, and while a load is in flight it is disabled and shows a spinner after its label.
+The button is Cinder's own [`Button`](../../../../button/src/components/button/README.md) at `size="sm"` and `variant="secondary"`, so it is drawn at the compact size and reaches 44 px on a touch screen only through its invisible hit area, never through its paint. It keeps the `cinder-load-more__button` class, and while a load is in flight it is disabled and shows a spinner after its label.
 
 ## Footer with a count
 

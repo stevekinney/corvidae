@@ -8,7 +8,7 @@ Keyboard-navigable cell within a grid-list layout for selectable item grids.
 
 ## Selection
 
-Pass `selectable` to draw a [`Checkbox`](../checkbox/README.md) in the card's corner, and bind `selected` to read and write its state. `onSelectedChange` is called with the new state when the checkbox toggles.
+Pass `selectable` to draw a [`Checkbox`](../../../../checkbox/src/components/checkbox/README.md) in the card's corner, and bind `selected` to read and write its state. `onSelectedChange` is called with the new state when the checkbox toggles.
 
 ```svelte
 <script lang="ts">
@@ -37,7 +37,7 @@ Pass `selectable` to draw a [`Checkbox`](../checkbox/README.md) in the card's co
 
 Pass `highlighted` to mark an item that wants attention, such as one just uploaded. It sets `data-cinder-highlighted` on the `<li>` and draws the border from `--cinder-accent-border`.
 
-Color is never the only signal: pair the highlight with text or a [`Badge`](../badge/README.md) that says why the item stands out.
+Color is never the only signal: pair the highlight with text or a [`Badge`](../../../../badge/src/components/badge/README.md) that says why the item stands out.
 
 ```svelte
 <script lang="ts">

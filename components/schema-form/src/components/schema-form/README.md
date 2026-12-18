@@ -2,7 +2,7 @@
 
 Render an accessible form from a JSON Schema object and submit one validated value.
 
-The headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+The headings follow Cinder’s [group label pattern](../../../../core/documentation/interface-guide.md#group-labels).
 
 ## Usage
 

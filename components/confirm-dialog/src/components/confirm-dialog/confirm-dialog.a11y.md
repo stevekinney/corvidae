@@ -2,7 +2,7 @@
 
 ## Dialog model
 
-ConfirmDialog is one of three dialog-level components. For the general dialog contract see [`Modal`](../modal/modal.a11y.md); for the sticky blocking variant see [`AlertDialog`](../alert-dialog/alert-dialog.a11y.md).
+ConfirmDialog is one of three dialog-level components. For the general dialog contract see [`Modal`](../../../../modal/src/components/modal/modal.a11y.md); for the sticky blocking variant see [`AlertDialog`](../../../../alert-dialog/src/components/alert-dialog/alert-dialog.a11y.md).
 
 ## Role Inheritance
 
