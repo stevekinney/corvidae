@@ -427,8 +427,8 @@ describe('a phone-width composer never types below 16px (round three)', () => {
   test('a container query raises the editor and its markdown overlay to 1rem on a narrow composer', async () => {
     const source = await Bun.file(new URL('./chat-input.svelte', import.meta.url)).text();
     const block = /@container \(max-width: 30rem\) \{([^@]*?)\n  \}/s.exec(source)?.[1] ?? '';
-    expect(block).toContain('.chat-input-editor');
-    expect(block).toContain('.chat-input-markdown');
+    expect(block).toContain('.chat-input-editor :global(.ProseMirror)');
+    expect(block).toContain('.chat-input-placeholder');
     expect(block).toContain('font-size: max(1rem, var(--cinder-text-base));');
   });
 });

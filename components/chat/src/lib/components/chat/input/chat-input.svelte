@@ -2492,7 +2492,7 @@
       border-color: CanvasText;
     }
 
-    .chat-input:has(.chat-input-editor:focus-within) {
+    .chat-input:focus-within {
       outline: var(--cinder-ring-width) solid Highlight;
       outline-offset: 1px;
     }
