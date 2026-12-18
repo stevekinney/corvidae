@@ -1,6 +1,10 @@
 /** Structural and namespace convention collection for public components. */
 
 import { hasSubstantiveTest } from '@lostgradient/component-tooling/scripts/component-conventions-tests.ts';
+import {
+  cinderPackageRoots,
+  componentsDirectoriesOf,
+} from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 import { requiredValue } from '@lostgradient/testing';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,7 +17,32 @@ import {
   hasPropsTypeExport,
 } from './convention-structural-ast-test-helpers.ts';
 
-const COMPONENTS_DIR = join(import.meta.dir, 'components');
+/**
+ * Where a Cinder component's files live: each family workspace's `src/components`, and the
+ * examples workspace's, which holds the tests that need more than one family. Core holds none.
+ */
+const COMPONENTS_DIRECTORIES = [
+  ...componentsDirectoriesOf(cinderPackageRoots()),
+  join(import.meta.dir, '../../examples/src/components'),
+];
+
+/**
+ * The file `relative` (`button/button.svelte`) names, in the first workspace that holds it. A file
+ * that does not exist yet (a sibling test a component lacks) resolves beside the component's own
+ * `.svelte`, so the checks that look for its `<name>-*.test.ts` siblings read the right directory.
+ */
+export function componentFilePath(relative: string): string {
+  const candidates = COMPONENTS_DIRECTORIES.map((directory) => join(directory, relative));
+  const existing = candidates.find((candidate) => existsSync(candidate));
+  if (existing) return existing;
+  const componentDirectory = relative.includes('/') ? relative.slice(0, relative.indexOf('/')) : '';
+  const owner =
+    COMPONENTS_DIRECTORIES.find((directory) =>
+      existsSync(join(directory, componentDirectory, `${componentDirectory}.svelte`)),
+    ) ?? COMPONENTS_DIRECTORIES[0];
+  return join(owner as string, relative);
+}
+
 const UNPREFIXED_ICON_UTILITY_PATTERN = /(?<![\w-])icon-(?:xs|sm|md|lg)(?![\w-])/g;
 
 // Components that are interactive and must have a sibling .a11y.md file.
@@ -102,31 +131,33 @@ const NO_TEST_REQUIRED_ALLOW_LIST = new Set<string>();
  * files for any components that have not yet been migrated.
  */
 export function getPublicComponentSvelteFiles(): string[] {
-  const entries = readdirSync(COMPONENTS_DIR, { withFileTypes: true });
-  const files: string[] = [];
-  for (const entry of entries) {
-    if (entry.name.startsWith('_')) continue;
-    if (entry.isFile() && entry.name.endsWith('.svelte')) {
-      files.push(entry.name);
-      continue;
-    }
-    if (entry.isDirectory()) {
-      if (entry.name === 'icons') continue;
-      const inner = `${entry.name}/${entry.name}.svelte`;
-      if (existsSync(join(COMPONENTS_DIR, inner))) {
-        files.push(inner);
+  const files = new Set<string>();
+  for (const componentsDirectory of COMPONENTS_DIRECTORIES) {
+    if (!existsSync(componentsDirectory)) continue;
+    for (const entry of readdirSync(componentsDirectory, { withFileTypes: true })) {
+      if (entry.name.startsWith('_')) continue;
+      if (entry.isFile() && entry.name.endsWith('.svelte')) {
+        files.add(entry.name);
+        continue;
+      }
+      if (entry.isDirectory()) {
+        if (entry.name === 'icons') continue;
+        const inner = `${entry.name}/${entry.name}.svelte`;
+        if (existsSync(join(componentsDirectory, inner))) files.add(inner);
       }
     }
   }
-  files.sort();
-  return files;
+  return [...files].toSorted();
 }
 
 export function getAllComponentSvelteFiles(): string[] {
   const glob = new Bun.Glob('**/*.svelte');
-  const files = [...glob.scanSync({ cwd: COMPONENTS_DIR })];
-  files.sort();
-  return files;
+  const files = new Set<string>();
+  for (const componentsDirectory of COMPONENTS_DIRECTORIES) {
+    if (!existsSync(componentsDirectory)) continue;
+    for (const file of glob.scanSync({ cwd: componentsDirectory })) files.add(file);
+  }
+  return [...files].toSorted();
 }
 
 function toPascal(kebab: string): string {
@@ -142,7 +173,7 @@ export function collectStructuralConventionErrors(files: readonly string[]): str
 
 function validateComponent(file: string): string[] {
   const name = file.replace(/^.*\//, '').replace(/\.svelte$/, '');
-  const source = readFileSync(join(COMPONENTS_DIR, file), 'utf-8');
+  const source = readFileSync(componentFilePath(file), 'utf-8');
   const errors = checkSubstantiveTest(file, name);
   let ast: ReturnType<typeof parse>;
   try {
@@ -164,7 +195,7 @@ function checkSubstantiveTest(file: string, name: string): string[] {
   // A component's test may live in the fast lane or, when it starts a process (server rendering,
   // hydration), in the isolated lane under the `*.integration.test.ts` or `*.slow.test.ts` name.
   const passes = ['.test.ts', '.integration.test.ts', '.slow.test.ts'].some(
-    (suffix) => hasSubstantiveTest(join(COMPONENTS_DIR, file.replace(/\.svelte$/, suffix))).pass,
+    (suffix) => hasSubstantiveTest(componentFilePath(file.replace(/\.svelte$/, suffix))).pass,
   );
   return passes
     ? []
@@ -268,8 +299,8 @@ function checkShapeB(
 
 function checkA11yDoc(file: string, name: string): string[] {
   if (!INTERACTIVE_ALLOW_LIST.has(name)) return [];
-  const adjacent = join(COMPONENTS_DIR, name, `${name}.a11y.md`);
-  const flat = join(COMPONENTS_DIR, `${name}.a11y.md`);
+  const adjacent = componentFilePath(join(name, `${name}.a11y.md`));
+  const flat = componentFilePath(`${name}.a11y.md`);
   return existsSync(adjacent) || existsSync(flat)
     ? []
     : [`${file}: interactive component missing ${name}.a11y.md`];
@@ -278,7 +309,7 @@ function checkA11yDoc(file: string, name: string): string[] {
 export function collectUnprefixedIconUtilityOffenders(files: readonly string[]): string[] {
   const offenders: string[] = [];
   for (const file of files) {
-    const source = readFileSync(join(COMPONENTS_DIR, file), 'utf-8');
+    const source = readFileSync(componentFilePath(file), 'utf-8');
     const matches = [...source.matchAll(UNPREFIXED_ICON_UTILITY_PATTERN)];
     if (matches.length === 0) continue;
 
