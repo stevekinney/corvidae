@@ -60,15 +60,15 @@ afterEach(() => {
 });
 
 const { default: CommandPalette } =
-  await import('@lostgradient/cinder/components/command-palette/command-palette.svelte');
+  await import('@lostgradient/command-palette/components/command-palette/command-palette.svelte');
 const { default: CommandItem } =
   await import('@lostgradient/command-menu/components/command-item/command-item.svelte');
 const { default: CommandPaletteFixture } =
-  await import('@lostgradient/cinder/test/fixtures/command-palette-fixture.svelte');
+  await import('@lostgradient/command-palette/test/fixtures/command-palette-fixture.svelte');
 const { default: CommandPaletteRichItemFixture } =
-  await import('@lostgradient/cinder/test/fixtures/command-palette-rich-item-fixture.svelte');
+  await import('@lostgradient/command-palette/test/fixtures/command-palette-rich-item-fixture.svelte');
 const { default: CommandPaletteAttachFixture } =
-  await import('@lostgradient/cinder/test/fixtures/command-palette-attach-fixture.svelte');
+  await import('@lostgradient/command-palette/test/fixtures/command-palette-attach-fixture.svelte');
 
 // ── Snippet helpers ────────────────────────────────────────────────────────
 
@@ -993,7 +993,7 @@ describe('CommandPalette — visual contract', () => {
   test('the search input paints no ring; forced colors keep a Highlight outline (COR-1498)', async () => {
     const css = await Bun.file(
       new URL(
-        '../../../../core/src/components/command-palette/command-palette.css',
+        '../../../../command-palette/src/components/command-palette/command-palette.css',
         import.meta.url,
       ),
     ).text();
@@ -1030,7 +1030,7 @@ describe('CommandPalette — visual contract', () => {
   test('rows are 36px targets and the search input keeps its own padding (row 03c)', async () => {
     const paletteCss = await Bun.file(
       new URL(
-        '../../../../core/src/components/command-palette/command-palette.css',
+        '../../../../command-palette/src/components/command-palette/command-palette.css',
         import.meta.url,
       ),
     ).text();
@@ -1053,7 +1053,7 @@ describe('CommandPalette — visual contract', () => {
   test('listbox has correct padding and command items span full width', async () => {
     const paletteCss = await Bun.file(
       new URL(
-        '../../../../core/src/components/command-palette/command-palette.css',
+        '../../../../command-palette/src/components/command-palette/command-palette.css',
         import.meta.url,
       ),
     ).text();
@@ -1157,7 +1157,10 @@ test('the grouped palette example uses the shared label for each named group', a
     expect(heading?.matches('.cinder-command-group__label.cinder-group-label')).toBe(true);
   }
   const css = await Bun.file(
-    new URL('../../../../core/src/components/command-palette/command-palette.css', import.meta.url),
+    new URL(
+      '../../../../command-palette/src/components/command-palette/command-palette.css',
+      import.meta.url,
+    ),
   ).text();
   expectSharedGroupLabelTypography(css, 'cinder-command-group__label');
 });

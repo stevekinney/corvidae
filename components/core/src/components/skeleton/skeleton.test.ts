@@ -716,7 +716,9 @@ describe('Skeleton list variant', () => {
   });
 
   test('the phone form is the row own, from its StackedListItem classes, not a copy of it here', () => {
-    expect(skeletonCss).toContain("@import '../stacked-list-item/stacked-list-item.css';");
+    expect(skeletonCss).toContain(
+      "@import '@lostgradient/data-list/components/stacked-list-item/stacked-list-item.css';",
+    );
     expect(skeletonCss).toContain(
       "@import '@lostgradient/status-dot/components/status-dot/status-dot.css';",
     );

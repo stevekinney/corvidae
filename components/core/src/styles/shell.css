@@ -13,7 +13,7 @@
 @import '@lostgradient/input/components/input/input.css';
 @import '@lostgradient/number-input/components/number-input/number-input.css';
 @import '@lostgradient/popover/components/popover/popover.css';
-@import '../components/segmented-control/segmented-control.css';
+@import '@lostgradient/segmented-control/components/segmented-control/segmented-control.css';
 @import '@lostgradient/side-navigation/components/side-navigation/side-navigation.css';
 /* side-navigation.css intentionally carries no per-item styling — the row
    appearance (text-decoration:none, padding, colors, active indicator) lives in

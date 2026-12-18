@@ -14,13 +14,13 @@
   import type { Attachment } from 'svelte/attachments';
 
   import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
-  import TableBody from '../table-body/table-body.svelte';
-  import TableCell from '../table-cell/table-cell.svelte';
-  import TableHeaderCell from '../table-header-cell/table-header-cell.svelte';
-  import TableHeader from '../table-header/table-header.svelte';
-  import TableRow from '../table-row/table-row.svelte';
-  import TableRoot from '../table/table.svelte';
-  import { setTableContainerProvided } from '../table/table-container-context.ts';
+  import TableBody from '@lostgradient/table/components/table-body/table-body.svelte';
+  import TableCell from '@lostgradient/table/components/table-cell/table-cell.svelte';
+  import TableHeaderCell from '@lostgradient/table/components/table-header-cell/table-header-cell.svelte';
+  import TableHeader from '@lostgradient/table/components/table-header/table-header.svelte';
+  import TableRow from '@lostgradient/table/components/table-row/table-row.svelte';
+  import TableRoot from '@lostgradient/table/components/table/table.svelte';
+  import { setTableContainerProvided } from '@lostgradient/table/components/table/table-container-context.ts';
 
   import { overflowFadeEdges } from '@lostgradient/foundation/utilities/attachments.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
@@ -31,7 +31,7 @@
     resolveVirtualOverscan,
   } from '@lostgradient/foundation/utilities/fixed-virtual-window.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
-  import type { DataListGroup } from '../data-list/data-list.types.ts';
+  import type { DataListGroup } from '@lostgradient/data-list/components/data-list/data-list.types.ts';
   import type { DataTableColumn, DataTableProps, DataTableRow } from './data-table.types.ts';
 
   let {

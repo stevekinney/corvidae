@@ -4,7 +4,7 @@
   dot, and a `writeOnly` field is only "Hidden". Not part of the public API.
 -->
 <script lang="ts">
-  import { describeDuration } from '../duration-field/duration-units.ts';
+  import { describeDuration } from '@lostgradient/duration-field/components/duration-field/duration-units.ts';
   import StatusDot from '@lostgradient/status-dot/components/status-dot/status-dot.svelte';
   import Text from '@lostgradient/text/components/text/text.svelte';
   import {

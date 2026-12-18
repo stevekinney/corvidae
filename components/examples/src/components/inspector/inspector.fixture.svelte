@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DescriptionList } from '@lostgradient/cinder/components/description-list/index.ts';
+  import { DescriptionList } from '@lostgradient/description-list/components/description-list/index.ts';
   import { InspectorRow } from '@lostgradient/inspector/components/inspector-row/index.ts';
 
   import { Inspector } from '@lostgradient/inspector/components/inspector/index.ts';

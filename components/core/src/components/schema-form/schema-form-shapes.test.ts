@@ -9,7 +9,7 @@ const { cleanup, fireEvent, render, screen, within } = await import('@testing-li
 const { default: SchemaForm } = await import('./schema-form.svelte');
 const { createSchemaFormModel } = await import('./schema-form-model.ts');
 const { DURATION_UNITS, durationUnitFor, fromMilliseconds, toMilliseconds } =
-  await import('../duration-field/duration-units.ts');
+  await import('@lostgradient/duration-field/components/duration-field/duration-units.ts');
 
 // load-proof: Svelte effects, event handlers and promise continuations settle in the microtask queue, so this turn only drains them and awaits no timer or IO
 function flush(): Promise<void> {

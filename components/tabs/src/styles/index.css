@@ -1,0 +1,5 @@
+/* The stylesheets of `@lostgradient/tabs`, in Cinder's cascade order. */
+@import '../components/tab-list/tab-list.css';
+@import '../components/tab-panel/tab-panel.css';
+@import '../components/tab/tab.css';
+@import '../components/tabs/tabs.css';

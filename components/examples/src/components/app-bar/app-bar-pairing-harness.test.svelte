@@ -1,5 +1,5 @@
 <script lang="ts">
-  import PageHeader from '@lostgradient/cinder/components/page-header/page-header.svelte';
+  import PageHeader from '@lostgradient/page-header/components/page-header/page-header.svelte';
   import AppBar from '@lostgradient/app-bar/components/app-bar/app-bar.svelte';
 
   let collapsed = $state(false);

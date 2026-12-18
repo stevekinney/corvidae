@@ -127,7 +127,7 @@ test('root exports retain the component contract types formerly exposed through 
     import('@lostgradient/data-grid/components/data-grid/index.ts').DataGridSelectionModel
   >();
   expectTypeOf<import('./index.ts').DescriptionListDefinition>().toEqualTypeOf<
-    import('./components/description-list/index.ts').DescriptionListDefinition
+    import('@lostgradient/description-list/components/description-list/index.ts').DescriptionListDefinition
   >();
   expectTypeOf<import('./index.ts').InvocationRuleBuilderSchemaProps>().toEqualTypeOf<
     import('./components/invocation-rule-builder/index.ts').InvocationRuleBuilderSchemaProps
@@ -142,31 +142,31 @@ test('root exports retain the component contract types formerly exposed through 
     import('./components/payload-inspector/index.ts').PayloadInspectorSchemaValue
   >();
   expectTypeOf<import('./index.ts').RunStepTimelineSchemaBranchGroup>().toEqualTypeOf<
-    import('./components/run-step-timeline/index.ts').RunStepTimelineSchemaBranchGroup
+    import('@lostgradient/run-step-timeline/components/run-step-timeline/index.ts').RunStepTimelineSchemaBranchGroup
   >();
   expectTypeOf<import('./index.ts').RunStepTimelineSchemaBranchLane>().toEqualTypeOf<
-    import('./components/run-step-timeline/index.ts').RunStepTimelineSchemaBranchLane
+    import('@lostgradient/run-step-timeline/components/run-step-timeline/index.ts').RunStepTimelineSchemaBranchLane
   >();
   expectTypeOf<import('./index.ts').RunStepTimelineSchemaChildStep>().toEqualTypeOf<
-    import('./components/run-step-timeline/index.ts').RunStepTimelineSchemaChildStep
+    import('@lostgradient/run-step-timeline/components/run-step-timeline/index.ts').RunStepTimelineSchemaChildStep
   >();
   expectTypeOf<import('./index.ts').RunStepTimelineSchemaEntry>().toEqualTypeOf<
-    import('./components/run-step-timeline/index.ts').RunStepTimelineSchemaEntry
+    import('@lostgradient/run-step-timeline/components/run-step-timeline/index.ts').RunStepTimelineSchemaEntry
   >();
   expectTypeOf<import('./index.ts').RunStepTimelineSchemaGrandchildStep>().toEqualTypeOf<
-    import('./components/run-step-timeline/index.ts').RunStepTimelineSchemaGrandchildStep
+    import('@lostgradient/run-step-timeline/components/run-step-timeline/index.ts').RunStepTimelineSchemaGrandchildStep
   >();
   expectTypeOf<import('./index.ts').RunStepTimelineSchemaGreatGrandchildStep>().toEqualTypeOf<
-    import('./components/run-step-timeline/index.ts').RunStepTimelineSchemaGreatGrandchildStep
+    import('@lostgradient/run-step-timeline/components/run-step-timeline/index.ts').RunStepTimelineSchemaGreatGrandchildStep
   >();
   expectTypeOf<import('./index.ts').RunStepTimelineSchemaLaneStep>().toEqualTypeOf<
-    import('./components/run-step-timeline/index.ts').RunStepTimelineSchemaLaneStep
+    import('@lostgradient/run-step-timeline/components/run-step-timeline/index.ts').RunStepTimelineSchemaLaneStep
   >();
   expectTypeOf<import('./index.ts').RunStepTimelineSchemaProps>().toEqualTypeOf<
-    import('./components/run-step-timeline/index.ts').RunStepTimelineSchemaProps
+    import('@lostgradient/run-step-timeline/components/run-step-timeline/index.ts').RunStepTimelineSchemaProps
   >();
   expectTypeOf<import('./index.ts').RunStepTimelineSchemaStep>().toEqualTypeOf<
-    import('./components/run-step-timeline/index.ts').RunStepTimelineSchemaStep
+    import('@lostgradient/run-step-timeline/components/run-step-timeline/index.ts').RunStepTimelineSchemaStep
   >();
   expectTypeOf<import('./index.ts').ScheduleBuilderSchemaProps>().toEqualTypeOf<
     import('./components/schedule-builder/index.ts').ScheduleBuilderSchemaProps
@@ -178,7 +178,7 @@ test('root exports retain the component contract types formerly exposed through 
     import('@lostgradient/slider/components/slider/index.ts').SliderRangeProps
   >();
   expectTypeOf<import('./index.ts').PageHeaderHeadingLevel>().toEqualTypeOf<
-    import('./components/page-header/index.ts').PageHeaderHeadingLevel
+    import('@lostgradient/page-header/components/page-header/index.ts').PageHeaderHeadingLevel
   >();
   expectTypeOf<import('./index.ts').SliderSingleProps>().toEqualTypeOf<
     import('@lostgradient/slider/components/slider/index.ts').SliderSingleProps

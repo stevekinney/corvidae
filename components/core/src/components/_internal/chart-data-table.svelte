@@ -1,10 +1,10 @@
 <script lang="ts">
-  import TableBody from '../../components/table-body/table-body.svelte';
-  import TableCell from '../../components/table-cell/table-cell.svelte';
-  import TableHeaderCell from '../../components/table-header-cell/table-header-cell.svelte';
-  import TableHeader from '../../components/table-header/table-header.svelte';
-  import TableRow from '../../components/table-row/table-row.svelte';
-  import TableRoot from '../../components/table/table.svelte';
+  import TableBody from '@lostgradient/table/components/table-body/table-body.svelte';
+  import TableCell from '@lostgradient/table/components/table-cell/table-cell.svelte';
+  import TableHeaderCell from '@lostgradient/table/components/table-header-cell/table-header-cell.svelte';
+  import TableHeader from '@lostgradient/table/components/table-header/table-header.svelte';
+  import TableRow from '@lostgradient/table/components/table-row/table-row.svelte';
+  import TableRoot from '@lostgradient/table/components/table/table.svelte';
 
   type ChartDataTableRow = { id: string; header: string; cells: string[] };
 

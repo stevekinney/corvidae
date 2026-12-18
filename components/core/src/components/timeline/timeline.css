@@ -1,7 +1,7 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 /* A band entry renders a StackedListItem band group row with a StatusDot, so the styles they need
  * travel with it. */
-@import '../stacked-list-item/stacked-list-item.css';
+@import '@lostgradient/data-list/components/stacked-list-item/stacked-list-item.css';
 @import '@lostgradient/status-dot/components/status-dot/status-dot.css';
 @layer cinder.components {
   /* ========================================

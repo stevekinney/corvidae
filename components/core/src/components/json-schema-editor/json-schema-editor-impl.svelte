@@ -37,10 +37,10 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useAnnouncer } from '@lostgradient/foundation/utilities/use-announcer.svelte.ts';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
-  import Tab from '../tab/tab.svelte';
-  import TabList from '../tab-list/tab-list.svelte';
-  import TabPanel from '../tab-panel/tab-panel.svelte';
-  import Tabs from '../tabs/tabs.svelte';
+  import Tab from '@lostgradient/tabs/components/tab/tab.svelte';
+  import TabList from '@lostgradient/tabs/components/tab-list/tab-list.svelte';
+  import TabPanel from '@lostgradient/tabs/components/tab-panel/tab-panel.svelte';
+  import Tabs from '@lostgradient/tabs/components/tabs/tabs.svelte';
 
   import DiffView from './diff-view.svelte';
   import type { EnumDraft } from './enum-editor.svelte';

@@ -1,7 +1,7 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '@lostgradient/input/components/input/input.css';
 @import '@lostgradient/textarea/components/textarea/textarea.css';
-@import '../duration-field/duration-field.css';
+@import '@lostgradient/duration-field/components/duration-field/duration-field.css';
 @import '@lostgradient/setting-row/components/setting-row/setting-row.css';
 @import '@lostgradient/tag-input/components/tag-input/tag-input.css';
 /* A secret's key is drawn with Text (truncate="middle"). */

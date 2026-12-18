@@ -288,7 +288,7 @@
         "textarea",
         "tooltip"
       ],
-      "modules": []
+      "modules": ["src/test/fixtures/code-highlighter-context-fixture.svelte"]
     },
     "approval-group": {
       "kind": "family",
@@ -894,7 +894,6 @@
         "src/test/fixtures/checkbox-indeterminate-form-reset-fixture.svelte",
         "src/test/fixtures/code-block-bundle-explicit-highlighter.ts",
         "src/test/fixtures/code-block-bundle-no-highlighter.ts",
-        "src/test/fixtures/code-highlighter-context-fixture.svelte",
         "src/test/fixtures/dropdown-direction-fixture.svelte",
         "src/test/fixtures/form-field-context-probe.svelte",
         "src/test/fixtures/form-field-file-upload-fixture.svelte",
@@ -920,8 +919,6 @@
         "src/test/fixtures/slider-header-value-range-fixture.svelte",
         "src/test/fixtures/stacked-list-item-extras-fixture.svelte",
         "src/test/fixtures/status-list-fixture.svelte",
-        "src/test/fixtures/table-fixture.svelte",
-        "src/test/fixtures/table-row-invalid-selection-fixture.svelte",
         "src/test/fixtures/toolbar-composition-fixture.svelte",
         "src/test/fixtures/virtualizer-live-fixture.svelte",
         "src/token-registry.ts",
@@ -956,7 +953,7 @@
       "layer": 6,
       "components": ["data-table"],
       "dependencies": ["checkbox", "data-list", "foundation", "table"],
-      "modules": []
+      "modules": ["src/test/fixtures/table-fixture.svelte"]
     },
     "date-picker": {
       "kind": "family",
@@ -2280,7 +2277,8 @@
         "src/test/fixtures/empty-table-cell-fixture.svelte",
         "src/test/fixtures/table-cell-detail-fixture.svelte",
         "src/test/fixtures/table-columns-fixture.svelte",
-        "src/test/fixtures/table-header-cell-fixture.svelte"
+        "src/test/fixtures/table-header-cell-fixture.svelte",
+        "src/test/fixtures/table-row-invalid-selection-fixture.svelte"
       ]
     },
     "table-of-contents": {
@@ -2631,100 +2629,16 @@
       "because": "it imports or builds src/test/fixtures/virtualizer-live-fixture.svelte, which core owns"
     },
     {
-      "file": "src/components/approval-card/approval-card.test.ts",
-      "from": "approval-card",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/code-highlighter-context-fixture.svelte, which core owns"
-    },
-    {
       "file": "src/components/area-chart/area-chart.test.ts",
       "from": "chart",
       "to": "core",
       "because": "it needs \"core\", which depends on \"chart\" (src/components/area-chart/area-chart.test.ts -> src/index.ts)"
     },
     {
-      "file": "src/components/data-list/data-list-groups.test.ts",
-      "from": "data-list",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/status-list-fixture.svelte, which core owns"
-    },
-    {
       "file": "src/components/data-table/data-table.test.ts",
       "from": "data-table",
       "to": "core",
-      "because": "it imports or builds src/test/fixtures/table-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/json-diff-viewer/json-diff-viewer.test.ts",
-      "from": "json-diff-viewer",
-      "to": "core",
-      "because": "it needs \"core\", which depends on \"json-diff-viewer\" (src/components/json-diff-viewer/json-diff-viewer.test.ts -> src/index.ts)"
-    },
-    {
-      "file": "src/components/run-step-timeline/run-step-timeline.test.ts",
-      "from": "run-step-timeline",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/code-highlighter-context-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/stacked-list-item/stacked-list-item-container.test.ts",
-      "from": "data-list",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/stacked-list-item-extras-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/stacked-list-item/stacked-list-item-phone.test.ts",
-      "from": "data-list",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/stacked-list-item-extras-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/stacked-list-item/stacked-list-item-status.test.ts",
-      "from": "data-list",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/stacked-list-item-extras-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/stacked-list-item/stacked-list-item-wrap-meta.test.ts",
-      "from": "data-list",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/status-list-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/table-body/table-body.test.ts",
-      "from": "table",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/table-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/table-cell/table-cell.test.ts",
-      "from": "table",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/table-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/table-header/table-header.test.ts",
-      "from": "table",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/table-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/table-row/table-row.test.ts",
-      "from": "table",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/table-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/table/table-stacked.test.ts",
-      "from": "table",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/table-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/table/table.test.ts",
-      "from": "table",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/table-fixture.svelte, which core owns"
+      "because": "it needs \"core\", which depends on \"data-table\" (src/components/data-table/data-table.test.ts -> src/index.ts)"
     },
     {
       "file": "src/test/fixtures/checkbox-group-fixture.svelte",
@@ -2749,12 +2663,6 @@
       "from": "by-imports",
       "to": "core",
       "because": "no one family can mount everything it needs"
-    },
-    {
-      "file": "src/test/fixtures/code-highlighter-context-fixture.svelte",
-      "from": "by-imports",
-      "to": "core",
-      "because": "tests of approval-card, run-step-timeline import it"
     },
     {
       "file": "src/test/fixtures/dropdown-direction-fixture.svelte",
@@ -2905,18 +2813,6 @@
       "from": "by-imports",
       "to": "core",
       "because": "no one family can mount everything it needs"
-    },
-    {
-      "file": "src/test/fixtures/table-fixture.svelte",
-      "from": "by-imports",
-      "to": "core",
-      "because": "tests of data-table, table import it"
-    },
-    {
-      "file": "src/test/fixtures/table-row-invalid-selection-fixture.svelte",
-      "from": "by-imports",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/table-fixture.svelte, which core owns"
     },
     {
       "file": "src/test/fixtures/toolbar-composition-fixture.svelte",

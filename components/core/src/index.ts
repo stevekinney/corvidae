@@ -94,8 +94,8 @@ export type {
   AspectRatioProps,
 } from '@lostgradient/aspect-ratio/components/aspect-ratio/index.ts';
 
-export { default as AudioPlayer } from './components/audio-player/index.ts';
-export type { AudioPlayerProps } from './components/audio-player/index.ts';
+export { default as AudioPlayer } from '@lostgradient/media-player/components/audio-player/index.ts';
+export type { AudioPlayerProps } from '@lostgradient/media-player/components/audio-player/index.ts';
 
 export { default as Avatar } from '@lostgradient/avatar/components/avatar/index.ts';
 export type {
@@ -245,12 +245,12 @@ export type {
   CollapsibleVariant,
 } from '@lostgradient/collapsible/components/collapsible/index.ts';
 
-export { default as ColorField } from './components/color-field/index.ts';
+export { default as ColorField } from '@lostgradient/color-field/components/color-field/index.ts';
 export type {
   ColorFieldFormat,
   ColorFieldOutputFormat,
   ColorFieldProps,
-} from './components/color-field/index.ts';
+} from '@lostgradient/color-field/components/color-field/index.ts';
 
 export { default as ColorPicker } from '@lostgradient/color-picker/components/color-picker/index.ts';
 export type {
@@ -289,8 +289,8 @@ export type {
   CommandMenuTriggerMatch,
 } from '@lostgradient/command-menu/components/command-menu/index.ts';
 
-export { default as CommandPalette } from './components/command-palette/index.ts';
-export type { CommandPaletteProps } from './components/command-palette/index.ts';
+export { default as CommandPalette } from '@lostgradient/command-palette/components/command-palette/index.ts';
+export type { CommandPaletteProps } from '@lostgradient/command-palette/components/command-palette/index.ts';
 
 export { default as ConfirmDialog } from './components/confirm-dialog/index.ts';
 export type { ConfirmDialogProps } from './components/confirm-dialog/index.ts';
@@ -309,11 +309,11 @@ export type {
   ContainerProps,
 } from '@lostgradient/container/components/container/index.ts';
 
-export { default as ContextMenu } from './components/context-menu/index.ts';
-export type { ContextMenuProps } from './components/context-menu/index.ts';
+export { default as ContextMenu } from '@lostgradient/context-menu/components/context-menu/index.ts';
+export type { ContextMenuProps } from '@lostgradient/context-menu/components/context-menu/index.ts';
 
-export { default as ContextMenuTrigger } from './components/context-menu-trigger/index.ts';
-export type { ContextMenuTriggerProps } from './components/context-menu-trigger/index.ts';
+export { default as ContextMenuTrigger } from '@lostgradient/context-menu/components/context-menu-trigger/index.ts';
+export type { ContextMenuTriggerProps } from '@lostgradient/context-menu/components/context-menu-trigger/index.ts';
 
 export { default as CopyButton } from '@lostgradient/copy-button/components/copy-button/index.ts';
 export type { CopyButtonProps } from '@lostgradient/copy-button/components/copy-button/index.ts';
@@ -321,8 +321,11 @@ export type { CopyButtonProps } from '@lostgradient/copy-button/components/copy-
 export { default as CopyableValue } from '@lostgradient/copyable-value/components/copyable-value/index.ts';
 export type { CopyableValueProps } from '@lostgradient/copyable-value/components/copyable-value/index.ts';
 
-export { default as DataList } from './components/data-list/index.ts';
-export type { DataListGroup, DataListProps } from './components/data-list/index.ts';
+export { default as DataList } from '@lostgradient/data-list/components/data-list/index.ts';
+export type {
+  DataListGroup,
+  DataListProps,
+} from '@lostgradient/data-list/components/data-list/index.ts';
 
 export {
   default as DataGrid,
@@ -376,7 +379,7 @@ export type {
   DecisionDeckProps,
 } from '@lostgradient/decision-deck/components/decision-deck/index.ts';
 
-export { default as DescriptionList } from './components/description-list/index.ts';
+export { default as DescriptionList } from '@lostgradient/description-list/components/description-list/index.ts';
 export type {
   DescriptionListDefinition,
   DescriptionListEditable,
@@ -388,7 +391,7 @@ export type {
   DescriptionListTags,
   DescriptionListTimestamp,
   DescriptionListVariant,
-} from './components/description-list/index.ts';
+} from '@lostgradient/description-list/components/description-list/index.ts';
 
 export { default as DiffStatistics } from '@lostgradient/diff-statistics/components/diff-statistics/index.ts';
 export type {
@@ -421,8 +424,8 @@ export type {
   DrawerSize,
 } from '@lostgradient/drawer/components/drawer/index.ts';
 
-export { default as DropZone } from './components/drop-zone/index.ts';
-export type { DropZoneProps } from './components/drop-zone/index.ts';
+export { default as DropZone } from '@lostgradient/drop-zone/components/drop-zone/index.ts';
+export type { DropZoneProps } from '@lostgradient/drop-zone/components/drop-zone/index.ts';
 
 export { default as Dropdown } from '@lostgradient/dropdown/components/dropdown/index.ts';
 export type {
@@ -460,8 +463,11 @@ export {
   durationUnitFor,
   fromMilliseconds,
   toMilliseconds,
-} from './components/duration-field/index.ts';
-export type { DurationFieldProps, DurationUnit } from './components/duration-field/index.ts';
+} from '@lostgradient/duration-field/components/duration-field/index.ts';
+export type {
+  DurationFieldProps,
+  DurationUnit,
+} from '@lostgradient/duration-field/components/duration-field/index.ts';
 
 export { default as EmptyState } from '@lostgradient/empty-state/components/empty-state/index.ts';
 export type {
@@ -677,8 +683,8 @@ export type {
   InvocationRuleValueChoice,
 } from './components/invocation-rule-builder/index.ts';
 
-export { default as JsonDiffViewer } from './components/json-diff-viewer/index.ts';
-export type { JsonDiffViewerProps } from './components/json-diff-viewer/index.ts';
+export { default as JsonDiffViewer } from '@lostgradient/json-diff-viewer/components/json-diff-viewer/index.ts';
+export type { JsonDiffViewerProps } from '@lostgradient/json-diff-viewer/components/json-diff-viewer/index.ts';
 
 export { default as JsonViewer } from '@lostgradient/json-viewer/components/json-viewer/index.ts';
 export type { JsonViewerProps } from '@lostgradient/json-viewer/components/json-viewer/index.ts';
@@ -690,7 +696,7 @@ export type {
   CapabilityGateVariant,
 } from '@lostgradient/capability-gate/components/capability-gate/index.ts';
 
-export { default as KanbanBoard } from './components/kanban-board/index.ts';
+export { default as KanbanBoard } from '@lostgradient/kanban-board/components/kanban-board/index.ts';
 export type {
   KanbanBoardCardContext,
   KanbanBoardCardMoveChange,
@@ -700,7 +706,7 @@ export type {
   KanbanBoardColumnContext,
   KanbanBoardColumnMoveChange,
   KanbanBoardProps,
-} from './components/kanban-board/index.ts';
+} from '@lostgradient/kanban-board/components/kanban-board/index.ts';
 
 export { default as KeyFacts } from '@lostgradient/key-facts/components/key-facts/index.ts';
 export type { KeyFact, KeyFactsProps } from '@lostgradient/key-facts/components/key-facts/index.ts';
@@ -795,7 +801,7 @@ export type {
   MegaMenuSection,
 } from '@lostgradient/mega-menu/components/mega-menu/index.ts';
 
-export { default as MenuBar } from './components/menu-bar/index.ts';
+export { default as MenuBar } from '@lostgradient/menu-bar/components/menu-bar/index.ts';
 export type {
   MenuBarEntry,
   MenuBarItem,
@@ -806,7 +812,7 @@ export type {
   MenuBarSeparator,
   MenuBarSubmenu,
   MenuBarSubmenuEntry,
-} from './components/menu-bar/index.ts';
+} from '@lostgradient/menu-bar/components/menu-bar/index.ts';
 
 export { default as Message } from '@lostgradient/message/components/message/index.ts';
 export type { MessageProps, MessageRole } from '@lostgradient/message/components/message/index.ts';
@@ -875,14 +881,14 @@ export type { NumberInputProps } from '@lostgradient/number-input/components/num
 export { default as Pagination } from '@lostgradient/pagination/components/pagination/index.ts';
 export type { PaginationProps } from '@lostgradient/pagination/components/pagination/index.ts';
 
-export { default as PageHeader } from './components/page-header/index.ts';
+export { default as PageHeader } from '@lostgradient/page-header/components/page-header/index.ts';
 export type {
   PageHeaderHeadingLevel,
   PageHeaderOverflowAction,
   PageHeaderProps,
   PageHeaderTone,
   PageHeaderVariant,
-} from './components/page-header/index.ts';
+} from '@lostgradient/page-header/components/page-header/index.ts';
 
 export {
   default as PayloadInspector,
@@ -905,14 +911,14 @@ export type {
   PermissionMatrixStateLabels,
 } from '@lostgradient/permission-matrix/components/permission-matrix/index.ts';
 
-export { default as PhoneInput } from './components/phone-input/index.ts';
+export { default as PhoneInput } from '@lostgradient/phone-input/components/phone-input/index.ts';
 export type {
   PhoneInputChange,
   PhoneInputCountryCode,
   PhoneInputCountryOption,
   PhoneInputProps,
   PhoneInputReason,
-} from './components/phone-input/index.ts';
+} from '@lostgradient/phone-input/components/phone-input/index.ts';
 
 export { default as PinInput } from '@lostgradient/pin-input/components/pin-input/index.ts';
 export type {
@@ -970,7 +976,7 @@ export type {
 export { default as Rating } from '@lostgradient/rating/components/rating/index.ts';
 export type { RatingPrecision, RatingProps } from '@lostgradient/rating/components/rating/index.ts';
 
-export { default as RunStepTimeline } from './components/run-step-timeline/index.ts';
+export { default as RunStepTimeline } from '@lostgradient/run-step-timeline/components/run-step-timeline/index.ts';
 export type {
   RunStep,
   RunStepBranchGroup,
@@ -993,7 +999,7 @@ export type {
   RunStepTimelineSchemaProps,
   RunStepTimelineSchemaStep,
   RunStepTimelineVariant,
-} from './components/run-step-timeline/index.ts';
+} from '@lostgradient/run-step-timeline/components/run-step-timeline/index.ts';
 
 export { default as ResizablePanels } from '@lostgradient/resizable-panels/components/resizable-panels/index.ts';
 export type {
@@ -1013,8 +1019,11 @@ export {
   RESTART_RETRY_MAXIMUM_SECONDS,
   default as RestartState,
   restartRetryDelaySeconds,
-} from './components/restart-state/index.ts';
-export type { RestartStatePhase, RestartStateProps } from './components/restart-state/index.ts';
+} from '@lostgradient/restart-state/components/restart-state/index.ts';
+export type {
+  RestartStatePhase,
+  RestartStateProps,
+} from '@lostgradient/restart-state/components/restart-state/index.ts';
 
 export {
   default as ScheduleBuilder,
@@ -1053,8 +1062,8 @@ export type {
   SchemaFormVariant,
 } from './components/schema-form/index.ts';
 
-export { default as SchemaView } from './components/schema-view/index.ts';
-export type { SchemaViewProps } from './components/schema-view/index.ts';
+export { default as SchemaView } from '@lostgradient/schema-view/components/schema-view/index.ts';
+export type { SchemaViewProps } from '@lostgradient/schema-view/components/schema-view/index.ts';
 
 export { default as ScrollArea } from '@lostgradient/scroll-area/components/scroll-area/index.ts';
 export type {
@@ -1078,11 +1087,14 @@ export type {
   SectionHeadingProps,
 } from '@lostgradient/section-heading/components/section-heading/index.ts';
 
-export { default as Segment } from './components/segment/index.ts';
-export type { SegmentCurrentToken, SegmentProps } from './components/segment/index.ts';
+export { default as Segment } from '@lostgradient/segmented-control/components/segment/index.ts';
+export type {
+  SegmentCurrentToken,
+  SegmentProps,
+} from '@lostgradient/segmented-control/components/segment/index.ts';
 
-export { default as SegmentedControl } from './components/segmented-control/index.ts';
-export type { SegmentedControlProps } from './components/segmented-control/index.ts';
+export { default as SegmentedControl } from '@lostgradient/segmented-control/components/segmented-control/index.ts';
+export type { SegmentedControlProps } from '@lostgradient/segmented-control/components/segmented-control/index.ts';
 
 export { default as Select } from '@lostgradient/select/components/select/index.ts';
 export type {
@@ -1202,7 +1214,7 @@ export type {
   SourceDiffViewerVariant,
 } from '@lostgradient/source-diff-viewer/components/source-diff-viewer/index.ts';
 
-export { default as StackedListItem } from './components/stacked-list-item/index.ts';
+export { default as StackedListItem } from '@lostgradient/data-list/components/stacked-list-item/index.ts';
 export type {
   StackedListItemAction,
   StackedListItemDensity,
@@ -1214,7 +1226,7 @@ export type {
   StackedListItemStatusPlacement,
   StackedListItemTitleLines,
   StackedListItemTone,
-} from './components/stacked-list-item/index.ts';
+} from '@lostgradient/data-list/components/stacked-list-item/index.ts';
 
 export { default as StackedSections } from '@lostgradient/stacked-sections/components/stacked-sections/index.ts';
 export type {
@@ -1328,16 +1340,16 @@ export type {
 export { default as Surface } from '@lostgradient/surface/components/surface/index.ts';
 export type { SurfaceProps, SurfaceTone } from '@lostgradient/surface/components/surface/index.ts';
 
-export { default as Tab } from './components/tab/index.ts';
-export type { TabProps } from './components/tab/index.ts';
+export { default as Tab } from '@lostgradient/tabs/components/tab/index.ts';
+export type { TabProps } from '@lostgradient/tabs/components/tab/index.ts';
 
-export { default as TabList } from './components/tab-list/index.ts';
-export type { TabListProps } from './components/tab-list/index.ts';
+export { default as TabList } from '@lostgradient/tabs/components/tab-list/index.ts';
+export type { TabListProps } from '@lostgradient/tabs/components/tab-list/index.ts';
 
-export { default as TabPanel } from './components/tab-panel/index.ts';
-export type { TabPanelProps } from './components/tab-panel/index.ts';
+export { default as TabPanel } from '@lostgradient/tabs/components/tab-panel/index.ts';
+export type { TabPanelProps } from '@lostgradient/tabs/components/tab-panel/index.ts';
 
-export { default as Table } from './components/table/index.ts';
+export { default as Table } from '@lostgradient/table/components/table/index.ts';
 export type {
   SortDirection,
   TableColumnSizing,
@@ -1348,25 +1360,28 @@ export type {
   TableSectionContext,
   TableSort,
   TableVerticalAlign,
-} from './components/table/index.ts';
+} from '@lostgradient/table/components/table/index.ts';
 
-export { default as TableBody } from './components/table-body/index.ts';
-export type { TableBodyProps } from './components/table-body/index.ts';
+export { default as TableBody } from '@lostgradient/table/components/table-body/index.ts';
+export type { TableBodyProps } from '@lostgradient/table/components/table-body/index.ts';
 
-export { default as TableCell } from './components/table-cell/index.ts';
-export type { TableCellProps } from './components/table-cell/index.ts';
+export { default as TableCell } from '@lostgradient/table/components/table-cell/index.ts';
+export type { TableCellProps } from '@lostgradient/table/components/table-cell/index.ts';
 
 export { default as TagInput } from '@lostgradient/tag-input/components/tag-input/index.ts';
 export type { TagInputProps } from '@lostgradient/tag-input/components/tag-input/index.ts';
 
-export { default as TableHeader } from './components/table-header/index.ts';
-export type { TableHeaderProps } from './components/table-header/index.ts';
+export { default as TableHeader } from '@lostgradient/table/components/table-header/index.ts';
+export type { TableHeaderProps } from '@lostgradient/table/components/table-header/index.ts';
 
-export { default as TableHeaderCell } from './components/table-header-cell/index.ts';
-export type { TableHeaderCellProps } from './components/table-header-cell/index.ts';
+export { default as TableHeaderCell } from '@lostgradient/table/components/table-header-cell/index.ts';
+export type { TableHeaderCellProps } from '@lostgradient/table/components/table-header-cell/index.ts';
 
-export { default as TableRow } from './components/table-row/index.ts';
-export type { TableRowProps, TableRowSelectionProps } from './components/table-row/index.ts';
+export { default as TableRow } from '@lostgradient/table/components/table-row/index.ts';
+export type {
+  TableRowProps,
+  TableRowSelectionProps,
+} from '@lostgradient/table/components/table-row/index.ts';
 
 export { default as TableOfContents } from '@lostgradient/table-of-contents/components/table-of-contents/index.ts';
 export type {
@@ -1374,8 +1389,12 @@ export type {
   TableOfContentsProps,
 } from '@lostgradient/table-of-contents/components/table-of-contents/index.ts';
 
-export { default as Tabs } from './components/tabs/index.ts';
-export type { TabsContext, TabsOrientation, TabsProps } from './components/tabs/index.ts';
+export { default as Tabs } from '@lostgradient/tabs/components/tabs/index.ts';
+export type {
+  TabsContext,
+  TabsOrientation,
+  TabsProps,
+} from '@lostgradient/tabs/components/tabs/index.ts';
 
 export { default as Text } from '@lostgradient/text/components/text/index.ts';
 export type {
@@ -1519,13 +1538,13 @@ export type {
   VirtualListScrollToIndexOptions,
 } from '@lostgradient/virtual-list/components/virtual-list/index.ts';
 
-export { default as VideoPlayer } from './components/video-player/index.ts';
+export { default as VideoPlayer } from '@lostgradient/media-player/components/video-player/index.ts';
 export type {
   VideoPlayerActionsContext,
   VideoPlayerChapter,
   VideoPlayerMarker,
   VideoPlayerProps,
-} from './components/video-player/index.ts';
+} from '@lostgradient/media-player/components/video-player/index.ts';
 
 export { default as VideoThumbnail } from './components/video-thumbnail/index.ts';
 export type { VideoThumbnailProps } from './components/video-thumbnail/index.ts';

@@ -13,11 +13,11 @@
    */
   import type { Snippet } from 'svelte';
 
-  import DurationField from '../duration-field/duration-field.svelte';
+  import DurationField from '@lostgradient/duration-field/components/duration-field/duration-field.svelte';
   import FormSection from '@lostgradient/form-section/components/form-section/form-section.svelte';
   import NumberInput from '@lostgradient/number-input/components/number-input/number-input.svelte';
-  import Segment from '../segment/segment.svelte';
-  import SegmentedControl from '../segmented-control/segmented-control.svelte';
+  import Segment from '@lostgradient/segmented-control/components/segment/segment.svelte';
+  import SegmentedControl from '@lostgradient/segmented-control/components/segmented-control/segmented-control.svelte';
   import SettingRow from '@lostgradient/setting-row/components/setting-row/setting-row.svelte';
   import SchemaForm from './schema-form.svelte';
 

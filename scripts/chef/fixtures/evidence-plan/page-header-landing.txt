@@ -34,9 +34,9 @@ components/core/src/components/approval-card/approval-card.types.ts
 components/core/src/components/metadata-separators.test.ts
 components/navigation-bar/src/components/navigation-bar/navigation-bar-responsive-css.test.ts
 components/navigation-bar/src/components/navigation-bar/navigation-bar.css
-components/core/src/components/page-header/page-header-variants.test.ts
-components/core/src/components/page-header/page-header.css
-components/core/src/components/page-header/page-header.svelte
+components/page-header/src/components/page-header/page-header-variants.test.ts
+components/page-header/src/components/page-header/page-header.css
+components/page-header/src/components/page-header/page-header.svelte
 components/side-navigation/src/components/side-navigation/side-navigation.css
 components/side-navigation/src/components/side-navigation/side-navigation.test.ts
 components/side-navigation/src/components/sidebar/sidebar-rail-labels.test.ts

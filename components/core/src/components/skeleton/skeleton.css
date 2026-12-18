@@ -1,8 +1,8 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 /* A list placeholder's rows are a StackedListItem's own layout and status dot, in their classes. */
-@import '../stacked-list-item/stacked-list-item.css';
+@import '@lostgradient/data-list/components/stacked-list-item/stacked-list-item.css';
 @import '@lostgradient/status-dot/components/status-dot/status-dot.css';
-@import '../table/table.css';
+@import '@lostgradient/table/components/table/table.css';
 @layer cinder.components {
   /* ========================================
  * SKELETON

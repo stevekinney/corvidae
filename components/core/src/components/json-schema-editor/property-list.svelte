@@ -39,7 +39,7 @@
   import { default as Badge } from '@lostgradient/badge/components/badge/index.ts';
   import { default as Collapsible } from '@lostgradient/collapsible/components/collapsible/index.ts';
   import { default as Dropdown } from '@lostgradient/dropdown/components/dropdown/index.ts';
-  import { default as Table } from '../table/index.ts';
+  import { default as Table } from '@lostgradient/table/components/table/index.ts';
   import Input from '@lostgradient/input/components/input/input.svelte';
   import PropertyEditor from './property-editor.svelte';
   import { calculatePropertyValidationErrorCount } from './property-list-validation.ts';

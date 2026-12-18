@@ -8,7 +8,7 @@ setupHappyDom();
 
 const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
 const { default: CommandPaletteFixture } =
-  await import('@lostgradient/cinder/test/fixtures/command-palette-fixture.svelte');
+  await import('@lostgradient/command-palette/test/fixtures/command-palette-fixture.svelte');
 
 afterEach(() => {
   cleanup();

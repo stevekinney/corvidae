@@ -8,12 +8,12 @@
  *   bun scripts/generate-table-stack-css.ts && bunx prettier --write src/components/table/table.css
  */
 
-import { stylesheetStackRules } from '../src/components/table/table-stack.test-support.ts';
+import { stylesheetStackRules } from '@lostgradient/table/components/table/table-stack.test-support.ts';
 
 const BEGIN = '/* BEGIN GENERATED STACK RULES */';
 const END = '/* END GENERATED STACK RULES */';
 
-const path = new URL('../src/components/table/table.css', import.meta.url);
+const path = new URL('../../table/src/components/table/table.css', import.meta.url);
 
 /** `css` with the generated block between its markers replaced by `generated`. */
 function withGeneratedStackRules(css: string, generated: string): string {

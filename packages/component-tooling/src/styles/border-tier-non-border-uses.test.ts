@@ -248,7 +248,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/chip/src/components/chip/chip.css': [
     { declaration: 'var(--cinder-border-strong) 65%', category: 'mix' },
   ],
-  'components/core/src/components/color-field/color-field.css': [
+  'components/color-field/src/components/color-field/color-field.css': [
     { declaration: 'var(--cinder-border) 45%,', category: 'area', audit: 'color-field' },
     { declaration: 'var(--cinder-border) 55%,', category: 'area', audit: 'color-field' },
   ],
@@ -277,7 +277,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     { declaration: 'background-color: var(--cinder-border-muted);', category: 'hairline' },
     { declaration: 'background-color: var(--cinder-border-strong);', category: 'hairline' },
   ],
-  'components/core/src/components/command-palette/command-palette.css': [
+  'components/command-palette/src/components/command-palette/command-palette.css': [
     {
       declaration: 'background: var(--cinder-border-contrast);',
       category: 'area',
@@ -315,7 +315,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/kbd/src/components/kbd/kbd.css': [
     { declaration: 'box-shadow: inset 0 -1px 0 var(--cinder-border-muted);', category: 'hairline' },
   ],
-  'components/core/src/components/_internal/media-controls.css': [
+  'components/media-player/src/components/_internal/media-controls.css': [
     {
       declaration: 'background-color: var(--cinder-border-contrast);',
       category: 'area',
@@ -352,7 +352,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'resizable-panels',
     },
   ],
-  'components/core/src/components/run-step-timeline/run-step-timeline.css': [
+  'components/run-step-timeline/src/components/run-step-timeline/run-step-timeline.css': [
     // The item's connector and the rail-through segment past a nested row: both 1px wide.
     {
       declaration: 'background: var(--cinder-border-muted);',
@@ -381,7 +381,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   ],
   // COR-2312: the selected and pressed segment's 1px ring, drawn as an inset shadow so the
   // segment keeps its size. It sits directly on the raised pill, so it composites once.
-  'components/core/src/components/segmented-control/segmented-control.css': [
+  'components/segmented-control/src/components/segmented-control/segmented-control.css': [
     {
       declaration: 'inset 0 0 0 1px var(--cinder-border-contrast);',
       category: 'hairline',

@@ -17,11 +17,11 @@
   import Input from '@lostgradient/input/components/input/input.svelte';
   import JsonEditor from '@lostgradient/json-editor/components/json-editor/json-editor.svelte';
   import NumberInput from '@lostgradient/number-input/components/number-input/number-input.svelte';
-  import Segment from '../segment/segment.svelte';
+  import Segment from '@lostgradient/segmented-control/components/segment/segment.svelte';
   import SchemaFormNamedControl from './schema-form-named-control.svelte';
   import SettingRow from '@lostgradient/setting-row/components/setting-row/setting-row.svelte';
   import TagInput from '@lostgradient/tag-input/components/tag-input/tag-input.svelte';
-  import SegmentedControl from '../segmented-control/segmented-control.svelte';
+  import SegmentedControl from '@lostgradient/segmented-control/components/segmented-control/segmented-control.svelte';
   import Select from '@lostgradient/select/components/select/select.svelte';
   import Toggle from '@lostgradient/toggle/components/toggle/toggle.svelte';
 
@@ -48,7 +48,7 @@
   import SchemaFormChips from './schema-form-chips.svelte';
   import SchemaFormReadOnly from './schema-form-read-only.svelte';
   import SchemaFormSecret from './schema-form-secret.svelte';
-  import DurationField from '../duration-field/duration-field.svelte';
+  import DurationField from '@lostgradient/duration-field/components/duration-field/duration-field.svelte';
   import { focusFirstProblem } from '@lostgradient/form/components/form/focus-first-problem.ts';
   import SchemaFormJsonPanel from './schema-form-json-panel.svelte';
   import SchemaFormRecord from './schema-form-record.svelte';

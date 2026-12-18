@@ -44,40 +44,40 @@
     "grid-template-columns: repeat(3, 16rem)",
     "inline-size: 12rem"
   ],
-  "components/core/src/components/phone-input/phone-input-sizing.fixture.svelte": [
+  "components/phone-input/src/components/phone-input/phone-input-sizing.fixture.svelte": [
     "inline-size: 15rem",
     "max-inline-size: 28rem"
   ],
   "components/radio-group/src/components/radio-group/radio-group.fixture.svelte": [
     "inline-size: 16rem"
   ],
-  "components/core/src/components/run-step-timeline/run-step-timeline-connectors.fixture.svelte": [
+  "components/run-step-timeline/src/components/run-step-timeline/run-step-timeline-connectors.fixture.svelte": [
     "grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr))"
   ],
-  "components/core/src/components/schema-view/schema-view-anatomy.fixture.svelte": [
+  "components/schema-view/src/components/schema-view/schema-view-anatomy.fixture.svelte": [
     "max-inline-size: 56rem"
   ],
-  "components/core/src/components/segmented-control/segmented-control.fixture.svelte": [
+  "components/segmented-control/src/components/segmented-control/segmented-control.fixture.svelte": [
     "inline-size: 280px"
   ],
   "components/side-navigation/src/components/side-navigation/side-navigation.fixture.svelte": [
     "inline-size: 18rem"
   ],
-  "components/core/src/components/stacked-list-item/stacked-list-item-meta-compact.fixture.svelte": [
+  "components/data-list/src/components/stacked-list-item/stacked-list-item-meta-compact.fixture.svelte": [
     "inline-size: min(38rem, 100%)"
   ],
-  "components/core/src/components/stacked-list-item/stacked-list-item-trailing.fixture.svelte": [
+  "components/data-list/src/components/stacked-list-item/stacked-list-item-trailing.fixture.svelte": [
     "inline-size: 20rem",
     "inline-size: 360px"
   ],
-  "components/core/src/components/stacked-list-item/stacked-list-item-wrap-meta.fixture.svelte": [
+  "components/data-list/src/components/stacked-list-item/stacked-list-item-wrap-meta.fixture.svelte": [
     "inline-size: 20rem"
   ],
-  "components/core/src/components/stacked-list-item/stacked-list-item.fixture.svelte": [
+  "components/data-list/src/components/stacked-list-item/stacked-list-item.fixture.svelte": [
     "inline-size: 20rem"
   ],
-  "components/core/src/components/table/table.fixture.svelte": ["max-inline-size: 42rem"],
-  "components/core/src/components/tabs/tabs.fixture.svelte": ["max-inline-size: 36rem"],
+  "components/table/src/components/table/table.fixture.svelte": ["max-inline-size: 42rem"],
+  "components/tabs/src/components/tabs/tabs.fixture.svelte": ["max-inline-size: 36rem"],
   "components/toggle/src/components/toggle/toggle-alignment.fixture.svelte": ["inline-size: 16rem"],
   "testing/browser-fixtures/src/fixtures/a2ui-a2a-part.svelte": ["max-inline-size: 32rem"],
   "testing/browser-fixtures/src/fixtures/action-row.svelte": ["max-inline-size: 28rem"],

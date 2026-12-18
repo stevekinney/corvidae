@@ -62,7 +62,7 @@ function declared(css: string, selector: string, property: string): string {
 }
 
 test('table rows inherit Table cell padding, line height, and selection sizing', async () => {
-  expect(skeleton).toContain("@import '../table/table.css';");
+  expect(skeleton).toContain("@import '@lostgradient/table/components/table/table.css';");
   const source = await sheet('./skeleton.svelte');
   expect(source).toContain('<Table fit {selectable}');
   expect(source).toContain('<TableRow selectionDisabled>');
@@ -135,7 +135,9 @@ describe('the list placeholder is as tall as a two-line StackedListItem', () => 
     ]) {
       expect(markup, name).toContain(name);
     }
-    expect(skeleton).toContain("@import '../stacked-list-item/stacked-list-item.css';");
+    expect(skeleton).toContain(
+      "@import '@lostgradient/data-list/components/stacked-list-item/stacked-list-item.css';",
+    );
     // The row's own phone form: the status leads line two at the row's width.
     expect(stackedListItem).toMatch(
       /'leading title title time trailing'\s*'leading status line line trailing'/,

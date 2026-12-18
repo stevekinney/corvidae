@@ -128,7 +128,7 @@ describe('DropdownTrigger', () => {
   // icon-only trigger is square there and outside a header.
   test('in a header the trigger is a compact Button, and an icon-only trigger is square', async () => {
     const { default: HeaderFixture } =
-      await import('@lostgradient/cinder/test/fixtures/dropdown-trigger-header-fixture.svelte');
+      await import('@lostgradient/page-header/test/fixtures/dropdown-trigger-header-fixture.svelte');
     const { container } = render(HeaderFixture);
     const inHeader = requiredInstance(container.querySelector('.in-header'), HTMLElement);
     const button = requiredInstance(

@@ -1,3 +1,4 @@
+import { describeDuration } from '@lostgradient/duration-field/components/duration-field/duration-units.ts';
 import {
   compileInterpreted,
   dedupeInterpreterErrors,
@@ -6,7 +7,6 @@ import {
   type InterpreterError,
   type InterpreterKnownDraft,
 } from '@lostgradient/foundation/utilities/json-schema-interpreter.ts';
-import { describeDuration } from '../duration-field/duration-units.ts';
 import {
   isMillisecondsField,
   isRecord,

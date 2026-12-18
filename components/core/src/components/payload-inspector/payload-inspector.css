@@ -5,9 +5,9 @@
 @import '@lostgradient/copy-button/components/copy-button/copy-button.css';
 @import '@lostgradient/inline-loading/components/inline-loading/inline-loading.css';
 @import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
-@import '../segmented-control/segmented-control.css';
+@import '@lostgradient/segmented-control/components/segmented-control/segmented-control.css';
 @import '@lostgradient/source-diff-viewer/components/source-diff-viewer/source-diff-viewer.css';
-@import '../table/table.css';
+@import '@lostgradient/table/components/table/table.css';
 @import '@lostgradient/tooltip/components/tooltip/tooltip.css';
 
 @layer cinder.components {

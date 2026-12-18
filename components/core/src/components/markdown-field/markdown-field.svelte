@@ -16,8 +16,8 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Markdown from '../markdown/markdown.svelte';
-  import Segment from '../segment/segment.svelte';
-  import SegmentedControl from '../segmented-control/segmented-control.svelte';
+  import Segment from '@lostgradient/segmented-control/components/segment/segment.svelte';
+  import SegmentedControl from '@lostgradient/segmented-control/components/segmented-control/segmented-control.svelte';
   import Toolbar from '@lostgradient/toolbar/components/toolbar/toolbar.svelte';
   import ToolbarGroup from '@lostgradient/toolbar/components/toolbar/toolbar-group.svelte';
 

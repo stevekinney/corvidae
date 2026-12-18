@@ -264,12 +264,12 @@ describe('direct test selection', () => {
       'packages/weft/src/a.test.ts',
     ];
     const exists = present(
-      'components/core/src/components/data-list/data-list.types.ts',
+      'components/data-list/src/components/data-list/data-list.types.ts',
       ...testPaths,
     );
     expect(
       directTests(
-        ['components/core/src/components/data-list/data-list.types.ts'],
+        ['components/data-list/src/components/data-list/data-list.types.ts'],
         exists,
         new Map(),
         testPaths,
@@ -299,7 +299,7 @@ describe('direct test selection', () => {
       'components/core/src/manifest.test.ts',
     ],
     [
-      'components/core/src/components/stacked-list-item/stacked-list-item.css',
+      'components/data-list/src/components/stacked-list-item/stacked-list-item.css',
       'components/core/src/components/skeleton/skeleton-footprint.test.ts',
     ],
     [

@@ -1,7 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
-import type { DataListGroup } from '../data-list/data-list.types.ts';
+import type { DataListGroup } from '@lostgradient/data-list/components/data-list/data-list.types.ts';
 
 /** State a `list` snippet receives for the row it renders. */
 export type ListDetailRowContext = {

@@ -73,39 +73,39 @@
       "id": "segmented-control-scrolls-never-wraps",
       "decision": "A SegmentedControl is as wide as its options and no wider, never wraps, and scrolls sideways with no scrollbar when it runs out of room; the scroll box hands the options' focus-ring room back with a matching negative margin, and the selected segment draws a 1px contrast-tier ring.",
       "kind": "owner",
-      "source": "COR-2312; components/core/src/components/segmented-control/segmented-control.css; components/core/src/components/segmented-control/segmented-control-width.test.ts",
+      "source": "COR-2312; components/segmented-control/src/components/segmented-control/segmented-control.css; components/segmented-control/src/components/segmented-control/segmented-control-width.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-11",
       "subject": "SegmentedControl",
       "meta": {
         "rows": [284],
-        "pinnedBy": "components/core/src/components/segmented-control/segmented-control-width.test.ts"
+        "pinnedBy": "components/segmented-control/src/components/segmented-control/segmented-control-width.test.ts"
       }
     },
     {
       "id": "segmented-control-overflow-select-opt-in",
       "decision": "With overflow=\"select\" a single-choice SegmentedControl draws the same options as a Select when its segments do not fit, and returns to the strip when the room is there; the default overflow is scroll.",
       "kind": "owner",
-      "source": "COR-2181; components/core/src/components/segmented-control/segmented-control.types.ts; components/core/src/components/segmented-control/README.md",
+      "source": "COR-2181; components/segmented-control/src/components/segmented-control/segmented-control.types.ts; components/segmented-control/src/components/segmented-control/README.md",
       "decidedBy": "owner",
       "decidedAt": "2026-11-18",
       "subject": "SegmentedControl overflow",
       "meta": {
         "rows": [284],
-        "pinnedBy": "components/core/src/components/segmented-control/segmented-control-overflow.test.ts"
+        "pinnedBy": "components/segmented-control/src/components/segmented-control/segmented-control-overflow.test.ts"
       }
     },
     {
       "id": "segmented-control-stacks-when-not-fit",
       "decision": "A horizontal SegmentedControl whose options do not fit the room it has falls back to a stacked radio list, one full-width option per row, instead of cutting the last option off; a density=\"toolbar\" control never stacks.",
       "kind": "owner",
-      "source": "COR-2448 AC3; components/core/src/components/segmented-control/segmented-control-fit.test.ts; components/core/src/components/segmented-control/README.md",
+      "source": "COR-2448 AC3; components/segmented-control/src/components/segmented-control/segmented-control-fit.test.ts; components/segmented-control/src/components/segmented-control/README.md",
       "decidedBy": "owner",
       "decidedAt": "2026-11-17",
       "subject": "SegmentedControl stacked form",
       "meta": {
         "rows": [287],
-        "pinnedBy": "components/core/src/components/segmented-control/segmented-control-fit.test.ts"
+        "pinnedBy": "components/segmented-control/src/components/segmented-control/segmented-control-fit.test.ts"
       }
     },
     {
@@ -125,27 +125,27 @@
       "id": "page-header-phone-title-full-row",
       "decision": "On a narrow PageHeader (container under 32rem) the title takes the full row; an inline status drops under it, every action but the create plus drops to its own row, and the plus stays beside the title.",
       "kind": "owner",
-      "source": "Owner decision reversing COR-2337; components/core/src/components/page-header/page-header.css; components/core/src/components/page-header/page-header.test.ts",
+      "source": "Owner decision reversing COR-2337; components/page-header/src/components/page-header/page-header.css; components/page-header/src/components/page-header/page-header.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-11",
       "conditions": ["width: container under 32rem"],
       "subject": "PageHeader",
       "meta": {
         "rows": [296],
-        "pinnedBy": "components/core/src/components/page-header/page-header.test.ts"
+        "pinnedBy": "components/page-header/src/components/page-header/page-header.test.ts"
       }
     },
     {
       "id": "page-header-create-primary-plus",
       "decision": "The PageHeader create action is a primary icon-only plus whose label is only its accessible name and hover title (secondary under a full-page error, drawn last in the actions region).",
       "kind": "owner",
-      "source": "Owner, 2026-12-15, cited in components/core/src/components/page-header/page-header.test.ts (create action describe block)",
+      "source": "Owner, 2026-12-15, cited in components/page-header/src/components/page-header/page-header.test.ts (create action describe block)",
       "decidedBy": "owner",
       "decidedAt": "2026-12-15",
       "subject": "PageHeader create action",
       "meta": {
         "rows": [297],
-        "pinnedBy": "components/core/src/components/page-header/page-header.test.ts"
+        "pinnedBy": "components/page-header/src/components/page-header/page-header.test.ts"
       }
     },
     {
@@ -165,13 +165,13 @@
       "id": "data-list-row-hairline-inset",
       "decision": "A DataList draws a quiet hairline between its rows, inset to the row's text, and none after the last row of a list or group: the one exception to \"no rules inside groups\".",
       "kind": "owner",
-      "source": "Owner delegated decision, 2026-11-25; components/core/src/components/data-list/data-list.css (Row separators); components/core/src/components/data-list/data-list-separators.test.ts",
+      "source": "Owner delegated decision, 2026-11-25; components/data-list/src/components/data-list/data-list.css (Row separators); components/data-list/src/components/data-list/data-list-separators.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-25",
       "subject": "DataList row separators",
       "meta": {
         "rows": [121, 122],
-        "pinnedBy": "components/core/src/components/data-list/data-list-separators.test.ts"
+        "pinnedBy": "components/data-list/src/components/data-list/data-list-separators.test.ts"
       }
     },
     {

@@ -1,0 +1,7 @@
+/* The stylesheets of `@lostgradient/table`, in Cinder's cascade order. */
+@import '../components/table-body/table-body.css';
+@import '../components/table-cell/table-cell.css';
+@import '../components/table-header-cell/table-header-cell.css';
+@import '../components/table-header/table-header.css';
+@import '../components/table-row/table-row.css';
+@import '../components/table/table.css';

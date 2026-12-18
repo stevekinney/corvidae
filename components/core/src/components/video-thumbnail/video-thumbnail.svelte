@@ -7,7 +7,7 @@
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
-  import { isPlayableMediaSource } from '../_internal/media-player-state.svelte.ts';
+  import { isPlayableMediaSource } from '@lostgradient/media-player/components/_internal/media-player-state.svelte.ts';
   import { VideoOff } from '@lostgradient/foundation/components/icons/index.ts';
   import { seekToPosterFrame } from '@lostgradient/foundation/components/_internal/poster-frame.ts';
   import type { VideoThumbnailProps } from './video-thumbnail.types.ts';

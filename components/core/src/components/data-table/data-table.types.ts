@@ -1,9 +1,13 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
-import type { DataListGroup } from '../data-list/data-list.types.ts';
-import type { TableCellProps } from '../table-cell/table-cell.types.ts';
-import type { TableColumnSizing, TableDensity, TableSort } from '../table/table.types.ts';
+import type { DataListGroup } from '@lostgradient/data-list/components/data-list/data-list.types.ts';
+import type { TableCellProps } from '@lostgradient/table/components/table-cell/table-cell.types.ts';
+import type {
+  TableColumnSizing,
+  TableDensity,
+  TableSort,
+} from '@lostgradient/table/components/table/table.types.ts';
 
 /**
  * A generic record type representing a single data row.
