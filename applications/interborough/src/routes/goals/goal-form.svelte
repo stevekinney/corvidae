@@ -272,16 +272,18 @@
           options={agentOptions}
         />
       </div>
-      <NumberInput
-        id={GOAL_FIELD_IDS.attempts}
-        label={copy.maximumAttemptsLabel}
-        description={copy.maximumAttemptsDescription}
-        min={MINIMUM_ATTEMPTS}
-        error={problems.attempts ?? ''}
-        disabled={locked}
-        readonly={busy}
-        bind:value={form.maximumAttempts}
-      />
+      <div class="ib-goal-form__attempts">
+        <NumberInput
+          id={GOAL_FIELD_IDS.attempts}
+          label={copy.maximumAttemptsLabel}
+          description={copy.maximumAttemptsDescription}
+          min={MINIMUM_ATTEMPTS}
+          error={problems.attempts ?? ''}
+          disabled={locked}
+          readonly={busy}
+          bind:value={form.maximumAttempts}
+        />
+      </div>
     </div>
 
     {#if notStarted !== undefined}
@@ -362,6 +364,14 @@
 
   .ib-goal-form__agent {
     flex: 1 1 14rem;
+    min-inline-size: 0;
+  }
+
+  /* The attempt limit's description is as wide as its text, up to a reading width, and a number is
+     only ten characters wide. Its column is the width of that reading line, so the words sit inside
+     the form beside the agent when there is room and under it when there is not. */
+  .ib-goal-form__attempts {
+    flex: 0 1 20rem;
     min-inline-size: 0;
   }
 

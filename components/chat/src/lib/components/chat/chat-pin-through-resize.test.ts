@@ -351,10 +351,7 @@ describe('Chat — where a transcript rests is read from its layout, whatever or
   });
 
   test('with no fade it rests from its start too, and under the default surface with the fade at its true end', () => {
-    for (const props of [
-      { scrollFadeVisible: false },
-      { scrollFadeVisible: false, surfaceMode: 'transparent' },
-    ]) {
+    for (const props of [{}, { surfaceMode: 'transparent' }]) {
       const { state, boxChanged, rowChanged, layOut, rowGrows } = renderChat(
         { scrollHeight: 300, clientHeight: 400, scrollTop: 0 },
         props,

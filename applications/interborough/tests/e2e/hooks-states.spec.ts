@@ -543,7 +543,7 @@ test.describe('/hooks: the hooks list states', () => {
 
         await expect(row.locator('[data-status-word]')).toHaveAttribute(
           'data-status-word',
-          "Can't load",
+          'Can’t load',
         );
         await expect(row).toContainText('When a run fails, start the Weekly cleanup workflow');
         await captureForDesignReview(page, {
@@ -591,11 +591,15 @@ test.describe('/hooks: the hooks list states', () => {
           .getBoundingClientRect();
         return {
           cut: line.scrollHeight > line.clientHeight + 1,
+          scrollHeight: line.scrollHeight,
+          clientHeight: line.clientHeight,
+          display: getComputedStyle(line).display,
+          overflow: getComputedStyle(line).overflowY,
           titleInset: title.left - heading.left,
           countInset: count.left - heading.left,
         };
       });
-      expect(fit.cut).toBe(false);
+      expect(fit.cut, `at ${width}px ${JSON.stringify(fit)}`).toBe(false);
       expect(Math.abs(fit.titleInset)).toBeLessThanOrEqual(1);
       expect(Math.abs(fit.countInset)).toBeLessThanOrEqual(1);
       // A linked row owns the native tooltip: its full title and its redacted line two (COR-2227).

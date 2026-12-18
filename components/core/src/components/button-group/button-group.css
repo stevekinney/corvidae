@@ -40,6 +40,9 @@
   .cinder-button-group
     > [data-cinder-button-group-item]:not(.cinder-button, button, .cinder-input-field) {
     display: flex;
+    /* A Tooltip's wrapper is only as wide as its trigger elsewhere; in a group it takes the
+       column's width like every other member, so a vertical group stays one straight column. */
+    inline-size: auto;
   }
 
   .cinder-button-group

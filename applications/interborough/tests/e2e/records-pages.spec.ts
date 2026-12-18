@@ -41,7 +41,7 @@ const RUNS_ONLY_TONES = {
 
 /** The word only Workflows says besides the seven: a file the Bureau cannot use (COR-2021). */
 const WORKFLOWS_ONLY_TONES = {
-  "Can't load": 'danger',
+  'Can’t load': 'danger',
 } as const;
 
 /**

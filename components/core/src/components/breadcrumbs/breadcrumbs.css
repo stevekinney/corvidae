@@ -43,7 +43,7 @@
     font-size: var(--cinder-text-sm);
     /* The type scale's 20px line for 13px text, as the navigation rows use: the page's 1.5 would
        make every crumb a 19.5px box whose centre sits on a half pixel beside the selector. */
-    line-height: 1.5385;
+    line-height: 1.25rem;
     color: var(--cinder-text-muted);
     /* A long trail never wraps to a second row: earlier ancestors fold into the "…" menu
      (`maxVisible`), and what is left clips with an ellipsis. */
@@ -305,9 +305,22 @@
     }
   }
 
-  /* The popover is always anchored to its trigger (sheetBelow is off): the full title is short
-     read-only text, and a bottom sheet left it far from the control that opened it, with no
-     visible way to close it. */
+  /* A docked sheet already prints the popover's label as its title, and a text-only popover holds
+     that same label: the title steps aside so the text shows once, on one left edge. (The title is
+     aria-hidden, so nothing is lost to assistive technology.) */
+  .cinder-popover[data-cinder-sheet='docked']:has(.cinder-breadcrumbs__popover-text)
+    > .cinder-popover__sheet-title {
+    display: none;
+  }
+
+  /* With the title gone, the text's first line shares the row with the sheet's own Close button
+     (the docked sheet draws one), so it stops short of it. */
+  .cinder-popover[data-cinder-sheet='docked'] .cinder-breadcrumbs__popover-text {
+    padding-inline-end: calc(var(--_cinder-popover-close-size) + var(--cinder-space-1));
+  }
+
+  /* On a phone the full title docks as a bottom sheet with Copy session ID inside it (COR-2438
+     16g): the sheet draws its own Close control. */
   .cinder-breadcrumbs__popover-text {
     margin: 0;
     max-inline-size: 24rem;

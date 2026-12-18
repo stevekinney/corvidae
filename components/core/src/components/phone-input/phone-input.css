@@ -40,9 +40,8 @@
      keeps both on one line instead of stacking them. */
   .cinder-phone-input {
     display: grid;
-    /* The country column never narrows below 6.5rem, wide enough for "GB +44", so the divider and
-       the number sit at one x position whichever country a stacked field has chosen. */
-    grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr);
+    /* The country column hugs its text, not a fixed column (owner review, 2026-11-13). */
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: stretch;
   }
 

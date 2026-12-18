@@ -699,7 +699,7 @@ test('a worker name longer than the heading wraps and keeps its Copy button insi
         })(),
       ).size,
       inside: box.left >= pane.left && box.right <= pane.right,
-      textSize: Number.parseFloat(getComputedStyle(heading).fontSize),
+      textSize: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
       iconHeight: icon.getBoundingClientRect().height,
       buttonHeight: box.height,
       borderWidth: getComputedStyle(button).borderBlockStartWidth,
@@ -720,8 +720,9 @@ test('a worker name longer than the heading wraps and keeps its Copy button insi
   expect(fits.besideTheName).toBe(true);
   expect(fits.onTheFirstRow).toBe(true);
   expect(fits.pageFits).toBe(true);
+  // A Copy button is a 24px box around a one-rem glyph, whatever size the name beside it is.
   expect(fits.iconHeight).toBeCloseTo(fits.textSize, 1);
-  expect(fits.buttonHeight).toBeCloseTo(fits.textSize, 1);
+  expect(fits.buttonHeight).toBeCloseTo(fits.textSize * 1.5, 1);
   expect(fits.borderWidth).toBe('0px');
   await captureForDesignReview(page, {
     route: '/health/workers',

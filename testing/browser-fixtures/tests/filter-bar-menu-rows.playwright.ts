@@ -92,7 +92,7 @@ test.describe('FilterBar menu rows on a phone', () => {
         menu.evaluate((element) => {
           const rect = element.getBoundingClientRect();
           const removes = [...element.querySelectorAll('.cinder-filter-bar__chip-remove')];
-          return (
+          const fits =
             element.scrollWidth <= element.clientWidth &&
             document.documentElement.scrollWidth <= document.documentElement.clientWidth &&
             removes.every((button) => {
@@ -103,11 +103,49 @@ test.describe('FilterBar menu rows on a phone', () => {
                 target.top >= rect.top &&
                 target.bottom <= rect.bottom
               );
-            })
-          );
+            });
+          if (fits) return 'fits';
+          return JSON.stringify({
+            menu: [rect.left, rect.right, rect.top, rect.bottom],
+            menuScroll: [element.scrollWidth, element.clientWidth],
+            page: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+            // Hiding each element in turn names the ones whose box (pseudo-elements and transforms
+            // included) is what makes the page wider than the viewport.
+            culprits: [...document.querySelectorAll('body *')]
+              .filter((candidate) => {
+                const target = candidate as HTMLElement;
+                const before = target.style.display;
+                target.style.display = 'none';
+                const narrower =
+                  document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+                target.style.display = before;
+                return narrower;
+              })
+              // The innermost ones: an ancestor of a culprit is only on the way to it.
+              .filter((candidate, _index, all) =>
+                all.every((other) => other === candidate || !candidate.contains(other)),
+              )
+              .slice(0, 6)
+              .map((candidate) => {
+                const before = getComputedStyle(candidate, '::before');
+                const after = getComputedStyle(candidate, '::after');
+                return `${candidate.tagName.toLowerCase()}.${String(candidate.getAttribute('class')).slice(0, 60)} ${JSON.stringify(candidate.getBoundingClientRect())} before ${before.content} ${before.position} ${before.left} ${before.width} ${before.transform} after ${after.content} ${after.position} ${after.left} ${after.width} ${after.transform}`;
+              }),
+            scrollers: [...document.querySelectorAll('body, body *')]
+              .filter((candidate) => candidate.scrollWidth > candidate.clientWidth + 0.5)
+              .slice(0, 6)
+              .map(
+                (candidate) =>
+                  `${candidate.tagName.toLowerCase()}.${String(candidate.getAttribute('class')).slice(0, 50)} ${candidate.scrollWidth}/${candidate.clientWidth}`,
+              ),
+            removes: removes.map((button) => {
+              const target = button.getBoundingClientRect();
+              return [target.left, target.right, target.top, target.bottom];
+            }),
+          });
         }),
       )
-      .toBe(true);
+      .toBe('fits');
   });
 });
 

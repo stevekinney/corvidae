@@ -344,8 +344,10 @@ test.describe('Home on the sample world, with something waiting on you', () => {
     expect(openBox!.y + openBox!.height).toBeLessThanOrEqual(
       spotlightBox!.y + spotlightBox!.height + 1,
     );
+    // A link pads its words by 4px a side for the focus ring and takes the room back through
+    // negative margins, so its box ends 4px past the edge its words end on.
     expect(
-      Math.abs(openBox!.x + openBox!.width - (listBox!.x + listBox!.width)),
+      Math.abs(openBox!.x + openBox!.width - 4 - (listBox!.x + listBox!.width)),
     ).toBeLessThanOrEqual(1);
     // The link is quieter than the Spotlight and the section headings: small regular text.
     const [linkSize, headingSize] = await Promise.all([

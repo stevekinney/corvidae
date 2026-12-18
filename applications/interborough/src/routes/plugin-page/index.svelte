@@ -144,6 +144,7 @@
          tall, and with the page's gap the panel starts within 96 pixels of the header's top (PL8-15). -->
     <PageHeader
       title={page.title}
+      titleLines={2}
       headingLevel={1}
       {...pluginTitle === undefined ? {} : { description: fromPlugin }}
     />

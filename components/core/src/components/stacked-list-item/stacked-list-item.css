@@ -133,6 +133,10 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
+    /* A title that runs past its lines ends in an ellipsis, which the clamp draws; saying so here
+       is what lets a reader of the box (a link's padded edge counts toward its scroll width) tell
+       a title that is cut with an ellipsis from one that is cut off. */
+    text-overflow: ellipsis;
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-snug);
     color: var(--cinder-text-default);

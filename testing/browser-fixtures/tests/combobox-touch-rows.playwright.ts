@@ -109,14 +109,26 @@ for (const width of [320, 375]) {
         expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
         const listbox = await openList(page, id);
         const panel = page.locator(`#${id}-panel`);
-        await expect(panel).toHaveAttribute('data-cinder-sheet', 'docked');
-        const { left, right } = await panel.evaluate((element) => {
-          const { left, right } = element.getBoundingClientRect();
-          return { left, right };
-        });
-        expect(Math.abs(left)).toBeLessThanOrEqual(0.5);
-        // The docked sheet spans the viewport (COR-2922).
-        expect(Math.abs(width - right)).toBeLessThanOrEqual(0.5);
+        if (id === 'touch-picker') {
+          // Only a picker docks to the bottom edge on a phone; a typed field keeps its list
+          // anchored under the input at every width.
+          await expect(panel).toHaveAttribute('data-cinder-sheet', 'docked');
+          const { left, right } = await panel.evaluate((element) => {
+            const { left, right } = element.getBoundingClientRect();
+            return { left, right };
+          });
+          expect(Math.abs(left)).toBeLessThanOrEqual(0.5);
+          // The docked sheet spans the viewport (COR-2922).
+          expect(Math.abs(width - right)).toBeLessThanOrEqual(0.5);
+        } else {
+          await expect(panel).not.toHaveAttribute('data-cinder-sheet', /.*/u);
+          const { left, right } = await panel.evaluate((element) => {
+            const { left, right } = element.getBoundingClientRect();
+            return { left, right };
+          });
+          expect(left).toBeGreaterThanOrEqual(-0.5);
+          expect(right).toBeLessThanOrEqual(width + 0.5);
+        }
         expect(await listbox.evaluate((list) => list.scrollWidth <= list.clientWidth)).toBe(true);
 
         for (const option of await listbox.getByRole('option').all()) {

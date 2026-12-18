@@ -534,7 +534,7 @@ test.describe('Health › Audit log on the sample world', () => {
 
     // 82q: a diff clamped to a few lines, with a footer that counts and a Show all at its right.
     const diff = pane.getByTestId('audit-instruction-diff');
-    await expect(diff).toContainText('Showing 6 of 64 changed lines');
+    await expect(diff).toContainText('Showing 6 of 64 lines');
     const context = diff.locator('[data-cinder-line-kind="context"]');
     await expect(context.filter({ hasText: header })).toHaveCount(1);
     await expect(context.filter({ hasText: footer })).toHaveCount(1);

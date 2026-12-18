@@ -550,7 +550,7 @@ test.describe('a file that cannot load', () => {
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     const root = detail(page);
     await expect(root.getByRole('heading', { level: 1 })).toHaveText(id);
-    await expect(root.getByTestId('workflow-state')).toContainText("Can't load");
+    await expect(root.getByTestId('workflow-state')).toContainText('Can’t load');
     await expect(root.getByTestId('workflow-problem')).toContainText(
       WORKFLOW_COPY.page.problem.located(`${id}.json`, 3, WORKFLOW_COPY.page.problem.expectedComma),
     );

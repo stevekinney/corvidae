@@ -243,13 +243,17 @@ describe('PageHeader', () => {
     expect(slots[1]?.querySelector('.cinder-page-header__create')).toBeNull();
   });
 
-  test('compact actions paint at the small height in a narrow header and on a touch pointer', () => {
-    expect(stylesheet).toMatch(
-      /@container cinder-page-header \(max-width: 40rem\) \{\s*\.cinder-page-header__actions \{\s*--_cinder-compact-control-height: var\(--_cinder-painted-height-sm\);/,
-    );
-    expect(stylesheet).toMatch(
-      /@media \(pointer: coarse\) \{\s*\.cinder-page-header__actions \{\s*--_cinder-compact-control-height: var\(--_cinder-painted-height-sm\);/,
-    );
+  test('a one-line title clips, so its ellipsis draws and a long word never widens the header', () => {
+    const rule = /\[data-cinder-title-lines='1'\] \.cinder-page-header__title \{[^}]*\}/.exec(
+      stylesheet,
+    )?.[0];
+    expect(rule).toContain('white-space: nowrap;');
+    expect(rule).toContain('overflow: hidden;');
+    expect(rule).toContain('text-overflow: ellipsis;');
+  });
+
+  test('compact actions stay 24px at every width and pointer, so a switch and a button share a height', () => {
+    expect(stylesheet).not.toMatch(/--_cinder-compact-control-height\s*:/);
   });
 
   test('the breadcrumb trail never claims more inline size than the header', () => {

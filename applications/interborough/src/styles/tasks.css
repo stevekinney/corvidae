@@ -483,7 +483,8 @@
   flex-direction: column;
   gap: var(--cinder-space-2);
   min-width: 0;
-  padding: var(--cinder-space-4);
+  /* The words start where a payload inspector's label starts: its header pads 12px in. */
+  padding: var(--cinder-space-4) var(--cinder-space-3);
   border: 1px solid var(--cinder-border-muted);
   border-radius: var(--cinder-radius-lg);
   background: var(--cinder-surface);

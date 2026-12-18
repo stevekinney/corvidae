@@ -15,7 +15,11 @@
       variant="section"
       reason="Requires scope: storage:admin"
       requirement="storage:admin"
-    />
+    >
+      {#snippet actions()}
+        <Button label="See your scopes" />
+      {/snippet}
+    </AccessGate>
   </section>
   <section id="example-mount-inline-toggle">
     <div data-access-gate-toggle-anchor>

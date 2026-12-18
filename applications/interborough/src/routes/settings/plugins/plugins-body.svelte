@@ -668,6 +668,9 @@
     justify-content: space-between;
     gap: var(--cinder-space-2);
     padding-block: var(--cinder-space-2);
+    /* A Link carries its focus-ring room as padding handed back by an equal negative margin, so its
+       box ends that far past its words: this keeps the box inside the frame, which clips. */
+    padding-inline-end: var(--cinder-space-1);
   }
 
   .ib-plugins__heading {

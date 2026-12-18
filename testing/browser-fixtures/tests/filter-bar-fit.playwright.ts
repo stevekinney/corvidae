@@ -346,6 +346,20 @@ for (const pointer of [
                 {
                   kind,
                   height: box.height,
+                  probes: touchTargets
+                    .map((target) => {
+                      const targetBox = target.getBoundingClientRect();
+                      const x = targetBox.left + targetBox.width / 2;
+                      const y = targetBox.top + targetBox.height / 2;
+                      const describe = (found: Element | null) =>
+                        found === null
+                          ? 'nothing'
+                          : `${found.tagName.toLowerCase()}.${found.getAttribute('class')?.split(' ')[0] ?? ''}`;
+                      return `box ${Math.round(targetBox.height)}h: above ${describe(
+                        document.elementFromPoint(x, y - halfTouchTarget),
+                      )}, below ${describe(document.elementFromPoint(x, y + lastInside))}`;
+                    })
+                    .join('; '),
                   tallEnough:
                     touchTargets.length > 0 &&
                     touchTargets.every((target) => {
@@ -378,7 +392,10 @@ for (const pointer of [
             `${control.kind} height`,
           ).toBeLessThanOrEqual(1);
           if (pointer.touch) {
-            expect(control.tallEnough, `${control.kind} hit area is 44px tall`).toBe(true);
+            expect(
+              control.tallEnough,
+              `${control.kind} hit area is 44px tall (${control.probes})`,
+            ).toBe(true);
             expect(control.wideEnough, `${control.kind} hit area is 44px wide`).toBe(true);
           }
         }
@@ -483,6 +500,22 @@ test.describe('FilterBar folded Status select at 200% text (WCAG 1.4.4)', () => 
     // A bar about as wide as the select needs for its value alone, not for "Status:" as well.
     await setBarWidth(bar, 220);
     await expect(bar).toHaveAttribute('data-cinder-layout', 'narrow');
+    const geometry = await bar.evaluate((element) => {
+      const select = element.querySelector('.cinder-filter-bar__segments-select');
+      const text = element.querySelector(
+        '.cinder-filter-bar__segments-select .cinder-select__text',
+      );
+      const prefix = text?.querySelector('.cinder-select__prefix');
+      const value = text?.querySelector('.cinder-select__value');
+      const width = (part: Element | null | undefined): number =>
+        Math.round((part?.getBoundingClientRect().width ?? -1) * 10) / 10;
+      const rows = (part: Element | null | undefined): string => {
+        const box = part?.getBoundingClientRect();
+        return box === undefined ? 'none' : `${Math.round(box.top)}..${Math.round(box.bottom)}`;
+      };
+      return `bar ${width(element)} select ${width(select)} text ${width(text)} ${rows(text)} prefix ${width(prefix)} ${rows(prefix)} value ${width(value)} ${rows(value)} flow ${text === null || text === undefined ? '' : getComputedStyle(text).flexFlow}`;
+    });
+    console.log(`status select geometry: ${geometry}`);
     await expect.poll(() => statusTrigger(bar).then((state) => state.prefixShown)).toBe(false);
     expect(await statusTrigger(bar)).toMatchObject({
       valueText: 'All 19',

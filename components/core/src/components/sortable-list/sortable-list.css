@@ -73,7 +73,9 @@
   .cinder-sortable-list-editor-row__header {
     display: flex;
     align-items: center;
-    gap: var(--cinder-space-2);
+    /* The label starts within a pixel of the edge the table headers under the row start at, not
+       3px past it, which reads as a mistake rather than a decision. */
+    gap: var(--cinder-space-1);
   }
 
   .cinder-sortable-list-editor-row__position {

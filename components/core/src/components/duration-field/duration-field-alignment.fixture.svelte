@@ -1,6 +1,14 @@
 <script lang="ts">
   import { DurationField, type DurationUnit } from './index.ts';
 
+  /** Units shown by their short labels, as a select with no room for words offers them. */
+  const SHORT_UNITS: readonly DurationUnit[] = [
+    { value: 's', label: 's', milliseconds: 1000 },
+    { value: 'min', label: 'min', milliseconds: 60_000 },
+    { value: 'h', label: 'h', milliseconds: 3_600_000 },
+    { value: 'd', label: 'd', milliseconds: 86_400_000 },
+  ];
+
   /** Units spelled out, as a workflow step's wait offers them: the widest unit select in use. */
   const WORD_UNITS: readonly DurationUnit[] = [
     { value: 'seconds', label: 'seconds', milliseconds: 1000 },
@@ -47,7 +55,9 @@
       value={null}
     />
   </div>
-  <!-- The same row with a number that may be unset: "Not set" is whole beside the unit. -->
+  <!-- The same row with a number that may be unset: "Not set" is whole beside the unit. A touch
+       screen draws "Not set" at 16px and the steppers at 36px each, so a 254px card holds the
+       number beside a unit shown by its short label, not by its word. -->
   <div
     class="duration-field-alignment__row duration-field-alignment__row--phone-card"
     data-testid="phone-card-not-set"
@@ -55,6 +65,9 @@
     <DurationField
       id="phone-card-not-set-duration"
       label="Timeout"
+      size="sm"
+      units={SHORT_UNITS}
+      unit="min"
       value={null}
       placeholder="Not set"
     />

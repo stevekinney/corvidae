@@ -58,7 +58,7 @@ test.describe('floating surfaces escape component containment', () => {
       .locator('body > .cinder-popover__portal-scope > .cinder-popover .cinder-combobox__empty')
       .first();
     await expect(emptyState).toBeVisible();
-    await expect(emptyState).toHaveText('No results');
+    await expect(emptyState).toHaveText('No results for “not-a-fruit”');
   });
 
   test('MultiSelect listbox panel portals outside a clipping ancestor', async ({ page }) => {

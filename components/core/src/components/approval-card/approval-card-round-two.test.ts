@@ -27,12 +27,14 @@ function declarationsFor(selectorPattern: RegExp, within?: RegExp): Map<string, 
 }
 
 describe('ApprovalCard round two', () => {
-  test('row layout buttons reach 44px in a card narrower than 32rem', () => {
+  test('row layout buttons keep their painted height in a card narrower than 32rem, so Deny, Approve and Add note share a height', () => {
     const rule = declarationsFor(
       /^\.cinder-approval-card__row-actions \.cinder-button:is\(/,
       /inline-size < 32rem/,
     );
-    expect(rule.get('min-block-size')).toBe('var(--cinder-touch-target-min)');
+    // The 44px target is the Button's hit-area pseudo-element, not a taller face.
+    expect(rule.has('min-block-size')).toBe(false);
+    expect(rule.get('min-inline-size')).toBe('var(--cinder-touch-target-min)');
   });
 
   test('a command and its code block wrap inside the card instead of widening it', () => {

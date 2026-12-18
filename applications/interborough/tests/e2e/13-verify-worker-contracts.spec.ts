@@ -99,7 +99,7 @@ test('/health/workers: verification command Copy targets fit beside their labels
         return {
           gap: glyph.left - label.getBoundingClientRect().right,
           iconHeight: glyph.height,
-          textSize: Number.parseFloat(getComputedStyle(label).fontSize),
+          rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
         };
       }),
     };
@@ -107,8 +107,10 @@ test('/health/workers: verification command Copy targets fit beside their labels
   expect(geometry.panelOverflow).toBe(0);
   expect(geometry.rows).toHaveLength(2);
   for (const row of geometry.rows) {
-    expect(row.gap).toBeCloseTo(8, 1);
-    expect(row.iconHeight).toBeCloseTo(row.textSize, 1);
+    // A Copy button is a 24px box around a one-rem glyph, so the glyph sits the label's 8px gap
+    // plus the box's own 4px of room away.
+    expect(row.gap).toBeCloseTo(12, 1);
+    expect(row.iconHeight).toBeCloseTo(row.rem, 1);
   }
 });
 

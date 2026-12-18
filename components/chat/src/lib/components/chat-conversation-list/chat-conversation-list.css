@@ -58,20 +58,18 @@
     cursor: pointer;
   }
 
+  /* The open conversation also carries an accent bar at the inline start, so it is told from a
+   * hovered row by more than a faint tint, and is still told apart without colour contrast. The bar
+   * is the row's own inline-start border, not a positioned pseudo-element: Bun lowers a logical
+   * inset to a :lang() switch on a Cinder selector, and a border keeps its direction without one.
+   * The padding gives back the width the thicker border takes, so the text does not move. */
   .cinder-chat-conversation-list__button[data-cinder-conversation-selected] {
     background: var(--cinder-surface-hover);
     border-color: transparent;
-  }
-
-  /* The open conversation also carries an accent bar at the inline start, so it is told from a
-   * hovered row by more than a faint tint, and is still told apart without colour contrast. */
-  .cinder-chat-conversation-list__button[data-cinder-conversation-selected]::before {
-    content: '';
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 0;
-    inline-size: var(--cinder-ring-width);
-    background: var(--cinder-accent-solid);
+    border-inline-start: var(--cinder-ring-width) solid var(--cinder-accent-solid);
+    padding-inline-start: calc(
+      var(--cinder-space-3) + var(--cinder-border-width) - var(--cinder-ring-width)
+    );
   }
 
   @media (hover: hover) {

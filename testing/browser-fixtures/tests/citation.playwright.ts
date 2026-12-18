@@ -132,6 +132,17 @@ for (const viewport of viewports) {
         const rtl = style.direction === 'rtl';
         const box = surface.getBoundingClientRect();
         const title = element.querySelector('.cinder-citation__title')!.getBoundingClientRect();
+        // In the sheet the body gives up its own inline padding and the rows keep their inset, so
+        // the words start where the heading above the list starts.
+        const heading = element
+          .closest('.cinder-popover__sheet')
+          ?.querySelector('.cinder-drawer__title')
+          ?.getBoundingClientRect();
+        if (heading)
+          return {
+            surface: rtl ? heading.right : heading.left,
+            title: rtl ? title.right : title.left,
+          };
         return rtl
           ? {
               surface:

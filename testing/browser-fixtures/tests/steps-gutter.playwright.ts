@@ -138,11 +138,23 @@ for (const { width, colorScheme } of [
         if (!focusedLabel) throw new Error('Missing focused step label');
         expect(focus.matchesFocusVisible).toBe(true);
         expect(focus.ringOutsetPx).toBeGreaterThan(0);
-        expect(Math.abs(focus.anchor.left - focus.marker.right - space3)).toBeLessThanOrEqual(
+        // The label keeps its gutter from the marker. The anchor pads its words inline for the focus
+        // ring and hands the room back at the start, so the ring starts before the label and the
+        // label does not move.
+        expect(Math.abs(focusedLabel.x - focus.marker.right - space3)).toBeLessThanOrEqual(
           TRACK_TOLERANCE,
         );
-        expect(Math.abs(focus.anchor.top - focus.marker.top)).toBeLessThanOrEqual(TRACK_TOLERANCE);
-        expect(Math.abs(focusedLabel.x - focus.anchor.left)).toBeLessThanOrEqual(TRACK_TOLERANCE);
+        expect(focus.anchor.left).toBeLessThan(focusedLabel.x);
+        // On touch the anchor is a 44px hit area around a 24px marker, so it starts above the
+        // marker by half the difference and still holds it.
+        expect(
+          focus.marker.top - focus.anchor.top,
+          `anchor ${JSON.stringify(focus.anchor)}, marker ${JSON.stringify(focus.marker)}`,
+        ).toBeGreaterThanOrEqual(-TRACK_TOLERANCE);
+        expect(focus.marker.top - focus.anchor.top).toBeLessThanOrEqual(
+          (44 - (focus.marker.bottom - focus.marker.top)) / 2 + TRACK_TOLERANCE,
+        );
+        expect(focus.anchor.bottom).toBeGreaterThanOrEqual(focus.marker.bottom - TRACK_TOLERANCE);
       }
     });
   });

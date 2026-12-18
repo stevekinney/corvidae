@@ -37,23 +37,9 @@
   {
     "route": "/agents/:agent/access",
     "width": 375,
-    "pointer": "fine",
-    "rule": "edge-near-miss",
-    "subject": "label.cinder-form-field__label and p.cinder-form-field__description"
-  },
-  {
-    "route": "/agents/:agent/access",
-    "width": 375,
     "pointer": "touch",
     "rule": "edge-near-miss",
     "subject": "code.ib-access-row__identifier and span.cinder-breadcrumbs__current"
-  },
-  {
-    "route": "/agents/:agent/access",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "edge-near-miss",
-    "subject": "label.cinder-form-field__label and p.cinder-form-field__description"
   },
   {
     "route": "/agents/:agent/access",
@@ -61,13 +47,6 @@
     "pointer": "fine",
     "rule": "edge-near-miss",
     "subject": "code.ib-access-row__identifier and code.ib-access-row__identifier"
-  },
-  {
-    "route": "/agents/:agent/access",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "edge-near-miss",
-    "subject": "label.cinder-form-field__label and p.cinder-form-field__description"
   },
   {
     "route": "/capabilities/connect",
@@ -245,20 +224,6 @@
     "subject": "div.cinder-stacked-list-item__line-two and div.cinder-stacked-list-item__trailing"
   },
   {
-    "route": "/schedules/:schedule",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "edge-near-miss",
-    "subject": "h3.ib-schedule-card__title and time.cinder-timeline-item__time"
-  },
-  {
-    "route": "/schedules/:schedule",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "edge-near-miss",
-    "subject": "h3.ib-schedule-card__title and time.cinder-timeline-item__time"
-  },
-  {
     "route": "/settings",
     "width": 375,
     "pointer": "touch",
@@ -404,27 +369,6 @@
     "pointer": "fine",
     "rule": "control-height-mismatch",
     "subject": "input.cinder-tag-input__input and div.cinder-search-field"
-  },
-  {
-    "route": "/workflows/:workflow/runs/:run",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "edge-near-miss",
-    "subject": "span.cinder-payload-inspector__label and span.cinder-status-dot__label"
-  },
-  {
-    "route": "/workflows/:workflow/runs/:run",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "edge-near-miss",
-    "subject": "span.cinder-payload-inspector__label and span.cinder-status-dot__label"
-  },
-  {
-    "route": "/workflows/:workflow/runs/:run",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "edge-near-miss",
-    "subject": "span.cinder-payload-inspector__label and p.cinder-text"
   },
   {
     "route": "/workflows/new",

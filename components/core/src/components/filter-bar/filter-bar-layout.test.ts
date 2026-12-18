@@ -134,7 +134,8 @@ afterAll(() => {
 const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
 const { flushSync } = await import('svelte');
 const { default: FilterBar } = await import('./filter-bar.svelte');
-const { declarationsFor } = await import('@lostgradient/component-tooling/test/css.ts');
+const { atRuleDeclarationsFor, declarationsFor } =
+  await import('@lostgradient/component-tooling/test/css.ts');
 
 function setViewport(width: number): void {
   viewportWidth = width;
@@ -527,4 +528,13 @@ test('an applied chip changes colour under the pointer, like an unapplied one', 
     '.cinder-filter-bar__chip[data-cinder-applied]:not([data-cinder-disabled]):hover',
   );
   expect(hover.get('background')).toBe('var(--cinder-accent-soft-background-hover)');
+});
+
+test('the applied line holds the room its last chip remove control hit area hangs into on touch', () => {
+  const css = readFileSync(new URL('./filter-bar.css', import.meta.url), 'utf8');
+  expect(
+    atRuleDeclarationsFor(css, 'media', '(any-pointer: coarse)', '.cinder-filter-bar__applied').get(
+      'padding-inline-end',
+    ),
+  ).toBe('var(--cinder-space-4)');
 });

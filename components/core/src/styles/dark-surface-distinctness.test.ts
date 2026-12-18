@@ -26,12 +26,12 @@ function rule(source: string, selector: string): string {
   return source.slice(open + 1, close);
 }
 
-describe('filled controls draw the page-coloured gap before the focus ring', () => {
-  test('a focused FloatingAction uses the filled gap, not the zero ring offset', async () => {
+describe('a focused FloatingAction keeps its quiet on-accent ring (COR-1498)', () => {
+  test('a focused FloatingAction uses the ring offset, with no filled gap', async () => {
     const source = await css('../components/floating-action/floating-action.css');
     const focus = rule(source, '.cinder-floating-action:focus-visible {');
-    expect(focus).toContain('var(--_cinder-focus-ring-filled-gap) var(--cinder-ring-offset-color)');
-    expect(focus).not.toContain('var(--cinder-ring-offset)');
+    expect(focus).toContain('var(--cinder-ring-offset) var(--cinder-ring-offset-color)');
+    expect(focus).not.toContain('var(--_cinder-focus-ring-filled-gap)');
   });
 });
 

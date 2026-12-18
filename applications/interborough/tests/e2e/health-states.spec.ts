@@ -713,8 +713,9 @@ test('a deployment with a remote worker that stopped answering lists it second, 
   const section = page.getByRole('combobox', { name: 'Section' });
   await expect(section).toBeVisible();
   await section.click();
-  await expect(page.getByRole('option', { name: 'Workers 1 needs attention' })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'Storage 1 needs attention' })).toBeVisible();
+  // The collapsed select carries a tab's count inside the option's own label.
+  await expect(page.getByRole('option', { name: 'Workers (1 needs attention)' })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Storage (1 needs attention)' })).toBeVisible();
   await page.keyboard.press('Escape');
   await resizeAndSettle(page, { width: 1280, height: 900 });
   // The checks say the same four problems.

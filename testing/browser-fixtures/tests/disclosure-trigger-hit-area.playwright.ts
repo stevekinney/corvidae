@@ -28,13 +28,15 @@ async function target(page: Page, size: number) {
   }, size);
 }
 
-test('keeps its compact face while a fine-pointer edge press reaches the 24px target', async ({
+test('paints a box of at least 24px under a fine pointer, and an edge press reaches it', async ({
   page,
 }) => {
   await open(page);
   expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(false);
   const geometry = await target(page, 24);
-  expect(geometry.face.height).toBeLessThan(24);
+  // The trigger pads its words by 4px a side, so the painted box is itself the 24px target
+  // (WCAG 2.5.8) and a hover surface shows where it is.
+  expect(geometry.face.height).toBeGreaterThanOrEqual(24);
   await page.mouse.click(geometry.top.x, geometry.top.y);
   await expect(page.locator(TRIGGER)).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByTestId('fixture-input-schema')).toBeVisible();

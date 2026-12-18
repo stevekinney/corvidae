@@ -1,6 +1,7 @@
 /**
- * A stacked ListDetail grows with its content, but a parent that gives it a height bounds it: at
- * 375px the audit log's rows spilled out of a 24rem box and painted over the examples beneath it.
+ * A stacked ListDetail follows the page: it grows with its content and holds no scroll box of its
+ * own, so a phone never has a second, inner scroll, and a pane laid out beside the open one never
+ * becomes a sideways scroll or a cut-off region (the chats page and the plugins page at 375px).
  * Asserted against the CSS source, as happy-dom computes no layout.
  */
 import { describe, expect, test } from 'bun:test';
@@ -9,8 +10,8 @@ import { parse, type Rule } from 'postcss';
 
 const stylesheet = readFileSync(new URL('./list-detail.css', import.meta.url), 'utf8');
 
-describe('stacked ListDetail honours a height its parent gives it', () => {
-  test('the root is capped at its parent and scrolls inside the cap', () => {
+describe('stacked ListDetail follows the page', () => {
+  test('the root grows with its content and has no scroll box', () => {
     let declarations: Record<string, string> | undefined;
     parse(stylesheet).walkRules((rule: Rule) => {
       if (
@@ -24,7 +25,9 @@ describe('stacked ListDetail honours a height its parent gives it', () => {
       }
     });
     expect(declarations?.['block-size']).toBe('auto');
-    expect(declarations?.['max-block-size']).toBe('100%');
-    expect(declarations?.['overflow-y']).toBe('auto');
+    expect(declarations?.['max-block-size']).toBeUndefined();
+    expect(declarations?.['overflow']).toBeUndefined();
+    expect(declarations?.['overflow-x']).toBeUndefined();
+    expect(declarations?.['overflow-y']).toBeUndefined();
   });
 });

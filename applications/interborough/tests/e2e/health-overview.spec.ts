@@ -400,7 +400,7 @@ test.describe('the sample world', () => {
         }
         if (width === 375) {
           // On a phone the live switch is in the Filter sheet, on its Live updates row.
-          await main.getByRole('button', { name: /^Filter/ }).click();
+          await main.getByRole('button', { name: /^Filter(?! by )/ }).click();
           const liveRow = page.locator('.cinder-filter-bar__menu-row', {
             hasText: /^\s*Live updates/,
           });

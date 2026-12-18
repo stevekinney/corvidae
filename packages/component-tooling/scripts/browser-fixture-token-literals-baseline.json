@@ -175,7 +175,6 @@
   ],
   "testing/browser-fixtures/src/fixtures/tabs.svelte": ["max-inline-size: 36rem"],
   "testing/browser-fixtures/src/fixtures/theme-surfaces.svelte": ["max-inline-size: 48rem"],
-  "testing/browser-fixtures/src/fixtures/timeline.svelte": ["inline-size: 20rem"],
   "testing/browser-fixtures/src/fixtures/token-computation.svelte": ["max-inline-size: 48rem"],
   "testing/browser-fixtures/src/fixtures/tooltip.svelte": [
     "height: 18rem",

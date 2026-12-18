@@ -160,7 +160,7 @@
             {#if removable}
               <Button
                 type="button"
-                variant="ghost"
+                variant="ghost-danger"
                 size="sm"
                 iconOnly
                 class="cinder-file-upload__row-action"

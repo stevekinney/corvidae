@@ -134,11 +134,12 @@ for (const [density, blockToken, inlineToken, bodyBlockToken, bodyInlineToken] o
     await expect(header).toHaveCSS('background-color', expected.backdrop);
 
     await sort.hover();
-    const hover = await sort.evaluate((element) => getComputedStyle(element).backgroundColor);
+    // The hover tint fills the whole header cell, not just the button inside its padding.
+    const hover = await cell.evaluate((element) => getComputedStyle(element).backgroundColor);
     await wrapper.evaluate((element) => {
       element.style.setProperty('--cinder-table-header-background', 'var(--cinder-surface-raised)');
     });
-    await expect(sort).not.toHaveCSS('background-color', hover);
+    await expect(cell).not.toHaveCSS('background-color', hover);
 
     await sort.click();
     await expect(cell).toHaveAttribute('aria-sort', 'ascending');

@@ -13,16 +13,22 @@ function entry(slug: 'meter' | 'sparkbar') {
   return { value, fixture };
 }
 
-/** Resolves the indicator through the rendered theme, matching CSS's serialized color syntax. */
-function renderedWarningIndicator(page: Page): Promise<string> {
-  return page.evaluate(() => {
+/**
+ * Resolves the indicator through the rendered theme, matching CSS's serialized color syntax. A
+ * `share` resolves that percentage of it over transparent, as the Meter's zone tints are drawn.
+ */
+function renderedWarningIndicator(page: Page, share?: number): Promise<string> {
+  return page.evaluate((percent) => {
     const probe = document.createElement('span');
-    probe.style.backgroundColor = 'var(--cinder-status-warning-indicator)';
+    probe.style.backgroundColor =
+      percent === undefined
+        ? 'var(--cinder-status-warning-indicator)'
+        : `color-mix(in oklch, var(--cinder-status-warning-indicator) ${percent}%, transparent)`;
     document.body.append(probe);
     const color = getComputedStyle(probe).backgroundColor;
     probe.remove();
     return color;
-  });
+  }, share);
 }
 
 for (const theme of ['light', 'dark'] as const) {
@@ -44,10 +50,15 @@ for (const theme of ['light', 'dark'] as const) {
     const fill = meter.locator('.cinder-meter__fill');
     const band = meter.locator('.cinder-meter__segment--state-low');
     await expect(meter).toBeVisible();
-    await expect(band).toHaveCSS('opacity', '0.32');
+    // The zone is a tint of the indicator in its own background, a third of it in light and about
+    // twice that in dark, rather than the indicator faded by opacity.
+    await expect(band).toHaveCSS('opacity', '1');
     const indicator = await renderedWarningIndicator(page);
     await expect(fill).toHaveCSS('background-color', indicator);
-    await expect(band).toHaveCSS('background-color', indicator);
+    await expect(band).toHaveCSS(
+      'background-color',
+      await renderedWarningIndicator(page, theme === 'light' ? 32 : 60),
+    );
     await testInfo.attach(`meter-warning-indicator-${theme}`, {
       body: await meter.screenshot(),
       contentType: 'image/png',

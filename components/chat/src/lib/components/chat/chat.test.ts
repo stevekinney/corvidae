@@ -369,24 +369,14 @@ describe('Chat — basic render', () => {
 });
 
 describe('Chat — scrollFadeVisible', () => {
-  test('is on by default, so a message cut at the scroller edge never ends in a flat line', () => {
+  test('is off by default — no scroll-fade classes on the timeline', () => {
     const conversation = createConversation({ id: 'conversation-fade-default' });
     const { container } = render(Chat, {
       props: { id: 'chat-fade-default', conversation },
     });
     const timeline = container.querySelector('.chat-timeline');
-    expect(timeline?.classList.contains('cinder-_scroll-fade')).toBe(true);
-    expect(timeline?.classList.contains('cinder-_scroll-fade-start')).toBe(true);
-  });
-
-  test('scrollFadeVisible={false} turns the fade off', () => {
-    const conversation = createConversation({ id: 'conversation-fade-off' });
-    const { container } = render(Chat, {
-      props: { id: 'chat-fade-off', conversation, scrollFadeVisible: false },
-    });
-    const timeline = container.querySelector('.chat-timeline');
     expect(timeline?.classList.contains('cinder-_scroll-fade')).toBe(false);
-    expect(timeline?.classList.contains('chat-timeline-mask-fade')).toBe(false);
+    expect(timeline?.classList.contains('cinder-_scroll-fade-start')).toBe(false);
   });
 
   test('adds BOTH block-edge fade classes to the timeline when enabled in default surface mode', () => {

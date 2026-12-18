@@ -61,9 +61,10 @@ test('Markdown headings step down from the page scale and framed blocks share on
       return getComputedStyle(probe).fontSize;
     };
     const tokenSizes = {
-      h1: tokenSize('--cinder-text-xl'),
-      h2: tokenSize('--cinder-text-lg'),
-      h3: tokenSize('--cinder-text-base'),
+      h1: tokenSize('--cinder-text-2xl'),
+      h2: tokenSize('--cinder-text-xl'),
+      h3: tokenSize('--cinder-text-lg'),
+      h4: tokenSize('--cinder-text-base'),
     };
     probe.style.fontWeight = 'var(--cinder-font-semibold)';
     const semiboldWeight = getComputedStyle(probe).fontWeight;
@@ -98,8 +99,11 @@ test('Markdown headings step down from the page scale and framed blocks share on
   expect(metrics.headingSizes['h1']).toBe(metrics.tokenSizes['h1']);
   expect(metrics.editorHeadingSize).not.toBe(metrics.tokenSizes['h1']);
   expect(metrics.headingSizes['h2']).toBe(metrics.tokenSizes['h2']);
-  for (const level of ['h3', 'h4', 'h5', 'h6']) {
-    expect(metrics.headingSizes[level]).toBe(metrics.tokenSizes['h3']);
+  // The scale is 20, 18, 16, then body-size semibold for the deeper levels.
+  expect(metrics.headingSizes['h3']).toBe(metrics.tokenSizes['h3']);
+  expect(metrics.headingWeights['h3']).toBe(metrics.semiboldWeight);
+  for (const level of ['h4', 'h5', 'h6']) {
+    expect(metrics.headingSizes[level]).toBe(metrics.tokenSizes['h4']);
     expect(metrics.headingWeights[level]).toBe(metrics.semiboldWeight);
   }
   expect(Math.abs(metrics.cellTextStart - metrics.codeTextStart)).toBeLessThanOrEqual(0.5);

@@ -894,6 +894,16 @@
       [data-cinder-pressed]
     ) {
     background: var(--cinder-fill-disabled);
+  }
+
+  /* Its flat edge gives way to the focus ring while the segment has keyboard focus: an unavailable
+     choice stays focusable, and a focused control must show where focus is. */
+  .cinder-segmented-control:not([data-cinder-variant='tablist'])
+    .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):is(
+      [data-cinder-selected],
+      [data-cinder-current],
+      [data-cinder-pressed]
+    ):not(:focus-visible) {
     box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled);
   }
 
