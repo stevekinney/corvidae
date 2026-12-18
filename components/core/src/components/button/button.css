@@ -150,8 +150,8 @@
     font-size: var(--cinder-button-font-size-xs);
     padding: var(--cinder-button-padding-y-xs) var(--cinder-button-padding-x-xs);
     min-height: var(--cinder-button-height-xs);
-    border-radius: min(var(--cinder-button-radius-xs), var(--cinder-space-5));
-    --_cinder-button-corner: min(var(--cinder-button-radius-xs), var(--cinder-space-5));
+    border-radius: var(--cinder-button-radius-xs);
+    --_cinder-button-corner: var(--cinder-button-radius-xs);
     --_cinder-button-padding-y: var(--cinder-button-padding-y-xs);
   }
 
@@ -161,8 +161,8 @@
     font-size: var(--cinder-button-font-size-sm);
     padding: var(--cinder-button-padding-y-sm) var(--cinder-button-padding-x-sm);
     min-height: var(--cinder-button-height-sm);
-    border-radius: min(var(--cinder-button-radius-sm), var(--cinder-space-5));
-    --_cinder-button-corner: min(var(--cinder-button-radius-sm), var(--cinder-space-5));
+    border-radius: var(--cinder-button-radius-sm);
+    --_cinder-button-corner: var(--cinder-button-radius-sm);
     --_cinder-button-padding-y: var(--cinder-button-padding-y-sm);
   }
 
@@ -171,11 +171,10 @@
     font-size: var(--cinder-button-font-size-md);
     padding: var(--cinder-button-padding-y-md) var(--cinder-button-padding-x-md);
     min-height: var(--cinder-button-height-md);
-    /* The pill radius is capped at 20px. A single line is at most 40px tall, so every size is still
-       a full pill, but a label that wraps to three lines stays a rounded rectangle and not a blob.
-       The corner a badge inside follows is the same capped radius. */
-    border-radius: min(var(--cinder-button-radius-md), var(--cinder-space-5));
-    --_cinder-button-corner: min(var(--cinder-button-radius-md), var(--cinder-space-5));
+    /* A Button is a pill (COR-2310, COR-2312): the radius token is the whole radius. The corner a
+       badge inside follows is the same radius. */
+    border-radius: var(--cinder-button-radius-md);
+    --_cinder-button-corner: var(--cinder-button-radius-md);
     --_cinder-button-padding-y: var(--cinder-button-padding-y-md);
   }
 
@@ -184,8 +183,8 @@
     font-size: var(--cinder-button-font-size-lg);
     padding: var(--cinder-button-padding-y-lg) var(--cinder-button-padding-x-lg);
     min-height: var(--cinder-button-height-lg);
-    border-radius: min(var(--cinder-button-radius-lg), var(--cinder-space-5));
-    --_cinder-button-corner: min(var(--cinder-button-radius-lg), var(--cinder-space-5));
+    border-radius: var(--cinder-button-radius-lg);
+    --_cinder-button-corner: var(--cinder-button-radius-lg);
     --_cinder-button-padding-y: var(--cinder-button-padding-y-lg);
   }
 
