@@ -1,4 +1,13 @@
 import { on } from 'svelte/events';
+import type { SliderValue } from './slider.types.ts';
+
+export interface SliderGesture {
+  pointer?: number;
+  key?: string;
+  initial: SliderValue;
+  last: SliderValue;
+  changed: boolean;
+}
 
 /** Install global input listeners only for the lifetime of an active gesture. */
 export function listenToGesture(handlers: {

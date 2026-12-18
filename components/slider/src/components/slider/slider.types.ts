@@ -51,7 +51,7 @@ export type SliderSingleProps = SliderBaseProps & {
   onValueChange?: (value: number) => void;
   /** Called once when a changed pointer or keyboard gesture completes. */
   onValueCommit?: (value: number) => void;
-  /** Called with the starting value when a changed gesture is abandoned. Restore preview here. */
+  /** Called with the starting value when a changed gesture is abandoned or returns to its start. Restore preview here. */
   onValueCancel?: (value: number) => void;
   /**
    * Formats the visible value text shown in the header. Replaces only the
@@ -71,7 +71,7 @@ export type SliderRangeProps = SliderBaseProps & {
   onValueChange?: (value: [number, number]) => void;
   /** Called once when a changed pointer or keyboard gesture completes. */
   onValueCommit?: (value: [number, number]) => void;
-  /** Called with the starting value when a changed gesture is abandoned. Restore preview here. */
+  /** Called with the starting value when a changed gesture is abandoned or returns to its start. Restore preview here. */
   onValueCancel?: (value: [number, number]) => void;
   /**
    * Formats the visible value text shown in the header from the full

@@ -18,7 +18,7 @@
     pointerValue,
     snap,
   } from './slider-input.ts';
-  import { listenToGesture } from './slider-gesture-events.ts';
+  import { listenToGesture, type SliderGesture } from './slider-gesture-events.ts';
   import type { SliderProps, SliderValue } from './slider.types.ts';
   import { onDestroy, untrack } from 'svelte';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
@@ -124,22 +124,23 @@
   const lowValue = $derived(Array.isArray(currentValue) ? currentValue[0] : currentValue);
   const highValue = $derived(Array.isArray(currentValue) ? currentValue[1] : currentValue);
 
-  type Gesture = { pointer?: number; key?: string; initial: SliderValue; last: SliderValue };
-  let gesture = $state.raw<Gesture | undefined>();
+  let gesture = $state.raw<SliderGesture | undefined>();
 
   function snapshot(next: SliderValue): SliderValue {
     return Array.isArray(next) ? [next[0], next[1]] : next;
   }
 
   function beginGesture(owner: { pointer: number } | { key: string }) {
-    gesture = { ...owner, initial: snapshot(currentValue), last: snapshot(currentValue) };
+    const initial = snapshot(currentValue);
+    gesture = { ...owner, initial, last: initial, changed: false };
   }
 
   function finishGesture(cancel = false) {
     const previous = gesture;
     gesture = undefined;
     activeThumb = null;
-    if (!previous || JSON.stringify(previous.initial) === JSON.stringify(previous.last)) return;
+    if (!previous?.changed) return;
+    cancel ||= JSON.stringify(previous.initial) === JSON.stringify(previous.last);
     const callback = cancel ? onValueCancel : onValueCommit;
     (callback as ((value: SliderValue) => void) | undefined)?.(
       snapshot(cancel ? previous.initial : previous.last),
@@ -187,10 +188,10 @@
   function commit(next: SliderValue) {
     const normalized = normalizeValueForMode(next, mode, min, max);
     value = Array.isArray(normalized) ? [normalized[0], normalized[1]] : normalized;
-    if (gesture) gesture.last = snapshot(normalized);
-    // The discriminated SliderProps union ensures the parent's onValueChange
-    // matches the mode it declared; the cast here bridges the runtime
-    // (SliderValue) and prop (number | [number, number]) types.
+    if (gesture) {
+      gesture.changed ||= JSON.stringify(gesture.last) !== JSON.stringify(normalized);
+      gesture.last = snapshot(normalized);
+    }
     (onValueChange as ((value: SliderValue) => void) | undefined)?.(normalized);
   }
 

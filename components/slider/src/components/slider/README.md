@@ -84,6 +84,6 @@ None.
 
 ### Reversible gestures
 
-`onValueChange` and `bind:value` preview each pointer movement or keyboard step. Use `onValueCommit` to save the final value once per changed gesture. `onValueCancel` receives the starting value so the consumer can restore its preview after Escape, pointer cancellation, lost capture, or teardown. Both callbacks receive a number in single mode and an ordered tuple in range mode. A gesture ending at its starting value produces neither callback, even if it previewed intermediate values.
+`onValueChange` and `bind:value` preview each pointer movement or keyboard step. Use `onValueCommit` to save the final value once per changed gesture. `onValueCancel` receives the starting value so the consumer can restore its preview after Escape, pointer cancellation, lost capture, or teardown. Both callbacks receive a number in single mode and an ordered tuple in range mode. An untouched gesture produces neither callback. A gesture that previews a change and returns to its starting value calls `onValueCancel` once, so consumers can settle their preview without recording an edit.
 
 Pointer completion belongs to the pointer that started the drag. Losing focus during a pointer gesture cancels its preview. Keyboard completion belongs to the initiating value key, or focus loss. Releasing Shift does not finish a gesture. See the reversible preview example for separate preview and saved values.

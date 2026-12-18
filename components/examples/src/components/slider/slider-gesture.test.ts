@@ -52,9 +52,10 @@ for (const cancellation of ['Escape', 'pointercancel', 'lostpointercapture', 'te
   });
 }
 test('unchanged tap produces no edit', async () => {
-  const { thumb, onValueCommit, onValueCancel } = mount();
+  const { thumb, onValueCommit, onValueCancel, onValueChange } = mount();
   await pointer(thumb, 'pointerdown');
   await pointer(document, 'pointerup');
+  expect(onValueChange).not.toHaveBeenCalled();
   expect(onValueCommit).not.toHaveBeenCalled();
   expect(onValueCancel).not.toHaveBeenCalled();
 });
@@ -137,7 +138,7 @@ test('pointer blur cancels once and later movement or release cannot commit', as
   expect(onValueChange).toHaveBeenCalledTimes(1);
 });
 
-test('separate value keys settle independently and a net unchanged gesture is silent', async () => {
+test('separate value keys settle independently and returning to the starting value cancels', async () => {
   const { thumb, onValueCommit, onValueCancel } = mount();
   await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
   await fireEvent.keyUp(thumb, { key: 'ArrowRight' });
@@ -147,8 +148,11 @@ test('separate value keys settle independently and a net unchanged gesture is si
   await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
   await fireEvent.keyDown(thumb, { key: 'ArrowLeft' });
   await fireEvent.keyUp(thumb, { key: 'ArrowRight' });
+  await fireEvent.keyUp(thumb, { key: 'ArrowLeft' });
+  await fireEvent.focusOut(thumb);
   expect(onValueCommit).toHaveBeenCalledTimes(2);
-  expect(onValueCancel).not.toHaveBeenCalled();
+  expect(onValueCancel).toHaveBeenCalledTimes(1);
+  expect(onValueCancel).toHaveBeenCalledWith(20);
 });
 
 test('reversible preview example saves one gesture and undoes it once', async () => {
@@ -165,4 +169,17 @@ test('reversible preview example saves one gesture and undoes it once', async ()
   await fireEvent.click(undo);
   getByText('Preview: 40. Saved: 40.');
   expect(undo.disabled).toBe(true);
+});
+
+test('pointer preview returning to its starting value cancels once instead of committing', async () => {
+  const { thumb, onValueCommit, onValueCancel, onValueChange } = mount();
+  await pointer(thumb, 'pointerdown', 1, 20);
+  await pointer(document, 'pointermove', 1, 80);
+  await pointer(document, 'pointermove', 1, 20);
+  await pointer(document, 'pointerup', 1, 20);
+  await pointer(document, 'pointerup', 1, 20);
+  expect(onValueChange.mock.calls).toEqual([[80], [20]]);
+  expect(onValueCancel).toHaveBeenCalledTimes(1);
+  expect(onValueCancel).toHaveBeenCalledWith(20);
+  expect(onValueCommit).not.toHaveBeenCalled();
 });
