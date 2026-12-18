@@ -224,7 +224,7 @@
   }
 
   function handleKey(event: KeyboardEvent, thumb: 'single' | 'low' | 'high') {
-    if (disabled || gesture?.pointer !== undefined) return;
+    if (disabled || gesture?.pointer !== undefined || (event.repeat && !gesture)) return;
     const current = thumb === 'high' ? highValue : lowValue;
     const next = keyboardValue(
       current,
