@@ -500,3 +500,42 @@ test('C6: Export names the files after the theme, shows both ways to load it, an
   const body = (await dialog.getByTestId('export-dialog').boundingBox())!;
   expect(base.x + base.width).toBeLessThanOrEqual(body.x + body.width + 0.5);
 });
+
+// UX audit C7: the theme menu lists your themes even when there is one, and New theme says what
+// it starts from: Cinder's default, a copy of this theme, or a starting look.
+test('C7: a new theme starts from a look, and Duplicate asks for the copy’s name', async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  await page.getByRole('button', { name: /^Theme: / }).click();
+  await expect(page.getByRole('menuitemradio', { name: 'Cinder default' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'New theme' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New theme' });
+  await dialog.getByLabel('Theme name').fill('Sunset');
+  await dialog.getByRole('radio', { name: 'Ember' }).check();
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByTestId('theme-name')).toHaveText('Sunset');
+  // The look lands as one edit: the brand color and the corners change, buttons included.
+  await expect(page.getByTestId('history-notice')).toContainText('Started from Ember', {
+    timeout: 30_000,
+  });
+  await selectToken(page, 'Colors', 'accent.solid');
+  const shipped = await page.getByTestId('shipped-value').first().innerText();
+  await expect(page.getByTestId('draft-value').first()).not.toHaveText(shipped);
+  await waitForPreviewApplied(page);
+  const frame = await previewFrame(page);
+  const corner = await frame
+    .locator('button.cinder-button')
+    .first()
+    .evaluate((node) => getComputedStyle(node).borderTopLeftRadius);
+  expect(Number.parseFloat(corner)).toBeLessThan(100);
+
+  // Duplicate opens the same dialog with the copy chosen and a name to change.
+  await page.getByRole('button', { name: /^Theme: / }).click();
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+  await expect(dialog.getByLabel('Theme name')).toHaveValue('Sunset copy');
+  await expect(dialog.getByRole('radio', { name: 'A copy of “Sunset”' })).toBeChecked();
+  await dialog.getByLabel('Theme name').fill('Sunset, softer');
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByTestId('theme-name')).toHaveText('Sunset, softer');
+});
