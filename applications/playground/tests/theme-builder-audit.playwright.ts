@@ -463,6 +463,32 @@ test('C5: one count per finding, a short context, and Show in editor beside the 
   const start = (await page.locator('.app-bar__start').boundingBox())!;
   const end = (await page.locator('.app-bar__end').boundingBox())!;
   expect(end.y).toBe(start.y);
+  // ...and covers nothing: not the word Checks, not Export, not a wrapped row above it.
+  const covered = () =>
+    page.evaluate(() => {
+      const box = (node: Element) => node.getBoundingClientRect();
+      const meets = (a: DOMRect, b: DOMRect) =>
+        a.left < b.right - 0.5 &&
+        b.left < a.right - 0.5 &&
+        a.top < b.bottom - 0.5 &&
+        b.top < a.bottom - 0.5;
+      const count = box(document.querySelector('[data-testid="findings-count"]')!);
+      const button = document.querySelector('[data-testid="open-checks"]')!;
+      const word = [...button.childNodes].find((node) => node.textContent?.trim() === 'Checks');
+      const range = document.createRange();
+      range.selectNodeContents(word!);
+      const others = ['[data-testid="theme-library"]', '.interchange', '.app-bar__status'];
+      return [
+        ...(meets(count, range.getBoundingClientRect()) ? ['Checks'] : []),
+        ...others.filter((selector) => meets(count, box(document.querySelector(selector)!))),
+      ];
+    });
+  expect(await covered()).toEqual([]);
+  await resizeAndSettle(page, { width: 320, height: 812 });
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  expect(await covered()).toEqual([]);
+  await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+  await resizeAndSettle(page, { width: 375, height: 812 });
   await openChecks(page);
   await page
     .getByRole('button', { name: /^Show in editor/ })
@@ -495,6 +521,12 @@ test('C6: Export names the files after the theme, shows both ways to load it, an
     "@import './harbor.css';",
   );
   await expect(dialog.getByTestId('export-source')).toContainText('harbor.cinder-theme.json');
+  // A name typed and then Download clicked straight away renames on the field's blur; the
+  // download still happens, under the new name.
+  await name.fill('Harbor Lights');
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: /^Download CSS/ }).click();
+  expect((await download).suggestedFilename()).toBe('harbor-lights.css');
   // The long digest breaks inside the dialog instead of running off its edge.
   const base = (await dialog.getByTestId('export-base').boundingBox())!;
   const body = (await dialog.getByTestId('export-dialog').boundingBox())!;

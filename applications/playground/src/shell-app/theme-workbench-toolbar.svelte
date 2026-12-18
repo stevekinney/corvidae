@@ -365,9 +365,11 @@
    * says what the page is; Back, Undo, Redo and Import are in More. Enlarged text may wrap.
    */
   @media (max-width: 767.98px) {
+    /* Rows sit far enough apart that the Checks count, which rises above its button, never
+       reaches a wrapped row above it (320px, enlarged text). */
     .app-bar {
       flex-wrap: wrap;
-      gap: 4px;
+      gap: 0.75em 4px;
       padding: 8px 12px;
     }
     /* The theme name keeps room for its words; enlarged text moves the actions to a second row
@@ -426,11 +428,18 @@
       position: relative;
       overflow: visible;
     }
+    /* The bar has no width to spare at 375px, so the button keeps its width: the label moves
+       toward the start, and the count sits in the top-end corner, over the button's edge and the
+       bar's padding, clear of the label and of Export. */
+    .app-bar :global([data-testid='open-checks']:has(.app-bar__count)) {
+      padding-inline: 0.25em 1.6em;
+    }
     .app-bar :global([data-testid='open-checks'] .app-bar__count) {
       position: absolute;
-      inset-block-start: -6px;
-      inset-inline-end: -8px;
-      min-inline-size: 18px;
+      inset-block-start: -0.625em;
+      inset-inline-end: -0.125em;
+      min-inline-size: 1.5em;
+      padding-inline: 0.25em;
       justify-content: center;
     }
     .app-bar__save-detail {

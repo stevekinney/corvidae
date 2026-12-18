@@ -58,13 +58,25 @@
   const others = $derived(
     plan?.artifacts.filter((entry) => !PRIMARY_KINDS.includes(entry.kind)) ?? [],
   );
+  /*
+   * A rename makes the snapshot stale until its own re-check lands. The buttons stay live through
+   * it, since a press during it waits for the re-check and delivers the renamed file; disabling
+   * them between a press and its release swallowed the click.
+   */
   const current = $derived(snapshot !== null && snapshotIsCurrent(snapshot, controller.draft));
 
-  async function refresh(): Promise<void> {
+  /*
+   * A quiet refresh (after a rename) keeps the formats on screen while the new snapshot is
+   * taken: replacing them with "Checking…" removed the button a person was clicking, since a
+   * name typed and then a click on Download renames on the field's blur.
+   */
+  async function refresh(quiet = false): Promise<void> {
     const draft = controller.draft;
     if (draft === null) return;
-    checking = true;
-    status = 'Checking the theme before export.';
+    if (!quiet) {
+      checking = true;
+      status = 'Checking the theme before export.';
+    }
     const taken = await takeExportSnapshot(draft, evaluator);
     snapshot = taken;
     checking = false;
@@ -76,22 +88,29 @@
       acknowledged = false;
       nameText = untrack(() => themeName);
       nameError = undefined;
-      void refresh();
+      // Untracked: refresh reads the draft, and a rename here must not rerun the opening check.
+      untrack(() => void refresh());
     } else {
       snapshot = null;
     }
   });
 
-  async function copy(file: { filename: string; mime: string; text: string }): Promise<void> {
+  async function copy(kind: ExportArtifact['kind'], index: number): Promise<void> {
+    const file = await settled(kind, index);
+    if (file === undefined) return;
     const delivered = await copyOrDownload(file);
     status = delivered.message;
   }
 
-  function download(file: { filename: string; mime: string; text: string }): void {
-    status = downloadFile(file).message;
+  async function download(kind: ExportArtifact['kind'], index: number): Promise<void> {
+    const file = await settled(kind, index);
+    if (file !== undefined) status = downloadFile(file).message;
   }
 
-  function downloadAll(artifact: ExportArtifact): void {
+  async function downloadAll(kind: ExportArtifact['kind']): Promise<void> {
+    await rename();
+    const artifact = plan?.artifacts.find((entry) => entry.kind === kind);
+    if (artifact === undefined) return;
     for (const file of artifact.files) downloadFile(file);
     status = `Downloaded ${artifact.files.length} files.`;
   }
@@ -112,16 +131,28 @@
   let nameError = $state<string | undefined>(undefined);
   const themeName = $derived(controller.draft?.envelope.name ?? '');
 
-  async function rename(): Promise<void> {
-    const id = controller.draft?.envelope.id;
-    if (id === undefined || nameText.trim() === themeName) return;
-    const result = controller.renameTheme(id, nameText);
-    if (!result.ok) {
-      nameError = result.message;
-      return;
-    }
-    nameError = undefined;
-    await refresh();
+  /** The rename in flight, which a Download or Copy waits for so the file carries the new name. */
+  let renaming = $state<Promise<void> | null>(null);
+
+  function rename(): Promise<void> {
+    renaming ??= (async () => {
+      const id = controller.draft?.envelope.id;
+      if (id === undefined || nameText.trim() === themeName) return;
+      const result = controller.renameTheme(id, nameText);
+      if (!result.ok) {
+        nameError = result.message;
+        return;
+      }
+      nameError = undefined;
+      await refresh(true);
+    })().finally(() => (renaming = null));
+    return renaming;
+  }
+
+  /** The file at the same place once any rename has landed: its name may have changed. */
+  async function settled(kind: ExportArtifact['kind'], index: number) {
+    await rename();
+    return plan?.artifacts.find((entry) => entry.kind === kind)?.files[index];
   }
 </script>
 
@@ -159,7 +190,9 @@
     {#if checking || plan === null || snapshot === null}
       <p>Checking…</p>
     {:else}
-      {#if !current}
+      <!-- A rename's own re-check is not a change to warn about: the callout would push the
+           buttons down between a press and its release. -->
+      {#if !current && renaming === null}
         <Callout variant="warning" title="The draft changed">
           This snapshot is out of date. Close and reopen Export to check the current revision.
         </Callout>
@@ -257,31 +290,32 @@ import './{artifact.files[0].filename}';</code
                 label={`Download all ${artifact.files.length} files`}
                 variant="secondary"
                 size="sm"
-                disabled={!current}
-                onclick={() => downloadAll(artifact)}
+                disabled={!current && renaming === null}
+                onclick={() => void downloadAll(artifact.kind)}
               />
             {/if}
             <ul class="export__files" aria-label={`${artifact.title} files`}>
-              {#each artifact.files as file (file.filename)}
+              <!-- Keyed by place, not name: a rename keeps the button being clicked. -->
+              {#each artifact.files as file, index (index)}
                 <li>
                   <code>{file.filename}</code>
                   <Button
                     label={plain?.download ?? 'Download'}
                     variant={artifact.kind === 'css' ? 'primary' : 'secondary'}
                     size="sm"
-                    disabled={!current}
+                    disabled={!current && renaming === null}
                     aria-label={plain === null
                       ? `Download ${file.filename}`
                       : `${plain.download}, ${file.filename}`}
-                    onclick={() => download(file)}
+                    onclick={() => void download(artifact.kind, index)}
                   />
                   <Button
                     label="Copy"
                     variant="secondary"
                     size="sm"
-                    disabled={!current}
+                    disabled={!current && renaming === null}
                     aria-label={`Copy ${file.filename}`}
-                    onclick={() => void copy(file)}
+                    onclick={() => void copy(artifact.kind, index)}
                   />
                 </li>
               {/each}

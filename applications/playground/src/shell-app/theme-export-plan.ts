@@ -88,7 +88,8 @@ function cssFile(snapshot: ExportSnapshot): ReportFile {
   const { envelope } = snapshot;
   return {
     // Named after the theme alone (UX audit C6): "cinder-default-7fd54211.cinder-theme.css" read
-    // as Cinder's own file. Theme names are unique, so the name is enough.
+    // as Cinder's own file. Two names can still give one file name (punctuation is dropped and
+    // the slug is cut at 40 characters); the name is what a person recognizes, so it wins.
     filename: `${themeFileSlug(envelope.name)}.css`,
     mime: 'text/css',
     text: renderThemeStylesheet(stylesheetProperties(snapshot), {
