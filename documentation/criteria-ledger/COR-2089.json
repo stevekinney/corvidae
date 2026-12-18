@@ -28,7 +28,7 @@
     {
       "id": "COR-2089 AC5",
       "status": "met-on-branch",
-      "evidence": "css-serving-parity.ts is deleted on main (brief note), so the comparison is the throwaway recorder and comparator in scratch. Dev: 250 URLs on each side, 199 identical, 51 differ only in @import URLs, 0 disallowed (ac5/dev-compare.txt). Static export: 244 URLs, 172 identical, 72 differ only in @import URLs and the build digest in absolute asset URLs, 0 disallowed (ac5/static-compare.txt). Playground bun run build exits 0, 4291 files for 215 components as on the base (ac5/head-build.log)."
+      "evidence": "css-serving-parity.ts is deleted on main (brief note), so the comparison is the throwaway recorder and comparator in scratch. Dev: 250 URLs on each side, 199 identical, 51 differ only in @import URLs, 0 disallowed (ac5/dev-compare.txt). Static export: 244 URLs, 172 identical, 72 differ only in @import URLs and the build digest in absolute asset URLs, 0 disallowed (ac5/static-compare.txt). The two comparisons were taken at 4aa6f05e51, before the last code commit (the base build was removed afterwards, so they cannot be repeated); the playground bun run build was repeated at ffbf404b46 and exits 0 with 4291 files for 215 components as on the base (ac5/head-build.log, ac5/head-build2.log), and css-fingerprint and export-names were re-checked at ffbf404b46."
     },
     {
       "id": "COR-2089 AC6",
@@ -103,12 +103,12 @@
     {
       "id": "COR-2091 AC4",
       "status": "met-on-branch",
-      "evidence": "css-fingerprint and --rules byte-identical to the base. The packed Cinder tarball passes publint --strict, attw (esm-only, ./markup-reference excluded) and verify-cinder-release.ts against the packed markdown tarball; it names no family workspace (scratch release/)."
+      "evidence": "css-fingerprint and --rules byte-identical to the base. The packed Cinder tarball passes publint --strict, attw (esm-only, ./markup-reference excluded) and verify-cinder-release.ts against the packed markdown tarball; it names no family workspace (scratch release/ at 4aa6f05e51; repacked at ffbf404b46 into release2/ with the same package.json, differing only in the sortable list's declaration files and one chunk hash, and the three checks pass again). The Cinder tarball CSS was not compared with a base tarball; the CSS parity evidence is the fingerprints and the served-stylesheet comparison."
     },
     {
       "id": "COR-2091 AC5",
       "status": "met-on-branch",
-      "evidence": "Dev and static comparisons with 0 disallowed differences; per-route decoded payload at the base: / 484411 (same), /page/chat 2503649 (same), /page/button 888362 against 888372 (10 bytes fewer); transfer sizes within 9 bytes (scratch ac5/head-payload.json against base-payload.json)."
+      "evidence": "Dev and static comparisons with 0 disallowed differences; per-route decoded payload at the base: / 484411 (same), /page/chat 2503649 (same), /page/button 888362 against 888372 (10 bytes fewer); transfer sizes within 9 bytes (scratch ac5/head-payload.json against base-payload.json; measured again at ffbf404b46 with the same decoded sizes)."
     },
     {
       "id": "COR-2091 AC6",
