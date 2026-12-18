@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { parse } from 'svelte/compiler';
 
+import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import type { ComponentContract, PropSpec, SnippetSpec } from './api-contract.ts';
 import { CONTRACT } from './api-contract.ts';
 
@@ -356,7 +357,8 @@ describe('api contract', () => {
       // flat components live at src/components/<name>.svelte. Try the directory
       // shape first so the test transparently spans both layouts during the
       // partial-migration window.
-      const directoryPath = join(COMPONENTS_DIR, name, file);
+      // A component that moved to a family workspace keeps its `src/components/<name>/` path there.
+      const directoryPath = cinderSource('components', name, file);
       const flatPath = join(COMPONENTS_DIR, file);
 
       let source: string;
@@ -392,7 +394,7 @@ describe('api contract', () => {
       // script only re-exports them. Fall back to parsing the types file via a
       // synthetic <script module> wrapper so the same AST walker keeps working.
       if (!propsAnnotation) {
-        const typesPath = join(COMPONENTS_DIR, name, `${name}.types.ts`);
+        const typesPath = cinderSource('components', name, `${name}.types.ts`);
         try {
           const typesSource = await readFile(typesPath, 'utf-8');
           const wrapped = `<script module lang="ts">\n${typesSource}\n</script>`;

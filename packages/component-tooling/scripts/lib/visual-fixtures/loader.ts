@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname } from 'node:path';
 
 import {
   fixtureRenderMode,
@@ -12,10 +12,7 @@ import {
   type VisualFixture,
 } from '@lostgradient/testing';
 
-const DEFAULT_COMPONENTS_ROOT = resolve(
-  import.meta.dirname,
-  '../../../../../components/core/src/components',
-);
+import { cinderComponentFile } from '../component-families.ts';
 
 export type FixtureManifestEntry = {
   name: string;
@@ -28,11 +25,12 @@ export type FixtureManifestEntry = {
 
 export type LoadedFixtureFile = FixtureFileEntry;
 
-export function resolveFixtureFilePath(
-  slug: string,
-  componentsRoot: string = DEFAULT_COMPONENTS_ROOT,
-): string {
-  return resolveStaticFixtureFilePath(slug, componentsRoot);
+export function resolveFixtureFilePath(slug: string, componentsRoot?: string): string {
+  // By default a component's fixtures sit in whichever Cinder package owns it.
+  return resolveStaticFixtureFilePath(
+    slug,
+    componentsRoot ?? dirname(dirname(cinderComponentFile(`${slug}/${slug}.svelte`))),
+  );
 }
 
 export async function loadFixtureFile(sourcePath: string): Promise<LoadedFixtureFile | null> {
@@ -69,5 +67,5 @@ export function resolveFixtureHostPath(entry: LoadedFixtureFile, fixture: Visual
 }
 
 export function componentSourcePath(slug: string): string {
-  return join(DEFAULT_COMPONENTS_ROOT, slug, `${slug}.svelte`);
+  return cinderComponentFile(`${slug}/${slug}.svelte`);
 }

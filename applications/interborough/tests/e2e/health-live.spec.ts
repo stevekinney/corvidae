@@ -209,8 +209,17 @@ test('Health running workflows update from the fleet feed', async ({ context, pa
   const requestsBeforeFallback = runningRequests;
   runningCount = 1;
   await sever(page);
-  await page.clock.runFor(15_000);
-  expect(runningRequests).toBeGreaterThan(requestsBeforeFallback);
+  // Two things happen after the cut that this test cannot see: the page drops its push-driven
+  // state and sets the 15 second fallback timer on a later task, and the request the timer makes
+  // reaches this process through the route handler, also later. A single `runFor` followed by a
+  // plain read of the counter lost both races on a slow runner (COR-3164), so advance the fake
+  // clock a fallback interval at a time until the route has seen a request.
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(15_000);
+      return runningRequests;
+    })
+    .toBeGreaterThan(requestsBeforeFallback);
   await runningValue(page).toHaveText('1');
 
   runningCount = 0;

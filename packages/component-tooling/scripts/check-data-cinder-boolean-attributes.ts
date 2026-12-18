@@ -3,10 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { cinderSourceRoots } from './lib/component-families.ts';
+
 const rootDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '../../../components/core');
-const sourceDirectory = join(rootDirectory, 'src');
-/** The foundation workspace's `src/components`, where the shared components moved (COR-2084). */
-const foundationSourceDirectory = join(rootDirectory, '..', 'foundation', 'src');
 const glob = new Glob('components/**/*.svelte');
 
 const booleanLiteralToken = String.raw`(?:"(?:true|false)"|'(?:true|false)'|\b(?:true|false)\b)`;
@@ -25,7 +24,10 @@ export function findBooleanAttributeViolations(source: string, filePath: string)
 async function main() {
   const violations: string[] = [];
 
-  for (const directory of [sourceDirectory, foundationSourceDirectory]) {
+  // Cinder's source, the foundation workspace's (the shared components moved there, COR-2084) and
+  // each Cinder family's.
+  for (const workspace of cinderSourceRoots(rootDirectory)) {
+    const directory = join(workspace, 'src');
     for await (const path of glob.scan({ cwd: directory, absolute: true })) {
       const source = await readFile(path, 'utf8');
       violations.push(...findBooleanAttributeViolations(source, relative(rootDirectory, path)));

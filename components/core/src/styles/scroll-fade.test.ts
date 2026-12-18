@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
+import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 const cssPath = new URL(import.meta.resolve('@lostgradient/foundation/components/_scroll-fade.css'))
   .pathname;
 
@@ -226,8 +228,8 @@ describe('shared scroll-fade recipe', () => {
 
 describe('scroll-fade regression: overlay bodies never reintroduce a mask (PR #972)', () => {
   const overlayFiles = [
-    `${import.meta.dir}/../components/modal/modal.css`,
-    `${import.meta.dir}/../components/drawer/drawer.css`,
+    cinderSource('components', 'modal', 'modal.css'),
+    cinderSource('components', 'drawer', 'drawer.css'),
   ];
 
   for (const filePath of overlayFiles) {

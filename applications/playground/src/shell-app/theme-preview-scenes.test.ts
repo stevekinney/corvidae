@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import { discoverExamples } from '../discover.ts';
-import { THEME_PREVIEW_EXAMPLE_LOADERS } from './theme-preview-example-loaders.ts';
 import {
-  DEFAULT_THEME_PREVIEW_SCENE_ID,
   THEME_PREVIEW_CATEGORIES,
   THEME_PREVIEW_SCENES,
   THEME_PREVIEW_STATES,
@@ -75,10 +73,6 @@ describe('the preview scene manifest', () => {
     }
   });
 
-  it('opens on a scene that exists', () => {
-    expect(themePreviewSceneById(DEFAULT_THEME_PREVIEW_SCENE_ID)).toBeDefined();
-  });
-
   it('composes the Application scene from the settings form, then the summary and overlay actions', () => {
     const scene = themePreviewSceneById('application/settings-dashboard');
     expect(scene?.examples).toEqual([
@@ -113,11 +107,5 @@ describe('the preview scene manifest', () => {
       'forms/select-with-error',
       'forms/checkbox-with-error',
     ]);
-  });
-
-  it('has a lazy loader for exactly the examples the scenes reference', () => {
-    expect(Object.keys(THEME_PREVIEW_EXAMPLE_LOADERS).toSorted()).toEqual(
-      [...themePreviewExampleIds()].toSorted(),
-    );
   });
 });

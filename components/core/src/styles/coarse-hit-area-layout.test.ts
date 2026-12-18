@@ -5,8 +5,11 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
+/** A component file, in core or the family workspace that holds it. */
 const read = (path: string): Promise<string> =>
-  Bun.file(new URL(`../components/${path}`, import.meta.url)).text();
+  Bun.file(cinderSource('components', ...path.split('/'))).text();
 
 const HIT_AREA_INSETS =
   /inset-block:\s*min\(0px, calc\(\(100% - var\(--cinder-touch-target-min\)\) \/ 2\)\);\s*inset-inline:\s*min\(0px, calc\(\(100% - var\(--cinder-touch-target-min\)\) \/ 2\)\);/;

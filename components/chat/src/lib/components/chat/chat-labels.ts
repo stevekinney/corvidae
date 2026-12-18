@@ -183,7 +183,7 @@ export type ChatLabels = {
   uploadFailed: string;
   /** Host-overridable text. The default reads `Approval waiting`. */
   approvalWaiting: string;
-  /** Host-overridable text. The default reads `Waiting for your approval.`. */
+  /** Host-overridable text. The default reads `Waiting for approval.`, the words of the approval row's badge. */
   approvalWaitingText: string;
   /**
    * The sentence that follows the approval reminder, and the Queue button's description, while the
@@ -339,7 +339,7 @@ export const DEFAULT_CHAT_LABELS: ChatLabels = {
   readingFile: 'Reading file',
   uploadFailed: 'Upload failed. Try again, or remove it.',
   approvalWaiting: 'Approval waiting',
-  approvalWaitingText: 'Waiting for your approval.',
+  approvalWaitingText: 'Waiting for approval.',
   approvalQueueNote: 'Anything you send now queues until you decide.',
   reviewApproval: 'Review approval',
   approvalsWaiting: (count) => `${count} approvals waiting`,

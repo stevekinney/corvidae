@@ -55,7 +55,7 @@ function byOwnText(scope: ParentNode, text: string): HTMLElement[] {
 describe('ImageCompare', () => {
   test('standalone sidecar imports Slider styles', () => {
     const css = readFileSync(new URL('./image-compare.css', import.meta.url), 'utf8');
-    expect(css).toContain("@import '../slider/slider.css';");
+    expect(css).toContain("@import '@lostgradient/slider/components/slider/slider.css';");
   });
 
   test('the wipe root is as wide as its frame, starts at the leading edge, and scrolls a wider frame in the viewport', () => {

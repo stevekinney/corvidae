@@ -197,8 +197,18 @@ async function showFileBackedToolRunner(page: Page): Promise<void> {
   });
 }
 
-/** Gives the sample-world Tool runner a connected provider so New chat is a live action. */
-async function connectProvider(page: Page): Promise<void> {
+/**
+ * Gives the sample-world Tool runner a connected provider so New chat is a live action. The
+ * returned promise settles once the first answer is fulfilled: the phone layout shows no action
+ * that depends on it, so a test that goes offline must wait for it, because the browser fails an
+ * intercepted request the moment the context goes offline and `fulfill` then finds the route
+ * already handled.
+ */
+async function connectProvider(page: Page): Promise<{ readonly firstAnswer: Promise<void> }> {
+  let answered!: () => void;
+  const firstAnswer = new Promise<void>((resolve) => {
+    answered = resolve;
+  });
   await page.route('**/host/providers', async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as { providers: { hasKey: boolean }[] };
@@ -213,7 +223,10 @@ async function connectProvider(page: Page): Promise<void> {
         })),
       },
     });
+    answered();
   });
+  // Boxed: an async function would otherwise wait for the answer before the test navigates.
+  return { firstAnswer };
 }
 
 /** The phone list must show whole identifiers without pushing any of its readable facts past a row. */
@@ -340,7 +353,7 @@ for (const width of [1280, 375] as const) {
   }) => {
     await resizeAndSettle(page, { width, height: 900 });
     await showFileBackedToolRunner(page);
-    await connectProvider(page);
+    const { firstAnswer: providersAnswered } = await connectProvider(page);
     // Show the first retry consistently while the browser is offline and the list stays usable.
     await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
     await page.clock.pauseAt(SAMPLE_NOW);
@@ -373,6 +386,7 @@ for (const width of [1280, 375] as const) {
         await expect(edit).toHaveCount(0);
       }
 
+      await providersAnswered;
       await goOffline(context, pageErrors);
       await page.evaluate(() => window.dispatchEvent(new Event('offline')));
       await expect(page.getByRole('region', { name: 'Connection problem' })).toBeVisible();

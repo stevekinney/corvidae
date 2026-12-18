@@ -1,24 +1,33 @@
 <script lang="ts">
   /*
-   * The preview frame's page: one scene, drawn from trusted Cinder examples only. The
-   * scene id arrives from the builder over the validated message channel; an unknown id
-   * falls back to the default scene rather than rendering anything the manifest does
-   * not name.
+   * The preview frame's page, drawn from trusted Cinder examples only. The id arrives from the
+   * builder over the validated message channel and is resolved here again: Everything, one of
+   * the scenes the checks use, or every example of one component. An id that resolves to
+   * nothing shows Everything rather than anything the lists do not name.
    */
-  import { DEFAULT_THEME_PREVIEW_SCENE_ID, themePreviewSceneById } from './theme-preview-scenes.ts';
-  import {
-    exampleComponent,
-    THEME_PREVIEW_EXAMPLE_LOADERS,
-  } from './theme-preview-example-loaders.ts';
+  import { tick } from 'svelte';
+
+  import Example from './theme-preview-example.svelte';
+  import Everything, { EVERYTHING_EXAMPLES } from './theme-preview-everything.svelte';
+  import { loadPreviewExample } from './theme-preview-examples.ts';
+  import { previewSelectionOrEverything } from './theme-preview-selection.ts';
   import Specimens from './theme-preview-specimens.svelte';
 
-  type Props = { sceneId: string };
-  let { sceneId }: Props = $props();
+  type Props = {
+    sceneId: string;
+    /** Called once the selection's examples have loaded and the page shows them all. */
+    onShown?: (() => void) | undefined;
+  };
+  let { sceneId, onShown }: Props = $props();
 
-  const scene = $derived(
-    themePreviewSceneById(sceneId) ?? themePreviewSceneById(DEFAULT_THEME_PREVIEW_SCENE_ID)!,
+  const selection = $derived(previewSelectionOrEverything(sceneId));
+  const category = $derived(
+    selection.kind === 'scene'
+      ? selection.scene.category
+      : selection.kind === 'component'
+        ? 'Component'
+        : 'Everything',
   );
-  const isApplication = $derived(scene.category === 'Application');
   // The settings form comes first, then the summary; the overlay actions close the page.
   const FORM_EXAMPLES = ['input/basic', 'select/basic', 'checkbox/basic', 'button/variants'];
   const SUMMARY_EXAMPLES = ['callout/variants', 'table/basic', 'line-chart/multi-series'];
@@ -27,52 +36,86 @@
     { id: 'settings', title: 'Settings', examples: FORM_EXAMPLES },
     { id: 'summary', title: 'Summary', examples: SUMMARY_EXAMPLES },
   ];
+  const prefixOf = (group: string, exampleId: string): string =>
+    `preview-${group}-${exampleId.replace('/', '-')}`;
+
+  /*
+   * Every example the selection shows. The page waits for all of them and then appears whole:
+   * each example loads on its own, so drawing them as they arrived built the page piece by piece,
+   * in no set order, pushing what was already there down the frame.
+   */
+  const exampleIds = $derived.by((): readonly string[] => {
+    if (selection.kind === 'everything') return Object.values(EVERYTHING_EXAMPLES).flat();
+    if (selection.kind === 'component') {
+      const { name, scenarios } = selection.component;
+      return scenarios.map((scenario) => `${name}/${scenario}`);
+    }
+    if (selection.id === 'foundations/specimens') return [];
+    if (selection.scene.category === 'Application') {
+      return [...FORM_EXAMPLES, ...SUMMARY_EXAMPLES, ...OVERLAY_EXAMPLES];
+    }
+    return selection.scene.examples;
+  });
+  // Settled, not all: an example that fails shows its own one-line problem in place.
+  const loaded = $derived(Promise.allSettled(exampleIds.map(loadPreviewExample)));
+
+  $effect(() => {
+    const current = loaded;
+    let live = true;
+    void (async () => {
+      await current;
+      // After the examples' own blocks have drawn from the same loads.
+      await tick();
+      if (live) onShown?.();
+    })();
+    return () => {
+      live = false;
+    };
+  });
 </script>
 
-{#snippet example(exampleId: string, prefix: string)}
-  {@const load = THEME_PREVIEW_EXAMPLE_LOADERS[exampleId]}
-  <div class="example" data-example={exampleId}>
-    {#if load === undefined}
-      <p role="alert">No trusted example is registered for {exampleId}.</p>
+<main class="stage" data-scene={selection.id} data-category={category}>
+  {#await loaded}
+    <p class="stage__loading" role="status">Loading the examples</p>
+  {:then}
+    {#if selection.kind === 'everything'}
+      <h1 class="sr-only">Everything</h1>
+      <Everything />
     {:else}
-      {#await load() then module}
-        {@const Example = exampleComponent(module)}
-        <Example mountIdPrefix={prefix} />
-      {:catch}
-        <p role="alert">The {exampleId} example could not be loaded.</p>
-      {/await}
-    {/if}
-  </div>
-{/snippet}
-
-<main class="stage" data-scene={scene.id} data-category={scene.category}>
-  <h1 class="scene-title">{scene.title}</h1>
-  {#if scene.id === 'foundations/specimens'}
-    <Specimens />
-  {:else if isApplication}
-    <div class="application">
-      {#each applicationGroups as group (group.id)}
-        <section class="application__group" aria-labelledby={`application-${group.id}`}>
-          <h2 id={`application-${group.id}`}>{group.title}</h2>
-          {#each group.examples as exampleId (exampleId)}
-            {@render example(exampleId, `preview-${group.id}-${exampleId.replace('/', '-')}`)}
-          {/each}
-        </section>
-      {/each}
-    </div>
-    <section class="application__overlays" aria-labelledby="application-overlays">
-      <h2 id="application-overlays">Actions</h2>
-      <div class="overlay-row">
-        {#each OVERLAY_EXAMPLES as exampleId (exampleId)}
-          {@render example(exampleId, `preview-overlay-${exampleId.replace('/', '-')}`)}
+      <h1 class="scene-title">{selection.title}</h1>
+      {#if selection.kind === 'component'}
+        {#each selection.component.scenarios as scenario (scenario)}
+          {@const exampleId = `${selection.component.name}/${scenario}`}
+          <Example id={exampleId} prefix={prefixOf('component', exampleId)} titled />
         {/each}
-      </div>
-    </section>
-  {:else}
-    {#each scene.examples as exampleId (exampleId)}
-      {@render example(exampleId, `preview-${exampleId.replace('/', '-')}`)}
-    {/each}
-  {/if}
+      {:else if selection.id === 'foundations/specimens'}
+        <Specimens />
+      {:else if selection.scene.category === 'Application'}
+        <div class="application">
+          {#each applicationGroups as group (group.id)}
+            <section class="application__group" aria-labelledby={`application-${group.id}`}>
+              <h2 id={`application-${group.id}`}>{group.title}</h2>
+              {#each group.examples as exampleId (exampleId)}
+                <Example id={exampleId} prefix={prefixOf(group.id, exampleId)} />
+              {/each}
+            </section>
+          {/each}
+        </div>
+        <section class="application__overlays" aria-labelledby="application-overlays">
+          <h2 id="application-overlays">Actions</h2>
+          <div class="overlay-row">
+            {#each OVERLAY_EXAMPLES as exampleId (exampleId)}
+              <Example id={exampleId} prefix={prefixOf('overlay', exampleId)} />
+            {/each}
+          </div>
+        </section>
+      {:else}
+        {#each selection.scene.examples as exampleId (exampleId)}
+          <Example id={exampleId} prefix={`preview-${exampleId.replace('/', '-')}`} />
+        {/each}
+      {/if}
+    {/if}
+  {/await}
 </main>
 
 <style>
@@ -81,15 +124,26 @@
     gap: var(--cinder-space-4);
     min-width: 0;
   }
+  .stage__loading {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
   .scene-title {
     margin: 0;
     font-size: var(--cinder-text-lg);
     font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
   }
-  .example {
-    min-width: 0;
-    overflow-x: auto;
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .application,
   .application__overlays {

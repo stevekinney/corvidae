@@ -3,7 +3,10 @@ import { dirname, join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-const COMPONENTS_DIR = join(import.meta.dir, '..', 'components');
+import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
+/** A component's stylesheet, in core or the family workspace that holds it. */
+const stylesheet = (name: string): string => cinderSource('components', name, `${name}.css`);
 const STYLES_DIR = dirname(
   new URL(import.meta.resolve('@lostgradient/foundation/components/json-highlight.css')).pathname,
 );
@@ -12,10 +15,10 @@ const STYLES_DIR = dirname(
 // documentation/decisions/package-boundaries.md); their audit entries moved with them
 // and are no longer part of this package's source tree.
 const auditedFiles = [
-  join(COMPONENTS_DIR, 'badge', 'badge.css'),
-  join(COMPONENTS_DIR, 'button', 'button.css'),
-  join(COMPONENTS_DIR, 'chip', 'chip.css'),
-  join(COMPONENTS_DIR, 'dropdown', 'dropdown.css'),
+  stylesheet('badge'),
+  stylesheet('button'),
+  stylesheet('chip'),
+  stylesheet('dropdown'),
   join(STYLES_DIR, 'json-highlight.css'),
 ];
 
@@ -44,7 +47,7 @@ describe('status token usage', () => {
   });
 
   test('chip variants use semantic status triples directly', async () => {
-    const chipSource = await readFile(join(COMPONENTS_DIR, 'chip', 'chip.css'), 'utf-8');
+    const chipSource = await readFile(stylesheet('chip'), 'utf-8');
 
     // Accent lives under its own domain rather than `status.*`: it is a brand
     // colour, not a status, and CIN-33 kept that distinction in the names.
@@ -69,7 +72,7 @@ describe('status token usage', () => {
   // `--cinder-status-*-border` tokens are untouched, because Chip and the danger Button
   // read them and the stop button's hover paints one over its background.
   test("each Badge variant's border-color is its own background token", async () => {
-    const badgeSource = await readFile(join(COMPONENTS_DIR, 'badge', 'badge.css'), 'utf-8');
+    const badgeSource = await readFile(stylesheet('badge'), 'utf-8');
     const soft = (variant: string) =>
       variant === 'accent' ? '--cinder-accent' : `--cinder-status-${variant}`;
 

@@ -240,7 +240,7 @@ describe('evidence plan: the tokens landing that left 61 dark baselines stale (d
 
   test('without a token change only the changed components are selected', () => {
     const plan = computeEvidencePlan(
-      ['components/core/src/components/card/card.svelte'],
+      ['components/card/src/components/card/card.svelte'],
       standIn({ slugs: manifest }),
     );
     expect(plan.fixture_slugs).toEqual(['card']);
@@ -899,25 +899,26 @@ test('requires review witnesses for component interfaces only', () => {
     ),
   ).toEqual({
     comparisons: [],
-    review_paths: [chat, cinder, editor],
+    // Sorted, wherever Button's workspace sorts among the others.
+    review_paths: [chat, cinder, editor].toSorted(),
     missing_captures: [],
   });
 });
 
 test('a documentation example needs no witness, and any other file beside it still does', () => {
-  const example = 'components/core/src/components/button/examples/basic.example.svelte';
+  const example = 'components/examples/src/components/button/examples/basic.example.svelte';
   const chatExample = 'components/chat/src/lib/components/chat/examples/held-run.example.svelte';
-  const helper = 'components/core/src/components/button/examples/sample-rows.svelte';
+  const helper = 'components/examples/src/components/button/examples/sample-rows.svelte';
   const component = 'components/core/src/components/button/button.svelte';
   expect(interfacePaths([example, chatExample, helper, component])).toEqual([helper, component]);
 });
 
 test('unit-test-only Svelte files are not interface paths, and component sources still are', () => {
-  const probe = 'components/core/src/test/fixtures/toast-probe.svelte';
+  const probe = 'components/toast-region/src/test/fixtures/toast-probe.svelte';
   const helper = 'components/core/src/test/support/render-harness.ts';
   const harness = 'components/core/src/_internal/header-actions-harness.test.svelte';
   const component = 'components/core/src/components/button/button.svelte';
-  const context = 'components/core/src/_internal/tree-context.ts';
+  const context = 'components/tree/src/_internal/tree-context.ts';
   expect(interfacePaths([probe, helper, harness, component, context])).toEqual([
     component,
     context,

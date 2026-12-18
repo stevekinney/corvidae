@@ -11,6 +11,7 @@
  * or DOM mutation during hydration.
  */
 import { prepareSvelteServerSource, renderSvelteOnServer } from '@lostgradient/testing';
+import { join } from 'node:path';
 
 /** Export conditions for the server build, where `esm-env`'s `BROWSER` is false. */
 const serverConditions = ['svelte'] as const;
@@ -35,20 +36,21 @@ export type HydrationSafetyResult = {
  */
 async function buildDiscriminatorProbe(conditions: readonly string[]): Promise<string> {
   const entrypoint = 'hydration-safety-browser-flag-discriminator';
-  const namespace = 'hydration-safety-discriminator';
+  // The probe's path sits in this directory, so its `esm-env` import resolves from this package,
+  // which declares it, whichever package's test runs the check.
+  const probePath = join(import.meta.dir, `${entrypoint}.js`);
   const build = await Bun.build({
     entrypoints: [entrypoint],
     target: 'bun',
     conditions: [...conditions],
     plugins: [
       {
-        name: namespace,
+        name: 'hydration-safety-discriminator',
         setup(builder) {
           builder.onResolve({ filter: new RegExp(`^${entrypoint}$`) }, () => ({
-            path: entrypoint,
-            namespace,
+            path: probePath,
           }));
-          builder.onLoad({ filter: /.*/, namespace }, () => ({
+          builder.onLoad({ filter: new RegExp(`/${entrypoint}\\.js$`) }, () => ({
             contents: "import { BROWSER } from 'esm-env'; export default BROWSER;",
             loader: 'js',
           }));

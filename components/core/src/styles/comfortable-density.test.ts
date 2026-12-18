@@ -31,7 +31,9 @@ const foundation = await Bun.file(
 const tokens = await Bun.file(
   new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')),
 ).text();
-const cardCss = await Bun.file(new URL('../components/card/card.css', import.meta.url)).text();
+const cardCss = await Bun.file(
+  new URL('../../../card/src/components/card/card.css', import.meta.url),
+).text();
 
 const COMFORTABLE_SELECTOR = ":where([data-density='comfortable'])";
 

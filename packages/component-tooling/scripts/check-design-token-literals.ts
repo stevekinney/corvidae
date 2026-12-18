@@ -39,17 +39,18 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { checkBrowserFixtureLiterals } from './check-browser-fixture-token-literals.ts';
+import { cinderSourceRoots } from './lib/component-families.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
 const tokensRoot = resolve(scriptDirectory, '../../../components/tokens');
-const componentsSource = join(componentsRoot, 'src', 'components');
-/** The foundation workspace's `src/components`, where the shared components moved (COR-2084). */
-const foundationComponentsSource = join(
-  resolve(componentsRoot, '..', 'foundation'),
-  'src',
-  'components',
-);
+/**
+ * Cinder's `src/components`, the foundation workspace's (the shared components moved there,
+ * COR-2084) and each Cinder family's.
+ */
+function cinderComponentSources(): string[] {
+  return cinderSourceRoots(componentsRoot).map((root) => join(root, 'src', 'components'));
+}
 
 // ── Matchers ─────────────────────────────────────────────────────────────────
 
@@ -327,7 +328,7 @@ export async function scan(): Promise<LiteralViolation[]> {
   const violations: LiteralViolation[] = [];
   const glob = new Glob('**/*.{css,svelte}');
 
-  for (const root of [componentsSource, foundationComponentsSource])
+  for (const root of cinderComponentSources())
     for await (const relativePath of glob.scan({ cwd: root })) {
       if (isTestPath(relativePath)) continue;
 

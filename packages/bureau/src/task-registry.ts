@@ -99,6 +99,10 @@ import {
 } from './task-workflow';
 import type { CancelDurableRunOutcome } from './bureau-types/runs';
 import type { PendingReview } from './bureau-types/reviews';
+import { mapBounded } from './map-bounded';
+
+/** How many of a page's execution-engine runs are asked at once whether the engine holds them. */
+const EXECUTION_RUN_CHECK_CONCURRENCY = 8;
 
 /** The key prefix of a task's record. */
 export const TASK_RECORD_KEY_PREFIX = 'bureau-task:v1:';
@@ -530,7 +534,9 @@ export interface TaskView {
   /**
    * COR-2531 — why a failed task failed (see {@link TaskFailure}), read from its record in any
    * process and after a restart, or from the engine for a workflow run; `null` for a task that did
-   * not fail and for a failure nothing described. Each field of it is `null` when not known.
+   * not fail and for a failure nothing described, except a completed Temporal Run whose result was
+   * not read, which carries `{ errorCode: 'RESULT_UNREAD' }`. Each field of it is `null` when not
+   * known.
    */
   readonly failure: TaskFailureView | null;
   /**
@@ -605,6 +611,21 @@ export interface TaskRegistryHost {
   /** COR-2423 — whether the engine still holds `runId` as one of those runs, so a page keeps it. */
   readonly holdsEngineRun?: ((runId: string) => Promise<boolean>) | undefined;
   /**
+   * COR-3188 — the runs of the Bureau's selected execution engine, such as Temporal's, as task
+   * views that may match `filter`, which have no record. `bureau.tasks.list` shows them beside the
+   * tasks that do, under any filter a view of one can match; the views are judged again here.
+   * Absent for a Bureau whose runs are all Weft's.
+   */
+  readonly executionRuns?:
+    ((filter: TaskExecutionRunFilter) => Promise<readonly TaskView[]>) | undefined;
+  /** COR-3188 — whether `taskId` has the shape of a run of the execution engine. */
+  readonly ownsExecutionRun?: ((taskId: string) => boolean) | undefined;
+  /**
+   * COR-3188 — whether the execution engine still holds the run `taskId` names, which a page then
+   * keeps: a run deleted since the listing started is skipped, as a task removed since is.
+   */
+  readonly holdsExecutionRun?: ((taskId: string) => Promise<boolean>) | undefined;
+  /**
    * COR-2526 — the state of the workflow claim of `taskId`'s run, read for a live write of the
    * run's usage, stall or loop, which only the run's current holder may make. `elsewhere` is
    * whether another process now holds the live claim (this process was deposed and the run runs
@@ -626,6 +647,17 @@ export interface TaskRegistryHost {
 export interface TaskEngineRunFilter {
   readonly failedStep?: string | undefined;
   readonly retrying?: boolean | undefined;
+}
+
+/**
+ * COR-3188 — what a listing asks the execution engine to match ({@link TaskRegistryHost.executionRuns}).
+ * The engine may narrow its read by them; the registry judges each view it answers again.
+ */
+export interface TaskExecutionRunFilter {
+  readonly owner?: string | undefined;
+  readonly contextId?: string | undefined;
+  readonly agentName?: string | undefined;
+  readonly status?: TaskState | undefined;
 }
 
 /** The claim a live write is fenced on ({@link TaskRegistryHost.claimFence}). */
@@ -1776,6 +1808,45 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     return views;
   }
 
+  /**
+   * COR-3188 — the runs of the selected execution engine that match `query`, listed beside the
+   * tasks that have records. A goal's attempt has the goal's origin, as on Weft, and no other run
+   * records one. An A2A listing (`topLevelOnly`) never holds one, A2A being Weft's alone, and no
+   * sibling filter does, its task being resolved from the records. The engine is asked for the
+   * owner, context, agent and status, and every filter a view can match is judged again here.
+   */
+  async function executionRunViews(query: TaskListQuery<unknown>): Promise<TaskView[]> {
+    if (
+      host.executionRuns === undefined ||
+      query.topLevelOnly === true ||
+      query.siblingsOf !== undefined
+    ) {
+      return [];
+    }
+    const filter: TaskExecutionRunFilter = {
+      ...(query.owner === undefined ? {} : { owner: query.owner }),
+      ...(query.contextId === undefined ? {} : { contextId: query.contextId }),
+      ...(query.agentName === undefined ? {} : { agentName: query.agentName }),
+      ...(query.status === undefined ? {} : { status: query.status }),
+    };
+    const views = await host.executionRuns(filter);
+    return views.filter(
+      (view) =>
+        (query.owner === undefined || view.owner === query.owner) &&
+        (query.contextId === undefined || view.contextId === query.contextId) &&
+        (query.agentName === undefined || view.agentName === query.agentName) &&
+        (query.status === undefined || view.status === query.status) &&
+        (query.origin === undefined || view.origin?.kind === query.origin) &&
+        (query.parentRunId === undefined ||
+          taskOriginParentOf(view.origin) === query.parentRunId) &&
+        (query.parentContextId === undefined ||
+          taskOriginParentContextOf(view.origin) === query.parentContextId) &&
+        (query.workflow === undefined || view.workflow.type === query.workflow) &&
+        (query.attention === undefined || view.attention.includes(query.attention)) &&
+        matchesFailureFilters(view, query),
+    );
+  }
+
   const listings = createTaskListingStore({
     kv,
     now: () => Date.parse(clock.nowISO()),
@@ -1824,7 +1895,11 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     matched: number;
   }> {
     const { statusTimestampAfter } = scope.filters;
-    const views = [...(await matchingViews(query, siblings)), ...(await engineRunViews(query))];
+    const views = [
+      ...(await matchingViews(query, siblings)),
+      ...(await engineRunViews(query)),
+      ...(await executionRunViews(query)),
+    ];
     const keyed = views
       .map((view) => ({ view, key: listingKeyOf(view) }))
       .filter(
@@ -1853,19 +1928,39 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     return { entries, continuation: null, matched: keyed.length };
   }
 
-  /** The page of `record` starting at `position`, skipping tasks removed since the snapshot. */
+  /**
+   * The page of `record` starting at `position`, skipping tasks removed since the snapshot. A page
+   * of a window built just now (`fresh`) was read from the execution engine this call, so its runs
+   * are not asked about again.
+   */
   async function pageOf<T>(
     record: TaskListingRecord<T>,
     position: number,
     limit: number,
+    fresh: boolean,
   ): Promise<TaskListPage<T>> {
     const end = position + limit;
+    const entries = record.entries.slice(position, end);
+    // COR-3188 — whether the execution engine still holds each of its runs on the page, asked a
+    // few at a time, each under the engine's own deadline, so one slow run does not hold up the
+    // rest; `undefined` for an entry that is not the engine's.
+    const owns = host.ownsExecutionRun;
+    const engineHeld =
+      owns === undefined
+        ? []
+        : await mapBounded(entries, EXECUTION_RUN_CHECK_CONCURRENCY, async (entry) =>
+            owns(entry.id)
+              ? fresh || (await host.holdsExecutionRun?.(entry.id)) !== false
+              : undefined,
+          );
     const tasks: T[] = [];
-    for (const entry of record.entries.slice(position, end)) {
-      // An entry is a task with a record, or an engine run the engine still holds (COR-2423).
-      if ((await kv.has(recordKey(entry.id))) || (await host.holdsEngineRun?.(entry.id)) === true) {
-        tasks.push(entry.value);
-      }
+    for (const [index, entry] of entries.entries()) {
+      // An entry is a task with a record, an engine run the engine still holds (COR-2423), or a
+      // run the execution engine still holds (COR-3188), which keeps no record here.
+      const held =
+        engineHeld[index] ??
+        ((await kv.has(recordKey(entry.id))) || (await host.holdsEngineRun?.(entry.id)) === true);
+      if (held) tasks.push(entry.value);
     }
     let nextPageToken: string | null = null;
     if (end < record.entries.length || record.continuation !== null) {
@@ -1903,21 +1998,24 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       continuation: window.continuation,
       total: window.matched,
     };
-    const page = await pageOf(record, 0, query.limit);
+    const page = await pageOf(record, 0, query.limit, true);
     // A listing that fits its first page has no next page and leaves nothing behind.
     if (page.nextPageToken !== null) await listings.save(record);
     return page;
   }
 
-  /** The window after `previous`, built once: a retried token finds the one already stored. */
+  /**
+   * The window after `previous`, built once: a retried token finds the one already stored. `fresh`
+   * says whether it was built now.
+   */
   async function nextWindow<T>(
     query: TaskListQuery<T>,
     scope: TaskListingScope,
     previous: TaskListingRecord<T>,
-  ): Promise<TaskListingRecord<T>> {
+  ): Promise<{ record: TaskListingRecord<T>; fresh: boolean }> {
     const window = previous.window + 1;
     const stored = await listings.find<T>(scope, previous.listingId, previous.expiresAt, window);
-    if (stored !== undefined) return stored;
+    if (stored !== undefined) return { record: stored, fresh: false };
     const built = await buildWindow(query, scope, previous.continuation, previous.siblings);
     // A later window keeps the listing's total, counted once when its first page was read.
     const record: TaskListingRecord<T> = {
@@ -1927,7 +2025,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       continuation: built.continuation,
     };
     await listings.save(record);
-    return record;
+    return { record, fresh: true };
   }
 
   async function continueListing<T>(
@@ -1942,15 +2040,16 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       if (current !== record.incarnation) throw new TaskListingTokenError('context-changed');
     }
     let { position } = token;
+    let fresh = false;
     if (position >= record.entries.length) {
       // The window is spent: the token after its last entry starts the next window.
       if (record.continuation === null) {
         return { tasks: [], nextPageToken: null, totalSize: record.total };
       }
-      record = await nextWindow(query, scope, record);
+      ({ record, fresh } = await nextWindow(query, scope, record));
       position = 0;
     }
-    return pageOf(record, position, query.limit);
+    return pageOf(record, position, query.limit, fresh);
   }
 
   async function listSnapshotted<T = TaskView>(query: TaskListQuery<T>): Promise<TaskListPage<T>> {

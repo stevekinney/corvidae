@@ -1,7 +1,10 @@
 <script lang="ts">
-  import { Link } from '../link/index.ts';
+  import { Link } from '@lostgradient/link/components/link/index.ts';
   import { StackedListItem } from '../stacked-list-item/index.ts';
-  import { StatusDot, type StatusDotWordLabel } from '../status-dot/index.ts';
+  import {
+    StatusDot,
+    type StatusDotWordLabel,
+  } from '@lostgradient/status-dot/components/status-dot/index.ts';
   import { DataList } from './index.ts';
 
   const rows: { id: string; title: string; status: StatusDotWordLabel }[] = [

@@ -65,6 +65,11 @@ export interface UseChatAutoScrollReturn {
    * not offered then: the reader is at the latest, and stays there.
    */
   resting(): boolean;
+  /**
+   * Whether rows a person opened by pressing a disclosure carried the latest row below the reading
+   * box, and were not rested back: Jump to latest is offered however near the end is.
+   */
+  latestHidden(): boolean;
 }
 
 type TranscriptGrowth = {
@@ -266,6 +271,9 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
       // and places the approval again in the same frame. A refusal kept in view comes first, as it
       // does for the pin.
       () => !commandFailureHeld(viewport) && heldApprovalLayoutChanged(viewport),
+      // A transcript that is not rested again keeps its place while its rows change, and nothing
+      // is scrolled to say how far it is from its end now: Jump to latest is judged again.
+      () => options.getScrollState().recomputeFromViewport(viewport),
     );
     pin = kept;
     return () => {
@@ -293,5 +301,6 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
     restingTop,
     pageScrolled: () => pin?.pageScrolled(),
     resting,
+    latestHidden: () => pin?.latestHidden() === true,
   };
 }

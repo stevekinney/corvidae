@@ -423,6 +423,41 @@ describe('context changes made before the previous one has landed', () => {
     expect(workbench.livePreview).toBe(true);
   });
 
+  // An edit made while the stored draft was first evaluating superseded that render, and the
+  // builder took the revision after the edit as the one it opened on: the edit did not count as
+  // a change, so the phone's "Start with your brand color" line stayed up after it.
+  test('an edit that supersedes the first render counts as a change after opening', async () => {
+    const workbench = new ThemeWorkbenchState();
+    let holding = true;
+    const began = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const held: ThemeEvaluator = {
+      async evaluate(source, revision, context) {
+        if (holding && source.id !== 'shipped') {
+          holding = false;
+          began.resolve();
+          await release.promise;
+        }
+        return evaluator.evaluate(source, revision, context);
+      },
+    };
+    const controller = new ThemeBuilderController({
+      workbench,
+      evaluator: held,
+      persistence: null,
+      newId: () => 'theme-opening',
+      now: () => '2026-10-14T00:00:00.000Z',
+    });
+    const starting = controller.start();
+    await began.promise;
+    const committing = controller.commit(setRadius(9));
+    release.resolve();
+    await starting;
+    expect(await committing).toEqual({ ok: true, changed: true });
+    expect(workbench.openedRevision).not.toBeNull();
+    expect(workbench.revision).toBeGreaterThan(workbench.openedRevision!);
+  });
+
   // An edit made the moment the builder became ready superseded the first render, which was the
   // only path that read the shipped values: the inspector said "Shipped: Not evaluated yet".
   test('an edit that supersedes the first render still loads the shipped values', async () => {

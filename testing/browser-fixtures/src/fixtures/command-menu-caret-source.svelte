@@ -1,7 +1,7 @@
 <script lang="ts">
   import { CommandItem, CommandMenu } from '@lostgradient/cinder';
   import { onMount } from 'svelte';
-  import SlashInContenteditable from '../../../../components/core/src/components/command-menu/examples/slash-in-contenteditable.example.svelte';
+  import SlashInContenteditable from '../../../../components/examples/src/components/command-menu/examples/slash-in-contenteditable.example.svelte';
 
   // The sweep names the state it captures with `?fixture=`: `assertion` is the example's host at
   // rest, and the two `menu-open` states have the menu open at the caret, the second with the

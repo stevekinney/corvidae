@@ -14,6 +14,7 @@ import {
   previewFrame,
   selectContext,
   selectToken,
+  showInPreview,
   trackConsoleProblems,
   waitForPreviewApplied,
   waitForScene,
@@ -48,9 +49,7 @@ const DESKTOP = { width: 1440, height: 1000 };
 
 async function showScene(page: Page, sceneId: string): Promise<Frame> {
   const scene = THEME_PREVIEW_SCENES.find((candidate) => candidate.id === sceneId)!;
-  await page.getByLabel('Preview category').selectOption(scene.category);
-  await page.getByLabel('Example').selectOption(sceneId);
-  await waitForPreviewApplied(page);
+  await showInPreview(page, scene.title);
   const frame = await previewFrame(page);
   await expect(frame.locator('main.stage')).toHaveAttribute('data-scene', sceneId);
   await waitForScene(frame);

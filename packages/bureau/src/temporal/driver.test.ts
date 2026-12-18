@@ -25,11 +25,11 @@ const operations = {
 const features = {
   memory: 'supported',
   guardrails: 'supported',
-  toolApproval: 'unsupported',
-  expiringWait: 'unsupported',
+  toolApproval: 'supported',
+  expiringWait: 'supported',
   recurringSchedule: 'unsupported',
-  childAgents: 'unsupported',
-  tasks: 'unsupported',
+  childAgents: 'supported',
+  tasks: 'supported',
   existingContext: 'supported',
 } as const;
 
@@ -55,6 +55,25 @@ it('reports the Temporal driver feature keys and keeps its operation keys', () =
     authorizeGoalAttempt: () => undefined,
   })('scope');
   expect(withGoals.capabilities).toEqual({ ...operations, goalAttempt: 'supported', ...features });
+});
+
+it('refuses a review list timeout Temporal cannot use as a deadline when it is constructed', () => {
+  const withTimeout = (reviewListTimeoutMilliseconds: number) => () =>
+    createTemporalBureauExecution({
+      client,
+      taskQueue: 'queue',
+      resolveAgent: () => undefined,
+      reviewListTimeoutMilliseconds,
+    });
+  // A deadline this far out makes every gRPC call of the listing throw, which would leave each
+  // Run out of the list instead of failing here.
+  for (const refused of [3_600_001, Number.MAX_SAFE_INTEGER, 0, -1, Number.NaN]) {
+    expect(withTimeout(refused)).toThrow(
+      'A review list timeout must be a positive number of milliseconds, at most one hour',
+    );
+  }
+  expect(withTimeout(3_600_000)).not.toThrow();
+  expect(withTimeout(1)).not.toThrow();
 });
 
 const principal = 'owner';
@@ -178,6 +197,16 @@ describe('a start on a context racing an archive', () => {
     expect(await rejectionOf(start('a', contextId))).toMatchObject({ reason: 'context-archived' });
     // Its Run never started, so it ran no step.
     expect(temporal.executions.get(stalled)?.type).not.toBe(contextSessionWorkflowName);
+
+    // Once the context is unarchived, a retry of the refused command is admitted, as on Weft,
+    expect(await driver.contexts!.unarchive(contextId)).toMatchObject({ changed: true });
+    const retried = await start('a', contextId);
+    if (retried.status !== 'admitted') throw new Error('the retry was not admitted');
+    expect(retried.reference.run.id.split('@')[0]).toBe(`${stalled}-1`);
+    finish(retried.reference);
+    // and once retention removes the refusal before its Run, a retry still answers with that Run.
+    temporal.executions.delete(stalled);
+    expect(await start('a', contextId)).toEqual(retried);
   });
 
   it('admits a stalled start whose refusal came from an archive that lost the context to another start', async () => {

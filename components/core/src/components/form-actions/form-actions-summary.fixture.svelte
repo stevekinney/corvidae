@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Button } from '../button/index.ts';
-  import { Toggle } from '../toggle/index.ts';
+  import { Toggle } from '@lostgradient/toggle/components/toggle/index.ts';
   import { FormActions } from './index.ts';
 
   let a2a = $state(false);

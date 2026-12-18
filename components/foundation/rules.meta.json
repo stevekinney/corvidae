@@ -1,0 +1,27 @@
+{
+  "$schema": "../../packages/component-tooling/src/schemas/rules-meta.schema.json",
+  "rules": [
+    {
+      "subject": "--_cinder-field-text-floor",
+      "id": "UI-125",
+      "handling": "default",
+      "conditions": ["pointer: coarse"],
+      "note": "On a touch screen Input, Textarea, DurationField, Select and Combobox set their text to at least 16px, below which iOS zooms the page when the field takes focus. A fine pointer keeps each one's own size, and a larger one keeps its size. Other fields are not claimed.",
+      "test": "components/core/src/styles/field-text-floor.slow.test.ts"
+    },
+    {
+      "subject": "formatTimeOfDay",
+      "id": "UI-206",
+      "handling": "default",
+      "note": "Joins the time to its AM or PM with one no-break space, so a narrow row with enlarged text never wraps them apart. keepMeridiemAttached does the same for other text.",
+      "test": "components/foundation/src/utilities/format-date.test.ts"
+    },
+    {
+      "subject": "formatDateTime",
+      "id": "UI-206",
+      "handling": "default",
+      "note": "Keeps the clock time and its AM or PM on one line after the day.",
+      "test": "components/foundation/src/utilities/format-date.test.ts"
+    }
+  ]
+}

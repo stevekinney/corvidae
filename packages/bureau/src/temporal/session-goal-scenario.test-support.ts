@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { dirname, join } from 'node:path';
 
 import { createBureau, type Bureau } from '@lostgradient/bureau';
 import {
@@ -12,12 +13,17 @@ import {
   type Validator,
 } from '@lostgradient/operative';
 import { waitUntil } from '@lostgradient/testing/wait-until';
+import { Context } from '@temporalio/activity';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
 import { z } from 'zod';
 
 const workflowsPath = process.argv[2];
 assert(workflowsPath);
+/** Every Worker here, and the replay, runs the race interceptor, so its histories replay. */
+const interceptors = {
+  workflowModules: [join(dirname(workflowsPath), 'session-goal-race-interceptor.test-support.ts')],
+};
 Runtime.install({ logger: new DefaultLogger('ERROR') });
 const environment = await TestWorkflowEnvironment.createLocal();
 const taskQueue = 'corvidae-bureau-goals';
@@ -25,6 +31,11 @@ const scope = 'corvidae-goals';
 const principal = 'operator';
 const attemptPattern = /^bureau-[0-9a-f]{64}@[0-9a-f-]{36}$/;
 const actor = 'operator:test';
+const began = performance.now();
+/** A progress line on stderr, which the test prints when the scenario hangs. */
+const note = (text: string) => {
+  process.stderr.write(`[+${((performance.now() - began) / 1000).toFixed(1)}s] ${text}\n`);
+};
 
 /** Each agent's scripted replies, one per attempt, and what each attempt was asked. */
 const scripts: Record<string, string[]> = {
@@ -36,6 +47,7 @@ const scripts: Record<string, string[]> = {
   checked: ['done'],
   held: ['done'],
   unowned: ['done'],
+  racer: ['done'],
   configured: ['all finished'],
   timed: ['done'],
   patient: ['done'],
@@ -157,7 +169,7 @@ const execution = createTemporalBureauExecution({
       : {
           revision: `${name}-r1`,
           maximumSteps: 2,
-          reviewBeforeStart: name === 'held' || name === 'unowned',
+          reviewBeforeStart: name === 'held' || name === 'unowned' || name === 'racer',
         },
   resolveFreshAttemptSource,
   // Only `collide` may start an attempt directly, the way a host without goal control does.
@@ -174,7 +186,8 @@ const recordedEarlier: {
 /** The Worker's check: `denied` may not run, and `unavailable` pinned the version no Worker has. */
 const between = Promise.withResolvers<void>();
 const stuckAsked = Promise.withResolvers<void>();
-let restarterChecks = 0;
+/** Each check of the restarter goal's owner: the Worker that made it, and its Activity attempt. */
+const restarterChecks: { worker: 'A' | 'B'; attempt: number }[] = [];
 function activities(beforeRestart: boolean) {
   return createTemporalSessionActivities({
     resolveAgent: (request) =>
@@ -187,17 +200,27 @@ function activities(beforeRestart: boolean) {
         : (Object.values(pinnedValidators).find(
             ({ identity }) => identity.name === attempt.validator.name,
           ) ?? checker('1')),
-    authorizeGoalAttempt: (_scope, owner, goalId) => {
+    authorizeGoalAttempt: async (_scope, owner, goalId) => {
       if (owner === 'denied') return undefined;
       if (goalId === 'stuck') {
         // The owner's authority cannot be read, so the check is retried until it can.
         stuckAsked.resolve();
         throw new Error('The owner directory is unreachable.');
       }
-      if (goalId === 'restarter' && beforeRestart && (restarterChecks += 1) > 1) {
-        // The goal is between its attempts: this Worker stops here, and the next one goes on.
-        between.resolve();
-        throw new Error('This Worker is shutting down.');
+      if (goalId === 'restarter') {
+        const worker = beforeRestart ? 'A' : 'B';
+        const { attempt } = Context.current().info;
+        restarterChecks.push({ worker, attempt });
+        note(`restarter: Worker ${worker} checks the owner's authority, attempt ${attempt}`);
+        if (beforeRestart && restarterChecks.length > 1) {
+          // The goal is between its attempts: this Worker stops here, and the next one goes on.
+          // The check lasts until the stop cancels it, so the Activity's one retry is the next
+          // Worker's. A check that failed at once would be retried here for as long as this
+          // Worker took to stop, each retry after twice the wait of the one before, up to a
+          // minute, and the next Worker would wait out the last of those.
+          between.resolve();
+          await Context.current().cancelled;
+        }
       }
       const pinned = Object.hasOwn(pinnedValidators, goalId) ? pinnedValidators[goalId] : undefined;
       if (pinned !== undefined) return pinned.identity;
@@ -222,9 +245,19 @@ const request = (goalRunId: string, agentName: string, extra: object = {}) =>
 
 async function ended(bureau: Bureau, goalRunId: string, owner = principal) {
   let goal = await bureau.goals.get(goalRunId, { principal: owner });
+  note(`waiting for goal ${goalRunId} to end`);
+  let shown = '';
   await waitUntil(
     async () => {
       goal = await bureau.goals.get(goalRunId, { principal: owner });
+      const active = await bureau.goals.active(goalRunId, { principal: owner });
+      const state = JSON.stringify({
+        status: goal?.status,
+        revision: goal?.revision,
+        attempts: goal?.attempts.map(({ status }) => status),
+        active,
+      });
+      if (state !== shown) note(`goal ${goalRunId}: ${(shown = state)}`);
       return (
         goal !== undefined && ['succeeded', 'exhausted', 'failed', 'canceled'].includes(goal.status)
       );
@@ -233,6 +266,66 @@ async function ended(bureau: Bureau, goalRunId: string, owner = principal) {
   );
   assert(goal !== undefined);
   return goal;
+}
+
+/** The names of a Workflow's history events, in order, such as `activityTaskScheduled`. */
+async function eventNames(handle: ReturnType<typeof environment.client.workflow.getHandle>) {
+  const history = await handle.fetchHistory();
+  return (history.events ?? []).flatMap((event) =>
+    Object.entries(event)
+      .filter(
+        ([key, value]) => key.endsWith('EventAttributes') && value !== null && value !== undefined,
+      )
+      .map(([key]) => key.slice(0, -'EventAttributes'.length)),
+  );
+}
+
+/** A Workflow's history event names, once `ready` holds for them. */
+async function eventsOnceSettled(
+  handle: ReturnType<typeof environment.client.workflow.getHandle>,
+  ready: (names: readonly string[]) => boolean,
+): Promise<string[]> {
+  let names: string[] = [];
+  await waitUntil(
+    async () => {
+      names = await eventNames(handle);
+      return ready(names);
+    },
+    { message: `${handle.workflowId} to reach the awaited point` },
+  );
+  return names;
+}
+
+/**
+ * The `racer` goal's controller, once it holds its attempt's start: its owner's check has
+ * answered and its Workflow Task has completed without starting the attempt, which the
+ * interceptor holds until the controller takes the goal's cancel.
+ */
+async function racerController() {
+  let found: ReturnType<typeof environment.client.workflow.getHandle> | undefined;
+  await waitUntil(
+    async () => {
+      for await (const info of environment.client.workflow.list({
+        query: `WorkflowType = 'bureauGoalController' AND ExecutionStatus = 'Running'`,
+      })) {
+        const identity = info.memo?.['bureauGoal'] as { goalRunId?: unknown } | undefined;
+        if (identity?.goalRunId !== 'racer') continue;
+        const handle = environment.client.workflow.getHandle(info.workflowId, info.runId);
+        const names = await eventNames(handle);
+        if (
+          names.includes('activityTaskCompleted') &&
+          !names.includes('startChildWorkflowExecutionInitiated') &&
+          names.at(-1) === 'workflowTaskCompleted'
+        ) {
+          found = handle;
+        }
+      }
+      return found !== undefined;
+    },
+    { message: "the racer goal's controller to hold its attempt's start" },
+  );
+  assert(found !== undefined);
+  return found;
 }
 
 const bureauOptions = {
@@ -246,6 +339,7 @@ try {
     taskQueue,
     connection: environment.nativeConnection,
     workflowsPath,
+    interceptors,
     activities: activities(true),
   });
   await workerA.runUntil(async () => {
@@ -390,6 +484,25 @@ try {
       )?.activityTaskScheduledEventAttributes;
       assert.equal(validation?.startToCloseTimeout?.seconds?.toString(), String(11 * 60));
       recordedEarlier.push({ workflowId: patientWorkflow, history: patientHistory });
+      // A goal that set no validator timeout waits on its validator as Weft does, beyond the five
+      // minutes a session Activity may run, while its heartbeat still catches a Worker that stopped.
+      const [configuredWorkflow, configuredRun] = configured.attempts[0]?.runId.split('@') ?? [];
+      assert(configuredWorkflow !== undefined);
+      const configuredHistory = await environment.client.workflow
+        .getHandle(configuredWorkflow, configuredRun)
+        .fetchHistory();
+      const unbounded = configuredHistory.events?.find(
+        (event) =>
+          event.activityTaskScheduledEventAttributes?.activityType?.name ===
+          'bureauValidateGoalAttempt',
+      )?.activityTaskScheduledEventAttributes;
+      // Longer than the patient goal's validator, which may run for ten minutes and one more.
+      assert(
+        Number(unbounded?.startToCloseTimeout?.seconds) >
+          Number(validation?.startToCloseTimeout?.seconds),
+      );
+      assert(Number(unbounded?.heartbeatTimeout?.seconds) > 0);
+      recordedEarlier.push({ workflowId: configuredWorkflow, history: configuredHistory });
       // A goal that requires deterministic validation of a validator that is not ends before any
       // attempt, as on Weft.
       const chance = await bureau.goals.create(
@@ -467,6 +580,7 @@ try {
       await bureau.goals.create(request('unowned', 'unowned', { principal: undefined }));
       const unowned = await bureau.goals.get('unowned');
       assert.equal(unowned?.principal, 'anonymous:local');
+      note('unowned: waiting for its cancel');
       const unownedCancel = await bureau.goals.cancel('unowned');
       assert.equal(unownedCancel.outcome, 'canceled');
       // A trusted cancel records no caller, as on Weft.
@@ -475,9 +589,45 @@ try {
       assert.equal(unownedCancel.goal.cancellation.principal, undefined);
       assert.equal(await bureau.goals.active('unowned'), undefined);
 
+      // A cancel that lands after the attempt's start command and before the attempt has started
+      // still stops the attempt (COR-3187 correction 1). Temporal's own cancel of that start asks
+      // to cancel an attempt that does not exist yet, which fails, and the start then succeeds:
+      // the interceptor makes that interleaving, which load produced, certain.
+      await bureau.goals.create(request('racer', 'racer'));
+      note('racer: waiting for its attempt start to be held');
+      const racer = await racerController();
+      const racerCancel = bureau.goals.cancel('racer', { principal });
+      try {
+        const events = await eventsOnceSettled(racer, (names) => {
+          const started = names.indexOf('childWorkflowExecutionStarted');
+          return started >= 0 && names.indexOf('activityTaskScheduled', started) > started;
+        });
+        const started = events.indexOf('childWorkflowExecutionStarted');
+        assert(
+          events
+            .slice(started, events.indexOf('activityTaskScheduled', started))
+            .includes('requestCancelExternalWorkflowExecutionInitiated'),
+          `The controller never asked its started attempt to stop: ${events.join(', ')}`,
+        );
+      } catch (error) {
+        // Without the fix the cancel never returns: end the goal so the case reports its failure.
+        await racer.terminate('The race case failed.');
+        await racerCancel.catch(() => undefined);
+        throw error;
+      }
+      const raced = await racerCancel;
+      assert.equal(raced.outcome, 'canceled');
+      assert(raced.outcome === 'canceled');
+      assert.deepEqual(
+        raced.goal.attempts.map(({ status }) => status),
+        ['aborted'],
+      );
+
       // A cancel interrupts a goal waiting for a Worker to read its owner's authority.
       await bureau.goals.create(request('stuck', 'checked'));
+      note('stuck: waiting for a Worker to ask for its owner');
       await stuckAsked.promise;
+      note('stuck: waiting for its cancel');
       const stuckCancel = await bureau.goals.cancel('stuck', { principal });
       assert.equal(stuckCancel.outcome, 'canceled');
       assert(stuckCancel.outcome === 'canceled');
@@ -485,6 +635,7 @@ try {
 
       // AC3: a canceled goal stops its running attempt and starts no other.
       await bureau.goals.create(request('held', 'held'));
+      note('held: waiting for its attempt to run');
       await waitUntil(
         async () => {
           const active = await bureau.goals.active('held', { principal });
@@ -498,6 +649,7 @@ try {
       assert.deepEqual(await bureau.goals.cancel('held', { principal: 'intruder' }), {
         outcome: 'not-found',
       });
+      note('held: waiting for its cancel');
       const canceled = await bureau.goals.cancel('held', { principal, reason: 'enough' });
       assert.equal(canceled.outcome, 'canceled');
       assert(canceled.outcome === 'canceled');
@@ -515,6 +667,7 @@ try {
         .describe();
       assert.equal(attemptState.status.name, 'CANCELLED');
       // `list` reads visibility, which can trail the goal's start.
+      note('held: waiting for visibility to list it');
       await waitUntil(
         async () => {
           const listed = await bureau.goals.list({ principal });
@@ -525,16 +678,21 @@ try {
 
       // AC6: a goal whose host and Worker stop between its attempts.
       await bureau.goals.create(request('restarter', 'restarter'));
+      note('restarter: waiting for its second check on Worker A');
       await between.promise;
+      note('restarter: Worker A stops between its attempts');
     } finally {
       await bureau.dispose();
     }
+    note('Worker A: waiting for it to stop');
   });
 
+  note('Worker A stopped');
   const workerB = await Worker.create({
     taskQueue,
     connection: environment.nativeConnection,
     workflowsPath,
+    interceptors,
     activities: activities(false),
   });
   const histories = await workerB.runUntil(async () => {
@@ -545,6 +703,13 @@ try {
       assert.equal(restarted.attempts.length, 2);
       // The finished attempt was not run again: each attempt asked the model once.
       assert.equal(seen['restarter']?.length, 2);
+      // Worker A checked each attempt once and was asked nothing while it stopped, so Worker B
+      // took the check's first retry, however long Worker A took to stop.
+      assert.deepEqual(restarterChecks, [
+        { worker: 'A', attempt: 1 },
+        { worker: 'A', attempt: 1 },
+        { worker: 'B', attempt: 2 },
+      ]);
       const again = await bureau.goals.create(request('restarter', 'restarter'));
       assert.equal(again.outcome, 'existing');
       const goal = await bureau.goals.get('continuer', { principal });
@@ -568,12 +733,23 @@ try {
       await bureau.dispose();
     }
   });
+  note('Worker B stopped');
   // AC8: the controllers and the attempts replay on the current Workflow code.
   assert(histories.length >= 9);
-  for (const { history, workflowId } of [...recordedEarlier, ...histories]) {
-    await Worker.runReplayHistory({ workflowsPath }, history, workflowId);
+  const recorded = [...recordedEarlier, ...histories];
+  note(`replaying ${recorded.length} histories`);
+  // One replay Worker for them all, as building one for each history costs seconds under load.
+  const replayed = [];
+  for await (const result of Worker.runReplayHistories({ workflowsPath, interceptors }, recorded)) {
+    replayed.push(result);
   }
+  assert.equal(replayed.length, recorded.length);
+  assert.deepEqual(
+    replayed.filter((result) => result.error !== undefined),
+    [],
+  );
   process.stdout.write('Bureau Temporal goals verified.\n');
 } finally {
+  note('stopping the Temporal server');
   await environment.teardown();
 }

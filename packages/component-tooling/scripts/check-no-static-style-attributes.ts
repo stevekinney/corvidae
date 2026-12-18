@@ -11,11 +11,15 @@ import { Glob } from 'bun';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'svelte/compiler';
+import { cinderSourceRoots } from './lib/component-families.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-/** Cinder's source and the foundation workspace's, which owns `_internal` and the shared components (COR-2084). */
-const sourceRoots = ['core', 'foundation'].map((workspace) =>
-  resolve(scriptDirectory, '../../../components', workspace, 'src'),
+/**
+ * Cinder's source, the foundation workspace's, which owns `_internal` and the shared components
+ * (COR-2084), and each Cinder family's.
+ */
+const sourceRoots = cinderSourceRoots(resolve(scriptDirectory, '../../../components/core')).map(
+  (workspace) => resolve(workspace, 'src'),
 );
 
 type SvelteNode = {

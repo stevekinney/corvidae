@@ -8,7 +8,7 @@ import {
   formatDateTime as ownedFormatDateTime,
   formatRelativeTime as ownedFormatRelativeTime,
 } from '@lostgradient/foundation/utilities/format-date.ts';
-import { isRedispatchedPortaledEvent as ownedPortalEventPredicate } from './components/portal/index.ts';
+import { isRedispatchedPortaledEvent as ownedPortalEventPredicate } from '@lostgradient/portal/components/portal/index.ts';
 import {
   createBodyScrollLock,
   dockedToBottom,
@@ -118,7 +118,7 @@ test('root exports retain the component contract types formerly exposed through 
     import('./components/carousel/index.ts').CarouselSlideContext
   >();
   expectTypeOf<import('./index.ts').ConnectionIndicatorSchemaProps>().toEqualTypeOf<
-    import('./components/connection-indicator/index.ts').ConnectionIndicatorSchemaProps
+    import('@lostgradient/connection-indicator/components/connection-indicator/index.ts').ConnectionIndicatorSchemaProps
   >();
   expectTypeOf<import('./index.ts').DataGridSelectionMode>().toEqualTypeOf<
     import('./components/data-grid/index.ts').DataGridSelectionMode
@@ -133,7 +133,7 @@ test('root exports retain the component contract types formerly exposed through 
     import('./components/invocation-rule-builder/index.ts').InvocationRuleBuilderSchemaProps
   >();
   expectTypeOf<import('./index.ts').KbdSize>().toEqualTypeOf<
-    import('./components/kbd/index.ts').KbdSize
+    import('@lostgradient/kbd/components/kbd/index.ts').KbdSize
   >();
   expectTypeOf<import('./index.ts').PayloadInspectorSchemaProps>().toEqualTypeOf<
     import('./components/payload-inspector/index.ts').PayloadInspectorSchemaProps
@@ -175,13 +175,13 @@ test('root exports retain the component contract types formerly exposed through 
     import('./components/schedule-builder/index.ts').ScheduleValueSchema
   >();
   expectTypeOf<import('./index.ts').SliderRangeProps>().toEqualTypeOf<
-    import('./components/slider/index.ts').SliderRangeProps
+    import('@lostgradient/slider/components/slider/index.ts').SliderRangeProps
   >();
   expectTypeOf<import('./index.ts').PageHeaderHeadingLevel>().toEqualTypeOf<
     import('./components/page-header/index.ts').PageHeaderHeadingLevel
   >();
   expectTypeOf<import('./index.ts').SliderSingleProps>().toEqualTypeOf<
-    import('./components/slider/index.ts').SliderSingleProps
+    import('@lostgradient/slider/components/slider/index.ts').SliderSingleProps
   >();
   expectTypeOf<import('./index.ts').SpeedDialSchemaProps>().toEqualTypeOf<
     import('./components/speed-dial/index.ts').SpeedDialSchemaProps
@@ -205,25 +205,25 @@ test('root exports retain the component contract types formerly exposed through 
     import('./components/timeline/index.ts').TimelineWeekStartsOn
   >();
   expectTypeOf<import('./index.ts').FlattenedTreeDataItem>().toEqualTypeOf<
-    import('./components/tree/index.ts').FlattenedTreeDataItem
+    import('@lostgradient/tree/components/tree/index.ts').FlattenedTreeDataItem
   >();
   expectTypeOf<import('./index.ts').TreeDataItem>().toEqualTypeOf<
-    import('./components/tree/index.ts').TreeDataItem
+    import('@lostgradient/tree/components/tree/index.ts').TreeDataItem
   >();
   expectTypeOf<import('./index.ts').TreeExpandAllProps>().toEqualTypeOf<
-    import('./components/tree/index.ts').TreeExpandAllProps
+    import('@lostgradient/tree/components/tree/index.ts').TreeExpandAllProps
   >();
   expectTypeOf<import('./index.ts').TreeFilterPredicate>().toEqualTypeOf<
-    import('./components/tree/index.ts').TreeFilterPredicate
+    import('@lostgradient/tree/components/tree/index.ts').TreeFilterPredicate
   >();
   expectTypeOf<import('./index.ts').TreeRef>().toEqualTypeOf<
-    import('./components/tree/index.ts').TreeRef
+    import('@lostgradient/tree/components/tree/index.ts').TreeRef
   >();
   expectTypeOf<import('./index.ts').TreeSelectAllProps>().toEqualTypeOf<
-    import('./components/tree/index.ts').TreeSelectAllProps
+    import('@lostgradient/tree/components/tree/index.ts').TreeSelectAllProps
   >();
   expectTypeOf<import('./index.ts').TreeVirtualizedItemRenderState>().toEqualTypeOf<
-    import('./components/tree/index.ts').TreeVirtualizedItemRenderState
+    import('@lostgradient/tree/components/tree/index.ts').TreeVirtualizedItemRenderState
   >();
 });
 

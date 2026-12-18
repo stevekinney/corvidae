@@ -335,9 +335,17 @@ import { createContexts } from './contexts/create-contexts';
 import { routeEngineContexts } from './contexts/engine-contexts';
 import { routeEngineGoals } from './engine-goals';
 import { createTasks } from './tasks/create-tasks';
+import {
+  executionRunHost,
+  rememberWeftTaskStart,
+  routeEngineTaskRegistry,
+  routeEngineTaskStart,
+  type EngineAuditEntry,
+} from './tasks/engine-tasks';
 import { createWeftExecutionDriver } from './weft-execution-driver';
 import { readFailedHooks } from './tasks/failed-hooks';
 import { createReviews } from './reviews/create-reviews';
+import { routeEngineReviews } from './reviews/engine-reviews';
 import { createSchedules } from './schedules/create-schedules';
 import { rewriteSavedAgentScheduleReferences } from './saved-agent-schedule-rewrite';
 import {
@@ -3917,6 +3925,11 @@ async function constructBureau<const D extends AgentDefinitions>(
     diagnose: (message, cause) =>
       diagnose({ level: 'error', scope: 'task-registry', message: `[bureau] ${message}`, cause }),
   });
+  // COR-3189: a selected execution engine that holds its own contexts serves `bureau.contexts` for
+  // them, one that holds its own reviews serves `bureau.reviews` for them (COR-3184), and one that
+  // holds its own runs serves `bureau.tasks` for them beside Weft's (COR-3188); the Weft driver
+  // below is built only when none is selected.
+  const selectedExecution = options.execution?.(bureauId);
   const tasks = createTaskRegistry({
     kv: runtime.kv,
     clock: runtimeServices.clock,
@@ -4018,6 +4031,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       // COR-2423: the schedule tick and the instances of workflow files, which have no task record.
       engineRuns: (filter) => engineRunTasks.list(filter),
       holdsEngineRun: (runId) => engineRunTasks.holds(runId),
+      // COR-3188: the selected execution engine's runs, which Temporal holds and Bureau does not.
+      ...executionRunHost(selectedExecution),
       // COR-2526: a live claim another process holds is the same read recovery makes of a run
       // "preparing elsewhere"; a lapsed or absent claim leaves the writer the holder. The holder
       // record is read first, from the store the engine claims in, so a write can require it
@@ -5074,7 +5089,7 @@ async function constructBureau<const D extends AgentDefinitions>(
 
   // COR-1577: a `bureau.run()` run's park joins the session reviews in the public list, and
   // resolves through the engine by run id. Every other review resolves exactly as before.
-  const reviews = createReviews({
+  const weftReviews = createReviews({
     listResolved: async (filter) => {
       const held = await resolvedReviewStore.list();
       return held
@@ -5094,6 +5109,15 @@ async function constructBureau<const D extends AgentDefinitions>(
     get: getReview,
     pendingOf: pendingReviewsOfRun,
     resolve: resolveAnyReview,
+  });
+  const reviews = routeEngineReviews(weftReviews, selectedExecution?.reviews, {
+    audit: recordEngineAudit,
+    unaudited: (reviewId) =>
+      diagnose({
+        level: 'error',
+        scope: 'audit-trail',
+        message: `[bureau] Could not read review "${reviewId}" back to record its decision`,
+      }),
   });
 
   // COR-1704: the schedule operations stay private implementations that share the durable engine,
@@ -5252,9 +5276,6 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
     }).rename(from, to, expectedHash, target);
   };
-  // COR-3189: a selected execution engine that holds its own contexts serves `bureau.contexts` for
-  // them; the Weft driver below is built only when none is selected.
-  const selectedExecution = options.execution?.(bureauId);
   // COR-1706: the context operations stay private implementations that share the session store,
   // the live runs, the steering gates, and the durable mailbox; `events` reads the `session` owner of
   // the history the Bureau already serves.
@@ -5282,11 +5303,44 @@ async function constructBureau<const D extends AgentDefinitions>(
   });
   const contexts = routeEngineContexts(weftContexts, selectedExecution?.contexts);
 
+  /**
+   * COR-3188 — writes the audit entry of an action the Bureau routed to its execution engine,
+   * after the engine committed it, with the principal that acted. The action stands whatever
+   * becomes of the entry, so a write that fails is diagnosed, never thrown at the caller.
+   */
+  async function recordEngineAudit(entry: EngineAuditEntry): Promise<void> {
+    try {
+      await auditTrailInstance?.record(entry);
+    } catch (error) {
+      diagnose({
+        level: 'error',
+        scope: 'audit-trail',
+        message: `[bureau] Could not record "${entry.type}" of "${entry.runId}": ${serializeUnknownError(error)}`,
+        cause: error,
+      });
+    }
+  }
+  // COR-3188: on a Bureau whose execution engine holds runs of its own, a task ID the engine claims
+  // is read and cancelled there, a cancel writing Weft's `run.aborted`; every other is the
+  // registry's, as before.
+  const routedTaskRegistry = routeEngineTaskRegistry(tasks, selectedExecution, recordEngineAudit);
   // COR-1707: `start` is a session run over the task input, returned as a handle; the reads and
   // the cancel are the registry's and the Bureau's own, and `events` reads the `run` owner.
   const bureauTasks = createTasks({
     ...reservedStartCapability(runtime.durable, options.durableOwnership),
-    start: startTask,
+    // COR-3188: a start on a context the execution engine holds is a run there.
+    start: routeEngineTaskStart({
+      weft: startTask,
+      execution: selectedExecution,
+      audit: recordEngineAudit,
+      abortFailed: (taskId, error) =>
+        diagnose({
+          level: 'error',
+          scope: 'tasks',
+          message: `[bureau] Could not cancel task "${taskId}": ${serializeUnknownError(error)}`,
+          cause: error,
+        }),
+    }),
     detail: getRun,
     receipt: (query) =>
       locateRunCreationReceipt({
@@ -5299,7 +5353,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     workflows: listDurableRuns,
     wait: waitForDurableRun,
     snapshot: subscribeRunSnapshot,
-    registry: tasks,
+    registry: routedTaskRegistry,
     children: childTopology.children,
     eventHistory: readEventHistory,
     subscribeEventHistory: subscribeToEventHistory,
@@ -5320,10 +5374,39 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
     },
   }) as Bureau<D>['tasks'];
+  // COR-3188: A2A is Weft's alone, so it starts every task through the Bureau's own start, as it
+  // did before `bureau.tasks.start` continued an engine's contexts.
+  rememberWeftTaskStart(bureauTasks, startTask);
 
+  /**
+   * COR-3188 — an audit entry about a run the execution engine holds is that run's owner's. Once
+   * the engine no longer holds the run, the entry names its owner itself where it records one, as
+   * Weft reads an entry whose subject may be gone: a `review.*` entry does, through its
+   * `detail.owner`, and `run.started` and `run.aborted` do not, as Weft's carry no owner. Entries
+   * of one deleted run can so differ, so a query asks the engine once per run and reads each
+   * entry's own owner only when the engine names none.
+   */
+  async function auditRunOwnerOf(runId: string, detail: unknown): Promise<string | undefined> {
+    const executionTasks = selectedExecution?.tasks;
+    if (executionTasks?.owns(runId) !== true) return ownerOf({ kind: 'audit', runId, detail });
+    return executionTasks.owner(runId);
+  }
+  /** The owner an entry about an engine's run names in itself, or none (see `auditRunOwnerOf`). */
+  function auditOwnerNamedBy(runId: string, detail: unknown): string | undefined {
+    if (selectedExecution?.tasks?.owns(runId) !== true) return undefined;
+    const recorded =
+      typeof detail === 'object' && detail !== null
+        ? (detail as { owner?: unknown }).owner
+        : undefined;
+    return typeof recorded === 'string' ? recorded : undefined;
+  }
+  async function auditOwnerOf(runId: string, detail: unknown): Promise<string | undefined> {
+    return (await auditRunOwnerOf(runId, detail)) ?? auditOwnerNamedBy(runId, detail);
+  }
   const audit = createAudit({
     trail: () => auditTrailInstance,
-    ownerOf: ({ runId, detail }) => ownerOf({ kind: 'audit', runId, detail }),
+    ownerOf: ({ runId, detail }) => auditRunOwnerOf(runId, detail),
+    ownerNamedBy: ({ runId, detail }) => auditOwnerNamedBy(runId, detail),
     refusal: (message, code) => new BureauError(message, code),
   });
   const durable = runtime.durable;
@@ -5368,16 +5451,20 @@ async function constructBureau<const D extends AgentDefinitions>(
     notifications: notificationsComposition.notifications,
     internals: {
       reviewPolicy: options.reviewPolicy,
-      reviewedProvenance: (review) =>
-        reviewedProvenanceOf(review, {
-          task: (runId) => tasks.record(runId),
-          session: async (sessionId) => runtime.sessionStore?.load(sessionId),
-          steps: async (runId) => {
-            if (!runtime.durable) throw new Error('No durable checkpoint');
-            return runtime.durable.checkpointStore.loadSteps(runId, { strict: true });
-          },
-          policy: options.reviewPolicy,
-        }),
+      // COR-3184: a review the execution engine holds carries no reviewed provenance of Weft's, so
+      // it reads as an ordinary one, which the review policy alone governs.
+      reviewedProvenance: async (review) =>
+        selectedExecution?.reviews?.owns(review.id) === true
+          ? 'ordinary'
+          : reviewedProvenanceOf(review, {
+              task: (runId) => tasks.record(runId),
+              session: async (sessionId) => runtime.sessionStore?.load(sessionId),
+              steps: async (runId) => {
+                if (!runtime.durable) throw new Error('No durable checkpoint');
+                return runtime.durable.checkpointStore.loadSteps(runId, { strict: true });
+              },
+              policy: options.reviewPolicy,
+            }),
       reviewedRunState: async (runId, expectedSessionId, incarnation) => {
         try {
           const task = await tasks.record(runId);
@@ -5469,7 +5556,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
       abortingTasks: listAbortingRuns,
       whenTaskRecorded: whenRunRecorded,
-      taskRegistry: tasks,
+      // COR-3188: the management operations read and cancel an engine's runs through it too.
+      taskRegistry: routedTaskRegistry,
       diagnostics: () => ({
         recovery:
           settledRecoveryReport === undefined
@@ -5557,6 +5645,14 @@ async function constructBureau<const D extends AgentDefinitions>(
         const goal = await selectedExecution.goals.get(resource.id);
         if (goal !== undefined) return ownerOrLocal(goal.principal);
       }
+      // COR-3184: a run or review the engine holds has the owner its Run records.
+      if (
+        (resource.kind === 'run' || resource.kind === 'review') &&
+        selectedExecution?.reviews?.owns(resource.id) === true
+      ) {
+        return selectedExecution.reviews.owner(resource.id);
+      }
+      if (resource.kind === 'audit') return auditOwnerOf(resource.runId, resource.detail);
       return ownerOf(resource);
     },
     durableEngine,

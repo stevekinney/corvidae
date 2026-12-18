@@ -1,3 +1,4 @@
+import type { Principal } from '@lostgradient/backchannel';
 import type {
   PersistedSessionTaint,
   RunResult,
@@ -9,9 +10,19 @@ import type {
   SessionInputReceipt,
   StepResult,
 } from '@lostgradient/operative';
-import type { JSONValue, ToolAuthority, ToolExecutionResult } from 'armorer';
+import type {
+  ApprovalBindingPayload,
+  JSONValue,
+  SignedPendingToolApproval,
+  ToolAction,
+  ToolAuthority,
+  ToolExecutionResult,
+} from 'armorer';
 import type { ConversationHistory } from 'conversationalist';
 
+import type { ApprovalDecisionSurface } from '../bureau-types/reviews';
+import type { BureauChildParentCancellation, BureauChildRecord } from '../child-topology-store';
+import { canonicalJson } from '../canonical-json';
 import type { GoalState } from '../goal-state';
 
 export const sessionWorkflowName = 'bureauAgentSession';
@@ -48,9 +59,40 @@ export const sessionInputUpdate = 'bureau/session/input';
 export const sessionInputSupersedeUpdate = 'bureau/session/input/supersede';
 export const sessionInputReceiptQuery = 'bureau/session/input/receipt';
 export const sessionReviewUpdate = 'bureau/session/review';
+/**
+ * A decision on a tool call held for approval (COR-3182). A Workflow from before tool approvals
+ * registers no handler for it, so such a Run refuses the Update instead of reading a `reject` as
+ * an approval of the review before its first step.
+ */
+export const sessionApprovalUpdate = 'bureau/session/approval';
+/**
+ * A call a Run holds for approval, by its review ID, with the signed approval a review policy is
+ * asked about (COR-3182): the one the Run holds now, which after a re-gate is not the one its
+ * committed step result holds. The state query's `result` also carries each waiting row's signed
+ * pending approval, token included, as the step committed it; `wait` reads only its `approvals`,
+ * which carry no token.
+ */
+export const sessionHeldApprovalQuery = 'bureau/session/approval/held';
+/**
+ * Marks the failure a tool approval's settlement ended with, which its decision's Update fails with
+ * (COR-3182), so the driver tells it from an Update that failed because an operator ended the Run.
+ */
+export const APPROVAL_SETTLEMENT_FAILED = 'bureau/session/approval/settlement-failed';
 export const sessionReviewReceiptQuery = 'bureau/session/review/receipt';
+/**
+ * Every review a Run holds or held, with what `bureau.reviews` lists and reads of each (COR-3184):
+ * the review before the first step and each held call, pending or closed. A Run from before it
+ * registers no handler, so the driver reads such a Run's pending reviews from its state Query.
+ */
+export const sessionReviewsQuery = 'bureau/session/reviews';
 export const sessionStateQuery = 'bureau/session/state';
 export const sessionMemoKey = 'bureauAgentSession';
+/**
+ * A child agent a Run dispatched (COR-3187): a session the parent's Workflow started as its child.
+ * It is its own Workflow type, so a Worker from before child agents never runs one: such a Worker
+ * would neither count the child's level nor give its delegation budget back when it ends.
+ */
+export const childSessionWorkflowName = 'bureauChildAgentSession';
 
 export interface TemporalAgentDefinition {
   /** The exact Worker definition revision selected for the entire run. */
@@ -80,6 +122,40 @@ export interface SessionIdentity {
   /** A forked context's root: the context and message it was branched at (COR-3189). */
   readonly parentContextId?: string | undefined;
   readonly forkedFromMessageId?: string | null | undefined;
+  /**
+   * A child agent's Run (COR-3187): the Run that dispatched it, as Weft records a child task's
+   * origin, so `bureau.tasks` reads its parent without asking the parent's Workflow.
+   */
+  readonly delegatedBy?: ChildOrigin | undefined;
+}
+
+/** The Run that dispatched a child agent, as Weft's `AgentTaskOrigin` names it (COR-3187). */
+interface ChildOrigin {
+  /** The parent Run's reference, `<Workflow ID>@<Run ID>`. */
+  readonly runId: string;
+  /** The parent Run's session. */
+  readonly contextId: string;
+  /** The parent Run's agent. */
+  readonly agentName: string;
+  /** The tool call that dispatched the child. */
+  readonly toolCallId: string;
+}
+
+/**
+ * Where a child agent's Run stands in its delegation tree (COR-3187), which its own dispatches
+ * count from: the tree is named by its root Run, and a root Run's own children are at level 1.
+ */
+interface ChildDelegation {
+  /** The root Run's reference, which names the tree's ledger record. */
+  readonly tree: string;
+  /** The child's level below the root: 1 for a root's own child. */
+  readonly level: number;
+  /** The references of the Runs above it, nearest first: its parent, then each ancestor to the root. */
+  readonly ancestors: readonly string[];
+  /** Whether the tree's ledger holds a `concurrentChildren` slot for it, which it gives back when it ends. */
+  readonly reserved: boolean;
+  /** The context the tree's root ran in, which every record of the tree names, as Weft's `chat`. */
+  readonly chat: { readonly contextId: string; readonly incarnation: string };
 }
 
 /**
@@ -119,6 +195,8 @@ export interface SessionStart {
   readonly goalAttempt?: GoalAttempt;
   /** Only a {@link contextSessionWorkflowName} session carries it. */
   readonly requestContext?: StoredRequestContext;
+  /** Only a {@link childSessionWorkflowName} session carries it (COR-3187). */
+  readonly delegation?: ChildDelegation;
 }
 
 export interface InputCommand {
@@ -135,17 +213,187 @@ export interface ReviewCommand {
   readonly id: string;
   readonly reviewId: string;
   readonly revision: number;
-  readonly decision: 'approve' | 'deny';
+  /** `reject` is a `deny` with a required reason; only a tool approval takes it (COR-3182). */
+  readonly decision: 'approve' | 'deny' | 'reject';
+  /** The note a tool approval's decision leaves, which a refused call's error result carries. */
+  readonly reason?: string;
+  /**
+   * The arguments a tool approval's `approve` resumes the call with (COR-3182), as Weft passes a
+   * reviewer's edited arguments to `resumeApproval`; left out, the call runs with its own. A tool
+   * policy that asks again for the edited arguments holds the call under the next revision, and
+   * the approve answers `superseded`, as on Weft. The driver refuses a decision that names them when its review policy matches the review, as Weft
+   * does. A repeated decision ID replays only with the same arguments.
+   */
+  readonly arguments?: JSONValue;
+  /** Who decided a tool approval, which the driver sets from the caller it checked. */
+  readonly principal?: string;
+  /**
+   * The reviewer a tool approval's decision is made by, as Weft's `ResolveReviewInput.reviewer`
+   * (COR-3182): verified by the host's trusted ingress, never read from a request payload. A
+   * review policy that matches the held call requires one and asks its `mayDecide` about it. The
+   * driver never sends it to the Run, so no Run history holds it.
+   */
+  readonly reviewer?: Principal;
+  /**
+   * Set by the driver alone, never by a caller (COR-3183): the driver read the held call's approval
+   * as past its binding's `expiresAt`, as Weft's list leaves an expired review out. The Run then
+   * answers only the decision ID it is already settling, once it settles, and any other decision
+   * on the call as one on a review no longer pending.
+   */
+  readonly pastExpiry?: true;
+  /**
+   * Where the person decided a tool approval (COR-3188), as Weft's
+   * `ResolveReviewInput.decisionSurface`: `bureau.reviews.resolve` passes the caller's, for a tool
+   * approval only. The Run keeps it on the review it closes and the settling Activity on the
+   * outcome row's `approvalDecision`. A field an older Run ignores: it issues no command.
+   */
+  readonly decisionSurface?: ApprovalDecisionSurface;
 }
 
 export type ReviewOutcome =
-  | { readonly status: 'admitted' | 'replayed'; readonly decision: ReviewCommand['decision'] }
-  | { readonly status: 'conflict' | 'review-mismatch' | 'closed' };
+  | {
+      readonly status: 'admitted' | 'replayed';
+      readonly decision: ReviewCommand['decision'];
+      /**
+       * An approve whose call the tool's policy asked again for (COR-3182), as Weft's
+       * `ResolveReviewResult.superseded`: the call did not run and is held under the review's next
+       * revision.
+       */
+      readonly superseded?: true;
+    }
+  | {
+      readonly status: 'conflict' | 'review-mismatch' | 'closed';
+      /**
+       * Why a tool approval's decision was refused without being recorded (COR-3182), as Weft says
+       * it: its CONFLICT `Cannot approve: ...` for an approve refused before the call ran, that the
+       * review is already being resolved, or that its round changed, and, with `closed`, its
+       * `NOT_FOUND` `No pending review with id "<review ID>"` for a review no longer pending. Absent
+       * for a decision ID's own conflict and for a review that is not a tool approval.
+       */
+      readonly message?: string;
+    };
 
 export interface ReviewWait {
   readonly reviewId: string;
   readonly revision: number;
+  /** A tool approval's call (COR-3182); absent for the review before the first step. */
+  readonly callId?: string;
+  readonly toolName?: string;
+  readonly arguments?: JSONValue;
+  /**
+   * The action a held call asked approval with, as Weft lists it on the call's review, so a
+   * review policy can match it (COR-3182).
+   */
+  readonly action?: ToolAction;
+  /**
+   * When a held call's approval lapses (COR-3183): its signed binding's `expiresAt`, in epoch
+   * milliseconds, as Weft expires the call's review. Absent for a Run started before approvals
+   * expired, and for the review before the first step, which never expires.
+   */
+  readonly expiresAt?: number;
 }
+
+/** The review ID of the tool approval that holds `callId` in a Run (COR-3182). */
+export function approvalReviewId(executionId: string, callId: string): string {
+  return `${executionId}/approval/${callId}`;
+}
+
+/** Whether a review ID names a tool approval of the Run `executionId` (COR-3182). */
+export function isApprovalReviewId(executionId: string, reviewId: string): boolean {
+  return reviewId.startsWith(`${executionId}/approval/`);
+}
+
+/**
+ * A tool call held for approval as a Run keeps it (COR-3182): the step's signed pending approval,
+ * with its token and binding, as the step committed it.
+ */
+export type HeldApproval = SignedPendingToolApproval & {
+  readonly approvalBinding: ApprovalBindingPayload;
+};
+
+/** A call a Run holds for approval, as {@link sessionHeldApprovalQuery} answers it (COR-3182). */
+export interface HeldApprovalQuery {
+  readonly wait: ReviewWait;
+  /** The call's signed approval, with its token and binding, as the Run holds it. */
+  readonly approval: HeldApproval;
+  /** The agent the Run runs, as Weft names it on the call's review. */
+  readonly agentName: string;
+}
+
+/**
+ * One review a Run holds or held, as {@link sessionReviewsQuery} answers it (COR-3184). `status`
+ * is Weft's review status: `pending` while the Run holds it, then how it closed. A decided review
+ * names who decided it and when, with the reason given; an expired one is decided by
+ * `system:expiry` at the binding's expiry, as Weft's expiry pass records it.
+ */
+export interface SessionReviewRecord {
+  /** `tool-approval` for a held call, `human-wait` for the review before the first step. */
+  readonly kind: 'tool-approval' | 'human-wait';
+  readonly wait: ReviewWait;
+  /** When the Run asked, in epoch milliseconds of Workflow time. */
+  readonly requestedAt: number;
+  readonly status: 'pending' | 'approved' | 'denied' | 'rejected' | 'expired' | 'canceled';
+  /** A tool approval's signed approval, as the Run held it. */
+  readonly approval?: HeldApproval;
+  readonly decidedBy?: string;
+  /** When it closed, in epoch milliseconds. */
+  readonly decidedAt?: number;
+  readonly reason?: string;
+  /** Where a decided tool approval was decided, when its decision said (COR-3188). */
+  readonly decisionSurface?: ApprovalDecisionSurface;
+}
+
+/** What {@link sessionReviewsQuery} answers (COR-3184). */
+export interface SessionReviews {
+  /** The agent the Run runs, as Weft names it on each review. */
+  readonly agentName: string;
+  /** The review before the first step, then each held call, oldest first. */
+  readonly reviews: readonly SessionReviewRecord[];
+}
+
+/** How the owner decided a held call, as the settling Activity is told (COR-3182). */
+interface ApprovalDecision {
+  readonly decision: ReviewCommand['decision'];
+  readonly decidedBy: string;
+  readonly decidedAt: string;
+  readonly reason?: string;
+  /** The arguments an `approve` resumes the call with, when the decider named them. */
+  readonly arguments?: JSONValue;
+  /** Where the decider decided, when the decision said (COR-3188). */
+  readonly decisionSurface?: ApprovalDecisionSurface;
+}
+
+/** What settling a decided tool approval asks a Worker to do (COR-3182). */
+export interface ApprovalSettlementRequest extends StepRequest {
+  /** The step's committed conversation, whose waiting row the outcome replaces. */
+  readonly seed: { readonly conversation: ConversationHistory };
+  /** The call ID of the waiting row, which can differ from the one the approval was signed with. */
+  readonly callId: string;
+  readonly approval: HeldApproval;
+  readonly decision: ApprovalDecision;
+}
+
+/**
+ * What settling a tool approval did (COR-3182): the outcome replaced the waiting row
+ * (`settled`); the resumed call asked for approval again, so the review stays open with the new
+ * approval (`asked-again`); or the call was refused before it ran, so it stays open as it was
+ * (`refused`).
+ */
+export type ApprovalSettlement =
+  | {
+      readonly status: 'settled';
+      readonly conversation: ConversationHistory;
+      /** A taint a guardrail's scan of the approved call's result raised. */
+      readonly taint?: PersistedSessionTaint;
+      /**
+       * An approved child-run call (COR-3187 correction 1), which ran nothing: its row is pending,
+       * and the Workflow answers it as it answers a call that was never held. Only
+       * `bureauSettleDelegatingToolApproval` returns it.
+       */
+      readonly childCall?: DeferredChildCall;
+    }
+  | { readonly status: 'asked-again'; readonly approval: HeldApproval }
+  | { readonly status: 'refused'; readonly message: string };
 
 export interface GoalAttempt {
   readonly goalId: string;
@@ -171,6 +419,13 @@ export interface SessionState {
   readonly review: ReviewWait | undefined;
   readonly result: StoredRunResult | undefined;
   readonly verdict: GoalAttemptVerdict | undefined;
+  /** The tool calls the Run holds for an owner decision (COR-3182), oldest first. */
+  readonly approvals?: readonly ReviewWait[];
+  /**
+   * The held calls whose approval lapsed before anyone decided them (COR-3183), oldest first, each
+   * with the Workflow time it lapsed at. Absent for a Run started before approvals expired.
+   */
+  readonly expired?: readonly { readonly wait: ReviewWait; readonly at: number }[];
 }
 
 export interface StepRequest {
@@ -190,7 +445,7 @@ export interface StepRequest {
   readonly requestContext?: StoredRequestContext;
 }
 
-type StoredToolResult = Omit<ToolExecutionResult, 'result' | 'stream'> & {
+export type StoredToolResult = Omit<ToolExecutionResult, 'result' | 'stream'> & {
   readonly result: JSONValue;
 };
 
@@ -205,12 +460,165 @@ export type StoredRunResult = Omit<
   readonly steps: readonly StoredStep[];
   readonly error?: string;
   readonly schemaValidation?: { readonly success: boolean; readonly error?: string };
+  /**
+   * What the run's `RunErrorEvent` said of the error that ended the step (COR-3188), as Weft keeps
+   * it for a task's failure. Absent from a result with no error, and from one an older Worker wrote.
+   */
+  readonly failure?: StoredRunFailure;
 };
+
+/** The error that ended a step, as its run's `RunErrorEvent` named it (COR-3188). */
+export interface StoredRunFailure {
+  /** `AgentRunError.code`, as the run raised it. */
+  readonly code: string;
+  /** `AgentRunError.kind`, as the run raised it. */
+  readonly kind: string;
+  /** The failing step's index in the Run, from zero. */
+  readonly step: number;
+  /** The tool call whose error ended the step, by the tool's name and the call's ID. */
+  readonly toolCall?: { readonly name: string; readonly callId: string };
+}
 
 interface StepOutcome {
   readonly result: StoredRunResult;
   readonly finished: boolean;
   /** The taint this step raised, which holds for the session's later steps. */
+  readonly taint?: PersistedSessionTaint;
+  /**
+   * The child-agent calls the step left for its Workflow to answer (COR-3187), each by the call ID
+   * of its pending row. Only `bureauDelegatingAgentStep` returns them.
+   */
+  readonly childCalls?: readonly DeferredChildCall[];
+}
+
+/**
+ * The input a dispatch starts a child with (COR-3187): a message, content parts, or a
+ * conversation, as a session's seed is.
+ */
+type ChildInput = SessionSeed;
+
+/**
+ * What one of the five child-run tools asked of the Workflow (COR-3187). The tools run nothing in
+ * the step: the Workflow answers each, between steps, as Weft's tool answers it.
+ */
+export type ChildCallRequest =
+  | {
+      readonly kind: 'dispatch';
+      readonly agent: string;
+      readonly input: ChildInput;
+      readonly parentCancellation: BureauChildParentCancellation;
+    }
+  | { readonly kind: 'list' }
+  | { readonly kind: 'get' | 'wait' | 'cancel'; readonly childRunId: string };
+
+/** A child-run tool call a step left for its Workflow, by the call ID of its pending row. */
+export interface DeferredChildCall {
+  readonly callId: string;
+  readonly request: ChildCallRequest;
+}
+
+/**
+ * A child agent's record as the parent's child-run tools answer it (COR-3187): Weft's child record,
+ * whose `childRunId` is the child's Run reference and whose workflow is its Temporal Workflow.
+ */
+export type ChildRecord = BureauChildRecord;
+
+/** What the Workflow asks before it starts a child agent (COR-3187). */
+export interface ChildPreparationRequest {
+  readonly scope: string;
+  readonly principal: string;
+  /** The dispatching Run's reference and agent. */
+  readonly parentRunId: string;
+  readonly parentAgentName: string;
+  /** The child's agent. */
+  readonly agentName: string;
+  /**
+   * The dispatch's place in the parent: its step, and the dispatch call's ordinal among the
+   * step's tool calls, from which the child's Workflow ID is derived, so a dispatch held for
+   * approval and one answered at once never share it.
+   */
+  readonly step: number;
+  readonly ordinal: number;
+  /** The tree the dispatching Run belongs to, named by its root Run's reference. */
+  readonly tree: string;
+  /** The dispatching Run's level: 0 for a root. */
+  readonly level: number;
+  /** The Runs above the child, nearest first: the dispatching Run, then each ancestor to the root. */
+  readonly ancestors: readonly string[];
+}
+
+/**
+ * Whether a child may start (COR-3187): with the definition it is pinned to and whether a
+ * `concurrentChildren` slot was reserved for it, or refused with Weft's dispatch rejection.
+ */
+export type ChildPreparation =
+  | {
+      readonly status: 'prepared';
+      readonly definition: TemporalAgentDefinition;
+      readonly reserved: boolean;
+      /**
+       * The child's Workflow ID, `bureau-` and a digest of the parent's Run, the step and the
+       * ordinal, so a retry, replay or restart names the same child, and no context of the
+       * parent's, which owns the Workflow IDs that start with its own, claims it.
+       */
+      readonly childWorkflowId: string;
+      /** The digest the child's session identity carries, of its Workflow ID and agent. */
+      readonly digest: string;
+      /**
+       * The grant the child's budget was reserved against, as Weft names it: the root's, or the
+       * dispatching child's own. Set only when the Worker sets Weft's delegation limits.
+       */
+      readonly parentGrantId?: string;
+    }
+  | {
+      readonly status: 'rejected';
+      readonly code: 'unknown-agent' | 'depth-exhausted' | 'budget-exhausted';
+      readonly reason: string;
+    };
+
+/**
+ * One of Weft's child audit entries for the Worker's host to record (COR-3187 correction 1): the
+ * child's start once it committed, or how it ended once its parent observed it, with the child's
+ * record as the parent holds it then.
+ */
+export interface ChildAuditRequest {
+  readonly scope: string;
+  readonly principal: string;
+  readonly event: 'started' | 'settled';
+  readonly record: ChildRecord;
+}
+
+/** Gives back a child's `concurrentChildren` slot (COR-3187). */
+export interface ChildReleaseRequest {
+  readonly scope: string;
+  readonly principal: string;
+  readonly tree: string;
+  readonly childWorkflowId: string;
+}
+
+/** What the Workflow answered a step's child-run calls with (COR-3187). */
+export interface ChildCallsRequest extends StepRequest {
+  /** The step's committed conversation, whose pending rows the answers replace. */
+  readonly seed: { readonly conversation: ConversationHistory };
+  /**
+   * Whether the answers are of calls an owner approved (correction 1), which the parent's
+   * guardrails scan as Weft scans an approved call's result: outside any step, at step 0.
+   */
+  readonly approved?: boolean;
+  readonly answers: readonly {
+    readonly callId: string;
+    /** The tool the call named, as its pending row in the step's result names it. */
+    readonly toolName: string;
+    readonly answer: JSONValue;
+  }[];
+}
+
+/** The answers written over their rows, as the parent's guardrails passed them (COR-3187). */
+export interface ChildCallsSettlement {
+  readonly conversation: ConversationHistory;
+  /** Each answer as it was written, by call ID, so the step's result holds what its rows hold. */
+  readonly results: readonly { readonly callId: string; readonly result: StoredToolResult }[];
+  /** A taint a guardrail's scan of an answer raised. */
   readonly taint?: PersistedSessionTaint;
 }
 
@@ -244,6 +652,13 @@ const SESSION_ACTIVITY_START_TO_CLOSE_MILLISECONDS = 5 * 60 * 1000;
 const VALIDATOR_ACTIVITY_MARGIN_MILLISECONDS = 60 * 1000;
 
 /**
+ * The start-to-close timeout of the validation Activity of a goal that set no validator timeout
+ * (COR-3186): a year, so the validator runs as long as it does on Weft, which sets it no bound. Its
+ * heartbeat timeout still ends an attempt whose Worker stopped.
+ */
+export const UNBOUNDED_VALIDATION_MILLISECONDS = 365 * 24 * 60 * 60 * 1000;
+
+/**
  * The start-to-close timeout of a goal attempt's validation Activity when its goal's validator
  * timeout, with the margin, outlasts the session Activities' own (COR-3186), so the validator's
  * timeout always ends it first and the attempt records the verdict Weft records; `undefined` when
@@ -275,6 +690,21 @@ export interface SessionActivities {
    * step's tools under the default grant or remembering it under the Run's own Workflow ID.
    */
   bureauContextAgentStep(request: StepRequest): Promise<StepOutcome>;
+  /**
+   * A step of a Run that holds a tool call for its owner's approval (COR-3182), with or without a
+   * context, retried as `bureauRetryingAgentStep` is. A call that asks for approval ends the step
+   * with the signed pending approval in its result, which the Workflow holds as a wait. It is its
+   * own Activity type, so a Worker from before tool approvals never runs one: such a Worker would
+   * neither sign the approval for another process nor keep a retry from asking twice.
+   */
+  bureauApprovalAgentStep(request: StepRequest): Promise<StepOutcome>;
+  /**
+   * Settles a decided tool approval (COR-3182): runs the approved call through `resumeApproval`,
+   * or revokes a refused one, and writes the outcome over the call's waiting row. Its claim of the
+   * call, compared and set in the saved-result store, is the fence between attempts: an attempt
+   * that finds or loses it never runs the call, and fails closed as one that may have run it.
+   */
+  bureauSettleToolApproval(request: ApprovalSettlementRequest): Promise<ApprovalSettlement>;
   bureauValidateGoalAttempt(request: GoalValidationRequest): Promise<GoalAttemptVerdict>;
   /**
    * The goal controller's next move (COR-3186): commits what happened to the goal's record and,
@@ -284,6 +714,43 @@ export interface SessionActivities {
    * Worker from before goals never runs one.
    */
   bureauAdvanceGoal(request: GoalAdvanceRequest): Promise<GoalAdvance>;
+  /**
+   * A step of a Run that can dispatch child agents (COR-3187), with or without a context, retried
+   * and holding approvals as `bureauApprovalAgentStep` does. When the resolver names the agent's
+   * `children`, its toolbox holds Weft's five child-run tools, which run nothing: each leaves its
+   * call for the Workflow to answer between steps. It is its own Activity type, so a Worker from
+   * before child agents never runs one.
+   */
+  bureauDelegatingAgentStep(request: StepRequest): Promise<StepOutcome>;
+  /**
+   * Pins a child agent's definition and checks Weft's delegation limits before the Workflow starts
+   * it (COR-3187), reserving the child's budget in the Worker's ledger. It starts nothing, and a
+   * retry answers the reservation the child already holds.
+   */
+  bureauPrepareChildAgent(request: ChildPreparationRequest): Promise<ChildPreparation>;
+  /** Gives back a child's `concurrentChildren` slot once it ends or failed to start (COR-3187). */
+  bureauReleaseChildAgent(request: ChildReleaseRequest): Promise<void>;
+  /**
+   * Settles a decided tool approval of a Run that can dispatch child agents (COR-3187 correction
+   * 1), as `bureauSettleToolApproval` does, with the step's child-run tools in its toolbox. An
+   * approved child-run call runs nothing: its row is left pending and the call returned as
+   * `childCall`, which the Workflow answers. It is its own Activity type, so a Worker without the
+   * child-run tools never settles such a call.
+   */
+  bureauSettleDelegatingToolApproval(
+    request: ApprovalSettlementRequest,
+  ): Promise<ApprovalSettlement>;
+  /**
+   * Records one of Weft's child audit entries with the Worker's host's audit writer (COR-3187
+   * correction 1), under a key that records it once however often it runs.
+   */
+  bureauRecordChildAudit(request: ChildAuditRequest): Promise<void>;
+  /**
+   * Writes the Workflow's answers to a step's child-run calls over their pending rows (COR-3187),
+   * each passed through the parent's tool-result guardrails first, as Weft scans a child's answer.
+   * It dispatches, waits on and cancels nothing.
+   */
+  bureauSettleChildCalls(request: ChildCallsRequest): Promise<ChildCallsSettlement>;
 }
 
 /**
@@ -419,10 +886,13 @@ export function replayInput(prior: InputObservation, command: InputCommand): Inp
       };
 }
 
+/** A repeated decision ID replays its receipt when it asks the same; otherwise it conflicts. */
 export function replayReview(prior: ReviewCommand, command: ReviewCommand): ReviewOutcome {
   return prior.reviewId === command.reviewId &&
     prior.revision === command.revision &&
-    prior.decision === command.decision
+    prior.decision === command.decision &&
+    prior.reason === command.reason &&
+    canonicalJson(prior.arguments) === canonicalJson(command.arguments)
     ? { status: 'replayed', decision: prior.decision }
     : { status: 'conflict' };
 }

@@ -11,10 +11,10 @@
 import { Glob } from 'bun';
 import { describe, expect, test } from 'bun:test';
 
-import { cinderSource } from './cinder-source.test-support.ts';
+import { cinderSourceDirectories } from './cinder-source.test-support.ts';
 
 // Cinder's Svelte sources are spread over this workspace and Cinder's own `src`.
-const sourceDirectories = [new URL('../', import.meta.url).pathname, cinderSource()];
+const sourceDirectories = [new URL('../', import.meta.url).pathname, ...cinderSourceDirectories()];
 const sources = new Map<string, string>();
 for (const source of sourceDirectories) {
   for await (const path of new Glob('**/*.svelte').scan({ cwd: source, absolute: true })) {

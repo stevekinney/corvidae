@@ -99,6 +99,24 @@ export async function closeChecks(page: Page): Promise<void> {
   await expect(page.getByTestId('checks-panel')).toHaveCount(0);
 }
 
+/**
+ * Choose what the preview shows from its Show picker: a scene the checks use, by its title, or
+ * a component, by its name. A scene and a component may share a name, so the group decides.
+ */
+export async function showInPreview(
+  page: Page,
+  label: string,
+  group: 'Scenes the checks use' | 'Components' = 'Scenes the checks use',
+): Promise<void> {
+  await page.locator('#theme-builder-preview-show').click();
+  await page.locator('#theme-builder-preview-show-search').fill(label);
+  await page
+    .getByRole('group', { name: group, exact: true })
+    .getByRole('option', { name: label, exact: true })
+    .click();
+  await waitForPreviewApplied(page);
+}
+
 /** Wait for the frame's document to render the scene (the `main` stage is mounted). */
 export async function waitForScene(frame: Frame): Promise<void> {
   await frame.waitForSelector('main.stage [data-example], main.stage .specimens');

@@ -1,8 +1,11 @@
 import type { ApprovalState } from '@lostgradient/cinder';
 import type { Message } from '../conversation-model.ts';
 
-/** The words the composer drawer says while an approval waits on the person. */
-export const APPROVAL_DRAWER_TEXT = 'Waiting for your approval.';
+/**
+ * The words the composer drawer says while an approval waits on the person: the words of the
+ * approval row's waiting badge (`toolCallStatusText('waiting')`), as a sentence (COR-3315).
+ */
+export const APPROVAL_DRAWER_TEXT = 'Waiting for approval.';
 
 /** The drawer's action: it takes the person to the approval that waits. */
 export const APPROVAL_DRAWER_ACTION = 'Review approval';
@@ -50,14 +53,26 @@ export function approvalVisibleBox<T extends Pick<DOMRectReadOnly, 'top' | 'bott
  * wholly inside the transcript's tall box, the single predicate that decides whether the reminder
  * shows: it shows when this is false. It gives the same answer with the reminder on screen and off,
  * because the box is the reminder-absent one in both.
+ *
+ * Jump to latest is not drawn while the reminder shows, and the band it floats in goes with it, so
+ * the band is judged as it would be with the reminder off: `jumpBandShift` is the room to take off
+ * the box for a band that would be drawn but is not laid out now (negative), or to give back for
+ * one laid out now that would not be drawn (positive). Judged on what is laid out, the reminder
+ * would hide the band, the row would fit the taller box, the reminder would go, and the band would
+ * come back over the row.
  */
 export function approvalRowVisible(
   row: Pick<DOMRectReadOnly, 'top' | 'bottom' | 'left' | 'right'>,
   viewport: Pick<DOMRectReadOnly, 'top' | 'bottom' | 'left' | 'right'>,
   reminderShown: boolean,
   reminderBlockSize: number,
+  jumpBandShift = 0,
 ): boolean {
-  return approvalCardFitsViewport(row, viewport, reminderShown ? reminderBlockSize : 0);
+  return approvalCardFitsViewport(
+    row,
+    viewport,
+    (reminderShown ? reminderBlockSize : 0) + jumpBandShift,
+  );
 }
 
 /**
@@ -492,8 +507,112 @@ export function focusPendingApproval(root: ParentNode | null | undefined): boole
   return card.ownerDocument.activeElement === card;
 }
 
-/** The arrival placements that hold each transcript right now: what each does to place again. */
-const placementHolds = new WeakMap<HTMLElement, Set<() => void>>();
+/** One arrival placement's hold on a transcript: how it places again, and how it is told to stop. */
+type PlacementHold = { readonly placeAgain: () => void; readonly released: () => void };
+
+/** The arrival placements that hold each transcript right now. */
+const placementHolds = new WeakMap<HTMLElement, Set<PlacementHold>>();
+
+/**
+ * The approvals that waited in each transcript when the person took it, by their cards' call ids.
+ * The transcript stays theirs while only those wait: a placement that starts again for one of them
+ * (its wait restarts as a run's status arrives, or its message is read again) holds nothing. A new
+ * approval is a new arrival, and is placed.
+ */
+const releasedApprovals = new WeakMap<HTMLElement, ReadonlySet<string>>();
+
+/**
+ * The inputs that are the person taking the transcript from an arrival placement: a wheel turn, a
+ * touch, a press, a key. Every placement listens for the same ones, and each ends them all
+ * (`releaseApprovalPlacement`).
+ */
+export const APPROVAL_PLACEMENT_RELEASE_INPUTS = [
+  'wheel',
+  'touchstart',
+  'touchmove',
+  'pointerdown',
+  'keydown',
+] as const;
+
+/**
+ * Where an arrival placement, Chat's or a host's, last left each transcript (its `scrollTop`), and
+ * the layout it left it in (`transcriptLayout`).
+ */
+const placementRests = new WeakMap<
+  HTMLElement,
+  { readonly top: number; readonly layout: string }
+>();
+
+/** The transcript's box and the extent of its rows: what the browser scrolls it by as they change. */
+function transcriptLayout(transcript: HTMLElement): string {
+  return `${transcript.scrollHeight}:${transcript.clientHeight}:${transcript.clientWidth}`;
+}
+
+/**
+ * An arrival placement scrolled `transcript` (or found it already resting): where it stands now is
+ * where a placement left it, not where a person or a script took it. Chat's placement and a host's
+ * both say so, so a scroll heard later is judged against the last placement whichever made it.
+ */
+export function approvalPlacementRested(transcript: HTMLElement): void {
+  placementRests.set(transcript, {
+    top: transcript.scrollTop,
+    layout: transcriptLayout(transcript),
+  });
+}
+
+/**
+ * Where an arrival placement last left `transcript` (`approvalPlacementRested`), or `undefined`
+ * when none has.
+ */
+export function approvalPlacementRestTop(transcript: HTMLElement): number | undefined {
+  return placementRests.get(transcript)?.top;
+}
+
+/**
+ * Whether the layout of `transcript` (its box, or the extent of its rows) changed since a
+ * placement last rested it (`approvalPlacementRested`). A scroll heard then is the browser's: it
+ * scrolls a transcript itself as its layout changes (anchoring a row other than the card, or
+ * bringing it to a new end), and that scroll can be heard before the observers say the layout
+ * changed. A script that scrolls another row into view changes no layout.
+ */
+export function approvalPlacementLayoutChanged(transcript: HTMLElement): boolean {
+  const rest = placementRests.get(transcript);
+  return rest !== undefined && rest.layout !== transcriptLayout(transcript);
+}
+
+/** The call ids of the approval cards that wait in `transcript`; a card that names none is `''`. */
+function waitingApprovalIds(transcript: HTMLElement): string[] {
+  return Array.from(
+    transcript.querySelectorAll(PENDING_APPROVAL_CARD_SELECTOR),
+    (card) => card.getAttribute('data-cinder-tool-approval-call-id') ?? '',
+  );
+}
+
+/**
+ * Whether the person took `transcript` from the arrival placements of every approval that waits in
+ * it now (`releaseApprovalPlacement`): then no placement holds it or moves it again. With no card
+ * waiting there is nothing to have taken it from, so a card drawn next is placed unless it waited
+ * when the person took the transcript.
+ */
+export function approvalPlacementReleased(transcript: HTMLElement): boolean {
+  const released = releasedApprovals.get(transcript);
+  if (released === undefined) return false;
+  const waiting = waitingApprovalIds(transcript);
+  return waiting.length > 0 && waiting.every((id) => released.has(id));
+}
+
+/**
+ * The person took `transcript` (one of `APPROVAL_PLACEMENT_RELEASE_INPUTS`, or a scroll that no
+ * placement made once the arrival had settled): every placement that holds it is told to stop, at
+ * once, and none holds it again for the approvals that wait now. Chat's placement and a host's
+ * share this one release, so whichever hears the person, neither carries the transcript back.
+ */
+export function releaseApprovalPlacement(transcript: HTMLElement): void {
+  releasedApprovals.set(transcript, new Set(waitingApprovalIds(transcript)));
+  const holds = placementHolds.get(transcript);
+  placementHolds.delete(transcript);
+  for (const hold of Array.from(holds ?? [])) hold.released();
+}
 
 /**
  * Says a waiting approval's arrival placement holds `transcript`, until the function it returns is
@@ -501,7 +620,9 @@ const placementHolds = new WeakMap<HTMLElement, Set<() => void>>();
  * stands aside (`approvalPlacementHeld`), so the card is never carried past its place and brought
  * back from the other side. Chat's own placement holds it, and so does a host that places the
  * approval itself by the same rule (`approvalPlacementShift`); each lets go when the person takes
- * the transcript.
+ * the transcript, and `released` tells it when the person took it from another placement
+ * (`releaseApprovalPlacement`). A transcript the person has taken is not held again
+ * (`approvalPlacementReleased`): the function returned then holds and lets go of nothing.
  *
  * `placeAgain` places the approval again against the layout as it is now, before it returns. The
  * pin, which watches the transcript's box and the box of each of its rows, calls it in the frame
@@ -513,10 +634,12 @@ const placementHolds = new WeakMap<HTMLElement, Set<() => void>>();
 export function holdApprovalPlacement(
   transcript: HTMLElement,
   placeAgain: () => void = () => {},
+  released: () => void = () => {},
 ): () => void {
+  if (approvalPlacementReleased(transcript)) return () => {};
   // Each hold is its own entry, whatever it was given to place with.
-  const hold = (): void => placeAgain();
-  const holds = placementHolds.get(transcript) ?? new Set<() => void>();
+  const hold: PlacementHold = { placeAgain: () => placeAgain(), released: () => released() };
+  const holds = placementHolds.get(transcript) ?? new Set<PlacementHold>();
   holds.add(hold);
   placementHolds.set(transcript, holds);
   return () => {
@@ -547,6 +670,6 @@ function approvalPlacementHeld(transcript: HTMLElement): boolean {
 export function heldApprovalLayoutChanged(transcript: HTMLElement): boolean {
   if (!approvalPlacementHeld(transcript)) return false;
   // A copy: a placement may let go while it places.
-  for (const placeAgain of Array.from(placementHolds.get(transcript) ?? [])) placeAgain();
+  for (const hold of Array.from(placementHolds.get(transcript) ?? [])) hold.placeAgain();
   return true;
 }

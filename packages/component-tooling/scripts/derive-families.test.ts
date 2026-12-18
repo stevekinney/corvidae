@@ -6,7 +6,7 @@ import {
   assignComponentFamilies,
   deriveFamilies,
   FamilyDerivationError,
-  readPackageTree,
+  readCinderTree,
   readRules,
   readWorkspaceTrees,
   REPOSITORY_ROOT,
@@ -100,6 +100,39 @@ describe('deriveFamilies', () => {
     expect(problems[0]).toContain(
       'foundation -> card (src/_internal/id.ts imports src/components/card/card.svelte)',
     );
+  });
+
+  test("a family source file that imports core's package by specifier closes a cycle with core", () => {
+    const tree = baseTree();
+    tree.set('src/index.ts', "export { default as Card } from './components/card/card.svelte';\n");
+    tree.set('src/components/button/button.svelte', svelte('@lostgradient/cinder'));
+    const problems = problemsOf(tree, {
+      ...RULES,
+      moves: [{ patterns: ['src/index.ts'], target: 'core' }, ...RULES.moves],
+    });
+    expect(problems.join('\n')).toContain(
+      'button -> core (src/components/button/button.svelte imports core)',
+    );
+  });
+
+  test("a family test that imports core's package by specifier moves to core; usage in a comment or a message does not count", () => {
+    const tree = baseTree();
+    tree.set(
+      'src/components/button/button-root.test.ts',
+      "const { Button } = await import('@lostgradient/cinder');\n",
+    );
+    tree.set(
+      'src/components/card/card.test.ts',
+      "/** import { Card } from '@lostgradient/cinder'; */\nconst message = 'import @lostgradient/cinder/styles first';\n",
+    );
+    const derived = derive(tree);
+    expect(derived.testMoves.map((move) => move.file)).toEqual([
+      'src/components/button/button-root.test.ts',
+    ]);
+    expect(derived.testMoves[0]?.because).toBe(
+      'it needs "core", which depends on "button" (src/components/button/button-root.test.ts)',
+    );
+    expectNoPackageCycle(derived);
   });
 
   test('a test helper that imports a component fails', () => {
@@ -231,11 +264,11 @@ describe('family-rules.json', () => {
   const fixture = JSON.parse(
     readFileSync(join(TOOLING_ROOT, 'family-rules.fixture.json'), 'utf8'),
   ) as FamilyRules;
-  const tree = readPackageTree(join(REPOSITORY_ROOT, rules.packageRoot));
+  const { files: tree, familyPackages } = readCinderTree(rules);
   const workspaceTrees = readWorkspaceTrees(rules);
 
   test('derives a map of Cinder with no package cycle, tokens and tooling at the bottom', () => {
-    const derived = deriveFamilies(tree, rules, workspaceTrees);
+    const derived = deriveFamilies(tree, rules, workspaceTrees, familyPackages);
     expectNoPackageCycle(derived);
     // The tokens workspace is read from components/tokens: it depends on no Cinder package, and
     // the packages that import @lostgradient/tokens depend on it.
@@ -267,7 +300,7 @@ describe('family-rules.json', () => {
     // A wildcard export names a component directory's files, which their families own.
     const named = targets.filter((target) => target.startsWith('src/') && !target.includes('*'));
     expect(named).toContain('src/styles/token-utilities-entry.css');
-    const derived = deriveFamilies(tree, rules, workspaceTrees);
+    const derived = deriveFamilies(tree, rules, workspaceTrees, familyPackages);
     const core = new Set(derived.packages['core']?.modules);
     expect(named.filter((target) => !core.has(target))).toEqual([]);
   });

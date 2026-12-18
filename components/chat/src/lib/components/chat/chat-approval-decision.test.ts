@@ -18,6 +18,7 @@ import {
   appendUserMessage,
   createConversationHistory,
 } from './builders.ts';
+import { APPROVAL_DRAWER_TEXT } from './container/chat-approval-review.ts';
 import type { ConversationHistory } from './conversation-model.ts';
 
 setupHappyDom();
@@ -227,12 +228,12 @@ describe('Chat composer drawer for a waiting approval', () => {
 
     expect(drawer).not.toBeNull();
     expect(drawer?.querySelector('.chat-approval-drawer-text')?.textContent?.trim()).toBe(
-      'Waiting for your approval.',
+      APPROVAL_DRAWER_TEXT,
     );
     expect(getByRole(drawer, 'button', { name: 'Review approval' })).not.toBeNull();
   });
 
-  test('is the neutral notice, its action kept beside the words while both fit, reading Review in a narrow column and keeping its name (COR-2327 B1)', async () => {
+  test('is the warning notice of the row badge (COR-3315), its action kept beside the words while both fit, reading Review in a narrow column and keeping its name (COR-2327 B1)', async () => {
     const { container } = render(Chat, {
       id: 'chat-drawer-one-row',
       conversation: approvalConversation('drawer-one-row'),
@@ -242,7 +243,7 @@ describe('Chat composer drawer for a waiting approval', () => {
     // Cinder's notice recipe, with the fit layout: on a phone the action stays beside the words
     // while both fit, rather than dropping to a line of its own as the inline layout does.
     expect(drawer.classList.contains('cinder-callout')).toBe(true);
-    expect(drawer.getAttribute('data-cinder-variant')).toBe('neutral');
+    expect(drawer.getAttribute('data-cinder-variant')).toBe('warning');
     expect(drawer.classList.contains('cinder-callout--fit-action')).toBe(true);
     const review = getByRole(drawer, 'button', { name: 'Review approval' });
     expect(review.classList.contains('button-size-small')).toBe(true);
@@ -497,13 +498,13 @@ describe('Chat composer drawer for a waiting approval', () => {
     await settledDrawer(container);
 
     // An empty composer keeps the short form, and Queue's note does not exist yet.
-    expect(reminder()).toBe('Waiting for your approval.');
+    expect(reminder()).toBe(APPROVAL_DRAWER_TEXT);
     expect(container.querySelector('#chat-drawer-queue-note-input-queue-note')).toBeNull();
 
     await typeInComposer(container, 'one more thing');
     await tick();
 
-    expect(reminder()).toBe(`Waiting for your approval. ${note}`);
+    expect(reminder()).toBe(`${APPROVAL_DRAWER_TEXT} ${note}`);
     const describedBy = sendButton(container).getAttribute('aria-describedby') ?? '';
     const noteElement = describedBy
       .split(' ')

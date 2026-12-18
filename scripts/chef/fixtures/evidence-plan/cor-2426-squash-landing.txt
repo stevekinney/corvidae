@@ -73,9 +73,9 @@ components/core/src/components/list-detail/list-detail.schema.ts
 components/core/src/components/list-detail/list-detail.svelte
 components/core/src/components/list-detail/list-detail.test.ts
 components/core/src/components/list-detail/list-detail.types.ts
-components/core/src/components/toast-region/README.md
-components/core/src/components/toast-region/toast-region-docked.test.ts
-components/core/src/components/toast-region/toast-region.svelte
+components/toast-region/src/components/toast-region/README.md
+components/toast-region/src/components/toast-region/toast-region-docked.test.ts
+components/toast-region/src/components/toast-region/toast-region.svelte
 components/core/src/styles/tokens-base.css
 components/core/src/tokens/index.json
 components/core/src/tokens/registry.generated.json

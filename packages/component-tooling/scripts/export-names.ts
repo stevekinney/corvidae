@@ -8,8 +8,9 @@
  *
  * Each list is one name per line, sorted, under a `# runtime` or `# types` heading. The names are
  * read from the syntax, so no type resolution is needed and a `.svelte` re-export counts by the
- * name it gives. A relative `export * from './leaf.ts'` is followed into that file; a specifier
- * that does not resolve to a TypeScript file contributes nothing. An interface, a type alias, an
+ * name it gives. A relative `export * from './leaf.ts'` is followed into that file, and so is a
+ * `@lostgradient/` workspace package's; a specifier that does not resolve to a TypeScript file
+ * contributes nothing. An interface, a type alias, an
  * `export type { … }` clause, or an `export { type X }` element is a type; every other export is
  * runtime, and `default` appears when a module exports one. A name exported both ways (a class and
  * a merged interface) is runtime. Diff the output before and after a change to see exactly which
@@ -25,7 +26,17 @@ const EXPORT_MODIFIER = ts.SyntaxKind.ExportKeyword;
 const DEFAULT_MODIFIER = ts.SyntaxKind.DefaultKeyword;
 
 function resolveModule(specifier: string, fromFile: string): string | undefined {
-  if (!specifier.startsWith('.')) return undefined;
+  if (!specifier.startsWith('.')) {
+    // A workspace package's module is followed like a relative one: core re-exports a Cinder
+    // family's (`@lostgradient/code-block/highlighters/shiki/index.ts`) by package (COR-2087).
+    if (!specifier.startsWith('@lostgradient/')) return undefined;
+    try {
+      const path = Bun.resolveSync(specifier, dirname(fromFile));
+      return path.endsWith('.ts') ? path : undefined;
+    } catch {
+      return undefined;
+    }
+  }
   const candidate = resolve(dirname(fromFile), specifier);
   for (const path of [candidate, `${candidate}.ts`, resolve(candidate, 'index.ts')]) {
     if (path.endsWith('.ts') && existsSync(path)) return path;

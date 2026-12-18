@@ -9,7 +9,9 @@ import {
   appendUserMessage,
   createConversationHistory,
 } from '../builders.ts';
+import { DEFAULT_CHAT_LABELS } from '../chat-labels.ts';
 import type { Message } from '../conversation-model.ts';
+import { toolCallStatusText } from '../message/tool-call-summary.ts';
 import { getMessages } from '../utilities/index.ts';
 import {
   APPROVAL_BOTTOM_CLEARANCE,
@@ -20,6 +22,7 @@ import {
   approvalArrivalRestShift,
   approvalArrivalShift,
   approvalCardFitsViewport,
+  approvalPlacementReleased,
   approvalPlacementShift,
   approvalReviewBox,
   approvalRowVisible,
@@ -33,6 +36,7 @@ import {
   nextPendingApprovalDeadline,
   pendingApprovalCard,
   pendingApprovalMessageIds,
+  releaseApprovalPlacement,
 } from './chat-approval-review.ts';
 
 setupHappyDom();
@@ -81,7 +85,10 @@ function withDeadline(messages: readonly Message[], expiresAt: string): readonly
 describe('approval drawer words', () => {
   test('say exactly what is waiting and what the action does', () => {
     // Short enough to sit on one line beside Review on a 320px phone (COR-2327).
-    expect(APPROVAL_DRAWER_TEXT).toBe('Waiting for your approval.');
+    // The reminder and the approval row's badge name the waiting state in the same words, and the
+    // default label a host can replace is the same sentence (COR-3315).
+    expect(APPROVAL_DRAWER_TEXT).toBe(`${toolCallStatusText('waiting')}.`);
+    expect(DEFAULT_CHAT_LABELS.approvalWaitingText).toBe(APPROVAL_DRAWER_TEXT);
     expect(APPROVAL_DRAWER_ACTION).toBe('Review approval');
     expect(APPROVAL_DRAWER_TEXT).not.toContain(String.fromCodePoint(0xb7));
   });
@@ -895,5 +902,46 @@ describe('a placement that holds the transcript is told when its layout changes'
     holdApprovalPlacement(transcript, () => placed.push('second'));
     expect(heldApprovalLayoutChanged(transcript)).toBe(true);
     expect(placed).toEqual(['first', 'second']);
+  });
+
+  test('the person taking it ends every hold at once, and none holds it again for the approvals that waited then (COR-3110)', () => {
+    const { transcript, card } = transcriptWith(true);
+    card.setAttribute('data-cinder-tool-approval-call-id', 'call-1');
+    const said: string[] = [];
+    holdApprovalPlacement(
+      transcript,
+      () => said.push('chat placed'),
+      () => said.push('chat released'),
+    );
+    holdApprovalPlacement(
+      transcript,
+      () => said.push('host placed'),
+      () => said.push('host released'),
+    );
+    releaseApprovalPlacement(transcript);
+    expect(said).toEqual(['chat released', 'host released']);
+    expect(approvalPlacementReleased(transcript)).toBe(true);
+    // A placement that starts over for the same approval holds nothing, and the pin rests it.
+    holdApprovalPlacement(transcript, () => said.push('chat placed again'))();
+    holdApprovalPlacement(transcript, () => said.push('chat placed again'));
+    expect(heldApprovalLayoutChanged(transcript)).toBe(false);
+    expect(said).toEqual(['chat released', 'host released']);
+
+    // A new approval waits: that is a new arrival, and it is held and placed.
+    const next = document.createElement('article');
+    next.className = 'cinder-approval-card';
+    next.dataset['cinderState'] = 'pending';
+    next.setAttribute('data-cinder-tool-approval-call-id', 'call-2');
+    transcript.append(next);
+    expect(approvalPlacementReleased(transcript)).toBe(false);
+    holdApprovalPlacement(transcript, () => said.push('placed the new one'));
+    expect(heldApprovalLayoutChanged(transcript)).toBe(true);
+    expect(said.at(-1)).toBe('placed the new one');
+
+    // With no card waiting there is nothing it was taken from: the next card drawn is placed.
+    releaseApprovalPlacement(transcript);
+    card.remove();
+    next.remove();
+    expect(approvalPlacementReleased(transcript)).toBe(false);
   });
 });

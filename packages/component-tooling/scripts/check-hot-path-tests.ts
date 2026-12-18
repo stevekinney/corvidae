@@ -27,10 +27,12 @@ import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
+import { cinderSourceRoots } from './lib/component-families.ts';
+
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
+// The foundation workspace's fast-lane tests (COR-2084) and each Cinder family's are held to the
+// same rule.
 const defaultCinderRoot = resolve(scriptDirectory, '../../../components/core');
-/** The foundation workspace's fast-lane tests are held to the same rule (COR-2084). */
-const foundationRoot = resolve(scriptDirectory, '../../../components/foundation');
 
 const BANNED_IDENTIFIERS = new Set(['readdirSync', 'readdir', 'globSync']);
 const BANNED_MODULES = new Set(['fast-glob', 'glob', 'node:glob']);
@@ -231,15 +233,18 @@ export async function findHotPathViolations(
 }
 
 async function main(): Promise<void> {
-  const foundationViolations = await findHotPathViolations(foundationRoot);
-  const violations = [
-    ...(await findHotPathViolations()),
-    ...foundationViolations.map((violation) => ({
-      ...violation,
-      filePath: `../foundation/${violation.filePath}`,
-      reachedFrom: violation.reachedFrom.map((owner) => `../foundation/${owner}`),
-    })),
-  ];
+  // The foundation workspace and each Cinder family, reported from Cinder's root.
+  const violations = await findHotPathViolations();
+  for (const root of cinderSourceRoots(defaultCinderRoot).slice(1)) {
+    const prefix = relative(defaultCinderRoot, root);
+    for (const violation of await findHotPathViolations(root)) {
+      violations.push({
+        ...violation,
+        filePath: `${prefix}/${violation.filePath}`,
+        reachedFrom: violation.reachedFrom.map((owner) => `${prefix}/${owner}`),
+      });
+    }
+  }
   if (violations.length === 0) {
     process.stdout.write(
       'check-hot-path-tests — OK (no fast-lane test walks a directory, directly or through a helper).\n',

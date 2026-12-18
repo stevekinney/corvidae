@@ -5,10 +5,8 @@
  * to infer whether two components should be consolidated.
  */
 
-import {
-  discoverComponentDirectories,
-  type DiscoveredComponent,
-} from './discover-component-directories.ts';
+import { type DiscoveredComponent } from './discover-component-directories.ts';
+import { discoverCinderComponentDirectories } from './lib/component-families.ts';
 import { readComponentMeta, type AvoidWhenEntry } from './lib/component-meta.ts';
 
 export type InventoryEntry = {
@@ -88,7 +86,8 @@ function readInventoryEntry(component: DiscoveredComponent): InventoryEntry | In
 
 export async function checkComponentInventory(): Promise<InventoryViolation[]> {
   const violations: InventoryViolation[] = [];
-  const components = await discoverComponentDirectories();
+  // Every Cinder component, in core or a family, so a rationale may name any of them.
+  const components = await discoverCinderComponentDirectories();
   const knownComponentIds = new Set(components.map((component) => component.name));
   for (const component of components) {
     const entry = readInventoryEntry(component);

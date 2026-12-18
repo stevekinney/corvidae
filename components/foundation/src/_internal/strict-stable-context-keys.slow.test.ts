@@ -3,10 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 
-import { cinderSource } from '../styles/cinder-source.test-support.ts';
+import { cinderSourceDirectories } from '../styles/cinder-source.test-support.ts';
 
 // Cinder's context providers are spread over this workspace and Cinder's own `src`.
-const sourceRoots = [join(import.meta.dir, '..'), cinderSource()];
+const sourceRoots = [join(import.meta.dir, '..'), ...cinderSourceDirectories()];
 
 async function* sourcePaths(): AsyncGenerator<{ path: string; root: string }> {
   for (const root of sourceRoots) {

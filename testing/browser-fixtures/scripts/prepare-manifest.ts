@@ -1,7 +1,10 @@
 import { existsSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
-import { familyPackageRoots } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
+import {
+  examplesPackageRoot,
+  familyPackageRoots,
+} from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 import {
   manifestOutputPaths,
   prepareManifest,
@@ -15,14 +18,17 @@ const repositoryRoot = resolve(browserFixturesRoot, '..', '..');
 const componentsDirectory = resolve(repositoryRoot, 'components');
 
 /**
- * The directories holding Cinder's component folders: core's own and each family dependency's,
- * which core's manifest lists components from. A family added to core's dependencies has its
+ * The directories holding Cinder's component folders: core's own, each family dependency's, which
+ * core's manifest lists components from, and the examples workspace's, which holds the fixtures
+ * that mount components of more than one family. A family added to core's dependencies has its
  * fixtures scanned with no edit here.
  */
 export function cinderComponentRoots(coreRoot: string): string[] {
+  const examples = examplesPackageRoot(coreRoot);
   return [
     resolve(coreRoot, 'src', 'components'),
     ...familyPackageRoots(coreRoot).map((root) => resolve(root, 'src', 'components')),
+    ...(examples === undefined ? [] : [resolve(examples, 'src', 'components')]),
   ];
 }
 
@@ -43,6 +49,10 @@ export const manifestCodeInputs: string[] = [
   'components/core/package.json',
   'packages/component-tooling/scripts/lib/component-families.ts',
   'packages/component-tooling/scripts/lib/component-meta.ts',
+  'packages/component-tooling/scripts/lib/decisions-ledger.ts',
+  'packages/component-tooling/scripts/lib/rule-claims.ts',
+  'packages/component-tooling/scripts/lib/settable-variables.ts',
+  'packages/component-tooling/src/loupe-rules.index.json',
   'packages/component-tooling/scripts/discover-component-directories.ts',
   'packages/component-tooling/src/manifest.meta.ts',
   'components/terminal/browser/fixtures/terminal/*.ts',

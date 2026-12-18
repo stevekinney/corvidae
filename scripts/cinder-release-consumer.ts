@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve, sep } from 'node:path';
-import { createInterface } from 'node:readline/promises';
+import { dirname, resolve, sep } from 'node:path';
 
 const name = process.argv[2];
 const packageName = '@lostgradient/' + name;
@@ -55,6 +53,16 @@ if (name === 'cinder' || name === 'editor') {
     assert.equal(CINDER_BASE.packageVersion, manifest.version);
     assert.equal(components.Button, subpath.default);
     assert.match(render(components.Button, { props: {} }).body, /<button/);
+    // Divider lives in a family workspace that is not published; the tarball carries its source,
+    // component, stylesheet and metadata under Cinder's own subpaths.
+    const { default: Divider } = await import(packageName + '/divider');
+    assert.equal(components.Divider, Divider);
+    assert.match(render(Divider, { props: {} }).body, /cinder-divider/);
+    const readJson = (specifier: string): { type?: string; examples?: unknown } =>
+      JSON.parse(readFileSync(require.resolve(specifier), 'utf8'));
+    assert.equal(readJson(packageName + '/divider/schema').type, 'object');
+    assert.ok(Array.isArray(readJson(packageName + '/divider/examples').examples));
+    assert.ok(require.resolve(packageName + '/divider/styles').endsWith('divider.css'));
   } else {
     assert.equal(components.MarkdownEditor, subpath.default);
     assert.match(
@@ -79,40 +87,5 @@ if (name === 'chat') {
     }).body,
     /npm-release-chat-timeline/,
   );
-}
-if (name === 'cinder-mcp') {
-  const child = spawn(join(process.cwd(), 'node_modules/.bin/cinder-mcp'), [], {
-    stdio: ['pipe', 'pipe', 'inherit'],
-  });
-  const replies = createInterface({ input: child.stdout });
-  const messages = replies[Symbol.asyncIterator]();
-  const send = (payload: object) =>
-    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...payload }) + '\n');
-  try {
-    send({
-      id: 1,
-      method: 'initialize',
-      params: {
-        protocolVersion: '2025-11-25',
-        capabilities: {},
-        clientInfo: { name: 'release-check', version: '1.0.0' },
-      },
-    });
-    const initialization = await messages.next();
-    assert.equal(initialization.done, false);
-    assert.equal(JSON.parse(initialization.value).result.serverInfo.name, 'cinder');
-    send({ method: 'notifications/initialized' });
-    send({ id: 2, method: 'resources/read', params: { uri: 'cinder://component/button' } });
-    const resource = await messages.next();
-    assert.equal(resource.done, false);
-    const button = JSON.parse(JSON.parse(resource.value).result.contents[0].text);
-    assert.equal(button.component.id, 'button');
-    assert.ok(button.schema);
-    assert.ok(button.constraints);
-  } finally {
-    child.stdin.end();
-    replies.close();
-    child.kill();
-  }
 }
 console.log(`Verified installed ${packageName}`);

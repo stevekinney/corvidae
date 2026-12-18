@@ -249,7 +249,7 @@ export function containerCommand(
   // For newer sources the inventory is part of the archive's test declarations. Older
   // revisions have an independently committed inventory in their baseline directory.
   const expectedImages = `if test -f ${captureInventory}; then ${inventoryCommand} > ${inventoryOutput}${archivedSelection}; else (cd ${HISTORICAL_BASELINE_DIRECTORY} && find . -type f -name '*.png' > ${inventoryOutput}); fi`;
-  const setupCaptureConfiguration = `test ! -e ${CAPTURE_PLAYWRIGHT_CONFIG} && printf '%s' ${shellQuote(CAPTURE_PLAYWRIGHT_CONFIGURATION)} > ${CAPTURE_PLAYWRIGHT_CONFIG} && printf '%s' ${FIXTURE_RASTERIZATION_FLAG} > /out/${FIXTURE_RASTERIZATION_RECEIPT}`;
+  const setupCaptureConfiguration = `test ! -e ${CAPTURE_PLAYWRIGHT_CONFIG} && printf '%s' ${shellQuote(CAPTURE_PLAYWRIGHT_CONFIGURATION)} > ${CAPTURE_PLAYWRIGHT_CONFIG} && printf '%s' ${shellQuote(FIXTURE_RASTERIZATION_FLAG)} > /out/${FIXTURE_RASTERIZATION_RECEIPT}`;
   // The bold-capable font (COR-3172) is not set here: `FONTCONFIG_FILE` exported for this command would
   // reach every behavioral spec in an unscoped run, whose geometry is measured against the stock font
   // (COR-3198). The screenshot tests ask for it themselves, under `CINDER_VISUAL_DIFF=capture`, with

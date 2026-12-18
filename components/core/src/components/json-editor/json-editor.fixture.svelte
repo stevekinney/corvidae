@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import Container from '../container/container.svelte';
+  import Container from '@lostgradient/container/components/container/container.svelte';
   import JsonEditor from './json-editor.svelte';
   import type { JsonEditorDiagnostic } from './json-editor.types.ts';
 

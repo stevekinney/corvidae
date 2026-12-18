@@ -17,6 +17,8 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 // Schema loader helper
 // ---------------------------------------------------------------------------
 
+import { ruleClaimsSchema } from './lib/rule-claims.ts';
+import { settableVariablesSchema } from './lib/settable-variables.ts';
 import { SYNTHETIC_COMPONENTS, buildSyntheticManifest } from './manifest.test-support.ts';
 const SCHEMA_PATH = join(import.meta.dir, '../src/schemas/manifest.schema.json');
 
@@ -213,6 +215,101 @@ describe('manifest schema', () => {
     delete manifest.package;
     const valid = validateManifest(manifest);
     expect(valid).toBe(false);
+  });
+
+  it('states a rule claim as the metadata files do, which one definition generates', async () => {
+    const schema = (await loadManifestSchema()) as {
+      properties: {
+        rules: Record<string, unknown>;
+        components: { items: { properties: { rules: Record<string, unknown> } } };
+      };
+    };
+    const { description: _packageDescription, ...packageRules } = schema.properties.rules;
+    const { description: _componentDescription, ...componentRules } =
+      schema.properties.components.items.properties.rules;
+    expect(packageRules).toEqual(ruleClaimsSchema(true));
+    expect(componentRules).toEqual(ruleClaimsSchema(false));
+  });
+
+  // The chat and editor packages ship their own copies of the manifest schema, which their
+  // manifests name in `$schema`. Their other definitions differ from the generated one, but a rule
+  // claim is stated once, so each copy must say it exactly as the generated schema does.
+  it.each(['chat', 'editor'])(
+    'the %s package’s copy of the schema states a rule claim as the generated one does',
+    async (name) => {
+      type RuleDefinitions = {
+        properties: {
+          rules: unknown;
+          components: { items: { properties: { rules: unknown } } };
+        };
+      };
+      const generated = (await loadManifestSchema()) as RuleDefinitions;
+      const copy = (await Bun.file(
+        join(import.meta.dir, `../../../components/${name}/src/lib/schemas/manifest.schema.json`),
+      ).json()) as RuleDefinitions;
+      expect(copy.properties.rules).toEqual(generated.properties.rules);
+      expect(copy.properties.components.items.properties.rules).toEqual(
+        generated.properties.components.items.properties.rules,
+      );
+    },
+  );
+
+  // The settable variables are stated once, in `lib/settable-variables.ts`, and the generated
+  // schema and each package's copy must say them exactly as it does.
+  it.each(['generated', 'chat', 'editor'])(
+    'the %s manifest schema states a component’s settable variables as the metadata schema does',
+    async (name) => {
+      type Definitions = {
+        properties: { components: { items: { properties: { settableVariables: unknown } } } };
+      };
+      const schema =
+        name === 'generated'
+          ? ((await loadManifestSchema()) as Definitions)
+          : ((await Bun.file(
+              join(
+                import.meta.dir,
+                `../../../components/${name}/src/lib/schemas/manifest.schema.json`,
+              ),
+            ).json()) as Definitions);
+      const { description: _description, ...stated } = schema.properties.components.items.properties
+        .settableVariables as Record<string, unknown>;
+      expect(stated).toEqual(settableVariablesSchema());
+    },
+  );
+
+  it('accepts a component entry that lists settable variables, and rejects a malformed one', () => {
+    const entry = { name: '--cinder-button-radius', description: 'The corner radius.' };
+    const manifest = buildSyntheticManifest();
+    manifest.components = [{ ...SYNTHETIC_COMPONENTS[0]!, settableVariables: [entry] }];
+    expect(validateManifest(manifest)).toBe(true);
+    manifest.components = [
+      { ...SYNTHETIC_COMPONENTS[0]!, settableVariables: [{ name: entry.name }] as never },
+    ];
+    expect(validateManifest(manifest)).toBe(false);
+  });
+
+  it('rejects an option claim with no option on a component entry', () => {
+    const manifest = buildSyntheticManifest();
+    manifest.components[0]!.rules = [
+      { id: 'UI-279', handling: 'option', note: 'x', test: 'a.test.ts' },
+    ];
+    expect(validateManifest(manifest)).toBe(false);
+  });
+
+  it('accepts a conditional claim and a departure, and rejects an unknown condition key or a departure with a test', () => {
+    const manifest = buildSyntheticManifest();
+    const claim = { id: 'UI-125', handling: 'default', note: 'x', test: 'a.test.ts' } as const;
+    manifest.components[0]!.rules = [
+      { ...claim, conditions: ['pointer: coarse'] },
+      { id: 'UI-264', handling: 'departs', note: 'x', decision: 'COR-2440' },
+    ];
+    expect(validateManifest(manifest)).toBe(true);
+    manifest.components[0]!.rules = [{ ...claim, conditions: ['viewport: 375'] }];
+    expect(validateManifest(manifest)).toBe(false);
+    manifest.components[0]!.rules = [
+      { id: 'UI-264', handling: 'departs', note: 'x', decision: 'COR-2440', test: 'a.test.ts' },
+    ];
+    expect(validateManifest(manifest)).toBe(false);
   });
 
   it('rejects unexpected top-level properties (additionalProperties: false)', () => {

@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3188",
+  "branch": "bureau-temporal/b6-correction-2",
+  "checkedAt": "5532b67708bb9932eb62c21f7af427bff53c0723",
+  "briefVersion": "0e34913676df",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "session-tasks.integration 'lists Temporal sessions through bureau.tasks' passes (9 s unloaded, 10 s under load)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "failure follows Weft's TaskFailure: codes pass publishableErrorCode, so an untyped or plain-Error failure reads UNKNOWN (tasks.test red: Received errorCode null object); a completed Run's error result carries Weft's step, code, kind and toolCall (session-failure.integration: coded, plain, over-budget and second-step agents deepEqual Weft; red with the view off: actual null; red without the step offset: index 0 vs 1); an unread closed Run reads failure RESULT_UNREAD, never null"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "a visibility deadline or error fails bureau.tasks.list with STORAGE_UNAVAILABLE and stores no snapshot (engine-tasks red: plain Error, not BureauError); an unread running Run lists as working, kept by a working filter, left out by input-required, counted in totalSize (red: totalSize 1 vs 2); a stored page's holds checks run at once under one deadline and a fresh window asks none (red: described 0 expected, 2 received)"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "'keeps a waiting Temporal session off bureau.attention as Weft does' passes in session-tasks.integration"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "'audits Temporal start, cancel and review decisions' passes; the guide documents that a direct bureau.execution decision repeated through bureau.reviews.resolve gets its entry from the repair path"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "engine-tasks 'stays readable by its owner once the Run is deleted, when it is a review entry': a real review decision and cancel, then deletion: alice reads only review.human-wait.approved, bob none, one engine lookup per Run (red: run.aborted also visible; red per-entry lookup: Expected 1 Received 2)"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "'lists Temporal tasks after a host restart' passes"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "'continues a Temporal context through bureau.tasks.start' passes; a2a-engine-context.test passes in focused tests"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "all 12 Temporal integration files, step-retry and agent-engine pass unloaded and under 12 CPU burners (largest 35 s / 40 s, session-approval); contexts 88 s to 5 s, expiry 64 s to 20 s; every scenario history replays; no new patch ID"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "temporal-execution.md states the three listing rules, the unread markers, page checks, publishableErrorCode and the stored failure, which audit entries stay readable, the repair-path entry, and the new verify files"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "'keeps a Temporal decision's surface' passes"
+    }
+  ]
+}

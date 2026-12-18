@@ -500,45 +500,8 @@ try {
         },
       );
 
-      // A change naming the incarnation a caller read leaves a context restarted since under the
-      // same ID untouched, as on Weft.
-      const born = await start('reborn', 'first life');
-      assert(born.status === 'admitted');
-      await settled(born.reference);
-      const rebornId = born.reference.session.id;
-      const firstRead = await bureau.contexts.get(rebornId);
-      const firstLife = firstRead?.incarnation;
-      assert(firstLife !== undefined);
-      const firstDeletion = await bureau.contexts.delete(rebornId);
-      assert.equal(firstDeletion.deleted, true);
-      await waitUntil(
-        async () => {
-          try {
-            await environment.client.workflow.getHandle(rebornId).describe();
-            return false;
-          } catch {
-            return true;
-          }
-        },
-        { message: 'the deleted context to be gone' },
-      );
-      const reborn = await start('reborn', 'second life');
-      assert(reborn.status === 'admitted');
-      await settled(reborn.reference);
-      const secondRead = await bureau.contexts.get(rebornId);
-      const secondLife = secondRead?.incarnation;
-      assert(secondLife !== undefined && secondLife !== firstLife);
-      const stale = { incarnation: firstLife };
-      assert.equal(await bureau.contexts.rename(rebornId, 'Stale', stale), undefined);
-      assert.equal(await bureau.contexts.archive(rebornId, stale), undefined);
-      assert.deepEqual(await bureau.contexts.delete(rebornId, stale), {
-        deleted: false,
-        tasks: [],
-      });
-      const untouched = await bureau.contexts.get(rebornId);
-      assert.equal(untouched?.incarnation, secondLife);
-      assert.equal(untouched.metadata['sessionTitle'], undefined);
-      assert.equal(untouched.metadata['sessionArchivedAt'], undefined);
+      // A stale change on a context started again since is checked by
+      // `session-context-incarnation.integration.test.ts`, on a server that deletes at once.
 
       const recorded = await Promise.all(
         [second, authorized, held].map(async ({ reference }) => ({

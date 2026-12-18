@@ -103,6 +103,12 @@ function imagePaths(directory: string): string[] {
     .map((entry) => relative(directory, join(entry.parentPath, entry.name)).split(sep).join('/'));
 }
 
+/** Say which Chromium switches a render recorded against the list every capture must carry. */
+function rasterizationMismatch(recorded: unknown): string {
+  const found = typeof recorded === 'string' ? JSON.stringify(recorded) : 'none';
+  return `expected ${JSON.stringify(FIXTURE_RASTERIZATION_FLAG)}, found ${found}.`;
+}
+
 function merge(args: string[], output: Output): number {
   const { values } = parseArgs({
     args,
@@ -131,7 +137,9 @@ function merge(args: string[], output: Output): number {
   const images = new Map<string, { directory: string; shard: number }>();
   for (const { directory, record, results: shardResults } of shards) {
     if (record['chromiumRasterizationFlag'] !== FIXTURE_RASTERIZATION_FLAG)
-      throw new Error(`Shard ${record.shard} has the wrong Chromium rasterization setting.`);
+      throw new Error(
+        `Shard ${record.shard} has the wrong Chromium rasterization setting: ${rasterizationMismatch(record['chromiumRasterizationFlag'])}`,
+      );
     if (
       record['requestedScope'] !== requestedScope ||
       record['componentScope'] !== requestedScope
@@ -248,11 +256,12 @@ function verifyRun(args: string[]): number {
   if (record.sha !== sha) {
     throw new Error(`${path} records commit ${record.sha}; expected commit ${sha}.`);
   }
-  if (
-    !('chromiumRasterizationFlag' in record) ||
-    record.chromiumRasterizationFlag !== FIXTURE_RASTERIZATION_FLAG
-  )
-    throw new Error(`${path} has the wrong Chromium rasterization setting.`);
+  const recordedRasterization =
+    'chromiumRasterizationFlag' in record ? record.chromiumRasterizationFlag : undefined;
+  if (recordedRasterization !== FIXTURE_RASTERIZATION_FLAG)
+    throw new Error(
+      `${path} has the wrong Chromium rasterization setting: ${rasterizationMismatch(recordedRasterization)}`,
+    );
   if (record.exitCode !== 0) {
     throw new Error(`${path} records aggregate exit code ${record.exitCode}.`);
   }

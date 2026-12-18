@@ -248,6 +248,12 @@ export interface ServeOptions {
    * ```
    */
   conformanceTargets?: ConformanceTargetRunner;
+  /**
+   * The clock, in milliseconds since the epoch, that stamps each event frame the server
+   * broadcasts and each fleet-feed event's `emittedAtMs`. Defaults to `Date.now`. A host that runs
+   * its engine on its own clock passes that clock, so the frames read the engine's time.
+   */
+  clock?: () => number;
   port?: number;
   hostname?: string;
   /** Enable Bun's development mode (HMR, source maps, detailed errors). */
@@ -727,6 +733,7 @@ export function serve(options: ServeOptions): WeftServer {
         context.watchEventFeed.notify(workflowId, sequence, message);
       },
       fleetEventFeed: context.fleetEventFeed,
+      ...(options.clock === undefined ? {} : { clock: options.clock }),
     });
   } catch (error) {
     // Stop the server before propagating. The stack's async disposers have not

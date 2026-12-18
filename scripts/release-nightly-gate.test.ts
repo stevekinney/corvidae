@@ -2,6 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import {
+  FIXTURE_RASTERIZATION_FLAG,
+  FIXTURE_RASTERIZATION_SWITCHES,
+} from '../testing/browser-fixtures/scripts/historical-capture.ts';
 import type { Runner } from './chef/process-runner.ts';
 import { verifyVisualNightly } from './chef/visual-nightly-release.ts';
 
@@ -122,7 +126,7 @@ const fullReceipt = {
   componentScope: 'all',
   shards: 6,
   imageCount: 25,
-  chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+  chromiumRasterizationFlag: FIXTURE_RASTERIZATION_FLAG,
 };
 
 function verify({
@@ -217,6 +221,12 @@ test.each([
   [{ newer: { ...scheduledRun, run_attempt: 2 } }, 'changed during release verification'],
   [{ receipt: { ...fullReceipt, sha: source } }, 'full fixture receipt'],
   [{ receipt: { ...fullReceipt, componentScope: 'button' } }, 'full fixture receipt'],
+  [
+    {
+      receipt: { ...fullReceipt, chromiumRasterizationFlag: FIXTURE_RASTERIZATION_SWITCHES[0] },
+    },
+    'full fixture receipt',
+  ],
   [{ missing: true }, 'Missing full visual nightly artifact'],
   [{ jobName: 'Manual visual diff / Merge' }, 'Missing passing Visual fixture nightly job'],
   [{ jobConclusion: 'failure' }, 'Missing passing Visual fixture nightly job'],

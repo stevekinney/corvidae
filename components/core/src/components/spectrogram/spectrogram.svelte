@@ -319,26 +319,30 @@
     </svg>
   </div>
   {#if hasDataTable}
-    <table class={dataTableClass(dataTableVisibility)}>
-      <caption>{tableCaption}</caption>
-      <thead>
-        <tr>
-          <th scope="col">Frequency bin</th>
-          {#each tableFrames as entry (entry.frameIndex)}
-            <th scope="col">{entry.frame.label}</th>
-          {/each}
-        </tr>
-      </thead>
-      <tbody>
-        {#each tableBinIndices as binIndex (binIndex)}
+    <!-- The hidden class goes on a wrapper: a table ignores width and height, so hiding the table
+         itself would leave it full size and stretch a scroll box around the chart. -->
+    <div class={dataTableClass(dataTableVisibility)}>
+      <table>
+        <caption>{tableCaption}</caption>
+        <thead>
           <tr>
-            <th scope="row">{yLabels[binIndex] ?? binIndex}</th>
+            <th scope="col">Frequency bin</th>
             {#each tableFrames as entry (entry.frameIndex)}
-              <td>{formatValue(binValueAt(entry.frameIndex, binIndex))}</td>
+              <th scope="col">{entry.frame.label}</th>
             {/each}
           </tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {#each tableBinIndices as binIndex (binIndex)}
+            <tr>
+              <th scope="row">{yLabels[binIndex] ?? binIndex}</th>
+              {#each tableFrames as entry (entry.frameIndex)}
+                <td>{formatValue(binValueAt(entry.frameIndex, binIndex))}</td>
+              {/each}
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
   {/if}
 </figure>

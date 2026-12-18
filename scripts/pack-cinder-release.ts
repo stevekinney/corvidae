@@ -1,5 +1,5 @@
 import { $, type BunPlugin } from 'bun';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { copyFile, cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
@@ -13,6 +13,7 @@ import editorManifest from '../components/editor/package.json';
 import foundationManifest from '../components/foundation/package.json';
 import tokensManifest from '../components/tokens/package.json';
 import repositoryManifest from '../package.json';
+import { familyPackageRoots } from '../packages/component-tooling/scripts/lib/component-families.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import {
   assertPackagePath,
@@ -97,9 +98,12 @@ function addComponentEntries(
       if (isCinder) {
         entries.set(`./${id}`, `${source}/index.ts`);
         const stylesheet = `${source}/${id}.css`;
-        if (await Bun.file(join(workspaceRoot, stylesheet)).exists()) {
-          entries.set(`./${id}/styles`, stylesheet);
-        }
+        // A family's component is staged at the path it had in Cinder (see `vendoredSources`).
+        const roots = [workspaceRoot, ...familyWorkspaces.map(({ directory }) => directory)];
+        const found = await Promise.all(
+          roots.map((root) => Bun.file(join(root, stylesheet)).exists()),
+        );
+        if (found.includes(true)) entries.set(`./${id}/styles`, stylesheet);
       }
       for (const [kind, path] of Object.entries(artifacts)) {
         if (path !== undefined) entries.set(`./${id}/${kind}`, `./${path}`);
@@ -276,9 +280,27 @@ const publicDependencies = new Map([
   ['@lostgradient/editor', editorVersion],
 ]);
 const dependencies = new Map<string, string>();
-// Cinder vendors the tokens and foundation workspaces' sources into its own `src`, so it publishes
-// their runtime dependencies in place of the workspaces.
-const vendoredWorkspaces = isCinder ? [tokensManifest, foundationManifest] : [];
+// Cinder's family workspaces (`familyPackageRoots`): private, so their sources are vendored like
+// foundation's, at the `src/components/<name>` paths they had in Cinder.
+type VendoredManifest = {
+  name: string;
+  exports: Record<string, unknown>;
+  dependencies: Record<string, string>;
+};
+const familyWorkspaces = familyPackageRoots(join(repositoryRoot, 'components/core')).map(
+  (directory) => ({
+    directory,
+    manifest: {
+      dependencies: {},
+      ...JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')),
+    } as VendoredManifest,
+  }),
+);
+// Cinder vendors the tokens, foundation and family workspaces' sources into its own `src`, so it
+// publishes their runtime dependencies in place of the workspaces.
+const vendoredWorkspaces: VendoredManifest[] = isCinder
+  ? [tokensManifest, foundationManifest, ...familyWorkspaces.map(({ manifest }) => manifest)]
+  : [];
 // Chat and Editor vendor only the foundation modules they import (see `vendorFoundationClosure`),
 // so the foundation workspace is never one of their published dependencies.
 const vendoredNames = new Set([
@@ -319,20 +341,44 @@ const foundationWorkspace = join(repositoryRoot, 'components/foundation');
 const foundationExports: Record<string, string> = Object.fromEntries(
   Object.entries(foundationManifest.exports).filter(([subpath]) => subpath !== '.'),
 );
-const vendoredSources = [
+const vendoredSources: {
+  manifest: { name: string };
+  directory: string;
+  exports: Record<string, string>;
+  /** The workspace's own entry files, which Cinder never publishes (it keeps its own). */
+  ownFiles: readonly string[];
+}[] = [
   {
     manifest: tokensManifest,
     directory: tokensWorkspace,
-    exports: { ...tokensManifest.exports, '.': './src/tokens/runtime/index.ts' } as Record<
-      string,
-      string
-    >,
+    exports: { ...tokensManifest.exports, '.': './src/tokens/runtime/index.ts' },
+    ownFiles: ['src/index.ts', '.types/src/index.d.ts'],
   },
   {
     manifest: foundationManifest,
     directory: foundationWorkspace,
     exports: foundationExports,
+    ownFiles: ['src/index.ts', '.types/src/index.d.ts'],
   },
+  // A family's barrel, stylesheet entry and ambient declarations are its own; Cinder's root
+  // barrel and `styles/index.css` already name every component.
+  ...familyWorkspaces.map(({ manifest, directory }) => ({
+    manifest,
+    directory,
+    exports: Object.fromEntries(
+      Object.entries(manifest.exports).filter(
+        (entry): entry is [string, string] =>
+          entry[0] !== '.' && typeof entry[1] === 'string' && entry[1].startsWith('./src/'),
+      ),
+    ),
+    ownFiles: [
+      'src/index.ts',
+      '.types/src/index.d.ts',
+      'src/styles/index.css',
+      'src/ambient.d.ts',
+      '.types/src/ambient.d.ts',
+    ],
+  })),
 ];
 const foundationDependencies = new Map<string, string>(
   Object.entries(foundationManifest.dependencies),
@@ -426,7 +472,15 @@ const entries =
       : editorEntries(publishedSurfaces.packages['@lostgradient/editor'].exports);
 entries.set('./package.json', './package.json');
 entries.set('./manifest', './.metadata/components.json');
-if (isCinder) entries.set('./markup-reference', './markup-reference.md');
+// The tokens each component's stylesheets read, which the Cinder MCP inverts into `readBy`.
+entries.set('./token-readers', './.metadata/token-readers.json');
+if (isCinder) {
+  entries.set('./markup-reference', './markup-reference.md');
+  // The authored guidance the Cinder MCP serves, which the `metadata` task writes with the manifest.
+  entries.set('./guidance', './.metadata/guidance.json');
+  // The settled decisions the Cinder MCP serves beside a component's and a rule's claims.
+  entries.set('./decisions', './.metadata/decisions.json');
+}
 if (name !== 'chat') await addComponentEntries(entries, workspaceRoot, metadata, isCinder);
 const testOnly =
   /(?:^|\/)(?:__tests__|__fixtures__|[^/]+[-.]fixtures?(?:\.[^/]+)?|[^/]+\.(?:test|spec|test-support)\.[^/]+)$/;
@@ -452,8 +506,7 @@ try {
     // The tokens and foundation workspaces are private, so their sources and declarations are
     // published as Cinder's own, under the paths they had before the workspaces were split out.
     // A workspace's own root barrel is not Cinder's; Cinder keeps its own.
-    const barrels = ['src/index.ts', '.types/src/index.d.ts'];
-    for (const { manifest, directory } of vendoredSources) {
+    for (const { manifest, directory, ownFiles: barrels } of vendoredSources) {
       const vendored = ['src', '.types'].flatMap((subdirectory) =>
         [...new Bun.Glob('**/*').scanSync({ cwd: join(directory, subdirectory), dot: true })]
           .map((member) => `${subdirectory}/${member}`)

@@ -196,7 +196,10 @@ describe('Home while it loads (02c, 02d)', () => {
     // The height is the Textarea's own: its least height in Cinder's stylesheet, which its three
     // rows of 14px text at the normal leading and its padding stay inside.
     const textareaCss = readFileSync(
-      new URL('./components/textarea/textarea.css', import.meta.resolve('@lostgradient/cinder')),
+      new URL(
+        import.meta
+          .resolve('../../../../../components/textarea/src/components/textarea/textarea.css'),
+      ),
       'utf8',
     );
     const control = /\n {2}\.cinder-textarea \{([^}]*)\}/.exec(textareaCss)?.[1] ?? '';
@@ -223,21 +226,20 @@ describe('Home while it loads (02c, 02d)', () => {
     });
     const { container } = render(HomeHarness, { props: { client: installed.client } } as never);
     await waitFor(() => expect(container.querySelector('[data-mode="loading"]')).not.toBeNull());
-    const cinder = (path: string) =>
-      readFileSync(new URL(path, import.meta.resolve('@lostgradient/cinder')), 'utf8').replace(
-        /\s+/g,
-        ' ',
-      );
+    // Each stylesheet by its package specifier, which names the workspace that holds it.
+    const cinder = (url: string) => readFileSync(new URL(url), 'utf8').replace(/\s+/g, ' ');
     // The row button blocks: a small Button's painted height, which a coarse pointer does not raise.
     expect(
       cardOf(container, 'Needs you').querySelectorAll('.cinder-skeleton-action-bar').length,
     ).toBeGreaterThan(0);
-    expect(cinder('./components/skeleton/skeleton.css')).toMatch(
+    expect(
+      cinder(import.meta.resolve('@lostgradient/cinder/components/skeleton/skeleton.css')),
+    ).toMatch(
       /\.cinder-skeleton-action-bar \{[^}]*block-size: var\(--_cinder-painted-height-sm\);/,
     );
-    expect(cinder('./components/button/button.css')).toContain(
-      'min-height: var(--_cinder-painted-height-sm);',
-    );
+    expect(
+      cinder(import.meta.resolve('@lostgradient/cinder/components/button/button.css')),
+    ).toContain('min-height: var(--_cinder-painted-height-sm);');
     // The agent picker: a small Select, drawn at the small painted height, as its block is.
     const blocks = [
       ...cardOf(container, 'Start a chat').querySelectorAll<HTMLElement>('.cinder-skeleton'),
@@ -245,7 +247,9 @@ describe('Home while it loads (02c, 02d)', () => {
     expect(blocks.some((block) => block.style.height === 'var(--_cinder-painted-height-sm)')).toBe(
       true,
     );
-    expect(cinder('./components/select/select.css')).toMatch(
+    expect(
+      cinder(import.meta.resolve('@lostgradient/cinder/components/select/select.css')),
+    ).toMatch(
       /\.cinder-select\.select-size-small \{ min-height: var\(--_cinder-painted-height-sm\);/,
     );
     hold.release();

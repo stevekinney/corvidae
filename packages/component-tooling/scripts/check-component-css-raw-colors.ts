@@ -50,11 +50,18 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { cinderSourceRoots } from './lib/component-families.ts';
+
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
-const componentsSource = join(componentsRoot, 'src');
-/** The foundation workspace's source: the shared partials and `_internal` components moved there (COR-2084). */
-const foundationSource = join(resolve(componentsRoot, '..', 'foundation'), 'src');
+
+/**
+ * Cinder's source, the foundation workspace's (the shared partials and `_internal` components moved
+ * there, COR-2084) and each Cinder family's.
+ */
+function cinderSourceDirectories(): string[] {
+  return cinderSourceRoots(componentsRoot).map((root) => join(root, 'src'));
+}
 const defaultBaselinePath = join(
   scriptDirectory,
   '../../../components/core/scripts/raw-color-baseline.json',
@@ -196,12 +203,11 @@ export async function scan(sourceRoot?: string): Promise<RawColorFlag[]> {
   const flags: RawColorFlag[] = [];
   // Each source root reports under `src/...`, so a baseline entry's identity is the same whichever
   // workspace owns the file.
-  const scanRoots = (sourceRoot ? [sourceRoot] : [componentsSource, foundationSource]).flatMap(
-    (root) =>
-      [
-        { dir: join(root, 'components'), prefix: 'src/components' },
-        { dir: join(root, 'styles', 'components'), prefix: 'src/styles/components' },
-      ].filter(({ dir }) => dir === join(root, 'components') || existsSync(dir)),
+  const scanRoots = (sourceRoot ? [sourceRoot] : cinderSourceDirectories()).flatMap((root) =>
+    [
+      { dir: join(root, 'components'), prefix: 'src/components' },
+      { dir: join(root, 'styles', 'components'), prefix: 'src/styles/components' },
+    ].filter(({ dir }) => dir === join(root, 'components') || existsSync(dir)),
   );
 
   for (const { dir, prefix } of scanRoots) {

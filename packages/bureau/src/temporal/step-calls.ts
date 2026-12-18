@@ -253,6 +253,11 @@ export interface CallListGuardOptions {
   readonly attemptId: string;
   /** The step's toolbox before Bureau wraps it, which decides what is repeat-safe. */
   readonly toolbox: AnyToolbox | undefined;
+  /**
+   * The asks an earlier attempt recorded (COR-3182): a call it held for approval did not run, so
+   * a later attempt may make it again, and is answered with that ask.
+   */
+  readonly asked?: (call: AskedCall, occurrence: number) => Promise<boolean>;
   readonly now?: () => number;
 }
 
@@ -276,6 +281,7 @@ export function createCallListGuard({
   key,
   attemptId,
   toolbox,
+  asked,
   now = Date.now,
 }: CallListGuardOptions): CallListGuard {
   let failure: ApplicationFailure | undefined;
@@ -322,12 +328,30 @@ export function createCallListGuard({
           STEP_FAILURES.callsChanged,
         );
       }
-      const unsafe = calls.find((call) => !repeatSafe(toolbox, call.name));
-      if (unsafe !== undefined) {
-        return refuse(
-          `The step may already have called "${unsafe.name}", which is not repeat-safe.`,
-          STEP_FAILURES.notRepeatable,
-        );
+      const occurrences = new Map<string, number>();
+      for (const call of calls) {
+        const digest = canonicalJson([
+          toolbox?.getTool(call.name)?.id ?? call.name,
+          call.arguments ?? {},
+        ]);
+        const occurrence = occurrences.get(digest) ?? 0;
+        occurrences.set(digest, occurrence + 1);
+        if (repeatSafe(toolbox, call.name)) continue;
+        let held = false;
+        try {
+          held = (await asked?.(call, occurrence)) === true;
+        } catch {
+          return refuse(
+            'The step could not read the approvals an earlier attempt asked for.',
+            STEP_FAILURES.callsUnrecorded,
+          );
+        }
+        if (!held) {
+          return refuse(
+            `The step may already have called "${call.name}", which is not repeat-safe.`,
+            STEP_FAILURES.notRepeatable,
+          );
+        }
       }
     },
   };

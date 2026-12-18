@@ -45,6 +45,7 @@ import {
   type ForkSessionResult,
 } from '../session-fork';
 import {
+  childSessionWorkflowName,
   commandMemoKey,
   contextRecordMemoKey,
   contextRecordWorkflowName,
@@ -99,6 +100,14 @@ export const identitySchema = z.object({
   incarnation: z.string().min(1).optional(),
   parentContextId: z.string().min(1).optional(),
   forkedFromMessageId: z.string().min(1).nullable().optional(),
+  delegatedBy: z
+    .object({
+      runId: z.string().min(1),
+      contextId: z.string().min(1),
+      agentName: z.string().min(1),
+      toolCallId: z.string().min(1),
+    })
+    .optional(),
 });
 
 const recordSchema = z.object({
@@ -166,7 +175,8 @@ export function sessionIdentityOf(info: WorkflowExecutionInfo): SessionIdentity 
   if (
     info.type !== sessionWorkflowName &&
     info.type !== contextSessionWorkflowName &&
-    info.type !== goalAttemptWorkflowName
+    info.type !== goalAttemptWorkflowName &&
+    info.type !== childSessionWorkflowName
   ) {
     return undefined;
   }
@@ -634,37 +644,20 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
   /**
    * Where a continuing start's Run is, or goes (COR-3189). Its Workflow ID is `baseId`, and after
    * each refusal an archive left there, the next of `baseId-1`, `baseId-2` and so on: answers the
-   * first that holds anything but a refusal, as `found`, or the first free one, with `refused`
-   * naming the refusal before it. A refusal stands only when the archive that left it committed,
-   * which {@link refusalCommitted} tells; one whose archive lost the context to another write
-   * leaves the start its next Workflow ID.
+   * first that holds anything but a refusal, as `found`, or the first free one. A start at a later
+   * Workflow ID is refused while its context stays archived, so a refusal stands only as long as
+   * the archive does, as on Weft.
    */
   async function runSlot(baseId: string): Promise<{
     readonly workflowId: string;
     readonly found?: WorkflowExecutionDescription;
-    readonly refused?: string;
   }> {
-    let refused: string | undefined;
     for (let index = 0; ; index += 1) {
       const workflowId = index === 0 ? baseId : `${baseId}-${index}`;
       const found = await describe(workflowId);
-      if (found === undefined)
-        return refused === undefined ? { workflowId } : { workflowId, refused };
+      if (found === undefined) return { workflowId };
       if (refusalOf(found) === undefined) return { workflowId, found };
-      refused = workflowId;
     }
-  }
-
-  /**
-   * Whether the archive that left a refusal at `workflowId` committed (COR-3189). An archive takes
-   * a stalled start's Run Workflow ID before it writes its revision, and the revision it commits
-   * releases that start's claim; nothing else releases a claim whose Run Workflow ID holds a
-   * refusal, and every other write carries it forward. So the claim still standing means the archive
-   * lost the context to another write, or has not committed yet, and the start may claim again,
-   * which orders it against that archive on the next revision.
-   */
-  function refusalCommitted(context: ResolvedContext, workflowId: string): boolean {
-    return !(context.record?.claims ?? []).some((claim) => claim.workflowId === workflowId);
   }
 
   /** A continuing start's hold on its command ID, or `undefined` for anything else. */
@@ -856,7 +849,6 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
     sessionOf,
     archivedAtOf,
     refusalOf,
-    refusalCommitted,
     runSlot,
     reservationOf,
     reserveCommand,

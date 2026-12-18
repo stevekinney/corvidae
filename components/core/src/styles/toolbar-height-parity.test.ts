@@ -22,7 +22,9 @@ import { CONTROL_SIZE_NAMES } from '@lostgradient/foundation/_internal/control-s
 import { describe, expect, test } from 'bun:test';
 import { parse, type AtRule, type Root, type Rule } from 'postcss';
 
-const read = (path: string) => Bun.file(new URL(path, import.meta.url)).text();
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
+const read = (path: string) => Bun.file(cinderPath(path, import.meta.url)).text();
 const ROOT_FONT_SIZE = 16;
 const BORDER = 1;
 const SIZES = ['sm', 'md', 'lg'] as const;
