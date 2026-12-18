@@ -17,7 +17,13 @@ const { default: StatusDot } =
  */
 describe('metadata pieces are not separated by a comma (COR-2445)', () => {
   test('ApprovalCard tells its pieces apart by a gap and a step, not a comma', () => {
-    const css = readFileSync(new URL('./approval-card/approval-card.css', import.meta.url), 'utf8');
+    const css = readFileSync(
+      new URL(
+        '../../../approval-card/src/components/approval-card/approval-card.css',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(css).toMatch(
       /\.cinder-approval-card__line-tool:has\(\*\) \+ \.cinder-approval-card__line-source[^{]*\{\s*margin-inline-start: var\(--cinder-space-1-5\);/,
     );
@@ -31,7 +37,13 @@ describe('metadata pieces are not separated by a comma (COR-2445)', () => {
   });
 
   test('ApprovalCard sets who asked one step stronger than the time, in the line, the eyebrow and the detail ask (COR-2445)', () => {
-    const css = readFileSync(new URL('./approval-card/approval-card.css', import.meta.url), 'utf8');
+    const css = readFileSync(
+      new URL(
+        '../../../approval-card/src/components/approval-card/approval-card.css',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(css).toMatch(
       /\.cinder-approval-card__line-source > span,\s*\.cinder-approval-card__eyebrow > span,\s*\.cinder-approval-card__detail-ask > span \{\s*color: var\(--cinder-text-muted\);/,
     );
@@ -47,7 +59,10 @@ describe('metadata pieces are not separated by a comma (COR-2445)', () => {
 
   test('ToolCallRail tells its counts and duration apart by the summary gap and a colour step', () => {
     const css = readFileSync(
-      new URL('./tool-call-rail/tool-call-rail.css', import.meta.url),
+      new URL(
+        '../../../tool-call-rail/src/components/tool-call-rail/tool-call-rail.css',
+        import.meta.url,
+      ),
       'utf8',
     );
     expect(css).toMatch(/\.cinder-tool-call-rail__summary \{[^}]*gap: var\(--cinder-space-1-5\)/);

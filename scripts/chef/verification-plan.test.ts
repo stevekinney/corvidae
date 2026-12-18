@@ -274,20 +274,20 @@ describe('evidence plan: a Cinder prop diff', () => {
     [
       apiContract,
       'components/core/src/index.test.ts',
-      'components/core/src/components/list-detail/list-detail.test.ts',
+      'components/list-detail/src/components/list-detail/list-detail.test.ts',
     ].map((path) => [path, '']),
   );
   const selected: UnitSelection[] = [
     {
       directory: 'components/core',
       mode: 'partial',
-      tests: ['components/core/src/components/list-detail/list-detail.test.ts'],
+      tests: ['components/list-detail/src/components/list-detail/list-detail.test.ts'],
     },
   ];
 
   test('selects the top-level Cinder tests the import graph misses, api-contract.test.ts first', () => {
     const plan = computeEvidencePlan(
-      ['components/core/src/components/list-detail/list-detail.types.ts'],
+      ['components/list-detail/src/components/list-detail/list-detail.types.ts'],
       standIn({ files, selected }),
     );
     expect(plan.unit_tests).toEqual([

@@ -2,8 +2,11 @@
   import { tick } from 'svelte';
 
   import Chip from '@lostgradient/chip/components/chip/chip.svelte';
-  import Combobox from '../combobox/combobox.svelte';
-  import type { ComboboxFooterContext, ComboboxOption } from '../combobox/combobox.types.ts';
+  import Combobox from '@lostgradient/combobox/components/combobox/combobox.svelte';
+  import type {
+    ComboboxFooterContext,
+    ComboboxOption,
+  } from '@lostgradient/combobox/components/combobox/combobox.types.ts';
   import NumberInput from '@lostgradient/number-input/components/number-input/number-input.svelte';
   import Select from '@lostgradient/select/components/select/select.svelte';
   import ScheduleBuilderTimeInput from './schedule-builder-time-input.svelte';

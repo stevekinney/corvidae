@@ -14,7 +14,7 @@ const { render, fireEvent, waitFor, cleanup } = await import('@testing-library/s
 const { default: Popover } =
   await import('@lostgradient/popover/components/popover/popover.svelte');
 const { default: Combobox } =
-  await import('@lostgradient/cinder/components/combobox/combobox.svelte');
+  await import('@lostgradient/combobox/components/combobox/combobox.svelte');
 const { default: MultiSelect } =
   await import('@lostgradient/multi-select/components/multi-select/multi-select.svelte');
 const { default: Dropdown } =

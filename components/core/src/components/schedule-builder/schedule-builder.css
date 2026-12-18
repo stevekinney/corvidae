@@ -1,6 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '@lostgradient/chip/components/chip/chip.css';
-@import '../combobox/combobox.css';
+@import '@lostgradient/combobox/components/combobox/combobox.css';
 @import '@lostgradient/form-field/components/form-field/form-field.css';
 @import '@lostgradient/input/components/input/input.css';
 @import '@lostgradient/number-input/components/number-input/number-input.css';

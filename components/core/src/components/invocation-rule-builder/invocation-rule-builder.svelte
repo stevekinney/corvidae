@@ -19,7 +19,7 @@
   import { tick } from 'svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
-  import Combobox from '../combobox/combobox.svelte';
+  import Combobox from '@lostgradient/combobox/components/combobox/combobox.svelte';
   import type {
     InvocationRule,
     InvocationRuleAction,

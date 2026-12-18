@@ -28,7 +28,7 @@
   import Drawer from '@lostgradient/drawer/components/drawer/drawer.svelte';
   import Spinner from '@lostgradient/spinner/components/spinner/spinner.svelte';
   import Textarea from '@lostgradient/textarea/components/textarea/textarea.svelte';
-  import ApprovalCardNoteToggle from '../approval-card/approval-card-note-toggle.svelte';
+  import ApprovalCardNoteToggle from '@lostgradient/approval-card/components/approval-card/approval-card-note-toggle.svelte';
   import type { ToolCallPanelProps, ToolCallPanelStatus } from './tool-call-panel.types.ts';
   import { readPanelPayload, formatJsonText } from './tool-call-panel.utilities.ts';
   import type { PanelPayload } from './tool-call-panel.utilities.ts';

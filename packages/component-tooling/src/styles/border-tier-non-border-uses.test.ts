@@ -395,7 +395,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'slider',
     },
   ],
-  'components/core/src/components/statistic-group/statistic-group.css': [
+  'components/statistic/src/components/statistic-group/statistic-group.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'occlusion' },
   ],
   'components/status-dot/src/components/status-dot/status-dot.css': [

@@ -19,7 +19,7 @@ installModalDialogStubs();
 const { cleanup, render } = await import('@testing-library/svelte');
 const { default: Modal } = await import('@lostgradient/modal/components/modal/modal.svelte');
 const { default: ConfirmDialog } =
-  await import('@lostgradient/cinder/components/confirm-dialog/confirm-dialog.svelte');
+  await import('@lostgradient/confirm-dialog/components/confirm-dialog/confirm-dialog.svelte');
 const { DIALOG_SHEET_BREAKPOINT } =
   await import('@lostgradient/foundation/_internal/viewport-below.svelte.ts');
 const { KEYBOARD_INSET_PROPERTY } =
@@ -29,7 +29,10 @@ const modalCss = await Bun.file(
   new URL('../../../../modal/src/components/modal/modal.css', import.meta.url),
 ).text();
 const confirmCss = await Bun.file(
-  new URL('../../../../core/src/components/confirm-dialog/confirm-dialog.css', import.meta.url),
+  new URL(
+    '../../../../confirm-dialog/src/components/confirm-dialog/confirm-dialog.css',
+    import.meta.url,
+  ),
 ).text();
 
 afterEach(() => {

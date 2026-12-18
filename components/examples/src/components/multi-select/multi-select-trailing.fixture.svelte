@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Combobox from '@lostgradient/cinder/components/combobox/combobox.svelte';
+  import Combobox from '@lostgradient/combobox/components/combobox/combobox.svelte';
   import Select from '@lostgradient/select/components/select/select.svelte';
   import MultiSelect from '@lostgradient/multi-select/components/multi-select/multi-select.svelte';
 

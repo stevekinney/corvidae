@@ -29,7 +29,7 @@
 @import '@lostgradient/alert-dialog/components/alert-dialog/alert-dialog.css';
 @import '@lostgradient/alert/components/alert/alert.css';
 @import '@lostgradient/app-bar/components/app-bar/app-bar.css';
-@import '../components/approval-card/approval-card.css';
+@import '@lostgradient/approval-card/components/approval-card/approval-card.css';
 @import '@lostgradient/approval-group/components/approval-group/approval-group.css';
 @import '@lostgradient/chart/components/area-chart/area-chart.css';
 @import '@lostgradient/aspect-ratio/components/aspect-ratio/aspect-ratio.css';
@@ -61,10 +61,10 @@
 @import '@lostgradient/color-field/components/color-field/color-field.css';
 @import '@lostgradient/color-picker/components/color-picker/color-picker.css';
 @import '@lostgradient/color-swatch-picker/components/color-swatch-picker/color-swatch-picker.css';
-@import '../components/combobox/combobox.css';
+@import '@lostgradient/combobox/components/combobox/combobox.css';
 @import '@lostgradient/command-menu/components/command-menu/command-menu.css';
 @import '@lostgradient/command-palette/components/command-palette/command-palette.css';
-@import '../components/confirm-dialog/confirm-dialog.css';
+@import '@lostgradient/confirm-dialog/components/confirm-dialog/confirm-dialog.css';
 @import '@lostgradient/connection-indicator/components/connection-indicator/connection-indicator.css';
 @import '@lostgradient/container/components/container/container.css';
 @import '@lostgradient/context-menu/components/context-menu/context-menu.css';
@@ -131,7 +131,7 @@
 @import '@lostgradient/label/components/label/label.css';
 @import '@lostgradient/chart/components/line-chart/line-chart.css';
 @import '@lostgradient/link/components/link/link.css';
-@import '../components/list-detail/list-detail.css';
+@import '@lostgradient/list-detail/components/list-detail/list-detail.css';
 @import '@lostgradient/load-more/components/load-more/load-more.css';
 @import '@lostgradient/markdown-view/components/markdown-field/markdown-field.css';
 @import '@lostgradient/markdown-view/components/markdown/markdown.css';
@@ -202,8 +202,8 @@
 @import '@lostgradient/data-list/components/stacked-list-item/stacked-list-item.css';
 @import '@lostgradient/stacked-sections/components/stacked-sections/stacked-sections.css';
 @import '@lostgradient/stale-region/components/stale-region/stale-region.css';
-@import '../components/statistic-group/statistic-group.css';
-@import '../components/statistic/statistic.css';
+@import '@lostgradient/statistic/components/statistic-group/statistic-group.css';
+@import '@lostgradient/statistic/components/statistic/statistic.css';
 @import '@lostgradient/status-dot/components/status-dot/status-dot.css';
 @import '@lostgradient/steps/components/steps/steps.css';
 @import '@lostgradient/surface/components/surface/surface.css';
@@ -229,8 +229,8 @@
 @import '@lostgradient/theme-switch/components/theme-switch/theme-switch.css';
 @import '@lostgradient/toggle/components/toggle/toggle.css';
 @import '../components/tool-call-panel/tool-call-panel.css';
-@import '../components/tool-call-rail/tool-call-rail.css';
-@import '../components/tool-picker/tool-picker.css';
+@import '@lostgradient/tool-call-rail/components/tool-call-rail/tool-call-rail.css';
+@import '@lostgradient/tool-picker/components/tool-picker/tool-picker.css';
 @import '@lostgradient/toolbar/components/toolbar/toolbar.css';
 @import '@lostgradient/tooltip/components/tooltip/tooltip.css';
 @import '@lostgradient/transfer-list/components/transfer-list/transfer-list.css';

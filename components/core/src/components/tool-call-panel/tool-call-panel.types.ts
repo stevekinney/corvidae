@@ -1,7 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
-import type { ToolCallRailStatus } from '../tool-call-rail/tool-call-rail.types.ts';
+import type { ToolCallRailStatus } from '@lostgradient/tool-call-rail/components/tool-call-rail/tool-call-rail.types.ts';
 
 /** Where the call stands, in the rail's words, including an approval that expired before a decision. */
 export type ToolCallPanelStatus = ToolCallRailStatus;

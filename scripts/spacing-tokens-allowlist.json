@@ -62,7 +62,7 @@
   "components/chat/src/lib/components/chat/question/chat-question-dock.svelte": 3,
   "components/chat/src/lib/components/chat/question/chat-question.svelte": 1,
   "components/access-gate/src/components/access-gate/access-gate.css": 2,
-  "components/core/src/components/approval-card/approval-card.css": 8,
+  "components/approval-card/src/components/approval-card/approval-card.css": 8,
   "components/autocomplete/src/components/autocomplete/autocomplete.css": 2,
   "components/banner/src/components/banner/banner.css": 2,
   "components/breadcrumbs/src/components/breadcrumbs/breadcrumbs.css": 2,
@@ -99,11 +99,11 @@
   "components/side-navigation/src/components/side-navigation-item/side-navigation-item.css": 3,
   "components/skeleton/src/components/skeleton/skeleton.css": 4,
   "components/chart/src/components/sparkbar/sparkbar.css": 4,
-  "components/core/src/components/statistic-group/statistic-group.css": 4,
-  "components/core/src/components/statistic/statistic.css": 4,
+  "components/statistic/src/components/statistic-group/statistic-group.css": 4,
+  "components/statistic/src/components/statistic/statistic.css": 4,
   "components/table-of-contents/src/components/table-of-contents/table-of-contents.css": 1,
   "components/toggle/src/components/toggle/toggle.css": 1,
-  "components/core/src/components/tool-call-rail/tool-call-rail.css": 7,
+  "components/tool-call-rail/src/components/tool-call-rail/tool-call-rail.css": 7,
   "components/tree/src/components/tree/tree.css": 17,
   "components/foundation/src/styles/utilities.css": 5
 }

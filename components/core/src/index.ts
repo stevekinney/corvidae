@@ -41,7 +41,7 @@ export type {
   AppBarProps,
 } from '@lostgradient/app-bar/components/app-bar/index.ts';
 
-export { default as ApprovalCard } from './components/approval-card/index.ts';
+export { default as ApprovalCard } from '@lostgradient/approval-card/components/approval-card/index.ts';
 export type {
   ApprovalCardCallbacks,
   ApprovalCardHeadingLevel,
@@ -59,7 +59,7 @@ export type {
   ApprovalState,
   ApprovalTool,
   ApprovalToolRisk,
-} from './components/approval-card/index.ts';
+} from '@lostgradient/approval-card/components/approval-card/index.ts';
 
 export { default as ApprovalGroup } from '@lostgradient/approval-group/components/approval-group/index.ts';
 export type { ApprovalGroupProps } from '@lostgradient/approval-group/components/approval-group/index.ts';
@@ -264,14 +264,14 @@ export type {
   ColorSwatchPickerProps,
 } from '@lostgradient/color-swatch-picker/components/color-swatch-picker/index.ts';
 
-export { default as Combobox } from './components/combobox/index.ts';
+export { default as Combobox } from '@lostgradient/combobox/components/combobox/index.ts';
 export type {
   ComboboxFooterContext,
   ComboboxLoadError,
   ComboboxOption,
   ComboboxPresentation,
   ComboboxProps,
-} from './components/combobox/index.ts';
+} from '@lostgradient/combobox/components/combobox/index.ts';
 
 export { default as CommandItem } from '@lostgradient/command-menu/components/command-item/index.ts';
 export type { CommandItemProps } from '@lostgradient/command-menu/components/command-item/index.ts';
@@ -292,8 +292,8 @@ export type {
 export { default as CommandPalette } from '@lostgradient/command-palette/components/command-palette/index.ts';
 export type { CommandPaletteProps } from '@lostgradient/command-palette/components/command-palette/index.ts';
 
-export { default as ConfirmDialog } from './components/confirm-dialog/index.ts';
-export type { ConfirmDialogProps } from './components/confirm-dialog/index.ts';
+export { default as ConfirmDialog } from '@lostgradient/confirm-dialog/components/confirm-dialog/index.ts';
+export type { ConfirmDialogProps } from '@lostgradient/confirm-dialog/components/confirm-dialog/index.ts';
 
 export { default as ConnectionIndicator } from '@lostgradient/connection-indicator/components/connection-indicator/index.ts';
 export type {
@@ -773,7 +773,10 @@ export type {
   TextDirection,
 } from '@lostgradient/locale-provider/components/locale-provider/index.ts';
 
-export { LIST_DETAIL_SHORTCUTS, default as ListDetail } from './components/list-detail/index.ts';
+export {
+  LIST_DETAIL_SHORTCUTS,
+  default as ListDetail,
+} from '@lostgradient/list-detail/components/list-detail/index.ts';
 export type {
   ListDetailListBodyContext,
   ListDetailProps,
@@ -782,7 +785,7 @@ export type {
   ListDetailSelectionLocation,
   ListDetailShortcut,
   ListDetailStorage,
-} from './components/list-detail/index.ts';
+} from '@lostgradient/list-detail/components/list-detail/index.ts';
 
 export { default as LoadMore } from '@lostgradient/load-more/components/load-more/index.ts';
 export type {
@@ -1310,20 +1313,20 @@ export type {
   StepsVariant,
 } from '@lostgradient/steps/components/steps/index.ts';
 
-export { default as Statistic } from './components/statistic/index.ts';
+export { default as Statistic } from '@lostgradient/statistic/components/statistic/index.ts';
 export type {
   StatisticChange,
   StatisticChangeDirection,
   StatisticProps,
-} from './components/statistic/index.ts';
+} from '@lostgradient/statistic/components/statistic/index.ts';
 
-export { default as StatisticGroup } from './components/statistic-group/index.ts';
+export { default as StatisticGroup } from '@lostgradient/statistic/components/statistic-group/index.ts';
 export type {
   StatisticGroupColumns,
   StatisticGroupEdge,
   StatisticGroupProps,
   StatisticGroupVariant,
-} from './components/statistic-group/index.ts';
+} from '@lostgradient/statistic/components/statistic-group/index.ts';
 
 export {
   default as StatusDot,
@@ -1469,20 +1472,20 @@ export type {
   ToolCallPanelView,
 } from './components/tool-call-panel/index.ts';
 
-export { default as ToolCallRail } from './components/tool-call-rail/index.ts';
+export { default as ToolCallRail } from '@lostgradient/tool-call-rail/components/tool-call-rail/index.ts';
 export type {
   ToolCallRailCall,
   ToolCallRailLabels,
   ToolCallRailProps,
   ToolCallRailStatus,
-} from './components/tool-call-rail/index.ts';
+} from '@lostgradient/tool-call-rail/components/tool-call-rail/index.ts';
 
-export { default as ToolPicker } from './components/tool-picker/index.ts';
+export { default as ToolPicker } from '@lostgradient/tool-picker/components/tool-picker/index.ts';
 export type {
   ToolPickerGroup,
   ToolPickerItem,
   ToolPickerProps,
-} from './components/tool-picker/index.ts';
+} from '@lostgradient/tool-picker/components/tool-picker/index.ts';
 
 export {
   default as Toolbar,

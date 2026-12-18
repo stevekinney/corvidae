@@ -13,7 +13,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import type { ComboboxOption } from '../combobox/combobox.types.ts';
+  import type { ComboboxOption } from '@lostgradient/combobox/components/combobox/combobox.types.ts';
   import Select from '@lostgradient/select/components/select/select.svelte';
   import ScheduleBuilderFields from './schedule-builder-fields.svelte';
 

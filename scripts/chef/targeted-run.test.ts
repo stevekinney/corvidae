@@ -108,12 +108,12 @@ function fake(
 describe('deriveInputs', () => {
   test('reads components, specs and the busiest workspace of unit files from the diff', () => {
     const inputs = deriveInputs([
-      'components/core/src/components/approval-card/approval-card.svelte',
+      'components/approval-card/src/components/approval-card/approval-card.svelte',
       'components/core/src/components/not-fixtured/x.svelte',
       'testing/browser-fixtures/src/fixtures/terminal.svelte',
       'testing/browser-fixtures/tests/approval-card-input-rows.playwright.ts',
       'applications/interborough/tests/e2e/chat-responsive.spec.ts',
-      'components/core/src/components/approval-card/approval-card.test.ts',
+      'components/examples/src/components/approval-card/approval-card.test.ts',
       'components/examples/src/components/table/table.test.ts',
       'packages/armorer/src/a.test.ts',
       'README.md',

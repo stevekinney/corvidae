@@ -288,7 +288,7 @@
         "textarea",
         "tooltip"
       ],
-      "modules": ["src/test/fixtures/code-highlighter-context-fixture.svelte"]
+      "modules": []
     },
     "approval-group": {
       "kind": "family",
@@ -517,7 +517,8 @@
         "src/highlighters/shiki/default.ts",
         "src/highlighters/shiki/index.ts",
         "src/highlighters/shiki/shiki.test.ts",
-        "src/highlighters/shiki/strip-root-pre-tab-index.ts"
+        "src/highlighters/shiki/strip-root-pre-tab-index.ts",
+        "src/test/fixtures/code-highlighter-context-fixture.svelte"
       ]
     },
     "code-location": {

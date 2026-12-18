@@ -1,5 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../combobox/combobox.css';
+@import '@lostgradient/combobox/components/combobox/combobox.css';
 
 @layer cinder.components {
   .cinder-invocation-rule-builder {

@@ -29,7 +29,7 @@
   "components/examples/src/components/inspector/inspector.fixture.svelte": [
     "grid-template-columns: minmax(0, 1fr) 20rem"
   ],
-  "components/core/src/components/list-detail/list-detail-groups.fixture.svelte": [
+  "components/list-detail/src/components/list-detail/list-detail-groups.fixture.svelte": [
     "block-size: 22rem",
     "border: 1px solid var(--cinder-border-muted)"
   ],

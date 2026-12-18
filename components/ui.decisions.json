@@ -178,13 +178,13 @@
       "id": "tool-call-rail-waiting-badge-after-name",
       "decision": "A ToolCallRail row that waits on the user shows a warning Badge right after the tool name, never words in the result column; the badge is never cut off.",
       "kind": "owner",
-      "source": "COR-2438; components/core/src/components/tool-call-rail/tool-call-rail.css; components/core/src/components/tool-call-rail/tool-call-rail.test.ts",
+      "source": "COR-2438; components/tool-call-rail/src/components/tool-call-rail/tool-call-rail.css; components/tool-call-rail/src/components/tool-call-rail/tool-call-rail.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-21",
       "subject": "ToolCallRail waiting badge",
       "meta": {
         "rows": [403],
-        "pinnedBy": "components/core/src/components/tool-call-rail/tool-call-rail.test.ts"
+        "pinnedBy": "components/tool-call-rail/src/components/tool-call-rail/tool-call-rail.test.ts"
       }
     },
     {
