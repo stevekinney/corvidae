@@ -625,6 +625,23 @@ test('B13: a component’s grid shows each variant at each size, and a size toke
   ).toBeVisible();
 });
 
+// On a phone the grid’s larger sizes run past the edge. Its cells take focus, so no fade may sit
+// on that edge: the hint says the grid scrolls, and only when it does.
+test('B13 on a phone: the grid’s hint says it scrolls sideways only when it does', async ({
+  page,
+}) => {
+  const hint = page.getByTestId('component-matrix').locator('.matrix__hint');
+  const sideways = 'Scroll the grid sideways for the larger sizes.';
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/theme-builder/preview?scene=component:button');
+  const scroller = page.getByTestId('component-matrix').locator('.matrix__scroll');
+  await expect(scroller.locator('tbody tr')).toHaveCount(9);
+  expect(await scroller.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  await expect(hint).toContainText(sideways);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(hint).not.toContainText(sideways);
+});
+
 // UX audit B12: Find a token names the tokens a part of the preview reads, by pointer or by
 // keyboard, without acting on the part, and opens the chosen one in the editor.
 test('B12: Find a token lists what a clicked part reads, and opens one in the editor', async ({

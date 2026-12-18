@@ -32,17 +32,25 @@
     cellProps(matrix, name, prefix, cell);
   // The same cells the mount test draws: one per state, at the initial row and column.
   const stateCells = $derived(matrixCells(matrix).filter((cell) => cell.state !== null));
+  /*
+   * On a phone the larger sizes run past the edge and the grid scrolls sideways. A fade cannot
+   * say so here, since the cells at that edge take focus, so the hint says it in words.
+   */
+  let boxWidth = $state(0);
+  let tableWidth = $state(0);
+  const scrolls = $derived(tableWidth > boxWidth + 1);
 </script>
 
 <section class="matrix" aria-labelledby={`${prefix}-title`} data-testid="component-matrix">
   <h2 class="matrix__title" id={`${prefix}-title`}>Every variant and size</h2>
   <p class="matrix__hint">
-    Point at one, or move to it with Tab, to see its hover and focus colors.
+    Point at one, or move to it with Tab, to see its hover and focus colors.{#if scrolls}
+      Scroll the grid sideways for the larger sizes.{/if}
   </p>
   {#await loading then Drawn}
     {@const Cell = Drawn as Component<Record<string, unknown>>}
-    <div class="matrix__scroll">
-      <table class="matrix__table">
+    <div class="matrix__scroll" bind:clientWidth={boxWidth}>
+      <table class="matrix__table" bind:offsetWidth={tableWidth}>
         {#if matrix.columns !== null}
           <thead>
             <tr>
