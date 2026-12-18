@@ -121,6 +121,8 @@
     -webkit-line-clamp: none;
     line-clamp: none;
     white-space: nowrap;
+    /* Without a clip the ellipsis never draws and the one line runs past the header. */
+    overflow: hidden;
     text-overflow: ellipsis;
   }
 

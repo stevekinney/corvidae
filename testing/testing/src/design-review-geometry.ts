@@ -95,6 +95,8 @@ export interface EdgeFact {
   readonly x: number;
   readonly count: number;
   readonly samples: readonly string[];
+  /** The text and parent of the first few elements, for a failure message only. */
+  readonly details?: readonly string[];
 }
 
 /** The vertical gaps between the stacked children of one container. */
@@ -848,7 +850,7 @@ function auditEdges(facts: GeometryFacts, capture: GeometryCapture): GeometryFin
       rule: 'edge-near-miss',
       subject: `${edge.samples[0] ?? 'content'} and ${next.samples[0] ?? 'content'}`,
       measured: `left edges at ${round(edge.x)}px (${edge.count} elements) and ${round(next.x)}px (${next.count} elements), ${round(distance)}px apart`,
-      detail: `first edge: ${edge.samples.join(', ')}; second edge: ${next.samples.join(', ')}`,
+      detail: `first edge: ${(edge.details ?? edge.samples).join(' | ')}; second edge: ${(next.details ?? next.samples).join(' | ')}`,
       capture,
     });
   }

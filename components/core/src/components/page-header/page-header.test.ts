@@ -243,6 +243,15 @@ describe('PageHeader', () => {
     expect(slots[1]?.querySelector('.cinder-page-header__create')).toBeNull();
   });
 
+  test('a one-line title clips, so its ellipsis draws and a long word never widens the header', () => {
+    const rule = /\[data-cinder-title-lines='1'\] \.cinder-page-header__title \{[^}]*\}/.exec(
+      stylesheet,
+    )?.[0];
+    expect(rule).toContain('white-space: nowrap;');
+    expect(rule).toContain('overflow: hidden;');
+    expect(rule).toContain('text-overflow: ellipsis;');
+  });
+
   test('compact actions stay 24px at every width and pointer, so a switch and a button share a height', () => {
     expect(stylesheet).not.toMatch(/--_cinder-compact-control-height\s*:/);
   });

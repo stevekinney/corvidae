@@ -1982,9 +1982,8 @@
         .button-size-medium,
         .button-size-large
       ) {
-      /* The row layout's Deny and Approve (a group's rows) take the same 44px height as the card
-       * layout's, not the 28px of a desktop row, in a card this narrow. */
-      min-block-size: var(--cinder-touch-target-min);
+      /* The row layout's Deny and Approve keep the Button's painted height, as Add note beside them
+       * does; the 44px target is the Button's hit-area pseudo-element. */
       min-inline-size: var(--cinder-touch-target-min);
       max-inline-size: none;
       white-space: nowrap;

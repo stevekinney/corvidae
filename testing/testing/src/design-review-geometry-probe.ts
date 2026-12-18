@@ -985,7 +985,12 @@ export function collectGeometryFacts(): GeometryFacts {
 
   /** Where each block of text starts, counted by left edge. */
   function edges(): GeometryFacts['edges'][number][] {
-    const found = new Map<number, { x: number; count: number; samples: string[] }>();
+    const found = new Map<
+      number,
+      { x: number; count: number; samples: string[]; details: string[] }
+    >();
+    const describe = (element: Element): string =>
+      `${nameOf(element)} "${sampleOf(element.textContent ?? '').slice(0, 24)}" in ${element.parentElement === null ? 'none' : nameOf(element.parentElement)}`;
     for (const element of document.body.querySelectorAll('*')) {
       if (SKIPPED_TAGS.has(element.tagName) || element.closest('svg') !== null) continue;
       if (textNodes(element, false).length === 0 || !isShown(element)) continue;
@@ -1002,9 +1007,11 @@ export function collectGeometryFacts(): GeometryFacts {
       if (first === undefined) continue;
       const x = half(first.left);
       const known = found.get(x);
-      if (known === undefined) found.set(x, { x, count: 1, samples: [nameOf(element)] });
-      else {
+      if (known === undefined) {
+        found.set(x, { x, count: 1, samples: [nameOf(element)], details: [describe(element)] });
+      } else {
         known.count += 1;
+        if (known.details.length < 3) known.details.push(describe(element));
         if (known.samples.length < 2 && !known.samples.includes(nameOf(element))) {
           known.samples.push(nameOf(element));
         }
