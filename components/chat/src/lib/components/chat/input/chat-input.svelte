@@ -1646,7 +1646,9 @@
     if (submitOn === 'modifier-enter') return false;
     const block = composer?.caretBlock() ?? 'paragraph';
     if (submitOn === 'enter') return block !== 'list' && block !== 'code';
-    return block === 'paragraph' && !value.includes('\n');
+    // The editor's own document, not `value`: the Markdown sent drops the empty paragraph a
+    // Shift and Enter leaves, so `value` still reads as one line while the caret is on a second.
+    return block === 'paragraph' && (composer?.isSingleLine() ?? !value.includes('\n'));
   }
 
   function handleCompositionStart(): void {

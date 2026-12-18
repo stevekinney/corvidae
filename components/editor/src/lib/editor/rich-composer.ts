@@ -92,6 +92,11 @@ export type RichComposer = {
   isComposing(): boolean;
   /** What the caret is in. */
   caretBlock(): ComposerCaretBlock;
+  /**
+   * Whether the document, as edited, is one paragraph on one line. Unlike `getMarkdown`, it counts
+   * the empty paragraph a Shift and Enter leaves, which is not sent but is a second line.
+   */
+  isSingleLine(): boolean;
   /** Do what Enter does in the editor: a new paragraph, list item or line of code. */
   insertNewLine(): void;
   /** Toggle bold, italic, inline code or a bullet list on the selection. */
@@ -319,6 +324,14 @@ export async function createRichComposer(
     },
     isComposing: () => view.composing,
     caretBlock: () => caretBlockOf(view),
+    isSingleLine: () => {
+      const { doc } = view.state;
+      return (
+        doc.childCount === 1 &&
+        doc.firstChild?.type.name === 'paragraph' &&
+        !doc.textContent.includes('\n')
+      );
+    },
     insertNewLine() {
       // The editor's own Enter: its keymaps split a list item, add a line of code or a paragraph.
       const enter = new KeyboardEvent('keydown', { key: 'Enter' });

@@ -307,6 +307,16 @@ describe('Enter sends or goes on by where the caret is', () => {
     expect(editor.querySelectorAll('p')).toHaveLength(3);
   });
 
+  test('enter-if-single-line goes on after Shift and Enter leaves an empty second paragraph', async () => {
+    const { container, sent } = renderComposer({ submitOn: 'enter-if-single-line' });
+    const editor = await composerEditor(container);
+    await typeInto(editor, 'one');
+    await pressKey(editor, 'Enter', { shiftKey: true });
+    await pressKey(editor, 'Enter');
+    expect(sent).toHaveLength(0);
+    expect(editor.querySelectorAll('p')).toHaveLength(3);
+  });
+
   test.each(['enter', 'modifier-enter', 'enter-if-single-line'])(
     '%s: Enter during IME composition never sends',
     async (submitOn) => {

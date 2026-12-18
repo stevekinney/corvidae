@@ -122,6 +122,12 @@ describe('typed text serializes as typed', () => {
     expect(state.getMarkdown()).toBe('a *b* and **c** and ~~d~~\n');
   });
 
+  test('asterisks format inside a word, as CommonMark has them; underscores do not', async () => {
+    const state = await editorWith();
+    type(state.view, 'foo**bar** and snake__case__name');
+    expect(state.getMarkdown()).toBe('foo**bar** and snake__case__name\n');
+  });
+
   test('text typed after a typed link is not part of the link', async () => {
     const state = await editorWith();
     type(state.view, 'see [docs](https://example.com) now');

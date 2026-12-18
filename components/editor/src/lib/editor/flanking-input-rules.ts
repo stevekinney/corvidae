@@ -19,9 +19,12 @@ type MarkInputRuleRuntime = {
 
 /** `*text*`, with text that neither starts nor ends with whitespace. */
 const EMPHASIS_STAR_INPUT_PATTERN = /(?:^|[^*])\*(?=[^\s*])([^*]*?[^\s*])\*$/;
-/** `**text**` or `__text__`, with text that neither starts nor ends with whitespace. */
+/**
+ * `**text**` or `__text__`, with text that neither starts nor ends with whitespace. CommonMark lets
+ * asterisks open and close inside a word (`foo**bar**`); underscores need a word boundary.
+ */
 const STRONG_INPUT_PATTERN =
-  /(?<![\w:/])(?:\*\*|__)(?=[^\s*_])([^*_]*?[^\s*_])(?:\*\*|__)(?![\w/])$/;
+  /(?:\*\*|(?<![\w:/])__)(?=[^\s*_])([^*_]*?[^\s*_])(?:\*\*|__(?![\w/]))$/;
 /** `~text~` or `~~text~~`, with text that neither starts nor ends with whitespace. */
 const STRIKETHROUGH_INPUT_PATTERN = /(?<![\w:/])(~{1,2})(?=\S)(.*?\S)\1(?!\w|\/)$/;
 
