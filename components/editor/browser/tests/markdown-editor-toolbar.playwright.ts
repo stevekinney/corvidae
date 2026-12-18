@@ -112,7 +112,16 @@ for (const theme of THEMES) {
         right: wrapperMetrics.right - parseFloat(wrapperMetrics.paddingInlineEnd),
       };
 
-      expectInsideContentBox(toolbarMetrics, contentBox);
+      // The scroller's box reaches `room` past its buttons on every side; the buttons are what must
+      // sit inside the wrapper's content box.
+      expectInsideContentBox(
+        {
+          ...toolbarMetrics,
+          x: toolbarMetrics.x + room,
+          width: toolbarMetrics.width - 2 * room,
+        },
+        contentBox,
+      );
       expectInsideContentBox(modeToggleMetrics, contentBox);
       expect(wrapperMetrics.scrollWidth).toBeLessThanOrEqual(wrapperMetrics.clientWidth + 1);
 
