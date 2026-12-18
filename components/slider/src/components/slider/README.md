@@ -61,7 +61,9 @@ Pointer interaction follows the same interval: clicking or dragging anywhere in 
 | `ticks` | `false` \| `true` \| `number`[] | no | — | Optional tick marks. `true` renders one per `step`; an array snaps to those values. |
 | `unit` | `string` | no | — | Optional unit displayed with the current value, such as `%` or `ms`. |
 | `displayValue` | `(opaque)` | no | — | Formats the visible value text shown in the header. Replaces only the value display — the `valueText` ARIA formatter is untouched. Absent a formatter, the value renders with the current unit-based formatting. Not expressible in JSON Schema; see the component types for the signature. |
+| `onValueCancel` | `(opaque)` | no | — | Called with the starting value when a changed gesture is abandoned or returns to its start. Restore preview here. Not expressible in JSON Schema; see the component types for the signature. |
 | `onValueChange` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
+| `onValueCommit` | `(opaque)` | no | — | Called once when a changed pointer or keyboard gesture completes. Not expressible in JSON Schema; see the component types for the signature. |
 | `value` | `(opaque)` | no | — | A prop whose shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `valueText` | `(opaque)` | no | — | Formats the numeric value for `aria-valuetext`. Not expressible in JSON Schema; see the component types for the signature. |
 
