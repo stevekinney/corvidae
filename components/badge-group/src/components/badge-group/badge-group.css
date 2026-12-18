@@ -1,5 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../badge/badge.css';
+@import '@lostgradient/badge/components/badge/badge.css';
 @layer cinder.components {
   /* A pill holding a short badge and a message, usually one link. It hugs its content, so it sets no
      container: it wraps inside whatever width it is given and never overflows it. */

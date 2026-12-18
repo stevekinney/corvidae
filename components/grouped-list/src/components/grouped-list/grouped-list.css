@@ -1,5 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../button/button.css';
+@import '@lostgradient/button/components/button/button.css';
 @layer cinder.components {
   /* ========================================
  * GROUPED LIST

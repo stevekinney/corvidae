@@ -1,6 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../badge/badge.css';
-@import '../button/button.css';
+@import '@lostgradient/badge/components/badge/badge.css';
+@import '@lostgradient/button/components/button/button.css';
 @layer cinder.components {
   /* A feature-by-plan comparison. It is its own container, so it chooses between a table and a
      stacked block by its own width. The stacked block is the default, so a browser without

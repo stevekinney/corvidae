@@ -1,6 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '@lostgradient/grid/components/grid/grid.css';
-@import '../checkbox/checkbox.css';
+@import '@lostgradient/checkbox/components/checkbox/checkbox.css';
 @layer cinder.components {
   /* ========================================
  * GRID LIST

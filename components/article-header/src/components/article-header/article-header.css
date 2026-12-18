@@ -1,6 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../avatar/avatar.css';
-@import '../badge/badge.css';
+@import '@lostgradient/avatar/components/avatar/avatar.css';
+@import '@lostgradient/badge/components/badge/badge.css';
 @import '@lostgradient/image/components/image/image.css';
 @import '@lostgradient/link/components/link/link.css';
 @layer cinder.components {

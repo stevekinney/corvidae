@@ -12,7 +12,8 @@
     "./*/schema": "./.metadata/*/schema.json",
     "./*/variables": "./.metadata/*/variables.json",
     "./*/examples": "./.metadata/*/examples.json",
-    "./*/constraints": "./.metadata/*/constraints.json"
+    "./*/constraints": "./.metadata/*/constraints.json",
+    "./components/*": "./src/components/*"
   },
   "scripts": {
     "types": "bun ../../packages/component-tooling/scripts/emit-declarations.ts",

@@ -1,7 +1,7 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '@lostgradient/spinner/components/spinner/spinner.css';
 @import '../_chart-state/chart-state.css';
-@import '../table/table.css';
+@import '@lostgradient/table/components/table/table.css';
 @import '../_internal/chart-data-table.css';
 @layer cinder.components {
   .cinder-waveform {
