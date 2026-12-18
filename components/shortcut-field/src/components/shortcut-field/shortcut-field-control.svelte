@@ -10,9 +10,9 @@
   import Lock from '@lucide/svelte/icons/lock';
   import Kbd from '@lostgradient/kbd/components/kbd/kbd.svelte';
 
-  import { isApplePlatform } from '../../utilities/shortcut-keys.ts';
+  import { isApplePlatform } from '@lostgradient/foundation/utilities/shortcut-keys.ts';
 
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
 
   let {
     value = $bindable<string[]>([]),

@@ -26,6 +26,7 @@
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src"
   },
   "dependencies": {
+    "@lostgradient/checkbox": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/select": "workspace:*",
     "@lostgradient/tooltip": "workspace:*",

@@ -20,7 +20,7 @@
   import CopyButton from '@lostgradient/copy-button/components/copy-button/copy-button.svelte';
   import InlineLoading from '@lostgradient/inline-loading/components/inline-loading/inline-loading.svelte';
   import Segment from '@lostgradient/segmented-control/components/segment/segment.svelte';
-  import JsonViewer from '../json-viewer/json-viewer.svelte';
+  import JsonViewer from '@lostgradient/json-viewer/components/json-viewer/json-viewer.svelte';
 
   import SegmentedControl from '@lostgradient/segmented-control/components/segmented-control/segmented-control.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';

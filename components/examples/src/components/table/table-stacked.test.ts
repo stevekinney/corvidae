@@ -21,7 +21,7 @@ setupHappyDom();
 const { render, fireEvent } = await import('@testing-library/svelte');
 const { stubCutLayout } = await import('@lostgradient/foundation/_internal/cut-layout-stub.ts');
 const { default: Wrapper } =
-  await import('@lostgradient/cinder/test/fixtures/table-fixture.svelte');
+  await import('@lostgradient/table/test/fixtures/table-fixture.svelte');
 const { default: CardFixture } =
   await import('@lostgradient/table/components/table/table-card.fixture.svelte');
 const { default: DescriptionList } =

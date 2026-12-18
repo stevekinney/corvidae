@@ -12,8 +12,8 @@
   import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { formatDate } from '@lostgradient/foundation/utilities/format-date.ts';
-  import Avatar from '../avatar/avatar.svelte';
-  import Badge from '../badge/badge.svelte';
+  import Avatar from '@lostgradient/avatar/components/avatar/avatar.svelte';
+  import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import Image from '@lostgradient/image/components/image/image.svelte';
   import Link from '@lostgradient/link/components/link/link.svelte';
 

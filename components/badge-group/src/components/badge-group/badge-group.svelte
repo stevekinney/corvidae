@@ -12,7 +12,7 @@
   import type { HTMLAnchorAttributes, HTMLAttributes } from 'svelte/elements';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import Badge from '../badge/badge.svelte';
+  import Badge from '@lostgradient/badge/components/badge/badge.svelte';
 
   import type { BadgeGroupProps } from './badge-group.types.ts';
 

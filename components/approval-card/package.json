@@ -55,6 +55,7 @@
     "@types/bun": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
+    "postcss": "catalog:",
     "svelte-check": "catalog:",
     "typescript": "catalog:"
   },

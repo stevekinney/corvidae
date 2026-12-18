@@ -6,9 +6,9 @@
   import { tick } from 'svelte';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import { Check } from '@lostgradient/foundation/components/icons/index.ts';
-  import Input from '../input/input.svelte';
+  import Input from '@lostgradient/input/components/input/input.svelte';
 
   import type { NewsletterSignupProps } from './newsletter-signup.types.ts';
 

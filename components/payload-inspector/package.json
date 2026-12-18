@@ -30,6 +30,7 @@
     "@lostgradient/copy-button": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/inline-loading": "workspace:*",
+    "@lostgradient/json-viewer": "workspace:*",
     "@lostgradient/segmented-control": "workspace:*",
     "@lostgradient/source-diff-viewer": "workspace:*",
     "@lostgradient/table": "workspace:*",

@@ -151,7 +151,7 @@ describe('ToastRegion structure', () => {
 describe('useToast api', () => {
   test('show and dismiss are safe to call inside an effect', async () => {
     const { default: EffectFixture } =
-      await import('../../test/fixtures/toast-effect-fixture.svelte');
+      await import('@lostgradient/toast-region/test/fixtures/toast-effect-fixture.svelte');
     let done = 0;
     const { container, getByTestId } = render(EffectFixture, {
       onDone: () => {

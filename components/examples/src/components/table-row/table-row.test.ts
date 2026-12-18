@@ -7,7 +7,7 @@ setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
 const { default: Wrapper } =
-  await import('@lostgradient/cinder/test/fixtures/table-fixture.svelte');
+  await import('@lostgradient/table/test/fixtures/table-fixture.svelte');
 const { default: InvalidSelectionFixture } =
   await import('@lostgradient/table/test/fixtures/table-row-invalid-selection-fixture.svelte');
 

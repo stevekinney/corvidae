@@ -24,6 +24,7 @@
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src"
   },
   "dependencies": {
+    "@lostgradient/avatar": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/rating": "workspace:*",
     "svelte": "catalog:"

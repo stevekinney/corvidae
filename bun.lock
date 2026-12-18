@@ -336,6 +336,7 @@
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
+        "postcss": "catalog:",
         "svelte-check": "catalog:",
         "typescript": "catalog:",
       },
@@ -361,6 +362,8 @@
     "components/article-card": {
       "name": "@lostgradient/article-card",
       "dependencies": {
+        "@lostgradient/avatar": "workspace:*",
+        "@lostgradient/badge": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/image": "workspace:*",
         "@lostgradient/link": "workspace:*",
@@ -381,6 +384,8 @@
     "components/article-header": {
       "name": "@lostgradient/article-header",
       "dependencies": {
+        "@lostgradient/avatar": "workspace:*",
+        "@lostgradient/badge": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/image": "workspace:*",
         "@lostgradient/link": "workspace:*",
@@ -531,6 +536,7 @@
     "components/badge-group": {
       "name": "@lostgradient/badge-group",
       "dependencies": {
+        "@lostgradient/badge": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
@@ -1042,6 +1048,7 @@
         "@lostgradient/popover": "workspace:*",
         "@lostgradient/search-field": "workspace:*",
         "@lostgradient/skeleton": "workspace:*",
+        "@lostgradient/spinner": "workspace:*",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -1903,7 +1910,9 @@
     "components/event-calendar": {
       "name": "@lostgradient/event-calendar",
       "dependencies": {
+        "@lostgradient/button": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/popover": "workspace:*",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -2017,6 +2026,7 @@
     "components/faq": {
       "name": "@lostgradient/faq",
       "dependencies": {
+        "@lostgradient/accordion": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/section": "workspace:*",
         "svelte": "catalog:",
@@ -2561,6 +2571,7 @@
         "@lostgradient/checkbox": "workspace:*",
         "@lostgradient/combobox": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/select": "workspace:*",
         "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
@@ -2580,6 +2591,7 @@
     "components/job-listing": {
       "name": "@lostgradient/job-listing",
       "dependencies": {
+        "@lostgradient/badge": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/section": "workspace:*",
         "@lucide/svelte": "catalog:",
@@ -2610,6 +2622,7 @@
         "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
@@ -3223,7 +3236,9 @@
     "components/newsletter-signup": {
       "name": "@lostgradient/newsletter-signup",
       "dependencies": {
+        "@lostgradient/button": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/input": "workspace:*",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -3333,6 +3348,7 @@
         "@lostgradient/copy-button": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/inline-loading": "workspace:*",
+        "@lostgradient/json-viewer": "workspace:*",
         "@lostgradient/segmented-control": "workspace:*",
         "@lostgradient/source-diff-viewer": "workspace:*",
         "@lostgradient/table": "workspace:*",
@@ -3375,6 +3391,7 @@
     "components/person-card": {
       "name": "@lostgradient/person-card",
       "dependencies": {
+        "@lostgradient/avatar": "workspace:*",
         "@lostgradient/footer": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/image": "workspace:*",
@@ -3397,6 +3414,7 @@
     "components/phone-input": {
       "name": "@lostgradient/phone-input",
       "dependencies": {
+        "@lostgradient/form-field": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/input": "workspace:*",
         "@lostgradient/select": "workspace:*",
@@ -3405,7 +3423,6 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/form-field": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@testing-library/svelte": "catalog:",
@@ -3536,6 +3553,8 @@
     "components/pricing-comparison": {
       "name": "@lostgradient/pricing-comparison",
       "dependencies": {
+        "@lostgradient/badge": "workspace:*",
+        "@lostgradient/button": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/section": "workspace:*",
         "@lostgradient/visually-hidden": "workspace:*",
@@ -4041,6 +4060,7 @@
     "components/shortcut-field": {
       "name": "@lostgradient/shortcut-field",
       "dependencies": {
+        "@lostgradient/button": "workspace:*",
         "@lostgradient/form-field": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/kbd": "workspace:*",
@@ -4388,6 +4408,7 @@
     "components/table": {
       "name": "@lostgradient/table",
       "dependencies": {
+        "@lostgradient/checkbox": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/select": "workspace:*",
         "@lostgradient/tooltip": "workspace:*",
@@ -4525,6 +4546,7 @@
     "components/testimonial": {
       "name": "@lostgradient/testimonial",
       "dependencies": {
+        "@lostgradient/avatar": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/rating": "workspace:*",
         "svelte": "catalog:",
@@ -4743,6 +4765,7 @@
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
+        "postcss": "catalog:",
         "svelte-check": "catalog:",
         "typescript": "catalog:",
       },

@@ -27,6 +27,7 @@
     "@lostgradient/checkbox": "workspace:*",
     "@lostgradient/combobox": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
+    "@lostgradient/select": "workspace:*",
     "@lucide/svelte": "catalog:",
     "svelte": "catalog:"
   },

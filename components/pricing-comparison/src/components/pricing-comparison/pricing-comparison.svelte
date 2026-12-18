@@ -15,8 +15,8 @@
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
-  import Badge from '../badge/badge.svelte';
-  import Button from '../button/button.svelte';
+  import Badge from '@lostgradient/badge/components/badge/badge.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import VisuallyHidden from '@lostgradient/visually-hidden/components/visually-hidden/visually-hidden.svelte';
 
   import type {

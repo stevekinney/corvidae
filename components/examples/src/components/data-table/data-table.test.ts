@@ -23,7 +23,7 @@ const { stubCutLayout } = await import('@lostgradient/foundation/_internal/cut-l
 const { default: SnippetsFixture } =
   await import('@lostgradient/data-table/components/data-table/data-table-snippets.fixture.svelte');
 const { default: TableFixture } =
-  await import('@lostgradient/cinder/test/fixtures/table-fixture.svelte');
+  await import('@lostgradient/table/test/fixtures/table-fixture.svelte');
 
 afterEach(() => cleanup());
 

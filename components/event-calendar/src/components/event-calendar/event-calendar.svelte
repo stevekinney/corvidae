@@ -23,8 +23,8 @@
     toIsoDate,
   } from '@lostgradient/foundation/_internal/calendar-date.ts';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
-  import Button from '../button/button.svelte';
-  import Popover from '../popover/popover.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
+  import Popover from '@lostgradient/popover/components/popover/popover.svelte';
   import { ChevronLeft, ChevronRight } from '@lostgradient/foundation/components/icons/index.ts';
   import { placeEvents, type EventCalendarDayEntry } from './event-calendar-days.ts';
 

@@ -14,7 +14,7 @@
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
-  import Badge from '../badge/badge.svelte';
+  import Badge from '@lostgradient/badge/components/badge/badge.svelte';
 
   import type { JobListingItem, JobListingProps } from './job-listing.types.ts';
 

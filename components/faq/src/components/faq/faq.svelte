@@ -12,8 +12,8 @@
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
-  import AccordionItem from '../accordion-item/accordion-item.svelte';
-  import Accordion from '../accordion/accordion.svelte';
+  import AccordionItem from '@lostgradient/accordion/components/accordion-item/accordion-item.svelte';
+  import Accordion from '@lostgradient/accordion/components/accordion/accordion.svelte';
 
   import type { FaqItem, FaqProps } from './faq.types.ts';
 

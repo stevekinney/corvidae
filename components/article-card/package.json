@@ -23,6 +23,8 @@
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src"
   },
   "dependencies": {
+    "@lostgradient/avatar": "workspace:*",
+    "@lostgradient/badge": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/image": "workspace:*",
     "@lostgradient/link": "workspace:*",
