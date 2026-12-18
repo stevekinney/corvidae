@@ -38,7 +38,7 @@ Chat composer-bound slash-command and mention listbox primitive.
 
 The default placement is `top-start`, which keeps suggestions above a composer anchored near the bottom of the viewport. Pass `placement` when a different starting side is appropriate; the underlying floating overlay still flips and shifts the menu when available space requires it.
 
-When the composer is the full `Chat` surface, commit a selection with the public range API. `insertAtRange()` updates the popover's bound value through `onComposerInput`, so no synthetic DOM event is needed:
+When the composer is the full `Chat` surface, commit a selection by writing the composer's Markdown with `setComposerValue()`, which updates the popover's bound value through `onComposerInput`, so no synthetic DOM event is needed. Chat's composer is a rich text editor, so the popover reads its caret as the end of its text:
 
 ```svelte
 <script lang="ts">
@@ -58,7 +58,8 @@ When the composer is the full `Chat` surface, commit a selection with the public
   id="composer-commands"
   bind:value
   items={commands}
-  onSelect={(selection) => chat?.insertAtRange(selection.range, selection.item.insert)}
+  onSelect={({ range, item }) =>
+    chat?.setComposerValue(`${value.slice(0, range.start)}${item.insert}${value.slice(range.end)}`)}
 >
   {#snippet composer(composerProps)}
     <Chat bind:this={chat} id="assistant-chat" {conversation} {...composerProps} />
@@ -68,7 +69,7 @@ When the composer is the full `Chat` surface, commit a selection with the public
 
 ## Serializing entity mentions
 
-Keep the composer as a plain textarea by committing a selected item as a Markdown link. `serializeChatComposerMention()` escapes labels and entity URIs, while `parseChatComposerMentions()` restores the submitted text projection and its UTF-16 mention ranges:
+Commit a selected item into the composer's Markdown as a Markdown link. `serializeChatComposerMention()` escapes labels and entity URIs, while `parseChatComposerMentions()` restores the submitted text projection and its UTF-16 mention ranges:
 
 ```ts
 import {
@@ -78,9 +79,9 @@ import {
   type ChatComposerPopoverSelection,
 } from '@lostgradient/chat';
 
-// The bound `<Chat bind:this={chat}>` instance from the example above.
-declare const chat:
-  { insertAtRange(range: { start: number; end: number }, text: string): void } | undefined;
+// The bound `<Chat bind:this={chat}>` instance and the popover's bound value from the example above.
+declare const chat: { setComposerValue(markdown: string): void } | undefined;
+declare const value: string;
 declare function sendMessage(input: { text: string; mentions: ChatComposerMentionRange[] }): void;
 
 type MentionItem = {
@@ -94,7 +95,8 @@ function commitMention(selection: ChatComposerPopoverSelection<MentionItem>): vo
     uri: selection.item.value,
   });
 
-  chat?.insertAtRange(selection.range, mention);
+  const { start, end } = selection.range;
+  chat?.setComposerValue(`${value.slice(0, start)}${mention}${value.slice(end)}`);
 }
 
 function submitComposer(value: string): void {

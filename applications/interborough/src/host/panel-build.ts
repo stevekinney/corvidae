@@ -256,7 +256,7 @@ function compileOnce(
 
 /**
  * Compile one Svelte component as the application build does: client code, styles injected into the
- * script, production mode (`compileSvelteComponentForBun` of `@lostgradient/testing`, whose output
+ * script, production mode (`createSvelteCompiler` of `@lostgradient/bun-plugin-svelte`, whose output
  * `panel-build.test.ts` holds this equal to).
  */
 export function compileSveltePanelComponent(

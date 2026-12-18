@@ -566,7 +566,7 @@ for (const width of [375, 1280]) {
       const model = page.getByLabel('Model', { exact: true });
       const sendButton = page.getByRole('button', { name: 'Send message', exact: true });
       const runClock = page.locator('[data-chat-running]');
-      await expect(composer).toHaveAttribute('placeholder', 'Message Codex Chat Proof…');
+      await expect(composer).toHaveAttribute('aria-placeholder', 'Message Codex Chat Proof…');
       await expect(sendButton).toBeVisible();
       await expect(sendButton).toBeDisabled();
       await expect(page.locator('[data-chat-composer-status="note"]')).toHaveText(
@@ -922,5 +922,5 @@ test('reopens interrupted and idle Codex chats on the same thread', async ({ pag
   await restart(chatUrl);
   await expect(replies).toHaveCount(2);
   await expect(closed).toHaveCount(0);
-  await expect(composer).toHaveAttribute('placeholder', 'Message Codex Chat Proof…');
+  await expect(composer).toHaveAttribute('aria-placeholder', 'Message Codex Chat Proof…');
 });

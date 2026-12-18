@@ -16,11 +16,6 @@ const chatInputSource = await Bun.file(
 ).text();
 
 describe('ChatInput — shortcut accessibility', () => {
-  test('does not import the rich MarkdownEditor composer', () => {
-    expect(chatInputSource).not.toContain('MarkdownEditor');
-    expect(chatInputSource).not.toContain('../../markdown-editor/markdown-editor.svelte');
-  });
-
   test('derives a shortcut description id and shows its words as a hint under the box', () => {
     expect(chatInputSource).toMatch(/shortcutDescriptionId\s*=\s*\$derived/);
     expect(chatInputSource).toMatch(/shortcut-description/);
@@ -67,11 +62,20 @@ describe('ChatInput — shortcut accessibility', () => {
     expect(chatInputSource).not.toMatch(/aria-describedby=\{hintId\}/);
   });
 
-  test('textarea composer receives label and shortcut description', () => {
-    const textareaMatch = chatInputSource.match(/<textarea[\s\S]*?<\/textarea>/);
-    expect(textareaMatch).not.toBeNull();
-    expect(textareaMatch?.[0]).toMatch(/aria-label=\{resolvedComposerLabel\}/);
-    expect(textareaMatch?.[0]).toMatch(/aria-describedby=\{shortcutDescriptionId\}/);
+  test('the composer editor receives its label and the shortcut description', async () => {
+    const { composerEditor } = await import('./rich-composer-test-support.ts');
+    const target = document.createElement('div');
+    document.body.append(target);
+    const instance = mount(ChatInput, { target, props: { id: 'shortcut-editor' } });
+    const editor = await composerEditor(target);
+
+    expect(editor.getAttribute('aria-label')).toBe('Message');
+    const description = target.querySelector(`#${editor.getAttribute('aria-describedby')}`);
+    expect(description?.classList.contains('cinder-sr-only')).toBe(true);
+    expect(description?.textContent).toContain('Enter');
+
+    unmount(instance);
+    target.remove();
   });
 
   test('uses Cinder Tooltip and routes contextual send guidance through labels', async () => {

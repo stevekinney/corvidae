@@ -49,6 +49,8 @@ afterAll(() => {
 
 const { render, fireEvent, waitFor, cleanup } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor } = await import('./input/rich-composer-test-support.ts');
+const { typeInto } = await import('@lostgradient/testing/content-editable');
 const { tick } = await import('svelte');
 
 afterEach(() => {
@@ -605,8 +607,7 @@ describe('history prepend at scrollTop=0 (#1237)', () => {
       await rerender({ id: 'prepend-submit-chat', conversation, adapter });
       expect(timeline.scrollTop).toBe(180);
 
-      const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: 'sent mid-load' } });
+      await typeInto(await composerEditor(container), 'sent mid-load');
       await fireEvent.submit(container.querySelector<HTMLFormElement>('form.chat-input')!);
       await tick();
       // load-proof: Svelte effects, event handlers and promise continuations settle in the microtask queue, so this turn only drains them and awaits no timer or IO

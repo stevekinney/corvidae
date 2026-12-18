@@ -56,6 +56,7 @@ describe('svelte plugin', () => {
     type MinimalSetupBuilder = {
       config: { target: 'bun' };
       onLoad(filter: { filter: RegExp }, handler: LoadHandler): void;
+      onResolve(): unknown;
     };
 
     // Plugin registers multiple onLoad handlers (`.svelte` for components, `.svelte.(js|ts)`
@@ -63,6 +64,7 @@ describe('svelte plugin', () => {
     let registeredLoadHandler: LoadHandler | undefined;
     const builderStub: MinimalSetupBuilder = {
       config: { target: 'bun' },
+      onResolve() {},
       onLoad(filter, handler) {
         if (filter.filter.test('fixture.svelte') && !filter.filter.test('fixture.svelte.ts')) {
           registeredLoadHandler = handler;
@@ -70,8 +72,8 @@ describe('svelte plugin', () => {
       },
     };
     // The real builder has more surface; the Bun target does not register the
-    // non-Bun relative-Svelte resolver, so this focused stub only needs onLoad.
-    plugin.setup(builderStub as Parameters<typeof plugin.setup>[0]);
+    // non-Bun relative-Svelte resolver, so this focused stub only needs onLoad and onResolve.
+    plugin.setup(builderStub as unknown as Parameters<typeof plugin.setup>[0]);
 
     if (!registeredLoadHandler) {
       throw new Error('plugin did not register the .svelte onLoad handler');
@@ -103,11 +105,13 @@ describe('svelte plugin', () => {
     type MinimalSetupBuilder = {
       config: { target: 'bun' };
       onLoad(filter: { filter: RegExp }, handler: LoadHandler): void;
+      onResolve(): unknown;
     };
 
     let registeredLoadHandler: LoadHandler | undefined;
     const builderStub: MinimalSetupBuilder = {
       config: { target: 'bun' },
+      onResolve() {},
       onLoad(filter, handler) {
         if (
           filter.filter.test('diff-viewer.svelte') &&
@@ -117,7 +121,7 @@ describe('svelte plugin', () => {
         }
       },
     };
-    plugin.setup(builderStub as Parameters<typeof plugin.setup>[0]);
+    plugin.setup(builderStub as unknown as Parameters<typeof plugin.setup>[0]);
 
     if (!registeredLoadHandler) {
       throw new Error('plugin did not register the .svelte onLoad handler');
@@ -150,19 +154,21 @@ describe('svelte plugin', () => {
     type MinimalSetupBuilder = {
       config: { target: 'bun' };
       onLoad(filter: { filter: RegExp }, handler: LoadHandler): void;
+      onResolve(): unknown;
     };
 
     // Capture the `.svelte.(js|ts)` handler specifically (not the `.svelte` one).
     let registeredLoadHandler: LoadHandler | undefined;
     const builderStub: MinimalSetupBuilder = {
       config: { target: 'bun' },
+      onResolve() {},
       onLoad(filter, handler) {
         if (filter.filter.test('fixture.svelte.ts')) {
           registeredLoadHandler = handler;
         }
       },
     };
-    plugin.setup(builderStub as Parameters<typeof plugin.setup>[0]);
+    plugin.setup(builderStub as unknown as Parameters<typeof plugin.setup>[0]);
 
     if (!registeredLoadHandler) {
       throw new Error('plugin did not register the .svelte.(js|ts) onLoad handler');

@@ -35,7 +35,7 @@ test.describe('the composer on a chat the sample world holds', () => {
 
     await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: /^Message/ })).toHaveAttribute(
-      'placeholder',
+      'aria-placeholder',
       'Add another follow-up…',
     );
     await captureForDesignReviewWithPhone(page, {
@@ -58,7 +58,7 @@ test.describe('the composer on a chat the sample world holds', () => {
     const drawer = page.locator('[data-chat-composer-drawer="draft-restored"]');
     await expect(drawer).toContainText('Restored your unsent draft from');
     await expect(drawer.getByRole('button', { name: 'Discard draft' })).toBeVisible();
-    await expect(composerBox(page)).toHaveValue('Draft a note to the carrier about order 4471');
+    await expect(composerBox(page)).toHaveText('Draft a note to the carrier about order 4471');
     await captureForDesignReviewWithPhone(page, {
       route: '/chats/:chat',
       state: 'reopened with a restored draft',

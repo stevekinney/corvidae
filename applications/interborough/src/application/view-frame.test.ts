@@ -743,7 +743,7 @@ describe('the chat list, a new chat, and the agents', () => {
     expect(state?.classList.contains('cinder-empty-state')).toBe(true);
     expect(state?.querySelectorAll('a.cinder-button')).toHaveLength(2);
     expect(state?.querySelector('.cinder-empty-state-icon svg.lucide-bot')).not.toBeNull();
-    expect(container.querySelector('textarea, [data-testid="first-run"]')).toBeNull();
+    expect(container.querySelector('.chat-input-editor, [data-testid="first-run"]')).toBeNull();
   });
 
   test('a new chat is ready for an agent the Bureau lists', async () => {

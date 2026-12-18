@@ -44,6 +44,7 @@
   "dependencies": {
     "@ag-ui/core": "catalog:",
     "@lostgradient/cinder": "workspace:*",
+    "@lostgradient/editor": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/markdown": "workspace:*",
     "@modelcontextprotocol/client": "catalog:",

@@ -8,7 +8,7 @@ import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
-import { AGENT, bureau, landAt } from '~/src/lib/route-component.test-support.ts';
+import { AGENT, bureau, composerEditor, landAt } from '~/src/lib/route-component.test-support.ts';
 import Chats from './chats.svelte';
 
 let restore: (() => void) | undefined;
@@ -138,14 +138,15 @@ describe('a new chat with no agent named', () => {
     expect(container.querySelector('[data-testid="new-chat-welcome"]')).toBeNull();
     expect(
       container
-        .querySelector('[data-testid="new-chat-loading"] textarea')
-        ?.hasAttribute('disabled'),
-    ).not.toBe(false);
+        .querySelector('[data-testid="new-chat-loading"] .ProseMirror')
+        ?.getAttribute('contenteditable'),
+    ).not.toBe('true');
 
     release();
     const agent = await findByRole('combobox', { name: 'Agent' });
     await waitFor(() => expect(agent.textContent).toMatch(/assistant/i));
     expect(container.querySelector('[data-testid="new-chat-loading"]')).toBeNull();
-    expect(container.querySelector('textarea')?.hasAttribute('disabled')).toBe(false);
+    const editor = await composerEditor(container);
+    expect(editor.hasAttribute('aria-disabled')).toBe(false);
   });
 });

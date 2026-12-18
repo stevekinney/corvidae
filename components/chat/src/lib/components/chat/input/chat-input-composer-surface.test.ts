@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet, mount, tick, unmount } from 'svelte';
 
 import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
+import { pressKey, typeInto } from '@lostgradient/testing/content-editable';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { COMPOSER_FOLD_WIDTH } from './composer-controls.ts';
 
@@ -16,6 +17,7 @@ setupHappyDom();
 
 const { fireEvent, cleanup, render } = await import('@testing-library/svelte');
 const { default: ChatInput } = await import('./chat-input.svelte');
+const { composerEditor } = await import('./rich-composer-test-support.ts');
 const { default: FoldFixture } = await import('./chat-input-fold-fixture.svelte');
 
 type ObserverCallback = (entries: ResizeObserverEntry[]) => void;
@@ -70,7 +72,7 @@ describe('the header row', () => {
     const row = form.querySelector('.chat-input-header')!;
     expect(row.querySelector('[data-testid="agent-select"]')).not.toBeNull();
     expect(
-      row.compareDocumentPosition(form.querySelector('textarea')!) &
+      row.compareDocumentPosition(form.querySelector('.chat-input-editor')!) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
@@ -86,13 +88,12 @@ describe('a narrow composer', () => {
     const text = await Bun.file(new URL('./chat-input.svelte', import.meta.url)).text();
     const source = text.replace(/\s+/g, ' ');
     const narrowing =
-      '@container (max-inline-size: 30rem) { .chat-input-editor, .chat-input-markdown { padding-inline: var(--cinder-space-2); } .chat-input-footer { padding-inline: var(--cinder-space-1-5); } }';
+      '@container (max-inline-size: 30rem) { .chat-input-editor :global(.ProseMirror), .chat-input-placeholder { padding-inline: var(--cinder-space-2); } .chat-input-footer { padding-inline: var(--cinder-space-1-5); } }';
     const at = source.indexOf(narrowing);
     expect(at).toBeGreaterThan(-1);
     // A container query adds no specificity, so it must come after the base rules it narrows.
     for (const base of [
-      '.chat-input-editor { display: block;',
-      '.chat-input-markdown { position: absolute;',
+      '.chat-input-editor :global(.ProseMirror), .chat-input-placeholder { padding-block:',
       '.chat-input-footer { display: flex;',
     ]) {
       const baseAt = source.indexOf(base);
@@ -121,7 +122,7 @@ describe('the formatting row', () => {
     // The toolbar left the footer: it is not beside attach and Send any more.
     expect(container.querySelector('.chat-input-footer [role="toolbar"]')).toBeNull();
     expect(
-      row.compareDocumentPosition(container.querySelector('textarea')!) &
+      row.compareDocumentPosition(container.querySelector('.chat-input-editor')!) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
@@ -151,7 +152,7 @@ describe('the formatting row', () => {
     });
     const form = container.querySelector('form')!;
     const control = container.querySelector<HTMLElement>('[data-testid="host-control"]')!;
-    const box = container.querySelector<HTMLTextAreaElement>('textarea')!;
+    const box = await composerEditor(container);
     expect(form.hasAttribute('data-formatting-open')).toBe(false);
 
     // The host's control takes focus: the row stays closed, so nothing moves under the pointer.
@@ -181,7 +182,7 @@ describe('the formatting row', () => {
   test('closes when a press elsewhere takes focus away only once the press is over, so the click it makes still lands', async () => {
     const { container } = render(ChatInput, { id: 'surface-press', formattingToolbar: true });
     const form = container.querySelector('form')!;
-    const box = container.querySelector<HTMLTextAreaElement>('textarea')!;
+    const box = await composerEditor(container);
     const elsewhere = document.createElement('button');
     document.body.append(elsewhere);
     box.focus();
@@ -216,7 +217,7 @@ describe('the formatting row', () => {
     });
     const form = container.querySelector('form.chat-input')!;
     const select = getByTestId('agent-select');
-    const editor = container.querySelector('textarea')!;
+    const editor = await composerEditor(container);
 
     await fireEvent.focusIn(select);
     expect(form.hasAttribute('data-formatting-open')).toBe(false);
@@ -231,6 +232,38 @@ describe('the formatting row', () => {
 
     await fireEvent.focusOut(select, { relatedTarget: document.body });
     expect(form.hasAttribute('data-formatting-open')).toBe(false);
+  });
+
+  test('opens for a focus asked for before the editor loads, so the composer is the same box once the editor has mounted', async () => {
+    // A composer centered in its surface moves up by half the row's height when the row opens, so
+    // a row that opened only when the editor's focus landed moved the whole block after first paint
+    // (COR-3205: the "Starting from Workflows" chip sat under the composer's top edge).
+    const { container, component } = render(ChatInput, {
+      id: 'surface-early-focus',
+      formattingToolbar: true,
+    });
+    const form = container.querySelector('form.chat-input')!;
+    expect(container.querySelector('.chat-input-editor[data-ready]')).toBeNull();
+    expect(form.hasAttribute('data-formatting-open')).toBe(false);
+
+    (component as unknown as { focus(): void }).focus();
+    await tick();
+    expect(container.querySelector('.chat-input-editor[data-ready]')).toBeNull();
+    expect(form.hasAttribute('data-formatting-open')).toBe(true);
+
+    const editor = await composerEditor(container);
+    await waitUntil(() => document.activeElement === editor, { message: 'the focus to land' });
+    expect(form.hasAttribute('data-formatting-open')).toBe(true);
+  });
+
+  test('draws no row for an early focus request unless the toolbar is on', async () => {
+    const { container, component } = render(ChatInput, { id: 'surface-early-no-format' });
+    (component as unknown as { focus(): void }).focus();
+    await tick();
+    expect(container.querySelector('form.chat-input')!.hasAttribute('data-formatting-open')).toBe(
+      false,
+    );
+    await composerEditor(container);
   });
 
   test('draws no row unless the toolbar is on', () => {
@@ -340,7 +373,7 @@ describe('attachments', () => {
 
     const list = target.querySelector('[aria-label="Attached files"]')!;
     expect(
-      list.compareDocumentPosition(target.querySelector('textarea')!) &
+      list.compareDocumentPosition(target.querySelector('.chat-input-editor')!) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
@@ -439,8 +472,8 @@ describe('attachments', () => {
     });
     instance.addFiles([png('photo.png')]);
     await tick();
-    const editor = target.querySelector<HTMLTextAreaElement>('textarea')!;
-    await fireEvent.input(editor, { target: { value: 'Please refund order 4471.' } });
+    const editor = await composerEditor(target);
+    await typeInto(editor, 'Please refund order 4471.');
     await tick();
 
     const send = target.querySelector<HTMLButtonElement>('[data-chat-send]')!;
@@ -455,7 +488,7 @@ describe('attachments', () => {
     // The line is the only failure text: nothing says "Retry or remove N files to send" any more.
     expect(target.textContent).not.toContain('Retry or remove');
 
-    await fireEvent.keyDown(editor, { key: 'Enter' });
+    await pressKey(editor, 'Enter');
     await tick();
     expect(submissions).toEqual(['Please refund order 4471.']);
     expect(target.querySelector('[data-chat-attachment-omitted]')?.textContent).toBe(
@@ -478,9 +511,9 @@ describe('attachments', () => {
     const small = new File([new Uint8Array(4)], 'small.png', { type: 'image/png' });
     instance.addFiles([small, png('failed.png')]);
     await tick();
-    const editor = target.querySelector<HTMLTextAreaElement>('textarea')!;
-    await fireEvent.input(editor, { target: { value: 'Keep the valid image.' } });
-    await fireEvent.keyDown(editor, { key: 'Enter' });
+    const editor = await composerEditor(target);
+    await typeInto(editor, 'Keep the valid image.');
+    await pressKey(editor, 'Enter');
     await tick();
 
     expect(sent).toHaveLength(1);
@@ -554,7 +587,7 @@ describe('attachments', () => {
 });
 
 describe('the compact composer', () => {
-  test('is marked compact, and Send becomes Stop with the field disabled while a reply streams', () => {
+  test('is marked compact, and Send becomes Stop with the field disabled while a reply streams', async () => {
     const idle = render(ChatInput, {
       props: {
         id: 'compact',
@@ -565,7 +598,7 @@ describe('the compact composer', () => {
     } as never);
     const form = idle.container.querySelector('form.chat-input');
     expect(form?.hasAttribute('data-compact')).toBe(true);
-    expect(idle.container.querySelector('textarea')?.getAttribute('placeholder')).toBe(
+    expect(idle.container.querySelector('.chat-input-placeholder')?.textContent?.trim()).toBe(
       'Send a test message',
     );
     expect(idle.container.querySelector('.chat-input-send')?.hasAttribute('data-stop')).toBe(false);
@@ -584,7 +617,9 @@ describe('the compact composer', () => {
     expect(streaming.container.querySelector('.chat-input-send')?.hasAttribute('data-stop')).toBe(
       true,
     );
-    expect(streaming.container.querySelector('textarea')?.disabled).toBe(true);
+    const editor = await composerEditor(streaming.container);
+    expect(editor.getAttribute('aria-disabled')).toBe('true');
+    expect(editor.getAttribute('contenteditable')).toBe('false');
   });
 
   test('a composer that is not compact carries no such mark', () => {

@@ -12,7 +12,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
-import { CONTEXT } from '~/src/lib/route-component.test-support.ts';
+import { CONTEXT, typeInComposer } from '~/src/lib/route-component.test-support.ts';
 import {
   callsTo,
   describedBy,
@@ -335,8 +335,7 @@ describe('a send that loses a race with an archive in another window', () => {
     const view = mount();
     await view.findByText('Second answer');
 
-    const box = composer(view) as HTMLTextAreaElement;
-    await fireEvent.input(box, { target: { value: 'One more thing' } });
+    const box = await typeInComposer(view.container, 'One more thing');
     await fireEvent.keyDown(box, { key: 'Enter' });
 
     await untilArchived(view);

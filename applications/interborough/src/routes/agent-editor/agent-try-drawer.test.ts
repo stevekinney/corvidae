@@ -20,6 +20,11 @@ import {
   type BureauHandler,
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
+import {
+  composerEditor,
+  composerEditorOf,
+  typeInComposer,
+} from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { chooseModel } from './agent-editor-model-support.test-support.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
@@ -99,7 +104,7 @@ async function type(element: HTMLElement, value: string): Promise<void> {
 
 /** Starts a chat with `message` from the Try it panel beside the form (desktop width). */
 async function startChat(view: View, message = 'Hello there'): Promise<void> {
-  await type(await view.findByRole('textbox', { name: 'Message' }), message);
+  await typeInComposer(view.container, message);
   await fireEvent.click(view.getByRole('button', { name: /^Send/ }));
 }
 
@@ -204,7 +209,7 @@ describe('Try it', () => {
     await waitFor(() =>
       expect(calls.callsTo('bureau.contexts.delete')[0]?.params).toEqual({ contextId: 'ctx-1' }),
     );
-    await type(await view.findByRole('textbox', { name: 'Message' }), 'Again');
+    await typeInComposer(view.container, 'Again');
     await fireEvent.click(view.getByRole('button', { name: /^Send/ }));
     await view.findByRole('region', { name: copy.try.chatLabel });
     expect(calls.callsTo('bureau.agents.try')[1]?.params).toMatchObject({
@@ -253,7 +258,7 @@ describe('Try it', () => {
     expect(view.queryByRole('region', { name: copy.try.chatLabel })).toBeNull();
     expect(calls.callsTo('bureau.contexts.delete')).toEqual([]);
     // The composer is back, so a corrected form can be tried.
-    expect(view.getByRole('textbox', { name: 'Message' })).not.toBeNull();
+    expect(await view.findByRole('textbox', { name: 'Message' })).not.toBeNull();
   });
 
   test('does not warn about a chat that is already gone, and warns about one that cannot be removed', async () => {
@@ -303,10 +308,9 @@ describe('Try it', () => {
     const blocked = mount();
     // Chat holds an off composer read-only rather than disabled.
     await waitFor(() =>
-      expect(
-        (blocked.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement).readOnly,
-      ).toBe(true),
+      expect(composerEditorOf(blocked.container)?.getAttribute('contenteditable')).toBe('false'),
     );
+    expect(composerEditorOf(blocked.container)?.hasAttribute('aria-disabled')).toBe(false);
   });
   test('with no model provider connected the shared blocked row stands in for the composer, over an empty transcript', async () => {
     bureau({}, { hostProviders: [{ name: 'anthropic', hasKey: false, connected: false }] });
@@ -336,8 +340,9 @@ describe('Try it', () => {
     bureau({}, { hostProviders: [{ name: 'anthropic', hasKey: true, connected: true }] });
     const view = mount();
 
-    const field = await view.findByRole('textbox', { name: 'Message' });
-    expect(field.getAttribute('placeholder')).toBe(copy.try.messagePlaceholder);
+    const field = await composerEditor(view.container);
+    expect(field.getAttribute('aria-label')).toBe('Message');
+    expect(field.getAttribute('aria-placeholder')).toBe(copy.try.messagePlaceholder);
     expect(view.getByText(copy.try.hint)).not.toBeNull();
     expect(view.queryByText('Connect a model provider to chat')).toBeNull();
   });
@@ -388,7 +393,7 @@ describe('Try it', () => {
 
       await view.findByText(/Category: damaged item, urgency/);
       const field = await view.findByRole('textbox', { name: 'Message' });
-      await waitFor(() => expect((field as HTMLTextAreaElement).disabled).toBe(true));
+      await waitFor(() => expect(field.getAttribute('aria-disabled')).toBe('true'));
       expect(view.getByRole('button', { name: 'Stop generating' })).not.toBeNull();
       expect(view.queryByRole('button', { name: /^Send/ })).toBeNull();
     });
@@ -459,8 +464,8 @@ describe('Try it', () => {
           ?.contains(within(block).getByRole('button', { name: copy.try.tryAgain })),
       ).toBe(true);
       // The form is untouched and the composer stays (row 42t).
-      const field = view.getByRole('textbox', { name: 'Message' });
-      expect(field.getAttribute('placeholder')).toBe(copy.try.messagePlaceholder);
+      const field = await composerEditor(view.container);
+      expect(field.getAttribute('aria-placeholder')).toBe(copy.try.messagePlaceholder);
       expect(view.getByRole('form', { name: copy.formLabel })).not.toBeNull();
     });
   });
@@ -522,7 +527,7 @@ describe('Try it, where it is drawn', () => {
     expect(panel?.getAttribute('data-cinder-size')).toBe('sm');
     expect(within(sheet).getByRole('button', { name: copy.try.startOver })).not.toBeNull();
     expect(within(sheet).getByRole('button', { name: copy.try.closeSheet })).not.toBeNull();
-    expect(within(sheet).getByRole('textbox', { name: 'Message' })).not.toBeNull();
+    expect(await within(sheet).findByRole('textbox', { name: 'Message' })).not.toBeNull();
   });
 
   test('on a phone the sheet rises from the bottom, and the subtitle drops the Try it clause (rows 43u, 43x)', async () => {
@@ -546,7 +551,7 @@ describe('Try it, where it is drawn', () => {
     await type(await view.findByRole('textbox', { name: /^Instructions/ }), 'Kept as typed.');
 
     await fireEvent.click(await view.findByRole('button', { name: copy.try.action }));
-    await type(await view.findByRole('textbox', { name: 'Message' }), 'Hello there');
+    await typeInComposer(document.body, 'Hello there');
     await fireEvent.click(view.getByRole('button', { name: /^Send/ }));
     await view.findByRole('region', { name: copy.try.chatLabel });
 

@@ -216,7 +216,7 @@ test.describe('the C shortcut', () => {
     await expect(page).toHaveURL(/\/chats\/new$/);
 
     await composer(page).pressSequentially('c');
-    await expect(composer(page)).toHaveValue('c');
+    await expect(composer(page)).toHaveText('c');
     await expect(page).toHaveURL(/\/chats\/new$/);
   });
 

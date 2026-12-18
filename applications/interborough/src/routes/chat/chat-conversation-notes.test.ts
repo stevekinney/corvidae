@@ -3,11 +3,11 @@
  * says of its last run, what it stored, and what a live run announced, with a link that opens its
  * page inside the application.
  */
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
-import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { bureau, CONTEXT, landAt, typeInComposer } from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
 
 let restore: (() => void) | undefined;
@@ -169,13 +169,7 @@ describe('a live run that only called a tool', () => {
       agentName: 'assistant',
       isNew: true,
     });
-    const box = await waitFor(() => {
-      const found = container.querySelector('textarea');
-      if (found === null) throw new Error('The composer did not render.');
-      return found;
-    });
-
-    await fireEvent.input(box, { target: { value: 'Wait for the deploy' } });
+    const box = await typeInComposer(container, 'Wait for the deploy');
     await fireEvent.keyDown(box, { key: 'Enter' });
 
     await findByText('Will continue at');
