@@ -95,13 +95,21 @@ test('range touch completion preserves endpoint order, focus and accessible text
   expect(onValueCommit).toHaveBeenCalledWith([80, 80]);
 });
 
-test('keyboard cancellation restores its starting value through the consumer callback', async () => {
+test('keyboard cancellation ignores orphan repeats and allows a fresh held-key gesture', async () => {
   const { thumb, onValueCancel, onValueCommit } = mount();
   await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
   await fireEvent.keyDown(thumb, { key: 'Escape' });
+  await fireEvent.keyDown(thumb, { key: 'ArrowRight', repeat: true });
+  await fireEvent.keyDown(thumb, { key: 'ArrowRight', repeat: true });
   await fireEvent.keyUp(thumb, { key: 'ArrowRight' });
+  expect(onValueCancel).toHaveBeenCalledTimes(1);
   expect(onValueCancel).toHaveBeenCalledWith(20);
   expect(onValueCommit).not.toHaveBeenCalled();
+  await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
+  await fireEvent.keyDown(thumb, { key: 'ArrowRight', repeat: true });
+  await fireEvent.keyUp(thumb, { key: 'ArrowRight' });
+  expect(onValueCommit).toHaveBeenCalledTimes(1);
+  expect(onValueCommit).toHaveBeenCalledWith(23);
 });
 
 test('mouse track click completes the preview and ignores secondary button drags', async () => {
