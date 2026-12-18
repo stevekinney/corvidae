@@ -61,8 +61,12 @@ const settle = async () => {
   await tick();
 };
 
-async function open(start: ThemeWorkbenchState['paletteStart'] = null) {
+async function open(
+  start: ThemeWorkbenchState['paletteStart'] = null,
+  selected: string | null = null,
+) {
   const workbench = new ThemeWorkbenchState();
+  if (selected !== null) workbench.selectedTokenPath = selected;
   if (start !== null) workbench.openPalette(start);
   const controller = new ThemeBuilderController({ workbench, evaluator, persistence: null });
   await controller.start();
@@ -99,6 +103,12 @@ async function seedWith(value: string): Promise<void> {
   await fitted();
 }
 
+/** Open Review each color, where every color of the proposal is listed with its controls. */
+async function review(): Promise<void> {
+  if (target.querySelector('[data-testid="palette-roles-light"]') !== null) return;
+  await press('Review each color');
+}
+
 async function toggle(id: string): Promise<void> {
   target.querySelector<HTMLInputElement>(`[id="${id}"]`)!.click();
   await settle();
@@ -127,6 +137,7 @@ describe('the Create palette panel', () => {
   test("opened from a family's main color, it starts from that family and the typed color", async () => {
     await open({ family: 'success', seed: '#0ea5e9' });
     expect(target.querySelector<HTMLInputElement>('[id="palette-seed"]')!.value).toBe('#0ea5e9');
+    await review();
     expect(target.querySelector('[data-testid="palette-roles-light"]')).not.toBeNull();
     expect(target.textContent).toContain('success.solid');
   });
@@ -137,10 +148,42 @@ describe('the Create palette panel', () => {
     expect(anchoredFamily('space.0')).toBeUndefined();
   });
 
-  test('shows nothing until a seed is given, then both modes separately, labeled OKLCH', async () => {
-    await open();
-    expect(target.querySelector('[data-testid="palette-roles-light"]')).toBeNull();
+  test('opens on the selected family and the color it has now, so there is somewhere to start', async () => {
+    await open(null, 'status.success.text');
+    expect(target.querySelector<HTMLSelectElement>('[id="palette-family"]')!.value).toBe('success');
+    const seed = target.querySelector<HTMLInputElement>('[id="palette-seed"]')!;
+    expect(seed.value).toMatch(/^(#|oklch\()/);
+    expect(target.querySelector('[data-testid="palette-picker"]')).not.toBeNull();
+    // Another family, before anything is typed, starts from that family's color instead.
+    const before = seed.value;
+    const family = target.querySelector<HTMLSelectElement>('[id="palette-family"]')!;
+    family.value = 'danger';
+    family.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(seed.value).not.toBe(before);
+    // Once typed, the seed stays when the family changes.
     await type('palette-seed', '#0ea5e9');
+    family.value = 'accent';
+    family.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(seed.value).toBe('#0ea5e9');
+  });
+
+  test('Apply comes before the per-color list, which is folded away', async () => {
+    await open();
+    await fitted();
+    const order = [...target.querySelectorAll('button')].map((node) => node.textContent?.trim());
+    expect(order.indexOf('Apply palette')).toBeLessThan(order.indexOf('Review each color'));
+    expect(target.querySelector('[data-testid="palette-roles-light"]')).toBeNull();
+    expect(button('Preview Application')).toBeUndefined();
+  });
+
+  test('shows nothing without a seed, then both modes separately, labeled OKLCH', async () => {
+    await open();
+    await type('palette-seed', '');
+    expect(button('Review each color')).toBeUndefined();
+    await type('palette-seed', '#0ea5e9');
+    await review();
     expect(proposed('light')).toEqual([
       'oklch(0.68469 0.14787 237.322)',
       'oklch(0.61469 0.13419 237.322)',
@@ -159,7 +202,7 @@ describe('the Create palette panel', () => {
     await open();
     await type('palette-seed', 'not a color');
     expect(target.querySelector('[id="palette-seed"]')!.getAttribute('aria-invalid')).toBe('true');
-    expect(target.querySelector('[data-testid="palette-roles-light"]')).toBeNull();
+    expect(button('Review each color')).toBeUndefined();
   });
 
   test('Apply commits the selected modes as one undoable transaction, and undo restores it', async () => {
@@ -168,7 +211,7 @@ describe('the Create palette panel', () => {
     await toggle('palette-apply-dark');
     expect(
       target.querySelector('[data-testid="palette-count"]')!.textContent?.replaceAll(/\s+/g, ' '),
-    ).toContain('2 roles will change');
+    ).toContain('2 colors will change');
     const before = controller.draft!.envelope.overrides;
     await press('Apply palette');
     expect(controller.history!.entries).toHaveLength(1);
@@ -195,6 +238,7 @@ describe('the Create palette panel', () => {
   test('locked roles are preserved and not written', async () => {
     const { controller } = await open();
     await seedWith('#0ea5e9');
+    await review();
     await toggle('palette-lock-light:accent.solid');
     // The lock is a committed, undoable transaction; the proposal rebuilds from its revision.
     await fitted();
@@ -221,6 +265,7 @@ describe('the Create palette panel', () => {
     });
     await seedWith('#0ea5e9');
     expect(target.textContent).toContain('Existing overrides');
+    await review();
     expect(target.textContent).toContain('Replace the existing override of accent.text');
     await press('Apply palette');
     const light = controller.draft!.envelope.overrides.light as {
@@ -245,7 +290,9 @@ describe('the Create palette panel', () => {
     await press('Replace all 1');
     // Including a role fits the palette again before it can be applied.
     await fitted();
-    expect(target.textContent.replace(/\s+/g, ' ')).toContain('Untick a role above to keep it');
+    expect(target.textContent.replace(/\s+/g, ' ')).toContain(
+      'Untick one under Review each color to keep it',
+    );
     await press('Apply palette');
     const light = controller.draft!.envelope.overrides.light as {
       accent: { text: { $root: { $value: unknown } } };
@@ -273,14 +320,5 @@ describe('the Create palette panel', () => {
     await press('Cancel');
     await settle();
     expect(workbench.proposalPreview).toBe(false);
-  });
-
-  test('offers Components and Application previews', async () => {
-    const { workbench } = await open();
-    await seedWith('#0ea5e9');
-    await press('Preview Application');
-    expect(workbench.sceneId.startsWith('application/')).toBe(true);
-    await press('Preview Components');
-    expect(workbench.sceneId.startsWith('components/')).toBe(true);
   });
 });

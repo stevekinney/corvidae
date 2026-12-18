@@ -239,9 +239,17 @@ export class ThemeWorkbenchState {
       : null;
   }
 
-  /** Whether the preview has a note: a value previewed or not applied yet, or what a change did. */
+  /**
+   * Whether the preview has a note: a proposal or a value previewed, a value not applied yet, or
+   * what a change did.
+   */
   get hasPreviewNote(): boolean {
-    return this.livePreview || this.previewIsLastValid || this.shownChangeReport !== null;
+    return (
+      this.proposalPreview ||
+      this.livePreview ||
+      this.previewIsLastValid ||
+      this.shownChangeReport !== null
+    );
   }
 
   /**

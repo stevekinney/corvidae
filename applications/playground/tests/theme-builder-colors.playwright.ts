@@ -399,9 +399,10 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
 
   await showPaletteGenerator(page);
   await expect(page.getByTestId('palette-panel')).toBeVisible();
+  await page.locator('[id="palette-seed"]').fill('#0ea5e9');
+  await page.getByRole('button', { name: 'Review each color' }).click();
   // The note on the gamut says what happens to a color in words, with no internal identifier.
   await expect(page.getByTestId('palette-algorithm')).not.toContainText(/grid|\(/);
-  await page.locator('[id="palette-seed"]').fill('#0ea5e9');
   await expect(page.getByTestId('palette-roles-light')).toBeVisible();
   await expect(page.getByTestId('palette-roles-dark')).toBeVisible();
   await expect(
@@ -418,8 +419,8 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
     'oklch(0.68469 0.14787 237.322)',
   );
 
-  // The preview shows the proposal before Apply; the draft is untouched.
-  await page.getByRole('button', { name: 'Preview Application' }).click();
+  // The preview shows the proposal before Apply, saying so in the bar under it; the draft is
+  // untouched.
   await expect(page.getByTestId('proposal-preview-note')).toBeVisible();
   await waitForPreviewApplied(page);
   expect(await frameVariable(page, '--cinder-accent-solid')).toMatch(/^oklch\(5\d/);

@@ -195,19 +195,11 @@
       </div>
     </div>
   </div>
-  {#if workbench.proposalPreview || workbench.preview.error !== null}
+  {#if workbench.preview.error !== null}
     <div class="preview__notes">
-      {#if workbench.proposalPreview}
-        <Callout variant="info" title="Previewing a proposal" data-testid="proposal-preview-note">
-          This preview shows the proposal in the {workbench.context.colorMode} color mode. Nothing is
-          applied until you choose Apply.
-        </Callout>
-      {/if}
-      {#if workbench.preview.error !== null}
-        <Callout variant="danger" title="Preview kept at the last valid revision">
-          {workbench.preview.error.code}: {workbench.preview.error.message}
-        </Callout>
-      {/if}
+      <Callout variant="danger" title="Preview kept at the last valid revision">
+        {workbench.preview.error.code}: {workbench.preview.error.message}
+      </Callout>
     </div>
   {/if}
   <div class="preview__stage">

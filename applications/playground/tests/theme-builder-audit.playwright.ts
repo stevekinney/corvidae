@@ -314,3 +314,36 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
   );
   expect(boxes).toEqual([]);
 });
+
+// UX audit B6: Create palette starts somewhere, Apply is in reach, and previewing the proposal
+// does not push the preview down.
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 1512, height: 806 },
+]) {
+  test(`B6: Create palette opens on the selected color with Apply in view at ${viewport.width}`, async ({
+    page,
+  }) => {
+    await openBuilder(page, viewport);
+    await selectToken(page, 'Colors', 'status.success.text');
+    const frame = page.getByTestId('theme-preview-frame');
+    const frameTop = (await frame.boundingBox())!.y;
+    await page.getByRole('button', { name: 'Create palette' }).click();
+    const panel = page.getByTestId('palette-panel');
+    await expect(panel.locator('[id="palette-family"]')).toHaveValue('success');
+    await expect(panel.locator('[id="palette-seed"]')).toHaveValue(/^(#|oklch\()/);
+    await expect(panel.getByTestId('palette-picker')).toBeVisible();
+    await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks', {
+      timeout: 60_000,
+    });
+    const apply = panel.getByRole('button', { name: 'Apply palette' });
+    await expect(apply).toBeEnabled();
+    await expect(apply).toBeInViewport({ ratio: 1 });
+    await expect(panel.getByTestId('palette-roles-light')).toHaveCount(0);
+    await expect(
+      panel.getByRole('button', { name: /^Preview (Application|Components)$/ }),
+    ).toHaveCount(0);
+    await expect(page.getByTestId('proposal-preview-note')).toBeVisible();
+    expect((await frame.boundingBox())!.y).toBe(frameTop);
+  });
+}

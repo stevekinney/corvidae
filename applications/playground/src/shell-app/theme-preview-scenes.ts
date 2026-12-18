@@ -25,7 +25,7 @@ export const THEME_PREVIEW_CATEGORIES = [
   'Application',
 ] as const;
 
-export type ThemePreviewCategory = (typeof THEME_PREVIEW_CATEGORIES)[number];
+type ThemePreviewCategory = (typeof THEME_PREVIEW_CATEGORIES)[number];
 
 export const THEME_PREVIEW_STATES = [
   'default',
@@ -333,12 +333,6 @@ export const THEME_PREVIEW_SCENES: readonly ThemePreviewScene[] = [
 
 export function themePreviewSceneById(id: string): ThemePreviewScene | undefined {
   return THEME_PREVIEW_SCENES.find((scene) => scene.id === id);
-}
-
-export function themePreviewScenesInCategory(
-  category: ThemePreviewCategory,
-): readonly ThemePreviewScene[] {
-  return THEME_PREVIEW_SCENES.filter((scene) => scene.category === category);
 }
 
 /** Every distinct example id any scene references. */
