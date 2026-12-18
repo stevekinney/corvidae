@@ -1,39 +1,39 @@
 {
   "issue": "COR-3188",
-  "branch": "bureau-temporal/b6-tasks-audit",
-  "checkedAt": "cff88e511c58190b1740a73f9bf2aafb288fb1de",
+  "branch": "bureau-temporal/b6-correction-2",
+  "checkedAt": "5532b67708bb9932eb62c21f7af427bff53c0723",
   "briefVersion": "0e34913676df",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "session-tasks.integration 'lists Temporal sessions through bureau.tasks' passes (7 of 7, 9.5 s)"
+      "evidence": "session-tasks.integration 'lists Temporal sessions through bureau.tasks' passes (9 s unloaded, 10 s under load)"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "failure follows Weft's TaskFailure: a failed Run reads {step:null, errorCode:<ApplicationFailure type>, errorKind:null, toolCall:null} with its message; canceled and completed read null; timed-out reads the Workflow's message. tasks.test.ts 'carries the failure and message...' red at base: Expected TaskFailure, Received null; scenario 'reads each finished Run with its Workflow status' passes"
+      "evidence": "failure follows Weft's TaskFailure: codes pass publishableErrorCode, so an untyped or plain-Error failure reads UNKNOWN (tasks.test red: Received errorCode null object); a completed Run's error result carries Weft's step, code, kind and toolCall (session-failure.integration: coded, plain, over-budget and second-step agents deepEqual Weft; red with the view off: actual null; red without the step offset: index 0 vs 1); an unread closed Run reads failure RESULT_UNREAD, never null"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "same scenario filters and pages; engine-tasks.test 'skips a Run deleted since the listing started' (red: Expected [] got the deleted Run); tasks.test visibility under a deadline (red underDeadline false), unread Runs left out (red: listed the unread Run), at most 8 reads (red: Received 24)"
+      "evidence": "a visibility deadline or error fails bureau.tasks.list with STORAGE_UNAVAILABLE and stores no snapshot (engine-tasks red: plain Error, not BureauError); an unread running Run lists as working, kept by a working filter, left out by input-required, counted in totalSize (red: totalSize 1 vs 2); a stored page's holds checks run at once under one deadline and a fresh window asks none (red: described 0 expected, 2 received)"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "'keeps a waiting Temporal session off bureau.attention as Weft does' passes for a tool approval and a pre-start review: input-required, attention [], off bureau.attention and the stalled list. No red: the behavior held at base"
+      "evidence": "'keeps a waiting Temporal session off bureau.attention as Weft does' passes in session-tasks.integration"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "'audits Temporal start, cancel and review decisions' passes: run.aborted once, no principal, Weft's keys and detail less step and usage; engine-tasks.test compares it with Weft's real entry (red: Expected length 1 Received 0), covers the handle abort and waitMilliseconds; engine-reviews.test writes a lost decision audit on retry (red: Received [])"
+      "evidence": "'audits Temporal start, cancel and review decisions' passes; the guide documents that a direct bureau.execution decision repeated through bureau.reviews.resolve gets its entry from the repair path"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "'keeps Temporal tasks with their owner' passes; engine-tasks.test audit owner falls back to detail.owner once the Run is deleted (red: Received 0)"
+      "evidence": "engine-tasks 'stays readable by its owner once the Run is deleted, when it is a review entry': a real review decision and cancel, then deletion: alice reads only review.human-wait.approved, bob none, one engine lookup per Run (red: run.aborted also visible; red per-entry lookup: Expected 1 Received 2)"
     },
     {
       "id": "AC7",
@@ -43,17 +43,17 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "'continues a Temporal context through bureau.tasks.start' passes; a2a-engine-context.test: A2A send and stream on a Temporal context start a Weft task as at fd4e05a0 (red: Expected 1 Received 4), and GetTask, CancelTask, Subscribe, SendMessage with taskId and push config answer a Run ID as an unknown ID"
+      "evidence": "'continues a Temporal context through bureau.tasks.start' passes; a2a-engine-context.test passes in focused tests"
     },
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "10 Temporal integration files pass in focused checks; every scenario history and the 0.1.0 history replay; step-retry and agent-engine pass; goal attempt has goal origin and dry run matches owned-by-goal (red: Received null / cancel-requested); no new patch ID"
+      "evidence": "all 12 Temporal integration files, step-retry and agent-engine pass unloaded and under 12 CPU burners (largest 35 s / 40 s, session-approval); contexts 88 s to 5 s, expiry 64 s to 20 s; every scenario history replays; no new patch ID"
     },
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "temporal-execution.md Tasks section: deadlines, eight reads, unread Runs, failure, goal origin, attention, cancel wait, A2A is Weft's alone, run.aborted audit; Verify lists the split files"
+      "evidence": "temporal-execution.md states the three listing rules, the unread markers, page checks, publishableErrorCode and the stored failure, which audit entries stay readable, the repair-path entry, and the new verify files"
     },
     {
       "id": "AC11",
