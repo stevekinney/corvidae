@@ -471,3 +471,32 @@ test('C5: one count per finding, a short context, and Show in editor beside the 
   await expect(panel).toBeHidden();
   await expect(page.getByTestId('selected-token-path').last()).toBeVisible();
 });
+
+// UX audit C6: Export asks for the theme's name and names the files after it, shows how to load
+// the CSS from a stylesheet as well as from JavaScript, and keeps its last line inside the dialog.
+test('C6: Export names the files after the theme, shows both ways to load it, and fits', async ({
+  page,
+}) => {
+  await openBuilder(page, { width: 375, height: 812 });
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export theme' });
+  await expect(dialog.getByTestId('export-base')).toBeVisible({ timeout: 60_000 });
+  const name = dialog.getByLabel('Theme name');
+  await expect(name).toHaveValue('Cinder default');
+  await expect(dialog).toContainText('give it a name of your own');
+  await name.fill('Harbor');
+  await name.press('Enter');
+  await expect(page.getByTestId('theme-name')).toHaveText('Harbor');
+  await expect(dialog.getByTestId('export-base')).toContainText('of “Harbor”');
+  // Exactly the two lines a person copies, with no stray indentation.
+  const usage = await dialog.getByTestId('export-css-usage').evaluate((node) => node.textContent);
+  expect(usage).toBe("import '@lostgradient/cinder';\nimport './harbor.css';");
+  await expect(dialog.getByTestId('export-css-usage-stylesheet')).toContainText(
+    "@import './harbor.css';",
+  );
+  await expect(dialog.getByTestId('export-source')).toContainText('harbor.cinder-theme.json');
+  // The long digest breaks inside the dialog instead of running off its edge.
+  const base = (await dialog.getByTestId('export-base').boundingBox())!;
+  const body = (await dialog.getByTestId('export-dialog').boundingBox())!;
+  expect(base.x + base.width).toBeLessThanOrEqual(body.x + body.width + 0.5);
+});

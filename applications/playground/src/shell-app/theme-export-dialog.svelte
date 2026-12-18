@@ -5,7 +5,7 @@
    * why not. Each file can be downloaded or copied; a clipboard that fails downloads the file
    * instead. Opening it changes no draft and writes no history entry.
    */
-  import { Button, Callout, Checkbox, Collapsible, Modal } from '@lostgradient/cinder';
+  import { Button, Callout, Checkbox, Collapsible, Input, Modal } from '@lostgradient/cinder';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import { copyOrDownload, downloadFile } from './theme-export-delivery.ts';
@@ -15,6 +15,8 @@
     takeExportSnapshot,
     type ExportSnapshot,
   } from './theme-export-snapshot.ts';
+  import { untrack } from 'svelte';
+
   import { defaultThemeEvaluator } from './theme-runtime-evaluator.ts';
 
   type Props = {
@@ -72,6 +74,8 @@
   $effect(() => {
     if (open) {
       acknowledged = false;
+      nameText = untrack(() => themeName);
+      nameError = undefined;
       void refresh();
     } else {
       snapshot = null;
@@ -95,8 +99,30 @@
   const baseLine = $derived(
     snapshot === null
       ? ''
-      : `Revision ${snapshot.revision} of “${snapshot.envelope.name}”, Cinder ${snapshot.envelope.base.packageVersion}, ${snapshot.envelope.base.sourceDigest}.`,
+      : `Made from revision ${snapshot.revision} of “${snapshot.envelope.name}”, on Cinder ${snapshot.envelope.base.packageVersion}.`,
   );
+
+  /*
+   * The files are named after the theme, so Export asks for the name (UX audit C6: an edited
+   * theme exported as "cinder-default-…" because nothing ever asked). Renaming here is the theme
+   * menu's Rename; the snapshot is taken again so the files carry the new name.
+   */
+  const STARTING_NAME = 'Cinder default';
+  let nameText = $state('');
+  let nameError = $state<string | undefined>(undefined);
+  const themeName = $derived(controller.draft?.envelope.name ?? '');
+
+  async function rename(): Promise<void> {
+    const id = controller.draft?.envelope.id;
+    if (id === undefined || nameText.trim() === themeName) return;
+    const result = controller.renameTheme(id, nameText);
+    if (!result.ok) {
+      nameError = result.message;
+      return;
+    }
+    nameError = undefined;
+    await refresh();
+  }
 </script>
 
 <Modal {open} title="Export theme" onDismiss={onClose} describedById="theme-export-intro">
@@ -106,6 +132,30 @@
       again later. Each file is made from the theme as it is now; after more changes, open Export
       again.
     </p>
+    <form
+      class="export__name"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void rename();
+      }}
+    >
+      <Input
+        id="theme-export-name"
+        label="Theme name"
+        description={themeName === STARTING_NAME
+          ? 'The files are named after it. It is still called Cinder default; give it a name of your own.'
+          : 'The files are named after it.'}
+        autocomplete="off"
+        value={nameText}
+        {...nameError === undefined ? {} : { error: nameError }}
+        onValueChange={(next) => {
+          nameText = next;
+          nameError = undefined;
+        }}
+        onblur={() => void rename()}
+        data-testid="export-name"
+      />
+    </form>
     {#if checking || plan === null || snapshot === null}
       <p>Checking…</p>
     {:else}
@@ -169,6 +219,20 @@
           {:else}
             <!-- What the file is for, in a sentence; the format's particulars fold away. -->
             <p>{plain.lead}</p>
+            {#if artifact.kind === 'css' && artifact.blockedReason === null && artifact.files[0] !== undefined}
+              <!-- The order is the whole instruction, so show it: Cinder first, then the theme. -->
+              <!-- From JavaScript or from a stylesheet (UX audit C6: only the import showed). -->
+              <p class="export__usage-label">From JavaScript:</p>
+              <pre class="export__usage" data-testid="export-css-usage"><code
+                  >import '@lostgradient/cinder';
+import './{artifact.files[0].filename}';</code
+                ></pre>
+              <p class="export__usage-label">From a stylesheet:</p>
+              <pre class="export__usage" data-testid="export-css-usage-stylesheet"><code
+                  >@import '@lostgradient/cinder/styles/index.css';
+@import './{artifact.files[0].filename}';</code
+                ></pre>
+            {/if}
             <Collapsible
               variant="flat"
               trigger="Details"
@@ -178,13 +242,6 @@
                 <p class="export__detail">{artifact.description}</p>
               {/snippet}
             </Collapsible>
-          {/if}
-          {#if artifact.kind === 'css' && artifact.blockedReason === null && artifact.files[0] !== undefined}
-            <!-- The order is the whole instruction, so show it: Cinder first, then the theme. -->
-            <pre class="export__usage" data-testid="export-css-usage"><code
-                >import '@lostgradient/cinder';
-import './{artifact.files[0].filename}';</code
-              ></pre>
           {/if}
           {#if artifact.blockedReason !== null}
             <!-- The banner above already says why and leads to Checks; the card does not
@@ -250,7 +307,10 @@ import './{artifact.files[0].filename}';</code
           {/snippet}
         </Collapsible>
       {/if}
-      <p class="export__base" data-testid="export-base">{baseLine}</p>
+      <p class="export__base" data-testid="export-base">
+        {baseLine}
+        <span class="export__digest">Base digest {snapshot.envelope.base.sourceDigest}</span>
+      </p>
     {/if}
   </div>
   {#snippet footer()}
@@ -284,13 +344,27 @@ import './{artifact.files[0].filename}';</code
   .export__usage {
     margin: 0;
     padding: var(--cinder-space-2) var(--cinder-space-3);
-    overflow-x: auto;
+    /* A long path wraps rather than hiding past the edge on a phone. */
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-surface-inset);
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
   }
   .export__intro,
+  .export__usage-label {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
+  /* The digest is one long word: it breaks anywhere rather than running off the dialog. */
+  .export__digest {
+    display: block;
+    font-family: var(--cinder-font-mono);
+    font-size: var(--cinder-text-code);
+    overflow-wrap: anywhere;
+  }
   .export__base,
   .export__status {
     color: var(--cinder-text-muted);
@@ -313,12 +387,18 @@ import './{artifact.files[0].filename}';</code
     padding: 0;
     list-style: none;
   }
+  /* The rows' own padding and hairline space them. */
+  .export__list {
+    gap: 0;
+  }
+  /* Flat rows split by a hairline, not cards inside the dialog (no boxes in boxes). */
   .export__item {
     display: grid;
     gap: 6px;
-    padding: 12px;
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-md);
+    padding-block: 12px;
+  }
+  .export__item + .export__item {
+    border-block-start: 1px solid var(--cinder-border-muted);
   }
   .export__item h3 {
     font-size: var(--cinder-text-md);

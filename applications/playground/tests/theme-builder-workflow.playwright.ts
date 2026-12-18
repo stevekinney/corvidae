@@ -205,7 +205,7 @@ test('6. exports source, CSS and portable output that match the preview', async 
 
   const acknowledge = dialog.getByLabel(/I have read the \d+ items/);
   if (await acknowledge.count()) await acknowledge.check();
-  const css = await downloadText(dialog, /^Download .*\.cinder-theme\.css$/);
+  const css = await downloadText(dialog, /^Download CSS, .*\.css$/);
   expect(css.text).toContain('@layer cinder-theme');
   // The import order is shown with the file's own name: Cinder first, then the theme.
   await expect(dialog.getByTestId('export-css-usage')).toHaveText(
@@ -299,7 +299,7 @@ test('7. applies a palette that passes the checks, then fixes a failing color an
 test('8. blocks the normal CSS export while errors remain, but never the source', async () => {
   const dialog = await openExport();
   await expect(dialog.getByTestId('export-css-blocked')).toBeVisible();
-  await expect(dialog.getByTestId('export-source')).toContainText('Cinder Theme v1');
+  await expect(dialog.getByTestId('export-source')).toContainText('Source file');
   const downloaded = await downloadText(dialog, /^Download .*\.cinder-theme\.json$/);
   exportedSource = downloaded.text;
   await dialog

@@ -87,7 +87,9 @@ function stylesheetProperties(snapshot: ExportSnapshot): ContextProperties {
 function cssFile(snapshot: ExportSnapshot): ReportFile {
   const { envelope } = snapshot;
   return {
-    filename: `${themeFileSlug(envelope.name)}-${envelope.id.slice(0, 8)}.cinder-theme.css`,
+    // Named after the theme alone (UX audit C6): "cinder-default-7fd54211.cinder-theme.css" read
+    // as Cinder's own file. Theme names are unique, so the name is enough.
+    filename: `${themeFileSlug(envelope.name)}.css`,
     mime: 'text/css',
     text: renderThemeStylesheet(stylesheetProperties(snapshot), {
       identity: `${envelope.name}, revision ${snapshot.revision}, Cinder ${envelope.base.packageVersion} ${envelope.base.sourceDigest}`,
@@ -184,7 +186,7 @@ export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): Ex
   const artifacts: ExportArtifact[] = [
     {
       kind: 'source',
-      title: 'Cinder Theme v1 source (JSON)',
+      title: 'Source file',
       description:
         'Lossless: the embedded Cinder base, your overrides and CSS-only edits, aliases intact. A Cinder format, not a standard DTCG document. Re-import it to get this theme back exactly.',
       caveat: validated ? null : 'Unvalidated',
@@ -194,7 +196,7 @@ export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): Ex
     },
     {
       kind: 'css',
-      title: 'Deployment CSS',
+      title: 'Theme CSS',
       description:
         'To use it, load this file after Cinder: import it after @lostgradient/cinder in your application, or link it after Cinder’s stylesheet. It is a stylesheet in the cinder-theme layer for all six contexts: root and descendant [data-theme], reduced motion and forced reduced motion. No reset or component rules. Font availability is environment-dependent.',
       caveat: null,
