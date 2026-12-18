@@ -14,7 +14,7 @@
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import Markdown from '../markdown/markdown.svelte';
   import Segment from '../segment/segment.svelte';
   import SegmentedControl from '../segmented-control/segmented-control.svelte';

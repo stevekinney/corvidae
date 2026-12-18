@@ -5,7 +5,7 @@
 <script lang="ts">
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { onDestroy, tick, untrack } from 'svelte';
-  import { default as Button } from '../button/index.ts';
+  import { default as Button } from '@lostgradient/button/components/button/index.ts';
   import { X } from '@lostgradient/foundation/components/icons/index.ts';
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';

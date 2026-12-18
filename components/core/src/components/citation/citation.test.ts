@@ -456,6 +456,8 @@ describe('Citation', () => {
   });
 
   test('composes Popover styles through the citation entry point', () => {
-    expect(stylesheet()).toContain("@import '../popover/popover.css';");
+    expect(stylesheet()).toContain(
+      "@import '@lostgradient/popover/components/popover/popover.css';",
+    );
   });
 });

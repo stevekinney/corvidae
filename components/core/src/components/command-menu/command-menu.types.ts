@@ -1,6 +1,6 @@
 import type { Snippet } from 'svelte';
 
-import type { PopoverPlacement } from '../popover/popover.types.ts';
+import type { PopoverPlacement } from '@lostgradient/popover/components/popover/popover.types.ts';
 
 export type CommandMenuTriggerMatch = {
   active: true;

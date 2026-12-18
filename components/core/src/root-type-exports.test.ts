@@ -115,7 +115,7 @@ test('root exports retain the component contract types formerly exposed through 
     import('./components/json-editor/index.ts').JsonEditorSchema
   >();
   expectTypeOf<import('./index.ts').CarouselSlideContext>().toEqualTypeOf<
-    import('./components/carousel/index.ts').CarouselSlideContext
+    import('@lostgradient/carousel/components/carousel/index.ts').CarouselSlideContext
   >();
   expectTypeOf<import('./index.ts').ConnectionIndicatorSchemaProps>().toEqualTypeOf<
     import('@lostgradient/connection-indicator/components/connection-indicator/index.ts').ConnectionIndicatorSchemaProps

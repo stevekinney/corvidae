@@ -46,14 +46,14 @@
       "id": "docked-sheet-actions-wrap-reverse",
       "decision": "In a docked phone sheet the footer actions share one row, the secondary actions at their own width and the confirmation filling the rest; when they do not fit one line the confirmation wraps above the others (flex-wrap: wrap-reverse).",
       "kind": "owner",
-      "source": "COR-2448 AC5; components/core/src/components/modal/modal.css; components/core/src/components/modal/modal-sheet.test.ts",
+      "source": "COR-2448 AC5; components/modal/src/components/modal/modal.css; components/examples/src/components/modal/modal-sheet.test.ts",
       "decidedBy": "owner",
       "decidedAt": "2026-11-17",
       "conditions": ["sheet: docked"],
       "subject": "Modal footer, ConfirmDialog actions",
       "meta": {
         "rows": [84],
-        "pinnedBy": "components/core/src/components/modal/modal-sheet.test.ts"
+        "pinnedBy": "components/examples/src/components/modal/modal-sheet.test.ts"
       }
     },
     {

@@ -33,14 +33,14 @@
     "block-size: 22rem",
     "border: 1px solid var(--cinder-border-muted)"
   ],
-  "components/core/src/components/modal/modal.fixture.svelte": [
+  "components/examples/src/components/modal/modal.fixture.svelte": [
     "border: 1px solid var(--cinder-border)",
     "border: 1px solid var(--cinder-border)",
     "max-width: 24rem",
     "min-block-size: 12rem",
     "min-width: 18rem"
   ],
-  "components/core/src/components/multi-select/multi-select-trailing.fixture.svelte": [
+  "components/examples/src/components/multi-select/multi-select-trailing.fixture.svelte": [
     "grid-template-columns: repeat(3, 16rem)",
     "inline-size: 12rem"
   ],

@@ -4,8 +4,8 @@
 
 <script lang="ts">
   import type { AlertDialogProps } from './alert-dialog.types.ts';
-  import Button from '../button/button.svelte';
-  import Modal from '../modal/modal.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
+  import Modal from '@lostgradient/modal/components/modal/modal.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   const descriptionId = $props.id();

@@ -18,7 +18,7 @@
   import Unplug from '@lucide/svelte/icons/unplug';
   import WifiOff from '@lucide/svelte/icons/wifi-off';
   import { tick } from 'svelte';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import { bannerPresetCopy, type BannerPreset } from './banner-presets.ts';
   import RelativeTime from '@lostgradient/relative-time/components/relative-time/relative-time.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';

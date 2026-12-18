@@ -222,7 +222,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/chat/src/lib/components/chat/artifact/artifact-panel.svelte': [
     { declaration: 'box-shadow: inset 0 -1px 0 var(--cinder-border-muted);', category: 'hairline' },
   ],
-  'components/core/src/components/button-group/button-group.css': [
+  'components/button/src/components/button-group/button-group.css': [
     { declaration: 'background: var(--cinder-border-strong);', category: 'hairline' },
   ],
   'components/core/src/components/matrix-chart/matrix-chart.css': [
@@ -291,7 +291,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'inspector-row',
     },
   ],
-  'components/core/src/components/modal/modal.css': [
+  'components/modal/src/components/modal/modal.css': [
     { declaration: 'background: var(--cinder-border-contrast);', category: 'area', audit: 'modal' },
   ],
   'components/drawer/src/components/drawer/drawer.css': [

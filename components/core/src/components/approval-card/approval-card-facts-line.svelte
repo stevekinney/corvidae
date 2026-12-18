@@ -2,7 +2,7 @@
   import Clock from '@lucide/svelte/icons/clock';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
-  import Badge from '../badge/badge.svelte';
+  import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
 
   type ApprovalCardFactsLineProps = {

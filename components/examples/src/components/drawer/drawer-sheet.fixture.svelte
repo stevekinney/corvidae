@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button } from '@lostgradient/cinder/components/button/index.ts';
+  import { Button } from '@lostgradient/button/components/button/index.ts';
   import { GroupedList } from '@lostgradient/cinder/components/grouped-list/index.ts';
   import { GroupedListItem } from '@lostgradient/cinder/components/grouped-list-item/index.ts';
   import { Drawer } from '@lostgradient/drawer/components/drawer/index.ts';

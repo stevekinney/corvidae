@@ -6,7 +6,7 @@
   import { getContext, setContext, untrack, type Snippet } from 'svelte';
 
   import type { SkeletonProps } from './skeleton.types.ts';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import TableBody from '../table-body/table-body.svelte';
   import TableCell from '../table-cell/table-cell.svelte';
   import TableHeaderCell from '../table-header-cell/table-header-cell.svelte';

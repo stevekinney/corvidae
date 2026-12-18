@@ -1,5 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../badge/badge.css';
+@import '@lostgradient/badge/components/badge/badge.css';
 @import '@lostgradient/grid/components/grid/grid.css';
 @import '@lostgradient/tooltip/components/tooltip/tooltip.css';
 

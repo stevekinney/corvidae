@@ -1,6 +1,6 @@
+import '@lostgradient/button/components/button/button.css';
 import '@lostgradient/textarea/components/textarea/textarea.css';
 import '@lostgradient/toolbar/components/toolbar/toolbar.css';
-import '../button/button.css';
 import '../markdown/markdown.css';
 import '../segmented-control/segmented-control.css';
 import './markdown-field.css';

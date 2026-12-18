@@ -147,7 +147,10 @@ describe('DropdownTrigger', () => {
 
     // The Button's icon-only rules square a compact trigger; the trigger's own face is squared
     // in dropdown.css at its height on each pointer.
-    const buttonCss = readFileSync(new URL('../button/button.css', import.meta.url), 'utf8');
+    const buttonCss = readFileSync(
+      new URL('../../../../button/src/components/button/button.css', import.meta.url),
+      'utf8',
+    );
     expect(buttonCss).toMatch(
       /\.cinder-button\[data-cinder-compact\]\[data-cinder-icon-only\] \{\s*min-width: var\(--_cinder-compact-control-height\);/,
     );

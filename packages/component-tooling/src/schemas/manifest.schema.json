@@ -320,7 +320,7 @@
           "sourceDirectory": {
             "type": "string",
             "description": "The directory the component lives in, relative to the repository root, with forward slashes. Core lists components that still live inside it and those in its family dependencies, so this is the one place a source link reads the location from.",
-            "examples": ["components/core/src/components/button"]
+            "examples": ["components/button/src/components/button"]
           },
           "artifacts": {
             "type": "object",

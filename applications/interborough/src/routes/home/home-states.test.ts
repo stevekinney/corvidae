@@ -238,7 +238,9 @@ describe('Home while it loads (02c, 02d)', () => {
       /\.cinder-skeleton-action-bar \{[^}]*block-size: var\(--_cinder-painted-height-sm\);/,
     );
     expect(
-      cinder(import.meta.resolve('@lostgradient/cinder/components/button/button.css')),
+      cinder(
+        import.meta.resolve('../../../../../components/button/src/components/button/button.css'),
+      ),
     ).toContain('min-height: var(--_cinder-painted-height-sm);');
     // The agent picker: a small Select, drawn at the small painted height, as its block is.
     const blocks = [

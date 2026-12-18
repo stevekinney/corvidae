@@ -214,7 +214,7 @@ describe('FindBar', () => {
   test('CSS sidecar imports composed primitive styles', () => {
     const css = readFileSync(new URL('./find-bar.css', import.meta.url), 'utf8');
 
-    expect(css).toContain("@import '../button/button.css';");
+    expect(css).toContain("@import '@lostgradient/button/components/button/button.css';");
     expect(css).toContain(
       "@import '@lostgradient/form-field/components/form-field/form-field.css';",
     );

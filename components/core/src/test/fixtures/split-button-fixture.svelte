@@ -1,7 +1,10 @@
 <script lang="ts">
-  import Button from '../../components/button/button.svelte';
-  import type { ButtonSize, ButtonVariant } from '../../components/button/button.types.ts';
-  import ButtonGroup from '../../components/button-group/button-group.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
+  import type {
+    ButtonSize,
+    ButtonVariant,
+  } from '@lostgradient/button/components/button/button.types.ts';
+  import ButtonGroup from '@lostgradient/button/components/button-group/button-group.svelte';
   import Dropdown from '../../components/dropdown/dropdown.svelte';
   import DropdownItem from '../../components/dropdown-item/dropdown-item.svelte';
   import DropdownMenu from '../../components/dropdown-menu/dropdown-menu.svelte';

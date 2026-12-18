@@ -13,7 +13,7 @@
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import EmptyState from '../empty-state/empty-state.svelte';
 
   let { state, class: className }: DiffViewProps = $props();

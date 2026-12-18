@@ -2,7 +2,7 @@
 @import '@lostgradient/calendar/components/calendar/calendar.css';
 @import '@lostgradient/grid/components/grid/grid.css';
 @import '@lostgradient/input/components/input/input.css';
-@import '../popover/popover.css';
+@import '@lostgradient/popover/components/popover/popover.css';
 
 @layer cinder.components {
   @media (any-pointer: coarse) {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import Sparkles from '@lucide/svelte/icons/sparkles';
 
-  import { Button } from '../button/index.ts';
+  import { Button } from '@lostgradient/button/components/button/index.ts';
   import { Banner } from './index.ts';
 </script>
 

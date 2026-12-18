@@ -1,6 +1,6 @@
 <script lang="ts">
   import DockedActionBar from '@lostgradient/docked-action-bar/components/docked-action-bar/docked-action-bar.svelte';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import Combobox from './combobox.svelte';
 
   // Enough two-line options that the list fills the sheet, so the sheet reaches its height cap.

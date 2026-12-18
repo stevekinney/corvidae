@@ -15,7 +15,7 @@
 
   import DurationField from '../duration-field/duration-field.svelte';
   import FormSection from '@lostgradient/form-section/components/form-section/form-section.svelte';
-  import NumberInput from '../number-input/number-input.svelte';
+  import NumberInput from '@lostgradient/number-input/components/number-input/number-input.svelte';
   import Segment from '../segment/segment.svelte';
   import SegmentedControl from '../segmented-control/segmented-control.svelte';
   import SettingRow from '../setting-row/setting-row.svelte';

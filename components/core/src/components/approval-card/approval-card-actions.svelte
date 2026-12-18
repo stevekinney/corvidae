@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
   // Load JsonEditor first to preserve the order its styles and InlineConfirm's Button styles enter the layer.
   import { default as JsonEditor } from '../json-editor/index.ts';

@@ -1,5 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../popover/popover.css';
+@import '@lostgradient/popover/components/popover/popover.css';
 @layer cinder.components {
   .cinder-citation {
     /* A Citation can be a flex item in chat source rows. `inline` blockifies to a zero-width flex

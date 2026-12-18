@@ -26,7 +26,7 @@
   import type { StackedListItemProps } from './stacked-list-item.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import { Dropdown } from '../dropdown/index.ts';
 
   let {

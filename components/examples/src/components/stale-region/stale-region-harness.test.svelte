@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Button from '@lostgradient/cinder/components/button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
   import Dropdown from '@lostgradient/cinder/components/dropdown/dropdown.svelte';
   import DropdownItem from '@lostgradient/cinder/components/dropdown-item/dropdown-item.svelte';

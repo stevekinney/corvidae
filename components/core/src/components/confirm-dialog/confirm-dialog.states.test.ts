@@ -31,7 +31,10 @@ if (typeof HTMLDialogElement !== 'undefined') {
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { createRawSnippet, tick } = await import('svelte');
 const { default: ConfirmDialog } = await import('./confirm-dialog.svelte');
-const modalStylesheet = readFileSync(new URL('../modal/modal.css', import.meta.url), 'utf8');
+const modalStylesheet = readFileSync(
+  new URL('../../../../modal/src/components/modal/modal.css', import.meta.url),
+  'utf8',
+);
 
 afterEach(() => {
   cleanup();

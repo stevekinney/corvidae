@@ -895,8 +895,8 @@
         "src/test/fixtures/code-block-bundle-no-highlighter.ts",
         "src/test/fixtures/code-highlighter-context-fixture.svelte",
         "src/test/fixtures/command-palette-fixture.svelte",
-        "src/test/fixtures/dropdown-compound-fixture.svelte",
         "src/test/fixtures/dropdown-direction-fixture.svelte",
+        "src/test/fixtures/dropdown-trigger-header-fixture.svelte",
         "src/test/fixtures/form-field-context-probe.svelte",
         "src/test/fixtures/form-field-file-upload-fixture.svelte",
         "src/test/fixtures/form-field-multi-select-fixture.svelte",
@@ -1043,6 +1043,7 @@
       ],
       "dependencies": ["button", "foundation", "portal"],
       "modules": [
+        "src/test/fixtures/dropdown-compound-fixture.svelte",
         "src/test/fixtures/dropdown-item-check-fixture.svelte",
         "src/test/fixtures/dropdown-item-polymorphic-fixture.svelte",
         "src/test/fixtures/dropdown-item-radio-fixture.svelte",
@@ -1824,7 +1825,7 @@
       "layer": 5,
       "components": ["page-header"],
       "dependencies": ["button", "dropdown", "foundation", "tooltip"],
-      "modules": ["src/test/fixtures/dropdown-trigger-header-fixture.svelte"]
+      "modules": []
     },
     "pagination": {
       "kind": "family",
@@ -2643,36 +2644,6 @@
       "because": "it needs \"core\", which depends on \"chart\" (src/components/area-chart/area-chart.test.ts -> src/index.ts)"
     },
     {
-      "file": "src/components/avatar-group/avatar-group.test.ts",
-      "from": "avatar-group",
-      "to": "core",
-      "because": "it needs \"core\", which depends on \"avatar-group\" (src/components/avatar-group/avatar-group.test.ts -> src/index.ts)"
-    },
-    {
-      "file": "src/components/badge/badge.types.test.ts",
-      "from": "badge",
-      "to": "core",
-      "because": "it needs \"core\", which depends on \"badge\" (src/components/badge/badge.types.test.ts -> src/index.ts)"
-    },
-    {
-      "file": "src/components/button-group/button-group-fixtures.ts",
-      "from": "button",
-      "to": "core",
-      "because": "it imports or builds src/components/button-group/button-group-joins.fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/button-group/button-group-joins.fixture.svelte",
-      "from": "button",
-      "to": "core",
-      "because": "it needs \"dropdown\", which depends on \"button\" (src/components/button-group/button-group-joins.fixture.svelte -> src/components/dropdown/index.ts)"
-    },
-    {
-      "file": "src/components/button-group/button-group.field.test.ts",
-      "from": "button",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/input-button-group-fixture.svelte, which core owns"
-    },
-    {
       "file": "src/components/code-block/code-block.bundle.test.ts",
       "from": "code-block",
       "to": "core",
@@ -2739,46 +2710,16 @@
       "because": "it imports or builds src/test/fixtures/table-fixture.svelte, which core owns"
     },
     {
-      "file": "src/components/dropdown-group/dropdown-group.test.ts",
-      "from": "dropdown",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/dropdown-compound-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/dropdown-item/dropdown-item.test.ts",
-      "from": "dropdown",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/dropdown-compound-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/dropdown-label/dropdown-label.test.ts",
-      "from": "dropdown",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/dropdown-compound-fixture.svelte, which core owns"
-    },
-    {
       "file": "src/components/dropdown-menu/dropdown-menu.test.ts",
       "from": "dropdown",
       "to": "core",
-      "because": "it imports or builds src/test/fixtures/dropdown-compound-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/dropdown-separator/dropdown-separator.test.ts",
-      "from": "dropdown",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/dropdown-compound-fixture.svelte, which core owns"
+      "because": "it imports or builds src/test/fixtures/dropdown-direction-fixture.svelte, which core owns"
     },
     {
       "file": "src/components/dropdown-trigger/dropdown-trigger.test.ts",
       "from": "dropdown",
       "to": "core",
-      "because": "it imports or builds src/test/fixtures/dropdown-compound-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/dropdown/dropdown.test.ts",
-      "from": "dropdown",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/dropdown-compound-fixture.svelte, which core owns"
+      "because": "it imports or builds src/test/fixtures/dropdown-trigger-header-fixture.svelte, which core owns"
     },
     {
       "file": "src/components/file-upload/file-upload.test.ts",
@@ -2791,24 +2732,6 @@
       "from": "json-diff-viewer",
       "to": "core",
       "because": "it needs \"core\", which depends on \"json-diff-viewer\" (src/components/json-diff-viewer/json-diff-viewer.test.ts -> src/index.ts)"
-    },
-    {
-      "file": "src/components/modal/modal-sheet.test.ts",
-      "from": "modal",
-      "to": "core",
-      "because": "it needs \"confirm-dialog\", which depends on \"modal\" (src/components/modal/modal-sheet.test.ts -> src/components/confirm-dialog/confirm-dialog.svelte)"
-    },
-    {
-      "file": "src/components/multi-select/multi-select.test.ts",
-      "from": "multi-select",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/form-field-multi-select-fixture.svelte, which core owns"
-    },
-    {
-      "file": "src/components/popover/popover-sheet.test.ts",
-      "from": "popover",
-      "to": "core",
-      "because": "it imports or builds src/test/fixtures/dropdown-compound-fixture.svelte, which core owns"
     },
     {
       "file": "src/components/run-step-timeline/run-step-timeline.test.ts",
@@ -2919,13 +2842,13 @@
       "because": "tests of command-menu, command-palette import it"
     },
     {
-      "file": "src/test/fixtures/dropdown-compound-fixture.svelte",
+      "file": "src/test/fixtures/dropdown-direction-fixture.svelte",
       "from": "by-imports",
       "to": "core",
-      "because": "tests of dropdown, popover import it"
+      "because": "no one family can mount everything it needs"
     },
     {
-      "file": "src/test/fixtures/dropdown-direction-fixture.svelte",
+      "file": "src/test/fixtures/dropdown-trigger-header-fixture.svelte",
       "from": "by-imports",
       "to": "core",
       "because": "no one family can mount everything it needs"

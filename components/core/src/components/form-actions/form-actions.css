@@ -1,6 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '@lostgradient/alert/components/alert/alert.css';
-@import '../button/button.css';
+@import '@lostgradient/button/components/button/button.css';
 
 @layer cinder.components {
   /* ========================================

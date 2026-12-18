@@ -15,7 +15,7 @@
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import DecisionDeckCard from './decision-deck-card.svelte';
   import {
     isVerticalGesture,

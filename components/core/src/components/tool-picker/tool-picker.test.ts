@@ -664,6 +664,6 @@ describe('ToolPicker styles', () => {
     expect(heading.has('border-block')).toBe(false);
     expect(css).toMatch(/\.cinder-tool-picker__group-heading \{[^}]*position: sticky/);
     expect(css).toMatch(/\.cinder-tool-picker__list \{[^}]*overflow-y: auto/);
-    expect(css).toContain("@import '../modal/modal.css'");
+    expect(css).toContain("@import '@lostgradient/modal/components/modal/modal.css'");
   });
 });

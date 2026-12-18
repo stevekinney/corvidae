@@ -9,7 +9,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { formatNumber } from '@lostgradient/foundation/utilities/format-number.ts';
   import { useIntersection } from '@lostgradient/foundation/utilities/use-intersection.svelte.ts';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
 
   let {

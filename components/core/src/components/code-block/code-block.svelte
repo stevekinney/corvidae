@@ -12,7 +12,7 @@
   import { overflowFadeEdges } from '@lostgradient/foundation/utilities/attachments.ts';
   import { IDENTIFIER_ACRONYMS } from '@lostgradient/foundation/utilities/humanize-identifier.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
-  import CopyButton from '../copy-button/copy-button.svelte';
+  import CopyButton from '@lostgradient/copy-button/components/copy-button/copy-button.svelte';
   import {
     allowBreaksAtPunctuation,
     annotationToneClass,

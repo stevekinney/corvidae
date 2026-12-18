@@ -9,7 +9,8 @@ setupHappyDom();
 const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
 const { default: VideoPlayer } = await import('./video-player.svelte');
 const { default: AudioPlayer } = await import('../audio-player/audio-player.svelte');
-const { default: ShareCard } = await import('../share-card/share-card.svelte');
+const { default: ShareCard } =
+  await import('@lostgradient/share-card/components/share-card/share-card.svelte');
 
 afterEach(() => {
   cleanup();

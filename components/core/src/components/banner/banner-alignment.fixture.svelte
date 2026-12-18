@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button } from '../button/index.ts';
+  import { Button } from '@lostgradient/button/components/button/index.ts';
   import { Banner } from './index.ts';
 
   // A fixed age, so the generated copy does not change between runs.

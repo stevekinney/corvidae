@@ -305,7 +305,7 @@ export function fixtureBatch(revision: string, sources: Record<string, string>) 
   return { [`cat-file --batch${input}`]: reply(stdout) };
 }
 
-export const BUTTON_FIXTURE = 'components/core/src/components/button/button-fixtures.ts';
+export const BUTTON_FIXTURE = 'components/button/src/components/button/button-fixtures.ts';
 export const ACCORDION_FIXTURE =
   'components/accordion/src/components/accordion/accordion-fixtures.ts';
 export const VALID_FIXTURE = "export default [{ name: 'primary', props: { label: 'Café' } }];";

@@ -43,7 +43,7 @@ describe('classifyCaptureInput', () => {
   test.each<[string, CaptureInputClass]>([
     ['applications/interborough/src/application/view-states-walk.test.ts', 'unit-test'],
     ['applications/interborough/src/routes/agent-editor/agent-editor-page.test.ts', 'unit-test'],
-    ['components/core/src/components/button/button.test.ts', 'unit-test'],
+    ['components/button/src/components/button/button.test.ts', 'unit-test'],
     ['applications/interborough/src/application/views.ts', 'runtime-source'],
     [
       'applications/interborough/src/routes/agent-editor/agent-editor-page.svelte',
@@ -59,7 +59,7 @@ describe('classifyCaptureInput', () => {
     ['applications/interborough/tests/e2e/agent-support.ts', 'playwright-setup'],
     ['applications/interborough/playwright.config.ts', 'playwright-setup'],
     ['applications/interborough/fixtures/sample-now.ts', 'fixture'],
-    ['components/core/src/components/button/button-fixtures.ts', 'fixture'],
+    ['components/button/src/components/button/button-fixtures.ts', 'fixture'],
     ['applications/interborough/tsconfig.json', 'build-config'],
     ['applications/interborough/svelte.config.ts', 'build-config'],
     ['turbo.json', 'build-config'],
@@ -82,7 +82,7 @@ describe('classifyCaptureInput', () => {
 // bound to the verified fixture report, or by both (owner decision, 2026-12-16, COR-3158). The
 // end-to-end cases are in `landing-evidence.integration.test.ts`; these hold the receipt rule.
 describe('reviewWitnessProblem', () => {
-  const component = 'components/core/src/components/button/button.svelte';
+  const component = 'components/button/src/components/button/button.svelte';
   const other = 'components/core/src/components/data-grid/_internal/column-model.svelte.ts';
   const application = 'applications/interborough/src/routes/schedules/page.svelte';
   const capture = ['applications/interborough/tests/e2e/schedules.spec.ts'];

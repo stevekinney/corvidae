@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button } from '../button/index.ts';
+  import { Button } from '@lostgradient/button/components/button/index.ts';
   import { SectionHeading } from '@lostgradient/section-heading/components/section-heading/index.ts';
   import ListDetail from './list-detail.svelte';
 

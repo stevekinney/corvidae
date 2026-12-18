@@ -301,7 +301,10 @@ describe('JsonDiffViewer markers and accessibility', () => {
       expect(rule?.[2]).toContain('margin-block-start: calc(var(--cinder-space-3) * 2)');
       // Padding on every control's item or row is what the rule replaced.
       expect(css).not.toMatch(/padding-block: var\(--cinder-space-3\)/);
-      const buttonCss = readFileSync(new URL('../button/button.css', import.meta.url), 'utf8');
+      const buttonCss = readFileSync(
+        new URL('../../../../button/src/components/button/button.css', import.meta.url),
+        'utf8',
+      );
       expect(buttonCss).toContain('@media (any-pointer: coarse)');
     });
 

@@ -30,7 +30,7 @@
   import { tick } from 'svelte';
   import { getSortableContext } from '@lostgradient/foundation/utilities/sortable-controller.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import Button from './button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import { ArrowDown, ArrowUp } from '@lostgradient/foundation/components/icons/index.ts';
 
   let {

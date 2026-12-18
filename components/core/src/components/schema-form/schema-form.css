@@ -5,7 +5,7 @@
 @import '../setting-row/setting-row.css';
 @import '@lostgradient/tag-input/components/tag-input/tag-input.css';
 /* A secret's key is drawn with Text (truncate="middle"). */
-@import '../text/text.css';
+@import '@lostgradient/text/components/text/text.css';
 /* A secret field whose keys failed to load is ErrorState's one row. */
 @import '../error-state/error-state.css';
 

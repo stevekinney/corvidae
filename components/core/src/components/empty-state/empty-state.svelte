@@ -6,7 +6,7 @@
   import type { EmptyStateProps } from './empty-state.types.ts';
   import { Check, Funnel, Plug, Search, TriangleAlert } from '@lucide/svelte';
 
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import { phoneViewport } from '@lostgradient/foundation/_internal/phone-viewport.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 

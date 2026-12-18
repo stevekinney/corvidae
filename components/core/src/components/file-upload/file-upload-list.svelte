@@ -3,7 +3,7 @@
   import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
   import XIcon from '@lucide/svelte/icons/x';
 
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import Progress from '@lostgradient/progress/components/progress/progress.svelte';
   import { formatBytes } from '@lostgradient/foundation/utilities/format-bytes.ts';
   import { fileTypeIcon } from './file-upload-utilities.ts';

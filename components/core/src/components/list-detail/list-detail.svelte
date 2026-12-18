@@ -18,7 +18,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
-  import { Button } from '../button/index.ts';
+  import { Button } from '@lostgradient/button/components/button/index.ts';
   import { DataList } from '../data-list/index.ts';
   import { EmptyState } from '../empty-state/index.ts';
   import { ChevronLeft } from '@lostgradient/foundation/components/icons/index.ts';

@@ -12,7 +12,7 @@
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import Self from './_json-diff-viewer-level.svelte';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import { formatNumber } from '@lostgradient/foundation/utilities/format-number.ts';
   import {
     JSON_DIFF_PAGE_SIZE,

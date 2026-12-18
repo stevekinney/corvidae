@@ -34,9 +34,9 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { copyToClipboard } from '@lostgradient/foundation/utilities/clipboard.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import Input from '@lostgradient/input/components/input/input.svelte';
-  import SearchField from '../search-field/search-field.svelte';
+  import SearchField from '@lostgradient/search-field/components/search-field/search-field.svelte';
   import Toolbar from '@lostgradient/toolbar/components/toolbar/toolbar.svelte';
   import ToolbarGroup from '@lostgradient/toolbar/components/toolbar/toolbar-group.svelte';
   import ToolbarSpacer from '@lostgradient/toolbar/components/toolbar/toolbar-spacer.svelte';

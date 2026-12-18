@@ -822,7 +822,10 @@ describe('FilterBar select facets (row 45u)', () => {
   });
 
   test('an option marked code is drawn in the code face in the open list and on the control, and the clearing row is not (cinder#1634)', async () => {
-    const textCss = readFileSync(new URL('../text/text.css', import.meta.url), 'utf8');
+    const textCss = readFileSync(
+      new URL('../../../../text/src/components/text/text.css', import.meta.url),
+      'utf8',
+    );
     expect(
       declarationsFor(textCss, ".cinder-text[data-cinder-variant='code']").get('font-family'),
     ).toBe('var(--cinder-font-mono)');

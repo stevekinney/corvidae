@@ -795,7 +795,10 @@ describe('Skeleton grouped variant', () => {
       /\.cinder-skeleton-action-bar \{[^}]*block-size: var\(--_cinder-painted-height-sm\)/,
     );
     expect(css).not.toMatch(/\.cinder-skeleton-action-bar \{[^}]*--cinder-button-height-sm/);
-    const button = readFileSync(new URL('../button/button.css', import.meta.url), 'utf8');
+    const button = readFileSync(
+      new URL('../../../../button/src/components/button/button.css', import.meta.url),
+      'utf8',
+    );
     expect(button).toContain('min-height: var(--_cinder-painted-height-sm);');
     // The row measures its own width at GroupedListItem's threshold, never the viewport's.
     expect(css).toMatch(

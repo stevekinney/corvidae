@@ -16,7 +16,7 @@ describe('ZoomPanViewer', () => {
         '@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;',
       ),
     ).toBe(true);
-    expect(css).toContain("@import '../button/button.css';");
+    expect(css).toContain("@import '@lostgradient/button/components/button/button.css';");
   });
 
   test('renders content and named controls', () => {

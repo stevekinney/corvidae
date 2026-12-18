@@ -1095,7 +1095,7 @@ describe('DateRangeField', () => {
       expect(css).toContain('cinder-date-range-field');
       expect(css).toContain("@import '@lostgradient/calendar/components/calendar/calendar.css'");
       expect(css).toContain("@import '@lostgradient/input/components/input/input.css'");
-      expect(css).toContain("@import '../popover/popover.css'");
+      expect(css).toContain("@import '@lostgradient/popover/components/popover/popover.css'");
       expect(css).toContain('@layer cinder.components');
     });
   });

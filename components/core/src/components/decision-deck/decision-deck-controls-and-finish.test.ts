@@ -14,7 +14,9 @@ const { fireEvent, render } = await import('@testing-library/svelte');
 const { default: DecisionDeck } = await import('./decision-deck.svelte');
 
 const css = await Bun.file(new URL('./decision-deck.css', import.meta.url)).text();
-const buttonCss = await Bun.file(new URL('../button/button.css', import.meta.url)).text();
+const buttonCss = await Bun.file(
+  new URL('../../../../button/src/components/button/button.css', import.meta.url),
+).text();
 
 const items = [
   { id: 'receipts', title: 'Archive receipts' },

@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import Badge from '../badge/badge.svelte';
+  import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import Grid from '@lostgradient/grid/components/grid/grid.svelte';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';

@@ -6,10 +6,10 @@
   import { untrack } from 'svelte';
 
   import type { ConfirmDialogProps } from './confirm-dialog.types.ts';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import Callout from '@lostgradient/callout/components/callout/callout.svelte';
   import Input from '@lostgradient/input/components/input/input.svelte';
-  import Modal from '../modal/modal.svelte';
+  import Modal from '@lostgradient/modal/components/modal/modal.svelte';
   import Skeleton from '../skeleton/skeleton.svelte';
   import { DIALOG_SHEET_BREAKPOINT } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';

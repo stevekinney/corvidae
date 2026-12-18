@@ -6,7 +6,7 @@
 <script lang="ts">
   import { describeDuration } from '../duration-field/duration-units.ts';
   import StatusDot from '@lostgradient/status-dot/components/status-dot/status-dot.svelte';
-  import Text from '../text/text.svelte';
+  import Text from '@lostgradient/text/components/text/text.svelte';
   import {
     choiceBranchForValue,
     isConcealedSchema,

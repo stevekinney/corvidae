@@ -2099,7 +2099,7 @@ describe('CSS snapshot', () => {
       'utf8',
     ) as string;
 
-    expect(css).toContain("@import '../badge/badge.css';");
+    expect(css).toContain("@import '@lostgradient/badge/components/badge/badge.css';");
     expect(css).toContain(
       "@import '@lostgradient/collapsible/components/collapsible/collapsible.css';",
     );

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { default as CopyButton } from '../copy-button/index.ts';
+  import { default as CopyButton } from '@lostgradient/copy-button/components/copy-button/index.ts';
 
   import {
     isOpaqueForFormat,

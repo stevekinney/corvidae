@@ -20,7 +20,7 @@ describe('InlineConfirm', () => {
         '@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;',
       ),
     ).toBe(true);
-    expect(css).toContain("@import '../button/button.css';");
+    expect(css).toContain("@import '@lostgradient/button/components/button/button.css';");
   });
 
   test('the X leaves the actions row its existing alignment and gap (COR-2825)', () => {

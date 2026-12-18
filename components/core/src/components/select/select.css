@@ -1,6 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 /* An option marked `code` draws its label with Text (truncate="middle"). */
-@import '../text/text.css';
+@import '@lostgradient/text/components/text/text.css';
 @layer cinder.components {
   /* ========================================
  * SELECT

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button } from '../button/index.ts';
+  import { Button } from '@lostgradient/button/components/button/index.ts';
   import { Banner } from './index.ts';
 
   const loadedAt = new Date('2026-01-01T12:00:00Z');

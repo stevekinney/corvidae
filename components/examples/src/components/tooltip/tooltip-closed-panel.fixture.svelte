@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Button from '@lostgradient/cinder/components/button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import { Tooltip } from '@lostgradient/tooltip/components/tooltip/index.ts';
 </script>
 

@@ -70,7 +70,7 @@
 
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import Badge from '../badge/badge.svelte';
+  import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import CodeBlock from '../code-block/code-block.svelte';
   import Collapsible from '@lostgradient/collapsible/components/collapsible/collapsible.svelte';
   import RunStepBranchDisclosure from './run-step-branch-disclosure.svelte';

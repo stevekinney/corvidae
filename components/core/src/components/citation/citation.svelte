@@ -11,7 +11,7 @@
     useViewportBelow,
   } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import { default as Popover } from '../popover/index.ts';
+  import { default as Popover } from '@lostgradient/popover/components/popover/index.ts';
 
   import { resolveCitationLink } from './citation-link.ts';
   import type { CitationProps, CitationSource } from './citation.types.ts';

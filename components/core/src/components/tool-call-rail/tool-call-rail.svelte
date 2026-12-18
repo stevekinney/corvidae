@@ -26,8 +26,8 @@
     planFold,
     summarizeFoldedNames,
   } from '@lostgradient/foundation/utilities/fold-middle.ts';
-  import Badge from '../badge/badge.svelte';
-  import CopyButton from '../copy-button/copy-button.svelte';
+  import Badge from '@lostgradient/badge/components/badge/badge.svelte';
+  import CopyButton from '@lostgradient/copy-button/components/copy-button/copy-button.svelte';
   import Spinner from '@lostgradient/spinner/components/spinner/spinner.svelte';
   import Timeline from '../timeline/timeline.svelte';
   import type { TimelineEntry } from '../timeline/timeline.types.ts';

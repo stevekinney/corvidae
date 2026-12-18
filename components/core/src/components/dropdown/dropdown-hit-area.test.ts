@@ -49,7 +49,9 @@ describe('Dropdown trigger hit area', () => {
   // `data-cinder-hit-target="44"`; `dropdown-trigger-split-button.test.ts` asserts the trigger
   // renders that attribute.
   test('a Button-faced trigger under a coarse pointer takes button.css’s no-space 44px hit area', async () => {
-    const buttonCss = await Bun.file(new URL('../button/button.css', import.meta.url)).text();
+    const buttonCss = await Bun.file(
+      new URL('../../../../button/src/components/button/button.css', import.meta.url),
+    ).text();
     const buttonCoarse = buttonCss.slice(buttonCss.indexOf('@media (any-pointer: coarse) {'));
     const rule =
       /\.cinder-button\[data-cinder-hit-target='44'\]::before \{([^}]*)\}/u.exec(

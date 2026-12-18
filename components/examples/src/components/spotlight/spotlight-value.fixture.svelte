@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Badge from '@lostgradient/cinder/components/badge/badge.svelte';
+  import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import Spotlight from '@lostgradient/spotlight/components/spotlight/spotlight.svelte';
 </script>
 

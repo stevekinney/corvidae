@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { tick } from 'svelte';
 import type { KeyValueEntry } from './key-value-editor.types.ts';
 setupHappyDom();
-const buttonModule = await import('../button/index.ts');
+const buttonModule = await import('@lostgradient/button/components/button/index.ts');
 const gridModule = await import('@lostgradient/grid/components/grid/index.ts');
 const inputModule = await import('@lostgradient/input/components/input/index.ts');
 mock.module('@lostgradient/cinder', () => buttonModule);
@@ -223,7 +223,7 @@ describe('KeyValueEditor', () => {
   test('entry point imports only styles used by the rendered composition', () => {
     const entry = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
     expect(entry).toContain("import '@lostgradient/input/components/input/input.css';");
-    expect(entry).toContain("import '../button/button.css';");
+    expect(entry).toContain("import '@lostgradient/button/components/button/button.css';");
     expect(entry).not.toContain('secret-value-field.css');
     expect(entry).not.toContain('grid.css');
   });
@@ -244,9 +244,9 @@ describe('KeyValueEditor', () => {
   test('composes primitives through public component subpaths', async () => {
     const source = await Bun.file(new URL('./key-value-editor.svelte', import.meta.url)).text();
     expect(source).toContain("from '@lostgradient/input/components/input/index.ts';");
-    expect(source).toContain("from '../button/index.ts';");
+    expect(source).toContain("from '@lostgradient/button/components/button/index.ts';");
     expect(source).not.toContain("from '@lostgradient/input/components/input/input.svelte'");
-    expect(source).not.toContain("from '../button/button.svelte'");
+    expect(source).not.toContain("from '@lostgradient/button/components/button/button.svelte'");
   });
 
   // COR-504: row identity (KeyValueEntry.id) is immutable and independent of

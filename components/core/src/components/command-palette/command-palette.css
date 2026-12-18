@@ -3,7 +3,7 @@
  * importing `cinder/command-palette` brings in CommandItem styles. */
 @import '../command-item/command-item.css';
 /* The sheet form's Close button. */
-@import '../button/button.css';
+@import '@lostgradient/button/components/button/button.css';
 
 @layer cinder.components {
   /* ========================================

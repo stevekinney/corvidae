@@ -1,6 +1,9 @@
+import type {
+  ButtonSize,
+  ButtonVariant,
+} from '@lostgradient/button/components/button/button.types.ts';
 import type { Snippet } from 'svelte';
 import type { HTMLButtonAttributes } from 'svelte/elements';
-import type { ButtonSize, ButtonVariant } from '../button/button.types.ts';
 export type DropdownTriggerProps = Omit<HTMLButtonAttributes, 'class'> & {
   /** Additional class names merged with the component's root class. */
   class?: string;

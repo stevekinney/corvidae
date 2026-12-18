@@ -1,7 +1,7 @@
 <script lang="ts">
   import Hourglass from '@lucide/svelte/icons/hourglass';
 
-  import { Badge } from '../badge/index.ts';
+  import { Badge } from '@lostgradient/badge/components/badge/index.ts';
   import { DataList } from '../data-list/index.ts';
   import { StatusDot } from '@lostgradient/status-dot/components/status-dot/index.ts';
   import { StackedListItem } from './index.ts';

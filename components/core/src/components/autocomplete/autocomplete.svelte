@@ -15,7 +15,7 @@
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import Popover from '../popover/popover.svelte';
+  import Popover from '@lostgradient/popover/components/popover/popover.svelte';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
 
   let {

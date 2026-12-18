@@ -7,7 +7,8 @@ setupHappyDom();
 
 const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
 const { default: VideoThumbnail } = await import('./video-thumbnail.svelte');
-const { default: GridListItem } = await import('../grid-list-item/grid-list-item.svelte');
+const { default: GridListItem } =
+  await import('@lostgradient/grid-list/components/grid-list-item/grid-list-item.svelte');
 const { createRawSnippet, flushSync, mount, unmount } = await import('svelte');
 const { applyReducedMotionPreference } =
   await import('@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts');

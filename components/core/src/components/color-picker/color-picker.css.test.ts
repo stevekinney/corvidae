@@ -100,13 +100,17 @@ test('the preview swatch shares the first format row and its height', () => {
 });
 
 test('composed color controls aggregate their dependency styles for à-la-carte consumers', () => {
-  expect(colorFieldCss).not.toContain("@import '../button/button.css'");
+  expect(colorFieldCss).not.toContain(
+    "@import '@lostgradient/button/components/button/button.css'",
+  );
   expect(colorFieldCss).toContain("@import '../color-picker/color-picker.css'");
-  expect(colorFieldCss).toContain("@import '../popover/popover.css'");
+  expect(colorFieldCss).toContain("@import '@lostgradient/popover/components/popover/popover.css'");
   expect(colorPickerCss).toContain(
     "@import '@lostgradient/color-swatch-picker/components/color-swatch-picker/color-swatch-picker.css'",
   );
-  expect(colorPickerCss).toContain("@import '../copy-button/copy-button.css'");
+  expect(colorPickerCss).toContain(
+    "@import '@lostgradient/copy-button/components/copy-button/copy-button.css'",
+  );
 });
 const colorSwatchPickerCss = loadCss('../color-swatch-picker/color-swatch-picker.css');
 

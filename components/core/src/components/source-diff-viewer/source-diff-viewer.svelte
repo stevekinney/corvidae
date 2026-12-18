@@ -25,7 +25,7 @@
   import { flushSync, tick, untrack } from 'svelte';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import {
     buildLineSelection,
     commentableSidesForLine,

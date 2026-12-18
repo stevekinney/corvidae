@@ -32,10 +32,10 @@
     formatRelativeTime,
     formatTimeOfDay,
   } from '@lostgradient/foundation/utilities/format-date.ts';
-  import Badge from '../badge/badge.svelte';
+  import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import Card from '@lostgradient/card/components/card/card.svelte';
   import CodeBlock from '../code-block/code-block.svelte';
-  import CopyButton from '../copy-button/copy-button.svelte';
+  import CopyButton from '@lostgradient/copy-button/components/copy-button/copy-button.svelte';
   import Link from '@lostgradient/link/components/link/link.svelte';
   import PayloadInspector from '../payload-inspector/payload-inspector.svelte';
   import SourceDiffViewer from '../source-diff-viewer/source-diff-viewer.svelte';

@@ -15,10 +15,13 @@
     resolveActionSize,
     resolveActionVariant,
   } from '@lostgradient/foundation/_internal/action-emphasis-context.ts';
-  import { getButtonGroupContext } from '../../_internal/button-group-context.ts';
+  import { getButtonGroupContext } from '@lostgradient/button/_internal/button-group-context.ts';
   import { CONTROL_SIZE_NAMES } from '@lostgradient/foundation/_internal/control-size-names.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import type { ButtonSize, ButtonVariant } from '../button/button.types.ts';
+  import type {
+    ButtonSize,
+    ButtonVariant,
+  } from '@lostgradient/button/components/button/button.types.ts';
   import {
     getDropdownContext,
     getDropdownRegisterTrigger,

@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import CopyButton from '../copy-button/copy-button.svelte';
+  import CopyButton from '@lostgradient/copy-button/components/copy-button/copy-button.svelte';
   import { splitValue } from './copyable-value-parts.ts';
   import type { CopyableValueProps } from './copyable-value.types.ts';
 

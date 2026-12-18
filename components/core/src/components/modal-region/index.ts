@@ -1,6 +1,6 @@
-import '../button/button.css';
+import '@lostgradient/button/components/button/button.css';
+import '@lostgradient/modal/components/modal/modal.css';
 import '../confirm-dialog/confirm-dialog.css';
-import '../modal/modal.css';
 import ModalRegion from './modal-region.svelte';
 export default ModalRegion;
 export { useModal } from '@lostgradient/foundation/utilities/use-modal.ts';

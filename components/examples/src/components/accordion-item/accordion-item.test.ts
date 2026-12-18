@@ -13,7 +13,7 @@ setupHappyDom();
 const { render, fireEvent, within } = await import('@testing-library/svelte');
 const { default: Accordion } =
   await import('@lostgradient/accordion/components/accordion/accordion.svelte');
-const { default: Badge } = await import('@lostgradient/cinder/components/badge/badge.svelte');
+const { default: Badge } = await import('@lostgradient/badge/components/badge/badge.svelte');
 const { default: AccordionItem } =
   await import('@lostgradient/accordion/components/accordion-item/accordion-item.svelte');
 

@@ -12,7 +12,7 @@
   import { ChevronRight } from '@lucide/svelte';
   import Clock from '@lucide/svelte/icons/clock';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import type { GroupedListItemAction, GroupedListItemProps } from './grouped-list-item.types.ts';
 
   let {

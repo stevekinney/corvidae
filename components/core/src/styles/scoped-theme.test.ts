@@ -10,7 +10,10 @@ const DRAWER_CSS_PATH = new URL(
   '../../../drawer/src/components/drawer/drawer.css',
   import.meta.url,
 );
-const BUTTON_CSS_PATH = new URL('../components/button/button.css', import.meta.url);
+const BUTTON_CSS_PATH = new URL(
+  '../../../button/src/components/button/button.css',
+  import.meta.url,
+);
 const NAVIGATION_ITEM_CSS_PATH = new URL(
   '../../../navigation-item/src/components/navigation-item/navigation-item.css',
   import.meta.url,

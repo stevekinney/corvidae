@@ -1,5 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../button/button.css';
+@import '@lostgradient/button/components/button/button.css';
 @layer cinder.components {
   /*
    * A soft strip, not a status banner: the tone is carried by the prompt

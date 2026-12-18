@@ -11,12 +11,12 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { ownEntry } from '@lostgradient/tokens/own-entry';
   import { normalizeDateValue } from '@lostgradient/foundation/_internal/date-value.ts';
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
   import Collapsible from '@lostgradient/collapsible/components/collapsible/collapsible.svelte';
   import Input from '@lostgradient/input/components/input/input.svelte';
   import JsonEditor from '../json-editor/json-editor.svelte';
-  import NumberInput from '../number-input/number-input.svelte';
+  import NumberInput from '@lostgradient/number-input/components/number-input/number-input.svelte';
   import Segment from '../segment/segment.svelte';
   import SchemaFormNamedControl from './schema-form-named-control.svelte';
   import SettingRow from '../setting-row/setting-row.svelte';

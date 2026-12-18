@@ -20,8 +20,8 @@
   import { getSequentialFocusTargets } from '@lostgradient/foundation/utilities/focus.ts';
   import { commitValue } from '@lostgradient/foundation/utilities/value-change.ts';
   import { createCommandListState } from '@lostgradient/foundation/components/_internal/create-command-list-state.svelte.ts';
-  import Popover from '../popover/popover.svelte';
-  import Text from '../text/text.svelte';
+  import Popover from '@lostgradient/popover/components/popover/popover.svelte';
+  import Text from '@lostgradient/text/components/text/text.svelte';
   import type { SelectGroup, SelectOption, SelectVariant, SelectWidth } from './select.types.ts';
 
   type Section = {

@@ -101,7 +101,7 @@
   import Check from '@lucide/svelte/icons/check';
   import { untrack } from 'svelte';
 
-  import Button from '../button/button.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
   import CodeBlock from '../code-block/code-block.svelte';
   import InlineConfirm from '../inline-confirm/inline-confirm.svelte';

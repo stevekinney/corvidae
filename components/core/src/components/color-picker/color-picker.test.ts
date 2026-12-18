@@ -34,8 +34,10 @@ describe('ColorPicker structure', () => {
       new URL('./color-picker-controls.svelte', import.meta.url),
     ).text();
 
-    expect(source).toContain("from '../copy-button/index.ts';");
-    expect(source).not.toContain("from '../copy-button/copy-button.svelte'");
+    expect(source).toContain("from '@lostgradient/copy-button/components/copy-button/index.ts';");
+    expect(source).not.toContain(
+      "from '@lostgradient/copy-button/components/copy-button/copy-button.svelte'",
+    );
   });
 
   test('renders a labelled group with gradient, hue slider, and preview', () => {
