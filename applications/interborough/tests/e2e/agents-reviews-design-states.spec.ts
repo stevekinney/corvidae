@@ -14,7 +14,7 @@
  * what it changed: the agent it disabled is enabled, the memory it forgot is kept, and the agents
  * and chats it made are removed.
  */
-import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
+import type { APIRequestContext, BrowserContext, Locator, Page, Route } from '@playwright/test';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
@@ -229,6 +229,70 @@ async function connectProvider(page: Page): Promise<{ readonly firstAnswer: Prom
   return { firstAnswer };
 }
 
+/** Drain every intercepted request before Chromium aborts requests at the offline boundary. */
+async function goOfflineAfterRoutes(
+  page: Page,
+  context: BrowserContext,
+  pageErrors: Parameters<typeof goOffline>[1],
+): Promise<void> {
+  await page.unrouteAll({ behavior: 'wait' });
+  await goOffline(context, pageErrors);
+}
+
+test('the offline boundary waits for a later provider answer', async ({
+  page,
+  context,
+  pageErrors,
+}) => {
+  await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+  let requestCount = 0;
+  let releaseSecond!: () => void;
+  let secondStarted!: () => void;
+  const secondGate = new Promise<void>((resolve) => {
+    releaseSecond = resolve;
+  });
+  const started = new Promise<void>((resolve) => {
+    secondStarted = resolve;
+  });
+  let secondFulfilled = false;
+
+  await page.route(
+    (url) => url.pathname === '/host/providers' && url.searchParams.has('route-fence'),
+    async (route) => {
+      const response = await route.fetch();
+      requestCount += 1;
+      const second = requestCount === 2;
+      if (second) {
+        secondStarted();
+        await secondGate;
+      }
+      await route.fulfill({ response });
+      if (second) secondFulfilled = true;
+    },
+  );
+
+  try {
+    await page.evaluate(async () => {
+      await fetch('/host/providers?route-fence=1');
+    });
+    const secondRequest = page.evaluate(async () => {
+      await fetch('/host/providers?route-fence=1');
+    });
+    await started;
+    const goingOffline = goOfflineAfterRoutes(page, context, pageErrors);
+    expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+    expect(secondFulfilled).toBe(false);
+    releaseSecond();
+    await goingOffline;
+    await secondRequest;
+    expect(secondFulfilled).toBe(true);
+  } finally {
+    releaseSecond();
+    await context.setOffline(false);
+    if (!page.isClosed()) await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
 /** The phone list must show whole identifiers without pushing any of its readable facts past a row. */
 async function agentPhoneInkBounds(page: Page, ids: readonly string[]) {
   return page.locator('[data-agent]').evaluateAll(
@@ -387,7 +451,7 @@ for (const width of [1280, 375] as const) {
       }
 
       await providersAnswered;
-      await goOffline(context, pageErrors);
+      await goOfflineAfterRoutes(page, context, pageErrors);
       await page.evaluate(() => window.dispatchEvent(new Event('offline')));
       await expect(page.getByRole('region', { name: 'Connection problem' })).toBeVisible();
       await expect(newAgent).toHaveAttribute('aria-disabled', 'true');
@@ -439,8 +503,10 @@ for (const width of [1280, 375] as const) {
         ready: expectFirstRetry,
       });
 
-      await page.clock.resume();
+      await showFileBackedToolRunner(page);
+      await connectProvider(page);
       await context.setOffline(false);
+      await page.clock.resume();
       // Keep the mounted list alive while recovery refetches retained queries.
       await expect(page.getByRole('region', { name: 'Connection problem' })).toBeHidden();
       await expect(newAgent).not.toHaveAttribute('aria-disabled', 'true');
