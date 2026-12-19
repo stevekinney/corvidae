@@ -9,7 +9,7 @@ on:
         required: true
       phase:
         type: choice
-        options: [pre, post]
+        options: [pre, post, browser, playground]
         required: true
 
 permissions:
@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   measure:
+    if: ${{ inputs.phase == 'pre' || inputs.phase == 'post' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     steps:
@@ -56,3 +57,50 @@ jobs:
             ~/cinder-split-${{ inputs.phase }}/*.diff
             ~/cinder-split-${{ inputs.phase }}/*.txt
             ~/cinder-split-${{ inputs.phase }}/*.json
+
+  browser:
+    if: ${{ inputs.phase == 'browser' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-jammy
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.candidate }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Run standalone package browser batch
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          bun install --frozen-lockfile
+          bun run validate:batch
+
+  playground:
+    if: ${{ inputs.phase == 'playground' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.candidate }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Build and verify static Playground
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          bun install --frozen-lockfile
+          bunx playwright install --with-deps chromium
+          bunx turbo run build --filter=@lostgradient/playground
+          bun run --filter=@lostgradient/playground test:production
