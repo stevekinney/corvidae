@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { DropdownTriggerProps } from './dropdown-trigger.types.ts';
 
   import {
@@ -142,14 +143,20 @@
    * ArrowDown on a closed trigger opens the menu, as the menu button pattern requires. A native
    * popover menu is opened through the platform so its light dismiss and focus return keep working.
    */
-  function handleKeydown(
+  async function handleKeydown(
     event: KeyboardEvent & { currentTarget: EventTarget & HTMLButtonElement },
-  ): void {
+  ): Promise<void> {
     if (typeof onkeydown === 'function') onkeydown(event);
     if (event.defaultPrevented || event.key !== 'ArrowDown' || staleInert || context.isOpen) return;
     event.preventDefault();
     if (context.supportsPopover) {
-      event.currentTarget.ownerDocument.getElementById(context.menuId)?.showPopover?.();
+      const document = event.currentTarget.ownerDocument;
+      let menu = document.getElementById(context.menuId);
+      if (!menu?.hasAttribute('popover')) {
+        await tick();
+        menu = document.getElementById(context.menuId);
+      }
+      if (menu?.hasAttribute('popover')) menu.showPopover?.();
     } else {
       setOpen(true);
     }

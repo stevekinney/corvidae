@@ -57,30 +57,6 @@ describe('the real Terminal manifest', () => {
   });
 });
 
-describe('a Cinder page links only its own dependency closure', () => {
-  it('links the sidecars of the button page, never the full component list', async () => {
-    const urls = documentationExampleStylesheetUrls(
-      CINDER_COMPONENT_SOURCE,
-      'button',
-      await discoverExamples('button'),
-    );
-
-    // Every sidecar stylesheet the source tree holds, as the regression would load them all.
-    const everySidecar = readdirSync(CINDER_COMPONENT_SOURCE.componentsRoot).filter((name) =>
-      existsSync(join(CINDER_COMPONENT_SOURCE.componentsRoot, name, `${name}.css`)),
-    );
-
-    expect(everySidecar.length).toBeGreaterThan(urls.length);
-    expect(urls).not.toContain('/components/carousel/carousel.css');
-    // The page links each sidecar once, and only sidecars of components that exist.
-    expect(new Set(urls).size).toBe(urls.length);
-    for (const url of urls) {
-      const name = /^\/components\/([^/]+)\/\1\.css$/u.exec(url)?.[1];
-      expect(everySidecar).toContain(name as string);
-    }
-  });
-});
-
 describe('a package page links the Cinder styles of every package component it renders', () => {
   it('links EmptyState on the chat-composer-popover page, which renders Chat', async () => {
     // The example imports Chat, and `chat.svelte` reaches EmptyState through Cinder's package

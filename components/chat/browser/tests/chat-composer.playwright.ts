@@ -156,4 +156,24 @@ test.describe('the rich text composer', () => {
       '0px',
     );
   });
+
+  test('keeps a long disabled draft in a keyboard-scrollable bounded region', async ({ page }) => {
+    const url = new URL(fixtureRoute('chat-composer'), 'http://fixture.invalid');
+    url.searchParams.set('fixture', 'disabled');
+    url.searchParams.set('long', '1');
+    await page.goto(`${url.pathname}${url.search}`, { waitUntil: 'load' });
+    const editor = page.locator('#composer-fixture-editor');
+    const region = page.getByRole('region', { name: 'Message' });
+    await expect(editor).toHaveAttribute('aria-disabled', 'true');
+    await expect(editor).not.toHaveAttribute('tabindex');
+    await expect(region).toHaveAttribute('tabindex', '0');
+    const dimensions = await region.evaluate((element) => ({
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+    }));
+    expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.clientHeight);
+    await region.focus();
+    await page.keyboard.press('End');
+    await expect.poll(() => region.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  });
 });

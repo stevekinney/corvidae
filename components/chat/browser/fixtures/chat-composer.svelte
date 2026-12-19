@@ -30,7 +30,10 @@
   function initialValue(): string {
     if (keepsDrafts) return sessionStorage.getItem(DRAFT_KEY) ?? '';
     if (fixtureName === 'formatted') return FORMATTED;
-    if (fixtureName === 'disabled') return 'A draft that waits while the composer is off';
+    if (fixtureName === 'disabled') {
+      const draft = 'A draft that waits while the composer is off';
+      return parameters.get('long') === '1' ? Array(30).fill(draft).join('\n\n') : draft;
+    }
     return '';
   }
 

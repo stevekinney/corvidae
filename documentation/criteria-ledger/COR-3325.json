@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3325",
+  "branch": "cor-3325",
+  "checkedAt": "b72903b557",
+  "briefVersion": "992a98809eb6",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The two core slow tests and the Playground source test passed after metadata generation. The corrected focused checks passed."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "The shell has a bounded width and the disabled editor has a bounded keyboard-scrollable region. The existing attachment test and new long-draft browser test await hosted execution."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Native popover transition and composer fixture warning regression controls passed locally. Hosted browser and visual capture remain pending."
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "Coordinator must run the candidate hosted suite and verify the final nightly."
+    }
+  ]
+}

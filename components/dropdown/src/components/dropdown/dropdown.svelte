@@ -66,12 +66,9 @@
   const usesLegacySnippetApi = $derived(Boolean(trigger));
 
   function closeCompoundMenu(): void {
-    // Optional-chain the method too: when CSS Anchor Positioning is missing,
-    // the menu renders without `popover="auto"` (see dropdown-menu.svelte),
-    // and calling hidePopover() on a non-popover element throws
-    // InvalidStateError — which would prevent compoundOpen from flipping
-    // to false and leave the menu stuck open.
-    compoundMenuElement?.hidePopover?.();
+    // The fallback menu has no popover attribute. Native methods can exist on it but throw when
+    // called, including while the menu is transitioning to the native branch.
+    if (compoundMenuElement?.hasAttribute('popover')) compoundMenuElement.hidePopover?.();
     compoundOpen = false;
   }
 
@@ -256,7 +253,7 @@
 
   // Popover API path: imperatively show/hide after the feature is detected.
   $effect(() => {
-    if (!supportsPopover || !menuElement) return;
+    if (!supportsPopover || !menuElement?.hasAttribute('popover')) return;
     const menu = menuElement as HTMLElement & {
       showPopover?: () => void;
       hidePopover?: () => void;
