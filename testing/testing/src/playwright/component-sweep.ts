@@ -37,6 +37,24 @@ export function hasTouchForViewport(viewport: Viewport): boolean {
   return viewport.name === 'mobile';
 }
 
+/** Leave the PolicyLock pointer target and observe its tooltip finish closing before capture. */
+export async function settlePolicyLockResting(
+  page: import('@playwright/test').Page,
+): Promise<void> {
+  const lock = page.locator('.cinder-policy-lock');
+  await expect(lock).toBeVisible();
+  const bounds = await lock.boundingBox();
+  const viewport = page.viewportSize();
+  if (bounds === null || viewport === null) throw new Error('PolicyLock capture needs a viewport');
+  const x = bounds.x + bounds.width / 2 < viewport.width / 2 ? viewport.width - 1 : 0;
+  const y = bounds.y + bounds.height / 2 < viewport.height / 2 ? viewport.height - 1 : 0;
+  await page.mouse.move(x, y);
+  const tooltip = page.locator('.cinder-tooltip');
+  await expect(tooltip).toHaveCount(1);
+  await expect(tooltip).toHaveAttribute('aria-hidden', 'true');
+  await expect(tooltip).not.toHaveAttribute('data-cinder-visible', '');
+}
+
 async function uncontrolledPendingHighlightCount(
   page: import('@playwright/test').Page,
 ): Promise<number> {
@@ -135,6 +153,9 @@ export async function runFixtureSweep(
   // use a second key so their resulting state remains pixel-checked.
   // A fixture can leave a deliberately unresolved highlighter inside its own marked region.
   await expect.poll(() => uncontrolledPendingHighlightCount(page)).toBe(0);
+  if (entry.slug === 'policy-lock' && fixture.name === 'assertion') {
+    await settlePolicyLockResting(page);
+  }
   await captureState(
     page,
     restingKey,
