@@ -12,9 +12,9 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { outcomeOf, rethrow } from '../../../../scripts/module-scope-scenario.test-support.ts';
-import { runWithHangGuard } from '../hang-guard.ts';
-import { preparePlaygroundMetadata } from './playground-metadata.ts';
+import { preparePlaygroundMetadata } from '../testing/testing/src/browser/playground-metadata.ts';
+import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
 
 const coldAndRepeated = await outcomeOf(async () => {
   const root = mkdtempSync(join(tmpdir(), 'playground-metadata-'));
@@ -67,7 +67,7 @@ const coldAndRepeated = await outcomeOf(async () => {
     // Reuse this checkout's installed Turbo, including its platform binary, without a network install.
     mkdirSync(join(root, 'node_modules/.bin'), { recursive: true });
     symlinkSync(
-      realpathSync(resolve(import.meta.dirname, '../../../../node_modules/turbo')),
+      realpathSync(resolve(import.meta.dirname, '../node_modules/turbo')),
       join(root, 'node_modules/turbo'),
     );
     symlinkSync('../turbo/bin/turbo', join(root, 'node_modules/.bin/turbo'));
