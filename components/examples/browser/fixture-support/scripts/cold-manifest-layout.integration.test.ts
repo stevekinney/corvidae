@@ -3,9 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { outcomeOf, rethrow } from '../../../../../scripts/module-scope-scenario.test-support.ts';
 import { sharedFixtureLayout } from './prepare-manifest.ts';
 
-test('generates missing metadata before discovering the fixture roots', async () => {
+const coldLayout = await outcomeOf(async () => {
   const root = mkdtempSync(join(tmpdir(), 'fixture-layout-'));
   try {
     const core = join(root, 'components/core');
@@ -31,3 +32,5 @@ test('generates missing metadata before discovering the fixture roots', async ()
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('generates missing metadata before discovering the fixture roots', () => rethrow(coldLayout));
