@@ -812,7 +812,7 @@ export async function computePlacement(root: string): Promise<{
     if (recorded?.splitSpecs !== undefined) result.map.splitSpecs = recorded.splitSpecs;
     for (const [slug, path] of Object.entries(recorded?.splitSpecs ?? {})) {
       if (!existsSync(join(root, path)))
-        result.problems.push(`Missing split a11y fixture '${slug}' at ${path}.`);
+        result.problems.push(`Missing split browser case '${slug}' at ${path}.`);
     }
   }
   return { ...result, moved };

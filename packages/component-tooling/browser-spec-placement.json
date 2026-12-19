@@ -503,6 +503,7 @@
     "section-heading": "components/section-heading/browser/tests/a11y-regressions-section-heading.playwright.ts",
     "dropdown": "components/dropdown/browser/tests/a11y-regressions-dropdown.playwright.ts",
     "color-picker": "components/color-picker/browser/tests/a11y-regressions-color-picker.playwright.ts",
-    "navigation-bar": "components/navigation-bar/browser/tests/a11y-regressions-navigation-bar.playwright.ts"
+    "navigation-bar": "components/navigation-bar/browser/tests/a11y-regressions-navigation-bar.playwright.ts",
+    "policy-lock-resting": "components/policy-lock/browser/tests/policy-lock-resting.playwright.ts"
   }
 }
