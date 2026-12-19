@@ -3,7 +3,8 @@ set -euo pipefail
 label=$1
 sha=$2
 component=$3
-directory="$HOME/cinder-split-$label"
+lane=$4
+directory="$HOME/cinder-split-$label-$lane"
 mkdir -p "$directory"
 git clone --quiet --filter=blob:none --no-checkout https://github.com/stevekinney/corvidae.git "$directory/repo"
 cd "$directory/repo"
@@ -34,13 +35,17 @@ measure() {
 apply_leaf_edit() {
   sed -i '/^<script lang="ts" module>$/a\  // Cache isolation measurement.' "$component"
 }
-for stage in check validate; do
-  export TURBO_CACHE_DIR="$directory/cache-$stage"
-  measure "$stage-cold" bun run "$stage"
-  apply_leaf_edit
-  measure "$stage-incremental" bun run "$stage"
-  git restore -- "$component"
-done
+case "$lane" in
+  check|validate)
+    export TURBO_CACHE_DIR="$directory/cache-$lane"
+    measure "$lane-cold" bun run "$lane"
+    apply_leaf_edit
+    measure "$lane-incremental" bun run "$lane"
+    exit 0
+    ;;
+  cache) ;;
+  *) exit 2 ;;
+esac
 export TURBO_CACHE_DIR="$directory/cache-dry"
 measure cache-warm bunx turbo run lint typecheck test --continue --concurrency=2
 bunx turbo run lint typecheck test --dry=json > "$directory/warm-unedited.json"

@@ -19,7 +19,11 @@ jobs:
   measure:
     if: ${{ inputs.phase == 'pre' || inputs.phase == 'post' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 110
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [check, validate, cache]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -36,6 +40,7 @@ jobs:
         env:
           CANDIDATE: ${{ inputs.candidate }}
           PHASE: ${{ inputs.phase }}
+          LANE: ${{ matrix.lane }}
         run: |
           set -euo pipefail
           [[ "$CANDIDATE" =~ ^[a-f0-9]{40}$ ]]
@@ -44,19 +49,19 @@ jobs:
             post) component=components/aspect-ratio/src/components/aspect-ratio/aspect-ratio.svelte ;;
             *) exit 2 ;;
           esac
-          bash .github/cinder-split-timing.sh "$PHASE" "$CANDIDATE" "$component"
+          bash .github/cinder-split-timing.sh "$PHASE" "$CANDIDATE" "$component" "$LANE"
       - name: Upload timing evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: cinder-timing-${{ inputs.phase }}
+          name: cinder-timing-${{ inputs.phase }}-${{ matrix.lane }}
           retention-days: 14
           path: |
-            ~/cinder-split-${{ inputs.phase }}/*.log
-            ~/cinder-split-${{ inputs.phase }}/summary
-            ~/cinder-split-${{ inputs.phase }}/*.diff
-            ~/cinder-split-${{ inputs.phase }}/*.txt
-            ~/cinder-split-${{ inputs.phase }}/*.json
+            ~/cinder-split-${{ inputs.phase }}-${{ matrix.lane }}/*.log
+            ~/cinder-split-${{ inputs.phase }}-${{ matrix.lane }}/summary
+            ~/cinder-split-${{ inputs.phase }}-${{ matrix.lane }}/*.diff
+            ~/cinder-split-${{ inputs.phase }}-${{ matrix.lane }}/*.txt
+            ~/cinder-split-${{ inputs.phase }}-${{ matrix.lane }}/*.json
 
   browser:
     if: ${{ inputs.phase == 'browser' }}
