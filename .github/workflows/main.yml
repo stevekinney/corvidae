@@ -9,7 +9,7 @@ on:
         required: true
       phase:
         type: choice
-        options: [pre, post, browser, playground]
+        options: [pre, post, browser, playground, harden]
         required: true
 
 permissions:
@@ -110,3 +110,34 @@ jobs:
           bunx playwright install --with-deps chromium
           bunx turbo run build --filter=@lostgradient/playground
           bun run --filter=@lostgradient/playground test:production
+
+  harden:
+    if: ${{ inputs.phase == 'harden' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.candidate }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Run daily hardening on the isolated runner
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql lsof
+          sudo systemctl disable --now postgresql
+          export PATH="$(dirname "$(bun -e 'console.log(process.execPath)')"):$(dirname "$(node -p process.execPath)"):$(ls -d /usr/lib/postgresql/*/bin | tail -1):$PATH"
+          bun install --frozen-lockfile
+          bunx playwright install --with-deps chromium
+          bun run harden
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: cinder-daily-harden
+          path: tmp/harden/*.json
