@@ -1,7 +1,7 @@
-import { withCaptureFont } from '@lostgradient/testing/playwright/capture-font';
-import { test as base } from '@lostgradient/testing/playwright/component-page-fixture';
+import { withCaptureFont } from './capture-font.ts';
+import { test as base } from './component-page-fixture.ts';
 
-export { expect } from '@lostgradient/testing/playwright/component-page-fixture';
+export { expect } from './component-page-fixture.ts';
 
 /**
  * The fixture `test` for a file whose tests record screenshots. In the visual renderer its browser

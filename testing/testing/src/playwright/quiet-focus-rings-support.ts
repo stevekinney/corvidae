@@ -5,12 +5,13 @@
  * `--cinder-ring-on-accent`. These helpers open a themed fixture page, drive
  * keyboard focus, and read the painted ring back out of computed style.
  */
-import { THEME_STORAGE_KEY, waitForFocusStyleFrame } from '@lostgradient/testing';
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 
-import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
-import { environmentConfiguration } from '@lostgradient/testing/environment-configuration';
-import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { FIXTURE_ORIGIN } from '../browser/fixture-port.ts';
+import { environmentConfiguration } from '../environment-configuration.ts';
+import { waitForFocusStyleFrame } from '../helpers/focus-ring.ts';
+import { THEME_STORAGE_KEY } from '../helpers/theme.ts';
+import { fixtureRoute } from './overlay-fixture.ts';
 
 export type Theme = 'light' | 'dark';
 export const THEMES: readonly Theme[] = ['light', 'dark'];

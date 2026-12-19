@@ -1,6 +1,5 @@
-import type { ComponentEntry } from '@lostgradient/testing';
-import { loadManifest } from '@lostgradient/testing';
 import type { Locator } from '@playwright/test';
+import { loadManifest, type ComponentEntry } from '../helpers/manifest.ts';
 
 export function fixtureEntry(slug: string): ComponentEntry {
   const entry = loadManifest().find((candidate) => candidate.slug === slug);

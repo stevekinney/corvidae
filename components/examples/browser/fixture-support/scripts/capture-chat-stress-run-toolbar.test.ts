@@ -1,6 +1,21 @@
 import { describe, expect, test } from 'bun:test';
 
-import { runToolbarGuardFor } from './capture-chat-stress.ts';
+import { prepareManifest } from '@lostgradient/testing/browser/prepare-manifest';
+import { handleFixtureRequest } from '@lostgradient/testing/browser/server';
+
+import { runToolbarGuardFor, stressFixtureServerOptions } from './capture-chat-stress.ts';
+import { defaultManifestLayout } from './prepare-manifest.ts';
+
+test('the stress server reads the prepared fixture manifest', async () => {
+  await prepareManifest(defaultManifestLayout);
+  const options = stressFixtureServerOptions('/unused');
+  const response = await handleFixtureRequest(
+    new Request('http://localhost/ready'),
+    options.manifestPath,
+    async () => '',
+  );
+  expect(response?.status).toBe(200);
+});
 
 describe('run toolbar paint guard', () => {
   test('a narrow composer, which hides the word on purpose, needs only the clock painted', () => {

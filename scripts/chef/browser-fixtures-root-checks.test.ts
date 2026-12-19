@@ -5,9 +5,9 @@ import { touchesRootTypecheck } from './focused-checks.ts';
 import { rootOxlintTargets } from './staged-check.ts';
 import { assignmentVersion, createVerificationPlan, digest } from './verification-plan.ts';
 
-const fixturePath = 'testing/browser-fixtures/src/index.ts';
+const fixturePath = 'components/examples/browser/fixture-support/src/main.ts';
 
-describe('the browser-fixtures workspace keeps the root checks it had under scripts/', () => {
+describe('the shared browser fixture host keeps its root checks', () => {
   test('staged check lints its TypeScript with root oxlint', () => {
     expect(rootOxlintTargets([fixturePath, 'scripts/a.ts', 'components/x/y.ts'])).toEqual([
       fixturePath,

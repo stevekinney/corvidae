@@ -1,4 +1,4 @@
-import { fixtureEntry } from '@lostgradient/testing/playwright/editor-fixture';
+import { fixtureEntry } from './editor-fixture.ts';
 
 const entry = fixtureEntry('theme-surfaces');
 const fixture = entry.fixtures?.find((candidate) => candidate.name === 'assertion');

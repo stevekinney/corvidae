@@ -61,6 +61,8 @@
     "@testing-library/svelte": "catalog:",
     "@playwright/test": "catalog:",
     "@axe-core/playwright": "catalog:",
+    "pixelmatch": "catalog:",
+    "pngjs": "catalog:",
     "postcss-value-parser": "catalog:",
     "@lostgradient/bun-plugin-svelte": "catalog:",
     "@lostgradient/environmentalist": "catalog:"
@@ -68,6 +70,7 @@
   "devDependencies": {
     "@lostgradient/typescript": "workspace:*",
     "@types/node": "catalog:",
+    "@types/pngjs": "catalog:",
     "@types/bun": "catalog:",
     "oxlint": "catalog:"
   }

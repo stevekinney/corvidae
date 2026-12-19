@@ -96,6 +96,8 @@
     },
     "components/tokens": {
       "entry": [
+        "browser/playwright.config.ts",
+        "browser/**/*.playwright.ts",
         "src/index.ts",
         "**/*.test.ts",
         "**/*.integration.test.ts",
@@ -104,6 +106,7 @@
       ],
       "project": [
         "src/**/*.ts!",
+        "browser/**/*.ts",
         "scripts/**/*.ts",
         "!src/**/*.test.ts!",
         "!src/**/*.test-support.ts!"
@@ -669,6 +672,8 @@
         "**/*.test.ts",
         "**/*.integration.test.ts",
         "**/*.slow.test.ts",
+        "src/playwright/chart-focus-rings-visual-support.ts!",
+        "src/playwright/pixel-probe.ts!",
         "src/node-runtime-fixtures/{sibling,failing,bundled,passing}.ts"
       ],
       "project": [

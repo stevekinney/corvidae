@@ -46,6 +46,7 @@
     "@lostgradient/component-tooling": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
+    "@playwright/test": "catalog:",
     "@shikijs/themes": "catalog:",
     "@types/bun": "catalog:",
     "@types/culori": "catalog:",

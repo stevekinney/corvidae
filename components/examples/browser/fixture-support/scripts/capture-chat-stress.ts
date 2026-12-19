@@ -41,7 +41,10 @@ import {
 import { measureGeometry } from '@lostgradient/testing/design-review-geometry-probe';
 import { HANG_GUARD_MILLISECONDS } from '@lostgradient/testing/hang-guard';
 
-import { prepareManifest } from '@lostgradient/testing/browser/prepare-manifest';
+import {
+  manifestOutputPaths,
+  prepareManifest,
+} from '@lostgradient/testing/browser/prepare-manifest';
 import { createFixtureServer } from '@lostgradient/testing/browser/server';
 import casesData from '../../../../chat/browser/fixtures/chat-stress.json';
 import {
@@ -81,7 +84,17 @@ const DEADLINE = HANG_GUARD_MILLISECONDS;
 const expectAttachment = expect.configure({ timeout: DEADLINE });
 
 const fixtureRoot = resolvePath(import.meta.dirname, '..');
-const repositoryRoot = resolvePath(fixtureRoot, '..', '..');
+const repositoryRoot = defaultManifestLayout.repositoryRoot;
+
+/** The stress host reads the same generated manifest as the fixture renderer. */
+export function stressFixtureServerOptions(outputDirectory: string) {
+  return {
+    port: 0,
+    outputDirectory,
+    manifestPath: manifestOutputPaths(defaultManifestLayout).manifest,
+    development: false,
+  };
+}
 
 type Role = Parameters<Page['getByRole']>[0];
 
@@ -4459,12 +4472,7 @@ async function main(): Promise<number> {
     `${JSON.stringify(identity, null, 2)}\n`,
   );
 
-  const server = createFixtureServer({
-    port: 0,
-    outputDirectory: buildDirectory,
-    manifestPath: resolvePath(fixtureRoot, '.playwright', 'manifest.json'),
-    development: false,
-  });
+  const server = createFixtureServer(stressFixtureServerOptions(buildDirectory));
   const origin = `http://127.0.0.1:${server.port}`;
   const state: RunState = { directory, origin, records: [], errors: [] };
   let browser: Browser | undefined;

@@ -36,7 +36,7 @@ export function collectionSteps(root: string = repositoryRoot): CollectionStep[]
   if (existsSync(join(root, ROOT_CONFIGURATION))) {
     steps.push({
       configuration: ROOT_CONFIGURATION,
-      prepare: ['bun', 'components/examples/browser/fixture-support/scripts/prepare-manifest.ts'],
+      prepare: ['bun', 'components/examples/browser/fixture-support/scripts/prepare-sweeps.ts'],
     });
   }
   const packageConfigurations = [

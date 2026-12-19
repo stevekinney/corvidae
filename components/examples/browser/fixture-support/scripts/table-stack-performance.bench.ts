@@ -24,8 +24,8 @@ const CONTROL_FLOOR_MILLISECONDS = TARGET_MILLISECONDS * 4;
 const APPENDS = 3;
 const SECTIONS = ['history', 'history-custom-length', 'controls'];
 const WIDTHS = [1280, 390];
-const root = resolvePath(import.meta.dirname, '..', '..', '..');
-const browserFixtures = resolvePath(root, 'testing', 'browser-fixtures');
+const root = resolvePath(import.meta.dirname, '..', '..', '..', '..', '..');
+const browserFixtures = resolvePath(root, 'components', 'examples', 'browser', 'fixture-support');
 
 type TraceEvent = { name: string; ph: string; dur?: number };
 
@@ -43,7 +43,10 @@ async function freePort(): Promise<number> {
 
 await run(['bun', 'components/examples/browser/fixture-support/scripts/prepare-manifest.ts']);
 process.env['BROWSER_FIXTURE_MANIFEST'] ??= resolvePath(
-  browserFixtures,
+  root,
+  'components',
+  'examples',
+  'browser',
   '.playwright',
   'manifest.json',
 );

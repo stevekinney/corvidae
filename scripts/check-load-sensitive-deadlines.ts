@@ -2425,7 +2425,6 @@ async function scan(): Promise<string[]> {
         return [];
       }
     }),
-    join(root, 'testing', 'browser-fixtures', 'package.json'),
   ];
   for (const manifest of manifests) {
     const file = Bun.file(manifest);

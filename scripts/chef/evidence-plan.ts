@@ -55,16 +55,16 @@ export function manifestSlugs(path = MANIFEST_PATH): ReadonlySet<string> {
 }
 
 /** Regenerates the manifest (a no-op when its inputs are unchanged), then reads its slugs. */
-export function preparedSlugs(runner: Runner): ReadonlySet<string> {
+export function preparedSlugs(runner: Runner, readSlugs = manifestSlugs): ReadonlySet<string> {
   const result = runner([
     'bun',
     'components/examples/browser/fixture-support/scripts/prepare-manifest.ts',
   ]);
   if (result.code !== 0)
     throw new UsageError(
-      `prepare-manifest.ts failed: ${result.stderr.trim().split('\n')[0] ?? ''}`,
+      `prepare-manifest.ts failed: ${result.stderr.trim() || result.stdout.trim()}`,
     );
-  return manifestSlugs();
+  return readSlugs();
 }
 
 /** The repository's files and unit-test selection, read from `root`. */

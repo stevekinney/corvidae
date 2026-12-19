@@ -7,10 +7,21 @@ import {
   prepareManifest,
   type ManifestLayout,
 } from '@lostgradient/testing/browser/prepare-manifest';
+import { ensureCinderGenerated } from '../../../../core/scripts/ensure-cinder-generated.ts';
 
 const browserRoot = resolve(import.meta.dirname, '..', '..');
-const suite = await repositoryPackageSuite(browserRoot);
-export const defaultManifestLayout = suite.layout;
+
+/** Generated component metadata must exist before the suite discovers fixture roots. */
+export async function sharedFixtureLayout(
+  root = browserRoot,
+  ensure = () => ensureCinderGenerated({ stdout: 2 }),
+): Promise<ManifestLayout> {
+  await ensure();
+  const suite = await repositoryPackageSuite(root);
+  return suite.layout;
+}
+
+export const defaultManifestLayout = await sharedFixtureLayout();
 const hostEntryPath = resolve(browserRoot, 'host.ts');
 
 /**
