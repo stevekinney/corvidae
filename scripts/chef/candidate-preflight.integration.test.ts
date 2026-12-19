@@ -1,5 +1,5 @@
 import { expect } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runWithHangGuard } from '../../testing/testing/src/hang-guard.ts';
 import { rootScriptEnvironment } from '../environment-configuration.ts';
@@ -97,6 +97,33 @@ scenarios.scenario(
       expect(workflowCommands).toContain('run typecheck:root');
       const unrelatedGithubPath = await run({ path: '.github/unowned.ts', tasks: 0 });
       expect(unrelatedGithubPath.exitCode).not.toBe(0);
+      const mixedWorkflow = await run({
+        path: '.github/workflows/main.yml',
+        secondPath: 'unowned/source.ts',
+        tasks: 0,
+      });
+      expect(mixedWorkflow.exitCode).not.toBe(0);
+      const workflowWithDocument = await run({
+        path: '.github/workflows/main.yml',
+        secondPath: document,
+        tasks: 0,
+      });
+      expect(workflowWithDocument.exitCode).toBe(0);
+      expect(readFileSync(witness, 'utf8')).toContain(format);
+      const symlinkedDocument = 'documentation/repository/linked.md';
+      symlinkSync('runtime ownership.md', join(directory, symlinkedDocument));
+      const workflowWithSymlink = await run({
+        path: '.github/workflows/main.yml',
+        secondPath: symlinkedDocument,
+        tasks: 0,
+      });
+      expect(workflowWithSymlink.exitCode).not.toBe(0);
+      const oldRootWithUnowned = await run({
+        path: 'scripts/example.ts',
+        secondPath: 'unowned/source.ts',
+        tasks: 0,
+      });
+      expect(oldRootWithUnowned.exitCode).toBe(0);
 
       const ledger = 'documentation/criteria-ledger/COR-3034.json';
       mkdirSync(join(directory, 'documentation/criteria-ledger'), { recursive: true });
