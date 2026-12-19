@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3326",
+  "branch": "cor-3326-cold-preflight",
+  "checkedAt": "4bf620834d",
+  "briefVersion": "46aa05548602",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The workflow runs the same affected lint and typecheck command at concurrency two; binding, isolation, and timeout are unchanged. Focused checks passed, alongside 57 preflight unit and two integration tests."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "A fresh bound hosted preflight against the Cinder candidate and accepted base must run after this workflow merges."
+    }
+  ]
+}
