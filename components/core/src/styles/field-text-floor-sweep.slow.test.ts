@@ -26,24 +26,30 @@ const foundation = await Bun.file(
 
 /** Rules whose selector names a text-entry control that is not named `*input`, `*textarea`, `*select`. */
 const NAMED_CONTROLS: Array<[file: string, selector: string]> = [
-  ['core/src/components/select/select.css', '.cinder-select.select-variant-inline'],
-  ['core/src/components/multi-select/multi-select.css', '.cinder-multi-select__summary'],
-  ['core/src/components/multi-select/multi-select.css', '.cinder-multi-select__filter'],
-  ['core/src/components/time-field/time-field.css', '.cinder-time-field__timezone'],
-  ['core/src/components/phone-input/phone-input.css', '.cinder-phone-input__country-summary'],
-  ['core/src/components/shortcut-field/shortcut-field.css', '.cinder-shortcut-field__control'],
-  ['core/src/components/inspector-row/inspector-row.css', '.cinder-inspector-row__field'],
+  ['select/src/components/select/select.css', '.cinder-select.select-variant-inline'],
+  ['multi-select/src/components/multi-select/multi-select.css', '.cinder-multi-select__summary'],
+  ['multi-select/src/components/multi-select/multi-select.css', '.cinder-multi-select__filter'],
+  ['time-field/src/components/time-field/time-field.css', '.cinder-time-field__timezone'],
   [
-    'core/src/components/invocation-rule-builder/invocation-rule-builder.css',
+    'phone-input/src/components/phone-input/phone-input.css',
+    '.cinder-phone-input__country-summary',
+  ],
+  [
+    'shortcut-field/src/components/shortcut-field/shortcut-field.css',
+    '.cinder-shortcut-field__control',
+  ],
+  ['inspector/src/components/inspector-row/inspector-row.css', '.cinder-inspector-row__field'],
+  [
+    'invocation-rule-builder/src/components/invocation-rule-builder/invocation-rule-builder.css',
     '.cinder-invocation-rule-builder__condition-value',
   ],
-  ['core/src/components/grouped-list/grouped-list.css', '.cinder-grouped-list__add-input'],
+  ['grouped-list/src/components/grouped-list/grouped-list.css', '.cinder-grouped-list__add-input'],
   [
-    'core/src/components/data-grid/data-grid.css',
+    'data-grid/src/components/data-grid/data-grid.css',
     '.cinder-data-grid__cell[data-cinder-editing] .cinder-data-grid__cell-editor-input',
   ],
-  ['core/src/components/date-picker/date-picker.css', '.cinder-date-picker__input'],
-  ['core/src/components/date-picker/date-picker.css', '.cinder-date-picker__time-input'],
+  ['date-picker/src/components/date-picker/date-picker.css', '.cinder-date-picker__input'],
+  ['date-picker/src/components/date-picker/date-picker.css', '.cinder-date-picker__time-input'],
 ];
 
 /** A size that is already 16px or more, so no floor is needed. */
