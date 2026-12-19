@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3327",
+  "branch": "cor-3327-policy-lock-capture",
+  "checkedAt": "d35b501f18",
+  "briefVersion": "6cb9d3a67a00",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "The shared sweep moves the pointer away and observes a fully closed PolicyLock tooltip before capture. The hover-close-rehover browser regression awaits hosted execution."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "The coordinator must run the exact-head PolicyLock primary/repeat render and strict split comparison."
+    }
+  ]
+}
