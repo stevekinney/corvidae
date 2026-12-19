@@ -4,7 +4,7 @@ import { createRawSnippet, flushSync } from 'svelte';
 
 import { stripCinderComponentsLayer } from '@lostgradient/component-tooling/test/css.ts';
 import { createTransitionEndEvent } from '@lostgradient/foundation/_internal/transition-completion-test-events.ts';
-import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -1084,25 +1084,29 @@ describe('Dropdown', () => {
 // stubbing the two methods on `HTMLElement.prototype` (mirrors
 // dropdown-menu.test.ts's identical pattern), scoped to this describe block.
 describe('Dropdown legacy native-popover branch', () => {
+  let calls: boolean[];
+  let restoreShowPopover: () => void;
+  let restoreHidePopover: () => void;
+
   beforeEach(() => {
-    Object.assign(HTMLElement.prototype, {
-      showPopover(this: HTMLElement) {},
-      hidePopover(this: HTMLElement) {},
-    });
+    calls = [];
+    restoreShowPopover = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'showPopover',
+      function (this: HTMLElement) {
+        calls.push(this.hasAttribute('popover'));
+        if (!this.hasAttribute('popover')) throw new Error('Element is not a popover');
+      },
+    );
+    restoreHidePopover = stubPrototypeMethod(HTMLElement.prototype, 'hidePopover', () => {});
   });
 
   afterEach(() => {
-    const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
-    delete proto['showPopover'];
-    delete proto['hidePopover'];
+    restoreShowPopover();
+    restoreHidePopover();
   });
 
   test('opens an initially open menu only after it becomes a native popover', () => {
-    const calls: boolean[] = [];
-    HTMLElement.prototype.showPopover = function () {
-      calls.push(this.hasAttribute('popover'));
-      if (!this.hasAttribute('popover')) throw new Error('Element is not a popover');
-    };
     render(Dropdown, {
       props: { open: true, trigger: triggerSnippet, children: textSnippet('Menu item') },
     });
@@ -1110,11 +1114,6 @@ describe('Dropdown legacy native-popover branch', () => {
   });
 
   test('ArrowDown waits for a native menu that is still receiving its popover attribute', async () => {
-    const calls: boolean[] = [];
-    HTMLElement.prototype.showPopover = function () {
-      calls.push(this.hasAttribute('popover'));
-      if (!this.hasAttribute('popover')) throw new Error('Element is not a popover');
-    };
     const { container } = render(DropdownCompoundFixture);
     const menu = requiredInstance(container.querySelector('.cinder-dropdown-menu'), HTMLElement);
     const trigger = requiredInstance(container.querySelector('.trigger'), HTMLButtonElement);
@@ -1122,6 +1121,21 @@ describe('Dropdown legacy native-popover branch', () => {
     queueMicrotask(() => menu.setAttribute('popover', 'auto'));
     await fireEvent.keyDown(trigger, { key: 'ArrowDown' });
     await waitFor(() => expect(calls).toEqual([true]));
+  });
+
+  test('a removed trigger cannot open a replacement menu after the pending DOM update', async () => {
+    const { container } = render(DropdownCompoundFixture);
+    const menu = requiredInstance(container.querySelector('.cinder-dropdown-menu'), HTMLElement);
+    const trigger = requiredInstance(container.querySelector('.trigger'), HTMLButtonElement);
+    menu.removeAttribute('popover');
+    queueMicrotask(() => {
+      trigger.remove();
+      const replacement = menu.cloneNode(true) as HTMLElement;
+      replacement.setAttribute('popover', 'auto');
+      menu.replaceWith(replacement);
+    });
+    await fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    expect(calls).toEqual([]);
   });
 
   test('Escape restores focus to the legacy trigger when focus already left the menu (review finding)', async () => {

@@ -150,10 +150,12 @@
     if (event.defaultPrevented || event.key !== 'ArrowDown' || staleInert || context.isOpen) return;
     event.preventDefault();
     if (context.supportsPopover) {
-      const document = event.currentTarget.ownerDocument;
+      const trigger = event.currentTarget;
+      const document = trigger.ownerDocument;
       let menu = document.getElementById(context.menuId);
       if (!menu?.hasAttribute('popover')) {
         await tick();
+        if (!trigger.isConnected) return;
         menu = document.getElementById(context.menuId);
       }
       if (menu?.hasAttribute('popover')) menu.showPopover?.();
