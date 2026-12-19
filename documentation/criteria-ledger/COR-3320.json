@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3320",
+  "branch": "cor-3320-route-fence",
+  "checkedAt": "6ed893e6da",
+  "briefVersion": "d5be926b73e6",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "The offline boundary drains all routed handlers and reinstalls both stand-ins before recovery. A staged-second-provider case is included. The red control without the drain failed in hosted run 50522429976, and the candidate case awaits hosted execution."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "Both existing viewport witnesses retain their assertions and await the candidate targeted hosted suite."
+    }
+  ]
+}

@@ -4,7 +4,7 @@
  * (the textarea the rich text composer replaced) leaves both composers empty and the screen wrong.
  */
 /// <reference lib="dom" />
-import { afterAll, afterEach, expect, test } from 'bun:test';
+import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -45,8 +45,11 @@ afterEach(() => {
 });
 
 test('the drafts fixture shows an empty composer above one holding its draft', async () => {
+  const warnings = spyOn(console, 'warn');
   const { getByTestId } = render(ChatComposerFixture, { props: { drafts: true } });
 
   expect(await composerText(getByTestId('composer-draft'))).toBe('Summarize the plan');
   expect(await composerText(getByTestId('composer-empty'))).toBe('');
+  expect(warnings.mock.calls.flat().join(' ')).not.toContain('flush_sync_ignored');
+  warnings.mockRestore();
 });
