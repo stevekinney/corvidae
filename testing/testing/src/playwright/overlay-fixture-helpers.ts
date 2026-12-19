@@ -1,7 +1,8 @@
-import { THEME_STORAGE_KEY, type Theme } from '@lostgradient/testing';
-import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
-import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, type Page } from '@playwright/test';
+import type { Theme } from '../helpers/manifest.ts';
+import { THEME_STORAGE_KEY } from '../helpers/theme.ts';
+import { fixtureRoute } from './overlay-fixture.ts';
+import { resizeAndSettle } from './resize-and-settle.ts';
 
 const desktopViewport = { width: 1280, height: 720 };
 

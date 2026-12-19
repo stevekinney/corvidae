@@ -14,7 +14,7 @@ import { waitUntil } from '../../../../../testing/testing/src/wait-until.ts';
  * under a starter and an intermediate shell, kills the starter with SIGKILL, and waits for the
  * server and the shell to exit. It runs at module scope, where no per-test clock applies.
  */
-const root = join(import.meta.dirname, '..', '..');
+const root = join(import.meta.dirname, '..');
 const started: number[] = [];
 
 function isAlive(pid: number): boolean {

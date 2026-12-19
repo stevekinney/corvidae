@@ -135,9 +135,9 @@ describe('the file filter', () => {
   const filter = new RegExp(TERMINAL_FILE_FILTER);
 
   test('selects terminal specs in a tests directory and nothing else', () => {
-    expect(filter.test('/work/testing/browser-fixtures/tests/terminal-input.playwright.ts')).toBe(
-      true,
-    );
+    expect(
+      filter.test('/work/components/terminal/browser/tests/terminal-input.playwright.ts'),
+    ).toBe(true);
     expect(filter.test('/home/terminal-work/components/dropdown/browser/tests/smoke.spec.ts')).toBe(
       false,
     );

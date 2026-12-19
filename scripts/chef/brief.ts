@@ -638,7 +638,7 @@ function pathsOfIssue(issue: IssueSummary, options: BriefOptions): string[] {
 }
 
 const uiPath =
-  /^(?:components\/(?:core|chat|editor|terminal)\/src|applications\/interborough\/src\/(?:application|routes|styles)|applications\/playground\/src|testing\/browser-fixtures\/src)\//;
+  /^(?:components\/(?:core|chat|editor|terminal)\/src|applications\/interborough\/src\/(?:application|routes|styles)|applications\/playground\/src|(?:components|packages)\/[^/]+\/browser\/fixtures|components\/examples\/browser\/fixture-support\/src)\//;
 
 /**
  * What an interface brief says about the Cinder MCP: the remote server `.mcp.json` connects, so a

@@ -202,7 +202,7 @@ test('the hash depends on paths as well as contents', async () => {
 });
 
 test('every module the manifest code imports is among the inputs that are hashed', async () => {
-  // Without this, a new import in `testing/browser-fixtures/src/` or the extractor would change
+  // Without this, a new import in the shared fixture host or the extractor would change
   // the manifest while the hash, and so the skip, stayed blind to it.
   const inputs = new Set(manifestInputFiles(defaultManifestLayout));
   const transpiler = new Bun.Transpiler({ loader: 'ts' });

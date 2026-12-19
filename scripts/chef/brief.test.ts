@@ -948,7 +948,7 @@ describe('run', () => {
       writeSources();
       const result = await runWithRules(['COR-7'], uiIssue, [
         '--path',
-        'testing/browser-fixtures/src/example.ts',
+        'components/examples/browser/fixture-support/src/example.ts',
       ]);
       expect(result.code, result.output).toBe(0);
       expect(writtenBrief('COR-7')).toContain(expected);

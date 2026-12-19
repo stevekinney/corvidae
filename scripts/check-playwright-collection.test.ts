@@ -51,7 +51,7 @@ describe('collectionSteps', () => {
     const prepareBy = new Map(collectionSteps().map((step) => [step.configuration, step.prepare]));
     expect(
       prepareBy.get('components/examples/browser/fixture-support/playwright.config.ts'),
-    ).toEqual(['bun', 'components/examples/browser/fixture-support/scripts/prepare-manifest.ts']);
+    ).toEqual(['bun', 'components/examples/browser/fixture-support/scripts/prepare-sweeps.ts']);
     for (const name of ['chat', 'editor', 'terminal']) {
       const prepare = prepareBy.get(`components/${name}/browser/playwright.config.ts`);
       expect(prepare).toEqual(['bun', `components/${name}/browser/harness.ts`, 'prepare']);

@@ -1,6 +1,6 @@
 /**
  * The application fixtures in `fixtures/`, by component, that the editor's browser suite serves.
- * The root suite (`testing/browser-fixtures`) serves them too, so its component sweep covers them.
+ * The shared fixture host serves them too, so its component sweep covers them.
  */
 export const editorAppFixtureDeclarations = {
   'diff-review': ['assertion'],

@@ -207,8 +207,6 @@ async function readWorkspaceSources(directory: string, sourceDirectory = directo
   return sources;
 }
 
-const browserFixturesDirectory = 'testing/browser-fixtures';
-
 describe('workspace imports', () => {
   test('a nested directory with its own package.json is not its workspace source', async () => {
     const sources = await readWorkspaceSources('testing/workerd');
@@ -311,7 +309,6 @@ describe('workspace imports', () => {
   });
   test.each([
     './package.json',
-    'testing/browser-fixtures/package.json',
     'scripts/groom/package.json',
     ...standaloneFixtures.map((fixture) => `${fixture}/package.json`),
     ...new Bun.Glob(`${directoryGlob(workspaceParentDirectories)}/*/package.json`).scanSync({
@@ -322,24 +319,12 @@ describe('workspace imports', () => {
     async (path) => {
       const directory = path.slice(0, -'/package.json'.length);
       const manifest = await readManifest(directory);
-      let dependencies = { ...manifest.dependencies, ...manifest.devDependencies };
-      if (directory === browserFixturesDirectory) {
-        // The fixtures workspace declares the workspaces it imports, which keeps them out of the
-        // root manifest and so out of every task's cache key. Its external tooling still resolves
-        // from the root, where the root's own browser commands need it too.
-        const rootManifest = await readManifest('.');
-        dependencies = {
-          ...rootManifest.dependencies,
-          ...rootManifest.devDependencies,
-          ...dependencies,
-        };
-      }
+      const dependencies = { ...manifest.dependencies, ...manifest.devDependencies };
       const sourceTree = directory === '.' ? 'scripts' : directory;
       const aliasTargets = readAliasTargets(root, directory);
       const sources = await readWorkspaceSources(directory, sourceTree);
       for (const { file, source } of sources.filter(
-        ({ file }) =>
-          directory !== '.' || !(file.startsWith('browser-fixtures/') || file.startsWith('groom/')),
+        ({ file }) => directory !== '.' || !file.startsWith('groom/'),
       )) {
         expect(source, `${directory}/${file} suppresses TypeScript checking`).not.toMatch(
           /^\s*\/\/\s*@ts-(?:nocheck|ignore)\b/m,

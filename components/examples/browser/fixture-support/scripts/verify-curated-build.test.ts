@@ -9,7 +9,7 @@ import { curatedVerificationArguments, verifyCuratedBuild } from './verify-curat
 
 // COR-2969: the pull request's evidence collection reads `test-output/junit/*.xml` under a
 // workspace, and the file each test case names is relative to that workspace.
-const workspace = resolve(import.meta.dirname, '..', '..');
+const workspace = resolve(import.meta.dirname, '..');
 const development = curatedVerificationArguments(true);
 const production = curatedVerificationArguments(false);
 

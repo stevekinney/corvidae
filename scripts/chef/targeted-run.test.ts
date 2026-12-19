@@ -110,7 +110,7 @@ describe('deriveInputs', () => {
     const inputs = deriveInputs([
       'components/core/src/components/approval-card/approval-card.svelte',
       'components/core/src/components/not-fixtured/x.svelte',
-      'testing/browser-fixtures/src/fixtures/terminal.svelte',
+      'components/terminal/browser/fixtures/terminal.svelte',
       'components/approval-card/browser/tests/approval-card-input-rows.playwright.ts',
       'applications/interborough/tests/e2e/chat-responsive.spec.ts',
       'components/core/src/components/approval-card/approval-card.test.ts',

@@ -1,6 +1,6 @@
 /**
  * The application fixtures in `fixtures/`, by component, that chat's browser suite serves. The
- * root suite (`testing/browser-fixtures`) serves them too, so its component sweep covers them.
+ * shared fixture host serves them too, so its component sweep covers them.
  */
 export const chatAppFixtureDeclarations = {
   chat: ['assertion'],

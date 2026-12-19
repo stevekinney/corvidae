@@ -180,6 +180,7 @@ jobs:
           path: |
             test-output/junit/*.xml
             testing/*/test-output/junit/*.xml
+            components/examples/browser/fixture-support/test-output/junit/*.xml
           if-no-files-found: error
       - uses: ./.github/actions/turbo-cache/save
         if: ${{ !cancelled() }}
