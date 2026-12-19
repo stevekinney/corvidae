@@ -2162,7 +2162,14 @@
       {/if}
 
       <!-- Editor area -->
-      <div class="chat-input-editor-container">
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex: disabled drafts scroll in this named region -->
+      <div
+        class="chat-input-editor-container"
+        role={disabled ? 'region' : undefined}
+        aria-label={disabled ? resolvedComposerLabel : undefined}
+        tabindex={disabled ? 0 : undefined}
+        data-disabled={disabled || undefined}
+      >
         <!-- The placeholder is drawn under the editor while it is empty, and while its engine
              loads; the editor names it to assistive technology with `aria-placeholder`. -->
         {#if value === ''}
@@ -2722,6 +2729,17 @@
     outline: none;
   }
 
+  /* Keep the disabled editor out of the tab order and let its labelled container own scrolling. */
+  .chat-input-editor[data-disabled] :global(.ProseMirror) {
+    max-block-size: none;
+    overflow-y: visible;
+  }
+
+  .chat-input-editor-container[data-disabled] {
+    max-block-size: min(12rem, 35dvh);
+    overflow-y: auto;
+  }
+
   .chat-input-placeholder {
     position: absolute;
     inset: 0 0 auto;
@@ -2851,6 +2869,7 @@
     flex-direction: column;
     gap: var(--cinder-space-2);
     min-inline-size: 0;
+    inline-size: 100%;
     /* A composer on its own is held to the transcript's measure and centred, so it is the same width
      * wherever it is placed. Inside Chat the area that holds it sets its own width. */
     max-inline-size: var(--cinder-chat-message-max-width, 48rem);

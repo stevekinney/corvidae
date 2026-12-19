@@ -36,7 +36,7 @@
   // tooltip are unpositioned, so the draft is put in place here, once, instead of by an interaction
   // step. Chat's own setter holds it until the composer's editor is ready.
   onMount(() => {
-    if (drafts) draftChat?.setComposerValue('Summarize the plan');
+    if (drafts) queueMicrotask(() => draftChat?.setComposerValue('Summarize the plan'));
   });
 </script>
 
