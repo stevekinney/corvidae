@@ -21,13 +21,15 @@ printf 'revision=%s\n' "$(git rev-parse HEAD)" | tee "$directory/summary"
 printf 'bun=%s node=%s cpus=%s kernel=%s\n' "$(bun --version)" "$(node --version)" "$(nproc)" "$(uname -r)" | tee -a "$directory/summary"
 bun install --frozen-lockfile >"$directory/install.log" 2>&1
 bunx playwright install --with-deps chromium >"$directory/playwright-install.log" 2>&1
-read -ra privilege_flags <<< '--inh-caps=-all --ambient-caps=-all --bounding-set=-all'
+capabilities=$(awk '/^CapEff/ {print $2}' /proc/self/status)
+[[ "$capabilities" =~ ^0+$ ]]
 measure() {
   local name=$1 status=0 start=$SECONDS
   shift
   printf '%s load-before=%s\n' "$name" "$(cut -d' ' -f1 /proc/loadavg)" | tee -a "$directory/summary"
-  setpriv "${privilege_flags[@]}" -- "$@" >"$directory/$name.log" 2>&1 || status=$?
+  "$@" >"$directory/$name.log" 2>&1 || status=$?
   printf '%s wall-seconds=%d exit=%d load-after=%s\n' "$name" "$((SECONDS-start))" "$status" "$(cut -d' ' -f1 /proc/loadavg)" | tee -a "$directory/summary"
+  if [ "$status" -eq 126 ] || [ "$status" -eq 127 ]; then exit "$status"; fi
 }
 apply_leaf_edit() {
   sed -i '/^<script lang="ts" module>$/a\  // Cache isolation measurement.' "$component"
