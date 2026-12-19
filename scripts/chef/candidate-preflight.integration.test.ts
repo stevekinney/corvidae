@@ -90,6 +90,14 @@ scenarios.scenario(
       const unknownScope = await run({ path: 'unowned/source.ts', tasks: 0 });
       expect(unknownScope.exitCode).not.toBe(0);
 
+      const workflowOnly = await run({ path: '.github/workflows/main.yml', tasks: 0 });
+      expect(workflowOnly.exitCode).toBe(0);
+      const workflowCommands = readFileSync(witness, 'utf8');
+      expect(workflowCommands).toContain('run lint:root');
+      expect(workflowCommands).toContain('run typecheck:root');
+      const unrelatedGithubPath = await run({ path: '.github/unowned.ts', tasks: 0 });
+      expect(unrelatedGithubPath.exitCode).not.toBe(0);
+
       const ledger = 'documentation/criteria-ledger/COR-3034.json';
       mkdirSync(join(directory, 'documentation/criteria-ledger'), { recursive: true });
       writeFileSync(join(directory, ledger), '{}\n');
