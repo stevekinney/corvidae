@@ -206,7 +206,7 @@ jobs:
       # standard runner has 4 vCPUs and 16 GB (public repositories), so four tasks at a time. The
       # root `turbo.json` caps at 34%, which is one task here and is meant for the shared 12-core
       # development host.
-      - run: bunx turbo run lint typecheck --continue --concurrency=4
+      - run: bunx turbo run lint typecheck --continue --concurrency=2
       - uses: ./.github/actions/turbo-cache/save
         if: ${{ !cancelled() }}
 

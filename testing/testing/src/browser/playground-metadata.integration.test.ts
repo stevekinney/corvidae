@@ -1,0 +1,88 @@
+import { expect, test } from 'bun:test';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+import { outcomeOf, rethrow } from '../../../../scripts/module-scope-scenario.test-support.ts';
+import { runWithHangGuard } from '../hang-guard.ts';
+import { preparePlaygroundMetadata } from './playground-metadata.ts';
+
+const coldAndRepeated = await outcomeOf(async () => {
+  const root = mkdtempSync(join(tmpdir(), 'playground-metadata-'));
+  try {
+    const terminal = join(root, 'packages/terminal');
+    const playground = join(root, 'packages/playground');
+    mkdirSync(terminal, { recursive: true });
+    mkdirSync(playground, { recursive: true });
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({
+        name: 'metadata-fixture',
+        private: true,
+        packageManager: `bun@${Bun.version}`,
+        workspaces: ['packages/*'],
+      }),
+    );
+    writeFileSync(
+      join(root, 'turbo.json'),
+      JSON.stringify({
+        tasks: {
+          metadata: {
+            dependsOn: ['^metadata'],
+            inputs: ['package.json', 'generate.ts'],
+            outputs: ['.metadata/**'],
+          },
+        },
+      }),
+    );
+    writeFileSync(
+      join(terminal, 'package.json'),
+      JSON.stringify({
+        name: '@lostgradient/terminal',
+        scripts: { metadata: 'bun generate.ts' },
+      }),
+    );
+    writeFileSync(
+      join(playground, 'package.json'),
+      JSON.stringify({
+        name: '@lostgradient/playground',
+        dependencies: { '@lostgradient/terminal': 'workspace:*' },
+      }),
+    );
+    writeFileSync(
+      join(terminal, 'generate.ts'),
+      "import { mkdirSync, appendFileSync, writeFileSync } from 'node:fs'; mkdirSync('.metadata', { recursive: true }); writeFileSync('.metadata/components.json', '{}'); appendFileSync('../../runs', 'run\\n');\n",
+    );
+    const installed = await runWithHangGuard(['bun', 'install', '--offline'], { cwd: root });
+    expect(installed.exitCode, installed.stderr.toString()).toBe(0);
+    // Reuse this checkout's installed Turbo, including its platform binary, without a network install.
+    mkdirSync(join(root, 'node_modules/.bin'), { recursive: true });
+    symlinkSync(
+      realpathSync(resolve(import.meta.dirname, '../../../../node_modules/turbo')),
+      join(root, 'node_modules/turbo'),
+    );
+    symlinkSync('../turbo/bin/turbo', join(root, 'node_modules/.bin/turbo'));
+    const manifest = join(terminal, '.metadata/components.json');
+    expect(existsSync(manifest)).toBe(false);
+    await preparePlaygroundMetadata(root);
+    expect(existsSync(manifest)).toBe(true);
+    rmSync(join(terminal, '.metadata'), { recursive: true });
+    await preparePlaygroundMetadata(root);
+    expect(existsSync(manifest)).toBe(true);
+    expect(readFileSync(join(root, 'runs'), 'utf8')).toBe('run\n');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('prepares cold Playground dependency metadata and restores it from cache on reentry', () =>
+  rethrow(coldAndRepeated));

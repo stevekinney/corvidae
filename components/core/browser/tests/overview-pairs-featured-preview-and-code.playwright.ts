@@ -1,5 +1,6 @@
 import { THEME_STORAGE_KEY, themeContextOptions } from '@lostgradient/testing';
 import { browserPorts } from '@lostgradient/testing/browser/browser-ports';
+import { preparePlaygroundMetadata } from '@lostgradient/testing/browser/playground-metadata';
 import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
 
@@ -34,6 +35,7 @@ test.beforeAll(async ({ browser }) => {
   // The first request builds the playground's bundles from cold, which is the
   // cost of starting a real server rather than a wait on a flaky condition.
   test.setTimeout(240_000);
+  await preparePlaygroundMetadata(resolve(playgroundDirectory, '../..'));
   playgroundServer = Bun.spawn(['bun', 'src/playground-server.ts'], {
     cwd: playgroundDirectory,
     env: { ...process.env, PORT: String(playgroundPort) },

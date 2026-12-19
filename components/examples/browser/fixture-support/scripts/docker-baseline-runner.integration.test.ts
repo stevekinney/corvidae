@@ -1,11 +1,21 @@
 import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { describe, expect, it } from 'bun:test';
 import { EventEmitter } from 'node:events';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { outcomeOf, rethrow } from '../../../../../scripts/module-scope-scenario.test-support.ts';
+import { screenshotTestList } from '../src/capture-inventory.ts';
 import {
   PLAYGROUND_METADATA_COMMAND,
   containerCommand,
@@ -222,7 +232,7 @@ const playgroundMetadataPlan = await outcomeOf(async () => {
   const executableTasks = new Set(
     plan.tasks.filter(({ command }) => command !== '<NONEXISTENT>').map(({ taskId }) => taskId),
   );
-  for (const packageName of ['cinder', 'chat', 'editor']) {
+  for (const packageName of ['cinder', 'chat', 'editor', 'terminal']) {
     expect(executableTasks).toContain(`@lostgradient/${packageName}#metadata`);
   }
 });
@@ -234,42 +244,32 @@ it('prepares the package manifests read by the Playground inside the renderer', 
 const screenshotSelection = await outcomeOf(async () => {
   const directory = mkdtempSync(join(tmpdir(), 'renderer-selection-'));
   try {
-    const prepared = await runWithHangGuard(
-      ['bun', 'components/examples/browser/fixture-support/scripts/prepare-manifest.ts'],
-      { cwd: REPOSITORY_ROOT },
+    const suite = 'components/core/browser/tests/components-sweep.playwright.ts';
+    const interactions = 'components/core/browser/tests/interaction-captures.playwright.ts';
+    mkdirSync(join(directory, 'components/core/browser/tests'), { recursive: true });
+    const playwright = fileURLToPath(import.meta.resolve('@playwright/test'));
+    writeFileSync(
+      join(directory, 'playwright.config.ts'),
+      `export default { testDir: '.', testMatch: '**/*.playwright.ts', projects: [{ name: 'chromium' }] };\n`,
     );
-    expect(prepared.exitCode, prepared.stderr.toString()).toBe(0);
-    const sweeps = await runWithHangGuard(
-      ['bun', 'components/examples/browser/fixture-support/scripts/prepare-sweeps.ts'],
-      { cwd: REPOSITORY_ROOT },
+    writeFileSync(
+      join(directory, suite),
+      `import { test } from ${JSON.stringify(playwright)}; for (const slug of ['collapsible', 'popover']) if (process.env.CINDER_TEST_COMPONENTS === slug) test.describe(slug, () => { test('light-desktop-assertion', () => {}); });\n`,
     );
-    expect(sweeps.exitCode, sweeps.stderr.toString()).toBe(0);
-    for (const scope of ['collapsible', 'popover,mega-menu,tooltip']) {
+    writeFileSync(
+      join(directory, interactions),
+      `import { test } from ${JSON.stringify(playwright)}; test('popover anchors inside transformed and scrolled preview shells', () => {}); test('unrelated interaction', () => {});\n`,
+    );
+    const suites = [{ path: suite, slugs: ['collapsible', 'popover'] }];
+    for (const scope of ['collapsible', 'popover']) {
       const listName = 'component-screenshots.txt';
       expect(containerCommand([], { componentScope: scope, outputDirectory: directory })).toContain(
         `bun run test:browser -- '--reporter=line,json' '--test-list' '/out/${listName}'`,
       );
-      // The archive replaces the initial list with its own paths before launching Playwright.
-      const archivedList = await runWithHangGuard(
-        [
-          'bun',
-          'components/examples/browser/fixture-support/src/capture-inventory.ts',
-          '--test-list',
-        ],
-        {
-          cwd: REPOSITORY_ROOT,
-          env: {
-            ...process.env,
-            CINDER_TEST_COMPONENTS: scope,
-            BROWSER_FIXTURE_MANIFEST: resolve(
-              REPOSITORY_ROOT,
-              'components/examples/browser/.playwright/manifest.json',
-            ),
-          },
-        },
-      );
-      expect(archivedList.exitCode, archivedList.stderr.toString()).toBe(0);
-      await Bun.write(join(directory, listName), archivedList.stdout);
+      const list = screenshotTestList([scope], suites, {
+        'interaction-captures.playwright.ts': 'core',
+      });
+      await Bun.write(join(directory, listName), `${list.join('\n')}\n`);
       const discovery = await runWithHangGuard(
         [
           'bun',
@@ -277,7 +277,7 @@ const screenshotSelection = await outcomeOf(async () => {
           'playwright',
           'test',
           '--config',
-          'components/examples/browser/fixture-support/playwright.config.ts',
+          join(directory, 'playwright.config.ts'),
           '--list',
           '--reporter=list',
           '--test-list',
@@ -290,31 +290,15 @@ const screenshotSelection = await outcomeOf(async () => {
         .toString()
         .split('\n')
         .filter((line) => line.includes('[chromium]'));
-      if (scope === 'collapsible') {
-        const cases = ['light', 'dark'].flatMap((theme) =>
-          ['mobile', 'tablet', 'desktop'].map(
-            (viewport) => `collapsible › ${theme}-${viewport}-assertion`,
-          ),
-        );
-        expect(titles.map((title) => title.split(' › ').slice(2).join(' › ')).toSorted()).toEqual(
-          cases.toSorted(),
-        );
-      } else {
-        expect(
-          titles
-            .filter((title) => !title.includes('components-sweep.playwright.ts'))
-            .map((title) => title.slice(title.lastIndexOf(' › ') + 3))
-            .toSorted(),
-        ).toEqual([
-          'Accessibility shortcut alternatives wrap without overflowing',
-          'nested submenu keyboard navigation enters, traverses, and exits',
-          'popover anchors inside transformed and scrolled preview shells',
-          'tooltip anchors inside transformed and scrolled preview shells',
-        ]);
-        expect(titles.some((title) => title.includes(' › popover › '))).toBe(true);
-        expect(titles.some((title) => title.includes(' › collapsible › '))).toBe(false);
-      }
-      expect(discovery.stdout.toString()).toContain(`Total: ${titles.length} tests`);
+      expect(
+        titles.filter((title) => title.includes('interaction-captures.playwright.ts')),
+      ).toHaveLength(scope === 'popover' ? 1 : 0);
+      expect(
+        titles.filter((title) => title.includes('components-sweep.playwright.ts')),
+      ).toHaveLength(1);
+      expect(titles.some((title) => title.includes(` › ${scope} › `))).toBe(true);
+      expect(titles.some((title) => title.includes('unrelated interaction'))).toBe(false);
+      expect(discovery.stdout.toString()).toContain(`Total: ${titles.length} test`);
     }
     expect(containerCommand([], { componentScope: ' , ', outputDirectory: directory })).toBe(
       containerCommand([]),

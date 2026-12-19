@@ -1,7 +1,8 @@
 import type { Component } from 'svelte';
-import type { VisualFixture } from '../index.ts';
-
 export type LazyModule<Value> = () => Promise<{ default: Value }>;
+
+/** The fields the host reads from an authored fixture, before manifest normalization. */
+export type FixtureSource = { name: string; host?: string; props?: unknown; category?: string };
 
 /**
  * What a fixture host's generated module map (`.playwright/fixture-modules.ts`, written by
@@ -9,14 +10,14 @@ export type LazyModule<Value> = () => Promise<{ default: Value }>;
  * application fixtures each component declares.
  */
 export type FixtureModuleMaps = {
-  fixtureModules: Record<string, LazyModule<VisualFixture[]>>;
+  fixtureModules: Record<string, LazyModule<FixtureSource[]>>;
   hostModules: Record<string, LazyModule<Component<any>>>;
   appHostModules: Record<string, LazyModule<Component<any>>>;
   appFixtureDeclarations: Readonly<Record<string, readonly string[]>>;
 };
 
 export type LoadedFixture = {
-  fixture: VisualFixture;
+  fixture: FixtureSource;
   component?: Component<any>;
 };
 
@@ -37,7 +38,7 @@ function appFixture(
   component: string,
   name: string,
   modules: FixtureModuleMaps,
-): VisualFixture | undefined {
+): FixtureSource | undefined {
   if (
     !declaredAppFixtureNames(modules.appFixtureDeclarations, component).includes(name) ||
     modules.appHostModules[`./fixtures/${component}.svelte`] === undefined

@@ -12,6 +12,7 @@
     "./browser/host": "./src/browser/host.ts",
     "./browser/manifest": "./src/browser/manifest.ts",
     "./browser/package-suite": "./src/browser/package-suite.ts",
+    "./browser/playground-metadata": "./src/browser/playground-metadata.ts",
     "./browser/playwright-configuration": "./src/browser/playwright-configuration.ts",
     "./browser/prepare-manifest": "./src/browser/prepare-manifest.ts",
     "./browser/server": "./src/browser/server.ts",

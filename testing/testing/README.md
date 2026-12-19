@@ -112,7 +112,7 @@ Bun also ignores source maps from plugin output, so LCOV lines for `.svelte` fil
 
 ## Browser fixtures
 
-`testing/browser-fixtures` owns the Cinder, Chat, and Editor interaction fixtures. Run a scoped check from a pushed candidate branch with `bun scripts/chef/targeted-run.ts --ref <branch> --fixture-spec testing/browser-fixtures/tests/<name>.playwright.ts`. Repeat `--fixture-spec` for additional specs or use `--fixture-components <slug>[,<slug>]` to check a set of components. The scheduled `main.yml` runs the full browser and visual suites. Use CI or a Sprite for broad browser runs.
+Component workspaces own their interaction fixtures and browser specs under `browser/`; cross-family cases live under `components/core/browser/`. Run a scoped check from a pushed candidate branch with `bun scripts/chef/targeted-run.ts --ref <branch> --fixture-spec components/button/browser/tests/button-current.playwright.ts`. Repeat `--fixture-spec` for additional specs or use `--fixture-components <slug>[,<slug>]` to check a set of components. The scheduled `main.yml` runs the full browser and visual suites. Use CI or a Sprite for broad browser runs.
 
 The chat, editor and terminal packages own their browser suites (COR-2080). Their `browser/` directories hold specs, application fixtures and baselines. Their Chromium suites run as cached Turborepo tasks in the nightly browser workflow. They share the harness in `src/browser` (`packageSuite` for the fixture host, `packageSuiteConfiguration` for Playwright) and the Playwright helpers in `src/playwright`, which the root suite imports too.
 

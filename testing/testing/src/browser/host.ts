@@ -1,8 +1,7 @@
 /// <reference lib="dom" />
 import { flushSync, mount, type Component } from 'svelte';
 
-import type { VisualFixture } from '../visual-fixtures.ts';
-import { loadFixture, type FixtureModuleMaps } from './fixture-loader.ts';
+import { loadFixture, type FixtureModuleMaps, type FixtureSource } from './fixture-loader.ts';
 import FixtureRoot from './fixture-root.svelte';
 import { applySnapshotMode, isSnapshotMode } from './snapshot-mode.ts';
 
@@ -17,7 +16,7 @@ export type FixtureHostOptions = {
   provideContext?: () => void;
 };
 
-function fixtureProps(fixture: VisualFixture): Record<string, any> {
+function fixtureProps(fixture: FixtureSource): Record<string, any> {
   const props = 'props' in fixture ? fixture.props : undefined;
   return props !== null && typeof props === 'object' && !Array.isArray(props) ? props : {};
 }

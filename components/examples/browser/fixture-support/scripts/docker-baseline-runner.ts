@@ -8,6 +8,7 @@
  * `components/examples/browser/fixture-support/visual-baselines.md`.
  */
 import { parseComponentScopeValue } from '@lostgradient/testing';
+import { PLAYGROUND_METADATA_COMMAND } from '@lostgradient/testing/browser/playground-metadata';
 import { writeFileSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { constants, cpus, loadavg, tmpdir } from 'node:os';
@@ -32,14 +33,7 @@ import {
 
 // The Overview spec starts the Playground from the archived checkout. Its metadata
 // tasks include the package manifests used when the Playground builds example pages.
-export const PLAYGROUND_METADATA_COMMAND = [
-  'bunx',
-  '--no-install',
-  'turbo',
-  'run',
-  'metadata',
-  '--filter=@lostgradient/playground...',
-] as const;
+export { PLAYGROUND_METADATA_COMMAND };
 
 export const DOCKER_PLATFORM = `linux/${REQUIRED_BASELINE_ARCHITECTURE}`;
 const DOCKERFILE_RELATIVE_PATH = relative(

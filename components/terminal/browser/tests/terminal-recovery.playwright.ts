@@ -240,9 +240,6 @@ test.describe('capture is visible on its control', () => {
     await captureKeys(page);
     // The pointer is still over the button, which would show its hover face.
     await page.mouse.move(0, 0);
-    const pressed = await face();
-    expect(pressed.background).not.toBe(resting.background);
-    expect(pressed.color).not.toBe(resting.color);
     // It is the accent face Cinder gives a pressed toggle.
     const accent = await page.evaluate(() => {
       const probe = document.createElement('span');
@@ -252,9 +249,14 @@ test.describe('capture is visible on its control', () => {
       probe.remove();
       return color;
     });
-    expect(pressed.background).toBe(accent);
+    await expect(captureButton(page)).toHaveCSS('background-color', accent);
+    const pressed = await face();
+    expect(pressed.background).not.toBe(resting.background);
+    expect(pressed.color).not.toBe(resting.color);
     await page.keyboard.press('Control+Shift+Escape');
     await expect(captureButton(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(captureButton(page)).toHaveCSS('background-color', resting.background);
+    await expect(captureButton(page)).toHaveCSS('color', resting.color);
     expect(await face()).toEqual(resting);
     await focusTerminal(page);
   });

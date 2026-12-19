@@ -254,7 +254,7 @@ bun run test
 
 Cinder's components live in their family workspaces (`components/<family>/src/components/<component-id>/`); this package holds none. After editing a component's source, run `bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix` to refresh the README's generated regions and the root registries; the `metadata` task regenerates schemas, variables, examples and the manifest in `.metadata/`. Token corpus changes use `bun run tokens:generate`.
 
-From the Corvidae root, `bunx turbo run lint typecheck test --filter=@lostgradient/cinder` checks this workspace and `bun run validate` checks the complete repository. Browser fixtures and interaction tests live in `testing/browser-fixtures`. Cinder has no library build or publishing step.
+From the Corvidae root, `bunx turbo run lint typecheck test --filter=@lostgradient/cinder` checks this workspace and `bun run validate` checks the complete repository. Component workspaces own their browser fixtures and interaction tests under `browser/`; cross-family cases live in `components/core/browser`. Cinder has no library build or publishing step.
 
 ### Component authoring checklist
 
