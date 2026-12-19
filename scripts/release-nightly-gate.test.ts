@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import {
   FIXTURE_RASTERIZATION_FLAG,
   FIXTURE_RASTERIZATION_SWITCHES,
-} from '../testing/browser-fixtures/scripts/historical-capture.ts';
+} from '../components/examples/browser/fixture-support/scripts/historical-capture.ts';
 import type { Runner } from './chef/process-runner.ts';
 import { verifyVisualNightly } from './chef/visual-nightly-release.ts';
 

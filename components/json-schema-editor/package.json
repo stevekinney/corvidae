@@ -18,10 +18,11 @@
   "scripts": {
     "types": "bun ../../packages/component-tooling/scripts/emit-declarations.ts",
     "metadata": "bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --package-root .",
-    "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src && bun ../../scripts/check-inherited-key-reads.ts && bun ../../packages/component-tooling/scripts/check-prop-conventions.ts src/components && bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --package-root . --check && bun ../../packages/component-tooling/scripts/check-cross-package-reads.ts",
+    "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src browser && bun ../../scripts/check-inherited-key-reads.ts && bun ../../packages/component-tooling/scripts/check-prop-conventions.ts src/components && bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --package-root . --check && bun ../../packages/component-tooling/scripts/check-cross-package-reads.ts",
     "typecheck": "svelte-check --workspace . --tsconfig ./tsconfig.browser.json --fail-on-warnings && svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "TZ=UTC LANG=en_US.UTF-8 bun ../../scripts/bun-test-junit.ts --conditions browser --conditions svelte --path-ignore-patterns='**/*.slow.test.ts' --path-ignore-patterns='**/*.integration.test.ts' src",
-    "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src"
+    "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src browser",
+    "test:browser": "bun browser/harness.ts prepare && bun ../../scripts/chef/ci-replay.ts isolated -- bun --bun playwright test --config browser/playwright.config.ts --project=chromium --workers=4"
   },
   "dependencies": {
     "@lostgradient/alert": "workspace:*",

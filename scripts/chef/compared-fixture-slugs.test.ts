@@ -9,15 +9,15 @@
 import { expect, test } from 'bun:test';
 import { basename } from 'node:path';
 
-import { appFixtureDeclarations } from '../../testing/browser-fixtures/src/app-fixture-declarations.ts';
-import { screenshotSweepEntries } from '../../testing/browser-fixtures/src/capture-inventory.ts';
+import { defaultManifestLayout } from '../../components/examples/browser/fixture-support/scripts/prepare-manifest.ts';
+import { screenshotSweepEntries } from '../../components/examples/browser/fixture-support/src/capture-inventory.ts';
 import { comparedFixtureSlugs } from './verification-plan.ts';
 
 const root = new URL('../../', import.meta.url).pathname;
-const declared = Object.keys(appFixtureDeclarations);
+const declared = Object.keys(defaultManifestLayout.appFixtureDeclarations);
 const known = new Set(declared);
 const hosts = new Map(
-  ['testing/browser-fixtures/src/fixtures/*.svelte', 'components/*/browser/fixtures/*.svelte']
+  ['components/*/browser/fixtures/*.svelte', 'packages/*/browser/fixtures/*.svelte']
     .flatMap((pattern) => [...new Bun.Glob(pattern).scanSync({ cwd: root })])
     .map((path) => [basename(path, '.svelte'), path] as const)
     .filter(([slug]) => known.has(slug)),

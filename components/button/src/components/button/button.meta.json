@@ -20,7 +20,7 @@
       "id": "UI-002",
       "handling": "default",
       "note": "A label of several words, in a container narrower than the label, wraps between its words and the button grows taller, so no word is clipped at 200% text. Content passed as children is the caller's to lay out.",
-      "test": "testing/browser-fixtures/tests/button-label-wrap.playwright.ts"
+      "test": "components/button/browser/tests/button-label-wrap.playwright.ts"
     },
     {
       "id": "UI-052",

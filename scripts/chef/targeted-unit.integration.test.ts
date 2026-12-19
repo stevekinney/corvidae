@@ -103,10 +103,17 @@ const bureauSdkLane = await runLane({
 });
 const hostLane = await runLane({ workspace: 'applications/interborough', paths: ['src/host'] });
 const uiLane = await runLane({ workspace: 'applications/interborough', paths: ['src/lib'] });
-const fixtureLane = await runLane({ workspace: 'testing/browser-fixtures', paths: ['scripts'] });
+const fixtureLane = await runLane({
+  workspace: '.',
+  paths: ['components/examples/browser/fixture-support/scripts/server.test.ts'],
+});
+const curatedLane = await runLane({
+  workspace: 'components/examples',
+  paths: ['browser/fixture-support/fixtures/curated-highlighter/artifacts.test.ts'],
+});
 const failingRootLane = await runLane({ workspace: '.', paths: ['a'] }, 1);
 const failingFixtureLane = await runLane(
-  { workspace: 'testing/browser-fixtures', paths: ['scripts'] },
+  { workspace: '.', paths: ['components/examples/browser/fixture-support/scripts/server.test.ts'] },
   1,
 );
 
@@ -166,15 +173,19 @@ describe('targeted-unit.sh', () => {
     expect(ui.argumentsList.join(' ')).toContain('--conditions browser --conditions svelte');
   });
 
-  test('the browser fixture lane prepares the manifest, tests with the deadline, then verifies the build', () => {
+  test('the browser fixture lane prepares the manifest before running its selected root test', () => {
     const kinds = fixtureLane.calls.map((call) =>
       call.kind === 'test' ? 'test' : call.argumentsList[0]?.split('/').at(-1),
     );
-    expect(kinds).toEqual(['prepare-manifest.ts', 'test', 'verify-curated-build.ts']);
+    expect(kinds).toEqual(['prepare-manifest.ts', 'test']);
     const [call] = testCalls(fixtureLane.calls) as [Call];
-    expect(call.directory).toBe(join(repositoryRoot, 'testing', 'browser-fixtures'));
+    expect(call.directory).toBe(repositoryRoot);
     expectDeadline(call);
-    expect(call.argumentsList.join(' ')).toContain('--conditions browser --conditions svelte');
+    expect(
+      curatedLane.calls.some((entry) =>
+        entry.argumentsList[0]?.endsWith('verify-curated-build.ts'),
+      ),
+    ).toBe(true);
   });
 
   test('the lane logs the shared deadline for the hosted job log', () => {

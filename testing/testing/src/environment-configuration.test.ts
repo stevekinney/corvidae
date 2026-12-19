@@ -18,6 +18,12 @@ afterEach(() => {
 });
 
 describe('environmentConfiguration', () => {
+  test('the seam audit update is enabled only by its exact flag', () => {
+    setEnvironment('CINDER_UPDATE_SEAM_AUDIT', 'true');
+    expect(environmentConfiguration().cinderUpdateSeamAudit).toBe(false);
+    setEnvironment('CINDER_UPDATE_SEAM_AUDIT', '1');
+    expect(environmentConfiguration().cinderUpdateSeamAudit).toBe(true);
+  });
   test('resolves the selected environment names on every call', () => {
     setEnvironment('CINDER_VISUAL_DIFF', 'off');
     expect(environmentConfiguration().cinderVisualDiff).toBe('off');

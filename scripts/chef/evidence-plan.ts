@@ -38,12 +38,12 @@ export { UsageError };
 export const REPOSITORY_ROOT = resolve(import.meta.dirname, '..', '..');
 
 /**
- * Where `testing/browser-fixtures/scripts/prepare-manifest.ts` writes the root suite's manifest
+ * Where `components/examples/browser/fixture-support/scripts/prepare-manifest.ts` writes the root suite's manifest
  * (`defaultManifestLayout.outputDirectory`), which `components.playwright.ts` reads its slugs from.
  */
 export const MANIFEST_PATH = resolve(
   REPOSITORY_ROOT,
-  'testing/browser-fixtures/.playwright/manifest.json',
+  'components/examples/browser/.playwright/manifest.json',
 );
 
 /**
@@ -56,7 +56,10 @@ export function manifestSlugs(path = MANIFEST_PATH): ReadonlySet<string> {
 
 /** Regenerates the manifest (a no-op when its inputs are unchanged), then reads its slugs. */
 export function preparedSlugs(runner: Runner): ReadonlySet<string> {
-  const result = runner(['bun', 'testing/browser-fixtures/scripts/prepare-manifest.ts']);
+  const result = runner([
+    'bun',
+    'components/examples/browser/fixture-support/scripts/prepare-manifest.ts',
+  ]);
   if (result.code !== 0)
     throw new UsageError(
       `prepare-manifest.ts failed: ${result.stderr.trim().split('\n')[0] ?? ''}`,

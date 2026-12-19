@@ -14,7 +14,7 @@ import type {
  * process, opens a socket or loads host code, which is what the SSR and hydration proof counts.
  */
 
-export type InputMode = 'accept' | 'fifo-full' | 'read-only' | 'transport-failed' | 'throw';
+type InputMode = 'accept' | 'fifo-full' | 'read-only' | 'transport-failed' | 'throw';
 
 export type ScriptedSessionOptions = {
   maxFrameBytes?: number;

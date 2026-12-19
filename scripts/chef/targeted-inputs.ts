@@ -2,7 +2,8 @@ import { parseComponentFilter } from '../../testing/testing/src/helpers/componen
 import type { Runner } from './process-runner.ts';
 import type { EvidenceContext, EvidencePlan } from './verification-plan.ts';
 
-const FIXTURE_SPEC = /^testing\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
+const FIXTURE_SPEC =
+  /^(?:components|packages)\/[^/]+\/browser\/tests\/[\w.-]+\.(?:playwright|spec)\.ts$/;
 const E2E_SPEC = /^tests\/e2e\/[\w.-]+\.spec\.ts$/;
 /**
  * Every workspace the root `package.json` lists: the globbed folders and the one named one under
@@ -177,9 +178,7 @@ export function validateInputs(
   }
   for (const spec of inputs.fixtureSpecs)
     if (!FIXTURE_SPEC.test(spec) || !dependencies.exists(spec))
-      problems.push(
-        `Fixture spec '${spec}' must be an existing testing/browser-fixtures/tests/<name>.playwright.ts.`,
-      );
+      problems.push(`Fixture spec '${spec}' must be an existing package browser test.`);
   for (const spec of inputs.e2eSpecs)
     if (!E2E_SPEC.test(spec) || !dependencies.exists(`applications/interborough/${spec}`))
       problems.push(

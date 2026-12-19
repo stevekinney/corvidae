@@ -57,7 +57,7 @@ const workspaces: WorkspaceReference[] = [
   { name: '@lostgradient/weft', directory: 'packages/weft' },
   { name: '@lostgradient/operative', directory: 'packages/operative' },
   { name: '@lostgradient/testing', directory: 'testing/testing' },
-  { name: '@lostgradient/browser-fixtures', directory: 'testing/browser-fixtures' },
+  { name: '@lostgradient/examples', directory: 'components/examples' },
 ];
 
 const planInput = (changed: string[]) => ({
@@ -72,8 +72,8 @@ const names = (changed: string[]) => planSteps(planInput(changed)).map((step) =>
 describe('workspaceOf', () => {
   test('picks the owning workspace and nothing for root or unrelated files', () => {
     expect(workspaceOf('packages/weft/src/a.ts', workspaces)?.name).toBe('@lostgradient/weft');
-    expect(workspaceOf('testing/browser-fixtures/x.ts', workspaces)?.name).toBe(
-      '@lostgradient/browser-fixtures',
+    expect(workspaceOf('components/examples/x.ts', workspaces)?.name).toBe(
+      '@lostgradient/examples',
     );
     expect(workspaceOf('scripts/chef/a.ts', workspaces)).toBeUndefined();
     expect(workspaceOf('packages/weft-other/a.ts', workspaces)).toBeUndefined();
@@ -109,7 +109,7 @@ describe('planSteps', () => {
         'packages/weft/a.ts',
         'packages/weft/b.ts',
         'packages/operative/a.ts',
-        'testing/browser-fixtures/a.ts',
+        'components/examples/a.ts',
       ]),
     ).find((step) => step.name === 'turbo');
     expect(turbo?.command).toEqual([
@@ -119,7 +119,7 @@ describe('planSteps', () => {
       'lint',
       'typecheck',
       '--concurrency=2',
-      '--filter=...@lostgradient/browser-fixtures',
+      '--filter=...@lostgradient/examples',
       '--filter=...@lostgradient/operative',
       '--filter=...@lostgradient/weft',
     ]);
@@ -478,7 +478,7 @@ describe('direct test selection', () => {
   test('root tests stay root-relative, isolated ones are noted, browser fixtures are left to CI', () => {
     const manifest = directManifest(
       [
-        'testing/browser-fixtures/scripts/z.test.ts',
+        'components/examples/browser/fixture-support/scripts/z.test.ts',
         'scripts/chef/a.integration.test.ts',
         'scripts/chef/a.test.ts',
       ],
@@ -492,20 +492,23 @@ describe('direct test selection', () => {
       },
     });
     expect(
-      directManifest(['testing/browser-fixtures/scripts/z.test.ts'], workspaces),
+      directManifest(['components/examples/browser/fixture-support/scripts/z.test.ts'], workspaces),
     ).toBeUndefined();
   });
 });
 
 describe('fixture spec advice', () => {
   const specs = new Map([
-    ['citation.playwright.ts', 'test("Citation rows")'],
-    ['chat-harness.playwright.ts', 'await page.locator(".cinder-citation"); // the Citation list'],
-    ['chat-claim-sources.playwright.ts', 'test("claims")'],
-    ['banner-glyph-alignment.playwright.ts', 'test("glyph")'],
-    ['button-group-joins.playwright.ts', 'test("joins")'],
-    ['components.playwright.ts', 'runFixtureSweep()'],
-    ['markdown-editor-toolbar.playwright.ts', 'test("toolbar")'],
+    ['components/core/browser/tests/citation.playwright.ts', 'test("Citation rows")'],
+    [
+      'components/core/browser/tests/chat-harness.playwright.ts',
+      'await page.locator(".cinder-citation"); // the Citation list',
+    ],
+    ['components/core/browser/tests/chat-claim-sources.playwright.ts', 'test("claims")'],
+    ['components/core/browser/tests/banner-glyph-alignment.playwright.ts', 'test("glyph")'],
+    ['components/core/browser/tests/button-group-joins.playwright.ts', 'test("joins")'],
+    ['components/core/browser/tests/components.playwright.ts', 'runFixtureSweep()'],
+    ['components/core/browser/tests/markdown-editor-toolbar.playwright.ts', 'test("toolbar")'],
   ]);
   const cinder = (name: string, file = `${name}.svelte`) =>
     `components/core/src/components/${name}/${file}`;
@@ -522,7 +525,7 @@ describe('fixture spec advice', () => {
   test('names the specs whose file or source names a changed Cinder component, without the sweep', () => {
     const advice = fixtureSpecAdvice([cinder('citation')], specs);
     expect(advice).toContain(
-      'bun scripts/chef/targeted-run.ts --fixture-spec testing/browser-fixtures/tests/chat-harness.playwright.ts --fixture-spec testing/browser-fixtures/tests/citation.playwright.ts',
+      'bun scripts/chef/targeted-run.ts --fixture-spec components/core/browser/tests/chat-harness.playwright.ts --fixture-spec components/core/browser/tests/citation.playwright.ts',
     );
     expect(advice).not.toContain('playwright test');
   });
@@ -537,14 +540,14 @@ describe('fixture spec advice', () => {
   test('names a Chat change by the specs with chat in their file name', () => {
     const advice = fixtureSpecAdvice(['components/chat/src/lib/components/chat/chat.css'], specs);
     expect(advice).toContain(
-      '--fixture-spec testing/browser-fixtures/tests/chat-claim-sources.playwright.ts --fixture-spec testing/browser-fixtures/tests/chat-harness.playwright.ts',
+      '--fixture-spec components/core/browser/tests/chat-claim-sources.playwright.ts --fixture-spec components/core/browser/tests/chat-harness.playwright.ts',
     );
   });
 
   test('names an Editor change by its component directory', () => {
     const changed = ['components/editor/src/lib/components/markdown-editor/toolbar.svelte'];
     expect(fixtureSpecAdvice(changed, specs)).toContain(
-      '--fixture-spec testing/browser-fixtures/tests/markdown-editor-toolbar.playwright.ts',
+      '--fixture-spec components/core/browser/tests/markdown-editor-toolbar.playwright.ts',
     );
   });
 
@@ -570,7 +573,7 @@ describe('fixture spec advice', () => {
   test('names affected Cinder slugs when the selected specs exceed the limit', () => {
     const many = new Map(
       Array.from({ length: FIXTURE_SPEC_LIMIT + 1 }, (_, index) => [
-        `card-${index}.playwright.ts`,
+        `components/core/browser/tests/card-${index}.playwright.ts`,
         '',
       ]),
     );
@@ -580,7 +583,7 @@ describe('fixture spec advice', () => {
     expect(advice).not.toContain('playwright test');
     const atLimit = new Map([...many].slice(0, FIXTURE_SPEC_LIMIT));
     expect(fixtureSpecAdvice([cinder('card')], atLimit)).toContain(
-      '--fixture-spec testing/browser-fixtures/tests/card-0.playwright.ts',
+      '--fixture-spec components/core/browser/tests/card-0.playwright.ts',
     );
   });
 
@@ -1208,13 +1211,14 @@ describe('runChecks', () => {
     });
     const deps = {
       ...dependencies(runner),
-      fixtureSpecs: () => new Map([['citation.playwright.ts', '']]),
+      fixtureSpecs: () =>
+        new Map([['components/citation/browser/tests/citation.playwright.ts', '']]),
     };
     const result = await runChecks('/repo', { ...options, json: true }, deps);
     const parsed = JSON.parse(result.output);
     expect(parsed.warnings).toEqual([
       expect.stringContaining(
-        'bun scripts/chef/targeted-run.ts --fixture-spec testing/browser-fixtures/tests/citation.playwright.ts',
+        'bun scripts/chef/targeted-run.ts --fixture-spec components/citation/browser/tests/citation.playwright.ts',
       ),
     ]);
     expect(result.output).not.toContain('playwright test');

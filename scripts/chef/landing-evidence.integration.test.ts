@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { parseArguments as parseCaptureArguments } from '../../applications/interborough/scripts/design-review-capture.ts';
-import { FIXTURE_RASTERIZATION_FLAG } from '../../testing/browser-fixtures/scripts/historical-capture.ts';
+import { FIXTURE_RASTERIZATION_FLAG } from '../../components/examples/browser/fixture-support/scripts/historical-capture.ts';
 import { captureInventory } from './capture-inventory.ts';
 import { ciEvidenceRequestKey, type CiEvidenceRequest } from './ci-evidence.ts';
 import { batchVerificationPlanDigest } from './delivery-completion.ts';

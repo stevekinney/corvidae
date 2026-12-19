@@ -5,7 +5,6 @@ import {
   EXITED_TRANSCRIPT,
   FAILED_TRANSCRIPT,
   MOUSE_TRACKING_SGR,
-  PASTE_SAMPLE,
   READ_ONLY_TRANSCRIPT,
   TRANSCRIPT,
   wideLines,
@@ -76,8 +75,6 @@ export const VISUAL_SCENARIOS = {
   },
 } as const satisfies Record<string, FixtureScenario>;
 
-export type VisualFixtureName = keyof typeof VISUAL_SCENARIOS;
-
 /** The interactive fixture the behavioral specs drive. It also has a resting baseline. */
 export const LAB_FIXTURE = 'lab';
 
@@ -85,5 +82,3 @@ export const TERMINAL_FIXTURE_NAMES: readonly string[] = [
   ...Object.keys(VISUAL_SCENARIOS),
   LAB_FIXTURE,
 ];
-
-export { PASTE_SAMPLE };

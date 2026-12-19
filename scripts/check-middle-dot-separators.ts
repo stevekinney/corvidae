@@ -43,7 +43,7 @@ export const SCANNED_DIRECTORIES = [
   'components/editor/src/lib/components/*/examples',
   'applications/playground',
   'applications/interborough',
-  'testing/browser-fixtures/src',
+  'components/examples/browser/fixture-support/src',
 ];
 
 // Installed dependencies and generated output, mirroring `.gitignore`, and `vendor`, which holds a

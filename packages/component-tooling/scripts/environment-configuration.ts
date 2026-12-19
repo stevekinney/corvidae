@@ -3,6 +3,7 @@ import type { Source } from '@lostgradient/environmentalist/types';
 import { z } from 'zod';
 
 const schema = z.object({
+  cinderSpecMoveScratch: z.string().optional().meta({ env: 'CINDER_SPEC_MOVE_SCRATCH' }),
   cinderSvgDataUriRoots: z.string().optional().meta({ env: 'CINDER_SVG_DATA_URI_ROOTS' }),
   designSystemUrl: z.string().optional().meta({ env: 'CORVIDAE_DESIGN_SYSTEM_URL' }),
   githubStepSummary: z.string().optional().meta({ env: 'GITHUB_STEP_SUMMARY' }),
@@ -10,6 +11,7 @@ const schema = z.object({
 });
 
 const environmentNames = {
+  cinderSpecMoveScratch: 'CINDER_SPEC_MOVE_SCRATCH',
   cinderSvgDataUriRoots: 'CINDER_SVG_DATA_URI_ROOTS',
   designSystemUrl: 'CORVIDAE_DESIGN_SYSTEM_URL',
   githubStepSummary: 'GITHUB_STEP_SUMMARY',

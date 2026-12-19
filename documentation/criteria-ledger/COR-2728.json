@@ -43,7 +43,7 @@
     {
       "id": "AC8",
       "status": "not-met",
-      "evidence": "browser suites are not run on this host; specs changed for the targeted run: components/chat/browser/tests/chat-harness.playwright.ts (typing dots after partial text), testing/browser-fixtures/tests/disclosure-trigger-hit-area.playwright.ts; correction round adds: tests in chat-input-composer-states, use-chat-transcript, chat-typing-indicator, tool-call-timeline-run-states, code-block-end-cue; capture guards for cases 9 and 47"
+      "evidence": "browser suites are not run on this host; specs changed for the targeted run: components/chat/browser/tests/chat-harness.playwright.ts (typing dots after partial text), components/examples/browser/tests/disclosure-trigger-hit-area.playwright.ts; correction round adds: tests in chat-input-composer-states, use-chat-transcript, chat-typing-indicator, tool-call-timeline-run-states, code-block-end-cue; capture guards for cases 9 and 47"
     }
   ]
 }

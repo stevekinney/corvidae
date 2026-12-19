@@ -8,7 +8,7 @@
     {
       "id": "COR-3002 AC1",
       "status": "met-on-branch",
-      "evidence": "checkbox.test.ts labelVisible false test passes in focused-checks. The label-hidden fixture's Checkbox is registered in testing/browser-fixtures/src/main.ts (moved from scripts/browser-fixtures by main), and assertDirectFixturesRegistered now fails manifest preparation and the capture build when a direct fixture slug is missing from that map."
+      "evidence": "checkbox.test.ts labelVisible false test passes in focused-checks. The label-hidden fixture's Checkbox is registered in components/examples/browser/fixture-support/src/main.ts (moved from scripts/browser-fixtures by main), and assertDirectFixturesRegistered now fails manifest preparation and the capture build when a direct fixture slug is missing from that map."
     },
     {
       "id": "COR-3002 AC2",
@@ -88,7 +88,7 @@
     {
       "id": "COR-2997 AC2",
       "status": "met-on-branch",
-      "evidence": "testing/browser-fixtures/tests/grid-list-media-bleed.playwright.ts asserts the image edges equal the item's; not run here (browser suite). The top radii are now border-top-left/right-radius (equal values) for main's RTL guard."
+      "evidence": "components/grid-list/browser/tests/grid-list-media-bleed.playwright.ts asserts the image edges equal the item's; not run here (browser suite). The top radii are now border-top-left/right-radius (equal values) for main's RTL guard."
     },
     {
       "id": "COR-2997 AC3",

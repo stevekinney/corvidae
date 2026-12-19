@@ -44,7 +44,7 @@
 // document's path or its directory prefix (the word budgets, moved rules, references, command
 // spellings, charter), because no sibling test sits beside a Markdown file. An integration test
 // that names it joins the isolated set.
-// Tests under `testing/browser-fixtures` are left to CI: their lane builds a curated site.
+// Tests under `components/examples/browser/fixture-support` are left to CI: their lane builds a curated site.
 // Steps run one after another and a failure does not stop the rest. A diff of more than 3,000 added
 // and deleted lines outside test files, or of more than 60 files, prints a warning suggesting a
 // split; it never fails the run.
@@ -67,7 +67,7 @@
 // a signal to this command also names the step it interrupted.
 //
 // A change to a Cinder, Chat or Editor component also prints a warning naming the Chromium fixture
-// specs (`testing/browser-fixtures/tests`) that cover it and the command that runs them, for
+// specs (`components/*/browser/tests`) that cover it and the command that runs them, for
 // whoever runs the design-review capture to run before dispatching the reviewer. A change to
 // Cinder's styles, tokens or shared code, or one more than `FIXTURE_SPEC_LIMIT` specs name, gets
 // the whole suite's command instead. No step runs them.
@@ -79,7 +79,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { constants } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { discoverTestFiles } from '../../applications/playground/scripts/run-tests.ts';
 import {
   narrowBunTestArguments,
@@ -167,7 +167,7 @@ export interface DirectSelection {
 }
 
 const testSuffix = /\.test\.[cm]?[jt]sx?$/;
-const browserFixtures = 'testing/browser-fixtures/';
+const browserFixtures = 'components/examples/browser/fixture-support/';
 
 /** Whether `path` is a test file `bun test` would pick up. */
 export function isTestFile(path: string): boolean {
@@ -257,7 +257,7 @@ export function directTests(
 /**
  * The manifest that narrows the lanes to `tests`, with the lanes it reaches. A test inside a
  * package workspace is listed relative to it; every other test is a root test, relative to the
- * repository root. Tests under `testing/browser-fixtures` are left to CI.
+ * repository root. Tests under `components/examples/browser/fixture-support` are left to CI.
  */
 export function directManifest(
   tests: readonly string[],
@@ -289,7 +289,7 @@ export function directManifest(
  * The isolated tests among `tests`, each with the stage that runs it: a test inside a package
  * workspace runs in `tests:isolated`, any other in `tests:root:isolated`, as `directManifest` and
  * `planSteps` route them. Root admission is checked against `test:self:slow`; a test under
- * `testing/browser-fixtures` has no stage here.
+ * `components/examples/browser/fixture-support` has no stage here.
  */
 async function isolatedTestReceipts(
   tests: readonly string[],
@@ -573,9 +573,10 @@ export function fixtureSpecAdvice(
   const names = [...cinder, ...others].toSorted();
   const selected = new Set<string>();
   for (const [spec, source] of specs) {
-    if (spec === FIXTURE_SWEEP_SPEC || spec === 'components.playwright.ts') continue;
-    if (names.some((name) => fileNames(spec, name))) selected.add(spec);
-    else if ([...cinder].some((name) => sourceNames(source, name))) selected.add(spec);
+    const name = basename(spec);
+    if (name === FIXTURE_SWEEP_SPEC || name === 'components.playwright.ts') continue;
+    if (names.some((component) => fileNames(name, component))) selected.add(spec);
+    else if ([...cinder].some((component) => sourceNames(source, component))) selected.add(spec);
   }
   const subject = `The change touches ${names.join(', ')}`;
   if (selected.size === 0) return components(`${subject}, which no fixture spec names`);
@@ -586,18 +587,18 @@ export function fixtureSpecAdvice(
     );
   const argumentsForSpecs = [...selected]
     .toSorted()
-    .map((spec) => `--fixture-spec testing/browser-fixtures/tests/${spec}`)
+    .map((spec) => `--fixture-spec ${spec}`)
     .join(' ');
   return `${subject}. Check the Chromium fixtures in CI before the design-review capture with \`${command} ${argumentsForSpecs}\`.`;
 }
 
-/** Each Chromium fixture spec's file name and source; empty where the directory is missing. */
+/** Each package's Chromium fixture spec path and source. */
 export function readFixtureSpecs(root: string): Map<string, string> {
-  const directory = join(root, 'testing/browser-fixtures/tests');
   const specs = new Map<string, string>();
-  if (!existsSync(directory)) return specs;
-  for (const name of new Bun.Glob('*.playwright.ts').scanSync({ cwd: directory }))
-    specs.set(name, readFileSync(join(directory, name), 'utf8'));
+  for (const path of new Bun.Glob(
+    '{components,packages}/*/browser/tests/*.{playwright,spec}.ts',
+  ).scanSync({ cwd: root }))
+    specs.set(path, readFileSync(join(root, path), 'utf8'));
   return specs;
 }
 
@@ -675,7 +676,6 @@ export interface FocusedDependencies {
 export function discoverWorkspaceReferences(root: string): WorkspaceReference[] {
   const patterns = [
     `${directoryGlob(workspaceParentDirectories)}/*/package.json`,
-    'testing/browser-fixtures/package.json',
     'scripts/groom/package.json',
   ];
   const found: WorkspaceReference[] = [];

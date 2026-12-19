@@ -22,7 +22,7 @@ import { environmentConfiguration } from '@lostgradient/testing/environment-conf
  * the scripted session was written, and what the component offered back to it.
  */
 
-export type OpenTerminalOptions = {
+type OpenTerminalOptions = {
   fixture?: string;
   theme?: Theme;
   viewport?: Viewport['name'] | { width: number; height: number };
@@ -405,13 +405,6 @@ export async function paste(page: Page, text: string): Promise<void> {
     });
     target.dispatchEvent(event);
   }, text);
-}
-
-/** The text of the component's polite status regions, which is what a screen reader is told. */
-export async function announcements(page: Page): Promise<string[]> {
-  return terminalRegion(page)
-    .locator('[aria-live="polite"]')
-    .evaluateAll((regions) => regions.map((region) => region.textContent?.trim() ?? ''));
 }
 
 /** The key that moves focus to the next control: Safari on a Mac needs Option for that. */

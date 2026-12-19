@@ -2,6 +2,130 @@
   "$schema": "https://turbo.build/schema.json",
   "concurrency": "34%",
   "tasks": {
+    "@lostgradient/examples#fixtures:compile": {
+      "dependsOn": ["transit", "^metadata"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/components/*/src/**",
+        "$TURBO_ROOT$/components/*/browser/**",
+        "$TURBO_ROOT$/packages/backchannel-svelte/**",
+        "$TURBO_ROOT$/testing/testing/src/**",
+        "$TURBO_ROOT$/packages/process-lease/src/*.ts",
+        "$TURBO_ROOT$/scripts/environment-configuration.ts",
+        "$TURBO_ROOT$/bun.lock",
+        "!$TURBO_ROOT$/components/*/browser/.playwright/**",
+        "!$TURBO_ROOT$/components/*/browser/test-results/**"
+      ],
+      "outputs": ["browser/.playwright/**"]
+    },
+    "test:browser": {
+      "dependsOn": ["transit", "^metadata", "@lostgradient/examples#fixtures:compile"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
+        "$TURBO_ROOT$/scripts/environment-configuration.ts"
+      ],
+      "env": [
+        "CINDER_TEST_COMPONENTS",
+        "CINDER_UPDATE_SEAM_AUDIT",
+        "CINDER_VISUAL_CAPTURE_DIRECTORY",
+        "CINDER_VISUAL_DIFF"
+      ],
+      "passThroughEnv": [
+        "CI",
+        "HOME",
+        "PLAYWRIGHT_BROWSERS_PATH",
+        "PLAYWRIGHT_JSON_OUTPUT_FILE",
+        "TMPDIR"
+      ],
+      "outputs": ["browser/test-results/fixture-screenshots/**"]
+    },
+    "@lostgradient/interborough#test:browser": {
+      "dependsOn": ["transit", "^metadata"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
+        "$TURBO_ROOT$/scripts/environment-configuration.ts",
+        "$TURBO_ROOT$/scripts/chef/design-rows-resolved.ts",
+        "$TURBO_ROOT$/scripts/process-group.ts"
+      ]
+    },
+    "@lostgradient/velveteen#test:browser": {
+      "dependsOn": ["transit", "^metadata"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
+        "$TURBO_ROOT$/scripts/environment-configuration.ts",
+        "$TURBO_ROOT$/packages/process-lease/src/*.ts",
+        "$TURBO_ROOT$/scripts/bun-test.ts",
+        "$TURBO_ROOT$/scripts/process-group.ts",
+        "$TURBO_ROOT$/scripts/process-table.ts",
+        "$TURBO_ROOT$/scripts/run-bun-test.ts",
+        "$TURBO_ROOT$/scripts/test-deadlines.ts",
+        "$TURBO_ROOT$/scripts/test-watchdog.ts"
+      ]
+    },
+    "@lostgradient/weft#test:browser": {
+      "dependsOn": ["transit", "^metadata"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
+        "$TURBO_ROOT$/scripts/environment-configuration.ts",
+        "$TURBO_ROOT$/packages/process-lease/src/*.ts",
+        "$TURBO_ROOT$/scripts/bun-test.ts",
+        "$TURBO_ROOT$/scripts/process-group.ts",
+        "$TURBO_ROOT$/scripts/process-table.ts",
+        "$TURBO_ROOT$/scripts/run-bun-test.ts",
+        "$TURBO_ROOT$/scripts/test-deadlines.ts",
+        "$TURBO_ROOT$/scripts/test-watchdog.ts"
+      ]
+    },
+    "@lostgradient/storage-indexeddb#test:browser": {
+      "dependsOn": ["transit", "^metadata"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
+        "$TURBO_ROOT$/scripts/environment-configuration.ts",
+        "$TURBO_ROOT$/packages/process-lease/src/*.ts",
+        "$TURBO_ROOT$/scripts/bun-test.ts",
+        "$TURBO_ROOT$/scripts/process-group.ts",
+        "$TURBO_ROOT$/scripts/process-table.ts",
+        "$TURBO_ROOT$/scripts/run-bun-test.ts",
+        "$TURBO_ROOT$/scripts/test-deadlines.ts",
+        "$TURBO_ROOT$/scripts/test-watchdog.ts"
+      ]
+    },
+    "@lostgradient/storage-web-extension#test:browser": {
+      "dependsOn": ["transit", "^metadata"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
+        "$TURBO_ROOT$/scripts/environment-configuration.ts",
+        "$TURBO_ROOT$/packages/process-lease/src/*.ts",
+        "$TURBO_ROOT$/scripts/bun-test.ts",
+        "$TURBO_ROOT$/scripts/process-group.ts",
+        "$TURBO_ROOT$/scripts/process-table.ts",
+        "$TURBO_ROOT$/scripts/run-bun-test.ts",
+        "$TURBO_ROOT$/scripts/test-deadlines.ts",
+        "$TURBO_ROOT$/scripts/test-watchdog.ts"
+      ]
+    },
+    "@lostgradient/playground#test:browser": {
+      "dependsOn": ["transit", "^metadata"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
+        "$TURBO_ROOT$/scripts/environment-configuration.ts"
+      ]
+    },
+    "@lostgradient/terminal-example#test:browser": {
+      "dependsOn": ["transit", "^metadata"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
+        "$TURBO_ROOT$/scripts/environment-configuration.ts"
+      ]
+    },
     "build": {
       "outputs": ["build/**", ".svelte-kit/**"],
       "dependsOn": ["transit", "^metadata"]
@@ -174,8 +298,8 @@
         "{applications,components,packages,testing,configuration,plugins}/*/package.json",
         "{applications,components,packages,testing,configuration,plugins}/*/tsconfig*.json",
         "{applications,components,packages,testing,configuration,plugins}/**/*.{slow,integration}.test.ts",
-        "testing/browser-fixtures/package.json",
-        "testing/browser-fixtures/tsconfig*.json",
+        "components/examples/package.json",
+        "components/examples/browser/fixture-support/tsconfig*.json",
         "scripts/groom/package.json",
         "scripts/groom/tsconfig*.json",
         "testing/testing/src/hang-guard.ts",
@@ -195,17 +319,17 @@
       ]
     },
     "//#test:browser-fixtures": {
-      "dependsOn": [
-        "@lostgradient/browser-fixtures#transit",
-        "@lostgradient/browser-fixtures#metadata"
-      ],
+      "dependsOn": ["@lostgradient/examples#transit", "@lostgradient/examples#metadata"],
       "env": ["CODEX_CI", "CORVIDAE_TEST_SELECTION", "PLAYWRIGHT_BASE_IMAGE"],
       "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH", "TMPDIR"],
       "inputs": [
         "$TURBO_ROOT$/.github/workflows/{browser-suites,design-review-capture,main,targeted-checks}.yml",
-        "testing/browser-fixtures/**",
-        "!testing/browser-fixtures/**/{node_modules,.playwright,.turbo,.svelte-kit,coverage,playwright-report,test-output,test-results,tmp}/**",
-        "!testing/browser-fixtures/**/{.DS_Store,*.log,*.lcov,*.pem,.env,.env.*,local.env}",
+        "components/examples/browser/fixture-support/**",
+        "components/*/browser/**",
+        "packages/*/browser/**",
+        "!{components,packages}/*/browser/{.playwright,test-results}/**",
+        "!components/examples/browser/fixture-support/**/{node_modules,.playwright,.turbo,.svelte-kit,coverage,playwright-report,test-output,test-results,tmp}/**",
+        "!components/examples/browser/fixture-support/**/{.DS_Store,*.log,*.lcov,*.pem,.env,.env.*,local.env}",
         "$TURBO_ROOT$/bunfig.toml",
         "$TURBO_ROOT$/applications/interborough/scripts/design-review-rows.ts",
         "$TURBO_ROOT$/applications/playground/scripts/environment-configuration.ts",
@@ -256,17 +380,17 @@
         "$TURBO_ROOT$/scripts/workspace-exports.ts"
       ],
       "outputs": [
-        "testing/browser-fixtures/.playwright/manifest.json",
-        "testing/browser-fixtures/.playwright/fixture-modules.ts",
-        "testing/browser-fixtures/.playwright/manifest-inputs.sha256",
+        "components/examples/browser/.playwright/manifest.json",
+        "components/examples/browser/.playwright/fixture-modules.ts",
+        "components/examples/browser/.playwright/manifest-inputs.sha256",
         "test-output/junit/browser-fixtures.xml",
-        "testing/browser-fixtures/test-output/junit/curated-highlighter-*.xml"
+        "components/examples/browser/fixture-support/test-output/junit/curated-highlighter-*.xml"
       ]
     },
     "//#ci:browser-fixtures": {
       "dependsOn": [
-        "@lostgradient/browser-fixtures#transit",
-        "@lostgradient/browser-fixtures#metadata",
+        "@lostgradient/examples#transit",
+        "@lostgradient/examples#metadata",
         "@lostgradient/playground#transit"
       ],
       "env": [
@@ -292,9 +416,13 @@
       ],
       "inputs": [
         "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
-        "$TURBO_ROOT$/testing/browser-fixtures/**",
-        "!$TURBO_ROOT$/testing/browser-fixtures/**/{node_modules,.playwright,.turbo,.svelte-kit,coverage,playwright-report,test-output,test-results,tmp}/**",
-        "!$TURBO_ROOT$/testing/browser-fixtures/**/{.DS_Store,*.log,*.lcov,*.pem,.env,.env.*,local.env}",
+        "$TURBO_ROOT$/components/examples/browser/fixture-support/**",
+        "$TURBO_ROOT$/packages/component-tooling/browser-spec-placement.json",
+        "$TURBO_ROOT$/components/*/browser/**",
+        "$TURBO_ROOT$/packages/*/browser/**",
+        "!$TURBO_ROOT$/{components,packages}/*/browser/{.playwright,test-results}/**",
+        "!$TURBO_ROOT$/components/examples/browser/fixture-support/**/{node_modules,.playwright,.turbo,.svelte-kit,coverage,playwright-report,test-output,test-results,tmp}/**",
+        "!$TURBO_ROOT$/components/examples/browser/fixture-support/**/{.DS_Store,*.log,*.lcov,*.pem,.env,.env.*,local.env}",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/bunfig.toml",
         "$TURBO_ROOT$/package.json",
@@ -322,10 +450,10 @@
       ],
       "outputs": [
         "playwright-output/**",
-        "testing/browser-fixtures/test-results/**",
-        "testing/browser-fixtures/.playwright/manifest.json",
-        "testing/browser-fixtures/.playwright/fixture-modules.ts",
-        "testing/browser-fixtures/.playwright/manifest-inputs.sha256"
+        "components/examples/browser/fixture-support/test-results/**",
+        "components/examples/browser/.playwright/manifest.json",
+        "components/examples/browser/.playwright/fixture-modules.ts",
+        "components/examples/browser/.playwright/manifest-inputs.sha256"
       ]
     },
     "//#ci:browser-interborough": {
@@ -389,11 +517,16 @@
     "//#dev:browser-fixtures": {
       "persistent": true,
       "cache": false,
-      "dependsOn": ["@lostgradient/browser-fixtures#metadata"]
+      "dependsOn": ["@lostgradient/examples#metadata"]
     },
     "@lostgradient/chat#test:browser": {
-      "dependsOn": ["transit", "^metadata"],
-      "env": ["CINDER_TEST_COMPONENTS", "CINDER_UPDATE_SNAPSHOTS", "CINDER_VISUAL_DIFF"],
+      "dependsOn": ["transit", "^metadata", "@lostgradient/examples#fixtures:compile"],
+      "env": [
+        "CINDER_BROWSER_PILOT_ONLY",
+        "CINDER_TEST_COMPONENTS",
+        "CINDER_UPDATE_SNAPSHOTS",
+        "CINDER_VISUAL_DIFF"
+      ],
       "passThroughEnv": [
         "CI",
         "HOME",
@@ -404,14 +537,21 @@
       ],
       "inputs": [
         "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
+        "$TURBO_ROOT$/packages/component-tooling/browser-file-placement.json",
+        "$TURBO_ROOT$/packages/component-tooling/browser-spec-placement.json",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/environment-configuration.ts"
       ],
       "outputs": []
     },
     "@lostgradient/editor#test:browser": {
-      "dependsOn": ["transit", "^metadata"],
-      "env": ["CINDER_TEST_COMPONENTS", "CINDER_UPDATE_SNAPSHOTS", "CINDER_VISUAL_DIFF"],
+      "dependsOn": ["transit", "^metadata", "@lostgradient/examples#fixtures:compile"],
+      "env": [
+        "CINDER_BROWSER_PILOT_ONLY",
+        "CINDER_TEST_COMPONENTS",
+        "CINDER_UPDATE_SNAPSHOTS",
+        "CINDER_VISUAL_DIFF"
+      ],
       "passThroughEnv": [
         "CI",
         "HOME",
@@ -422,14 +562,17 @@
       ],
       "inputs": [
         "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
+        "$TURBO_ROOT$/packages/component-tooling/browser-file-placement.json",
+        "$TURBO_ROOT$/packages/component-tooling/browser-spec-placement.json",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/environment-configuration.ts"
       ],
       "outputs": []
     },
     "@lostgradient/terminal#test:browser": {
-      "dependsOn": ["transit", "^metadata"],
+      "dependsOn": ["transit", "^metadata", "@lostgradient/examples#fixtures:compile"],
       "env": [
+        "CINDER_BROWSER_PILOT_ONLY",
         "CINDER_TEST_COMPONENTS",
         "CINDER_UPDATE_SNAPSHOTS",
         "CINDER_VISUAL_CAPTURE_DIRECTORY",
@@ -445,6 +588,8 @@
       ],
       "inputs": [
         "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
+        "$TURBO_ROOT$/packages/component-tooling/browser-file-placement.json",
+        "$TURBO_ROOT$/packages/component-tooling/browser-spec-placement.json",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/environment-configuration.ts"
       ],
@@ -1342,7 +1487,7 @@
         "$TURBO_ROOT$/components/*/*.json",
         "$TURBO_ROOT$/components/*/README.md",
         "$TURBO_ROOT$/components/core/scripts/**",
-        "$TURBO_ROOT$/testing/browser-fixtures/src/**",
+        "$TURBO_ROOT$/components/examples/browser/fixture-support/src/**",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
         "$TURBO_ROOT$/scripts/check-test-durations.ts",
         "$TURBO_ROOT$/scripts/test-duration-allowlist.json",

@@ -1,4 +1,4 @@
 {
   "extends": "@lostgradient/typescript/browser.json",
-  "include": ["src", "tests/fixture"]
+  "include": ["src", "browser", "tests/fixture"]
 }

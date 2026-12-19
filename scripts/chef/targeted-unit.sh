@@ -10,14 +10,31 @@ bun -e 'import { TEST_TIMEOUT_ARGUMENT } from "./scripts/test-deadlines.ts"; con
 reporter=(--reporter=junit "--reporter-outfile=$RUNNER_TEMP/ci-replay-junit-raw.xml")
 
 if [ "$UNIT_WORKSPACE" = . ]; then
+  for path in "${paths[@]}"; do
+    case "$path" in
+      components/examples/browser/fixture-support/*)
+        bun components/examples/browser/fixture-support/scripts/prepare-manifest.ts
+        break
+        ;;
+    esac
+  done
   bun_test "${reporter[@]}" "${paths[@]}"
   exit
 fi
-if [ "$UNIT_WORKSPACE" = testing/browser-fixtures ]; then
-  bun testing/browser-fixtures/scripts/prepare-manifest.ts
-  (cd "$UNIT_WORKSPACE" && bun_test "${reporter[@]}" --conditions browser --conditions svelte "${paths[@]}")
-  bun testing/browser-fixtures/scripts/verify-curated-build.ts
-  exit
+if [ "$UNIT_WORKSPACE" = components/examples ]; then
+  remaining=()
+  curated=0
+  for path in "${paths[@]}"; do
+    case "$path" in
+      browser/fixture-support/fixtures/curated-highlighter|browser/fixture-support/fixtures/curated-highlighter/*) curated=1 ;;
+      *) remaining+=("$path") ;;
+    esac
+  done
+  if [ "$curated" = 1 ]; then
+    bun components/examples/browser/fixture-support/scripts/verify-curated-build.ts
+    paths=("${remaining[@]}")
+    if [ "${#paths[@]}" = 0 ]; then exit; fi
+  fi
 fi
 cd "$UNIT_WORKSPACE"
 config=()

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
+import { posix } from 'node:path';
 import ts from 'typescript';
-import { sweepRendersComponent } from '../../testing/browser-fixtures/src/screenshot-sweep-scope.ts';
+import { sweepRendersComponent } from '../../components/examples/browser/fixture-support/src/screenshot-sweep-scope.ts';
 import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
 import { captureProducer, registeredCaptures, type CaptureData } from './capture-inventory.ts';
 import {
@@ -170,7 +171,7 @@ export function classifyRisks(
     }
   }
   return {
-    'root-scripts': has(/^(?:scripts|testing\/browser-fixtures)\//),
+    'root-scripts': has(/^(?:scripts|components\/examples\/browser\/fixture-support)\//),
     'shared-configuration': has(/(?:^|\/)(?:package\.json|turbo\.json|.*\.(?:json|ya?ml|toml))$/),
     'transitive-consumers': has(/^packages\/|^components\//),
     'dynamic-entrypoints': has(/^applications\/|(?:^|\/)bin\//),
@@ -400,18 +401,18 @@ const COMPONENT_DIRECTORIES = [
   /^components\/chat\/src\/lib\/components\/([\w-]+)\//,
   /^testing\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
   // The application fixtures the chat, editor and terminal packages own (COR-2080).
-  /^components\/(?:chat|editor|terminal)\/browser\/fixtures\/([\w-]+)\.svelte$/,
+  /^(?:components|packages)\/[^/]+\/browser\/fixtures\/([\w-]+)\.svelte$/,
 ];
 
 const CINDER_SOURCE = new RegExp(`^${CINDER_WORKSPACE}`);
 const TOKENS_SOURCE = 'components/tokens/src/';
 const FOUNDATION_SOURCE = 'components/foundation/src/';
-const FIXTURE_TESTS = 'testing/browser-fixtures/tests/';
 const E2E_DIRECTORY = 'applications/interborough/tests/e2e/';
 const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
 const ROUTES_FILE = 'applications/interborough/src/application/routes.ts';
 const VIEWS_FILE = 'applications/interborough/src/application/views.ts';
-const FIXTURE_SPEC_PATH = /^testing\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
+const FIXTURE_SPEC_PATH =
+  /^(?:(?:components|packages)\/[^/]+\/browser\/tests|testing\/browser-fixtures\/tests)\/[\w.-]+\.(?:playwright|spec)\.ts$/;
 const ISOLATED = /\.(?:slow|integration)\.test\.ts$/;
 /**
  * A Playwright specification. Every `*.spec.*` file in the repository is one (Interborough's
@@ -518,19 +519,21 @@ export function sourceNames(source: string, name: string): boolean {
 }
 
 function supportStem(path: string): string {
-  return path.slice(FIXTURE_TESTS.length).replace(/\.ts$/, '');
+  return path.replace(/\.ts$/, '');
 }
 
 function fixtureSpecsFor(names: ReadonlySet<string>, context: EvidenceContext): string[] {
   if (names.size === 0) return [];
   const files = [...context.paths].filter(
     (path) =>
-      path.startsWith(FIXTURE_TESTS) &&
       path.endsWith('.ts') &&
-      !path.slice(FIXTURE_TESTS.length).includes('/'),
+      (FIXTURE_SPEC_PATH.test(path) ||
+        /^testing\/testing\/src\/playwright\/[^/]+\.ts$/.test(path) ||
+        /^(?:components|packages)\/[^/]+\/browser\/tests\/[^/]+\.ts$/.test(path) ||
+        /^testing\/browser-fixtures\/tests\/[^/]+\.ts$/.test(path)),
   );
   const named = (path: string): boolean => {
-    const file = path.slice(FIXTURE_TESTS.length);
+    const file = posix.basename(path);
     const source = context.read(path) ?? '';
     return [...names].some((name) => fileNames(file, name) || sourceNames(source, name));
   };
@@ -546,8 +549,8 @@ function fixtureSpecsFor(names: ReadonlySet<string>, context: EvidenceContext): 
     )
       continue;
     const source = context.read(spec) ?? '';
-    const imported = [...source.matchAll(/from\s+['"]\.\/([\w.-]+?)(?:\.ts)?['"]/g)].map(
-      (match) => match[1] ?? '',
+    const imported = [...source.matchAll(/from\s+['"](\.[\w./-]+)['"]/g)].map((match) =>
+      supportStem(posix.normalize(posix.join(posix.dirname(spec), match[1] ?? ''))),
     );
     if (named(spec) || imported.some((stem) => supports.has(stem))) selected.add(spec);
   }
@@ -1435,10 +1438,7 @@ function isolatedTestsFor(
   for (const selection of context.selectUnitTests(changed)) {
     for (const test of selection.tests) {
       if (!changedIsolated.has(test)) continue;
-      // Browser-fixture scripts execute through root `test:self:slow`, not that workspace.
-      const rootOwned =
-        selection.directory === 'testing/browser-fixtures' && test.includes('/scripts/');
-      const workspace = rootOwned ? '' : selection.directory;
+      const workspace = selection.directory;
       const paths = byWorkspace.get(workspace) ?? new Set<string>();
       paths.add(workspace === '' ? test : test.slice(workspace.length + 1));
       byWorkspace.set(workspace, paths);
