@@ -60,10 +60,12 @@ export function landingRun(
     checkedTree: request.integrationTree,
     receiptJobs: {
       root: 'success',
+      'root-browser-fixtures': 'success',
       workspaces: 'success',
       tests: 'success',
       'tests-slow': 'success',
       browser: 'success',
+      'visual-fixture-nightly': 'success',
       'test-durations': 'success',
     },
     jobs: [],
