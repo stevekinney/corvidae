@@ -4,7 +4,7 @@
  * platform-specific surface (for example a browser-safe protocol) without loading the rest.
  * Conditions, wildcards and build output stay out: each subpath is one existing source file.
  *
- * The one exception is a Svelte component library (COR-2076). `svelte-check` cannot substitute
+ * Cinder components and their shared modules expose declarations. `svelte-check` cannot substitute
  * declarations for Svelte source, so such a library's `types` condition names the `.d.ts` its
  * `types` script emits into the ignored `.types/` mirror of `src`, while `svelte` and `default`
  * keep naming source.

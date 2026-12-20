@@ -32,6 +32,7 @@ import {
   sourceConditionViolations,
   vendoredCollisions,
   vendoredDeclarationPath,
+  vendoredSourceExports,
   workspaceImportClosure,
   workspaceSpecifiersIn,
   type ExportTarget,
@@ -345,9 +346,7 @@ const foundationWorkspace = join(repositoryRoot, 'components/foundation');
 // The private workspaces Cinder vendors, in the order they are staged. A workspace's root barrel is
 // never vendored (Cinder keeps its own), so its bare specifier names the module it would mean, or
 // nothing, and a release that imports one fails instead of publishing a wrong barrel.
-const foundationExports: Record<string, string> = Object.fromEntries(
-  Object.entries(foundationManifest.exports).filter(([subpath]) => subpath !== '.'),
-);
+const foundationExports = vendoredSourceExports(foundationManifest.exports);
 const vendoredSources: {
   manifest: { name: string };
   directory: string;
@@ -358,7 +357,10 @@ const vendoredSources: {
   {
     manifest: tokensManifest,
     directory: tokensWorkspace,
-    exports: { ...tokensManifest.exports, '.': './src/tokens/runtime/index.ts' },
+    exports: {
+      ...vendoredSourceExports(tokensManifest.exports),
+      '.': './src/tokens/runtime/index.ts',
+    },
     ownFiles: ['src/index.ts', '.types/src/index.d.ts'],
   },
   {
@@ -372,12 +374,7 @@ const vendoredSources: {
   ...familyWorkspaces.map(({ manifest, directory }) => ({
     manifest,
     directory,
-    exports: Object.fromEntries(
-      Object.entries(manifest.exports).filter(
-        (entry): entry is [string, string] =>
-          entry[0] !== '.' && typeof entry[1] === 'string' && entry[1].startsWith('./src/'),
-      ),
-    ),
+    exports: vendoredSourceExports(manifest.exports),
     ownFiles: [
       'src/index.ts',
       '.types/src/index.d.ts',

@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { join } from 'node:path';
+import ts from 'typescript';
 
 import {
   declaresImportSpecifier,
@@ -8,6 +10,45 @@ import {
 
 const existing = new Set(['src/index.ts', 'src/protocol/index.ts', 'src/bun/pty.ts']);
 const exists = (path: string): boolean => existing.has(path);
+
+test('Cinder reexports shared TypeScript modules through declarations while Bun loads source', async () => {
+  const core = join(import.meta.dir, '../components/core');
+  const browser = join(core, 'tsconfig.browser.json');
+  const { options } = ts.parseJsonConfigFileContent(
+    ts.readConfigFile(browser, ts.sys.readFile).config,
+    ts.sys,
+    core,
+  );
+  const imports = new Set<string>();
+  for (const entry of ['index.ts', 'exports/icons.ts', 'exports/utilities.ts']) {
+    const source = await Bun.file(join(core, 'src', entry)).text();
+    for (const { fileName } of ts.preProcessFile(source).importedFiles) {
+      if (/^@lostgradient\/(?:foundation|code-block|tokens)\//.test(fileName)) {
+        imports.add(fileName);
+      }
+    }
+  }
+  expect(imports.size).toBeGreaterThan(0);
+  for (const specifier of imports) {
+    const source = Bun.resolveSync(specifier, core);
+    expect(source, specifier).toContain('/src/');
+    expect(source, specifier).not.toContain('/.types/');
+    const relative = source.slice(source.lastIndexOf('/src/'));
+    const expected = source.endsWith('.ts')
+      ? '/.types' + relative.replace(/\.ts$/, '.d.ts')
+      : relative;
+    // Model a completed emit even on a fresh checkout. TypeScript reads the actual package maps.
+    const result = ts.resolveModuleName(specifier, join(core, '.types/src/index.d.ts'), options, {
+      readFile: ts.sys.readFile,
+      fileExists: (path) =>
+        (source.endsWith('.ts') && path.endsWith(expected)) || ts.sys.fileExists(path),
+    });
+    expect(result.resolvedModule?.resolvedFileName, specifier).toEndWith(expected);
+    if (source.endsWith('.json')) {
+      expect(result.resolvedModule?.resolvedFileName, specifier).not.toContain('/.types/');
+    }
+  }
+});
 
 test('accepts the root entry alone and plain subpaths that point at existing source', () => {
   expect(sourceExportViolations({ '.': './src/index.ts' }, exists)).toEqual([]);
