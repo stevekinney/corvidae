@@ -2,10 +2,10 @@
 
 ## Design review (required)
 
-- Reviewer: implementation worker, source and direct component-test review only.
-- Review outcome: source semantics and direct tests pass; independent rendered design review remains a delivery gate owned by the coordinator.
-- Nearest neighbours: Input, RangeSlider and ParameterField.
-- Why this component exists: RangeSlider sorts low and high values; source endpoints instead retain their identity when reversed or equal.
+- Reviewer: Cinder implementation and rendered fixture review for COR-3329.
+- Review outcome: Direct tests cover the component contract. The hosted desktop, tablet and mobile fixtures cover light and dark themes.
+- Nearest neighbours: Input, Slider and ParameterField.
+- Why this component exists: Slider in range mode uses lower and upper bounds. A source mapping keeps the identity of each endpoint when values are reversed or equal.
 - Findings and resolutions: non-finite and out-of-range endpoints do not produce misleading curve geometry; endpoint edits retain source order.
 
 ## Novel interaction accessibility review
@@ -24,4 +24,4 @@ The browser retains input focus during edits. No implicit apply action or focus 
 
 ### Assistive-technology announcements
 
-Each numeric input has its visible associated label. Disabled fieldsets and inputs expose native disabled state. Invalid input is not committed to the consumer. Direct tests pass; screen-reader/browser combinations and rendered contrast, zoom and narrow-width checks have not been independently verified.
+Each numeric input has its visible associated label. Disabled fieldsets and inputs expose native disabled state. Invalid input is not committed to the consumer. The rendered review covers narrow widths. Screen-reader combinations, zoom and contrast measurements remain unverified.

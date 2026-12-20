@@ -7,9 +7,9 @@
   "useWhen": ["A continuous source maps between two output values."],
   "avoidWhen": [
     {
-      "reason": "Use RangeSlider when values must remain sorted from low to high."
+      "reason": "Use Slider in range mode to select a lower and upper bound."
     }
   ],
-  "related": ["input", "range-slider", "parameter-field"],
-  "rationale": "Nearest alternative: RangeSlider. Source endpoints retain their identity when reversed or equal."
+  "related": ["input", "slider", "parameter-field"],
+  "rationale": "TransferCurve shows the direction and midpoint of a linear mapping. Use Slider for an editable range."
 }
