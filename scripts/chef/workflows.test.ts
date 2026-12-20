@@ -1436,11 +1436,11 @@ describe('answer-threads.js corrections', () => {
     pin: answerPin,
     resolve: { exitCode: 0, resolved: ['T1', 'T2'] },
   };
-  const answerRound = (stubs: Responses = {}) =>
+  const answerRound = (stubs: Responses = {}, round = 1) =>
     runWorkflow(
       'answer-threads.js',
       answerResponses,
-      { pr: 7, worktree: '/worktree', round: 1 },
+      { pr: 7, worktree: '/worktree', round },
       stubs,
     );
   const asRecord = (value: unknown) => value as Record<string, unknown>;
@@ -1452,6 +1452,16 @@ describe('answer-threads.js corrections', () => {
     expect(round.calls.find((call) => call.label.startsWith('answer'))?.prompt).toContain(
       'never run `resolve` yourself',
     );
+  });
+
+  test('a fourth round still proves a correction and resolves its threads', async () => {
+    const round = await answerRound(
+      { answer: { ...asRecord(answerResponses['answer']), round: 4 } },
+      4,
+    );
+    expect(round.labels).toEqual(['triage', 'classify', 'answer', 'pin', 'resolve']);
+    expect(asRecord(round.result)['round']).toBe(4);
+    expect(asRecord(round.result)['fixedHead']).toBe('def');
   });
 
   test('the fixer runs in its own worktree and returns it with the fixed head', async () => {
