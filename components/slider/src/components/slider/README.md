@@ -50,7 +50,7 @@ Pointer interaction follows the same interval: clicking or dragging anywhere in 
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Extra class names merged with `.cinder-slider`. |
 | `disabled` | `boolean` | no | — | Disables interaction. |
-| `fineStep` | `number` | no | — | Optional Shift+arrow increment for continuous input. |
+| `fineStep` | `number` | no | — | Optional Shift+arrow increment for continuous input. Also enables incremental pointer dragging with tenfold slower movement while Shift is held. |
 | `headerVisible` | `boolean` | no | — | Whether the header row renders the visible label span. Default `true`. Hides only the label — the visible value text always stays, with no layout gap left behind — and never affects the thumbs' accessible names, which come from `label` regardless. This composes with, rather than replaces, the automatic label suppression a Slider already performs inside `<FormField>` (the field owns the label there via `aria-labelledby`, so Slider's own label span is omitted independent of this prop). Setting `headerVisible={false}` inside a FormField is a no-op for the label — it's already hidden — but still governs the value span the same way it does standalone. |
 | `label` | `string` | yes | — | Visible label / accessible name for the slider. Required. |
 | `max` | `number` | no | — | Maximum value. Default `100`. |
