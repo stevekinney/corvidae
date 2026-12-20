@@ -58,10 +58,11 @@ export interface ScheduleTickEngine {
 export async function startScheduleTick(
   engine: ScheduleTickEngine,
   tick: ScheduleTick,
+  id = scheduleTickId(tick),
 ): Promise<void> {
   try {
     await engine.start(SCHEDULE_TICK_WORKFLOW_TYPE, tick, {
-      id: scheduleTickId(tick),
+      id,
       tags: [taskOriginTag({ kind: 'system' }), `schedule:${tick.scheduleId}`],
     });
   } catch (error) {

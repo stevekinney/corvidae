@@ -14,6 +14,8 @@ import {
   MONTHS,
   ScheduleAlreadyRunning,
   ScheduleNotFoundError,
+  ServiceError,
+  isGrpcServiceError,
   type WorkflowHandle,
   WorkflowExecutionAlreadyStartedError,
   WorkflowNotFoundError,
@@ -32,11 +34,13 @@ import { appendRequestRows, assertConversationAnswerable } from '../run-request-
 import {
   createTemporalContexts,
   identitySchema,
-  sessionIdentityOf,
+  runIdentityOf,
   temporalContextPattern,
 } from './contexts';
 import { createTemporalGoals } from './goals';
 import { createTemporalReviews, type RoutedDecision, type TemporalReviewRun } from './reviews';
+import type { ScheduleOccurrenceRecord } from './schedule-contract';
+import { createTemporalSchedules } from './schedules';
 import { createTemporalTasks } from './tasks';
 import type {
   AgentExecutionDriver,
@@ -76,6 +80,7 @@ import {
   replayReview,
   sessionStateQuery,
   sessionWorkflowName,
+  unstartableScheduledRunWorkflowName,
 } from './contract';
 
 export interface TemporalBureauExecutionOptions {
@@ -125,9 +130,91 @@ export interface TemporalBureauExecutionOptions {
    * when the driver is constructed.
    */
   readonly reviewListTimeoutMilliseconds?: number;
+  /**
+   * The poll interval a repeating schedule's late limit is read from, in milliseconds (COR-3185),
+   * as a Weft engine's `schedulerPollIntervalMs` is: an occurrence its controller reaches more than
+   * this and one more second after it was due starts nothing and is recorded as missed (`late`).
+   * Give it the Weft engine's own value. Left out, 1 second, Weft's default, so the limit is 2
+   * seconds. A schedule keeps the value it was created with.
+   */
+  readonly schedulerPollIntervalMilliseconds?: number;
 }
 
 const missing = { status: 'not-found' } as const;
+
+/** Weft's default scheduler poll interval, which Bureau's engine keeps unless configured. */
+const DEFAULT_SCHEDULER_POLL_INTERVAL_MILLISECONDS = 1000;
+
+/**
+ * The scheduled start of each driver this module builds (COR-3185): a start that names the
+ * schedule whose occurrence it is, which `AgentExecutionStart` does not carry. Only the schedule
+ * controller's Activity reads it, through {@link startScheduledRun}.
+ */
+const scheduledStarts = new WeakMap<
+  AgentExecutionDriver,
+  (request: ScheduledOccurrenceStart) => Promise<ScheduledOccurrenceOutcome>
+>();
+
+/** One occurrence of a repeating schedule to start (COR-3185). */
+export interface ScheduledOccurrenceStart {
+  readonly scheduleId: string;
+  readonly agentName: string;
+  readonly input: AgentExecutionStart['input'];
+  readonly principal: string;
+  /** The occurrence's own command: one per schedule and occurrence, or run started now. */
+  readonly commandId: string;
+  /** The context the occurrence continues, if any. */
+  readonly contextId?: string | undefined;
+  /**
+   * The command of the chat the schedule continues, which its first Run makes: that Run is a new
+   * session under this command, whose ID the schedule named when the chat was asked for.
+   */
+  readonly chatCommandId?: string | undefined;
+  /** The occurrence is a run a person started now. */
+  readonly manual: boolean;
+}
+
+/**
+ * What an occurrence's start did: its Run started, a session Run or, when the Run could not be
+ * started, one that fails with Weft's reason; or it is not known, and is tried again.
+ */
+export type ScheduledOccurrenceOutcome =
+  | {
+      readonly status: 'started';
+      readonly runId: string;
+      readonly sessionId: string;
+      /** The Run fails at once with Weft's reason: its agent or its context refused it. */
+      readonly unstartable: boolean;
+    }
+  | { readonly status: 'unknown'; readonly cause?: unknown };
+
+/**
+ * Starts one occurrence of a repeating schedule on a driver from
+ * {@link createTemporalBureauExecution}, as `start` does, with the occurrence's Run naming its
+ * schedule. Any other driver starts nothing, which is not known to have started.
+ */
+export function startScheduledRun(
+  driver: AgentExecutionDriver,
+  request: ScheduledOccurrenceStart,
+): Promise<ScheduledOccurrenceOutcome> {
+  const start = scheduledStarts.get(driver);
+  return start === undefined ? Promise.resolve({ status: 'unknown' }) : start(request);
+}
+
+/** The repeating schedule an occurrence's Run is a fire of (COR-3185). */
+interface RecurringFire {
+  readonly scheduleId: string;
+  readonly manual: boolean;
+}
+
+/** What an occurrence's Run records of its schedule. */
+function recurringFields(fire: RecurringFire | undefined) {
+  if (fire === undefined) return {};
+  return {
+    recurringScheduleId: fire.scheduleId,
+    ...(fire.manual ? { recurringManual: true as const } : {}),
+  };
+}
 /**
  * How many Workflow IDs a continuing start tries (COR-3189): it moves to the next only after an
  * archive that did not commit took the one before, each after the start stalled past its claim.
@@ -151,7 +238,7 @@ function digest(value: unknown): string {
   return createHash('sha256').update(canonicalJson(value)).digest('hex');
 }
 
-const identityOf = sessionIdentityOf;
+const identityOf = runIdentityOf;
 
 /** Bureau issues `bureau:1` and `bureau:scheduler:1` itself; any other authority a transport issued. */
 function transportIssued(authority: ToolRequestContext['authority']): boolean {
@@ -405,8 +492,15 @@ export function createTemporalBureauExecution({
   resolveFreshAttemptSource,
   reviewPolicy,
   reviewListTimeoutMilliseconds,
+  schedulerPollIntervalMilliseconds = DEFAULT_SCHEDULER_POLL_INTERVAL_MILLISECONDS,
 }: TemporalBureauExecutionOptions): (scope: string) => AgentExecutionDriver {
   if (taskQueue.trim().length === 0) toBadRequest('A Temporal task queue is required');
+  if (
+    !Number.isSafeInteger(schedulerPollIntervalMilliseconds) ||
+    schedulerPollIntervalMilliseconds < 1
+  ) {
+    toBadRequest('A scheduler poll interval must be a positive whole number of milliseconds');
+  }
   if (
     reviewListTimeoutMilliseconds !== undefined &&
     !(
@@ -419,7 +513,9 @@ export function createTemporalBureauExecution({
       'A review list timeout must be a positive number of milliseconds, at most one hour',
     );
   }
-  return (scope) => {
+  /** The recorder of occurrences each Bureau built with this execution attached, by its scope. */
+  const recorders = new Map<string, (occurrence: ScheduleOccurrenceRecord) => Promise<void>>();
+  const execution = (scope: string): AgentExecutionDriver => {
     const workflows = client.workflow;
     const contexts = createTemporalContexts({ scope, client, taskQueue });
     const goals = createTemporalGoals({
@@ -449,7 +545,8 @@ export function createTemporalBureauExecution({
       toolApproval: 'supported',
       // A held call's approval lapses at its binding's expiry, as on Weft (COR-3183).
       expiringWait: 'supported',
-      recurringSchedule: 'unsupported',
+      // A schedule is a controller Workflow that runs Weft's own schedule code (COR-3185).
+      recurringSchedule: 'supported',
       // A session dispatches, waits on and cancels child agents between steps, as on Weft (COR-3187).
       childAgents: 'supported',
       // Each Run is a task of `bureau.tasks`, read from visibility and the Run (COR-3188).
@@ -661,6 +758,7 @@ export function createTemporalBureauExecution({
     async function continueContext(
       { agentName, commandId, contextId, input, principal, signal }: AgentExecutionStart,
       authority: StoredRequestContext | undefined,
+      fire?: RecurringFire,
     ): ReturnType<AgentExecutionDriver['start']> {
       if (typeof contextId !== 'string' || contextId.trim().length === 0) {
         toBadRequest('"contextId" must be a non-empty string');
@@ -690,6 +788,8 @@ export function createTemporalBureauExecution({
           serializeTaskInput(input),
           authority ?? null,
         ]),
+        // A schedule's occurrence names its schedule (COR-3185).
+        ...recurringFields(fire),
       } as const;
       for (let attempt = 0; attempt < CONTINUING_START_ATTEMPTS; attempt += 1) {
         // An exact retry answers first, as Weft's ledger does, before the archive is checked.
@@ -854,12 +954,13 @@ export function createTemporalBureauExecution({
     async function startSession(
       request: AgentExecutionStart,
       goal?: Pick<AgentExecutionGoalAttempt, 'goalId' | 'attemptIndex'>,
+      fire?: RecurringFire,
     ): ReturnType<AgentExecutionDriver['start']> {
       const { agentName, commandId, contextId, input, principal, requestContext, signal } = request;
       validateCommand(principal, commandId);
       const authority = await checkedAuthority(requestContext, agentName);
       if (contextId !== undefined && goal === undefined) {
-        return continueContext(request, authority);
+        return continueContext(request, authority, fire);
       }
       const seed = initialInput(input);
       signal?.throwIfAborted();
@@ -874,6 +975,8 @@ export function createTemporalBureauExecution({
         digest: digest(authority === undefined ? [agentName, seed] : [agentName, seed, authority]),
         agentName,
         ...(goal === undefined ? {} : { goalId: goal.goalId }),
+        // A schedule's occurrence names its schedule, and is a session of its own (COR-3185).
+        ...recurringFields(fire),
       };
       const existing = await describe(workflows.getHandle(workflowId));
       if (existing !== undefined) return admittedOrRefused(existing, identity);
@@ -906,9 +1009,149 @@ export function createTemporalBureauExecution({
       return startWorkflow(workflowId, start, identity);
     }
 
+    /**
+     * Starts an occurrence of a repeating schedule (COR-3185): a session Run, as `start` starts
+     * one, or, when its agent or its context refuses it, a Run that fails at once with the reason
+     * Weft's fire fails with, as Weft records a fire whose run services are unavailable. The
+     * failing Run takes the occurrence's own command, so a retry of the start finds it.
+     */
+    async function startOccurrence(
+      request: ScheduledOccurrenceStart,
+    ): Promise<ScheduledOccurrenceOutcome> {
+      const { agentName, principal, commandId, contextId, chatCommandId } = request;
+      validateCommand(principal, commandId);
+      const fire: RecurringFire = { scheduleId: request.scheduleId, manual: request.manual };
+      const failingId = newSessionId(principal, commandId);
+      const failed = await describe(workflows.getHandle(failingId));
+      if (failed?.type === unstartableScheduledRunWorkflowName) {
+        const identity = identityOf(failed);
+        if (identity?.scope === scope && identity.principal === principal) {
+          return {
+            status: 'started',
+            runId: `${failed.workflowId}@${failed.runId}`,
+            sessionId: identity.sessionId,
+            unstartable: true,
+          };
+        }
+      }
+      const sessionCommand = chatCommandId ?? commandId;
+      const sessionId = contextId ?? newSessionId(principal, sessionCommand);
+      const fireName = `scheduled fire ${failingId}`;
+      const unusableAgent = `${fireName} cannot run agent "${agentName}": resolver-failed`;
+      const missingAgent = `${fireName} cannot run agent "${agentName}": missing-agent`;
+      let reason: string;
+      // The start goes first: it answers a Run its command already started before it reads the
+      // agent, so a retry finds that Run whatever the agent is now.
+      try {
+        const outcome = await startSession(
+          {
+            agentName,
+            input: request.input,
+            principal,
+            commandId: sessionCommand,
+            ...(contextId === undefined ? {} : { contextId }),
+          },
+          undefined,
+          fire,
+        );
+        if (outcome.status === 'admitted') {
+          return {
+            status: 'started',
+            runId: outcome.reference.run.id,
+            sessionId: outcome.reference.session.id,
+            unstartable: false,
+          };
+        }
+        if (outcome.status === 'unknown') return { status: 'unknown', cause: outcome.cause };
+        // Nothing found: the agent, or the context the occurrence continues.
+        reason =
+          contextId === undefined || (await resolveAgent(agentName)) === undefined
+            ? missingAgent
+            : `${fireName} names session "${contextId}", which was not found`;
+      } catch (error) {
+        // A failure to reach Temporal may pass, so the start is tried again.
+        if (error instanceof ServiceError || isGrpcServiceError(error)) throw error;
+        if (error instanceof ContextArchivedError) {
+          reason = `${fireName} names session "${sessionId}", which is archived (context-archived)`;
+        } else if (error instanceof BureauError) {
+          reason = `${fireName} could not start: ${error.message}`;
+        } else {
+          // A definition the driver refuses, or an agent resolver that throws, as Weft's catalog
+          // resolution fails `resolver-failed`.
+          reason = unusableAgent;
+        }
+      }
+      return startUnstartable(failingId, reason, {
+        version: 1,
+        scope,
+        principal,
+        commandId,
+        sessionId,
+        digest: digest(['unstartable', agentName, reason]),
+        agentName,
+        ...recurringFields(fire),
+      });
+    }
+
+    /** Starts the Run of an occurrence that could not start, which fails at once with `reason`. */
+    async function startUnstartable(
+      workflowId: string,
+      reason: string,
+      identity: SessionIdentity,
+    ): Promise<ScheduledOccurrenceOutcome> {
+      let runId: string;
+      try {
+        const started = await workflows.start(unstartableScheduledRunWorkflowName, {
+          workflowId,
+          taskQueue,
+          args: [{ reason }],
+          memo: { [sessionMemoKey]: identity },
+          workflowIdReusePolicy: 'REJECT_DUPLICATE',
+        });
+        runId = started.firstExecutionRunId;
+      } catch (cause) {
+        if (!(cause instanceof WorkflowExecutionAlreadyStartedError)) {
+          return { status: 'unknown', cause };
+        }
+        const found = await describe(workflows.getHandle(workflowId));
+        if (found === undefined) return { status: 'unknown', cause };
+        runId = found.runId;
+      }
+      return {
+        status: 'started',
+        runId: `${workflowId}@${runId}`,
+        sessionId: identity.sessionId,
+        unstartable: true,
+      };
+    }
+
     const driver: AgentExecutionDriver = {
       capabilities,
       goals,
+      // COR-3185: this Bureau's repeating agent schedules, each a controller Workflow.
+      schedules: createTemporalSchedules({
+        scope,
+        client,
+        taskQueue,
+        definitionOf: async (agentName) => {
+          const registered = await resolveAgent(agentName);
+          return registered === undefined
+            ? undefined
+            : (definitionSchema.parse(registered) as TemporalAgentDefinition);
+        },
+        context: async (contextId) => {
+          const context = await contexts.resolve(contextId);
+          return context === undefined
+            ? undefined
+            : { principal: context.principal, agentName: context.agentName };
+        },
+        pollIntervalMilliseconds: schedulerPollIntervalMilliseconds,
+        chatSessionOf: (principal, chatCommandId) => newSessionId(principal, chatCommandId),
+        readTimeoutMilliseconds: reviewListTimeoutMilliseconds,
+        attach: (record) => {
+          recorders.set(scope, record);
+        },
+      }),
       // COR-3184: the reviews of this Bureau's Runs, which `bureau.reviews` serves. A decision goes
       // through `review` below as the Run's owner, after the management operations checked the
       // caller.
@@ -1346,6 +1589,35 @@ export function createTemporalBureauExecution({
         }
       },
     };
+    scheduledStarts.set(driver, startOccurrence);
     return driver;
+  };
+  scheduleRecorders.set(execution, recorders);
+  return execution;
+}
+
+/** The recorders of occurrences of each execution {@link createTemporalBureauExecution} built. */
+const scheduleRecorders = new WeakMap<
+  (scope: string) => AgentExecutionDriver,
+  ReadonlyMap<string, (occurrence: ScheduleOccurrenceRecord) => Promise<void>>
+>();
+
+/**
+ * The recorder a Worker in the same process as its Bureau gives `createTemporalSessionActivities`
+ * as `schedules.record` (COR-3185): it hands each occurrence notice to the Bureau built with
+ * `execution` for the notice's scope. A notice for a Bureau not built, or disposed, fails, so its
+ * Activity is tried again.
+ */
+export function temporalScheduleRecorder(
+  execution: (scope: string) => AgentExecutionDriver,
+): (occurrence: ScheduleOccurrenceRecord) => Promise<void> {
+  return async (occurrence) => {
+    const record = scheduleRecorders.get(execution)?.get(occurrence.scope);
+    if (record === undefined) {
+      throw new Error(
+        `No Bureau of scope "${occurrence.scope}" records this schedule's occurrences.`,
+      );
+    }
+    await record(occurrence);
   };
 }

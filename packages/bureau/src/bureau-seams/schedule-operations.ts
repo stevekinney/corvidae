@@ -76,6 +76,9 @@ import { serializeUnknownError } from '../serialization';
 import { startScheduleTick } from '../schedule-tick';
 import { toScheduleSpec } from '../schedule-spec';
 import { unopenableNewSessionIdentifierReason } from '../reserved-identifiers';
+import type { EngineScheduleRecords } from '../schedules/engine-schedules';
+import type { AgentExecutionDriver, AgentExecutionSchedules } from '../weft-execution-driver';
+import { createEngineScheduleOccurrences } from './engine-schedule-occurrences';
 
 /** The callables schedule operations reads from elsewhere in `constructBureau`. */
 export interface ScheduleOperationsPeers {
@@ -773,6 +776,132 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   }
 
   /**
+   * COR-3185 — announces a schedule the execution engine created, as {@link createSchedule}
+   * announces one Weft created: `schedule.created`, marked with the plugin and the caller that
+   * asked for it, which the event history and the audit trail record from the emitter.
+   */
+  function announceEngineScheduleCreated(
+    scheduleId: string,
+    definition: DurableScheduleDefinition,
+    actor: ScheduleActor | undefined,
+    source: string | undefined,
+  ): void {
+    const created = new AgentScheduledEvent({
+      agentName: definition.agentName,
+      scheduleId,
+      spec: toScheduleSpec(definition.spec),
+      ...(definition.sessionId === undefined ? {} : { sessionId: definition.sessionId.trim() }),
+    });
+    const sourced = source === undefined ? created : markEventSource(created, source);
+    emitter.dispatch(actor === undefined ? sourced : markEventActor(sourced, actor));
+  }
+
+  /**
+   * COR-3185 — the engine that runs this Bureau's agent schedules, whose pending transitions the
+   * drain asks about before it records one, and the transitions this process is still asking for
+   * or saw applied.
+   */
+  let engineSchedules: AgentExecutionSchedules | undefined;
+  const engineTransitionsInFlight = new Set<string>();
+  const engineTransitionsApplied = new Set<string>();
+
+  /**
+   * COR-3185 — a pause, resume or cancel of a schedule the execution engine runs, recorded through
+   * the outbox Weft's transitions go through, so its history entry, audit entry and live event are
+   * Weft's. The engine cannot write the pending record in its own commit, as Weft does, so the
+   * record is written first, under a key the engine keeps when the transition changes the
+   * schedule: a transition that changed nothing has its record removed, and one whose answer was
+   * lost is recorded by a later drain only once the engine says it applied it. A failure after the
+   * engine's commit is a failure to record, never a failure of the transition.
+   */
+  async function engineScheduleTransition(
+    kind: ScheduleTransitionKind,
+    scheduleId: string,
+    guard: ScheduleRevisionGuard | undefined,
+    apply: (transitionKey: string | undefined) => Promise<boolean>,
+  ): Promise<boolean> {
+    const storage = runtime.durable?.engine.storage;
+    if (storage === undefined) return apply(undefined);
+    const transition: PendingScheduleTransition = {
+      kind,
+      scheduleId,
+      committedAtMs: runtimeServices.clock.now(),
+      ...(guard?.actor === undefined ? {} : { actor: pendingActorOf(guard.actor) }),
+    };
+    const key = scheduleTransitionKey(
+      transition,
+      runtimeServices.identifiers.next('schedule-transition'),
+    );
+    // Held before the record is written, so no drain of this process asks about it meanwhile.
+    engineTransitionsInFlight.add(key);
+    let changed: boolean | undefined;
+    try {
+      await storage.batch([scheduleTransitionOperation(key, transition)]);
+      changed = await apply(key);
+      return changed;
+    } finally {
+      try {
+        // Another process's drain may have asked before the engine applied it, and removed it.
+        if (changed === true) await storage.batch([scheduleTransitionOperation(key, transition)]);
+        if (changed === false) await storage.delete(key);
+      } catch (error) {
+        diagnose({
+          level: 'error',
+          scope: 'durable-maintenance',
+          message: `[bureau] Could not keep the pending ${kind} of schedule "${scheduleId}": ${serializeUnknownError(error)}`,
+          cause: error,
+        });
+      }
+      engineTransitionsInFlight.delete(key);
+      if (changed === true) engineTransitionsApplied.add(key);
+      try {
+        if (changed !== false) {
+          await recordPendingScheduleTransitions(scheduleTransitionKeyPrefix(scheduleId));
+        }
+      } catch (error) {
+        diagnose({
+          level: 'error',
+          scope: 'durable-maintenance',
+          message: `[bureau] Could not record ${kind} for schedule "${scheduleId}"; it stays pending for the next drain: ${serializeUnknownError(error)}`,
+          cause: error,
+        });
+      }
+    }
+  }
+
+  /**
+   * COR-3185 — how the Bureau records what the engine `engine` does to its schedules, as it records
+   * what Weft does to its own: `schedule.created`, a transition, an update, and each occurrence.
+   */
+  function engineScheduleRecords(
+    execution: Pick<AgentExecutionDriver, 'schedules'> | undefined,
+  ): EngineScheduleRecords {
+    engineSchedules = execution?.schedules;
+    return {
+      workspace: workspace !== undefined,
+      created: announceEngineScheduleCreated,
+      transition: engineScheduleTransition,
+      updated: recordScheduleUpdated,
+      occurrences: createEngineScheduleOccurrences(core),
+    };
+  }
+
+  /**
+   * COR-3185 — whether a pending transition of a schedule the engine runs is to be recorded now:
+   * `true` once the engine applied it, `false` when the engine never will, so its record is
+   * removed, and `undefined` while that is not known, so it stays pending.
+   */
+  async function engineTransitionReady(
+    key: string,
+    scheduleId: string,
+  ): Promise<boolean | undefined> {
+    if (engineSchedules?.owns(scheduleId) !== true) return true;
+    if (engineTransitionsApplied.has(key)) return true;
+    if (engineTransitionsInFlight.has(key)) return undefined;
+    return engineSchedules.transitionApplied(scheduleId, key);
+  }
+
+  /**
    * COR-194 — every drain this process runs, chained, so no two overlap: two drains of the same
    * schedule at once could record its transitions out of order, or one twice.
    */
@@ -817,7 +946,18 @@ export function createScheduleOperations<D extends AgentDefinitions>(
         continue;
       }
       try {
+        // COR-3185: a transition of a schedule the engine runs is recorded once the engine applied it.
+        const ready = await engineTransitionReady(key, transition.scheduleId);
+        if (ready === undefined) {
+          deferredSchedules.add(scheduleSegment ?? '');
+          continue;
+        }
+        if (!ready) {
+          await durable.engine.storage.delete(key);
+          continue;
+        }
         await recordScheduleTransition(key, transition);
+        engineTransitionsApplied.delete(key);
       } catch (error) {
         deferredSchedules.add(scheduleSegment ?? '');
         diagnose({
@@ -1263,5 +1403,6 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     listScheduleMissed,
     updateSchedule,
     rewriteRenamedAgentSchedule,
+    engineScheduleRecords,
   };
 }

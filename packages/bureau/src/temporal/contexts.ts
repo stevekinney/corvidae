@@ -56,6 +56,7 @@ import {
   sessionMemoKey,
   sessionStateQuery,
   sessionWorkflowName,
+  unstartableScheduledRunWorkflowName,
   type ContextRecord,
   type SessionIdentity,
   type SessionState,
@@ -95,6 +96,8 @@ export const identitySchema = z.object({
   commandId: z.string().min(1),
   digest: z.string().regex(/^[0-9a-f]{64}$/),
   scheduleId: z.string().optional(),
+  recurringScheduleId: z.string().optional(),
+  recurringManual: z.literal(true).optional(),
   goalId: z.string().optional(),
   agentName: z.string().min(1).optional(),
   incarnation: z.string().min(1).optional(),
@@ -180,6 +183,16 @@ export function sessionIdentityOf(info: WorkflowExecutionInfo): SessionIdentity 
   ) {
     return undefined;
   }
+  const identity = identitySchema.safeParse(info.memo?.[sessionMemoKey]);
+  return identity.success ? identity.data : undefined;
+}
+
+/**
+ * The identity a Run records, a session's or an unstartable occurrence's (COR-3185): every Run a
+ * task, an inspection or a cancel reads, which only a session Run of a context is not limited to.
+ */
+export function runIdentityOf(info: WorkflowExecutionInfo): SessionIdentity | undefined {
+  if (info.type !== unstartableScheduledRunWorkflowName) return sessionIdentityOf(info);
   const identity = identitySchema.safeParse(info.memo?.[sessionMemoKey]);
   return identity.success ? identity.data : undefined;
 }

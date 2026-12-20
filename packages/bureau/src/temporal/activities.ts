@@ -95,6 +95,12 @@ import {
 } from './contract';
 import { advanceGoal, type GoalAttemptAuthorizer } from './goal-advance';
 import {
+  checkScheduleWorkerOptions,
+  createScheduleActivities,
+  type TemporalScheduleWorkerOptions,
+} from './schedule-activities';
+import type { ScheduleActivities } from './schedule-contract';
+import {
   checkChildAgentOptions,
   createDeferredChildTools,
   isChildRunTool,
@@ -189,6 +195,12 @@ export interface TemporalSessionActivityOptions {
    * refused `unknown-agent`, as no child's definition can be pinned.
    */
   readonly children?: TemporalChildAgentOptions;
+  /**
+   * The Worker's repeating schedules (COR-3185): the recorder each occurrence is announced through,
+   * and the agent definition each occurrence runs. Left out, the Worker runs no schedule's
+   * controller Activities, so every Worker of a Bureau with schedules must be given it.
+   */
+  readonly schedules?: TemporalScheduleWorkerOptions;
 }
 
 /**
@@ -635,8 +647,10 @@ export function createTemporalSessionActivities({
   approvalStateStore,
   assets,
   children,
-}: TemporalSessionActivityOptions): SessionActivities {
+  schedules,
+}: TemporalSessionActivityOptions): SessionActivities & Partial<ScheduleActivities> {
   checkChildAgentOptions(children);
+  checkScheduleWorkerOptions(schedules);
   // Initialized once per Worker, as a Weft-backed Bureau initializes its memory once; a failed
   // initialization is tried again by the next step.
   let memoryReady: Promise<void> | undefined;
@@ -1025,6 +1039,8 @@ export function createTemporalSessionActivities({
     return { conversation: history, results, ...(raised === undefined ? {} : { taint: raised }) };
   }
   return {
+    // A repeating schedule's controller (COR-3185), on a Worker that runs schedules.
+    ...(schedules === undefined ? {} : createScheduleActivities(schedules)),
     bureauAgentStep: agentStep(false),
     bureauRetryingAgentStep: agentStep(false),
     bureauContextAgentStep: agentStep(true),
