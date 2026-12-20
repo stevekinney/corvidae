@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "form",
+  "status": "beta",
+  "purpose": "Adjust two independently named numeric axes using a pad and accessible sliders.",
+  "tags": ["form", "numeric"],
+  "useWhen": ["Two related numeric axes benefit from simultaneous adjustment."],
+  "avoidWhen": [
+    {
+      "reason": "For precise typed input, use number-input."
+    }
+  ],
+  "related": ["slider", "number-input"],
+  "rationale": "Slider is the nearest alternative; this control adds simultaneous two-axis pointer input with separate sliders for keyboard access."
+}

@@ -47,7 +47,22 @@ export type MeterRemainder = {
 // `HTMLAttributes` here: the component consumes them (a rest-forwarded native value wins
 // over the bespoke `ariaLabel`/`ariaLabelledby` props below, with the bespoke props as a
 // fallback) rather than discarding them. See meter.svelte for the resolution.
+/** Consumer-owned sample source. Values use the same unit as min and max. */
+export type MeterLevel = {
+  subscribe: (report: (value: number) => void) => () => void;
+  /** Duration to retain a peak before accepting a lower sample. Default 1000 ms. */
+  peakHoldMilliseconds?: number;
+  /** Time without a valid sample before showing stale input. Default 250 ms. */
+  staleAfterMilliseconds?: number;
+  /** Inclusive clipping threshold, before clamping. Defaults to max. */
+  clipAt?: number;
+  /** Formats current and peak readings, including units. */
+  formatValue?: (value: number) => string;
+};
+
 export type MeterProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
+  /** Opt-in sampled level mode. Overrides value, verdict and segments. No subscription runs during SSR. */
+  level?: MeterLevel;
   /** Semantic label for a measurement; `unknown` represents the non-numeric status case. */
   verdict?: MeterVerdict;
   /**

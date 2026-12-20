@@ -126,6 +126,8 @@ Nineteen sites (twenty declarations: the ColorField hatch has two stops) are a r
 | `rating` empty star | `border.contrast` (was `border.strong`) | a 1.5rem masked glyph |
 | `resizable-panels` grip | `border.contrast` (was `border.strong`) | `color:`, inherited by a child, undiluted — the child's `opacity: 0.5` was removed ([CIN-603](https://linear.app/lost-gradient/issue/CIN-603)) |
 | `entry-frame` busy dot (Chat) | `border.contrast` | 8 × 8px |
+| `knob track` | `border.control` | The unfilled arc spans four SVG units. The accent arc and pointer show the value. |
+| `transfer-curve grid` | `border.contrast` | The reference axes and midpoint scale with the SVG. Their stroke can exceed one CSS pixel. |
 | `slider track` | `border.control` | the full unfilled track, a few pixels thick, with the thumb and the filled range drawn over it; the control's own resting boundary, so it reads like a field edge rather than an indicator |
 | `carousel inactive dot` | `border.control` | the inactive page dot, a circle of `--_cinder-carousel-dot-size`, beside the active one that is drawn in the accent |
 | `diff-viewer scrollbar` (Editor) | `border.control` | the scrollbar thumb, drawn by `scrollbar-color` so a pane cut mid-row always shows that it scrolls |
@@ -142,7 +144,9 @@ It scans the token corpus too, for the case no stylesheet sweep can reach: a com
 
 Against WCAG 1.4.11's 3:1 floor for meaningful non-text graphics, measured across all four surface tokens in both arms:
 
-- **Every area site is on `border.contrast`** (named `border.control` before 2026-11-11, when the control edge went quiet and these fills kept the 3:1 values under the new name) and clears it: 3.15–3.23 light, 3.37–3.65 dark (`border.contrast.hover`, the Toggle hover track: 4.28–4.43 light, 4.24–4.85 dark). Before the two-job split, the `border.strong` areas sat at 58% ink; `border.strong` is now a 32% structural tier (2.04–2.31) that no indicator may use, so they moved to `border.control` rather than following it down.
+- The knob track and the slider track use `border.control`. The token contrast reader gives 3.332–3.435 in light mode and 3.500–3.568 in dark mode over inset, background, surface and raised. The one-pixel routing diagram connectors use the same token as hairlines.
+- The transfer-curve grid uses `border.contrast`, which measures 5.519–5.822 in light mode and 4.958–5.882 in dark mode on those surfaces. These ratios describe the composited colors at full stroke coverage. Antialiased edges can be lighter.
+
 - **History.** Two of these sites (the ParameterField rail and the MegaMenu indicator track) once filled with `border.muted` and sat below 3:1, and two more (the Slider tick and the ResizablePanels grip) were diluted under 3:1 by an element `opacity`; [CIN-603](https://linear.app/lost-gradient/issue/CIN-603) fixed all four, and `check-token-contrast-border-indicators.test.ts` reads each site's real rule body so a revert fails. The two-job split also lowered `border.muted` to 10% (1.17–1.27:1), which is only acceptable because no area fill uses it any more.
 
 ### Toggle track, light arm — intentional, and now the contrast tier

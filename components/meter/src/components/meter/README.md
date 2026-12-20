@@ -60,6 +60,7 @@ To break a reading into named shares, pass `segments`. The shares stack from the
 | `size` | `"sm"` \| `"md"` \| `"lg"` | no | — | Size token for track height. Default `md`. |
 | `value` | `number` | no | — | Current measurement value. Defaults to 0. |
 | `verdict` | { label: `string`; level: `"low"` \| `"optimum"` \| `"high"` \| `"unknown"` } | no | — | Semantic label for a measurement; `unknown` represents the non-numeric status case. |
+| `level` | `(opaque)` | no | — | Opt-in sampled level mode. Overrides value, verdict and segments. No subscription runs during SSR. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 
@@ -74,3 +75,9 @@ This component does not declare any local CSS variables.
 
 <!-- generated:subcomponents:start -->
 <!-- generated:subcomponents:end -->
+
+## Sampled levels
+
+Pass `level={{ subscribe }}` to opt into sampled measurements. The consumer calls the subscription callback with finite samples in the same unit as `min` and `max`; unit conversion and channel selection belong to the consumer. The returned unsubscribe function runs on destruction or replacement of the subscription configuration. No subscription runs during SSR.
+
+`peakHoldMilliseconds` defaults to 1000. A lower sample replaces the held peak after its hold period; a higher or equal sample starts a new hold period. `clipAt` defaults to `max` and is checked before clamping. `staleAfterMilliseconds` defaults to 250; stale input clears the numeric reading, held peak and clipping state and shows a single status until another valid sample arrives. That sample starts a fresh peak hold. Non-finite samples are ignored and do not refresh freshness. `formatValue` formats both the current reading and peak, including units. Level mode takes precedence over ordinary value, verdict and stacked segments.

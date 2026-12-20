@@ -241,4 +241,26 @@
   .cinder-meter[data-cinder-state='high'] .cinder-meter__fill {
     background: var(--cinder-status-danger-solid);
   }
+
+  .cinder-meter-level {
+    display: grid;
+    gap: var(--cinder-space-2);
+    min-inline-size: 0;
+  }
+  .cinder-meter-level__track {
+    position: relative;
+  }
+  .cinder-meter-level__marker {
+    position: absolute;
+    inset-block: 0;
+    inline-size: 2px;
+    background: var(--cinder-text-default);
+    transform: translateX(-100%);
+  }
+  .cinder-meter-level__reading,
+  .cinder-meter-level__peak {
+    font-size: var(--cinder-text-sm);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
 }

@@ -54,6 +54,7 @@ export function snap(
     }
     return nearest;
   }
+  if (safeStep === 0) return clamped;
   const stepped = Math.round((clamped - min) / safeStep) * safeStep + min;
   const decimals = decimalsFromStep(safeStep);
   const rounded = Number(stepped.toFixed(decimals));
@@ -193,4 +194,50 @@ export function chooseNearestThumb(
     return raw < (lowValue + highValue) / 2 ? 'low' : 'high';
   }
   return distanceLow < distanceHigh ? 'low' : 'high';
+}
+
+/** Incremental drag math preserves sub-step movement and modifier transitions. */
+export function finePointerValue(
+  track: HTMLElement,
+  event: Pick<PointerEvent, 'clientX' | 'shiftKey'>,
+  previous: { clientX: number; raw: number },
+  min: number,
+  max: number,
+  isRightToLeft: boolean,
+): number {
+  const width = track.getBoundingClientRect().width;
+  const thumbWidth =
+    track.querySelector<HTMLElement>('.cinder-slider__thumb')?.getBoundingClientRect().width ?? 0;
+  const travel = width - Math.min(width, thumbWidth);
+  const delta = travel > 0 ? (event.clientX - previous.clientX) / travel : 0;
+  return clampToBounds(
+    previous.raw + (delta * (max - min) * (isRightToLeft ? -1 : 1)) / (event.shiftKey ? 10 : 1),
+    min,
+    max,
+  );
+}
+
+/** Build display-only tick marks without looping for continuous steps. */
+export function sliderTickMarks(
+  tickList: number[] | null,
+  ticks: boolean | number[] | undefined,
+  min: number,
+  max: number,
+  step: number,
+): number[] {
+  if (tickList) return tickList;
+  if (ticks !== true || step === 0) return [];
+  const marks: number[] = [];
+  const decimals = decimalsFromStep(step);
+  for (let value = min; value <= max + step / 2; value += step) {
+    const snapped = Number(value.toFixed(decimals));
+    if (snapped <= max) marks.push(snapped);
+  }
+  return marks;
+}
+
+/** Visible formatting is independent from each thumb's accessible formatter. */
+export function sliderVisibleValue(value: SliderValue, unit: string | undefined): string {
+  const formatted = (next: number) => (unit ? `${next} ${unit}` : String(next));
+  return Array.isArray(value) ? `${formatted(value[0])}–${formatted(value[1])}` : formatted(value);
 }

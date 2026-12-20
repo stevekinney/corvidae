@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "beta",
+  "purpose": "Preview a linear mapping with visible endpoint, midpoint and direction text.",
+  "tags": ["transfer-curve"],
+  "useWhen": ["A continuous source maps between two output values."],
+  "avoidWhen": [
+    {
+      "reason": "Use Slider in range mode to select a lower and upper bound."
+    }
+  ],
+  "related": ["input", "slider", "parameter-field"],
+  "rationale": "TransferCurve shows the direction and midpoint of a linear mapping. Use Slider for an editable range."
+}

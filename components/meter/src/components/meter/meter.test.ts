@@ -7,7 +7,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
 
-const { render } = await import('@testing-library/svelte');
+const { render, within } = await import('@testing-library/svelte');
 const { default: Meter } = await import('./meter.svelte');
 
 describe('Meter', () => {
@@ -766,4 +766,152 @@ describe('Meter stacked tiers', () => {
       expect(Math.min(...gaps)).toBeGreaterThanOrEqual(24);
     }
   });
+});
+
+test('sampled levels retain a clipped peak and unsubscribe on destroy', async () => {
+  const { tick } = await import('svelte');
+  let report: (value: number) => void = () => {};
+  let unsubscribed = false;
+  const { container, unmount } = render(Meter, {
+    ariaLabel: 'Input',
+    min: 0,
+    max: 1,
+    level: {
+      subscribe: (callback) => {
+        report = callback;
+        return () => {
+          unsubscribed = true;
+        };
+      },
+      formatValue: (value) => `${value * 100}%`,
+    },
+  });
+  await tick();
+  report(1.2);
+  await tick();
+  report(0.2);
+  await tick();
+  expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuetext')).toBe(
+    '20%, peak 100%, clipped',
+  );
+  report(Number.NaN);
+  await tick();
+  expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('0.2');
+  await unmount();
+  expect(unsubscribed).toBe(true);
+  report(0.9);
+  await tick();
+  expect(container.querySelector('[role="meter"]')).toBeNull();
+});
+
+test.each([
+  { side: 'above', clipAt: 1.1, peak: 1.2, lowerSample: 1.05, displayed: 1 },
+  { side: 'below', clipAt: -0.1, peak: -0.05, lowerSample: -0.2, displayed: 0 },
+])(
+  'sampled levels retain clipping when lower samples are $side the display range',
+  async ({ clipAt, peak, lowerSample, displayed }) => {
+    const { tick } = await import('svelte');
+    let report: (value: number) => void = () => {};
+    const { container, unmount } = render(Meter, {
+      ariaLabel: 'Input',
+      min: 0,
+      max: 1,
+      level: {
+        subscribe: (callback) => {
+          report = callback;
+          return () => {};
+        },
+        clipAt,
+        peakHoldMilliseconds: 1000,
+      },
+    });
+    try {
+      await tick();
+      report(peak);
+      await tick();
+      expect(container.querySelector('[data-cinder-clipped]')).not.toBeNull();
+      report(lowerSample);
+      await tick();
+      const meter = container.querySelector('[role="meter"]');
+      expect(meter?.getAttribute('aria-valuenow')).toBe(String(displayed));
+      expect(meter?.getAttribute('aria-valuetext')).toBe(
+        `${displayed}, peak ${displayed}, clipped`,
+      );
+      expect(container.querySelector('[data-cinder-clipped]')).not.toBeNull();
+      expect(
+        container.querySelector('.cinder-meter-level__marker')?.getAttribute('style'),
+      ).toContain(`inset-inline-start: ${displayed * 100}%`);
+    } finally {
+      await unmount();
+    }
+  },
+);
+
+test('sample freshness expires and resumes, with zero-duration peak hold', async () => {
+  const { tick } = await import('svelte');
+  let report: (value: number) => void = () => {};
+  const { container, unmount } = render(Meter, {
+    ariaLabel: 'Input',
+    min: 0,
+    max: 1,
+    level: {
+      subscribe: (callback) => {
+        report = callback;
+        return () => {};
+      },
+      peakHoldMilliseconds: 0,
+      staleAfterMilliseconds: 0,
+    },
+  });
+  await tick();
+  expect(container.textContent?.match(/Waiting for input/g)).toHaveLength(1);
+  report(0.8);
+  await tick();
+  report(0.2);
+  await tick();
+  expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuetext')).toBe(
+    '0.2, peak 0.2',
+  );
+  await within(container).findByText('Stale input');
+  expect(container.querySelector('[role="meter"]')).toBeNull();
+  expect(container.textContent).toContain('Stale input');
+  report(0.4);
+  await tick();
+  expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('0.4');
+  await unmount();
+});
+
+test('stale sampled input clears numeric and clip state and starts a fresh peak', async () => {
+  const { tick } = await import('svelte');
+  let report: (value: number) => void = () => {};
+  const { container, unmount } = render(Meter, {
+    ariaLabel: 'Input',
+    min: 0,
+    max: 1,
+    level: {
+      subscribe: (callback) => {
+        report = callback;
+        return () => {};
+      },
+      staleAfterMilliseconds: 0,
+      peakHoldMilliseconds: 1000,
+      formatValue: (value) => `${value * 100}%`,
+    },
+  });
+  await tick();
+  report(1.2);
+  await tick();
+  expect(container.textContent).toContain('clipped');
+  await within(container).findByText('Stale input');
+  expect(container.textContent?.trim()).toBe('Stale input');
+  expect(container.querySelector('[data-cinder-clipped]')).toBeNull();
+  expect(container.querySelector('[aria-valuenow]')).toBeNull();
+  expect(container.querySelector('.cinder-meter-level__marker')).toBeNull();
+  expect(container.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe('Input');
+  report(0.2);
+  await tick();
+  expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuetext')).toBe(
+    '20%, peak 20%',
+  );
+  await unmount();
 });

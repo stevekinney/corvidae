@@ -6,7 +6,8 @@
   "tags": ["feedback", "measurement", "gauge"],
   "useWhen": [
     "Showing a fluctuating value within a known minimum and maximum range.",
-    "Communicating low/optimal/high regions of a bounded measurement."
+    "Communicating low/optimal/high regions of a bounded measurement.",
+    "Displaying consumer-supplied level samples with peak hold, clipping and stale-input feedback."
   ],
   "avoidWhen": [
     {
@@ -15,5 +16,7 @@
     }
   ],
   "related": ["progress", "statistic", "slider"],
-  "a11y": { "pattern": "WAI-ARIA Meter" }
+  "a11y": {
+    "pattern": "WAI-ARIA Meter"
+  }
 }

@@ -986,6 +986,12 @@ function familyManifest(name: string, lanes: { fast: boolean; slow: boolean }): 
       './*/variables': './.metadata/*/variables.json',
       './*/examples': './.metadata/*/examples.json',
       './*/constraints': './.metadata/*/constraints.json',
+      './components/*.ts': {
+        types: './.types/src/components/*.d.ts',
+        svelte: './src/components/*.ts',
+        default: './src/components/*.ts',
+      },
+      './components/*': './src/components/*',
     },
     scripts: {
       types: scripts['types'] ?? '',

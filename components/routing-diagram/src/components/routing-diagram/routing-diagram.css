@@ -1,0 +1,61 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '@lostgradient/button/components/button/button.css';
+
+@layer cinder.components {
+  .cinder-routing-diagram {
+    display: grid;
+    gap: var(--cinder-space-3);
+    min-inline-size: 0;
+    font-size: var(--cinder-text-sm);
+    overflow-wrap: anywhere;
+  }
+  .cinder-routing-diagram__path {
+    display: grid;
+    grid-template-columns: fit-content(22%) minmax(0, 1fr) fit-content(22%);
+    gap: var(--cinder-space-2);
+    align-items: center;
+  }
+  .cinder-routing-diagram__nodes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cinder-space-2);
+    min-inline-size: 0;
+  }
+  .cinder-routing-diagram__nodes::before,
+  .cinder-routing-diagram__nodes::after {
+    content: '';
+    block-size: 1px;
+    background: var(--cinder-border-control);
+    flex: 1;
+  }
+  .cinder-routing-diagram__nodes[data-parallel] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cinder-routing-diagram__nodes[data-parallel]::before,
+  .cinder-routing-diagram__nodes[data-parallel]::after {
+    display: none;
+  }
+  .cinder-routing-diagram__stage.cinder-button {
+    white-space: normal;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  .cinder-routing-diagram__marker {
+    font-weight: var(--cinder-font-semibold);
+    color: var(--cinder-accent-solid);
+  }
+  .cinder-routing-diagram__sequence {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

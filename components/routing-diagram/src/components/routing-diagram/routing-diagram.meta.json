@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "beta",
+  "purpose": "Show an input, its processing stages and an output. Let people open a stage in the surrounding editor.",
+  "tags": ["routing", "signal", "diagram"],
+  "useWhen": [
+    "A person needs to follow or select a stage in one or more serial or parallel routes."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Use Breadcrumbs for hierarchical navigation and Stepper for progress through a task."
+    }
+  ],
+  "related": ["breadcrumbs", "button"],
+  "rationale": "Nearest alternative: Breadcrumbs shows a hierarchy. Here the order or parallel arrangement describes how stages connect between endpoints."
+}

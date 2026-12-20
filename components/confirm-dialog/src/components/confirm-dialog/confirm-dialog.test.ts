@@ -214,9 +214,11 @@ describe('ConfirmDialog', () => {
     ).toBe(false);
   });
 
-  test('typed confirmation styles include the composed Input sidecar', async () => {
+  test('confirmation styles include every composed control when imported by subpath', async () => {
     const css = await Bun.file(new URL('./confirm-dialog.css', import.meta.url)).text();
-    expect(css).toContain("@import '@lostgradient/input/components/input/input.css';");
+    for (const name of ['button', 'callout', 'input', 'modal', 'skeleton']) {
+      expect(css).toContain(`@import '@lostgradient/${name}/components/${name}/${name}.css';`);
+    }
   });
 
   test('options carry a plain list as flat rows and a note as the muted description (COR-2232)', async () => {

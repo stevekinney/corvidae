@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "form",
+  "status": "beta",
+  "purpose": "Adjust one numeric value using a rotary dial.",
+  "tags": ["form", "numeric"],
+  "useWhen": ["Visual position helps users adjust a bounded numeric value."],
+  "avoidWhen": [
+    {
+      "reason": "For precise typed input, use number-input."
+    }
+  ],
+  "related": ["slider", "number-input"],
+  "rationale": "Slider is the nearest alternative; this control adds rotary vertical dragging."
+}

@@ -7,10 +7,12 @@ type SliderBaseProps = {
   min?: number;
   /** Maximum value. Default `100`. */
   max?: number;
-  /** Step increment for arrow keys. Default `1`. Must be a positive finite number. */
+  /** Step increment for arrow keys. Default `1`. Use 0 for continuous pointer input. */
   step?: number;
   /** Step increment for Page Up/Down. Default `step * 10`. */
   pageStep?: number;
+  /** Optional Shift+arrow increment for continuous input. Also enables incremental pointer dragging with tenfold slower movement while Shift is held. */
+  fineStep?: number;
   /** Visible label / accessible name for the slider. Required. */
   label: string;
   /** Formats the numeric value for `aria-valuetext`. */
