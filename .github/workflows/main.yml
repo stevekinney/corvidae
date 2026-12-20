@@ -6,6 +6,9 @@ on:
       candidate:
         type: string
         required: true
+      verify:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,9 +16,10 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-24.04
-    timeout-minutes: 28
+    timeout-minutes: 45
     env:
       CANDIDATE: ${{ inputs.candidate }}
+      VERIFY: ${{ inputs.verify }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -40,9 +44,14 @@ jobs:
           bunx turbo run build --filter=@lostgradient/playground
           mkdir -p "$RUNNER_TEMP/playground-route-diagnostics"
           bun "$RUNNER_TEMP/cor-2094-playground-routes.ts" "$RUNNER_TEMP/playground-route-diagnostics" "$CANDIDATE"
+          if [[ "$VERIFY" == true ]]; then
+            bun run --filter=@lostgradient/playground test:production
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ always() }}
         with:
           name: playground-route-diagnostics
-          path: ${{ runner.temp }}/playground-route-diagnostics
+          path: |
+            ${{ runner.temp }}/playground-route-diagnostics
+            candidate/applications/playground/production-gate-results/report.json
           if-no-files-found: error
