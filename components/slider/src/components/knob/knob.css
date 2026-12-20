@@ -63,12 +63,23 @@
     outline: var(--cinder-ring-width) solid var(--cinder-accent-solid);
     outline-offset: var(--cinder-space-1);
   }
-  .cinder-knob[data-cinder-disabled] {
+  .cinder-knob[data-cinder-disabled] .cinder-knob__label,
+  .cinder-knob[data-cinder-disabled] .cinder-knob__value,
+  .cinder-knob[data-cinder-disabled] .cinder-knob__control {
     color: var(--cinder-text-disabled);
-    opacity: 0.65;
   }
   .cinder-knob[data-cinder-disabled] .cinder-knob__control {
     cursor: not-allowed;
+  }
+  .cinder-knob[data-cinder-disabled] .cinder-knob__dial {
+    background: var(--cinder-control-background-disabled);
+    border-color: var(--cinder-control-border-disabled);
+  }
+  .cinder-knob[data-cinder-disabled] .cinder-knob__track {
+    stroke: var(--cinder-control-border-disabled);
+  }
+  .cinder-knob[data-cinder-disabled] .cinder-knob__arc {
+    stroke: var(--cinder-fill-disabled);
   }
   @media (forced-colors: active) {
     .cinder-knob__arc {

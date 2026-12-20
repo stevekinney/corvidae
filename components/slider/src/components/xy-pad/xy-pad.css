@@ -41,9 +41,17 @@
     gap: var(--cinder-space-3);
     min-width: 0;
   }
+  .cinder-xy-pad[data-cinder-disabled] .cinder-xy-pad__label {
+    color: var(--cinder-text-disabled);
+  }
   .cinder-xy-pad[data-cinder-disabled] .cinder-xy-pad__surface {
-    opacity: 0.65;
+    background: var(--cinder-control-background-disabled);
+    border-color: var(--cinder-control-border-disabled);
     cursor: not-allowed;
+  }
+  .cinder-xy-pad[data-cinder-disabled] .cinder-xy-pad__crosshair {
+    background: var(--cinder-fill-disabled);
+    border-color: var(--cinder-text-disabled);
   }
   @media (forced-colors: active) {
     .cinder-xy-pad__crosshair {
