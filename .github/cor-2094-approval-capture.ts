@@ -30,9 +30,38 @@ try {
           await group.getByRole('heading', { name: 'Archive the previous summary?', exact: true }).waitFor();
           await group.getByRole('heading', { name: 'Share the weekly report?', exact: true }).waitFor();
           assert.equal(await group.getByRole('button', { name: 'Deny', exact: true }).count(), 2);
-          await page.evaluate(async () => { await document.fonts.ready; });
+          // Locator screenshots can clip a stale document offset after auto-scrolling a
+          // narrow documentation page. Scroll explicitly, then verify the entire group is
+          // inside the viewport at a stable offset before screenshotting the viewport.
+          await group.evaluate(async (element: HTMLElement) => {
+            await document.fonts.ready;
+            const bounds = () => {
+              const { x, y, width, height } = element.getBoundingClientRect();
+              return [x, y, width, height, scrollY];
+            };
+            const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+            let previous = '';
+            for (;;) {
+              const [x, y, width, height] = bounds();
+              if (x < 0 || y < 0 || x + width > innerWidth || y + height > innerHeight) {
+                element.scrollIntoView({ block: 'center', behavior: 'instant' });
+              }
+              await frame();
+              const current = bounds();
+              const [nextX, nextY, nextWidth, nextHeight] = current;
+              if (
+                current.join() === previous && nextX >= 0 && nextY >= 0 &&
+                nextX + nextWidth <= innerWidth && nextY + nextHeight <= innerHeight
+              ) return;
+              previous = current.join();
+            }
+          });
+          const rect = await group.boundingBox();
+          assert.ok(rect && rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= width && rect.y + rect.height <= 1000);
           const name = `${colorScheme}-${width}.png`;
-          await group.screenshot({ path: join(directory, name), animations: 'disabled' });
+          await page.screenshot({ path: join(directory, name), animations: 'disabled' });
+          const afterward = await group.boundingBox();
+          assert.deepEqual(afterward, rect, 'Group geometry changed during the capture');
           assert.deepEqual(errors, []);
           captures.push(name);
         } finally {
