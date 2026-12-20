@@ -7,7 +7,7 @@
   }
   .cinder-transfer-curve svg {
     display: block;
-    inline-size: 100%;
+    inline-size: min(100%, 20rem);
     block-size: auto;
   }
   .cinder-transfer-curve__grid {
@@ -27,6 +27,9 @@
     font: 10px var(--cinder-font-mono);
   }
   .cinder-transfer-curve p {
+    display: grid;
+    gap: var(--cinder-space-1);
+    margin-block: var(--cinder-space-2) 0;
     overflow-wrap: anywhere;
     font-size: var(--cinder-text-sm);
     font-variant-numeric: tabular-nums;

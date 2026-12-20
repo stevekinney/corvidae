@@ -8,9 +8,12 @@ const { default: TransferCurve } = await import('./transfer-curve.svelte');
 describe('TransferCurve', () => {
   test('names a reversed sweep and midpoint without sorting endpoints', () => {
     const { container } = render(TransferCurve, { start: 1, end: 0, unit: 'V' });
-    expect(container.textContent).toContain(
-      'Source minimum: 1 V; halfway: 0.5 V; Source maximum: 0 V. Reversed sweep.',
-    );
+    expect(container.querySelector('strong')?.textContent).toBe('Reversed sweep');
+    expect(Array.from(container.querySelectorAll('p span'), (item) => item.textContent)).toEqual([
+      'Source minimum 1 V',
+      'Halfway 0.5 V',
+      'Source maximum 0 V',
+    ]);
   });
   test('shows a flat mapping', () => {
     const { container } = render(TransferCurve, { start: 0.5, end: 0.5 });

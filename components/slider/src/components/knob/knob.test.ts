@@ -68,6 +68,7 @@ for (const cancel of ['Escape', 'pointercancel', 'lostpointercapture', 'blur', '
     else await pointer(document, cancel);
     expect(onValueCancel).toHaveBeenCalledTimes(1);
     expect(onValueCancel).toHaveBeenCalledWith(0.5);
+    if (cancel !== 'teardown') expect(control.getAttribute('aria-valuenow')).toBe('0.5');
     expect(onValueCommit).not.toHaveBeenCalled();
   });
 }

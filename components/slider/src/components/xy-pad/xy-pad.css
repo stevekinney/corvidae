@@ -13,7 +13,8 @@
   }
   .cinder-xy-pad__surface {
     position: relative;
-    width: 100%;
+    inline-size: min(100%, 20rem);
+    justify-self: center;
     aspect-ratio: 1;
     min-width: var(--cinder-touch-target-min);
     min-height: var(--cinder-touch-target-min);

@@ -82,6 +82,7 @@
     gesture = undefined;
     if (!previous?.changed) return;
     cancel ||= same(previous.initial, previous.last);
+    if (cancel) value = { ...previous.initial };
     (cancel ? onValueCancel : onValueCommit)?.({ ...(cancel ? previous.initial : previous.last) });
   }
   function update(next: XyPadValue) {
@@ -165,6 +166,7 @@
     const initial = axisInitial;
     axisInitial = undefined;
     const last = { ...current, [axis]: next };
+    if (cancel) value = { ...initial };
     (cancel || same(initial, last) ? onValueCancel : onValueCommit)?.(cancel ? initial : last);
   }
   $effect(() => {

@@ -7,19 +7,19 @@
       "id": "forward",
       "title": "Forward mapping",
       "description": "Ordered source endpoints and their linear transfer.",
-      "code": "<script lang=\"ts\">\n  import { TransferCurve } from \"@lostgradient/cinder\";\n</script>\n<TransferCurve start={0} end={1} minimum={0} maximum={1} />\n"
+      "code": "<script lang=\"ts\">\n  import { TransferCurve } from '@lostgradient/cinder';\n</script>\n\n<TransferCurve start={0} end={1} minimum={0} maximum={1} />\n"
     },
     {
       "id": "reversed",
       "title": "Reversed mapping",
       "description": "Ordered source endpoints and their linear transfer.",
-      "code": "<script lang=\"ts\">\n  import { TransferCurve } from \"@lostgradient/cinder\";\n</script>\n<TransferCurve start={1} end={0} minimum={0} maximum={1} />\n"
+      "code": "<script lang=\"ts\">\n  import { TransferCurve } from '@lostgradient/cinder';\n</script>\n\n<TransferCurve start={1} end={0} minimum={0} maximum={1} />\n"
     },
     {
       "id": "flat",
       "title": "Flat mapping",
       "description": "Ordered source endpoints and their linear transfer.",
-      "code": "<script lang=\"ts\">\n  import { TransferCurve } from \"@lostgradient/cinder\";\n</script>\n<TransferCurve start={0.5} end={0.5} minimum={0} maximum={1} />\n"
+      "code": "<script lang=\"ts\">\n  import { TransferCurve } from '@lostgradient/cinder';\n</script>\n\n<TransferCurve start={0.5} end={0.5} minimum={0} maximum={1} />\n"
     }
   ]
 }

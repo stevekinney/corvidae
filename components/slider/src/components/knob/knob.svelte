@@ -52,6 +52,7 @@
     gesture = undefined;
     if (!previous?.changed) return;
     cancel ||= previous.last === previous.initial;
+    if (cancel) value = previous.initial;
     (cancel ? onValueCancel : onValueCommit)?.(cancel ? previous.initial : previous.last);
   }
   function update(raw: number) {

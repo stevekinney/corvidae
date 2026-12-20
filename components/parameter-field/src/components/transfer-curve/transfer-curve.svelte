@@ -53,9 +53,12 @@
       <text x="16" y="108">0%</text><text x="204" y="108" text-anchor="end">100%</text>
     </svg>
     <p id={`${identifier}-summary`}>
-      {startLabel}: {display(start)}; halfway: {display(midpoint)}; {endLabel}: {display(end)}. {direction}.
+      <strong>{direction}</strong>
+      <span>{startLabel} {display(start)}</span>
+      <span>Halfway {display(midpoint)}</span>
+      <span>{endLabel} {display(end)}</span>
     </p>
   {:else}
-    <p>Transfer curve unavailable: provide finite endpoints within an increasing range.</p>
+    <p>Transfer curve unavailable. Enter two values within the available range.</p>
   {/if}
 </figure>

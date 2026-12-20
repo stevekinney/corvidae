@@ -11,7 +11,7 @@ type SliderBaseProps = {
   step?: number;
   /** Step increment for Page Up/Down. Default `step * 10`. */
   pageStep?: number;
-  /** Optional Shift+arrow increment for continuous input. */
+  /** Optional Shift+arrow increment for continuous input. Also enables incremental pointer dragging with tenfold slower movement while Shift is held. */
   fineStep?: number;
   /** Visible label / accessible name for the slider. Required. */
   label: string;

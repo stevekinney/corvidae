@@ -48,6 +48,7 @@
     id={`${identifier}-start`}
     label={startLabel}
     type="number"
+    required
     step="any"
     min={minimum}
     max={maximum}
@@ -59,6 +60,7 @@
     id={`${identifier}-end`}
     label={endLabel}
     type="number"
+    required
     step="any"
     min={minimum}
     max={maximum}
