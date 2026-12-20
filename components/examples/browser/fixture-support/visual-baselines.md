@@ -14,6 +14,6 @@ Run `bun scripts/chef/targeted-run.ts --dry-run --fixture-components <slugs> --j
 
 ## Nightly evidence
 
-The scheduled `visual-nightly-release.yml` workflow renders the full fixture matrix. Release verification uses its published evidence. The browser suites still run fixture and Terminal behavioral checks.
+The normal `main.yml` nightly calls `visual-render.yml` to render the full fixture matrix. Release verification reads its published evidence through `visual-nightly-release.yml`. The browser suites still run fixture and Terminal behavioral checks.
 
 COR-2905 retired `update-snapshots`, `baselines-from-run`, and the `baseline-refresh` workflow.

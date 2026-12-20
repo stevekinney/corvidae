@@ -37,7 +37,7 @@ This software is pre-1.0 and still being prototyped: spend review effort where a
 
 ## Workspace and dependencies
 
-- `applications/*` holds deployable applications, `components/*` browser component libraries, `packages/*` other shared libraries, `configuration/*` repository configuration, `testing/*` verification tooling (only in libraries' `devDependencies`), and `plugins/*` Interborough plugins (`scripts/plugin-dependency-rules.ts`). Every workspace is named `@lostgradient/*` except `armorer` and `conversationalist`. The full rules are in [workspace layout](documentation/repository/workspace-layout.md).
+- `applications/*` holds applications, `components/*` browser libraries, `packages/*` shared libraries, `configuration/*` configuration, `testing/*` test tooling (library `devDependencies` only), and `plugins/*` Interborough plugins (`scripts/plugin-dependency-rules.ts`). Workspace names use `@lostgradient/*` except `armorer` and `conversationalist`. Cinder browser owners and validation are in [workspace layout](documentation/repository/workspace-layout.md).
 - Internal dependencies use `workspace:*`; shared tool versions belong in the root Bun `catalog`, runtime dependencies in the workspace that imports them.
 - Component source uses the shared browser TypeScript configuration and lint policy; keep Bun and Node APIs in tests or scripts.
 - `configuration/typescript` exports `library.json`, `browser.json` and `component.json`; `base.json` is private.
