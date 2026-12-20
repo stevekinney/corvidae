@@ -2002,7 +2002,7 @@ Example `form-actions/basic`:
       </div>
     </div>
   </div>
-  <div role="status" aria-live="polite" aria-atomic="true" class="cinder-sr-only"></div>
+  <span role="status" aria-live="polite" aria-atomic="true" class="cinder-sr-only"></span>
 </form>
 ```
 
@@ -2252,7 +2252,7 @@ Example `form-actions/sticky`:
         </div>
       </div>
     </div>
-    <div role="status" aria-live="polite" aria-atomic="true" class="cinder-sr-only"></div>
+    <span role="status" aria-live="polite" aria-atomic="true" class="cinder-sr-only"></span>
   </form>
 </div>
 ```
@@ -2361,7 +2361,7 @@ Example `form-actions/save-failed`:
       </div>
     </div>
   </div>
-  <div role="status" aria-live="polite" aria-atomic="true" class="cinder-sr-only"></div>
+  <span role="status" aria-live="polite" aria-atomic="true" class="cinder-sr-only"></span>
 </form>
 ```
 
