@@ -1,5 +1,6 @@
 <script lang="ts" module>
   export type {
+    MeterLevel,
     MeterProps,
     MeterRemainder,
     MeterSegment,
@@ -11,6 +12,7 @@
 </script>
 
 <script lang="ts">
+  import LevelMeter from './level-meter.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import type { MeterProps, MeterState } from './meter.types.ts';
@@ -22,6 +24,7 @@
   type OptimumDirection = 'low' | 'mid' | 'high';
 
   let {
+    level,
     verdict,
     segments,
     remainder,
@@ -185,6 +188,7 @@
   const highPercent = $derived(((effectiveMax - segmentHigh) / range) * 100);
 
   $effect(() => {
+    if (level) return;
     if (!hasValidRange) {
       devWarn(
         `[cinder/Meter] received an invalid range (min=${String(min)}, max=${String(max)}). Falling back to 0..100.`,
@@ -241,88 +245,101 @@
   });
 </script>
 
-<div
-  {...rest}
-  class={classNames('cinder-meter', className)}
-  role={isUnknownVerdict ? 'status' : 'meter'}
-  aria-label={accessibleLabel}
-  aria-labelledby={accessibleLabelledby}
-  aria-valuemin={isUnknownVerdict ? undefined : effectiveMin}
-  aria-valuemax={isUnknownVerdict ? undefined : effectiveMax}
-  aria-valuenow={isUnknownVerdict ? undefined : clampedValue}
-  aria-valuetext={isUnknownVerdict ? undefined : valueText}
-  data-cinder-size={size}
-  data-cinder-state={meterState || undefined}
-  data-value={isUnknownVerdict ? undefined : clampedValue}
-  data-min={isUnknownVerdict ? undefined : effectiveMin}
-  data-max={isUnknownVerdict ? undefined : effectiveMax}
->
-  {#if hasVerdict && verdictLabel}
-    <span id={verdictLabelId} class="cinder-meter__label">{verdictLabel}</span>
-  {/if}
-  <div class="cinder-meter__track">
-    {#if hasThresholds}
-      <div class="cinder-meter__segments" aria-hidden="true">
-        <div
-          class={classNames(
-            'cinder-meter__segment',
-            'cinder-meter__segment--band-low',
-            `cinder-meter__segment--state-${lowSegmentTone}`,
-          )}
-          style:inline-size="{lowPercent}%"
-        ></div>
-        <div
-          class={classNames(
-            'cinder-meter__segment',
-            'cinder-meter__segment--band-optimum',
-            `cinder-meter__segment--state-${optimumSegmentTone}`,
-          )}
-          style:inline-size="{optimumPercent}%"
-        ></div>
-        <div
-          class={classNames(
-            'cinder-meter__segment',
-            'cinder-meter__segment--band-high',
-            `cinder-meter__segment--state-${highSegmentTone}`,
-          )}
-          style:inline-size="{highPercent}%"
-        ></div>
-      </div>
+{#if level}
+  <LevelMeter
+    {level}
+    min={effectiveMin}
+    max={effectiveMax}
+    {size}
+    ariaLabel={normalizedAriaLabel}
+    ariaLabelledby={normalizedAriaLabelledby}
+    class={className}
+    attributes={rest}
+  />
+{:else}
+  <div
+    {...rest}
+    class={classNames('cinder-meter', className)}
+    role={isUnknownVerdict ? 'status' : 'meter'}
+    aria-label={accessibleLabel}
+    aria-labelledby={accessibleLabelledby}
+    aria-valuemin={isUnknownVerdict ? undefined : effectiveMin}
+    aria-valuemax={isUnknownVerdict ? undefined : effectiveMax}
+    aria-valuenow={isUnknownVerdict ? undefined : clampedValue}
+    aria-valuetext={isUnknownVerdict ? undefined : valueText}
+    data-cinder-size={size}
+    data-cinder-state={meterState || undefined}
+    data-value={isUnknownVerdict ? undefined : clampedValue}
+    data-min={isUnknownVerdict ? undefined : effectiveMin}
+    data-max={isUnknownVerdict ? undefined : effectiveMax}
+  >
+    {#if hasVerdict && verdictLabel}
+      <span id={verdictLabelId} class="cinder-meter__label">{verdictLabel}</span>
     {/if}
-    {#if isStacked && stackedSegments}
-      <div class="cinder-meter__stack" aria-hidden="true">
-        {#each stackedSegments as entry (entry.index)}
+    <div class="cinder-meter__track">
+      {#if hasThresholds}
+        <div class="cinder-meter__segments" aria-hidden="true">
           <div
-            class="cinder-meter__share"
-            data-cinder-tier={Math.min(entry.index, MAX_TIER)}
-            style:inline-size="{entry.percent}%"
+            class={classNames(
+              'cinder-meter__segment',
+              'cinder-meter__segment--band-low',
+              `cinder-meter__segment--state-${lowSegmentTone}`,
+            )}
+            style:inline-size="{lowPercent}%"
           ></div>
+          <div
+            class={classNames(
+              'cinder-meter__segment',
+              'cinder-meter__segment--band-optimum',
+              `cinder-meter__segment--state-${optimumSegmentTone}`,
+            )}
+            style:inline-size="{optimumPercent}%"
+          ></div>
+          <div
+            class={classNames(
+              'cinder-meter__segment',
+              'cinder-meter__segment--band-high',
+              `cinder-meter__segment--state-${highSegmentTone}`,
+            )}
+            style:inline-size="{highPercent}%"
+          ></div>
+        </div>
+      {/if}
+      {#if isStacked && stackedSegments}
+        <div class="cinder-meter__stack" aria-hidden="true">
+          {#each stackedSegments as entry (entry.index)}
+            <div
+              class="cinder-meter__share"
+              data-cinder-tier={Math.min(entry.index, MAX_TIER)}
+              style:inline-size="{entry.percent}%"
+            ></div>
+          {/each}
+        </div>
+      {:else if !isUnknownVerdict}
+        <div class="cinder-meter__fill" style:--_cinder-meter-progress={progressScale}></div>
+      {/if}
+    </div>
+    {#if isStacked && stackedSegments}
+      <ul class="cinder-meter__legend">
+        {#each stackedSegments as entry (entry.index)}
+          <li class="cinder-meter__legend-item">
+            <span
+              class="cinder-meter__swatch"
+              data-cinder-tier={Math.min(entry.index, MAX_TIER)}
+              aria-hidden="true"
+            ></span>
+            <span class="cinder-meter__legend-label">{entry.segment.label}</span>
+            <span class="cinder-meter__legend-value">{entry.valueLabel}</span>
+          </li>
         {/each}
-      </div>
-    {:else if !isUnknownVerdict}
-      <div class="cinder-meter__fill" style:--_cinder-meter-progress={progressScale}></div>
+        {#if remainder}
+          <li class="cinder-meter__legend-item" data-cinder-remainder>
+            <span class="cinder-meter__swatch" aria-hidden="true"></span>
+            <span class="cinder-meter__legend-label">{remainder.label}</span>
+            <span class="cinder-meter__legend-value">{remainderValueLabel}</span>
+          </li>
+        {/if}
+      </ul>
     {/if}
   </div>
-  {#if isStacked && stackedSegments}
-    <ul class="cinder-meter__legend">
-      {#each stackedSegments as entry (entry.index)}
-        <li class="cinder-meter__legend-item">
-          <span
-            class="cinder-meter__swatch"
-            data-cinder-tier={Math.min(entry.index, MAX_TIER)}
-            aria-hidden="true"
-          ></span>
-          <span class="cinder-meter__legend-label">{entry.segment.label}</span>
-          <span class="cinder-meter__legend-value">{entry.valueLabel}</span>
-        </li>
-      {/each}
-      {#if remainder}
-        <li class="cinder-meter__legend-item" data-cinder-remainder>
-          <span class="cinder-meter__swatch" aria-hidden="true"></span>
-          <span class="cinder-meter__legend-label">{remainder.label}</span>
-          <span class="cinder-meter__legend-value">{remainderValueLabel}</span>
-        </li>
-      {/if}
-    </ul>
-  {/if}
-</div>
+{/if}

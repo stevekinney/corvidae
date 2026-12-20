@@ -41,7 +41,7 @@ export function snap(
   // Without this, a non-divisible step (e.g. `min=0, max=100, step=30`)
   // would let Home/End or a clamped overshoot snap to 90 instead of 100,
   // creating a mismatch with `aria-valuemax`.
-  if (clamped === min || clamped === max) return clamped;
+  if (clamped === min || clamped === max || safeStep === 0) return clamped;
   if (tickList && tickList.length > 0) {
     let nearest = tickList[0]!;
     let nearestDelta = Math.abs(clamped - nearest);

@@ -74,3 +74,9 @@ This component does not declare any local CSS variables.
 
 <!-- generated:subcomponents:start -->
 <!-- generated:subcomponents:end -->
+
+## Sampled levels
+
+Pass `level={{ subscribe }}` to opt into sampled measurements. The consumer calls the subscription callback with finite samples in the same unit as `min` and `max`; unit conversion and channel selection belong to the consumer. The returned unsubscribe function runs on destruction or replacement of the subscription configuration. No subscription runs during SSR.
+
+`peakHoldMilliseconds` defaults to 1000. A lower sample replaces the held peak after its hold period; a higher or equal sample starts a new hold period. `clipAt` defaults to `max` and is checked before clamping. `staleAfterMilliseconds` defaults to 250; stale input replaces the numeric meter with explicit status text until another valid sample arrives. Non-finite samples are ignored and do not refresh freshness. `formatValue` formats both the current reading and peak, including units. Level mode takes precedence over ordinary value, verdict and stacked segments.

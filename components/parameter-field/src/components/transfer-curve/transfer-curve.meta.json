@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "beta",
+  "purpose": "Preview a linear mapping with visible endpoint, midpoint and direction text.",
+  "tags": ["transfer-curve"],
+  "useWhen": ["A continuous source maps between two output values."],
+  "avoidWhen": [
+    {
+      "reason": "Use RangeSlider when values must remain sorted from low to high."
+    }
+  ],
+  "related": ["input", "range-slider", "parameter-field"],
+  "rationale": "Nearest alternative: RangeSlider. Source endpoints retain their identity when reversed or equal."
+}

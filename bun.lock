@@ -1431,6 +1431,7 @@
         "@lostgradient/relative-time": "workspace:*",
         "@lostgradient/resizable-panels": "workspace:*",
         "@lostgradient/restart-state": "workspace:*",
+        "@lostgradient/routing-diagram": "workspace:*",
         "@lostgradient/run-step-timeline": "workspace:*",
         "@lostgradient/schedule-builder": "workspace:*",
         "@lostgradient/schema-form": "workspace:*",
@@ -3381,6 +3382,7 @@
         "@lostgradient/badge": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/grid": "workspace:*",
+        "@lostgradient/input": "workspace:*",
         "@lostgradient/tooltip": "workspace:*",
         "svelte": "catalog:",
       },
@@ -3781,6 +3783,25 @@
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@playwright/test": "catalog:",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "components/routing-diagram": {
+      "name": "@lostgradient/routing-diagram",
+      "dependencies": {
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -4244,7 +4265,9 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
@@ -7148,6 +7171,8 @@
     "@lostgradient/resizable-panels": ["@lostgradient/resizable-panels@workspace:components/resizable-panels"],
 
     "@lostgradient/restart-state": ["@lostgradient/restart-state@workspace:components/restart-state"],
+
+    "@lostgradient/routing-diagram": ["@lostgradient/routing-diagram@workspace:components/routing-diagram"],
 
     "@lostgradient/run-step-timeline": ["@lostgradient/run-step-timeline@workspace:components/run-step-timeline"],
 

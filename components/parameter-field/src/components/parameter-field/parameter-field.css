@@ -113,3 +113,16 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 }
+
+@layer cinder.components {
+  .cinder-parameter-field__reset:disabled {
+    cursor: not-allowed;
+    color: var(--cinder-text-muted);
+  }
+  .cinder-parameter-field__header {
+    flex-wrap: wrap;
+  }
+  .cinder-parameter-field__badges {
+    flex-wrap: wrap;
+  }
+}

@@ -27,6 +27,16 @@ export type ParameterFieldProps = {
   base: number;
   /** Optional local numeric override. Bindable. */
   override?: number | undefined;
+  /** Prevent reset while the consumer is busy. */
+  resetDisabled?: boolean;
+  /** Hide the built-in reset when the consumer owns that action. */
+  hideReset?: boolean;
+  /** Text for the built-in reset action. */
+  resetLabel?: string;
+  /** Formats numeric values for display; excludes the separately supplied unit. */
+  formatValue?: (value: number) => string;
+  /** Consumer-owned write verification state. Omit when no write is in flight. */
+  state?: 'pending' | 'verified' | 'rejected';
   /** Optional unit appended to the value and reset tooltip. */
   unit?: string | undefined;
   /** Marks the current override as not yet persisted. Defaults to `false`. @default false */

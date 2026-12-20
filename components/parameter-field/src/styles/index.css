@@ -1,2 +1,4 @@
 /* The stylesheets of `@lostgradient/parameter-field`, in Cinder's cascade order. */
+@import '../components/mapping-range/mapping-range.css';
 @import '../components/parameter-field/parameter-field.css';
+@import '../components/transfer-curve/transfer-curve.css';

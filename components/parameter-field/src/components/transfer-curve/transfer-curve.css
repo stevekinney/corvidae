@@ -1,0 +1,34 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  .cinder-transfer-curve {
+    margin: 0;
+    min-inline-size: 0;
+    color: var(--cinder-text-default);
+  }
+  .cinder-transfer-curve svg {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+  .cinder-transfer-curve__grid {
+    fill: none;
+    stroke: var(--cinder-border-contrast);
+  }
+  .cinder-transfer-curve__line {
+    fill: none;
+    stroke: var(--cinder-accent-solid);
+    stroke-width: 3;
+  }
+  .cinder-transfer-curve circle {
+    fill: var(--cinder-accent-solid);
+  }
+  .cinder-transfer-curve text {
+    fill: var(--cinder-text-default);
+    font: 10px var(--cinder-font-mono);
+  }
+  .cinder-transfer-curve p {
+    overflow-wrap: anywhere;
+    font-size: var(--cinder-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+}

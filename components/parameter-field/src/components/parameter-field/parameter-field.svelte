@@ -15,6 +15,11 @@
     base,
     override = $bindable<number | undefined>(undefined),
     unit,
+    formatValue = String,
+    state,
+    resetDisabled = false,
+    hideReset = false,
+    resetLabel = 'Reset to default',
     onOverrideChange,
     unsaved = false,
     experimental = false,
@@ -25,7 +30,7 @@
   const overridden = $derived(override !== undefined);
   const value = $derived(override ?? base);
   const labelId = $derived(`${id}-label`);
-  const formattedBase = $derived(`${String(base)}${unit ? ` ${unit}` : ''}`);
+  const formattedBase = $derived(`${formatValue(base)}${unit ? ` ${unit}` : ''}`);
 
   function setOverride(next: number): void {
     if (!Number.isFinite(next)) return;
@@ -34,6 +39,7 @@
   }
 
   function reset(): void {
+    if (resetDisabled) return;
     override = undefined;
     onOverrideChange?.(undefined);
   }
@@ -43,10 +49,22 @@
   class={classNames('cinder-parameter-field', className)}
   data-cinder-overridden={overridden || undefined}
   data-cinder-unsaved={unsaved || undefined}
+  data-cinder-state={state}
 >
   <div class="cinder-parameter-field__header">
     <span id={labelId} class="cinder-parameter-field__label">{label}</span>
     <span class="cinder-parameter-field__badges">
+      {#if state}
+        <span role="status"
+          ><Badge size="xs" variant={state === 'rejected' ? 'warning' : 'info'}
+            >{state === 'pending'
+              ? 'Pending'
+              : state === 'verified'
+                ? 'Verified'
+                : 'Rejected'}</Badge
+          ></span
+        >
+      {/if}
       {#if unsaved}
         <Badge size="xs" variant="warning">Unsaved</Badge>
       {/if}
@@ -70,17 +88,23 @@
         {#if unit}<span class="cinder-parameter-field__unit">{unit}</span>{/if}
       {:else}
         <output id={`${id}-value`} class="cinder-parameter-field__value" aria-labelledby={labelId}>
-          {value}{#if unit}<span class="cinder-parameter-field__unit">{' '}{unit}</span>{/if}
+          {formatValue(value)}{#if unit}<span class="cinder-parameter-field__unit">{' '}{unit}</span
+            >{/if}
         </output>
       {/if}
     </div>
   </Grid>
 
-  {#if overridden}
+  {#if overridden && !hideReset}
     <div class="cinder-parameter-field__footer">
       <Tooltip text={`Reset to default (${formattedBase})`}>
-        <button type="button" class="cinder-parameter-field__reset" onclick={reset}>
-          Reset to default
+        <button
+          type="button"
+          class="cinder-parameter-field__reset"
+          onclick={reset}
+          disabled={resetDisabled}
+        >
+          {resetLabel}
         </button>
       </Tooltip>
       <!-- The value a reset returns to, in plain sight: the tooltip cannot be opened by touch. -->

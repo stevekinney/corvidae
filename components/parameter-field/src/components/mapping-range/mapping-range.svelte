@@ -1,0 +1,70 @@
+<script lang="ts" module>
+  export type { MappingRangeProps } from './mapping-range.types.ts';
+</script>
+
+<script lang="ts">
+  import Input from '@lostgradient/input/components/input/input.svelte';
+  import TransferCurve from '../transfer-curve/transfer-curve.svelte';
+  import type { MappingRangeProps } from './mapping-range.types.ts';
+  let {
+    start,
+    end,
+    minimum = 0,
+    maximum = 1,
+    unit,
+    startLabel = 'Source minimum',
+    endLabel = 'Source maximum',
+    label = 'Continuous mapping',
+    formatValue,
+    onValueChange,
+    children,
+    disabled = false,
+    class: className = '',
+    ...rest
+  }: MappingRangeProps = $props();
+  const identifier = $props.id();
+  function change(event: Event, endpoint: 'start' | 'end'): void {
+    const input = event.currentTarget as HTMLInputElement;
+    const value = input.valueAsNumber;
+    if (
+      disabled ||
+      !Number.isFinite(minimum) ||
+      !Number.isFinite(maximum) ||
+      maximum <= minimum ||
+      !Number.isFinite(value) ||
+      !input.validity.valid ||
+      value < minimum ||
+      value > maximum
+    )
+      return;
+    onValueChange?.({ start, end, [endpoint]: value });
+  }
+</script>
+
+<fieldset {...rest} {disabled} class={`cinder-mapping-range ${className}`}>
+  <legend>{label}</legend>
+  {@render children?.()}
+  <Input
+    id={`${identifier}-start`}
+    label={startLabel}
+    type="number"
+    step="any"
+    min={minimum}
+    max={maximum}
+    value={String(start)}
+    {disabled}
+    onchange={(event) => change(event, 'start')}
+  />
+  <Input
+    id={`${identifier}-end`}
+    label={endLabel}
+    type="number"
+    step="any"
+    min={minimum}
+    max={maximum}
+    value={String(end)}
+    {disabled}
+    onchange={(event) => change(event, 'end')}
+  />
+  <TransferCurve {start} {end} {minimum} {maximum} {unit} {startLabel} {endLabel} {formatValue} />
+</fieldset>

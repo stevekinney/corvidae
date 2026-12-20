@@ -767,3 +767,74 @@ describe('Meter stacked tiers', () => {
     }
   });
 });
+
+test('sampled levels retain a clipped peak and unsubscribe on destroy', async () => {
+  const { tick } = await import('svelte');
+  let report: (value: number) => void = () => {};
+  let unsubscribed = false;
+  const { container, unmount } = render(Meter, {
+    ariaLabel: 'Input',
+    min: 0,
+    max: 1,
+    level: {
+      subscribe: (callback) => {
+        report = callback;
+        return () => {
+          unsubscribed = true;
+        };
+      },
+      formatValue: (value) => `${value * 100}%`,
+    },
+  });
+  await tick();
+  report(1.2);
+  await tick();
+  report(0.2);
+  await tick();
+  expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuetext')).toBe(
+    '20%, peak 100%, clipped',
+  );
+  report(Number.NaN);
+  await tick();
+  expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('0.2');
+  await unmount();
+  expect(unsubscribed).toBe(true);
+  report(0.9);
+  await tick();
+  expect(container.querySelector('[role="meter"]')).toBeNull();
+});
+
+test('sample freshness expires and resumes, with zero-duration peak hold', async () => {
+  const { tick } = await import('svelte');
+  let report: (value: number) => void = () => {};
+  const { container, unmount } = render(Meter, {
+    ariaLabel: 'Input',
+    min: 0,
+    max: 1,
+    level: {
+      subscribe: (callback) => {
+        report = callback;
+        return () => {};
+      },
+      peakHoldMilliseconds: 0,
+      staleAfterMilliseconds: 0,
+    },
+  });
+  await tick();
+  expect(container.textContent).toContain('Waiting for input');
+  report(0.8);
+  await tick();
+  report(0.2);
+  await tick();
+  expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuetext')).toBe(
+    '0.2, peak 0.2',
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await tick();
+  expect(container.querySelector('[role="meter"]')).toBeNull();
+  expect(container.textContent).toContain('Stale input');
+  report(0.4);
+  await tick();
+  expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('0.4');
+  await unmount();
+});

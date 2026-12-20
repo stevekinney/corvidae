@@ -43,3 +43,7 @@ For a custom editor, the child snippet receives `value`, `overridden`, `labelled
 
 This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
+
+## Formatting and write feedback
+
+`formatValue` formats the current and default numeric values before the separate `unit` suffix. The consumer controls optional `state` (`pending`, `verified` or `rejected`); visible status text accompanies it. `resetDisabled` prevents reset while busy, `hideReset` delegates reset elsewhere, and `resetLabel` customizes its visible action text. Custom editors continue to receive raw numeric values.

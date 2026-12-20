@@ -37,6 +37,7 @@
     value = $bindable<SliderValue>(mode === 'range' ? [min, max] : min),
     step = 1,
     pageStep,
+    fineStep,
     label,
     valueText,
     unit,
@@ -72,23 +73,23 @@
   });
 
   // Keep invalid steps out of input math and tick generation.
-  const safeStep = $derived(!Number.isFinite(step) || step <= 0 ? 1 : step);
+  const safeStep = $derived(!Number.isFinite(step) || step < 0 ? 1 : step);
 
   const safePageStep = $derived.by(() => {
-    if (pageStep === undefined) return safeStep * 10;
-    if (!Number.isFinite(pageStep) || pageStep <= 0) return safeStep * 10;
+    if (pageStep === undefined) return (safeStep || (max - min) / 100) * 10;
+    if (!Number.isFinite(pageStep) || pageStep <= 0) return (safeStep || (max - min) / 100) * 10;
     return pageStep;
   });
 
   $effect(() => {
-    if (!Number.isFinite(step) || step <= 0) {
+    if (!Number.isFinite(step) || step < 0) {
       devWarn(
-        `[cinder/Slider] step must be a positive finite number — received ${step}. Falling back to 1.`,
+        `[cinder/Slider] step must be a nonnegative finite number — received ${step}. Falling back to 1.`,
       );
     }
     if (pageStep !== undefined && (!Number.isFinite(pageStep) || pageStep <= 0)) {
       devWarn(
-        `[cinder/Slider] pageStep must be a positive finite number — received ${pageStep}. Falling back to ${safeStep * 10}.`,
+        `[cinder/Slider] pageStep must be a positive finite number — received ${pageStep}. Falling back to ${(safeStep || (max - min) / 100) * 10}.`,
       );
     }
   });
@@ -231,7 +232,9 @@
       event.key,
       min,
       max,
-      safeStep,
+      event.shiftKey && fineStep !== undefined && fineStep > 0 && Number.isFinite(fineStep)
+        ? fineStep
+        : safeStep || (max - min) / 100,
       safePageStep,
       tickList,
       isRightToLeft,
@@ -370,7 +373,7 @@
 
   const tickMarks = $derived.by<number[]>(() => {
     if (tickList) return tickList;
-    if (ticks !== true) return [];
+    if (ticks !== true || safeStep === 0) return [];
     const out: number[] = [];
     const decimals = decimalsFromStep(safeStep);
     for (let v = min; v <= max + safeStep / 2; v += safeStep) {

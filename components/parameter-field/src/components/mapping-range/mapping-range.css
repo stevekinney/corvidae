@@ -1,0 +1,14 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '@lostgradient/input/components/input/input.css';
+@import '../transfer-curve/transfer-curve.css';
+@layer cinder.components {
+  .cinder-mapping-range {
+    display: grid;
+    gap: var(--cinder-space-3);
+    min-inline-size: 0;
+    margin: 0;
+    padding: var(--cinder-space-3);
+    border: 1px solid var(--cinder-border-contrast);
+    border-radius: var(--cinder-radius-md);
+  }
+}

@@ -28,6 +28,7 @@
     "@lostgradient/badge": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/grid": "workspace:*",
+    "@lostgradient/input": "workspace:*",
     "@lostgradient/tooltip": "workspace:*",
     "svelte": "catalog:"
   },
