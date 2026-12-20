@@ -27,7 +27,7 @@ try {
           const response = await page.goto(`http://127.0.0.1:54232/page/approval-group?theme=${colorScheme}`);
           assert.ok(response?.ok(), 'ApprovalGroup documentation page did not load');
           await page.locator('[data-component-page][data-page-hydrated]').waitFor({ state: 'attached' });
-          const preview = page.locator('.dx-stage__canvas > .example-preview[data-example-preview-ready]').filter({ hasText: 'Share the weekly report?' });
+          const preview = page.getByRole('region', { name: 'Overview preview', exact: true }).locator('[data-example-preview-ready]');
           const group = preview.locator('.cinder-approval-group');
           await group.getByRole('heading', { name: '2 approvals waiting', exact: true }).waitFor();
           await group.getByRole('heading', { name: 'Archive the previous summary?', exact: true }).waitFor();
