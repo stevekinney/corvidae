@@ -14,6 +14,7 @@
 // Exit codes: 0 the run succeeded, 1 it finished without success, 2 invalid CLI usage or GitHub
 // could not be read.
 
+import { GitHubRateLimitError, rateLimitedRunner } from './github-rate-limit.ts';
 import {
   defaultRunner,
   emitResult,
@@ -52,15 +53,6 @@ export interface WaitResult {
   rateLimitWaits: number;
 }
 
-function gh(runner: Runner, args: string[]): string {
-  const result = runner(['gh', ...args]);
-  if (result.code !== 0)
-    throw new UsageError(
-      `gh ${args.slice(0, 2).join(' ')} failed (exit ${result.code}): ${result.stderr.trim().split('\n')[0] ?? ''}`,
-    );
-  return result.stdout;
-}
-
 /** The seconds to wait for the rate limit to reset, or 0 when enough calls remain or it is unreadable. */
 export function rateLimitWait(runner: Runner, now: number): number {
   const result = runner([
@@ -78,25 +70,68 @@ export function rateLimitWait(runner: Runner, now: number): number {
   return Math.max(0, reset - now) + RESET_MARGIN_SECONDS;
 }
 
-function readStatus(runner: Runner, id: string): string {
-  const parsed: unknown = JSON.parse(gh(runner, ['run', 'view', id, '--json', 'status']));
-  const status = (parsed as { status?: unknown }).status;
-  if (typeof status !== 'string') throw new UsageError(`Run ${id} has no readable status.`);
-  return status;
+function read(runner: Runner, id: string, stage: string, endpoint: string): unknown {
+  try {
+    const result = runner(['gh', 'api', endpoint]);
+    if (result.code !== 0) throw new UsageError(`Run ${id} ${stage}: GitHub response unavailable.`);
+    return JSON.parse(result.stdout) as unknown;
+  } catch (error) {
+    if (error instanceof GitHubRateLimitError)
+      throw new UsageError(`Run ${id} ${stage}: ${error.message}`);
+    if (error instanceof UsageError) throw error;
+    throw new UsageError(`Run ${id} ${stage}: unreadable GitHub response.`);
+  }
 }
 
-function readOutcome(runner: Runner, id: string): { conclusion: string; jobs: JobConclusion[] } {
-  const parsed = JSON.parse(gh(runner, ['run', 'view', id, '--json', 'conclusion,jobs'])) as {
-    conclusion?: string;
-    jobs?: { name?: string; conclusion?: string }[];
-  };
-  return {
-    conclusion: parsed.conclusion || 'unknown',
-    jobs: (parsed.jobs ?? []).map((job) => ({
-      name: job.name ?? '',
-      conclusion: job.conclusion || 'unknown',
-    })),
-  };
+function object(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function outcome(runner: Runner, id: string, attempt: number): JobConclusion[] {
+  const jobs: JobConclusion[] = [];
+  const ids = new Set<number>();
+  let total: number | undefined;
+  for (let page = 1; ; page++) {
+    const response = object(
+      read(
+        runner,
+        id,
+        'jobs',
+        `repos/{owner}/{repo}/actions/runs/${id}/attempts/${attempt}/jobs?per_page=100&page=${page}`,
+      ),
+    );
+    const count = response?.total_count;
+    const entries = response?.jobs;
+    if (
+      !Number.isSafeInteger(count) ||
+      (count as number) < 0 ||
+      !Array.isArray(entries) ||
+      (total !== undefined && total !== count)
+    )
+      throw new UsageError(`Run ${id} jobs: inconsistent inventory.`);
+    total = count as number;
+    for (const entry of entries) {
+      const job = object(entry);
+      if (
+        !Number.isSafeInteger(job?.id) ||
+        ids.has(job?.id as number) ||
+        String(job?.run_id) !== id ||
+        job?.run_attempt !== attempt ||
+        typeof job?.name !== 'string' ||
+        !job.name ||
+        typeof job?.conclusion !== 'string' ||
+        !job.conclusion
+      )
+        throw new UsageError(`Run ${id} jobs: inconsistent inventory.`);
+      ids.add(job.id as number);
+      jobs.push({ name: job.name, conclusion: job.conclusion });
+    }
+    if (jobs.length === total) return jobs;
+    if (entries.length === 0 || jobs.length > total)
+      throw new UsageError(`Run ${id} jobs: inconsistent inventory.`);
+  }
 }
 
 /** Poll until the run is `completed`, then read its conclusion and jobs once. */
@@ -105,20 +140,46 @@ export async function waitForRun(
   intervalSeconds: number,
   dependencies: WaitDependencies,
 ): Promise<WaitResult> {
-  const { runner, sleep, now } = dependencies;
+  const { sleep, now } = dependencies;
+  const runner = rateLimitedRunner(dependencies.runner, () => now() * 1000);
   let polls = 0;
   let rateLimitWaits = 0;
   for (;;) {
-    const wait = rateLimitWait(runner, now());
+    let wait: number;
+    try {
+      wait = rateLimitWait(runner, now());
+    } catch (error) {
+      if (error instanceof GitHubRateLimitError)
+        throw new UsageError(`Run ${id} rate limit: ${error.message}`);
+      throw error;
+    }
     if (wait > 0) {
       rateLimitWaits += 1;
       await sleep(wait);
     }
     polls += 1;
-    if (readStatus(runner, id) === 'completed') break;
+    const record = object(read(runner, id, 'run', `repos/{owner}/{repo}/actions/runs/${id}`));
+    if (
+      String(record?.id) !== id ||
+      !Number.isSafeInteger(record?.run_attempt) ||
+      (record?.run_attempt as number) < 1 ||
+      typeof record?.status !== 'string' ||
+      !record.status
+    )
+      throw new UsageError(`Run ${id} run: invalid identity or status.`);
+    if (record.status === 'completed') {
+      if (typeof record.conclusion !== 'string' || !record.conclusion)
+        throw new UsageError(`Run ${id} run: missing conclusion.`);
+      return {
+        run: id,
+        conclusion: record.conclusion,
+        jobs: outcome(runner, id, record.run_attempt as number),
+        polls,
+        rateLimitWaits,
+      };
+    }
     await sleep(intervalSeconds);
   }
-  return { run: id, ...readOutcome(runner, id), polls, rateLimitWaits };
 }
 
 export function render(result: WaitResult): string {
