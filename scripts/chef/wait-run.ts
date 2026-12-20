@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
-// Chef run waiter: waits for a GitHub Actions run to finish with one `gh run view <id> --json
-// status` call per interval, and prints its conclusion and each job's name and conclusion once.
+// Chef run waiter: reads one GitHub Actions run record per interval, then reads the completed
+// attempt's paginated jobs and prints their conclusions.
 // Never use `gh run watch`: it polls every few seconds, and loops of it from many sessions
 // drained the account's 5000-call API limit to zero on 2026-11-17. Before each poll this reads
 // `gh api rate_limit`, which costs nothing, and when fewer than 500 calls remain it sleeps until
@@ -31,6 +31,25 @@ export const MINIMUM_INTERVAL_SECONDS = 60;
 export const RATE_LIMIT_FLOOR = 500;
 /** Seconds past the reset before the next poll, so the new window has begun. */
 const RESET_MARGIN_SECONDS = 5;
+const RUN_STATUSES = new Set([
+  'queued',
+  'in_progress',
+  'pending',
+  'requested',
+  'waiting',
+  'completed',
+]);
+const CONCLUSIONS = new Set([
+  'action_required',
+  'cancelled',
+  'failure',
+  'neutral',
+  'skipped',
+  'stale',
+  'success',
+  'timed_out',
+  'startup_failure',
+]);
 
 export interface WaitDependencies {
   runner: Runner;
@@ -116,13 +135,14 @@ function outcome(runner: Runner, id: string, attempt: number): JobConclusion[] {
       const job = object(entry);
       if (
         !Number.isSafeInteger(job?.id) ||
+        (job?.id as number) < 1 ||
         ids.has(job?.id as number) ||
         String(job?.run_id) !== id ||
         job?.run_attempt !== attempt ||
         typeof job?.name !== 'string' ||
         !job.name ||
         typeof job?.conclusion !== 'string' ||
-        !job.conclusion
+        !CONCLUSIONS.has(job.conclusion)
       )
         throw new UsageError(`Run ${id} jobs: inconsistent inventory.`);
       ids.add(job.id as number);
@@ -160,15 +180,17 @@ export async function waitForRun(
     polls += 1;
     const record = object(read(runner, id, 'run', `repos/{owner}/{repo}/actions/runs/${id}`));
     if (
+      !Number.isSafeInteger(record?.id) ||
+      (record?.id as number) < 1 ||
       String(record?.id) !== id ||
       !Number.isSafeInteger(record?.run_attempt) ||
       (record?.run_attempt as number) < 1 ||
       typeof record?.status !== 'string' ||
-      !record.status
+      !RUN_STATUSES.has(record.status)
     )
       throw new UsageError(`Run ${id} run: invalid identity or status.`);
     if (record.status === 'completed') {
-      if (typeof record.conclusion !== 'string' || !record.conclusion)
+      if (typeof record.conclusion !== 'string' || !CONCLUSIONS.has(record.conclusion))
         throw new UsageError(`Run ${id} run: missing conclusion.`);
       return {
         run: id,
@@ -178,6 +200,7 @@ export async function waitForRun(
         rateLimitWaits,
       };
     }
+    if (record.conclusion !== null) throw new UsageError(`Run ${id} run: inconsistent conclusion.`);
     await sleep(intervalSeconds);
   }
 }
@@ -199,7 +222,7 @@ export async function run(
 ): Promise<{ code: number; output: string }> {
   const parsed = parseOptions(argv, { values: ['interval-seconds'], flags: ['json'] });
   const [id] = parsed.positionals;
-  if (id === undefined || !/^\d+$/.test(id) || parsed.positionals.length > 1)
+  if (id === undefined || !/^[1-9]\d*$/.test(id) || parsed.positionals.length > 1)
     throw new UsageError('Usage: wait-run.ts <run id> [--interval-seconds 180] [--json]');
   const interval = Number(parsed.values['interval-seconds'] ?? DEFAULT_INTERVAL_SECONDS);
   if (!Number.isInteger(interval) || interval < MINIMUM_INTERVAL_SECONDS)

@@ -37,9 +37,11 @@ function scripted(script: Script): {
           run_attempt: 1,
           status: statuses.shift(),
           conclusion:
-            script.outcome === undefined
-              ? 'failure'
-              : (script.outcome as { conclusion?: string }).conclusion,
+            statuses.length > 0
+              ? null
+              : script.outcome === undefined
+                ? 'failure'
+                : (script.outcome as { conclusion?: string }).conclusion,
         }),
         stderr: '',
       };
@@ -76,6 +78,85 @@ function scripted(script: Script): {
 }
 
 describe('wait-run', () => {
+  test.each([
+    ['unknown status', { id: 123, run_attempt: 1, status: 'mystery', conclusion: null }, undefined],
+    [
+      'unknown run conclusion',
+      { id: 123, run_attempt: 1, status: 'completed', conclusion: 'mystery' },
+      undefined,
+    ],
+    [
+      'contradictory run',
+      { id: 123, run_attempt: 1, status: 'queued', conclusion: 'success' },
+      undefined,
+    ],
+    [
+      'zero run identity',
+      { id: 0, run_attempt: 1, status: 'completed', conclusion: 'success' },
+      undefined,
+    ],
+    [
+      'unknown job conclusion',
+      { id: 123, run_attempt: 1, status: 'completed', conclusion: 'success' },
+      {
+        total_count: 1,
+        jobs: [{ id: 1, run_id: 123, run_attempt: 1, name: 'job', conclusion: 'mystery' }],
+      },
+    ],
+    [
+      'zero job identity',
+      { id: 123, run_attempt: 1, status: 'completed', conclusion: 'success' },
+      {
+        total_count: 1,
+        jobs: [{ id: 0, run_id: 123, run_attempt: 1, name: 'job', conclusion: 'success' }],
+      },
+    ],
+  ])('rejects %s immediately', async (_name, record, jobs) => {
+    const calls: string[] = [];
+    const sleeps: number[] = [];
+    const runner: Runner = (command) => {
+      const endpoint = command.at(-1) ?? '';
+      calls.push(endpoint);
+      return {
+        code: 0,
+        stderr: '',
+        stdout: endpoint.includes('rate_limit')
+          ? '4000 9999'
+          : JSON.stringify(endpoint.includes('/jobs?') ? jobs : record),
+      };
+    };
+    const error = await rejectionOf(
+      run(['123'], {
+        runner,
+        now: () => 1000,
+        sleep: async (seconds) => {
+          sleeps.push(seconds);
+          throw new Error('unexpected sleep');
+        },
+      }),
+    );
+    expect(error).toBeInstanceOf(UsageError);
+    expect(sleeps).toEqual([]);
+    expect(calls).toHaveLength(jobs === undefined ? 2 : 3);
+  });
+
+  test.each([
+    'action_required',
+    'cancelled',
+    'failure',
+    'neutral',
+    'skipped',
+    'stale',
+    'timed_out',
+    'startup_failure',
+  ])('accepts terminal %s', async (conclusion) => {
+    const { dependencies } = scripted({
+      statuses: ['completed'],
+      outcome: { conclusion, jobs: [{ name: 'job', conclusion }] },
+    });
+    const result = await run(['123'], dependencies);
+    expect(result.code).toBe(1);
+  });
   test('pins a completed attempt and reads all pages', async () => {
     const calls: string[] = [];
     const runner: Runner = (command) => {
