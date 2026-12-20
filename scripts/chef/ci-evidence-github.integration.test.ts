@@ -806,21 +806,12 @@ scenarios.scenario(
 );
 
 scenarios.scenario(
-  'accepts a delivery run that skipped the nightly-only suites, and nothing else',
+  'refuses a skipped slow lane even when the receipt authorizes it',
   async () => {
     const input = request();
     for (const options of [
       { heavySuites: 'skipped' },
       { heavySuites: 'skipped', visualNightly: 'skipped' },
-    ] as const) {
-      const { provider } = fixture(input, options);
-      const runs = await provider.findRuns(input);
-      expect(runs).toHaveLength(1);
-      expect(runs[0]).toMatchObject({
-        receiptJobs: { 'tests-slow': 'not-applicable', browser: 'not-applicable' },
-      });
-    }
-    for (const options of [
       { heavySuites: 'failure' },
       { heavySuites: 'success' },
       { heavySuites: 'skipped', skippedRequired: true },
