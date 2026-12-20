@@ -59,9 +59,9 @@ const sourcePatternTarget = /^\.\/src(?:\/[A-Za-z0-9._-]+)*\/\*(?:\.(?:ts|svelte
  * point (a release's exports come from `scripts/published-exports.json`).
  */
 export function isSourcePatternExport(key: string, target: unknown): boolean {
-  return (
-    typeof target === 'string' && sourcePatternKey.test(key) && sourcePatternTarget.test(target)
-  );
+  if (typeof target !== 'string' && !isDeclarationTarget(target)) return false;
+  const source = exportSourceTarget(target);
+  return source !== null && sourcePatternKey.test(key) && sourcePatternTarget.test(source);
 }
 
 /** The `.types/` declaration file the `types` script emits for a source target under `./src`. */
@@ -89,7 +89,7 @@ function isDeclarationTarget(target: unknown): boolean {
   const source = exportSourceTarget(target);
   return (
     source !== null &&
-    sourceTarget.test(source) &&
+    (sourceTarget.test(source) || (source.endsWith('*.ts') && sourcePatternTarget.test(source))) &&
     (target as Record<string, unknown>)['types'] === declarationTarget(source)
   );
 }
