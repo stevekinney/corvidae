@@ -8,12 +8,15 @@
 import { afterEach, describe, expect, it, setSystemTime } from 'bun:test';
 
 import { rejectionOf } from '@lostgradient/testing';
+import { AgentScheduledEvent } from '@lostgradient/operative';
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import type { Storage } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import type { ScheduleSummary } from '@lostgradient/weft';
 
 import type { BureauSchedules } from '../bureau-types/schedules';
+import { eventActorOf } from '../event-actor';
+import { admitScheduleRename } from '../schedule-rename-capability';
 import {
   openBureau,
   type OpenedBureau,
@@ -53,7 +56,7 @@ afterEach(() => {
  * and start a run now as a running session execution, so a second one overlaps it.
  */
 function controlledTemporal(
-  options: Pick<FakeTemporalOptions, 'beforeList' | 'beforeDescribe'> & {
+  options: Pick<FakeTemporalOptions, 'beforeList' | 'beforeDescribe' | 'beforeUpdate'> & {
     /**
      * Whether the Update carrying `command` fails: `'before'` the controller takes it, as an Update
      * no Worker answers fails, or `'after'` it took it, as an Update whose answer was lost fails.
@@ -64,8 +67,15 @@ function controlledTemporal(
   } = {},
 ) {
   const commands: ScheduleCommand[] = [];
+  let loseAnswer = false;
   const temporal = createFakeTemporal({
     ...options,
+    afterUpdate: () => {
+      if (loseAnswer) {
+        loseAnswer = false;
+        throw new Error('The answer to the Update was lost');
+      }
+    },
     onUpdate: async (execution, name, args) => {
       if (name !== scheduleCommandUpdate) throw new Error(`No Update "${name}"`);
       const command = args[0] as ScheduleCommand;
@@ -74,7 +84,7 @@ function controlledTemporal(
       if (refused === 'before') throw new Error('The Update was not answered');
       const answer = await step(execution, command);
       options.afterApply?.(command);
-      if (refused === 'after') throw new Error('The answer to the Update was lost');
+      if (refused === 'after') loseAnswer = true;
       return answer;
     },
   });
@@ -185,6 +195,102 @@ async function answerOf(call: () => Promise<unknown>, ids: readonly string[]) {
 }
 
 describe('bureau.schedules on Temporal, beside a Weft-backed Bureau', () => {
+  it('does not treat an unavailable or invalid cutover occupant as a sealed start', async () => {
+    let unavailable = false;
+    const temporal = createFakeTemporal({
+      beforeDescribe: () => {
+        if (unavailable) throw new Error('description unavailable');
+      },
+    });
+    const schedules = createTemporalBureauExecution({
+      client: temporal.client,
+      taskQueue: 'queue',
+      resolveAgent: () => ({ revision: 'r1', maximumSteps: 1 }),
+    })('cutover-scope').schedules!;
+    const created = await schedules.create({ agentName: 'default', input: 'Report', spec: '1h' });
+    const id = `${created.summary.id.slice(0, -1)}${created.summary.id.endsWith('0') ? '1' : '0'}`;
+    await temporal.workflow.start('unrelated', { workflowId: id });
+    const admission = admitScheduleRename('default');
+    unavailable = true;
+    expect(await rejectionOf(schedules.sealMissingForRename(id, admission))).toMatchObject({
+      message: 'description unavailable',
+    });
+    unavailable = false;
+    expect(await rejectionOf(schedules.sealMissingForRename(id, admission))).toMatchObject({
+      message: `Schedule "${id}" has an invalid cutover occupant.`,
+    });
+    expect(
+      await rejectionOf(schedules.sealMissingForRename(id, { renameFrom: 'default' })),
+    ).toMatchObject({ message: 'Invalid schedule cutover admission.' });
+  });
+  it('snapshots the create actor before awaiting the controller start', async () => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const temporal = createFakeTemporal({
+      beforeStart: async (type) => {
+        if (type === scheduleControllerWorkflowName) {
+          entered.resolve();
+          await release.promise;
+        }
+      },
+    });
+    const execution = createTemporalBureauExecution({
+      client: temporal.client,
+      taskQueue: 'queue',
+      resolveAgent: () => ({ revision: 'r1', maximumSteps: 1 }),
+    });
+    const opened = await openBureau({ bureauOptions: { execution } });
+    const actor = { principal: 'before' };
+    let observed: unknown;
+    opened.bureau.addEventListener(AgentScheduledEvent.type, (event) => {
+      observed = eventActorOf(event);
+    });
+    try {
+      const pending = opened.bureau.schedules.create(
+        { agentName: 'default', input: 'Report', spec: '15m' },
+        { actor },
+      );
+      await entered.promise;
+      actor.principal = 'after';
+      release.resolve();
+      await pending;
+      expect(observed).toEqual({ principal: 'before' });
+    } finally {
+      release.resolve();
+      await opened.dispose();
+    }
+  });
+  it('rejects an overlapping continuing chat at creation', async () => {
+    const both = await openBoth();
+    try {
+      for (const { bureau } of [both.weft, both.engine]) {
+        const error = await rejectionOf(
+          bureau.schedules.create({
+            agentName: 'default',
+            input: 'Hello',
+            spec: '15m',
+            principal: OWNER.alice,
+            continueChat: true,
+            overlap: 'allow',
+          }),
+        );
+        expect(error).toMatchObject({ code: 'BAD_REQUEST' });
+      }
+    } finally {
+      await both.dispose();
+    }
+  });
+
+  it('does not accept caller-created saved-agent cutover authority', async () => {
+    const temporal = controlledTemporal();
+    const schedules = executionOn(temporal)('temporal-bureau').schedules!;
+    const denied = await rejectionOf(
+      schedules.update('any', { spec: '1h', agentName: 'other' }, undefined, {
+        renameFrom: 'default',
+      }),
+    );
+    expect(denied).toMatchObject({ code: 'BAD_REQUEST' });
+  });
   it('gives each create a distinct bounded owner-scoped schedule ID that persists', async () => {
     const both = await openBoth();
     try {
@@ -549,6 +655,107 @@ async function eventKinds(schedules: BureauSchedules, scheduleId: string) {
 describe('a transition of a schedule on Temporal, recorded as on Weft', () => {
   type TransitionStore = ReturnType<typeof failingTransitionStore>;
 
+  it('recovers an applied Update after more than 64 later transitions', async () => {
+    const store = failingTransitionStore();
+    let arm = true;
+    const temporal = controlledTemporal({
+      afterApply: (command) => {
+        if (arm && command.kind === 'pause') {
+          arm = false;
+          store.state.failingReads = true;
+        }
+      },
+    });
+    const open = () =>
+      openBureau({
+        id: 'temporal-bureau',
+        storage: store.storage,
+        durableHistory: true,
+        bureauOptions: { execution: executionOn(temporal) },
+      });
+    const first = await open();
+    let peer: OpenedBureau | undefined;
+    try {
+      const created = await first.bureau.schedules.create({
+        agentName: 'default',
+        input: 'Report',
+        spec: '15m',
+        principal: OWNER.alice,
+      });
+      expect(created).toBeDefined();
+      expect(await first.bureau.schedules.pause(created!.id)).toBe(true);
+      for (let index = 0; index < 65; index += 1) {
+        await first.bureau.schedules.resume(created!.id);
+        await first.bureau.schedules.pause(created!.id);
+      }
+      const pending = await pendingTransitions(first);
+      expect(pending.length).toBeGreaterThan(64);
+      store.state.failingReads = false;
+      peer = await open();
+      expect(await pendingTransitions(peer)).toEqual([]);
+      const history = await peer.bureau.schedules.events(created!.id, { limit: 200 });
+      expect(
+        history && 'events' in history
+          ? history.events.filter((event) => event.kind === 'schedule.paused')
+          : [],
+      ).toHaveLength(66);
+    } finally {
+      store.state.failingReads = false;
+      await peer?.dispose();
+      await first.dispose();
+      await store.dispose();
+    }
+  });
+
+  it('keeps a peer-observed intent while its owner has not submitted the Update', async () => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const temporal = controlledTemporal({
+      beforeUpdate: async (_execution, _name, args) => {
+        if ((args[0] as ScheduleCommand).kind === 'pause') {
+          entered.resolve();
+          await release.promise;
+        }
+      },
+    });
+    const store = failingTransitionStore();
+    const open = () =>
+      openBureau({
+        id: 'temporal-bureau',
+        storage: store.storage,
+        durableHistory: true,
+        bureauOptions: { execution: executionOn(temporal) },
+      });
+    const first = await open();
+    let peer: OpenedBureau | undefined;
+    try {
+      const created = await first.bureau.schedules.create({
+        agentName: 'default',
+        input: 'Report',
+        spec: '15m',
+        principal: OWNER.alice,
+      });
+      expect(created).toBeDefined();
+      const pause = first.bureau.schedules.pause(created!.id);
+      await entered.promise;
+      peer = await open();
+      expect(await pendingTransitions(peer)).toHaveLength(1);
+      expect(await eventKinds(peer.bureau.schedules, created!.id)).toEqual(['schedule.created']);
+      release.resolve();
+      expect(await pause).toBe(true);
+      expect(await eventKinds(first.bureau.schedules, created!.id)).toEqual([
+        'schedule.created',
+        'schedule.paused',
+      ]);
+      expect(await pendingTransitions(first)).toEqual([]);
+    } finally {
+      release.resolve();
+      await peer?.dispose();
+      await first.dispose();
+      await store.dispose();
+    }
+  });
+
   /**
    * Pauses a schedule while its record cannot be written, `'writes'`, or cannot be written or read
    * once the pause committed, `'after-commit'`, then opens the Bureau again on the same store, as
@@ -705,12 +912,11 @@ describe('a transition of a schedule on Temporal, recorded as on Weft', () => {
     }
   }
 
-  it('leaves no record of a pause the controller never applied', async () => {
-    expect(await pauseThroughAFailedUpdate('before')).toEqual({
-      events: ['schedule.created'],
-      pending: [],
-      status: 'active',
-    });
+  it('retains an uncertain pause while its controller Run is active', async () => {
+    const result = await pauseThroughAFailedUpdate('before');
+    expect(result.events).toEqual(['schedule.created']);
+    expect(result.pending).toHaveLength(1);
+    expect(result.status).toBe('active');
   });
 
   it('records a pause the controller applied once it says so, though its answer was lost', async () => {
@@ -909,6 +1115,76 @@ describe("a schedule controller's ticks", () => {
     });
     return { record: settled.record, started: woken.start.occurrence };
   };
+
+  it('retains the allocated chat after a concurrent input edit', () => {
+    const chat = { ...run, continueChat: true as const, chatCommandId: 'chat-command' };
+    const initial = createScheduleRecord({
+      scheduleId: 'daily',
+      spec: '15m',
+      run: chat,
+      now: NOW,
+      pollIntervalMilliseconds: 1000,
+      taskQueue: 'queue',
+    });
+    const waking = advanceSchedule({
+      identity,
+      record: initial,
+      now: initial.schedule.nextFireAt!,
+      step: { kind: 'wake' },
+    });
+    expect(waking.start).toBeDefined();
+    const changed = {
+      ...waking.record,
+      schedule: { ...waking.record.schedule, input: { ...chat, input: 'Updated.' } },
+    };
+    const settled = advanceSchedule({
+      identity,
+      record: changed,
+      now: NOW + 1000,
+      step: {
+        kind: 'settle',
+        start: waking.start!,
+        result: {
+          outcome: 'started',
+          runId: 'run',
+          sessionId: 'chat-session',
+          blockingEnded: false,
+        },
+      },
+    });
+    expect(settled.record.schedule.input).toMatchObject({
+      input: 'Updated.',
+      sessionId: 'chat-session',
+    });
+    expect(settled.record.schedule.input.continueChat).toBeUndefined();
+    const renamed = {
+      ...waking.record,
+      schedule: {
+        ...waking.record.schedule,
+        input: { ...chat, agentName: 'renamed', renamedSessionAgentName: 'default' },
+      },
+    };
+    const settledAfterRename = advanceSchedule({
+      identity,
+      record: renamed,
+      now: NOW + 1000,
+      step: {
+        kind: 'settle',
+        start: waking.start!,
+        result: {
+          outcome: 'started',
+          runId: 'run',
+          sessionId: 'chat-session',
+          blockingEnded: false,
+        },
+      },
+    });
+    expect(settledAfterRename.record.schedule.input).toMatchObject({
+      agentName: 'renamed',
+      sessionId: 'chat-session',
+      renamedSessionAgentName: 'default',
+    });
+  });
 
   it('starts a daily 01:30 once on fall-back day, as Weft does', () => {
     let record = created('30 1 * * *', '2026-10-31T12:00:00.000Z');

@@ -148,6 +148,9 @@ export function createScheduleActivities(
         principal: start.principal,
         commandId: start.commandId,
         manual: start.occurrence === undefined,
+        ...(run.renamedSessionAgentName === undefined
+          ? {}
+          : { renamedSessionAgentName: run.renamedSessionAgentName }),
         ...(run.sessionId === undefined ? {} : { contextId: run.sessionId }),
         ...(run.continueChat === true && run.chatCommandId !== undefined
           ? { chatCommandId: run.chatCommandId }

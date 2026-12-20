@@ -348,7 +348,8 @@ import { createReviews } from './reviews/create-reviews';
 import { routeEngineReviews } from './reviews/engine-reviews';
 import { createSchedules } from './schedules/create-schedules';
 import { routeEngineSchedules } from './schedules/engine-schedules';
-import { rewriteSavedAgentScheduleReferences } from './saved-agent-schedule-rewrite';
+import { rewriteSavedAgentScheduleReferences, specOf } from './saved-agent-schedule-rewrite';
+import { admitScheduleRename } from './schedule-rename-capability';
 import {
   admitSavedAgentHookWrite,
   admitSavedAgentWorkflowWrites,
@@ -363,7 +364,12 @@ import {
 import { type CreatedHooks } from './hooks/create-hooks';
 import { createRunHookOrigins } from './hooks/run-hook-origins';
 import { reconcilePluginHooks } from './hooks/reconcile-plugin-hooks';
-import { BureauError, TaskRespondError, toBadRequest } from './bureau-errors';
+import {
+  BureauError,
+  TaskRespondError,
+  UnknownScheduleAgentError,
+  toBadRequest,
+} from './bureau-errors';
 import { isCommittedElsewhere, terminalActionTimestamp } from './durable-run-waits';
 import {
   hasRecoverableTransportAuthority,
@@ -409,6 +415,7 @@ import { createTaskStart, type TaskStartPeers } from './bureau-seams/task-start'
 import { createRunCreation, type RunCreationPeers } from './bureau-seams/run-creation';
 import { createShutdown, type ShutdownPeers } from './bureau-seams/shutdown';
 import { createDurableRecovery, type DurableRecoveryPeers } from './bureau-seams/durable-recovery';
+import { createEngineScheduleOccurrences } from './bureau-seams/engine-schedule-occurrences';
 import {
   createScheduleOperations,
   type ScheduleOperationsPeers,
@@ -2021,6 +2028,9 @@ async function constructBureau<const D extends AgentDefinitions>(
   // Every peer is read through a getter, at call time, so the order of the factory calls below does
   // not matter and a peer may be declared after them.
   const peers: BureauPeers = {
+    get engineScheduleOccurrences() {
+      return createEngineScheduleOccurrences(core);
+    },
     get runOwner() {
       return runOwner;
     },
@@ -2217,9 +2227,23 @@ async function constructBureau<const D extends AgentDefinitions>(
       return sessionOwner;
     },
     get beginSavedAgentScheduleWrite() {
-      return async (agentName: string, scheduleId: string) => {
-        if (!savedAgentRenameAdmissionEnabled) return;
+      return async (agentName: string, scheduleId: string, retainMember = false) => {
+        if (!savedAgentRenameAdmissionEnabled) {
+          if (retainMember) await agentIdRenames.addScheduleMember(agentName, scheduleId);
+          return;
+        }
         await agentIdRenames.beginScheduleWrite({ agentName, scheduleId });
+        if (!retainMember) return;
+        try {
+          if (await agentIdRenames.hasCompletedSource(agentName)) {
+            const current = await fileAgents?.files.read(agentName);
+            if (current === undefined) throw new UnknownScheduleAgentError(agentName);
+          }
+          await agentIdRenames.addScheduleMember(agentName, scheduleId);
+        } catch (error) {
+          await agentIdRenames.finishScheduleWrite({ agentName, scheduleId });
+          throw error;
+        }
       };
     },
     get finishSavedAgentScheduleWrite() {
@@ -5148,10 +5172,11 @@ async function constructBureau<const D extends AgentDefinitions>(
     subscribeEventHistory: subscribeToEventHistory,
   });
   // COR-3185: an execution engine that runs its own repeating schedules holds every agent schedule.
+  const engineScheduleRecorders = engineScheduleRecords(selectedExecution);
   const routedSchedules = routeEngineSchedules(
     weftSchedules,
     selectedExecution,
-    engineScheduleRecords(selectedExecution),
+    engineScheduleRecorders,
   );
   const schedules = routedSchedules.schedules;
 
@@ -5238,6 +5263,32 @@ async function constructBureau<const D extends AgentDefinitions>(
           record.from,
           record.to,
         );
+        const engineSchedules = selectedExecution?.schedules;
+        if (engineSchedules !== undefined) {
+          for (const scheduleId of await agentIdRenames.listScheduleMembers(record.from)) {
+            const admission = admitScheduleRename(record.from);
+            if ((await engineSchedules.sealMissingForRename(scheduleId, admission)) === 'sealed') {
+              continue;
+            }
+            const summary = await engineSchedules.get(scheduleId);
+            if (summary === null) {
+              throw new BureauError(
+                `A saved-agent schedule "${scheduleId}" could not be read during cutover.`,
+                'CONFLICT',
+              );
+            }
+            if ((await engineSchedules.agentName(scheduleId)) !== record.from) continue;
+            await agentIdRenames.addScheduleMember(record.to, scheduleId);
+            const update = { spec: specOf(summary), agentName: record.to };
+            await engineSchedules.update(
+              scheduleId,
+              update,
+              { expectedRevision: summary.revision },
+              admission,
+            );
+            await engineScheduleRecorders.updated(scheduleId, update, undefined);
+          }
+        }
         const workflows = workflowRuntime?.workflows;
         if (workflows !== undefined) {
           for (const listed of workflows.list()) {

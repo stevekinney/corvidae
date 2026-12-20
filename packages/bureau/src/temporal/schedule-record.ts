@@ -41,7 +41,6 @@ import {
 
 import { payloadText } from '@lostgradient/operative';
 
-import { canonicalJson } from '../canonical-json';
 import { toScheduleSpec } from '../schedule-spec';
 import {
   SCHEDULE_NOTICE_LIMIT,
@@ -547,7 +546,9 @@ function settle(
     if (
       run.continueChat === true &&
       result.unstartable !== true &&
-      canonicalJson(start.run) === canonicalJson(run)
+      start.run.continueChat === true &&
+      start.run.chatCommandId === run.chatCommandId &&
+      (start.run.agentName === run.agentName || start.run.agentName === run.renamedSessionAgentName)
     ) {
       const { continueChat: _made, chatCommandId: _command, ...rest } = run;
       schedule = { ...schedule, input: { ...rest, sessionId: result.sessionId } };

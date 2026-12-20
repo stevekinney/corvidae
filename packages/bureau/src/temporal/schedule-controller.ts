@@ -113,6 +113,13 @@ export async function bureauScheduleController(start: ScheduleControllerStart): 
   let record = start.record;
   const pending: PendingCommand[] = [];
   setHandler(commandUpdate, async (command) => {
+    if (
+      'targetRunId' in command &&
+      command.targetRunId !== undefined &&
+      command.targetRunId !== workflowInfo().runId
+    ) {
+      return { status: 'refused', message: 'The transition targeted a different controller Run.' };
+    }
     const entry: PendingCommand = { command };
     pending.push(entry);
     await condition(() => entry.outcome !== undefined);

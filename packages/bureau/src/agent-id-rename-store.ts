@@ -14,6 +14,15 @@ import { z } from 'zod';
 const AGENT_ID_RENAME_KEY_PREFIX = 'bureau-agent-id-rename:v1:';
 const AGENT_ID_RENAME_COMPLETION_KEY_PREFIX = 'bureau-agent-id-rename-complete:v1:';
 const AGENT_ID_RENAME_SCHEDULE_WRITE_KEY_PREFIX = 'bureau-agent-id-rename-schedule-write:v1:';
+const AGENT_ID_RENAME_SCHEDULE_MEMBER_KEY_PREFIX = 'bureau-agent-id-rename-schedule-member:v1:';
+
+function scheduleMemberPrefix(agentName: string): string {
+  return `${AGENT_ID_RENAME_SCHEDULE_MEMBER_KEY_PREFIX}${encodeURIComponent(agentName)}:`;
+}
+
+function scheduleMemberKey(agentName: string, scheduleId: string): string {
+  return `${scheduleMemberPrefix(agentName)}${encodeURIComponent(scheduleId)}`;
+}
 
 const agentIdRenamePhases = [
   'prepared',
@@ -140,8 +149,11 @@ export interface AgentIdRenameStore {
   complete(record: AgentIdRenameRecord): Promise<boolean>;
   /** The durable result of a completed exact rename, if it has one. */
   completed(from: string, to: string): Promise<AgentIdRenameRecord | undefined>;
+  hasCompletedSource(from: string): Promise<boolean>;
   /** Atomically admit an engine schedule registration while no rename owns the identifier. */
   beginScheduleWrite(write: AgentIdRenameScheduleWrite): Promise<void>;
+  listScheduleMembers(agentName: string): Promise<string[]>;
+  addScheduleMember(agentName: string, scheduleId: string): Promise<void>;
   /** Release the exact admission after engine registration and its synchronous event have completed. */
   finishScheduleWrite(write: AgentIdRenameScheduleWrite): Promise<boolean>;
   /** Atomically admit a managed source write while no rename owns the identifier. */
@@ -289,6 +301,12 @@ export function createAgentIdRenameStore(store: ConditionalTextValueStore): Agen
         ],
       ),
     completed: async (from, to) => parse(await store.get(agentIdRenameCompletionKey(from, to))),
+    hasCompletedSource: async (from) => {
+      const keys = await store.list(
+        `${AGENT_ID_RENAME_COMPLETION_KEY_PREFIX}${encodeURIComponent(from)}:`,
+      );
+      return keys.length > 0;
+    },
     async beginScheduleWrite(write) {
       const renameKey = agentIdRenameKey(write.agentName);
       const writeKey = agentIdRenameScheduleWriteKey(write.agentName);
@@ -329,6 +347,13 @@ export function createAgentIdRenameStore(store: ConditionalTextValueStore): Agen
         ],
         [{ type: 'delete', key: agentIdRenameScheduleWriteKey(write.agentName) }],
       ),
+    async listScheduleMembers(agentName) {
+      const keys = await store.list(scheduleMemberPrefix(agentName));
+      const values = await Promise.all(keys.map((key) => store.get(key)));
+      return values.filter((value): value is string => value !== null);
+    },
+    addScheduleMember: async (agentName, scheduleId) =>
+      store.set(scheduleMemberKey(agentName, scheduleId), scheduleId),
     beginSourceWrite: async (write) => {
       const renameKey = agentIdRenameKey(write.agentName);
       const writeKey = agentIdRenameScheduleWriteKey(write.agentName);

@@ -15,7 +15,7 @@ interface SavedAgentRenameSchedules {
   ) => Promise<true | undefined>;
 }
 
-function specOf(schedule: {
+export function specOf(schedule: {
   readonly cronExpression?: string;
   readonly intervalMs?: number;
 }): string {

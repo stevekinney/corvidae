@@ -170,6 +170,7 @@ export interface ScheduledOccurrenceStart {
    * session under this command, whose ID the schedule named when the chat was asked for.
    */
   readonly chatCommandId?: string | undefined;
+  readonly renamedSessionAgentName?: string | undefined;
   /** The occurrence is a run a person started now. */
   readonly manual: boolean;
 }
@@ -205,6 +206,7 @@ export function startScheduledRun(
 interface RecurringFire {
   readonly scheduleId: string;
   readonly manual: boolean;
+  readonly renamedSessionAgentName?: string | undefined;
 }
 
 /** What an occurrence's Run records of its schedule. */
@@ -787,6 +789,7 @@ export function createTemporalBureauExecution({
           contextId,
           serializeTaskInput(input),
           authority ?? null,
+          ...(fire?.renamedSessionAgentName === undefined ? [] : [fire.renamedSessionAgentName]),
         ]),
         // A schedule's occurrence names its schedule (COR-3185).
         ...recurringFields(fire),
@@ -799,6 +802,7 @@ export function createTemporalBureauExecution({
           { workflowId: slot.workflowId, baseId },
           base,
           authority,
+          fire?.renamedSessionAgentName,
           {
             agentName,
             commandId,
@@ -827,6 +831,7 @@ export function createTemporalBureauExecution({
       slot: { readonly workflowId: string; readonly baseId: string },
       base: Omit<SessionIdentity, 'incarnation'>,
       authority: StoredRequestContext | undefined,
+      retainedAgent: string | undefined,
       {
         agentName,
         commandId,
@@ -849,7 +854,11 @@ export function createTemporalBureauExecution({
       // A start an archive refused is refused while the context stays archived; once it is
       // unarchived, a retry of its command starts at the next Workflow ID, as Weft admits it.
       contexts.assertOpen(context);
-      if (context.agentName !== undefined && context.agentName !== agentName) {
+      if (
+        context.agentName !== undefined &&
+        context.agentName !== agentName &&
+        context.agentName !== retainedAgent
+      ) {
         toBadRequest(
           `Session "${contextId}" belongs to agent "${context.agentName}", so a run cannot name ` +
             `agent "${agentName}".`,
@@ -1020,12 +1029,33 @@ export function createTemporalBureauExecution({
     ): Promise<ScheduledOccurrenceOutcome> {
       const { agentName, principal, commandId, contextId, chatCommandId } = request;
       validateCommand(principal, commandId);
-      const fire: RecurringFire = { scheduleId: request.scheduleId, manual: request.manual };
-      const failingId = newSessionId(principal, commandId);
+      const fire: RecurringFire = {
+        scheduleId: request.scheduleId,
+        manual: request.manual,
+        ...(request.renamedSessionAgentName === undefined
+          ? {}
+          : { renamedSessionAgentName: request.renamedSessionAgentName }),
+      };
+      const failingId = `bureau-${digest(['unstartable-scheduled-run', scope, principal, commandId])}`;
+      const failedDigest = digest([
+        'unstartable',
+        agentName,
+        request.input,
+        contextId,
+        chatCommandId,
+        fire,
+      ]);
       const failed = await describe(workflows.getHandle(failingId));
       if (failed?.type === unstartableScheduledRunWorkflowName) {
         const identity = identityOf(failed);
-        if (identity?.scope === scope && identity.principal === principal) {
+        if (
+          identity?.scope === scope &&
+          identity.principal === principal &&
+          identity.commandId === commandId &&
+          identity.agentName === agentName &&
+          identity.recurringScheduleId === request.scheduleId &&
+          identity.digest === failedDigest
+        ) {
           return {
             status: 'started',
             runId: `${failed.workflowId}@${failed.runId}`,
@@ -1087,7 +1117,7 @@ export function createTemporalBureauExecution({
         principal,
         commandId,
         sessionId,
-        digest: digest(['unstartable', agentName, reason]),
+        digest: failedDigest,
         agentName,
         ...recurringFields(fire),
       });
@@ -1114,7 +1144,13 @@ export function createTemporalBureauExecution({
           return { status: 'unknown', cause };
         }
         const found = await describe(workflows.getHandle(workflowId));
-        if (found === undefined) return { status: 'unknown', cause };
+        if (
+          found === undefined ||
+          found.type !== unstartableScheduledRunWorkflowName ||
+          canonicalJson(identityOf(found)) !== canonicalJson(identity)
+        ) {
+          return { status: 'unknown', cause };
+        }
         runId = found.runId;
       }
       return {

@@ -218,9 +218,15 @@ export interface AgentExecutionSchedules {
   create(
     definition: DurableScheduleDefinition,
     options?: CreateScheduleOptions,
+    beforeStart?: (scheduleId: string) => Promise<void>,
   ): Promise<{ readonly summary: ScheduleSummary; readonly sessionId?: string | undefined }>;
   /** The schedule's summary, or `null` when the engine holds no such schedule. */
   get(scheduleId: string): Promise<ScheduleSummary | null>;
+  /** Fence an abandoned start or identify its existing controller during a saved-agent cutover. */
+  sealMissingForRename(
+    scheduleId: string,
+    admission: { readonly renameFrom: string },
+  ): Promise<'sealed' | 'controller'>;
   /**
    * Every schedule of this Bureau the engine holds that `filter` matches, unpaged. A read that
    * cannot finish in time fails `STORAGE_UNAVAILABLE`, never answering part of the listing.
@@ -236,22 +242,30 @@ export interface AgentExecutionSchedules {
     scheduleId: string,
     guard?: ScheduleRevisionGuard,
     transitionKey?: string,
+    targetRunId?: string,
   ): Promise<boolean>;
   resume(
     scheduleId: string,
     guard?: ScheduleRevisionGuard,
     transitionKey?: string,
+    targetRunId?: string,
   ): Promise<boolean>;
   cancel(
     scheduleId: string,
     guard?: ScheduleRevisionGuard & { readonly dryRun?: boolean | undefined },
     transitionKey?: string,
+    targetRunId?: string,
   ): Promise<boolean>;
   /**
    * Whether the transition `transitionKey` changed the schedule: `true` once the engine applied
    * it, `false` when it never will, and `undefined` when the engine cannot say in time.
    */
-  transitionApplied(scheduleId: string, transitionKey: string): Promise<boolean | undefined>;
+  transitionTarget(scheduleId: string): Promise<string>;
+  transitionApplied(
+    scheduleId: string,
+    transitionKey: string,
+    targetRunId: string,
+  ): Promise<boolean | undefined>;
   /**
    * Gives the engine the Bureau's recorder of what happens to an occurrence, which the engine's
    * Workers reach through it: attempts, skips, misses, fires and how each Run ended.
@@ -261,6 +275,11 @@ export interface AgentExecutionSchedules {
     scheduleId: string,
     update: DurableScheduleUpdate,
     guard?: ScheduleRevisionGuard,
+    internal?: {
+      readonly renameFrom?: string;
+      readonly beforeApply?: () => Promise<void>;
+      readonly onRejected?: () => Promise<void>;
+    },
   ): Promise<true>;
   skipNext(scheduleId: string, guard?: ScheduleRevisionGuard, occurrence?: number): Promise<true>;
   unskip(scheduleId: string, occurrence: number, guard?: ScheduleRevisionGuard): Promise<true>;

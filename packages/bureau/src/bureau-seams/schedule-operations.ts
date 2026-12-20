@@ -78,10 +78,10 @@ import { toScheduleSpec } from '../schedule-spec';
 import { unopenableNewSessionIdentifierReason } from '../reserved-identifiers';
 import type { EngineScheduleRecords } from '../schedules/engine-schedules';
 import type { AgentExecutionDriver, AgentExecutionSchedules } from '../weft-execution-driver';
-import { createEngineScheduleOccurrences } from './engine-schedule-occurrences';
 
 /** The callables schedule operations reads from elsewhere in `constructBureau`. */
 export interface ScheduleOperationsPeers {
+  readonly engineScheduleOccurrences: EngineScheduleRecords['occurrences'];
   /** The hook origin a run was started by, if any. */
   readonly hookOriginOfRun: (runId: string) => Promise<string | undefined>;
   /** The stored input of an agent schedule, if it has one. */
@@ -91,7 +91,11 @@ export interface ScheduleOperationsPeers {
   /** The owner of a stored session, if it exists. */
   readonly sessionOwner: (sessionId: string) => Promise<string | undefined>;
   /** Durable cutover admission for a registration that can otherwise race the rename scan. */
-  readonly beginSavedAgentScheduleWrite: (agentName: string, scheduleId: string) => Promise<void>;
+  readonly beginSavedAgentScheduleWrite: (
+    agentName: string,
+    scheduleId: string,
+    retainMember?: boolean,
+  ) => Promise<void>;
   /** Releases that admission only after the engine registration and its synchronous event settle. */
   readonly finishSavedAgentScheduleWrite: (agentName: string, scheduleId: string) => Promise<void>;
 }
@@ -818,14 +822,17 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     kind: ScheduleTransitionKind,
     scheduleId: string,
     guard: ScheduleRevisionGuard | undefined,
-    apply: (transitionKey: string | undefined) => Promise<boolean>,
+    apply: (transitionKey: string | undefined, targetRunId?: string) => Promise<boolean>,
   ): Promise<boolean> {
     const storage = runtime.durable?.engine.storage;
     if (storage === undefined) return apply(undefined);
+    const engineRunId = await engineSchedules?.transitionTarget(scheduleId);
+    if (engineRunId === undefined) throw new Error('The schedule controller Run is unavailable');
     const transition: PendingScheduleTransition = {
       kind,
       scheduleId,
       committedAtMs: runtimeServices.clock.now(),
+      engineRunId,
       ...(guard?.actor === undefined ? {} : { actor: pendingActorOf(guard.actor) }),
     };
     const key = scheduleTransitionKey(
@@ -837,7 +844,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     let changed: boolean | undefined;
     try {
       await storage.batch([scheduleTransitionOperation(key, transition)]);
-      changed = await apply(key);
+      changed = await apply(key, engineRunId);
       return changed;
     } finally {
       try {
@@ -879,10 +886,13 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     engineSchedules = execution?.schedules;
     return {
       workspace: workspace !== undefined,
+      beginAgentWrite: (agentName, scheduleId) =>
+        peers.beginSavedAgentScheduleWrite(agentName, scheduleId, true),
+      finishAgentWrite: peers.finishSavedAgentScheduleWrite,
       created: announceEngineScheduleCreated,
       transition: engineScheduleTransition,
       updated: recordScheduleUpdated,
-      occurrences: createEngineScheduleOccurrences(core),
+      occurrences: peers.engineScheduleOccurrences,
     };
   }
 
@@ -893,12 +903,15 @@ export function createScheduleOperations<D extends AgentDefinitions>(
    */
   async function engineTransitionReady(
     key: string,
-    scheduleId: string,
+    transition: PendingScheduleTransition,
   ): Promise<boolean | undefined> {
+    const { scheduleId, engineRunId } = transition;
     if (engineSchedules?.owns(scheduleId) !== true) return true;
     if (engineTransitionsApplied.has(key)) return true;
     if (engineTransitionsInFlight.has(key)) return undefined;
-    return engineSchedules.transitionApplied(scheduleId, key);
+    return engineRunId === undefined
+      ? undefined
+      : engineSchedules.transitionApplied(scheduleId, key, engineRunId);
   }
 
   /**
@@ -947,9 +960,8 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       }
       try {
         // COR-3185: a transition of a schedule the engine runs is recorded once the engine applied it.
-        const ready = await engineTransitionReady(key, transition.scheduleId);
+        const ready = await engineTransitionReady(key, transition);
         if (ready === undefined) {
-          deferredSchedules.add(scheduleSegment ?? '');
           continue;
         }
         if (!ready) {

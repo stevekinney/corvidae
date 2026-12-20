@@ -25,6 +25,8 @@ import type { AgentExecutionDriver } from '../weft-execution-driver';
 export interface EngineScheduleRecords {
   /** Whether the Bureau holds a workspace, whose authority a schedule on the engine cannot keep. */
   readonly workspace: boolean;
+  beginAgentWrite(agentName: string, scheduleId: string): Promise<void>;
+  finishAgentWrite(agentName: string, scheduleId: string): Promise<void>;
   created(
     scheduleId: string,
     definition: DurableScheduleDefinition,
@@ -39,7 +41,7 @@ export interface EngineScheduleRecords {
     kind: ScheduleTransitionKind,
     scheduleId: string,
     guard: ScheduleRevisionGuard | undefined,
-    apply: (transitionKey: string | undefined) => Promise<boolean>,
+    apply: (transitionKey: string | undefined, targetRunId?: string) => Promise<boolean>,
   ): Promise<boolean>;
   updated(
     scheduleId: string,
@@ -93,13 +95,17 @@ export function routeEngineSchedules(
     // Weft's error for an authority that cannot be kept.
     if (records.workspace) throw new BureauError('Workspace authority unavailable.', 'CONFLICT');
     // What and who asked are read before the first await, as Weft's create reads them.
-    const actor = options?.actor;
+    const optionsSnapshot = options === undefined ? undefined : structuredClone(options);
+    const actor = optionsSnapshot?.actor;
     const asked = structuredClone(definition);
-    const created = await engine.create(asked, options);
+    const created = await engine.create(asked, optionsSnapshot, (scheduleId) =>
+      records.beginAgentWrite(asked.agentName, scheduleId),
+    );
     // A chat the schedule makes is named in `schedule.created`, as Weft names it.
     const announced =
       created.sessionId === undefined ? asked : { ...asked, sessionId: created.sessionId };
     records.created(created.summary.id, announced, actor, source);
+    await records.finishAgentWrite(asked.agentName, created.summary.id);
     return created.summary;
   };
   /** Records a pause, resume or cancel through the Bureau's outbox, which answers `true`. */
@@ -107,7 +113,7 @@ export function routeEngineSchedules(
     kind: ScheduleTransitionKind,
     scheduleId: string,
     guard: ScheduleRevisionGuard | undefined,
-    apply: (transitionKey: string | undefined) => Promise<boolean>,
+    apply: (transitionKey: string | undefined, targetRunId?: string) => Promise<boolean>,
   ): Promise<true> => {
     await records.transition(kind, scheduleId, guard, apply);
     return true;
@@ -134,28 +140,50 @@ export function routeEngineSchedules(
         ]);
         return paginateScheduleSummaries([...(fromWeft?.items ?? []), ...fromEngine], filter);
       },
-      pause: (id, guard) =>
-        owned(id)
-          ? transition('schedule.paused', id, guard, (key) => engine.pause(id, guard, key))
-          : weft.pause(id, guard),
-      resume: (id, guard) =>
-        owned(id)
-          ? transition('schedule.resumed', id, guard, (key) => engine.resume(id, guard, key))
-          : weft.resume(id, guard),
+      pause: (id, guard) => {
+        if (!owned(id)) return weft.pause(id, guard);
+        const snapshot = guard === undefined ? undefined : structuredClone(guard);
+        return transition('schedule.paused', id, snapshot, (key, run) =>
+          engine.pause(id, snapshot, key, run),
+        );
+      },
+      resume: (id, guard) => {
+        if (!owned(id)) return weft.resume(id, guard);
+        const snapshot = guard === undefined ? undefined : structuredClone(guard);
+        return transition('schedule.resumed', id, snapshot, (key, run) =>
+          engine.resume(id, snapshot, key, run),
+        );
+      },
       async cancel(id, guard) {
         if (!owned(id)) return weft.cancel(id, guard);
+        const snapshot = guard === undefined ? undefined : structuredClone(guard);
         // A dry run changes nothing, so it writes no record.
-        if (guard?.dryRun === true) {
-          await engine.cancel(id, guard);
+        if (snapshot?.dryRun === true) {
+          await engine.cancel(id, snapshot);
           return true;
         }
-        return transition('schedule.cancelled', id, guard, (key) => engine.cancel(id, guard, key));
+        return transition('schedule.cancelled', id, snapshot, (key, run) =>
+          engine.cancel(id, snapshot, key, run),
+        );
       },
       async update(id, change, guard) {
         if (!owned(id)) return weft.update(id, change, guard);
-        const actor = guard?.actor;
+        const guardSnapshot = guard === undefined ? undefined : structuredClone(guard);
+        const actor = guardSnapshot?.actor;
         const snapshot = structuredClone(change);
-        await engine.update(id, snapshot, guard);
+        const agentName = snapshot.agentName;
+        await engine.update(
+          id,
+          snapshot,
+          guardSnapshot,
+          agentName === undefined
+            ? undefined
+            : {
+                beforeApply: () => records.beginAgentWrite(agentName, id),
+                onRejected: () => records.finishAgentWrite(agentName, id),
+              },
+        );
+        if (agentName !== undefined) await records.finishAgentWrite(agentName, id);
         await records.updated(id, snapshot, actor);
         return true;
       },

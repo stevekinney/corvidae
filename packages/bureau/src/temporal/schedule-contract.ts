@@ -19,6 +19,9 @@ import type { TemporalAgentDefinition } from './contract';
 
 /** The Workflow type of a schedule's controller. A Worker from before schedules registers none. */
 export const scheduleControllerWorkflowName = 'bureauScheduleController';
+/** An inert, durable reservation for a schedule whose start was never observed. */
+export const scheduleRefusalWorkflowName = 'bureauScheduleRefusal';
+export const scheduleRefusalMemoKey = 'bureauScheduleRefusal';
 /** The Update a controller applies a {@link ScheduleCommand} through, one at a time. */
 export const scheduleCommandUpdate = 'bureau/schedule/command';
 /** The memo key a controller's {@link ScheduleControllerIdentity} is kept under. */
@@ -61,6 +64,8 @@ export interface TemporalScheduledRun {
    * chat is asked for, as Weft names it then. Present with `continueChat`.
    */
   readonly chatCommandId?: string | undefined;
+  /** The original agent of a chat retained through an internal saved-agent rename. */
+  readonly renamedSessionAgentName?: string | undefined;
   /** The agent's definition, pinned when the schedule named the agent. */
   readonly definition: TemporalAgentDefinition;
 }
@@ -126,6 +131,7 @@ export type ScheduleCommand =
        * controller keeps when the command changes the schedule (see `ScheduleRecord.transitions`).
        */
       readonly transitionKey?: string | undefined;
+      readonly targetRunId?: string | undefined;
     }
   | {
       readonly kind: 'update';

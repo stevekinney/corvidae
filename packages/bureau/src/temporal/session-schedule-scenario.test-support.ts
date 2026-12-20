@@ -24,6 +24,8 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { bundleWorkflowCode, DefaultLogger, Runtime, Worker } from '@temporalio/worker';
 
+import { scheduleCommandUpdate } from './schedule-contract';
+
 const workflowsPath = process.argv[2];
 assert(workflowsPath);
 Runtime.install({ logger: new DefaultLogger('ERROR') });
@@ -184,6 +186,20 @@ try {
     });
     assert(interval !== undefined);
     const id = interval.id;
+    const wrongRun = await environment.client.workflow
+      .getHandle(id)
+      .executeUpdate(scheduleCommandUpdate, {
+        updateId: 'wrong-run-fence-test',
+        args: [
+          { kind: 'pause', transitionKey: 'wrong-run-fence-test', targetRunId: 'another-run' },
+        ],
+      });
+    assert.deepEqual(wrongRun, {
+      status: 'refused',
+      message: 'The transition targeted a different controller Run.',
+    });
+    const beforeDue = await summary(bureau, id);
+    assert.equal(beforeDue.status, 'active');
     const due = interval.nextFireAt!;
     await skipTo(due);
     const one = await firedAt(id, due);
@@ -271,6 +287,8 @@ try {
 
   // AC4: occurrences due while no Worker runs. Within the late limit one Run starts, once; past
   // it, nothing starts and the occurrence is recorded missed, with Weft's row.
+  const serverNow = await environment.currentTimeMs();
+  skipped = serverNow - HOUR - OUTAGE_AFTER_DUE - realNow();
   const patient = await patientBureau.schedules.create({
     agentName: 'patient',
     input: 'Wait for me.',
@@ -284,24 +302,10 @@ try {
     principal,
   });
   assert(patient !== undefined && hasty !== undefined);
-  // The controllers take their first task, then every Worker is gone.
-  const starter = await worker(false);
-  /** Whether a controller has taken its first task, so it waits for its first occurrence. */
-  const waiting = async (scheduleId: string) => {
-    const history = await environment.client.workflow.getHandle(scheduleId).fetchHistory();
-    return history.events!.length > 3;
-  };
-  await starter.runUntil(() =>
-    waitUntil(async () => (await waiting(patient.id)) && (await waiting(hasty.id)), {
-      message: 'both controllers to wait for their first occurrence',
-    }),
-  );
   const outageDue = patient.nextFireAt!;
   const hastyDue = hasty.nextFireAt!;
-  // Past the default limit of 2 seconds, inside the patient Bureau's day. The server cannot skip
-  // time while a task waits for a Worker, so these seconds pass for real.
-  await skipTo(Math.max(outageDue, hastyDue) + OUTAGE_AFTER_DUE);
-  note('no Worker ran across the occurrence; one returns 3 seconds after it');
+  skipped = serverNow - realNow();
+  note('no Worker ran when the past-due schedules were admitted');
   const second = await worker();
   await second
     .runUntil(async () => {

@@ -28,6 +28,7 @@ import {
   type WorkflowExecutionInfo,
   type WorkflowHandle,
   isGrpcDeadlineError,
+  WorkflowExecutionAlreadyStartedError,
   WorkflowNotFoundError,
   WorkflowUpdateFailedError,
 } from '@temporalio/client';
@@ -38,6 +39,7 @@ import { canonicalJson } from '../canonical-json';
 import { ownerFromPrincipal, ownerOrLocal } from '../owner-of-record';
 import { rejectReservedIdentifier, replaceInputText } from '../run-request-validation';
 import { scheduleInputPreview } from '../schedule-input-preview';
+import { isAdmittedScheduleRename } from '../schedule-rename-capability';
 import { serializeUnknownError } from '../serialization';
 import type { AgentExecutionSchedules } from '../weft-execution-driver';
 import type { TemporalAgentDefinition } from './contract';
@@ -51,6 +53,8 @@ import {
   type TemporalScheduledRun,
   scheduleCommandUpdate,
   scheduleControllerWorkflowName,
+  scheduleRefusalWorkflowName,
+  scheduleRefusalMemoKey,
   scheduleMemoKey,
   scheduleRecordMemoKey,
 } from './schedule-contract';
@@ -94,6 +98,7 @@ interface FoundSchedule {
   readonly identity: ScheduleControllerIdentity;
   readonly record: ScheduleRecord;
   readonly handle: WorkflowHandle;
+  readonly runId: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -219,7 +224,7 @@ export function createTemporalSchedules(
       throw error;
     }
     const found = scheduleOf(description, scheduleId);
-    return found === undefined ? undefined : { ...found, handle };
+    return found === undefined ? undefined : { ...found, handle, runId: description.runId };
   }
 
   /** A new chat's command, under which the schedule's first Run makes the chat. */
@@ -235,7 +240,12 @@ export function createTemporalSchedules(
     try {
       return await found.handle.executeUpdate<ScheduleCommandOutcome, [ScheduleCommand]>(
         scheduleCommandUpdate,
-        { args: [sent] },
+        {
+          args: [sent],
+          ...('transitionKey' in sent && sent.transitionKey !== undefined
+            ? { updateId: sent.transitionKey }
+            : {}),
+        },
       );
     } catch (error) {
       // A controller that no longer runs holds no schedule to change.
@@ -250,7 +260,15 @@ export function createTemporalSchedules(
   async function apply(scheduleId: string, sent: ScheduleCommand): Promise<ScheduleCommandOutcome> {
     const found = await find(scheduleId);
     if (found === undefined) throw unknownSchedule(scheduleId);
-    const outcome = await command(found, sent);
+    const targetRunId = 'targetRunId' in sent ? sent.targetRunId : undefined;
+    const target =
+      targetRunId === undefined
+        ? found
+        : {
+            ...found,
+            handle: workflows.getHandle(scheduleId, targetRunId, { followRuns: false }),
+          };
+    const outcome = await command(target, sent);
     raise(scheduleId, outcome);
     return outcome;
   }
@@ -276,11 +294,52 @@ export function createTemporalSchedules(
 
   return {
     owns,
+    async sealMissingForRename(scheduleId, admission) {
+      if (
+        !isAdmittedScheduleRename(admission) ||
+        !owns(scheduleId) ||
+        !scheduleId.startsWith(scopePrefix)
+      ) {
+        throw new BureauError('Invalid schedule cutover admission.', 'CONFLICT');
+      }
+      const refusal = { version: 1, scope, scheduleId };
+      try {
+        await withinDeadline(() =>
+          workflows.start(scheduleRefusalWorkflowName, {
+            workflowId: scheduleId,
+            taskQueue,
+            args: [],
+            memo: { [scheduleRefusalMemoKey]: refusal },
+            workflowIdReusePolicy: 'REJECT_DUPLICATE',
+          }),
+        );
+        return 'sealed';
+      } catch (error) {
+        if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
+      }
+      const description = await withinDeadline(() => workflows.getHandle(scheduleId).describe());
+      const stored = description.memo?.[scheduleRefusalMemoKey];
+      if (
+        description.type === scheduleRefusalWorkflowName &&
+        description.status.name === 'RUNNING' &&
+        isRecord(stored) &&
+        stored['version'] === 1 &&
+        stored['scope'] === scope &&
+        stored['scheduleId'] === scheduleId
+      ) {
+        return 'sealed';
+      }
+      if (scheduleOf(description, scheduleId) !== undefined) return 'controller';
+      throw new BureauError(
+        `Schedule "${scheduleId}" has an invalid cutover occupant.`,
+        'CONFLICT',
+      );
+    },
     async owner(scheduleId) {
       const found = await find(scheduleId);
       return found === undefined ? undefined : ownerOrLocal(found.identity.principal);
     },
-    async create(requested) {
+    async create(requested, _options, beforeStart) {
       const definition: DurableScheduleDefinition = structuredClone(requested);
       if (definition.continueChat === true && definition.sessionId !== undefined) {
         throw new BureauError('"continueChat" and "sessionId" cannot both be given', 'BAD_REQUEST');
@@ -295,6 +354,11 @@ export function createTemporalSchedules(
       if (sessionId !== undefined && sessionId.length > 0) await contextFor(sessionId, owner);
       const agentDefinition = await pinned(definition.agentName);
       checkDefinition(definition.overlap, definition.input, definition.sessionId);
+      if (definition.continueChat === true && definition.overlap === 'allow') {
+        toBadRequest(
+          "overlap 'allow' is incompatible with a recurring session (fires must serialize)",
+        );
+      }
       const createCommand = randomUUID();
       const scheduleId = `${scopePrefix}${digest([owner, createCommand]).slice(0, 32)}`;
       // A chat the schedule makes is named now, as Weft names it, and made by the first Run.
@@ -328,6 +392,7 @@ export function createTemporalSchedules(
         scheduleId,
       };
       const start: ScheduleControllerStart = { identity, record };
+      await beforeStart?.(scheduleId);
       await workflows.start(scheduleControllerWorkflowName, {
         workflowId: scheduleId,
         taskQueue,
@@ -380,33 +445,69 @@ export function createTemporalSchedules(
           : [];
       });
     },
-    async pause(scheduleId, guard, transitionKey) {
-      const expectedRevision = coerceExpectedScheduleRevision(guard?.expectedRevision);
-      return changedBy(await apply(scheduleId, { kind: 'pause', expectedRevision, transitionKey }));
-    },
-    async resume(scheduleId, guard, transitionKey) {
+    async pause(scheduleId, guard, transitionKey, targetRunId) {
       const expectedRevision = coerceExpectedScheduleRevision(guard?.expectedRevision);
       return changedBy(
-        await apply(scheduleId, { kind: 'resume', expectedRevision, transitionKey }),
+        await apply(scheduleId, { kind: 'pause', expectedRevision, transitionKey, targetRunId }),
       );
     },
-    async transitionApplied(scheduleId, transitionKey) {
+    async resume(scheduleId, guard, transitionKey, targetRunId) {
+      const expectedRevision = coerceExpectedScheduleRevision(guard?.expectedRevision);
+      return changedBy(
+        await apply(scheduleId, { kind: 'resume', expectedRevision, transitionKey, targetRunId }),
+      );
+    },
+    async transitionTarget(scheduleId) {
+      const found = await withinDeadline(() => find(scheduleId));
+      if (found === undefined) throw unknownSchedule(scheduleId);
+      return found.runId;
+    },
+    async transitionApplied(scheduleId, transitionKey, targetRunId) {
       try {
-        const found = await withinDeadline(() => find(scheduleId));
-        if (found === undefined) return false;
-        if (found.record.transitions.includes(transitionKey)) return true;
-        // The memo can lag a command still being taken, so the controller is asked: it answers
-        // after every command it took before.
-        const outcome = await withinDeadline(() =>
-          command(found, { kind: 'transition-applied', key: transitionKey }),
+        const handle = workflows.getHandle(scheduleId, targetRunId, { followRuns: false });
+        const history = await withinDeadline(() => handle.fetchHistory());
+        const events = history.events ?? [];
+        const completed = events.some(
+          (event) =>
+            event.workflowExecutionUpdateCompletedEventAttributes?.meta?.updateId === transitionKey,
         );
-        return changedBy(outcome);
+        if (completed) {
+          const outcome = await withinDeadline(() =>
+            handle
+              .getUpdateHandle<ScheduleCommandOutcome>(transitionKey, {
+                workflowRunId: targetRunId,
+              })
+              .result(),
+          );
+          return outcome.status === 'applied' ? outcome.changed : false;
+        }
+        const accepted = events.some(
+          (event) =>
+            event.workflowExecutionUpdateAcceptedEventAttributes?.protocolInstanceId ===
+            transitionKey,
+        );
+        if (accepted) return undefined;
+        const description = await withinDeadline(() => handle.describe());
+        if (description.status.name === 'RUNNING') return undefined;
+        const closedHistory = await withinDeadline(() => handle.fetchHistory());
+        const closedEvents = closedHistory.events ?? [];
+        if (
+          closedEvents.some(
+            (event) =>
+              event.workflowExecutionUpdateAcceptedEventAttributes?.protocolInstanceId ===
+                transitionKey ||
+              event.workflowExecutionUpdateCompletedEventAttributes?.meta?.updateId ===
+                transitionKey,
+          )
+        )
+          return undefined;
+        return false;
       } catch {
         return undefined;
       }
     },
     attach: options.attach,
-    async cancel(scheduleId, guard, transitionKey) {
+    async cancel(scheduleId, guard, transitionKey, targetRunId) {
       const expectedRevision = coerceExpectedScheduleRevision(guard?.expectedRevision);
       if (guard?.dryRun === true) {
         const found = await find(scheduleId);
@@ -418,10 +519,13 @@ export function createTemporalSchedules(
         return false;
       }
       return changedBy(
-        await apply(scheduleId, { kind: 'cancel', expectedRevision, transitionKey }),
+        await apply(scheduleId, { kind: 'cancel', expectedRevision, transitionKey, targetRunId }),
       );
     },
-    async update(scheduleId, requested, guard) {
+    async update(scheduleId, requested, guard, internal) {
+      if (internal?.renameFrom !== undefined && !isAdmittedScheduleRename(internal)) {
+        throw new BureauError('The scheduled agent cutover is not authorized.', 'BAD_REQUEST');
+      }
       const change: DurableScheduleUpdate = structuredClone(requested);
       if (change.overlap !== undefined && change.overlap !== 'skip' && change.overlap !== 'allow') {
         throw new BureauError(
@@ -449,6 +553,12 @@ export function createTemporalSchedules(
         throw changesRun ? scheduleDoesNotExist(scheduleId) : unknownSchedule(scheduleId);
       }
       const stored = found.record.schedule.input;
+      if (internal?.renameFrom !== undefined && stored.agentName !== internal.renameFrom) {
+        throw new BureauError(
+          'The scheduled agent changed during its identifier cutover.',
+          'CONFLICT',
+        );
+      }
       const owner = found.identity.principal;
       const nextOverlap = change.overlap ?? found.record.schedule.overlap;
       // A chat Bureau names itself is made by the first occurrence after the update.
@@ -472,7 +582,11 @@ export function createTemporalSchedules(
             'BAD_REQUEST',
           );
         }
-      } else if (nextSession !== undefined && change.agentName !== undefined) {
+      } else if (
+        nextSession !== undefined &&
+        change.agentName !== undefined &&
+        internal?.renameFrom === undefined
+      ) {
         const held = await context(nextSession);
         if (held?.agentName !== undefined && held.agentName !== nextAgent) {
           throw new BureauError(
@@ -496,6 +610,7 @@ export function createTemporalSchedules(
         sessionId: _session,
         continueChat: _chat,
         chatCommandId: storedChat,
+        renamedSessionAgentName: retainedAgent,
         ...kept
       } = stored;
       // A chat asked for anew is named now, as Weft names it; one not yet made keeps its name.
@@ -517,6 +632,13 @@ export function createTemporalSchedules(
             ...(continuesNewChat && nextSession === undefined
               ? { continueChat: true as const, chatCommandId }
               : {}),
+            ...((nextSession !== undefined || continuesNewChat) &&
+            change.sessionId === undefined &&
+            change.continueChat !== true &&
+            (internal?.renameFrom !== undefined || nextAgent === stored.agentName) &&
+            (retainedAgent !== undefined || internal?.renameFrom !== undefined)
+              ? { renamedSessionAgentName: retainedAgent ?? stored.agentName }
+              : {}),
           }
         : undefined;
       // What was read decided the update, so the write is fenced to the revision read when the
@@ -524,6 +646,7 @@ export function createTemporalSchedules(
       const fenced = changesRun || change.overlap === 'allow';
       const expectedRevision =
         guardRevision ?? (fenced ? found.record.schedule.revision : undefined);
+      await internal?.beforeApply?.();
       const outcome = await command(found, {
         kind: 'update',
         spec: change.spec,
@@ -533,6 +656,7 @@ export function createTemporalSchedules(
         ...(run === undefined ? {} : { run }),
         ...(expectedRevision === undefined ? {} : { expectedRevision }),
       });
+      if (outcome.status !== 'applied') await internal?.onRejected?.();
       raise(scheduleId, outcome);
       return true;
     },

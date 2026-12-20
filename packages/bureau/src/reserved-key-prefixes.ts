@@ -110,7 +110,15 @@ export const BUREAU_RESERVED_KEY_FAMILIES: readonly ReservedKeyFamily[] = [
     'a code agent’s saved overrides and their versions (a built-in agent’s, or a running plugin’s), not a chat’s',
   ),
   kept('bureau-agent-revision:v1:', 'an agent’s definition history, not a chat’s'),
+  kept(
+    'bureau:engine-schedule-notice:',
+    'deduplication receipts for engine schedule notices, not a chat’s',
+  ),
   kept('bureau-agent-id-rename:v1:', 'a saved agent identifier-change reservation, not a chat’s'),
+  kept(
+    'bureau-agent-id-rename-schedule-member:v1:',
+    'engine schedule locators for saved-agent cutovers, not a chat’s',
+  ),
   kept(
     'bureau-agent-id-rename-complete:v1:',
     'a completed saved agent identifier-change receipt, not a chat’s',

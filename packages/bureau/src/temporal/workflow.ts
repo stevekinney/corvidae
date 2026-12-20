@@ -1384,6 +1384,11 @@ export async function bureauContextRecord(): Promise<void> {}
 /** A repeating schedule's controller (COR-3185), a Workflow type of its own. */
 export { bureauScheduleController } from './schedule-controller';
 
+/** Retains an abandoned schedule ID so a delayed controller start cannot cross a cutover. */
+export async function bureauScheduleRefusal(): Promise<void> {
+  await condition(() => false);
+}
+
 /**
  * An occurrence of a repeating schedule whose Run could not be started (COR-3185): its agent is
  * gone or unusable, or the context it continues refuses it. It fails at once with the reason Weft's
