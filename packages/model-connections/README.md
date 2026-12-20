@@ -40,7 +40,7 @@ if (parsed.ok) {
 
 ## Resolution
 
-Authority is injected and read-only. For a request and a connection ID it returns the principal's workspace membership, the organizations explicitly granted to the principal, and the connection's current revision, or `null` for an unknown connection. A descriptor, a connection ID or an advertised capability grants nothing by itself, and nothing is cached: every call asks again.
+Authority is injected and read-only. For a request and a connection ID it returns the principal's workspace membership, the organizations explicitly granted to the principal, and the connection's current revision, plus its canonical `owner`, `ownerId` and `reference`, or `null` for an unknown connection. The resolver refuses with `connection-mismatch`, before any credential read, when the supplied descriptor disagrees with the canonical owner or reference, so a caller cannot pair a known ID with another credential. It copies the descriptor and the request before its first await, so later mutation by the caller changes nothing. A descriptor, a connection ID or an advertised capability grants nothing by itself, and nothing is cached: every call asks again.
 
 The resolver refuses without reading a credential when the descriptor's workspace or audience differs from the request, the connection is unknown, the principal is no longer a member, the revision differs from the host's, or the owner is not the principal, a granted organization, or the request's own workspace installation. Only then does it call `readCredential(reference)`. Authority is checked again when the credential arrives, so a revocation during the read discards the credential. A throwing authority or reader yields a generic refusal, never the thrown message.
 

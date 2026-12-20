@@ -22,6 +22,12 @@ export interface AuthoritySnapshot {
   readonly grantedOrganizations: readonly string[];
   /** The connection's current revision. */
   readonly revision: number;
+  /** The connection's canonical owner kind. */
+  readonly owner: ModelConnection['owner'];
+  /** The connection's canonical owner. */
+  readonly ownerId: string;
+  /** The connection's canonical credential reference; absent when it has none. The only reference the resolver reads. */
+  readonly reference?: string;
 }
 
 /** Read-only host authority. Returns `null` for an unknown connection. A cached answer is the host's choice. */
@@ -34,6 +40,7 @@ export type CredentialReader = (reference: string) => Promise<string | null>;
 
 export type RefusalReason =
   | 'unknown-connection'
+  | 'connection-mismatch'
   | 'foreign-workspace'
   | 'not-a-member'
   | 'audience-mismatch'
@@ -93,6 +100,13 @@ function judge(
   snapshot: AuthoritySnapshot | null,
 ): RefusalReason | null {
   if (snapshot === null) return 'unknown-connection';
+  if (
+    snapshot.owner !== connection.owner ||
+    snapshot.ownerId !== connection.ownerId ||
+    snapshot.reference !== connection.reference
+  ) {
+    return 'connection-mismatch';
+  }
   if (!snapshot.memberOfWorkspace) return 'not-a-member';
   if (snapshot.revision !== connection.revision) return 'stale-revision';
   if (!ownerIsGranted(connection, request, snapshot)) return 'not-granted';
@@ -122,8 +136,10 @@ export function createModelConnectionResolver(
 ): ModelConnectionResolver {
   const { authority, readCredential } = options;
   return {
-    async resolve(connection, requestInput) {
-      const request: ResolutionRequest = { ...requestInput };
+    async resolve(connectionInput, requestInput) {
+      // Snapshot both inputs before the first await: the caller may mutate them mid-read.
+      const connection: ModelConnection = Object.freeze({ ...connectionInput });
+      const request: ResolutionRequest = Object.freeze({ ...requestInput });
       if (connection.workspace !== request.workspace) return refuse('foreign-workspace');
       if (connection.audience !== request.deployment) return refuse('audience-mismatch');
       const first = await lookup(authority, request, connection.id);

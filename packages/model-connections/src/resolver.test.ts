@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   createModelConnectionResolver,
+  type AuthoritySnapshot,
   type ModelConnection,
   type RefusalReason,
   type ResolutionRequest,
@@ -20,11 +21,31 @@ const request: ResolutionRequest = {
   deployment: 'hosted-eu',
 };
 
+type Partial_ = { memberOfWorkspace: boolean; grantedOrganizations: string[]; revision: number };
+
+/** The host's canonical record for a connection, with the dynamic parts overridden. */
+function full(
+  connection: ModelConnection,
+  dynamic: Partial_,
+  canonical: Partial<AuthoritySnapshot> = {},
+): AuthoritySnapshot {
+  return {
+    ...dynamic,
+    owner: connection.owner,
+    ownerId: connection.ownerId,
+    ...(connection.reference === undefined ? {} : { reference: connection.reference }),
+    ...canonical,
+  };
+}
+
 function setup(
   connection: ModelConnection,
-  snapshot: Parameters<typeof createFakeAuthority>[0][string],
+  snapshot: Partial_ | null,
+  canonical: Partial<AuthoritySnapshot> = {},
 ) {
-  const authority = createFakeAuthority({ [connection.id]: snapshot });
+  const authority = createFakeAuthority({
+    [connection.id]: snapshot === null ? null : full(connection, snapshot, canonical),
+  });
   const credentials = createCountingCredentialReader({ [connection.reference ?? 'none']: secret });
   const resolver = createModelConnectionResolver({
     authority: authority.port,
@@ -162,7 +183,7 @@ describe('model connection resolution', () => {
     const { authority, resolver } = setup(connection, current);
     const first = await resolver.resolve(connection, request);
     expect(first.ok).toBe(true);
-    authority.set(connection.id, { ...current, memberOfWorkspace: false });
+    authority.set(connection.id, full(connection, { ...current, memberOfWorkspace: false }));
     expect(await resolver.resolve(connection, request)).toEqual({
       ok: false,
       reason: 'not-a-member',
@@ -181,7 +202,7 @@ describe('model connection resolution', () => {
     });
     const refusal = await failing.resolve(connection, request);
     expect(refusal).toEqual({ ok: false, reason: 'authority-unavailable' });
-    const authority = createFakeAuthority({ [connection.id]: current });
+    const authority = createFakeAuthority({ [connection.id]: full(connection, current) });
     const unreadable = createModelConnectionResolver({
       authority: authority.port,
       readCredential: async () => {
@@ -208,7 +229,7 @@ describe('model connection resolution', () => {
       reason: 'missing-reference',
     });
     const missing = createModelConnectionResolver({
-      authority: createFakeAuthority({ [base().id]: current }).port,
+      authority: createFakeAuthority({ [base().id]: full(base(), current) }).port,
       readCredential: async () => null,
     });
     expect(await missing.resolve(base(), request)).toEqual({
@@ -219,7 +240,7 @@ describe('model connection resolution', () => {
 
   it('discards a credential when authority is revoked while the read is in flight', async () => {
     const connection = base();
-    const authority = createFakeAuthority({ [connection.id]: current });
+    const authority = createFakeAuthority({ [connection.id]: full(connection, current) });
     let releaseRead: (value: string) => void = () => {};
     let readStarted: () => void = () => {};
     const started = new Promise<void>((resolve) => {
@@ -236,7 +257,7 @@ describe('model connection resolution', () => {
     });
     const pending = resolver.resolve(connection, request);
     await started;
-    authority.set(connection.id, { ...current, memberOfWorkspace: false });
+    authority.set(connection.id, full(connection, { ...current, memberOfWorkspace: false }));
     releaseRead(secret);
     const result = await pending;
     expect(result).toEqual({ ok: false, reason: 'not-a-member' });
@@ -245,7 +266,7 @@ describe('model connection resolution', () => {
 
   it('discards a credential when the revision moves while the read is in flight', async () => {
     const connection = base();
-    const authority = createFakeAuthority({ [connection.id]: current });
+    const authority = createFakeAuthority({ [connection.id]: full(connection, current) });
     let releaseRead: (value: string) => void = () => {};
     let readStarted: () => void = () => {};
     const started = new Promise<void>((resolve) => {
@@ -262,8 +283,69 @@ describe('model connection resolution', () => {
     });
     const pending = resolver.resolve(connection, request);
     await started;
-    authority.set(connection.id, { ...current, revision: 4 });
+    authority.set(connection.id, full(connection, { ...current, revision: 4 }));
     releaseRead(secret);
     expect(await pending).toEqual({ ok: false, reason: 'stale-revision' });
   });
+
+  it('judges the connection as it was when resolution began, not as the caller mutates it', async () => {
+    const connection = { ...base(), revision: 1 } as {
+      -readonly [K in keyof ModelConnection]: ModelConnection[K];
+    };
+    const authority = createFakeAuthority({
+      [connection.id]: full(connection, { ...current, revision: 1 }),
+    });
+    let releaseRead: (value: string) => void = () => {};
+    let readStarted: () => void = () => {};
+    const started = new Promise<void>((resolve) => {
+      readStarted = resolve;
+    });
+    const resolver = createModelConnectionResolver({
+      authority: authority.port,
+      readCredential: () => {
+        readStarted();
+        return new Promise<string>((resolve) => {
+          releaseRead = resolve;
+        });
+      },
+    });
+    const pending = resolver.resolve(connection, request);
+    await started;
+    connection.revision = 2;
+    authority.set(connection.id, full(connection, { ...current, revision: 2 }));
+    releaseRead(secret);
+    const result = await pending;
+    expect(result).toEqual({ ok: false, reason: 'stale-revision' });
+    expect(JSON.stringify(result)).not.toContain(secret);
+  });
+
+  const substitutions: Array<
+    [string, Parameters<typeof exampleConnection>[0], Partial<AuthoritySnapshot>]
+  > = [
+    ['a swapped reference', { reference: 'vault/someone-elses' }, {}],
+    ['a swapped owner id', { ownerId: 'user-2' }, { ownerId: 'user-1' }],
+    ['a swapped owner kind', { owner: 'installation', ownerId: 'workspace-1' }, {}],
+    ['a dropped reference', { reference: undefined }, {}],
+  ];
+
+  for (const [name, overrides, canonical] of substitutions) {
+    it(`refuses ${name} with zero credential reads`, async () => {
+      const authoritative = base();
+      const supplied = exampleConnection({ ...authoritative, ...overrides });
+      const authority = createFakeAuthority({
+        [authoritative.id]: full(authoritative, current, canonical),
+      });
+      const credentials = createCountingCredentialReader({
+        [authoritative.reference ?? 'none']: secret,
+        'vault/someone-elses': 'sk-test-another-account-0123',
+      });
+      const resolver = createModelConnectionResolver({
+        authority: authority.port,
+        readCredential: credentials.readCredential,
+      });
+      const result = await resolver.resolve(supplied, request);
+      expect(result).toEqual({ ok: false, reason: 'connection-mismatch' });
+      expect(credentials.reads).toEqual([]);
+    });
+  }
 });
