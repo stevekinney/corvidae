@@ -30,8 +30,22 @@ const partitionPlan = await outcomeOf(async () => {
     });
     expect(result.exitCode, result.stderr.toString()).toBe(0);
     const plan = JSON.parse(result.stdout.toString()) as {
-      tasks: { taskId: string; hash: string; command: string }[];
+      tasks: {
+        taskId: string;
+        hash: string;
+        command: string;
+        dependencies: string[];
+        outputs: string[] | null;
+      }[];
     };
+    const examples = plan.tasks.find(({ taskId }) => taskId === '@lostgradient/examples#typecheck');
+    if (examples !== undefined) {
+      expect(examples.dependencies).toContain('@lostgradient/examples#fixtures:compile');
+      const producer = plan.tasks.find(
+        ({ taskId }) => taskId === '@lostgradient/examples#fixtures:compile',
+      );
+      expect(producer?.outputs).toContain('browser/.playwright/**');
+    }
     return new Map(
       plan.tasks
         .filter(({ command }) => command !== '<NONEXISTENT>')
