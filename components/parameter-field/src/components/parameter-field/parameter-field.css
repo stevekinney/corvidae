@@ -13,9 +13,9 @@
   }
 
   .cinder-parameter-field__header {
-    flex-wrap: wrap;
     padding-inline-start: var(--_cinder-parameter-field-inset);
     display: flex;
+    flex-wrap: wrap;
     gap: var(--cinder-space-2);
     align-items: center;
     justify-content: space-between;
@@ -28,8 +28,8 @@
   }
 
   .cinder-parameter-field__badges {
-    flex-wrap: wrap;
     display: inline-flex;
+    flex-wrap: wrap;
     gap: var(--cinder-space-1);
   }
 
