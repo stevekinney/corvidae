@@ -61,3 +61,16 @@ for (const cancellation of [false, true])
       expect(onValueCommit).toHaveBeenCalledWith({ x: 0.5, y: 175 });
     }
   });
+
+test('an axis pressed at its limit leaves the pad free for the next pointer', async () => {
+  const { getByRole, surface, onValueChange, onValueCommit } = mount();
+  const horizontal = getByRole('slider', { name: 'Horizontal' });
+  await fireEvent.keyDown(horizontal, { key: 'End' });
+  await fireEvent.keyUp(horizontal, { key: 'End' });
+  await fireEvent.keyDown(horizontal, { key: 'ArrowRight' });
+  await fireEvent.keyUp(horizontal, { key: 'ArrowRight' });
+  await pointer(surface, 'pointerdown');
+  await pointer(document, 'pointerup');
+  expect(onValueCommit).toHaveBeenLastCalledWith({ x: 0.5, y: 175 });
+  expect(onValueChange).toHaveBeenCalledTimes(2);
+});

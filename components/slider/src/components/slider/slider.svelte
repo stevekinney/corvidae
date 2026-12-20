@@ -193,11 +193,12 @@
 
   function commit(next: SliderValue) {
     const normalized = normalizeValueForMode(next, mode, min, max);
-    value = Array.isArray(normalized) ? [normalized[0], normalized[1]] : normalized;
     if (gesture) {
-      gesture.changed ||= JSON.stringify(gesture.last) !== JSON.stringify(normalized);
+      if (JSON.stringify(gesture.last) === JSON.stringify(normalized)) return;
+      gesture.changed = true;
       gesture.last = snapshot(normalized);
     }
+    value = snapshot(normalized);
     (onValueChange as ((value: SliderValue) => void) | undefined)?.(normalized);
   }
 
