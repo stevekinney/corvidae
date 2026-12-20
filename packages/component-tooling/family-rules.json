@@ -93,11 +93,7 @@
     },
     {
       "name": "parameter-field",
-      "components": [
-        "mapping-range",
-        "parameter-field",
-        "transfer-curve"
-      ],
+      "components": ["mapping-range", "parameter-field", "transfer-curve"],
       "reason": "the mapping editor and its transfer curve edit parameter values"
     },
     {
@@ -117,11 +113,7 @@
     },
     {
       "name": "slider",
-      "components": [
-        "knob",
-        "slider",
-        "xy-pad"
-      ],
+      "components": ["knob", "slider", "xy-pad"],
       "reason": "the position controls share keyboard and pointer gestures"
     },
     {

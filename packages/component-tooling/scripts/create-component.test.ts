@@ -296,8 +296,9 @@ describe('planFiles', () => {
     const manifest = JSON.parse(
       planFiles(buildContext('my-widget')).find((file) => file.path.endsWith('package.json'))!
         .content,
-    ) as { name: string; scripts: Record<string, string> };
+    ) as { name: string; scripts: Record<string, string>; exports: Record<string, string> };
     expect(manifest.name).toBe('@lostgradient/my-widget');
+    expect(manifest.exports['./components/*']).toBe('./src/components/*');
     expect(Object.keys(manifest.scripts)).toEqual(
       expect.arrayContaining(['metadata', 'lint', 'typecheck', 'test']),
     );
