@@ -1,2 +1,4 @@
 /* The stylesheets of `@lostgradient/slider`, in Cinder's cascade order. */
+@import '../components/knob/knob.css';
 @import '../components/slider/slider.css';
+@import '../components/xy-pad/xy-pad.css';

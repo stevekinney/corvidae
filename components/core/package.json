@@ -212,6 +212,7 @@
     "@lostgradient/relative-time": "workspace:*",
     "@lostgradient/resizable-panels": "workspace:*",
     "@lostgradient/restart-state": "workspace:*",
+    "@lostgradient/routing-diagram": "workspace:*",
     "@lostgradient/run-step-timeline": "workspace:*",
     "@lostgradient/schedule-builder": "workspace:*",
     "@lostgradient/schema-form": "workspace:*",

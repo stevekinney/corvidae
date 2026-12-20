@@ -143,3 +143,22 @@ describe('ParameterField with a custom editor', () => {
     );
   });
 });
+
+test('formats the displayed and reset values and prevents a busy reset', async () => {
+  const changes: unknown[] = [];
+  const { container, getByRole, getByText } = render(ParameterField, {
+    id: 'gain',
+    label: 'Gain',
+    base: 0.25,
+    override: 0.5,
+    formatValue: (value) => `${value * 100}%`,
+    state: 'pending',
+    resetDisabled: true,
+    onOverrideChange: (value) => changes.push(value),
+  });
+  expect(container.querySelector('output')).toHaveTextContent('50%');
+  expect(getByText('Pending')).toBeVisible();
+  expect(getByText('Default: 25%')).toBeVisible();
+  expect(getByRole('button', { name: 'Reset to default' })).toBeDisabled();
+  expect(changes).toEqual([]);
+});

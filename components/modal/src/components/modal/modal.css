@@ -1,4 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '@lostgradient/tooltip/components/tooltip/tooltip.css';
+
 @layer cinder.components {
   /* ========================================
  * MODAL

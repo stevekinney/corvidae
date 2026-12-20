@@ -26,6 +26,12 @@
       "title": "Stacked shares with a legend",
       "description": "Break one reading into named shares, such as what fills a context window, with the room that is left.",
       "code": "<script lang=\"ts\">\n  import { Meter, Text } from '@lostgradient/cinder';\n</script>\n\n<div style=\"display: grid; gap: 0.5rem;\">\n  <Text as=\"h4\" variant=\"h5\">76K of 200K tokens</Text>\n  <Meter\n    max={200_000}\n    segments={[\n      { label: 'Instructions and tools', value: 28_000, valueLabel: '28K' },\n      { label: 'Conversation', value: 33_000, valueLabel: '33K' },\n      { label: 'Tool results', value: 15_000, valueLabel: '15K' },\n    ]}\n    remainder={{ label: 'Free', valueLabel: '124K' }}\n    ariaLabel=\"Context\"\n    ariaValueText=\"76K of 200K tokens\"\n  />\n  <Text variant=\"caption\">Used in total: 118,400 tokens, $0.31</Text>\n</div>\n"
+    },
+    {
+      "id": "sampled-level",
+      "title": "Sampled level",
+      "description": "The consumer supplies linear readings; the meter owns peak hold and freshness.",
+      "code": "<script lang=\"ts\">\n  import { Meter } from '@lostgradient/cinder';\n  function subscribe(report: (value: number) => void): () => void {\n    const timer = setInterval(() => report((Math.sin(performance.now() / 1000) + 1) / 2), 100);\n    return () => clearInterval(timer);\n  }\n</script>\n\n<Meter\n  ariaLabel=\"Signal level\"\n  min={0}\n  max={1}\n  level={{ subscribe, formatValue: (value) => `${Math.round(value * 100)}%` }}\n/>\n"
     }
   ]
 }

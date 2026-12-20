@@ -543,6 +543,22 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
+  'components/parameter-field/src/components/transfer-curve/transfer-curve.css': [
+    // The grid scales with the SVG viewBox, so its stroke can exceed one CSS pixel.
+    {
+      declaration: 'stroke: var(--cinder-border-contrast);',
+      category: 'area',
+      audit: 'transfer-curve grid',
+    },
+  ],
+  'components/routing-diagram/src/components/routing-diagram/routing-diagram.css': [
+    // One-pixel rules connect the serial stages to the input and output.
+    { declaration: 'background: var(--cinder-border-control);', category: 'hairline' },
+  ],
+  'components/slider/src/components/knob/knob.css': [
+    // The inactive arc is four SVG units wide. The active arc and pointer carry the value.
+    { declaration: 'stroke: var(--cinder-border-control);', category: 'area', audit: 'knob track' },
+  ],
   'components/slider/src/components/slider/slider.css': [
     {
       declaration: 'background: var(--cinder-border-control);',

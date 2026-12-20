@@ -11,7 +11,9 @@
 <script lang="ts">
   import {
     chooseNearestThumb,
-    decimalsFromStep,
+    sliderTickMarks,
+    sliderVisibleValue,
+    finePointerValue,
     fractionOf,
     keyboardValue,
     normalizeValueForMode,
@@ -37,6 +39,7 @@
     value = $bindable<SliderValue>(mode === 'range' ? [min, max] : min),
     step = 1,
     pageStep,
+    fineStep,
     label,
     valueText,
     unit,
@@ -72,23 +75,23 @@
   });
 
   // Keep invalid steps out of input math and tick generation.
-  const safeStep = $derived(!Number.isFinite(step) || step <= 0 ? 1 : step);
+  const safeStep = $derived(!Number.isFinite(step) || step < 0 ? 1 : step);
 
   const safePageStep = $derived.by(() => {
-    if (pageStep === undefined) return safeStep * 10;
-    if (!Number.isFinite(pageStep) || pageStep <= 0) return safeStep * 10;
+    if (pageStep === undefined) return (safeStep || (max - min) / 100) * 10;
+    if (!Number.isFinite(pageStep) || pageStep <= 0) return (safeStep || (max - min) / 100) * 10;
     return pageStep;
   });
 
   $effect(() => {
-    if (!Number.isFinite(step) || step <= 0) {
+    if (!Number.isFinite(step) || step < 0) {
       devWarn(
-        `[cinder/Slider] step must be a positive finite number — received ${step}. Falling back to 1.`,
+        `[cinder/Slider] step must be a nonnegative finite number — received ${step}. Falling back to 1.`,
       );
     }
     if (pageStep !== undefined && (!Number.isFinite(pageStep) || pageStep <= 0)) {
       devWarn(
-        `[cinder/Slider] pageStep must be a positive finite number — received ${pageStep}. Falling back to ${safeStep * 10}.`,
+        `[cinder/Slider] pageStep must be a positive finite number — received ${pageStep}. Falling back to ${(safeStep || (max - min) / 100) * 10}.`,
       );
     }
   });
@@ -125,6 +128,7 @@
   const highValue = $derived(Array.isArray(currentValue) ? currentValue[1] : currentValue);
 
   let gesture = $state.raw<SliderGesture | undefined>();
+  let pointerPosition: { clientX: number; raw: number } | undefined;
 
   function snapshot(next: SliderValue): SliderValue {
     return Array.isArray(next) ? [next[0], next[1]] : next;
@@ -139,8 +143,10 @@
     const previous = gesture;
     gesture = undefined;
     activeThumb = null;
+    pointerPosition = undefined;
     if (!previous?.changed) return;
     cancel ||= JSON.stringify(previous.initial) === JSON.stringify(previous.last);
+    if (cancel) value = snapshot(previous.initial);
     const callback = cancel ? onValueCancel : onValueCommit;
     (callback as ((value: SliderValue) => void) | undefined)?.(
       snapshot(cancel ? previous.initial : previous.last),
@@ -187,11 +193,12 @@
 
   function commit(next: SliderValue) {
     const normalized = normalizeValueForMode(next, mode, min, max);
-    value = Array.isArray(normalized) ? [normalized[0], normalized[1]] : normalized;
     if (gesture) {
-      gesture.changed ||= JSON.stringify(gesture.last) !== JSON.stringify(normalized);
+      if (JSON.stringify(gesture.last) === JSON.stringify(normalized)) return;
+      gesture.changed = true;
       gesture.last = snapshot(normalized);
     }
+    value = snapshot(normalized);
     (onValueChange as ((value: SliderValue) => void) | undefined)?.(normalized);
   }
 
@@ -231,7 +238,9 @@
       event.key,
       min,
       max,
-      safeStep,
+      event.shiftKey && fineStep !== undefined && fineStep > 0 && Number.isFinite(fineStep)
+        ? fineStep
+        : safeStep || (max - min) / 100,
       safePageStep,
       tickList,
       isRightToLeft,
@@ -258,7 +267,17 @@
   function handleDocumentPointerMove(event: PointerEvent) {
     if (!activeThumb || gesture?.pointer !== event.pointerId) return;
     if (disabled) return finishGesture(true);
-    const raw = valueFromClientX(event.clientX);
+    let raw = valueFromClientX(event.clientX);
+    if (
+      pointerPosition &&
+      fineStep !== undefined &&
+      Number.isFinite(fineStep) &&
+      fineStep > 0 &&
+      trackElement
+    ) {
+      raw = finePointerValue(trackElement, event, pointerPosition, min, max, isRightToLeft);
+      pointerPosition = { clientX: event.clientX, raw };
+    }
     if (activeThumb === 'single') {
       updateSingle(raw);
     } else {
@@ -279,6 +298,7 @@
       target.focus();
     }
     activeThumb = thumb;
+    pointerPosition = { clientX: event.clientX, raw: thumb === 'high' ? highValue : lowValue };
     if (thumb === 'low' || thumb === 'high') activeThumbRecent = thumb;
   }
 
@@ -302,6 +322,7 @@
       activeThumb = 'single';
       activated = 'single';
     }
+    pointerPosition = { clientX: event.clientX, raw: activated === 'high' ? highValue : lowValue };
     // Move focus to the activated thumb so the user can immediately refine
     // the value with the keyboard. Matches the focus behavior of clicking
     // directly on a thumb.
@@ -350,35 +371,15 @@
     return unit ? `${formatted} ${unit}` : formatted;
   }
 
-  function visibleValue(nextValue: number): string {
-    return unit ? `${nextValue} ${unit}` : String(nextValue);
-  }
+  const visibleValueText = $derived(
+    displayValue
+      ? isRange
+        ? (displayValue as (value: [number, number]) => string)([lowValue, highValue])
+        : (displayValue as (value: number) => string)(lowValue)
+      : sliderVisibleValue(currentValue, unit),
+  );
 
-  // Visible formatting is independent of the per-thumb accessible formatter.
-  const visibleValueText = $derived.by<string>(() => {
-    if (isRange) {
-      if (displayValue) {
-        return (displayValue as (value: [number, number]) => string)([lowValue, highValue]);
-      }
-      return `${visibleValue(lowValue)}–${visibleValue(highValue)}`;
-    }
-    if (displayValue) {
-      return (displayValue as (value: number) => string)(lowValue);
-    }
-    return visibleValue(lowValue);
-  });
-
-  const tickMarks = $derived.by<number[]>(() => {
-    if (tickList) return tickList;
-    if (ticks !== true) return [];
-    const out: number[] = [];
-    const decimals = decimalsFromStep(safeStep);
-    for (let v = min; v <= max + safeStep / 2; v += safeStep) {
-      const snapped = Number(v.toFixed(decimals));
-      if (snapped <= max) out.push(snapped);
-    }
-    return out;
-  });
+  const tickMarks = $derived(sliderTickMarks(tickList, ticks, min, max, safeStep));
 </script>
 
 <div

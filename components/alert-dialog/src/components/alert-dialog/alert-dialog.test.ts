@@ -281,7 +281,13 @@ describe('AlertDialog', () => {
   });
 });
 
-describe('AlertDialog sheet width', () => {
+describe('AlertDialog styles', () => {
+  test('the subpath includes the composed button and modal styles', async () => {
+    const css = await Bun.file(new URL('./alert-dialog.css', import.meta.url)).text();
+    expect(css).toContain("@import '@lostgradient/button/components/button/button.css';");
+    expect(css).toContain("@import '@lostgradient/modal/components/modal/modal.css';");
+  });
+
   test('caps the dialog element, not its panel, and only when it is not docked as a sheet', async () => {
     const css = await Bun.file(new URL('./alert-dialog.css', import.meta.url)).text();
     expect(css).toContain(".cinder-alert-dialog:not([data-cinder-sheet='docked']) {");

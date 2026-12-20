@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "form",
+  "status": "beta",
+  "purpose": "Edit ordered source endpoints, including reversed and flat mappings.",
+  "tags": ["mapping-range"],
+  "useWhen": ["A continuous source maps between two output values."],
+  "avoidWhen": [
+    {
+      "reason": "Use Slider in range mode to select a lower and upper bound."
+    }
+  ],
+  "related": ["input", "slider", "parameter-field"],
+  "rationale": "MappingRange keeps the two endpoints in source order even when the values descend or coincide."
+}

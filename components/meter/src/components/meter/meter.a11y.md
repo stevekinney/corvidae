@@ -42,3 +42,7 @@ Reviewed 2026-08-28. Nearest neighbours are Progress, Statistic, and Slider. A v
 - Check forced-colors mode when the component adds borders, focus rings, selected state, or status color.
 
 Related components: `progress`, `statistic`, `slider`.
+
+## Sampled level extension
+
+The internal subscription starts only in the browser and is disposed on configuration changes or destruction. Current values and held peaks appear as text; clipping is stated in words as well as a peak marker. Waiting and stale input each use a single named status. Stale input removes visible readings, numeric ARIA attributes, the held peak and clipping state, so the last reading cannot appear current. The next valid sample begins a fresh peak hold. Live samples do not create an assertive live region. Direct tests cover peak retention, clipping, invalid sample rejection and unsubscribe cleanup; the coordinator owns independent rendered and assistive-technology review.
