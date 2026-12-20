@@ -219,6 +219,12 @@ export type SemanticModelCallResolution =
       readonly dispatchAuthorized: false;
     };
 
+function ambiguous(
+  reason: 'missing-dispatch-identity' | 'missing-stream-identity' | 'not-a-model-call',
+): SemanticModelCallResolution {
+  return { status: 'ambiguous', reason, dispatchAuthorized: false };
+}
+
 /**
  * Resolve a call key, or report an ambiguous call. The resolver never authorizes a dispatch: a new
  * attempt, a missing identifier or a non-model event all yield `dispatchAuthorized: false`.
@@ -231,9 +237,6 @@ export function semanticModelCallResolution(
     readonly observationId?: string | undefined;
   },
 ): SemanticModelCallResolution {
-  const ambiguous = (
-    reason: 'missing-dispatch-identity' | 'missing-stream-identity' | 'not-a-model-call',
-  ) => ({ status: 'ambiguous' as const, reason, dispatchAuthorized: false as const });
   if (event.kind !== undefined && event.kind !== 'model') return ambiguous('not-a-model-call');
   if (!event.streamId) return ambiguous('missing-stream-identity');
   if (!event.observationId) return ambiguous('missing-dispatch-identity');
