@@ -15,6 +15,8 @@
     customEmpty?: boolean;
     /** Uses native links for the rows' primary actions. */
     linkedRows?: boolean;
+    /** Exposes selection changes for native browser activation assertions. */
+    withSelectionCount?: boolean;
   };
 
   const defaultItems: Chat[] = [
@@ -29,8 +31,12 @@
     withFooter = false,
     customEmpty = false,
     linkedRows = false,
+    withSelectionCount = false,
+    onSelectedKeyChange,
     ...rest
   }: FixtureProps = $props();
+
+  let selectionChanges = $state(0);
 </script>
 
 {#snippet archivedLink()}<a href="#archived">Archived chats</a>{/snippet}
@@ -41,6 +47,10 @@
   key={(chat) => chat.id}
   label="Chats"
   bind:selectedKey
+  onSelectedKeyChange={(next, change) => {
+    selectionChanges += 1;
+    onSelectedKeyChange?.(next, change);
+  }}
   {...withFooter ? { listFooter: archivedLink } : {}}
   {...customEmpty ? { empty: customEmptyDetail } : {}}
   {...rest}
@@ -52,23 +62,31 @@
     <input type="search" aria-label="Search chats" />
   {/snippet}
   {#snippet list(chat, row)}
-    <SelectableRow
-      selected={row.selected}
-      selectedState="current"
-      href={linkedRows ? `#${chat.id}` : undefined}
-      onclick={row.open}
-    >
-      {#snippet title()}{chat.title}{/snippet}
-      {#snippet trailingActions()}
-        <button type="button" aria-label={`More actions for ${chat.title}`}>⋯</button>
-      {/snippet}
-    </SelectableRow>
+    {#snippet title()}{chat.title}{/snippet}
+    {#snippet trailingActions()}
+      <button type="button" aria-label={`More actions for ${chat.title}`}>⋯</button>
+    {/snippet}
+    {#if linkedRows}
+      <SelectableRow selected={row.selected} href={`#${chat.id}`} {title} {trailingActions} />
+    {:else}
+      <SelectableRow
+        selected={row.selected}
+        selectedState="current"
+        onclick={row.open}
+        {title}
+        {trailingActions}
+      />
+    {/if}
   {/snippet}
   {#snippet listEmpty()}No chats yet{/snippet}
   {#snippet detail(chat)}
     <h3>{chat.title} detail</h3>
   {/snippet}
 </ListDetail>
+
+{#if withSelectionCount}
+  <output aria-label="Selection changes">{selectionChanges}</output>
+{/if}
 
 <style>
   .list-detail-fixture-title-row {

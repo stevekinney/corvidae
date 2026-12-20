@@ -368,11 +368,8 @@
 
   function handleKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === 'Enter') {
-      const rowKey = rowKeyOf(event.target);
-      if (rowKey !== null && isRowPrimaryAction(event.target)) void open(rowKey);
-      return;
-    }
+    // Native buttons and links activate through click. Opening on Enter keydown can move focus
+    // to Back before the browser dispatches that click, immediately closing the pushed detail.
     const step =
       event.key === 'j' || event.key === 'J'
         ? 1

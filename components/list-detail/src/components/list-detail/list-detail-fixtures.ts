@@ -5,10 +5,20 @@
  */
 export default [
   {
+    name: 'native-activation',
+    host: './list-detail.fixture.svelte',
+    props: {
+      withSelectionCount: true,
+      selectionParameter: null,
+      listCollapsible: true,
+    },
+  },
+  {
     name: 'linked-rows',
     host: './list-detail.fixture.svelte',
     props: {
       linkedRows: true,
+      withSelectionCount: true,
       selectionParameter: null,
     },
   },
