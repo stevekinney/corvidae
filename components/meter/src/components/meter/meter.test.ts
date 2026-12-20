@@ -7,7 +7,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
 
-const { render } = await import('@testing-library/svelte');
+const { render, within } = await import('@testing-library/svelte');
 const { default: Meter } = await import('./meter.svelte');
 
 describe('Meter', () => {
@@ -829,8 +829,7 @@ test('sample freshness expires and resumes, with zero-duration peak hold', async
   expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuetext')).toBe(
     '0.2, peak 0.2',
   );
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await tick();
+  await within(container).findByText('Stale input');
   expect(container.querySelector('[role="meter"]')).toBeNull();
   expect(container.textContent).toContain('Stale input');
   report(0.4);
@@ -860,8 +859,7 @@ test('stale sampled input clears numeric and clip state and starts a fresh peak'
   report(1.2);
   await tick();
   expect(container.textContent).toContain('clipped');
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await tick();
+  await within(container).findByText('Stale input');
   expect(container.textContent?.trim()).toBe('Stale input');
   expect(container.querySelector('[data-cinder-clipped]')).toBeNull();
   expect(container.querySelector('[aria-valuenow]')).toBeNull();
