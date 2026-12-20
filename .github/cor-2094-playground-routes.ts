@@ -81,13 +81,14 @@ try {
         const beforePlay = [...events];
         let playback: unknown;
         try {
-          const player = page.locator('.dx-stage__canvas .cinder-audio-player').first();
-          await player.getByRole('button', { name: 'Play', exact: true }).click({ timeout: 8000 });
-          await page.waitForFunction(() => {
-            const media = document.querySelector<HTMLAudioElement>('.dx-stage__canvas audio');
-            return media && !media.paused && media.currentTime > 0;
-          }, undefined, { timeout: 8000 });
-          playback = await player.locator('audio').evaluate(element => ({ currentTime: element.currentTime, duration: element.duration, error: element.error?.code ?? null }));
+          const player = page.locator('.cinder-audio-player').filter({
+            has: page.locator('audio[src="/media/briefing.mp3"]'),
+          }).first();
+          const nativeAudio = player.locator('audio');
+          await player.getByRole('button', { name: 'Play or pause', exact: true }).click({ timeout: 8000 });
+          await page.waitForFunction((media: HTMLAudioElement) => !media.paused && media.currentTime > 0,
+            await nativeAudio.elementHandle(), { timeout: 8000 });
+          playback = await nativeAudio.evaluate(element => ({ currentTime: element.currentTime, duration: element.duration, error: element.error?.code ?? null }));
         } catch (error) {
           playback = { error: String(error) };
         }
