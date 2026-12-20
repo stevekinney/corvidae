@@ -50,6 +50,7 @@ Pointer interaction follows the same interval: clicking or dragging anywhere in 
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Extra class names merged with `.cinder-slider`. |
 | `disabled` | `boolean` | no | — | Disables interaction. |
+| `fineStep` | `number` | no | — | Optional Shift+arrow increment for continuous input. |
 | `headerVisible` | `boolean` | no | — | Whether the header row renders the visible label span. Default `true`. Hides only the label — the visible value text always stays, with no layout gap left behind — and never affects the thumbs' accessible names, which come from `label` regardless. This composes with, rather than replaces, the automatic label suppression a Slider already performs inside `<FormField>` (the field owns the label there via `aria-labelledby`, so Slider's own label span is omitted independent of this prop). Setting `headerVisible={false}` inside a FormField is a no-op for the label — it's already hidden — but still governs the value span the same way it does standalone. |
 | `label` | `string` | yes | — | Visible label / accessible name for the slider. Required. |
 | `max` | `number` | no | — | Maximum value. Default `100`. |
@@ -57,7 +58,7 @@ Pointer interaction follows the same interval: clicking or dragging anywhere in 
 | `mode` | `"single"` \| `"range"` | no | — | Slider mode. `"single"` renders one thumb and emits a scalar value; `"range"` renders two thumbs and emits a `[low, high]` tuple. Default `"single"`. |
 | `name` | `string` | no | — | Form field name. Renders hidden inputs for form submission. |
 | `pageStep` | `number` | no | — | Step increment for Page Up/Down. Default `step * 10`. |
-| `step` | `number` | no | — | Step increment for arrow keys. Default `1`. Must be a positive finite number. |
+| `step` | `number` | no | — | Step increment for arrow keys. Default `1`. Use 0 for continuous pointer input. |
 | `ticks` | `false` \| `true` \| `number`[] | no | — | Optional tick marks. `true` renders one per `step`; an array snaps to those values. |
 | `unit` | `string` | no | — | Optional unit displayed with the current value, such as `%` or `ms`. |
 | `displayValue` | `(opaque)` | no | — | Formats the visible value text shown in the header. Replaces only the value display — the `valueText` ARIA formatter is untouched. Absent a formatter, the value renders with the current unit-based formatting. Not expressible in JSON Schema; see the component types for the signature. |

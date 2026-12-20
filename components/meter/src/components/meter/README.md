@@ -60,6 +60,7 @@ To break a reading into named shares, pass `segments`. The shares stack from the
 | `size` | `"sm"` \| `"md"` \| `"lg"` | no | — | Size token for track height. Default `md`. |
 | `value` | `number` | no | — | Current measurement value. Defaults to 0. |
 | `verdict` | { label: `string`; level: `"low"` \| `"optimum"` \| `"high"` \| `"unknown"` } | no | — | Semantic label for a measurement; `unknown` represents the non-numeric status case. |
+| `level` | `(opaque)` | no | — | Opt-in sampled level mode. Overrides value, verdict and segments. No subscription runs during SSR. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

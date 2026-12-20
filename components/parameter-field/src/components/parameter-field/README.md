@@ -27,12 +27,17 @@ For a custom editor, the child snippet receives `value`, `overridden`, `labelled
 | `base` | `number` | yes | — | Inherited or default numeric value. |
 | `class` | `string` | no | — | Additional class merged with `.cinder-parameter-field`. |
 | `experimental` | `boolean` | no | `false` | Marks the parameter as experimental. Defaults to `false`. |
+| `hideReset` | `boolean` | no | — | Hide the built-in reset when the consumer owns that action. |
 | `id` | `string` | yes | — | Stable id used for label and output association. |
 | `label` | `string` | yes | — | Visible parameter label. |
 | `override` | `number` | no | — | Optional local numeric override. Bindable. |
+| `resetDisabled` | `boolean` | no | — | Prevent reset while the consumer is busy. |
+| `resetLabel` | `string` | no | — | Text for the built-in reset action. |
+| `state` | `"pending"` \| `"verified"` \| `"rejected"` | no | — | Consumer-owned write verification state. Omit when no write is in flight. |
 | `unit` | `string` | no | — | Optional unit appended to the value and reset tooltip. |
 | `unsaved` | `boolean` | no | `false` | Marks the current override as not yet persisted. Defaults to `false`. |
 | `children` | `(opaque)` | no | — | Optional custom numeric editor. Receives the effective value and override setter. Not expressible in JSON Schema; see the component types for the signature. |
+| `formatValue` | `(opaque)` | no | — | Formats numeric values for display; excludes the separately supplied unit. Not expressible in JSON Schema; see the component types for the signature. |
 | `onOverrideChange` | `(opaque)` | no | — | Called when the component's own `setOverride` (exposed to `children` as `ParameterFieldEditorState.setOverride`) accepts a value, or its built-in reset action runs—not only when either actually changes the override: calling `setOverride` with the value `override` already holds still notifies. `setOverride` rejecting a `NaN`/infinite value is the one case where nothing happens: no override change, no call here—see that function. Not called when a parent changes the bindable `override` prop programmatically—that update is not distinguishable here from the component's own writes. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
@@ -46,4 +51,4 @@ This component does not declare any local CSS variables.
 
 ## Formatting and write feedback
 
-`formatValue` formats the current and default numeric values before the separate `unit` suffix. The consumer controls optional `state` (`pending`, `verified` or `rejected`); visible status text accompanies it. `resetDisabled` prevents reset while busy, `hideReset` delegates reset elsewhere, and `resetLabel` customizes its visible action text. Custom editors continue to receive raw numeric values.
+`formatValue` formats the current and default numeric values before the separate `unit` suffix. The consumer controls optional `state` (`pending`, `verified` or `rejected`); visible status text accompanies it. `resetDisabled` prevents reset while busy, `resetVisible={false}` delegates reset elsewhere, and `resetLabel` customizes its visible action text. Custom editors continue to receive raw numeric values.

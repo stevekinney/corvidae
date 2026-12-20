@@ -18,7 +18,7 @@
     formatValue = String,
     state,
     resetDisabled = false,
-    hideReset = false,
+    resetVisible = true,
     resetLabel = 'Reset to default',
     onOverrideChange,
     unsaved = false,
@@ -95,7 +95,7 @@
     </div>
   </Grid>
 
-  {#if overridden && !hideReset}
+  {#if overridden && resetVisible}
     <div class="cinder-parameter-field__footer">
       <Tooltip text={`Reset to default (${formattedBase})`}>
         <button

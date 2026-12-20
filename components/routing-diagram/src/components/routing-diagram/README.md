@@ -35,6 +35,14 @@ Follow signal flow across one or more routes. Set `parallel` on a path whose sta
 ## Props
 
 <!-- generated:props:start -->
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `class` | `string` | no | — | Additional class on the diagram. |
+| `emptyText` | `string` | no | — | Visible description of a path without stages. |
+| `onNodeSelect` | `(opaque)` | no | — | Called with the stage ID and its path ID on activation. Omit for a read-only diagram. Not expressible in JSON Schema; see the component types for the signature. |
+| `paths` | `(opaque)` | yes | — | Routes in display order, each with a unique identifier. Not expressible in JSON Schema; see the component types for the signature. |
+
 <!-- generated:props:end -->
 
 ## Authoring checklist
@@ -47,6 +55,8 @@ Before publishing this component, complete the live [component authoring pre-fli
 ## CSS Variables
 
 <!-- generated:variables:start -->
+
+This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
 
 ## Subcomponents

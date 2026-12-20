@@ -29,8 +29,8 @@ export type ParameterFieldProps = {
   override?: number | undefined;
   /** Prevent reset while the consumer is busy. */
   resetDisabled?: boolean;
-  /** Hide the built-in reset when the consumer owns that action. */
-  hideReset?: boolean;
+  /** Show the built-in reset action. Defaults to true. */
+  resetVisible?: boolean;
   /** Text for the built-in reset action. */
   resetLabel?: string;
   /** Formats numeric values for display; excludes the separately supplied unit. */

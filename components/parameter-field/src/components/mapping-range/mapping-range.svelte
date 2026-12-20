@@ -11,11 +11,11 @@
     end,
     minimum = 0,
     maximum = 1,
-    unit,
+    unit = '',
     startLabel = 'Source minimum',
     endLabel = 'Source maximum',
     label = 'Continuous mapping',
-    formatValue,
+    formatValue = String,
     onValueChange,
     children,
     disabled = false,
@@ -52,7 +52,7 @@
     min={minimum}
     max={maximum}
     value={String(start)}
-    {disabled}
+    disabled={!!disabled}
     onchange={(event) => change(event, 'start')}
   />
   <Input
@@ -63,7 +63,7 @@
     min={minimum}
     max={maximum}
     value={String(end)}
-    {disabled}
+    disabled={!!disabled}
     onchange={(event) => change(event, 'end')}
   />
   <TransferCurve {start} {end} {minimum} {maximum} {unit} {startLabel} {endLabel} {formatValue} />

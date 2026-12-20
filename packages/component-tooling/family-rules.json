@@ -92,6 +92,15 @@
       "reason": "they share media-player-state"
     },
     {
+      "name": "parameter-field",
+      "components": [
+        "mapping-range",
+        "parameter-field",
+        "transfer-curve"
+      ],
+      "reason": "the mapping editor and its transfer curve edit parameter values"
+    },
+    {
       "name": "radio-group",
       "components": ["radio-group", "_radio"],
       "reason": "private helper in an import cycle"
@@ -105,6 +114,15 @@
       "name": "side-navigation",
       "components": ["side-navigation", "side-navigation-group", "side-navigation-item", "sidebar"],
       "reason": "compound; sidebar shares sidebar-context"
+    },
+    {
+      "name": "slider",
+      "components": [
+        "knob",
+        "slider",
+        "xy-pad"
+      ],
+      "reason": "the position controls share keyboard and pointer gestures"
     },
     {
       "name": "speed-dial",
