@@ -267,6 +267,8 @@
 
   function addWindowPointerListeners(): void {
     if (windowPointerListenersActive || typeof window === 'undefined') return;
+    // Keyed DOM moves can revoke capture; track the session independently of its handle.
+    window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handleWindowPointerUp);
     window.addEventListener('pointercancel', handleWindowPointerCancel);
     windowPointerListenersActive = true;
@@ -274,6 +276,7 @@
 
   function removeWindowPointerListeners(): void {
     if (!windowPointerListenersActive || typeof window === 'undefined') return;
+    window.removeEventListener('pointermove', handlePointerMove);
     window.removeEventListener('pointerup', handleWindowPointerUp);
     window.removeEventListener('pointercancel', handleWindowPointerCancel);
     windowPointerListenersActive = false;
@@ -440,7 +443,7 @@
   }
 
   function handlePointerMove(event: PointerEvent): void {
-    if (!pointerActive) return;
+    if (!pointerActive || event.pointerId !== pointerId) return;
     latestPointerX = event.clientX;
     latestPointerY = event.clientY;
     // Gate DOM reads to one per animation frame to avoid layout thrash on every event.
@@ -457,16 +460,6 @@
     if (scrollRafHandle === null) {
       scheduleAutoScroll();
     }
-  }
-
-  function handlePointerUp(_event: PointerEvent): void {
-    if (!pointerActive) return;
-    endPointerSession('drop');
-  }
-
-  function handlePointerCancel(_event: PointerEvent): void {
-    if (!pointerActive) return;
-    endPointerSession('cancel');
   }
 
   function handleWindowPointerUp(event: PointerEvent): void {
@@ -683,9 +676,6 @@
       aria-describedby={instructionsId}
       onkeydown={handleKeyDown}
       onpointerdown={handlePointerDown}
-      onpointermove={handlePointerMove}
-      onpointerup={handlePointerUp}
-      onpointercancel={handlePointerCancel}
     >
       {#if handle}
         {@render handle({ pressed: isLifted, label: handleLabel })}
