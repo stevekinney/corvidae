@@ -102,9 +102,20 @@ function read(runner: Runner, id: string, stage: string, endpoint: string): unkn
   }
 }
 
-function object(value: unknown): Record<string, unknown> | undefined {
+interface ProviderObject {
+  id?: unknown;
+  run_id?: unknown;
+  run_attempt?: unknown;
+  status?: unknown;
+  conclusion?: unknown;
+  name?: unknown;
+  total_count?: unknown;
+  jobs?: unknown;
+}
+
+function object(value: unknown): ProviderObject | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
+    ? value
     : undefined;
 }
 

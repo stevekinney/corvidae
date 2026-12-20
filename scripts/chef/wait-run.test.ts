@@ -8,7 +8,7 @@ interface Script {
   statuses: string[];
   /** One `remaining reset` line per rate limit read; the last repeats. */
   limits?: string[];
-  outcome?: object;
+  outcome?: { conclusion?: string; jobs?: { name: string; conclusion: string }[] };
 }
 
 function scripted(script: Script): {
@@ -41,12 +41,11 @@ function scripted(script: Script): {
               ? null
               : script.outcome === undefined
                 ? 'failure'
-                : (script.outcome as { conclusion?: string }).conclusion,
+                : script.outcome.conclusion,
         }),
         stderr: '',
       };
-    const source = (script.outcome as { jobs?: { name: string; conclusion: string }[] } | undefined)
-      ?.jobs ?? [
+    const source = script.outcome?.jobs ?? [
       { name: 'root', conclusion: 'success' },
       { name: 'browser', conclusion: 'failure' },
     ];
