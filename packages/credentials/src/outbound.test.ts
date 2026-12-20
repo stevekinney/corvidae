@@ -542,7 +542,24 @@ describe('concurrency (AC2)', () => {
     expect(store.data.has(key)).toBe(true);
   });
 
-  it('revoke keeps retrying a moved revision and reports an unavailable store', async () => {
+  it('revoke retries after the record moves under it and still lands the tombstone', async () => {
+    const store = memoryStore();
+    const harness = setup({ store });
+    await seed(harness, fresh());
+    store.hooks.afterRead = async () => {
+      store.hooks.afterRead = undefined;
+      await seed(harness, fresh('moved'));
+    };
+    const result = await harness.service.revoke(scope);
+    expect(result.ok).toBe(true);
+    expect(await harness.service.withCredential(scope, use)).toEqual({
+      ok: false,
+      code: 'revoked',
+      retryable: false,
+    });
+  });
+
+  it('revoke reports an unavailable store', async () => {
     const hooks: Hooks = {};
     const harness = setup({ hooks });
     await seed(harness, fresh());
@@ -611,5 +628,201 @@ describe('secret handling (AC3)', () => {
       ok: true,
       value: { state: 'revoked' },
     });
+  });
+});
+
+/** Lets every pending microtask run, so a barrier test needs no timer. */
+async function settle() {
+  for (let turn = 0; turn < 200; turn += 1) await Promise.resolve();
+}
+
+/** A second, always-granted service on the same store: the party that revokes or rotates. */
+function peer(harness: ReturnType<typeof setup>) {
+  return createOutboundCredentials({
+    store: harness.store,
+    resolveGrant: async (requested) => requested,
+    now: () => NOW,
+  });
+}
+
+describe('correction round 1', () => {
+  const stale = (): OutboundMaterial => ({
+    secret: 'old',
+    refreshSecret: 'renew',
+    expiresAt: NOW - 1,
+  });
+
+  it('save never writes over a tombstone it reads on the first attempt', async () => {
+    const harness = setup();
+    await seed(harness, fresh());
+    await harness.service.revoke(scope);
+    expect(await harness.service.save(scope, fresh('again'))).toEqual({
+      ok: false,
+      code: 'revoked',
+      retryable: false,
+    });
+    expect(JSON.stringify([...harness.data.values()])).not.toContain('again');
+  });
+
+  it('save does not resurrect a revoke that lands between its read and its write', async () => {
+    const store = memoryStore();
+    const harness = setup({ store });
+    await seed(harness, fresh());
+    store.hooks.afterRead = async () => {
+      store.hooks.afterRead = undefined;
+      await peer(harness).revoke(scope);
+    };
+    expect(await harness.service.save(scope, fresh('resurrect'))).toEqual({
+      ok: false,
+      code: 'revoked',
+      retryable: false,
+    });
+    expect(JSON.stringify([...store.data.values()])).not.toContain('resurrect');
+  });
+
+  it('a grant removed after the second read stops the call before refresh', async () => {
+    let calls = 0;
+    const harness = setup({
+      // Calls: 1 and 2 before and after the first read; 3 follows the second read.
+      grant: async () => {
+        calls += 1;
+        return calls === 3 ? null : { ...scope };
+      },
+      refresh: async () => ({ secret: 'next', expiresAt: NOW + 10 ** 7 }),
+    });
+    await seed(harness, stale());
+    uses.length = 0;
+    expect(await harness.service.withCredential(scope, use)).toEqual({
+      ok: false,
+      code: 'forbidden',
+      retryable: false,
+    });
+    expect(harness.calls.refresh).toBe(0);
+    expect(uses).toEqual([]);
+  });
+
+  it('a revoke after the second read stops the call before refresh', async () => {
+    const store = memoryStore();
+    const harness = setup({
+      store,
+      refresh: async () => ({ secret: 'next', expiresAt: NOW + 10 ** 7 }),
+    });
+    await seed(harness, stale());
+    let fired = false;
+    store.hooks.afterRead = async (count) => {
+      // Read 1 is the seed; 2 is the first read; 3 is the second read.
+      if (count === 3 && !fired) {
+        fired = true;
+        await peer(harness).revoke(scope);
+      }
+    };
+    uses.length = 0;
+    expect(await harness.service.withCredential(scope, use)).toEqual({
+      ok: false,
+      code: 'revoked',
+      retryable: false,
+    });
+    expect(harness.calls.refresh).toBe(0);
+    expect(uses).toEqual([]);
+  });
+
+  it('a revoke during the final grant check never reaches use, on fresh and refreshed material', async () => {
+    for (const [material, revokeAt] of [
+      [fresh(), 3],
+      [stale(), 5],
+    ] as const) {
+      const store = memoryStore();
+      let granting = 0;
+      let revoker: ReturnType<typeof peer> | undefined;
+      const harness = setup({
+        store,
+        grant: async () => {
+          granting += 1;
+          if (granting === revokeAt) await revoker?.revoke(scope);
+          return { ...scope };
+        },
+        refresh: async () => ({ secret: 'next', expiresAt: NOW + 10 ** 7 }),
+      });
+      revoker = peer(harness);
+      await seed(harness, material);
+      uses.length = 0;
+      const result = await harness.service.withCredential(scope, use);
+      expect(result).toEqual({ ok: false, code: 'revoked', retryable: false });
+      expect(uses).toEqual([]);
+    }
+  });
+
+  it('revoke needs a grant and writes nothing without one', async () => {
+    const harness = setup({ grant: async () => null });
+    await seed(harness, fresh());
+    const before = JSON.stringify([...harness.data.values()]);
+    expect(await harness.service.revoke(scope)).toEqual({
+      ok: false,
+      code: 'forbidden',
+      retryable: false,
+    });
+    expect(JSON.stringify([...harness.data.values()])).toBe(before);
+  });
+
+  it('overlapping calls on one instance share one refresh', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const harness = setup({
+      refresh: async () => {
+        await gate;
+        return { secret: 'next', expiresAt: NOW + 10 ** 7 };
+      },
+    });
+    await seed(harness, stale());
+    uses.length = 0;
+    const first = harness.service.withCredential(scope, use);
+    const second = harness.service.withCredential(scope, use);
+    await settle();
+    release();
+    expect(await first).toEqual({ ok: true, value: 'used:next' });
+    expect(await second).toEqual({ ok: true, value: 'used:next' });
+    expect(harness.calls.refresh).toBe(1);
+  });
+
+  it.each([
+    ['undefined', undefined],
+    ['a non-object', 'token'],
+    ['a numeric secret', { secret: 4 }],
+    ['an empty secret', { secret: '' }],
+    ['a non-finite expiry', { secret: 'x', expiresAt: Number.NaN }],
+  ])('treats malformed refresh output (%s) as a provider rejection', async (_name, output) => {
+    const harness = setup({ refresh: async () => output as unknown as OutboundMaterial });
+    await seed(harness, stale());
+    uses.length = 0;
+    expect(await harness.service.withCredential(scope, use)).toEqual({
+      ok: false,
+      code: 'provider-rejected',
+      retryable: false,
+    });
+    expect(uses).toEqual([]);
+  });
+
+  it('reads an active record that carries revokedAt as revoked', async () => {
+    const harness = setup();
+    await seed(harness, fresh());
+    for (const entry of harness.data.values())
+      entry.value = { version: 1, state: 'active', material: { secret: 'x' }, revokedAt: 1 };
+    expect(await harness.service.withCredential(scope, use)).toEqual({
+      ok: false,
+      code: 'revoked',
+      retryable: false,
+    });
+  });
+
+  it.each([
+    ['no secret', {}],
+    ['a numeric secret', { secret: 4 }],
+    ['a non-finite expiry', { secret: 'x', expiresAt: Number.POSITIVE_INFINITY }],
+    ['a non-string renewal secret', { secret: 'x', refreshSecret: 3 }],
+  ])('save returns a typed result for malformed material (%s)', async (_name, material) => {
+    const harness = setup();
+    const result = await harness.service.save(scope, material as unknown as OutboundMaterial);
+    expect(result).toEqual({ ok: false, code: 'not-found', retryable: false });
+    expect(harness.data.size).toBe(0);
   });
 });

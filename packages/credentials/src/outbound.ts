@@ -195,17 +195,107 @@ export function createOutboundCredentials(options: OutboundCredentialOptions) {
     return null;
   }
 
+  /** Reads the record again: the same revision, a moved one, or why the record cannot be used. */
+  async function confirm(key: string, revision: string | undefined) {
+    const loaded = await load(key);
+    if (!loaded.ok) return loaded;
+    const blocked = unusable(loaded);
+    if (blocked) return blocked;
+    return loaded.revision === revision ? ('same' as const) : ('moved' as const);
+  }
+
+  /**
+   * The final gate before `use`: the grant still holds, and the record still sits at the revision
+   * the material came from. A revoke that commits after this read is linearized after the dispatch.
+   */
   async function dispatch<Value>(
     material: OutboundMaterial,
+    revision: string | undefined,
+    key: string,
     scope: OutboundScope,
     use: (secret: string) => Promise<Value>,
-  ): Promise<OutboundResult<Value>> {
+  ): Promise<OutboundResult<Value> | 'moved'> {
     if (!(await granted(scope))) return fail('forbidden');
+    const confirmed = await confirm(key, revision);
+    if (confirmed !== 'same') return confirmed;
     try {
       return { ok: true, value: await use(material.secret) };
     } catch {
       return fail('provider-rejected');
     }
+  }
+
+  type Renewal =
+    | { kind: 'material'; material: OutboundMaterial; revision: string | undefined }
+    | { kind: 'failure'; failure: OutboundFailure }
+    | { kind: 'retry' };
+
+  /** One in-flight renewal per connection and revision, so overlapping calls share one refresh. */
+  const renewals = new Map<string, Promise<Renewal>>();
+
+  /**
+   * Renews stale material, or adopts the winner of a lost race. The record is read again, with the
+   * grant checked in between, immediately before the provider is called: a revoke or rotate that
+   * landed since the first read stops the call here.
+   */
+  async function renew(
+    key: string,
+    scope: OutboundScope,
+    revision: string | undefined,
+    current: OutboundMaterial,
+  ): Promise<Renewal> {
+    const failure = (value: OutboundFailure): Renewal => ({ kind: 'failure', failure: value });
+    const second = await confirm(key, revision);
+    if (second !== 'same') return second === 'moved' ? { kind: 'retry' } : failure(second);
+    if (!(await granted(scope))) return failure(fail('forbidden'));
+    const third = await confirm(key, revision);
+    if (third !== 'same') return third === 'moved' ? { kind: 'retry' } : failure(third);
+
+    let next: OutboundMaterial | null;
+    try {
+      next = parseMaterial(await refresh?.({ ...current }, { ...scope }));
+    } catch (error) {
+      return failure(
+        error instanceof ReauthorizeRequired
+          ? fail('expired-reauthorize')
+          : fail('provider-rejected'),
+      );
+    }
+    if (!next) return failure(fail('provider-rejected'));
+    if (!(await granted(scope))) return failure(fail('forbidden'));
+
+    const written = await put(
+      key,
+      { version: 1, state: 'active', material: next, savedAt: now() },
+      revision,
+    );
+    if (written.ok) return { kind: 'material', material: next, revision: written.revision };
+    if (!written.conflict) return failure(storeUnavailable());
+
+    // Another writer moved the record first. Adopt its result only when it is still usable.
+    const winner = await load(key);
+    if (!winner.ok) return failure(winner);
+    const lost = unusable(winner);
+    if (lost) return failure(lost);
+    const adopted = (winner.record as { kind: 'active'; material: OutboundMaterial }).material;
+    if (isStale(adopted)) return failure(conflictLost());
+    return { kind: 'material', material: adopted, revision: winner.revision };
+  }
+
+  function sharedRenewal(
+    key: string,
+    scope: OutboundScope,
+    revision: string | undefined,
+    current: OutboundMaterial,
+  ): Promise<Renewal> {
+    const flight = `${key}|${revision ?? ''}`;
+    const existing = renewals.get(flight);
+    if (existing) return existing;
+    const started = renew(key, scope, revision, current).finally(() => {
+      if (renewals.get(flight) === started) renewals.delete(flight);
+    });
+    renewals.set(flight, started);
+    return started;
   }
 
   /** Runs `use` with the secret of exactly this scope, renewing it first when it is stale. */
@@ -226,64 +316,44 @@ export function createOutboundCredentials(options: OutboundCredentialOptions) {
       const current = (first.record as { kind: 'active'; material: OutboundMaterial }).material;
       if (!(await granted(scope))) return fail('forbidden');
 
-      // Read again just before dispatch or renewal: a revoke or rotate that landed since the first
-      // read must stop this call before any provider sees the secret.
-      const second = await load(key);
-      if (!second.ok) return second;
-      if (second.revision !== first.revision) continue;
-
-      if (!isStale(current)) return dispatch(current, scope, use);
-      if (current.refreshSecret === undefined || !refresh) {
-        if (current.expiresAt !== undefined && current.expiresAt <= now())
-          return fail('expired-reauthorize');
-        return dispatch(current, scope, use);
+      let material = current;
+      let revision = first.revision;
+      if (isStale(current)) {
+        if (current.refreshSecret === undefined || !refresh) {
+          if (current.expiresAt !== undefined && current.expiresAt <= now())
+            return fail('expired-reauthorize');
+        } else {
+          const renewal = await sharedRenewal(key, scope, first.revision, current);
+          if (renewal.kind === 'retry') continue;
+          if (renewal.kind === 'failure') return renewal.failure;
+          ({ material, revision } = renewal);
+        }
       }
 
-      let next: OutboundMaterial | null;
-      try {
-        next = parseMaterial(await refresh({ ...current }, { ...scope }));
-      } catch (error) {
-        return error instanceof ReauthorizeRequired
-          ? fail('expired-reauthorize')
-          : fail('provider-rejected');
-      }
-      if (!next) return fail('provider-rejected');
-      if (!(await granted(scope))) return fail('forbidden');
-
-      const written = await put(
-        key,
-        { version: 1, state: 'active', material: next, savedAt: now() },
-        first.revision,
-      );
-      if (written.ok) return dispatch(next, scope, use);
-      if (!written.conflict) return storeUnavailable();
-
-      // Another writer moved the record first. Adopt its result only when it is still usable.
-      const winner = await load(key);
-      if (!winner.ok) return winner;
-      const lost = unusable(winner);
-      if (lost) return lost;
-      const adopted = (winner.record as { kind: 'active'; material: OutboundMaterial }).material;
-      if (isStale(adopted)) return conflictLost();
-      return dispatch(adopted, scope, use);
+      const result = await dispatch(material, revision, key, scope, use);
+      if (result !== 'moved') return result;
     }
     return conflictLost();
   }
 
-  /** Stores material for a connection, replacing what is there, including a revocation. */
+  /**
+   * Stores material for a connection. A revoked connection stays revoked: `save` never writes over
+   * a tombstone, so a stale caller cannot bring a revoked record back.
+   */
   async function save(
     requested: OutboundScope,
     material: OutboundMaterial,
   ): Promise<OutboundResult<{ revision: string }>> {
     const scope = parseScope(requested);
-    const valid = parseMaterial(material);
-    if (!valid) throw new TypeError('Outbound credential material needs a non-empty secret');
     if (!scope) return fail('forbidden');
+    const valid = parseMaterial(material);
+    if (!valid) return fail('not-found');
     const key = storageKey(scope);
     for (let attempt = 0; attempt < attemptLimit; attempt += 1) {
       if (!(await granted(scope))) return fail('forbidden');
       const loaded = await load(key);
       if (!loaded.ok) return loaded;
+      if (loaded.record?.kind === 'revoked') return fail('revoked');
       if (!(await granted(scope))) return fail('forbidden');
       const written = await put(
         key,
@@ -297,12 +367,12 @@ export function createOutboundCredentials(options: OutboundCredentialOptions) {
   }
 
   /**
-   * Writes a tombstone at a new revision. It needs no grant: a removed grant must not stop a
-   * revocation. A restart reads the tombstone, and a write conditioned on an older revision fails.
+   * Writes a tombstone at a new revision, after checking the grant. A restart reads the tombstone,
+   * and a write conditioned on an older revision fails.
    */
   async function revoke(requested: OutboundScope): Promise<OutboundResult<{ revision: string }>> {
     const scope = parseScope(requested);
-    if (!scope) return fail('forbidden');
+    if (!scope || !(await granted(scope))) return fail('forbidden');
     const key = storageKey(scope);
     for (let attempt = 0; attempt < attemptLimit; attempt += 1) {
       const loaded = await load(key);
