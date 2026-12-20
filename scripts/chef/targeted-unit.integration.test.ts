@@ -51,10 +51,11 @@ afterAll(() => rmSync(temporaryDirectory, { recursive: true, force: true }));
 async function runLane(
   lane: { workspace: string; paths: string[]; config?: string },
   testExit = 0,
+  classify = false,
 ): Promise<{ exitCode: number; calls: Call[]; output: string }> {
   const log = join(temporaryDirectory, `log-${Math.random().toString(36).slice(2)}.jsonl`);
   writeFileSync(log, '');
-  const result = await runWithHangGuard(['bash', scriptPath], {
+  const result = await runWithHangGuard(['bash', scriptPath, ...(classify ? ['--classify'] : [])], {
     cwd: repositoryRoot,
     env: {
       PATH: `${stubDirectory}:${environment['PATH'] ?? ''}`,
@@ -129,6 +130,42 @@ const curatedLane = await runLane({
   workspace: 'components/examples',
   paths: ['browser/fixture-support/fixtures/curated-highlighter/artifacts.test.ts'],
 });
+const rootCuratedLane = await runLane({
+  workspace: '.',
+  paths: [
+    'components/examples/browser/fixture-support/fixtures/curated-highlighter/artifacts.test.ts',
+  ],
+});
+const curatedClassification = await runLane(
+  {
+    workspace: '.',
+    paths: ['components/examples/browser/fixture-support'],
+  },
+  0,
+  true,
+);
+const ordinaryClassification = await runLane(
+  {
+    workspace: 'components/examples',
+    paths: ['src/components/card/card.test.ts'],
+  },
+  0,
+  true,
+);
+const curatedFileClassifications = await Promise.all(
+  [
+    {
+      workspace: '.',
+      paths: [
+        'components/examples/browser/fixture-support/fixtures/curated-highlighter/artifacts.test.ts',
+      ],
+    },
+    {
+      workspace: 'components/examples',
+      paths: ['./browser/fixture-support/fixtures/curated-highlighter/artifacts.test.ts'],
+    },
+  ].map((lane) => runLane(lane, 0, true)),
+);
 const mixedCuratedLane = await runLane({
   workspace: 'components/examples',
   paths: [
@@ -140,6 +177,25 @@ const failingRootLane = await runLane({ workspace: '.', paths: ['a'] }, 1);
 const failingFixtureLane = await runLane(
   { workspace: '.', paths: ['components/examples/browser/fixture-support/scripts/server.test.ts'] },
   1,
+);
+const ignoreDirectory = join(temporaryDirectory, 'selected');
+mkdirSync(join(ignoreDirectory, 'curated-highlighter'), { recursive: true });
+writeFileSync(
+  join(ignoreDirectory, 'curated-highlighter', 'artifacts.test.ts'),
+  "import { test } from 'bun:test'; test('curated', () => { throw new Error('must be excluded'); });\n",
+);
+writeFileSync(
+  join(ignoreDirectory, 'ordinary.test.ts'),
+  "import { test } from 'bun:test'; test('ordinary', () => {});\n",
+);
+const ignoredCurated = await runWithHangGuard(
+  [
+    process.execPath,
+    join(repositoryRoot, 'scripts/bun-test.ts'),
+    '--path-ignore-patterns=**/curated-highlighter/artifacts.test.ts',
+    ignoreDirectory,
+  ],
+  { cwd: repositoryRoot },
 );
 
 describe('targeted-unit.sh', () => {
@@ -206,11 +262,20 @@ describe('targeted-unit.sh', () => {
     const [call] = testCalls(fixtureLane.calls) as [Call];
     expect(call.directory).toBe(repositoryRoot);
     expectDeadline(call);
-    for (const lane of [packageFixtureLane, ...fixtureFolderLanes]) {
+    for (const lane of [packageFixtureLane]) {
       const kinds = lane.calls.map((entry) =>
         entry.kind === 'test' ? 'test' : entry.argumentsList[0]?.split('/').at(-1),
       );
       expect(kinds).toEqual(['prepare-manifest.ts', 'test']);
+    }
+    for (const lane of fixtureFolderLanes) {
+      const kinds = lane.calls.map((entry) =>
+        entry.kind === 'test' ? 'test' : entry.argumentsList[0]?.split('/').at(-1),
+      );
+      expect(kinds).toEqual(['verify-curated-build.ts', 'prepare-manifest.ts', 'test']);
+      expect(testCalls(lane.calls)[0]?.argumentsList).toContain(
+        '--path-ignore-patterns=**/curated-highlighter/artifacts.test.ts',
+      );
     }
     expect(testCalls(packageFixtureLane.calls)[0]?.directory).toBe(
       join(repositoryRoot, 'components/examples'),
@@ -229,12 +294,29 @@ describe('targeted-unit.sh', () => {
     expect(
       curatedLane.calls.some((entry) => entry.argumentsList[0]?.endsWith('prepare-manifest.ts')),
     ).toBe(false);
+    expect(rootCuratedLane.calls.map((entry) => entry.argumentsList[0]?.split('/').at(-1))).toEqual(
+      ['verify-curated-build.ts'],
+    );
+    expect(curatedClassification.output.trim()).toBe('curated=true');
+    expect(ordinaryClassification.output.trim()).toBe('curated=false');
+    expect(curatedClassification.calls).toEqual([]);
+    expect(ordinaryClassification.calls).toEqual([]);
+    for (const result of curatedFileClassifications) {
+      expect(result.output.trim()).toBe('curated=true');
+      expect(result.calls).toEqual([]);
+    }
   });
 
   test('the lane logs the shared deadline for the hosted job log', () => {
     expect(rootLane.output).toContain(
       `::notice::targeted unit lane runs bun test ${TEST_TIMEOUT_ARGUMENT} through scripts/bun-test.ts`,
     );
+  });
+
+  test('a selected parent excludes curated artifacts from the ordinary Bun invocation', () => {
+    expect(ignoredCurated.exitCode).toBe(0);
+    expect(String(ignoredCurated.stderr)).toContain('ordinary');
+    expect(String(ignoredCurated.stderr)).not.toContain('must be excluded');
   });
 
   test('a failing test run fails the lane and skips the fixture verification', () => {

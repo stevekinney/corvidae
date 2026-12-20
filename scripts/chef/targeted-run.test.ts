@@ -933,6 +933,23 @@ describe('the workflow and the manifest', () => {
       expect(workflow).not.toContain(`      ${retired}:`);
   });
 
+  test('the unit lane provisions Chromium from the runner classification', async () => {
+    const workflow = Bun.YAML.parse(
+      await Bun.file(
+        new URL('../../.github/workflows/targeted-checks.yml', import.meta.url),
+      ).text(),
+    ) as { jobs: { unit: { steps: { id?: string; run?: string; if?: string }[] } } };
+    const steps = workflow.jobs.unit.steps;
+    const classify = steps.findIndex(({ id }) => id === 'unit-scope');
+    const install = steps.findIndex(({ run }) =>
+      run?.includes('playwright install --with-deps chromium'),
+    );
+    expect(classify).toBeGreaterThanOrEqual(0);
+    expect(install).toBeGreaterThan(classify);
+    expect(steps[classify]?.run).toContain('targeted-unit.sh --classify');
+    expect(steps[install]?.if).toContain('steps.unit-scope.outputs.curated');
+  });
+
   // The slugs come from the generated manifest the suite reads, not a copy of its fixture roots:
   // a glob of those roots lost `terminal` when the terminal package took over its fixtures.
   test('the slugs are the generated manifest entries, at the path prepare-manifest writes', () => {
