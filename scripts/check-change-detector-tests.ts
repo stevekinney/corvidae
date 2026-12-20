@@ -62,6 +62,8 @@ export const JUSTIFIED_WORKFLOW_TESTS: Readonly<Record<string, string>> = {
     'the candidate preflight selects the same paths for the root lint and type-check as touchesRootTypecheck in focused-checks.ts',
   'scripts/ci-turbo-cache-workflow.test.ts':
     'every job that runs Turborepo restores before and saves after it, and no job deletes the cache',
+  'scripts/workspace-lint-partition.integration.test.ts':
+    'the matrix task union and hashes match Turbo’s full lint and typecheck plan, with heavy compilers isolated',
   'scripts/interborough-homebrew-release-workflow.test.ts':
     'release workflow order: chromium installs after the frozen-lockfile install and before test-installed-release, and the tested-source check precedes the archive digest check (keyed on step and command text, so a rename fails it)',
   'scripts/junit-artifact-paths.test.ts':

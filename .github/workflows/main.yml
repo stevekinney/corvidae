@@ -187,9 +187,31 @@ jobs:
 
   workspaces:
     if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) }}
-    name: Workspace lint and type-check
+    name: Workspace lint and type-check (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: examples
+            tasks: lint typecheck
+            filters: --filter=@lostgradient/examples
+          - name: interborough
+            tasks: lint typecheck
+            filters: --filter=@lostgradient/interborough
+          - name: components-lint
+            tasks: lint
+            filters: --filter=./components/* --filter=!@lostgradient/examples
+          - name: components-typecheck
+            tasks: typecheck
+            filters: --filter=./components/* --filter=!@lostgradient/examples
+          - name: packages
+            tasks: lint typecheck
+            filters: --filter=./packages/*
+          - name: applications-plugins-testing-configuration
+            tasks: lint typecheck
+            filters: --filter=./applications/* --filter=./plugins/* --filter=./testing/* --filter=./configuration/* --filter=!@lostgradient/interborough
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -201,12 +223,10 @@ jobs:
       - run: bun install --frozen-lockfile
       - uses: ./.github/actions/turbo-cache/restore
         with:
-          name: main-workspaces
-      # Lint and type-check start no Bun test worker, so the test pool does not bound them; the
-      # standard runner has 4 vCPUs and 16 GB (public repositories), so four tasks at a time. The
-      # root `turbo.json` caps at 34%, which is one task here and is meant for the shared 12-core
-      # development host.
-      - run: bunx turbo run lint typecheck --continue --concurrency=2
+          name: main-workspaces-${{ matrix.name }}
+      # Examples and Interborough compile on separate runners; each lane bounds concurrent tasks
+      # to two so their compilers fit the runner. Turbo still schedules each lane's prerequisites.
+      - run: bunx turbo run ${{ matrix.tasks }} --continue --concurrency=2 ${{ matrix.filters }}
       - uses: ./.github/actions/turbo-cache/save
         if: ${{ !cancelled() }}
 
