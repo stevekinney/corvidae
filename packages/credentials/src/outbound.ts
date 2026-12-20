@@ -94,7 +94,7 @@ const conflictLost = () => fail('conflict-lost', true);
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 const fieldsOf = <Key extends string>(value: unknown): Partial<Record<Key, unknown>> | null =>
-  typeof value === 'object' && value !== null ? (value as Partial<Record<Key, unknown>>) : null;
+  typeof value === 'object' && value !== null ? value : null;
 
 function parseScope(value: unknown): OutboundScope | null {
   const fields = fieldsOf<keyof OutboundScope>(value);

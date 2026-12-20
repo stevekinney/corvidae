@@ -147,9 +147,11 @@ declare const grants: {
     connectionId: string;
   } | null>;
 };
-declare function renewWithProvider(
-  current: { secret: string; refreshSecret?: string; expiresAt?: number },
-): Promise<{ secret: string; refreshSecret?: string; expiresAt?: number }>;
+declare function renewWithProvider(current: {
+  secret: string;
+  refreshSecret?: string;
+  expiresAt?: number;
+}): Promise<{ secret: string; refreshSecret?: string; expiresAt?: number }>;
 
 const outbound = createOutboundCredentials({
   store,
@@ -159,8 +161,9 @@ const outbound = createOutboundCredentials({
 
 const result = await outbound.withCredential(
   { ownerId: 'owner', workspaceId: 'workspace', provider: 'example', connectionId: 'connection' },
-  async (secret) => fetch('https://provider.example/v1/me', {
-    headers: { authorization: `Bearer ${secret}` },
-  }),
+  async (secret) =>
+    fetch('https://provider.example/v1/me', {
+      headers: { authorization: `Bearer ${secret}` },
+    }),
 );
 ```

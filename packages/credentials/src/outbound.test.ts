@@ -174,7 +174,8 @@ describe('withCredential outcomes (AC1)', () => {
   it('returns revoked after revoke, with zero provider calls', async () => {
     const harness = setup();
     await seed(harness, fresh());
-    expect((await harness.service.revoke(scope)).ok).toBe(true);
+    const revoked = await harness.service.revoke(scope);
+    expect(revoked.ok).toBe(true);
     expect(await harness.service.withCredential(scope, use)).toEqual({
       ok: false,
       code: 'revoked',
@@ -362,7 +363,8 @@ describe('concurrency (AC2)', () => {
     expect(await a.withCredential(scope, use)).toEqual({ ok: true, value: 'used:winner' });
     release();
     expect(await loser).toEqual({ ok: true, value: 'used:winner' });
-    expect((await a.withCredential(scope, use)).ok).toBe(true);
+    const again = await a.withCredential(scope, use);
+    expect(again.ok).toBe(true);
     const stored = JSON.stringify([...store.data.values()]);
     expect(stored).toContain('winner');
     expect(stored).not.toContain('loser');
@@ -522,7 +524,10 @@ describe('concurrency (AC2)', () => {
     const store = memoryStore();
     const first = setup({ store });
     await seed(first, fresh());
-    const staleRevision = (await store.store.read([...store.data.keys()][0]!))!.revision;
+    const key = [...store.data.keys()][0] ?? '';
+    const stale = await store.store.read(key);
+    const staleRevision = stale?.revision;
+    expect(staleRevision).toBeDefined();
     await first.service.revoke(scope);
     const restarted = setup({ store });
     expect(await restarted.service.withCredential(scope, use)).toEqual({
@@ -530,7 +535,6 @@ describe('concurrency (AC2)', () => {
       code: 'revoked',
       retryable: false,
     });
-    const key = [...store.data.keys()][0]!;
     expect(await store.store.write(key, { version: 1 }, staleRevision)).toEqual({
       ok: false,
       reason: 'conflict',
@@ -591,7 +595,7 @@ describe('secret handling (AC3)', () => {
     for (const result of results) {
       expect(result.ok).toBe(false);
       expect(JSON.stringify(result)).not.toContain(SENTINEL);
-      expect(Object.keys(result).sort()).toEqual(['code', 'ok', 'retryable']);
+      expect(Object.keys(result).toSorted()).toEqual(['code', 'ok', 'retryable']);
     }
   });
 
