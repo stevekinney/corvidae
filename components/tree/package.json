@@ -14,6 +14,11 @@
     "./*/examples": "./.metadata/*/examples.json",
     "./*/constraints": "./.metadata/*/constraints.json",
     "./_internal/*": "./src/_internal/*",
+    "./components/*.ts": {
+      "types": "./.types/src/components/*.d.ts",
+      "svelte": "./src/components/*.ts",
+      "default": "./src/components/*.ts"
+    },
     "./components/*": "./src/components/*"
   },
   "scripts": {

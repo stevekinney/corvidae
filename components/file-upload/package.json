@@ -13,6 +13,11 @@
     "./*/variables": "./.metadata/*/variables.json",
     "./*/examples": "./.metadata/*/examples.json",
     "./*/constraints": "./.metadata/*/constraints.json",
+    "./components/*.ts": {
+      "types": "./.types/src/components/*.d.ts",
+      "svelte": "./src/components/*.ts",
+      "default": "./src/components/*.ts"
+    },
     "./components/*": "./src/components/*",
     "./test/*": "./src/test/*"
   },
