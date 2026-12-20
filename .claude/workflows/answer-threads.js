@@ -5,15 +5,13 @@ export const meta = {
   phases: ['triage', 'answer'],
 };
 
-// args: { pr, worktree, round, brief? }. AGENTS.md "Review guidelines" caps review at three rounds
-// and asks for one push per round. This workflow never merges; the coordinator delivers. `brief`
+// args: { pr, worktree, round, brief? }. AGENTS.md "Review guidelines" asks for one push per round.
+// This workflow never merges; the coordinator delivers. `brief`
 // is the issue's brief file (`tmp/chef/briefs/<ID>.md`): the fixer starts fresh, so without the
 // acceptance criteria and any outcome matrix it cannot judge a fix and tends to push nothing.
 // The fixer runs in its own worktree, because the session's worktree guard refuses edits in
 // another one; `worktree` is read-only here. The result's `worktree` is the fixer's, which holds
 // `fixedHead`: the coordinator relaunches deliver.ts with both.
-
-const ROUND_CAP = 3;
 
 const TRIAGE_SCHEMA = {
   type: 'object',
@@ -123,13 +121,6 @@ if (!pr || !worktree || !Number.isInteger(round) || round < 1) {
   log('args must be { pr, worktree, round } with round a positive integer');
   return { round: round || 0, answered: [], fixedHead: null, open: [], error: 'invalid args' };
 }
-if (round > ROUND_CAP) {
-  log(
-    `refusing round ${round}: review is capped at ${ROUND_CAP} rounds; collect leftovers into one follow-up issue`,
-  );
-  return { round, answered: [], fixedHead: null, open: [], error: `round above ${ROUND_CAP}` };
-}
-
 phase('triage');
 log(`PR ${pr}: reading unresolved threads for round ${round}`);
 const triaged = await agent(
@@ -188,7 +179,7 @@ const classFix = classified.repeating.length > 0;
 if (classFix) log(`PR ${pr}: CLASS_FIX for ${classified.repeating.join(', ')}`);
 const answered = await agent(
   [
-    `You run in your own fresh worktree. The branch of pull request ${pr} stays checked out in ${worktree}: never cd there, edit there, or switch to the branch by name. In your worktree read the branch with \`gh pr view ${pr} --json headRefName --jq .headRefName\`, run \`git fetch origin <that branch> && git checkout --detach FETCH_HEAD\` (detached: an earlier round's worktree may still hold a named branch), and confirm \`git rev-parse HEAD\` is ${classified.head}; if it is not, change nothing and return every thread open with that as the reason. Only then run \`bun install --frozen-lockfile\`, so the candidate's own lockfile decides what is installed. Push with \`git push origin HEAD:<that branch>\` (a fast-forward, never a force push). This is review round ${round} of at most ${ROUND_CAP}. Invoke no skills. Never merge and never run deliver.ts.`,
+    `You run in your own fresh worktree. The branch of pull request ${pr} stays checked out in ${worktree}: never cd there, edit there, or switch to the branch by name. In your worktree read the branch with \`gh pr view ${pr} --json headRefName --jq .headRefName\`, run \`git fetch origin <that branch> && git checkout --detach FETCH_HEAD\` (detached: an earlier round's worktree may still hold a named branch), and confirm \`git rev-parse HEAD\` is ${classified.head}; if it is not, change nothing and return every thread open with that as the reason. Only then run \`bun install --frozen-lockfile\`, so the candidate's own lockfile decides what is installed. Push with \`git push origin HEAD:<that branch>\` (a fast-forward, never a force push). This is review round ${round}. Invoke no skills. Never merge and never run deliver.ts.`,
     brief
       ? `Read the issue's brief at ${brief} first: its acceptance criteria and any outcome matrix are what a fix must keep true.`
       : 'No brief was given: read the pull request body for the acceptance criteria before fixing.',
