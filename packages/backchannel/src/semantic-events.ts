@@ -180,7 +180,9 @@ export function semanticObservationKey(
  *   A second, intentional dispatch under the same operation gets a new `observationId`.
  * - Execution attempt: `identity.attempt.id`. A Worker retry changes it and never the dispatch, so
  *   it is excluded from the call key and a replay across attempts resolves the same call.
- * - Stream: `streamId`, the ordering domain for `sequence`. It is part of the call key.
+ * - Stream: `streamId`, the ordering domain for `sequence`. It is part of the call key, so it must
+ *   survive a restart exactly as `observationId` does. A host that rotates `streamId` on restart
+ *   creates a new call; keeping both stable is the host's obligation.
  * - Observation: `semanticObservationKey`. Provisional and committed events share it.
  * - Event: `eventId`, deduplicated by `semanticEventKey`. A retransmission keeps it; the provisional
  *   and committed events of one call differ.
@@ -192,9 +194,13 @@ export function semanticObservationKey(
  */
 export function semanticModelCallKey(
   producerScope: string,
-  event: Pick<SemanticEvent, 'streamId' | 'observationId'>,
+  event: Pick<SemanticEvent, 'streamId' | 'observationId'> & { readonly kind?: 'model' },
 ): string {
-  return semanticObservationKey(producerScope, { ...event, kind: 'model' });
+  return semanticObservationKey(producerScope, {
+    streamId: event.streamId,
+    observationId: event.observationId,
+    kind: 'model',
+  });
 }
 
 /**
@@ -202,31 +208,42 @@ export function semanticModelCallKey(
  * neither match the call to a prior dispatch nor treat the gap as permission to dispatch again.
  */
 export type SemanticModelCallResolution =
-  | { readonly status: 'identified'; readonly callKey: string }
+  | {
+      readonly status: 'identified';
+      readonly callKey: string;
+      readonly dispatchAuthorized: false;
+    }
   | {
       readonly status: 'ambiguous';
-      readonly reason: 'missing-dispatch-identity';
+      readonly reason: 'missing-dispatch-identity' | 'missing-stream-identity' | 'not-a-model-call';
       readonly dispatchAuthorized: false;
     };
 
-/** Resolve a call key, or report an ambiguous call without authorizing another dispatch. */
+/**
+ * Resolve a call key, or report an ambiguous call. The resolver never authorizes a dispatch: a new
+ * attempt, a missing identifier or a non-model event all yield `dispatchAuthorized: false`.
+ */
 export function semanticModelCallResolution(
   producerScope: string,
-  event: { readonly streamId: string; readonly observationId?: string | undefined },
+  event: {
+    readonly kind?: string | undefined;
+    readonly streamId?: string | undefined;
+    readonly observationId?: string | undefined;
+  },
 ): SemanticModelCallResolution {
-  if (!event.observationId) {
-    return {
-      status: 'ambiguous',
-      reason: 'missing-dispatch-identity',
-      dispatchAuthorized: false,
-    };
-  }
+  const ambiguous = (
+    reason: 'missing-dispatch-identity' | 'missing-stream-identity' | 'not-a-model-call',
+  ) => ({ status: 'ambiguous' as const, reason, dispatchAuthorized: false as const });
+  if (event.kind !== undefined && event.kind !== 'model') return ambiguous('not-a-model-call');
+  if (!event.streamId) return ambiguous('missing-stream-identity');
+  if (!event.observationId) return ambiguous('missing-dispatch-identity');
   return {
     status: 'identified',
     callKey: semanticModelCallKey(producerScope, {
       streamId: event.streamId,
       observationId: event.observationId,
     }),
+    dispatchAuthorized: false,
   };
 }
 

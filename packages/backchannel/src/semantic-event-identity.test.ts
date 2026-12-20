@@ -10,13 +10,19 @@ import {
 
 import fixtures from './__fixtures__/semantic-events-v1.json';
 
-const provisional = SemanticEventSchema.parse(fixtures[0]);
-const committed = SemanticEventSchema.parse(fixtures[1]);
+function parseModelEvent(fixture: unknown) {
+  const event = SemanticEventSchema.parse(fixture);
+  if (event.kind !== 'model') throw new Error('Expected a model fixture.');
+  return event;
+}
+
+const provisional = parseModelEvent(fixtures[0]);
+const committed = parseModelEvent(fixtures[1]);
 
 /** A model event inside one operation and one exact execution, as a Worker attempt reports it. */
 function withAttemptAndOperation(attemptId: string) {
   const toolEvent = SemanticEventSchema.parse(fixtures[2]);
-  return SemanticEventSchema.parse({
+  return parseModelEvent({
     ...provisional,
     identity: {
       ...toolEvent.identity,
@@ -59,7 +65,7 @@ describe('model call identity', () => {
 
   test('a replay across Worker attempts resolves the same call', () => {
     const dispatch = withAttemptAndOperation('attempt-1');
-    const replay = SemanticEventSchema.parse({
+    const replay = parseModelEvent({
       ...dispatch,
       eventId: 'retry-event',
       identity: {
@@ -75,7 +81,7 @@ describe('model call identity', () => {
 
   test('a second billable dispatch under the same operation cannot collide', () => {
     const dispatch = withAttemptAndOperation('attempt-1');
-    const second = SemanticEventSchema.parse({ ...dispatch, observationId: 'second-dispatch' });
+    const second = parseModelEvent({ ...dispatch, observationId: 'second-dispatch' });
     expect(second.identity.operation).toEqual(dispatch.identity.operation);
     expect(semanticModelCallKey('producer', second)).not.toBe(
       semanticModelCallKey('producer', dispatch),
@@ -122,6 +128,63 @@ describe('model call identity', () => {
     expect(semanticModelCallResolution('producer', provisional)).toEqual({
       status: 'identified',
       callKey: semanticModelCallKey('producer', provisional),
+      dispatchAuthorized: false,
     });
+  });
+
+  test('a call resumed after a host restart resolves the same call key and resolution', () => {
+    const beforeRestart = semanticModelCallResolution('producer', provisional);
+    const afterRestart = semanticModelCallResolution('producer', {
+      kind: 'model',
+      streamId: provisional.streamId,
+      observationId: provisional.observationId,
+    });
+    expect(afterRestart).toEqual(beforeRestart);
+    expect(beforeRestart.status).toBe('identified');
+  });
+
+  test('a host that rotates streamId on restart creates a new call', () => {
+    expect(semanticModelCallKey('producer', { streamId: 's1', observationId: 'gen-7' })).not.toBe(
+      semanticModelCallKey('producer', { streamId: 's2', observationId: 'gen-7' }),
+    );
+  });
+
+  test('a missing stream identity is ambiguous and never authorizes a dispatch', () => {
+    for (const streamId of [undefined, '']) {
+      expect(semanticModelCallResolution('producer', { streamId, observationId: 'gen-7' })).toEqual(
+        {
+          status: 'ambiguous',
+          reason: 'missing-stream-identity',
+          dispatchAuthorized: false,
+        },
+      );
+    }
+  });
+
+  test('an event that is not a model call is ambiguous and never authorizes a dispatch', () => {
+    const tool = SemanticEventSchema.parse(fixtures[2]);
+    expect(semanticModelCallResolution('producer', tool)).toEqual({
+      status: 'ambiguous',
+      reason: 'not-a-model-call',
+      dispatchAuthorized: false,
+    });
+    // @ts-expect-error a tool event is not a model call and has no call key
+    semanticModelCallKey('producer', tool);
+  });
+
+  test('a new attempt never yields dispatch authorization beyond the original call', () => {
+    const original = withAttemptAndOperation('attempt-1');
+    const newAttempt = withAttemptAndOperation('attempt-2');
+    expect(newAttempt.identity.attempt?.id).not.toBe(original.identity.attempt?.id);
+    const first = semanticModelCallResolution('producer', original);
+    const second = semanticModelCallResolution('producer', newAttempt);
+    expect(second).toEqual(first);
+    expect(second.dispatchAuthorized).toBe(false);
+    const unidentified = semanticModelCallResolution('producer', {
+      kind: 'model',
+      streamId: newAttempt.streamId,
+    });
+    expect(unidentified.status).toBe('ambiguous');
+    expect(unidentified.dispatchAuthorized).toBe(false);
   });
 });
