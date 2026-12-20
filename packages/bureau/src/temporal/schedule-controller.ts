@@ -172,6 +172,7 @@ export async function bureauScheduleController(start: ScheduleControllerStart): 
       // The `.then` only records the end; the loop takes it as a step of its own.
       void bureauAwaitScheduledRun({ scope: identity.scope, runId }).then((end) => {
         ends.push({ runId, end });
+        return undefined;
       });
     }
   };
@@ -206,9 +207,11 @@ export async function bureauScheduleController(start: ScheduleControllerStart): 
     void starting().then(
       (result) => {
         flight.result = result;
+        return undefined;
       },
       (error: unknown) => {
         flight.result = { outcome: 'not-started', reason: messageOf(error), blockingEnded: false };
+        return undefined;
       },
     );
   };

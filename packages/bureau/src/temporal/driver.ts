@@ -515,7 +515,7 @@ export function createTemporalBureauExecution({
   }
   /** The recorder of occurrences each Bureau built with this execution attached, by its scope. */
   const recorders = new Map<string, (occurrence: ScheduleOccurrenceRecord) => Promise<void>>();
-  const execution = (scope: string): AgentExecutionDriver => {
+  const createExecution = (scope: string): AgentExecutionDriver => {
     const workflows = client.workflow;
     const contexts = createTemporalContexts({ scope, client, taskQueue });
     const goals = createTemporalGoals({
@@ -1592,8 +1592,8 @@ export function createTemporalBureauExecution({
     scheduledStarts.set(driver, startOccurrence);
     return driver;
   };
-  scheduleRecorders.set(execution, recorders);
-  return execution;
+  scheduleRecorders.set(createExecution, recorders);
+  return createExecution;
 }
 
 /** The recorders of occurrences of each execution {@link createTemporalBureauExecution} built. */

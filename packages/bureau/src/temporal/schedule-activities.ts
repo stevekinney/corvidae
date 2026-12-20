@@ -118,7 +118,8 @@ export function createScheduleActivities(
       } catch (error) {
         return await endOfFailure(error, async () => {
           try {
-            return (await handle.describe()).status.name;
+            const description = await handle.describe();
+            return description.status.name;
           } catch {
             return undefined;
           }

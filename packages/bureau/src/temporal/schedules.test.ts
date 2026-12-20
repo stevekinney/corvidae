@@ -7,6 +7,7 @@
  */
 import { afterEach, describe, expect, it, setSystemTime } from 'bun:test';
 
+import { rejectionOf } from '@lostgradient/testing';
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import type { Storage } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -569,11 +570,12 @@ describe('a transition of a schedule on Temporal, recorded as on Weft', () => {
     }
     const second = await open(storage);
     try {
+      const schedule = await second.bureau.schedules.get(created!.id);
       return {
         answered,
         before,
         after: await eventKinds(second.bureau.schedules, created!.id),
-        status: (await second.bureau.schedules.get(created!.id))?.status,
+        status: schedule?.status,
         pending: await pendingTransitions(second),
       };
     } finally {
@@ -660,11 +662,12 @@ describe('a transition of a schedule on Temporal, recorded as on Weft', () => {
         spec: '15m',
         principal: OWNER.alice,
       });
-      await expect(opened.bureau.schedules.pause(created!.id)).rejects.toThrow();
+      expect(await rejectionOf(opened.bureau.schedules.pause(created!.id))).toBeInstanceOf(Error);
+      const schedule = await opened.bureau.schedules.get(created!.id);
       return {
         events: await eventKinds(opened.bureau.schedules, created!.id),
         pending: await pendingTransitions(opened),
-        status: (await opened.bureau.schedules.get(created!.id))?.status,
+        status: schedule?.status,
       };
     } finally {
       await opened.dispose();

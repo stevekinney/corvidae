@@ -12,7 +12,7 @@
  */
 import assert from 'node:assert/strict';
 
-import { createBureau, type Bureau } from '@lostgradient/bureau';
+import { createBureau, type AgentDefinitions, type Bureau } from '@lostgradient/bureau';
 import {
   createTemporalBureauExecution,
   createTemporalSessionActivities,
@@ -88,7 +88,7 @@ const names = Object.keys(generators);
 
 /** A Weft-backed Bureau, whose schedules fire only when this scenario calls `maintain`. */
 function weftBureau() {
-  return createBureau({
+  return createBureau<AgentDefinitions>({
     id: 'corvidae-weft-schedules',
     agents: Object.fromEntries(
       names.map((name) => [
@@ -161,7 +161,7 @@ const worker = () =>
   });
 
 function temporalBureau(id = 'corvidae-temporal-schedules') {
-  return createBureau({
+  return createBureau<AgentDefinitions>({
     id,
     agents: Object.fromEntries(
       names.map((name) => [
@@ -274,15 +274,16 @@ async function transcriptOf(
         if (key in shown) shown[key] = runOf(shown[key]);
       }
       for (const key of ['occurrence', 'windowStart'] as const) {
-        if (typeof shown[key] === 'number') shown[key] = (shown[key] as number) - base;
+        if (typeof shown[key] === 'number') shown[key] = shown[key] - base;
       }
       if (typeof windowEnd === 'number' && typeof fields['windowStart'] === 'number') {
         shown['windowEndsAfterTheLimit'] = windowEnd - fields['windowStart'] >= LATE_BY;
       }
       return shown;
     });
-  const listed = (await bureau.durableEngine()?.list())?.items ?? [];
   const engine = bureau.durableEngine();
+  const page = await engine?.list();
+  const listed = page?.items ?? [];
   const tickStates = await Promise.all(
     listed.filter(({ id }) => id.startsWith('schedule-tick:')).map(({ id }) => engine?.get(id)),
   );
@@ -297,14 +298,15 @@ async function transcriptOf(
         return [`missed-runs from ${tick.since - base}`];
       return [];
     })
-    .sort();
+    .toSorted();
   return { events, audit, ticks };
 }
 
 /** The tick runs `bureau` started. */
 async function tickCount(bureau: Bureau) {
   const engine = bureau.durableEngine();
-  const listed = (await engine?.list())?.items ?? [];
+  const page = await engine?.list();
+  const listed = page?.items ?? [];
   const ticks = await Promise.all(
     listed.filter(({ id }) => id.startsWith('schedule-tick:')).map(({ id }) => engine?.get(id)),
   );
@@ -396,7 +398,7 @@ async function lateOnWeft() {
       async () => {
         const transcript = await transcriptOf(bureau, heard, late.id, late.nextFireAt!);
         return (
-          transcript.events.some((event) => event.type === 'schedule.missed') &&
+          transcript.events.some((event) => event['type'] === 'schedule.missed') &&
           transcript.ticks.includes('missed-runs from 0')
         );
       },
@@ -442,8 +444,10 @@ async function occurrencesOnTemporal() {
         assert(created !== undefined);
         await skipTo(created.nextFireAt!);
         await waitUntil(
-          async () =>
-            (await controllerRecord(created.id)).schedule.lastFireAt === created.nextFireAt,
+          async () => {
+            const record = await controllerRecord(created.id);
+            return record.schedule.lastFireAt === created.nextFireAt;
+          },
           {
             message: `the ${label} occurrence`,
           },
@@ -492,7 +496,10 @@ async function occurrencesOnTemporal() {
     const returning = await worker();
     await returning.runUntil(async () => {
       await waitUntil(
-        async () => (await controllerRecord(late.id)).schedule.missedFireCount === 1,
+        async () => {
+          const record = await controllerRecord(late.id);
+          return record.schedule.missedFireCount === 1;
+        },
         {
           message: 'the late occurrence to be missed',
         },
@@ -523,7 +530,10 @@ async function unstartableOn(
     assert(startedContext.status === 'admitted');
     const contextId = startedContext.reference.session.id;
     await waitUntil(
-      async () => (await bureau.tasks.get(startedContext.reference.run.id))?.status === 'completed',
+      async () => {
+        const task = await bureau.tasks.get(startedContext.reference.run.id);
+        return task?.status === 'completed';
+      },
       {
         message: 'the context to settle',
       },
@@ -645,7 +655,8 @@ async function wedge() {
       const read = await bureau.schedules.get(created.id);
       assert.equal(read?.lastFireAt, created.nextFireAt);
       assert.equal(await bureau.schedules.cancel(created.id), true);
-      assert.equal((await bureau.schedules.get(created.id))?.status, 'cancelled');
+      const cancelled = await bureau.schedules.get(created.id);
+      assert.equal(cancelled?.status, 'cancelled');
     });
   } finally {
     await bureau.dispose();
@@ -658,21 +669,21 @@ async function originsOn(bureau: Bureau, scheduleId: string, ids: readonly strin
   assert(tasks.every((task) => task !== undefined && task !== null));
   return tasks
     .map((task) => {
-      const origin = task!.origin as {
+      const origin = task.origin as {
         kind: string;
         scheduleId?: string;
         fireId?: string;
         manual?: boolean;
       };
       return {
-        actor: task!.actor,
+        actor: task.actor,
         kind: origin.kind,
         names: origin.scheduleId === scheduleId,
-        fireIsTask: origin.fireId === task!.id,
+        fireIsTask: origin.fireId === task.id,
         manual: origin.manual,
       };
     })
-    .sort((left, right) => Number(left.manual === true) - Number(right.manual === true));
+    .toSorted((left, right) => Number(left.manual === true) - Number(right.manual === true));
 }
 
 /** A cadence occurrence's task and a run-now's, listed by origin on both engines. */
@@ -688,12 +699,14 @@ async function origin() {
     });
     assert(created !== undefined);
     await weft.maintain(created.nextFireAt!);
-    const fire = (await weft.tasks.workflows())?.items.find((run) => run.type === 'agentRun');
+    const page = await weft.tasks.workflows();
+    const fire = page?.items.find((run) => run.type === 'agentRun');
     assert(fire !== undefined);
     note(`origin fire ${fire.id} started, model calls ${asked['weft:reporter'] ?? 0}`);
     await waitUntil(
       async () => {
-        return (await weft.tasks.get(fire.id))?.status === 'completed';
+        const task = await weft.tasks.get(fire.id);
+        return task?.status === 'completed';
       },
       { message: 'the Weft cadence occurrence to complete' },
     );
@@ -702,7 +715,10 @@ async function origin() {
     note('origin Weft manual started');
     assert(manualFire?.outcome === 'started');
     await waitUntil(
-      async () => (await weft.tasks.get(manualFire.workflowId))?.status === 'completed',
+      async () => {
+        const task = await weft.tasks.get(manualFire.workflowId);
+        return task?.status === 'completed';
+      },
       {
         message: 'the manual Weft occurrence to complete',
       },
@@ -725,7 +741,10 @@ async function origin() {
       });
       assert(created !== undefined);
       await waitUntil(
-        async () => (await controllerRecord(created.id)).schedule.lastFireAt !== undefined,
+        async () => {
+          const record = await controllerRecord(created.id);
+          return record.schedule.lastFireAt !== undefined;
+        },
         {
           message: 'the first occurrence',
         },
@@ -744,9 +763,11 @@ async function origin() {
       const manual = await bureau.schedules.runNow(created.id);
       assert(manual?.outcome === 'started');
       await waitUntil(
-        async () =>
-          (await bureau.tasks.get(cadence))?.status === 'completed' &&
-          (await bureau.tasks.get(manual.workflowId))?.status === 'completed',
+        async () => {
+          const cadenceTask = await bureau.tasks.get(cadence);
+          const manualTask = await bureau.tasks.get(manual.workflowId);
+          return cadenceTask?.status === 'completed' && manualTask?.status === 'completed';
+        },
         { message: 'the occurrences to complete' },
       );
       onTemporal = await originsOn(bureau, created.id, [cadence, manual.workflowId]);
