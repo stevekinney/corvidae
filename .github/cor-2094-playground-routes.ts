@@ -13,7 +13,8 @@ try {
   const browser = await chromium.launch();
   try {
     for (const slug of ['copyable-value', 'guidance-region', 'markdown-field']) {
-      const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+      const page = await context.newPage();
       const errors: string[] = [];
       page.on('pageerror', (error: Error) => errors.push(error.stack ?? error.message));
       page.on('console', (event: { type(): string; text(): string }) => {
@@ -32,13 +33,14 @@ try {
         } catch (error) {
           readiness = String(error);
         }
+        await Bun.write(join(output, `${slug}-page.json`), JSON.stringify({ sha, slug, status: response?.status(), readiness, errors }, null, 2));
         const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
         const targets = violations.map(({ id, nodes }: { id: string; nodes: Array<{ html: string; target: unknown; failureSummary?: string }> }) => ({ id, nodes: nodes.map(({ html, target, failureSummary }) => ({ html, target, failureSummary })) }));
         await Bun.write(join(output, `${slug}.json`), JSON.stringify({ sha, slug, status: response?.status(), readiness, errors, targets }, null, 2));
         await page.screenshot({ path: join(output, `${slug}.png`) });
         await Bun.write(join(output, `${slug}.html`), await page.content());
       } finally {
-        await page.close();
+        await context.close();
       }
     }
   } finally {
