@@ -13,7 +13,11 @@
   let anchor: HTMLElement;
 </script>
 
-<GuidanceRegion {claims} version="1.0.0" anchorResolver={() => anchor}>
+<GuidanceRegion
+  {claims}
+  version="1.0.0"
+  anchorResolver={() => anchor?.querySelector('button') ?? null}
+>
   {#snippet children()}
     {@const guidance = useGuidance()}
     <!-- The surface claims its guidance once it has mounted, so the guidance is on screen at rest;

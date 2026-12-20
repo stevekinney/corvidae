@@ -16,6 +16,14 @@ const css = await Bun.file(new URL('./copyable-value.css', import.meta.url)).tex
 
 const ADDRESS = 'https://example.com/triggers/nightly-digest';
 
+test('the inline copy control stays inside a paragraph when its markup is parsed', () => {
+  const { container } = render(CopyableValue, { props: { value: ADDRESS } });
+  const parsed = new DOMParser().parseFromString(`<p>${container.innerHTML}</p>`, 'text/html');
+  const paragraph = parsed.querySelector('p');
+  expect(paragraph?.querySelector('.cinder-copyable-value [role="status"]')?.tagName).toBe('SPAN');
+  expect(paragraph?.querySelector('button')).not.toBeNull();
+});
+
 let originalClipboard: Clipboard | undefined;
 let written: string[] = [];
 

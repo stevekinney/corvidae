@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { toMountProps } from './component-page-live-preview.ts';
 import { buildPlaygroundModel, buildSnippet } from './component-page-playground.ts';
 import { previewRecipeFor } from './component-page-preview-recipes.ts';
 import type { ComponentManifest, ObjectShape, PropManifest } from './types.ts';
@@ -27,6 +28,17 @@ test.each(['audio-player', 'video-player', 'video-thumbnail'])(
 );
 
 describe('buildPlaygroundModel', () => {
+  test('seeds the MarkdownField preview with an accessible label', () => {
+    const model = buildPlaygroundModel({
+      ...manifest([{ name: 'label', control: { kind: 'text' }, bindable: false, optional: true }]),
+      name: 'MarkdownField',
+      kebabName: 'markdown-field',
+    });
+    expect(model.controls).toContainEqual(
+      expect.objectContaining({ name: 'label', value: 'Notes' }),
+    );
+    expect(toMountProps(model.controls, {})).toMatchObject({ label: 'Notes' });
+  });
   test('classifies boolean/select/text/number props into controls', () => {
     const model = buildPlaygroundModel(
       manifest([

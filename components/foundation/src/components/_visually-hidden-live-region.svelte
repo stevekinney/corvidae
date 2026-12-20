@@ -110,11 +110,11 @@
      changing `priority` after mount is generally unreliable (ATs cache live-region
      type at registration), but `priority` is expected to be a static configuration
      prop, not reactive data. -->
-<div
+<span
   role={priority === 'assertive' ? 'alert' : 'status'}
   aria-live={priority === 'assertive' ? 'assertive' : 'polite'}
   aria-atomic="true"
   class={classNames('cinder-sr-only', className)}
 >
   {rendered}
-</div>
+</span>
