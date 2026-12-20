@@ -27,8 +27,8 @@ try {
           assert.ok(response?.ok(), 'ApprovalGroup documentation page did not load');
           const group = page.locator('.cinder-approval-group').filter({ hasText: 'Share the weekly report?' }).first();
           await group.getByRole('heading', { name: '2 approvals waiting', exact: true }).waitFor();
-          await group.getByText('Archive the previous summary?', { exact: true }).waitFor();
-          await group.getByText('Share the weekly report?', { exact: true }).waitFor();
+          await group.getByRole('heading', { name: 'Archive the previous summary?', exact: true }).waitFor();
+          await group.getByRole('heading', { name: 'Share the weekly report?', exact: true }).waitFor();
           assert.equal(await group.getByRole('button', { name: 'Deny', exact: true }).count(), 2);
           await page.evaluate(async () => { await document.fonts.ready; });
           const name = `${colorScheme}-${width}.png`;
