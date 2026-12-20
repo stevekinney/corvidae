@@ -17,7 +17,9 @@ import { componentSlug } from './visual-diff.ts';
 
 const applicationFixtures = 'testing/browser-fixtures/src/app-fixture-declarations.ts';
 const applicationFixturePath =
-  /^(?:testing\/browser-fixtures\/src\/fixtures\/|components\/(?:chat|editor|terminal)\/browser\/fixtures\/)([\w-]+)\.svelte$/;
+  /^(?:testing\/browser-fixtures\/src\/fixtures\/|(?:components|packages)\/[^/]+\/browser\/fixtures\/)([\w-]+)\.svelte$/;
+const packageDeclarationsPath =
+  /^(?:components|packages)\/[^/]+\/browser\/fixture-declarations\.ts$/;
 const componentFixturePath =
   /^components\/(?:[\w-]+\/src\/components|chat\/src\/lib\/components)\/([\w-]+)\/\1-fixtures\.ts$/;
 
@@ -142,7 +144,33 @@ export function fixtureSlugsAtRevision(
       slugs.add(name);
     }
   } else if (applicationHosts.size > 0) {
-    throw new Error(`Missing application fixture declarations at ${sha}`);
+    const declarations = [...paths].filter((path) => packageDeclarationsPath.test(path));
+    if (declarations.length === 0)
+      throw new Error(`Missing application fixture declarations at ${sha}`);
+    const sources = new Map<string, string>();
+    const read = (path: string) => {
+      if (!paths.has(path)) throw new Error(`Missing fixture declaration file ${path} at ${sha}`);
+      if (!sources.has(path)) sources.set(path, readGit(runner, ['show', `${sha}:${path}`], cwd));
+      return sources.get(path)!;
+    };
+    for (const path of declarations) {
+      const source = ts.createSourceFile(path, read(path), ts.ScriptTarget.Latest, true);
+      for (const statement of source.statements) {
+        if (
+          !ts.isVariableStatement(statement) ||
+          !statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+        )
+          continue;
+        for (const declaration of statement.declarationList.declarations) {
+          if (!ts.isIdentifier(declaration.name)) continue;
+          for (const name of applicationFixtureNames(path, declaration.name.text, read, false)) {
+            if (!applicationHosts.has(name))
+              throw new Error(`Missing application fixture host ${name} at ${sha}`);
+            slugs.add(name);
+          }
+        }
+      }
+    }
   }
   return slugs;
 }
