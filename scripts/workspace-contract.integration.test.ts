@@ -715,6 +715,10 @@ describe('internal workspace architecture', () => {
       ).toEqual([]);
       if (isComponentLibrary) {
         expect(Object.keys(sourceExports).length, library).toBeGreaterThan(0);
+        if (cinderFamilies.includes(library)) {
+          // The general source wildcard would otherwise win for Cinder's declaration reexports.
+          expect(typeof sourceExports['./components/*.ts'], library).toBe('object');
+        }
         for (const [subpath, target] of Object.entries(sourceExports)) {
           if (isMetadataExport(subpath, target)) continue;
           // A stylesheet a component library republishes is an asset, not a typed source module.
