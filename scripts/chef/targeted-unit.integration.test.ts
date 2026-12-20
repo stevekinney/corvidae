@@ -107,9 +107,34 @@ const fixtureLane = await runLane({
   workspace: '.',
   paths: ['components/examples/browser/fixture-support/scripts/server.test.ts'],
 });
+const packageFixtureLane = await runLane({
+  workspace: 'components/examples',
+  paths: ['browser/fixture-support/scripts/server.test.ts'],
+});
+const ordinaryExamplesLane = await runLane({
+  workspace: 'components/examples',
+  paths: ['src/components/card/card.test.ts'],
+});
+const fixtureFolderLanes = await Promise.all(
+  [
+    { workspace: '.', paths: ['./components/examples/browser/fixture-support/'] },
+    { workspace: '.', paths: ['components/examples/browser'] },
+    { workspace: '.', paths: ['.'] },
+    { workspace: 'components/examples', paths: ['./browser/fixture-support'] },
+    { workspace: 'components/examples', paths: ['browser'] },
+    { workspace: 'components/examples', paths: ['.'] },
+  ].map((lane) => runLane(lane)),
+);
 const curatedLane = await runLane({
   workspace: 'components/examples',
   paths: ['browser/fixture-support/fixtures/curated-highlighter/artifacts.test.ts'],
+});
+const mixedCuratedLane = await runLane({
+  workspace: 'components/examples',
+  paths: [
+    './browser/fixture-support/fixtures/curated-highlighter/artifacts.test.ts',
+    './browser/fixture-support/scripts/server.test.ts',
+  ],
 });
 const failingRootLane = await runLane({ workspace: '.', paths: ['a'] }, 1);
 const failingFixtureLane = await runLane(
@@ -181,11 +206,29 @@ describe('targeted-unit.sh', () => {
     const [call] = testCalls(fixtureLane.calls) as [Call];
     expect(call.directory).toBe(repositoryRoot);
     expectDeadline(call);
+    for (const lane of [packageFixtureLane, ...fixtureFolderLanes]) {
+      const kinds = lane.calls.map((entry) =>
+        entry.kind === 'test' ? 'test' : entry.argumentsList[0]?.split('/').at(-1),
+      );
+      expect(kinds).toEqual(['prepare-manifest.ts', 'test']);
+    }
+    expect(testCalls(packageFixtureLane.calls)[0]?.directory).toBe(
+      join(repositoryRoot, 'components/examples'),
+    );
+    expect(ordinaryExamplesLane.calls.map((entry) => entry.kind)).toEqual(['test']);
+    expect(
+      mixedCuratedLane.calls.map((entry) =>
+        entry.kind === 'test' ? 'test' : entry.argumentsList[0]?.split('/').at(-1),
+      ),
+    ).toEqual(['verify-curated-build.ts', 'prepare-manifest.ts', 'test']);
     expect(
       curatedLane.calls.some((entry) =>
         entry.argumentsList[0]?.endsWith('verify-curated-build.ts'),
       ),
     ).toBe(true);
+    expect(
+      curatedLane.calls.some((entry) => entry.argumentsList[0]?.endsWith('prepare-manifest.ts')),
+    ).toBe(false);
   });
 
   test('the lane logs the shared deadline for the hosted job log', () => {

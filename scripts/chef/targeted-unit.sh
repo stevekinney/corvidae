@@ -9,14 +9,21 @@ bun_test() { bun "$runner" "$@"; }
 bun -e 'import { TEST_TIMEOUT_ARGUMENT } from "./scripts/test-deadlines.ts"; console.log(`::notice::targeted unit lane runs bun test ${TEST_TIMEOUT_ARGUMENT} through scripts/bun-test.ts`);'
 reporter=(--reporter=junit "--reporter-outfile=$RUNNER_TEMP/ci-replay-junit-raw.xml")
 
+needs_fixture_manifest() {
+  local path="${1#./}"
+  path="${path%/}"
+  case "$UNIT_WORKSPACE:$path" in
+    .:|.:.|.:components|.:components/examples|.:components/examples/browser|.:components/examples/browser/fixture-support|.:components/examples/browser/fixture-support/*|components/examples:|components/examples:.|components/examples:browser|components/examples:browser/fixture-support|components/examples:browser/fixture-support/*) return 0 ;;
+  esac
+  return 1
+}
+
 if [ "$UNIT_WORKSPACE" = . ]; then
   for path in "${paths[@]}"; do
-    case "$path" in
-      components/examples/browser/fixture-support/*)
-        bun components/examples/browser/fixture-support/scripts/prepare-manifest.ts
-        break
-        ;;
-    esac
+    if needs_fixture_manifest "$path"; then
+      bun components/examples/browser/fixture-support/scripts/prepare-manifest.ts
+      break
+    fi
   done
   bun_test "${reporter[@]}" "${paths[@]}"
   exit
@@ -25,7 +32,7 @@ if [ "$UNIT_WORKSPACE" = components/examples ]; then
   remaining=()
   curated=0
   for path in "${paths[@]}"; do
-    case "$path" in
+    case "${path#./}" in
       browser/fixture-support/fixtures/curated-highlighter|browser/fixture-support/fixtures/curated-highlighter/*) curated=1 ;;
       *) remaining+=("$path") ;;
     esac
@@ -35,6 +42,12 @@ if [ "$UNIT_WORKSPACE" = components/examples ]; then
     paths=("${remaining[@]}")
     if [ "${#paths[@]}" = 0 ]; then exit; fi
   fi
+  for path in "${paths[@]}"; do
+    if needs_fixture_manifest "$path"; then
+      bun components/examples/browser/fixture-support/scripts/prepare-manifest.ts
+      break
+    fi
+  done
 fi
 cd "$UNIT_WORKSPACE"
 config=()
