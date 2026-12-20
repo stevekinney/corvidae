@@ -16,7 +16,7 @@ import { preparePlaygroundMetadata } from '../testing/testing/src/browser/playgr
 import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
 
-const coldAndRepeated = await outcomeOf(async () => {
+async function checkIsolatedRepository(remoteUrl: string): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), 'playground-metadata-'));
   try {
     const terminal = join(root, 'packages/terminal');
@@ -72,15 +72,42 @@ const coldAndRepeated = await outcomeOf(async () => {
     );
     symlinkSync('../turbo/bin/turbo', join(root, 'node_modules/.bin/turbo'));
     const manifest = join(terminal, '.metadata/components.json');
+    const environment = {
+      ...process.env,
+      TURBO_API: remoteUrl,
+      TURBO_TOKEN: 'fixture-cache-token',
+      TURBO_TEAM: 'team_fixture',
+      TURBO_CACHE: 'local:rw',
+      TURBO_CACHE_DIR: join(root, '.turbo/cache'),
+    };
     expect(existsSync(manifest)).toBe(false);
-    await preparePlaygroundMetadata(root);
+    await preparePlaygroundMetadata(root, environment);
     expect(existsSync(manifest)).toBe(true);
     rmSync(join(terminal, '.metadata'), { recursive: true });
-    await preparePlaygroundMetadata(root);
+    await preparePlaygroundMetadata(root, environment);
     expect(existsSync(manifest)).toBe(true);
     expect(readFileSync(join(root, 'runs'), 'utf8')).toBe('run\n');
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const coldAndRepeated = await outcomeOf(async () => {
+  const remoteRequests: string[] = [];
+  const remote = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const path = new URL(request.url).pathname;
+      if (!path.endsWith('/events')) remoteRequests.push(path);
+      return new Response(null, { status: 404 });
+    },
+  });
+  try {
+    await checkIsolatedRepository(remote.url.origin);
+    await checkIsolatedRepository(remote.url.origin);
+    expect(remoteRequests).toEqual([]);
+  } finally {
+    await remote.stop(true);
   }
 });
 

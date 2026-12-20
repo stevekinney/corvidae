@@ -9,9 +9,13 @@ export const PLAYGROUND_METADATA_COMMAND = [
 ] as const;
 
 /** Prepare the same cached metadata tasks before starting a live Playground. */
-export async function preparePlaygroundMetadata(repositoryRoot: string): Promise<void> {
+export async function preparePlaygroundMetadata(
+  repositoryRoot: string,
+  environment = process.env,
+): Promise<void> {
   const child = Bun.spawn([...PLAYGROUND_METADATA_COMMAND], {
     cwd: repositoryRoot,
+    env: environment,
     stdout: 'inherit',
     stderr: 'inherit',
   });
