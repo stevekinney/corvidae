@@ -553,6 +553,7 @@
         "src/temporal/session-tasks-scenario.test-support.ts",
         "src/temporal/session-schedule-scenario.test-support.ts",
         "src/temporal/session-schedule-context-scenario.test-support.ts",
+        "src/temporal/session-schedule-parity-scenario.test-support.ts",
         "src/hooks/recipient-recovery-child.ts"
       ],
       "project": [

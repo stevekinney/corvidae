@@ -452,6 +452,14 @@ async function occurrencesOnTemporal() {
             message: `the ${label} occurrence`,
           },
         );
+        const terminal = label === 'success' ? 'schedule.completed' : 'schedule.failed';
+        await waitUntil(
+          () =>
+            heard.some(
+              (event) => event.type === terminal && event.fields['scheduleId'] === created.id,
+            ),
+          { message: `the ${label} occurrence terminal event` },
+        );
         await waitUntil(() => quiet(created.id), { message: `the ${label} controller to settle` });
         await bureau.schedules.pause(created.id);
         plans.push({ label, scheduleId: created.id, base: created.nextFireAt! });

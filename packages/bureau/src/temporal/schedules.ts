@@ -56,8 +56,8 @@ import {
 } from './schedule-contract';
 import { createScheduleRecord, missedFiresOf, scheduleSummaryOf } from './schedule-record';
 
-/** A schedule ID this driver mints: its Bureau's prefix and a random UUID. */
-const schedulePattern = /^bureau-recurring-[0-9a-f]{64}-[0-9a-f-]{36}$/;
+/** A schedule ID this driver mints: its Bureau's prefix and an owner-bound command digest. */
+const schedulePattern = /^bureau-recurring-[0-9a-f]{64}-[0-9a-f]{32}$/;
 
 function digest(value: unknown): string {
   return createHash('sha256').update(canonicalJson(value)).digest('hex');
@@ -295,7 +295,8 @@ export function createTemporalSchedules(
       if (sessionId !== undefined && sessionId.length > 0) await contextFor(sessionId, owner);
       const agentDefinition = await pinned(definition.agentName);
       checkDefinition(definition.overlap, definition.input, definition.sessionId);
-      const scheduleId = `${scopePrefix}${randomUUID()}`;
+      const createCommand = randomUUID();
+      const scheduleId = `${scopePrefix}${digest([owner, createCommand]).slice(0, 32)}`;
       // A chat the schedule makes is named now, as Weft names it, and made by the first Run.
       const chat = definition.continueChat === true ? newChat(scheduleId, owner) : undefined;
       const run: TemporalScheduledRun = {

@@ -103,7 +103,7 @@ export const SCHEDULE_TRANSITION_KEY_LIMIT = 64;
 export const SCHEDULE_NOTICE_LIMIT = 256;
 
 /** A Run a schedule started and has not yet seen end. */
-export interface ScheduleWatchedRun {
+interface ScheduleWatchedRun {
   /** The Run's reference, `<Workflow ID>@<Run ID>`. */
   readonly runId: string;
   /** The session the Run is, or continues. */

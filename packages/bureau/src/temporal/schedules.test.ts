@@ -185,6 +185,33 @@ async function answerOf(call: () => Promise<unknown>, ids: readonly string[]) {
 }
 
 describe('bureau.schedules on Temporal, beside a Weft-backed Bureau', () => {
+  it('gives each create a distinct bounded owner-scoped schedule ID that persists', async () => {
+    const both = await openBoth();
+    try {
+      const definition = {
+        agentName: 'default',
+        input: 'Report.',
+        spec: '15m',
+        principal: OWNER.alice,
+      };
+      const first = await both.engine.bureau.schedules.create(definition);
+      const second = await both.engine.bureau.schedules.create(definition);
+      const other = await both.engine.bureau.schedules.create({
+        ...definition,
+        principal: OWNER.bob,
+      });
+      expect(first).toBeDefined();
+      expect(second).toBeDefined();
+      expect(other).toBeDefined();
+      expect(new Set([first!.id, second!.id, other!.id]).size).toBe(3);
+      expect(first!.id).toMatch(/^bureau-recurring-[0-9a-f]{64}-[0-9a-f]{32}$/);
+      expect(first!.id.length).toBeLessThanOrEqual(128);
+      const stored = await both.engine.bureau.schedules.get(first!.id);
+      expect(stored?.id).toBe(first!.id);
+    } finally {
+      await both.dispose();
+    }
+  });
   it('answers every operation on an agent schedule as Weft does, and makes no Weft schedule', async () => {
     const both = await openBoth();
     try {
@@ -298,7 +325,11 @@ describe('bureau.schedules on Temporal, beside a Weft-backed Bureau', () => {
             await record('skip not next', () => schedules.skipNext(id, undefined, next + 1));
             await record('unskip', () => schedules.unskip(id, next));
             await record('run now', () => schedules.runNow(id));
+            setSystemTime(new Date(NOW + 5000));
             await record('run now, overlapping', () => schedules.runNow(id));
+            const skipped = await schedules.get(id);
+            expect(skipped?.lastSkippedAt).toBe(NOW + 5000);
+            expect(skipped?.skippedCount).toBe(1);
             await record('missed', () => schedules.missed(id));
             await record('missed, limited', () => schedules.missed(id, { limit: 0 }));
             await record('agent', () => schedules.agentName(id));
