@@ -43,6 +43,53 @@ try {
         await context.close();
       }
     }
+    const audioTrials = await Promise.all(Array.from({ length: 12 }, async (_, index) => {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+      try {
+        const page = await context.newPage();
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Network.enable');
+        const mediaIds = new Set<string>();
+        const events: unknown[] = [];
+        cdp.on('Network.requestWillBeSent', event => {
+          if (!event.request.url.endsWith('/media/briefing.mp3')) return;
+          mediaIds.add(event.requestId);
+          events.push({ request: event.requestId, range: event.request.headers.Range });
+        });
+        cdp.on('Network.responseReceived', event => {
+          if (!mediaIds.has(event.requestId)) return;
+          events.push({ response: event.requestId, status: event.response.status, fromDiskCache: event.response.fromDiskCache });
+        });
+        cdp.on('Network.loadingFailed', event => {
+          if (mediaIds.has(event.requestId)) events.push({ failed: event.requestId, error: event.errorText, canceled: event.canceled });
+        });
+        await page.goto(`http://127.0.0.1:${port}/page/audio-player`, { waitUntil: 'load' });
+        await page.locator('.dx-stage__canvas [data-example-preview-ready]').first().waitFor({ state: 'attached' });
+        await page.waitForLoadState('networkidle');
+        const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+        const media = await page.locator('audio').evaluateAll(elements => elements.map(element => ({
+          src: element.currentSrc, readyState: element.readyState, networkState: element.networkState,
+          duration: element.duration, error: element.error?.code ?? null,
+        })));
+        const beforePlay = [...events];
+        let playback: unknown;
+        try {
+          const player = page.locator('.dx-stage__canvas .cinder-audio-player').first();
+          await player.getByRole('button', { name: 'Play', exact: true }).click({ timeout: 8000 });
+          await page.waitForFunction(() => {
+            const media = document.querySelector<HTMLAudioElement>('.dx-stage__canvas audio');
+            return media && !media.paused && media.currentTime > 0;
+          }, undefined, { timeout: 8000 });
+          playback = await player.locator('audio').evaluate(element => ({ currentTime: element.currentTime, duration: element.duration, error: element.error?.code ?? null }));
+        } catch (error) {
+          playback = { error: String(error) };
+        }
+        return { index, beforePlay, events, media, playback, violations: violations.map(violation => violation.id) };
+      } finally {
+        await context.close();
+      }
+    }));
+    await Bun.write(join(output, 'audio-player.json'), JSON.stringify({ sha, audioTrials }, null, 2));
   } finally {
     await browser.close();
   }
