@@ -22,6 +22,7 @@ describe('VisuallyHiddenLiveRegion', () => {
     const { container } = render(VisuallyHiddenLiveRegion, { props: {} });
     const region = container.querySelector('[role="status"]');
     expect(region).not.toBeNull();
+    expect(region?.tagName).toBe('SPAN');
     expect(region?.getAttribute('aria-live')).toBe('polite');
     expect(region?.getAttribute('aria-atomic')).toBe('true');
     expect(region?.classList.contains('cinder-sr-only')).toBe(true);

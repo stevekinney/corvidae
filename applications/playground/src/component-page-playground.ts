@@ -304,6 +304,7 @@ function stringDefault(value: unknown): string {
  * diff because `patch` was the literal string "patch".
  */
 const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'markdown-field': { label: 'Notes' },
   'audio-player': { src: '/media/briefing.mp3' },
   'video-player': { src: '/media/intro.mp4', poster: '/media/intro.jpg' },
   'video-thumbnail': { src: '/media/intro.mp4' },

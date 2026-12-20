@@ -18,6 +18,19 @@ describe('example heading levels', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('keeps ArticleHeader examples below the documentation page heading', async () => {
+    const offenders: string[] = [];
+    for (const { path, relativePath } of await listExampleFiles()) {
+      const source = await Bun.file(path).text();
+      for (const match of source.matchAll(/<ArticleHeader\b([\s\S]*?)\/>/g)) {
+        if (!/\bheadingLevel\s*=\s*\{2\}/.test(match[1] ?? '')) {
+          offenders.push(relativePath);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it('keeps rendered Markdown in examples below the page h1', async () => {
     // A `# ` line in an editor's Markdown renders an h1 once the example mounts; the Review
     // Editor's `with-comments` example did. Diff viewers show Markdown as source text, so their

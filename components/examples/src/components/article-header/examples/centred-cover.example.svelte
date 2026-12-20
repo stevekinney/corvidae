@@ -14,6 +14,7 @@
 
 <Container maxWidth="wide">
   <ArticleHeader
+    headingLevel={2}
     eyebrow="Engineering"
     title="Shipping a design system in a week"
     description="What we cut, what we kept, and the three decisions that made the rest of the work easy."

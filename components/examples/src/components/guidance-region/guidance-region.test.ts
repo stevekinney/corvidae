@@ -12,12 +12,13 @@ import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
 
-const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
+const { cleanup, fireEvent, render, waitFor } = await import('@testing-library/svelte');
 const { default: GuidanceRegion } =
   await import('@lostgradient/guidance-region/components/guidance-region/guidance-region.svelte');
 const { default: GuidanceRegionHost } = await import('./guidance-region-host.test.svelte');
 const { default: GuidanceAnchorHost } =
   await import('@lostgradient/guidance-region/components/guidance-region/guidance-anchor-host.test.svelte');
+const { default: GuidanceExample } = await import('./examples/basic.example.svelte');
 
 afterEach(cleanup);
 
@@ -138,6 +139,13 @@ describe('GuidanceRegion', () => {
       'utf8',
     );
     expect(example).toContain('style="display: inline-flex;"');
+  });
+
+  test('the canonical example wires expanded state to its button', async () => {
+    const { container } = render(GuidanceExample);
+    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    await waitFor(() => expect(button.getAttribute('aria-expanded')).toBe('true'));
+    expect(button.parentElement?.hasAttribute('aria-expanded')).toBe(false);
   });
 
   test('resetAll restores focus to the active connected anchor before cleanup', async () => {

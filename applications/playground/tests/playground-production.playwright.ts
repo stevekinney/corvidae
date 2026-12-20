@@ -19,6 +19,11 @@ import {
 } from '../scripts/static-playground-cases.ts';
 import { readEnvironmentConfiguration } from '../src/environment-configuration.ts';
 import { COMPOUND_COMPONENT_PARENTS } from '../src/shell-app/compound-families.generated.ts';
+import {
+  type FailedRequest,
+  isMediaCancellation,
+  unresolvedRequestFailures,
+} from './static-playground-browser-diagnostics.ts';
 
 const environment = readEnvironmentConfiguration();
 const casesPath = environment.playgroundStaticCases;
@@ -32,7 +37,38 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
  * Every case records what the browser reported, and a failing case leaves a screenshot in the
  * gate's output directory. Both reach `report.json` through `tests/static-playground-reporter.ts`.
  */
-const test = base.extend<{ diagnostics: string[] }>({
+const test = base.extend<{ diagnostics: string[]; checkRequests: () => Promise<void> }>({
+  checkRequests: async ({ page, baseURL, diagnostics }, use) => {
+    const failures: FailedRequest[] = [];
+    let checked = false;
+    const origin = new URL(baseURL ?? 'http://127.0.0.1').origin;
+    const browser = page.context().browser()?.browserType().name() ?? '';
+    page.on('requestfailed', (request) => {
+      const failure = {
+        url: request.url(),
+        resourceType: request.resourceType(),
+        error: request.failure()?.errorText ?? '',
+      };
+      if (new URL(failure.url).origin !== origin) return;
+      if (isMediaCancellation(failure, browser)) failures.push(failure);
+      else diagnostics.push(`requestfailed: ${failure.url} ${failure.error}`);
+    });
+    await use(async () => {
+      const media = await page.locator('audio, video').evaluateAll((elements) =>
+        elements.map((element) => {
+          const mediaElement = element as HTMLMediaElement;
+          return {
+            currentSrc: mediaElement.currentSrc,
+            readyState: mediaElement.readyState,
+            hasError: mediaElement.error !== null,
+          };
+        }),
+      );
+      diagnostics.push(...unresolvedRequestFailures(failures, media, origin, browser));
+      checked = true;
+    });
+    if (!checked) diagnostics.push(...unresolvedRequestFailures(failures, [], origin, browser));
+  },
   diagnostics: [
     async ({ page, baseURL }, use, testInfo) => {
       const origin = new URL(baseURL ?? 'http://127.0.0.1').origin;
@@ -42,10 +78,6 @@ const test = base.extend<{ diagnostics: string[] }>({
         if (message.type() === 'error' || message.type() === 'warning') {
           diagnostics.push(`console ${message.type()}: ${message.text()}`);
         }
-      });
-      page.on('requestfailed', (request) => {
-        if (new URL(request.url()).origin !== origin) return;
-        diagnostics.push(`requestfailed: ${request.url()} ${request.failure()?.errorText ?? ''}`);
       });
       page.on('response', (response) => {
         if (new URL(response.url()).origin !== origin || response.status() < 400) return;
@@ -104,7 +136,7 @@ async function expectMountedPlayground(page: Page, route: string): Promise<void>
 }
 
 for (const testCase of cases.filter((candidate) => candidate.view !== 'navigation')) {
-  test(testCase.id, async ({ page, diagnostics }) => {
+  test(testCase.id, async ({ page, diagnostics, checkRequests }) => {
     await resizeAndSettle(page, { width: testCase.width, height: testCase.height });
     const response = await page.goto(testCase.route, { waitUntil: 'load' });
     expect(response?.status(), `${testCase.route} status`).toBe(200);
@@ -119,6 +151,7 @@ for (const testCase of cases.filter((candidate) => candidate.view !== 'navigatio
     await page.waitForLoadState('networkidle');
     await expectNoHorizontalOverflow(page, testCase);
     await expectAccessible(page, testCase.id);
+    await checkRequests();
     expect(diagnostics, `${testCase.id} browser diagnostics`).toEqual([]);
   });
 }
@@ -128,7 +161,7 @@ const inPlaceNavigationCase = cases.find(
   (candidate) => candidate.id === IN_PLACE_NAVIGATION_CASE_ID,
 );
 if (inPlaceNavigationCase !== undefined) {
-  test(inPlaceNavigationCase.id, async ({ page, diagnostics }) => {
+  test(inPlaceNavigationCase.id, async ({ page, diagnostics, checkRequests }) => {
     await page.goto('/page/button', { waitUntil: 'load' });
     await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
     await page.evaluate(() => {
@@ -146,6 +179,7 @@ if (inPlaceNavigationCase !== undefined) {
         () => (window as unknown as Record<string, unknown>)['__productionNavigationMarker'],
       ),
     ).toBe('alive');
+    await checkRequests();
     expect(diagnostics, 'browser diagnostics').toEqual([]);
   });
 }

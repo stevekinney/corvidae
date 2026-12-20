@@ -36,6 +36,7 @@ Write the usage example before the component. It is the cheapest review there is
 
 <Container maxWidth="prose" as="article">
   <ArticleHeader
+    headingLevel={2}
     align="start"
     eyebrow="Engineering"
     title="Shipping a design system in a week"
