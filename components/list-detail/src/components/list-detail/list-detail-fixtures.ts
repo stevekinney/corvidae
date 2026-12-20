@@ -5,6 +5,14 @@
  */
 export default [
   {
+    name: 'linked-rows',
+    host: './list-detail.fixture.svelte',
+    props: {
+      linkedRows: true,
+      selectionParameter: null,
+    },
+  },
+  {
     name: 'list-collapsible',
     host: './list-detail.fixture.svelte',
     props: {

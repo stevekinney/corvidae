@@ -13,6 +13,8 @@
     withFooter?: boolean;
     /** Passes the detail's own `empty` content in place of the default message. */
     customEmpty?: boolean;
+    /** Uses native links for the rows' primary actions. */
+    linkedRows?: boolean;
   };
 
   const defaultItems: Chat[] = [
@@ -26,6 +28,7 @@
     selectedKey = $bindable(null),
     withFooter = false,
     customEmpty = false,
+    linkedRows = false,
     ...rest
   }: FixtureProps = $props();
 </script>
@@ -49,7 +52,12 @@
     <input type="search" aria-label="Search chats" />
   {/snippet}
   {#snippet list(chat, row)}
-    <SelectableRow selected={row.selected} selectedState="current" onclick={row.open}>
+    <SelectableRow
+      selected={row.selected}
+      selectedState="current"
+      href={linkedRows ? `#${chat.id}` : undefined}
+      onclick={row.open}
+    >
       {#snippet title()}{chat.title}{/snippet}
       {#snippet trailingActions()}
         <button type="button" aria-label={`More actions for ${chat.title}`}>⋯</button>
