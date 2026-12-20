@@ -1,3 +1,5 @@
+@import '../slider/slider.css';
+
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
   .cinder-xy-pad {
@@ -27,6 +29,7 @@
   }
   .cinder-xy-pad__crosshair {
     position: absolute;
+    box-sizing: border-box;
     width: 1rem;
     aspect-ratio: 1;
     left: calc(0.5rem + var(--_cinder-xy-x) * (100% - 1rem));

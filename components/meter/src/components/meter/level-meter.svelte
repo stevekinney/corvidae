@@ -54,12 +54,12 @@
         if (!active || !Number.isFinite(sample)) return;
         const now = performance.now();
         const value = Math.max(lower, Math.min(upper, sample));
-        if (now >= expires || value >= peak) {
-          peak = value;
+        if (now >= expires || sample >= peak) {
+          peak = sample;
           clipped = sample >= clipAt;
           expires = now + Math.max(0, peakHoldMilliseconds);
         }
-        reading = { value, peak, clipped };
+        reading = { value, peak: Math.max(lower, Math.min(upper, peak)), clipped };
         stale = false;
         clearTimeout(staleTimer);
         staleTimer = setTimeout(

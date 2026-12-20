@@ -92,11 +92,31 @@
     value = { ...next };
     onValueChange?.({ ...next });
   }
+  function surfaceTravel() {
+    if (!surface) return;
+    const bounds = surface.getBoundingClientRect();
+    const marker = surface.querySelector('.cinder-xy-pad__crosshair')?.getBoundingClientRect();
+    if (!marker) return;
+    const styles = getComputedStyle(surface);
+    const leftBorder = parseFloat(styles.borderLeftWidth) || 0;
+    const topBorder = parseFloat(styles.borderTopWidth) || 0;
+    const width =
+      bounds.width - leftBorder - (parseFloat(styles.borderRightWidth) || 0) - marker.width;
+    const height =
+      bounds.height - topBorder - (parseFloat(styles.borderBottomWidth) || 0) - marker.height;
+    if (width <= 0 || height <= 0) return;
+    return {
+      left: bounds.left + leftBorder + marker.width / 2,
+      top: bounds.top + topBorder + marker.height / 2,
+      width,
+      height,
+    };
+  }
   function move(event: PointerEvent) {
     if (!gesture || gesture.pointer !== event.pointerId || !surface) return;
     if (disabled) return finish(true);
-    const bounds = surface.getBoundingClientRect();
-    if (!bounds.width || !bounds.height) return;
+    const bounds = surfaceTravel();
+    if (!bounds) return;
     // Incremental fine movement allows Shift to change during a drag without a jump.
     const raw = {
       x:
@@ -135,9 +155,11 @@
       clientY: event.clientY,
       changed: false,
     };
-    if (!event.shiftKey && surface) {
-      const bounds = surface.getBoundingClientRect();
-      if (bounds.width && bounds.height) {
+    const onMarker =
+      event.target instanceof Element && event.target.closest('.cinder-xy-pad__crosshair');
+    if (!event.shiftKey && !onMarker && surface) {
+      const bounds = surfaceTravel();
+      if (bounds) {
         const raw = {
           x:
             minimum(x) + ((event.clientX - bounds.left) / bounds.width) * (maximum(x) - minimum(x)),

@@ -804,6 +804,49 @@ test('sampled levels retain a clipped peak and unsubscribe on destroy', async ()
   expect(container.querySelector('[role="meter"]')).toBeNull();
 });
 
+test.each([
+  { side: 'above', clipAt: 1.1, peak: 1.2, lowerSample: 1.05, displayed: 1 },
+  { side: 'below', clipAt: -0.1, peak: -0.05, lowerSample: -0.2, displayed: 0 },
+])(
+  'sampled levels retain clipping when lower samples are $side the display range',
+  async ({ clipAt, peak, lowerSample, displayed }) => {
+    const { tick } = await import('svelte');
+    let report: (value: number) => void = () => {};
+    const { container, unmount } = render(Meter, {
+      ariaLabel: 'Input',
+      min: 0,
+      max: 1,
+      level: {
+        subscribe: (callback) => {
+          report = callback;
+          return () => {};
+        },
+        clipAt,
+        peakHoldMilliseconds: 1000,
+      },
+    });
+    try {
+      await tick();
+      report(peak);
+      await tick();
+      expect(container.querySelector('[data-cinder-clipped]')).not.toBeNull();
+      report(lowerSample);
+      await tick();
+      const meter = container.querySelector('[role="meter"]');
+      expect(meter?.getAttribute('aria-valuenow')).toBe(String(displayed));
+      expect(meter?.getAttribute('aria-valuetext')).toBe(
+        `${displayed}, peak ${displayed}, clipped`,
+      );
+      expect(container.querySelector('[data-cinder-clipped]')).not.toBeNull();
+      expect(
+        container.querySelector('.cinder-meter-level__marker')?.getAttribute('style'),
+      ).toContain(`inset-inline-start: ${displayed * 100}%`);
+    } finally {
+      await unmount();
+    }
+  },
+);
+
 test('sample freshness expires and resumes, with zero-duration peak hold', async () => {
   const { tick } = await import('svelte');
   let report: (value: number) => void = () => {};

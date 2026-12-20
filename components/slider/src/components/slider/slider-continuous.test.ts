@@ -81,3 +81,30 @@ test('default dragging remains absolute without fineStep', async () => {
   );
   expect(Number(control.getAttribute('aria-valuenow'))).toBeCloseTo(0.6, 12);
 });
+
+test('explicit ticks constrain continuous pointer previews and commits just like keys', async () => {
+  const onValueChange = mock();
+  const onValueCommit = mock();
+  const { getByRole, container } = render(Slider, {
+    mode: 'single',
+    label: 'Position',
+    min: 0,
+    max: 1,
+    step: 0,
+    ticks: [0, 0.5, 1],
+    value: 0,
+    onValueChange,
+    onValueCommit,
+  });
+  const track = container.querySelector<HTMLElement>('.cinder-slider__track')!;
+  track.getBoundingClientRect = () => ({ width: 100, left: 0 }) as DOMRect;
+  const pointer = { bubbles: true, pointerId: 1, button: 0, clientX: 37 };
+  await fireEvent(track, new PointerEvent('pointerdown', pointer));
+  await fireEvent(document, new PointerEvent('pointerup', pointer));
+  expect(onValueChange).toHaveBeenLastCalledWith(0.5);
+  expect(onValueCommit).toHaveBeenLastCalledWith(0.5);
+  const control = getByRole('slider');
+  await fireEvent.keyDown(control, { key: 'ArrowRight' });
+  await fireEvent.keyUp(control, { key: 'ArrowRight' });
+  expect(onValueCommit).toHaveBeenLastCalledWith(1);
+});
