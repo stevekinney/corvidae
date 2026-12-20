@@ -66,7 +66,8 @@ test('pointer sessions ignore unrelated pointers and cancel without committing',
 }) => {
   await page.goto(SORTABLE_ROUTE, { waitUntil: 'load' });
   const rows = page.locator('[data-cinder-sortable-list] > [data-sortable-row]');
-  const handle = rows.first().getByRole('button');
+  // Lifting hides the original handle behind the inert preview until drop.
+  const handle = rows.first().getByRole('button', { includeHidden: true });
   const start = await handle.boundingBox();
   const destination = await rows.last().boundingBox();
   expect(start).not.toBeNull();
