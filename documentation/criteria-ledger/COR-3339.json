@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3339",
+  "branch": "steve/iw-observer-0935",
+  "checkedAt": "f2ad8deb60a3d47ebf093384bb8687e3f849deba",
+  "briefVersion": "531a324ad557",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3339 AC1",
+      "status": "met-on-branch",
+      "evidence": "The scripted provider covers page boundaries, reruns, mismatches, incomplete records and valid zero-job runs. Attempt 1 of run 50687174618 matched all five live job names and conclusions."
+    },
+    {
+      "id": "COR-3339 AC2",
+      "status": "met-on-branch",
+      "evidence": "The direct suites reproduced malformed observations and cover 403, 429, permission errors, provider retry times and stopping without further reads."
+    },
+    {
+      "id": "COR-3339 AC3",
+      "status": "met-on-branch",
+      "evidence": "Existing waits and CLI checks passed. One observation returned success for the completed release, independently compared with its GitHub attempt."
+    }
+  ]
+}
