@@ -821,7 +821,7 @@ test('sample freshness expires and resumes, with zero-duration peak hold', async
     },
   });
   await tick();
-  expect(container.textContent).toContain('Waiting for input');
+  expect(container.textContent?.match(/Waiting for input/g)).toHaveLength(1);
   report(0.8);
   await tick();
   report(0.2);
@@ -836,5 +836,41 @@ test('sample freshness expires and resumes, with zero-duration peak hold', async
   report(0.4);
   await tick();
   expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('0.4');
+  await unmount();
+});
+
+test('stale sampled input clears numeric and clip state and starts a fresh peak', async () => {
+  const { tick } = await import('svelte');
+  let report: (value: number) => void = () => {};
+  const { container, unmount } = render(Meter, {
+    ariaLabel: 'Input',
+    min: 0,
+    max: 1,
+    level: {
+      subscribe: (callback) => {
+        report = callback;
+        return () => {};
+      },
+      staleAfterMilliseconds: 0,
+      peakHoldMilliseconds: 1000,
+      formatValue: (value) => `${value * 100}%`,
+    },
+  });
+  await tick();
+  report(1.2);
+  await tick();
+  expect(container.textContent).toContain('clipped');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await tick();
+  expect(container.textContent?.trim()).toBe('Stale input');
+  expect(container.querySelector('[data-cinder-clipped]')).toBeNull();
+  expect(container.querySelector('[aria-valuenow]')).toBeNull();
+  expect(container.querySelector('.cinder-meter-level__marker')).toBeNull();
+  expect(container.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe('Input');
+  report(0.2);
+  await tick();
+  expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuetext')).toBe(
+    '20%, peak 20%',
+  );
   await unmount();
 });

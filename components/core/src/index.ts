@@ -807,11 +807,21 @@ export type {
   WeekScheduleProps,
 } from '@lostgradient/week-schedule/components/week-schedule/index.ts';
 
+export { default as XyPad } from '@lostgradient/slider/components/xy-pad/index.ts';
+export type {
+  XyPadAxis,
+  XyPadProps,
+  XyPadValue,
+} from '@lostgradient/slider/components/xy-pad/index.ts';
+
 export { default as MapMarker } from '@lostgradient/map-marker/components/map-marker/index.ts';
 export type {
   MapMarkerProps,
   MapMarkerState,
 } from '@lostgradient/map-marker/components/map-marker/index.ts';
+
+export { default as MappingRange } from '@lostgradient/parameter-field/components/mapping-range/index.ts';
+export type { MappingRangeProps } from '@lostgradient/parameter-field/components/mapping-range/index.ts';
 
 export {
   default as Markdown,
@@ -838,6 +848,9 @@ export type {
   KeyboardShortcutGroup,
   KeyboardShortcutsProps,
 } from '@lostgradient/keyboard-shortcuts/components/keyboard-shortcuts/index.ts';
+
+export { default as Knob } from '@lostgradient/slider/components/knob/index.ts';
+export type { KnobProps } from '@lostgradient/slider/components/knob/index.ts';
 
 export { default as Label } from '@lostgradient/label/components/label/index.ts';
 export type { LabelProps } from '@lostgradient/label/components/label/index.ts';
@@ -925,6 +938,7 @@ export type { MessageProps, MessageRole } from '@lostgradient/message/components
 
 export { default as Meter } from '@lostgradient/meter/components/meter/index.ts';
 export type {
+  MeterLevel,
   MeterProps,
   MeterRemainder,
   MeterSegment,
@@ -1168,6 +1182,13 @@ export type {
   RingChartSize,
   RingChartThickness,
 } from '@lostgradient/chart/components/ring-chart/index.ts';
+
+export { default as RoutingDiagram } from '@lostgradient/routing-diagram/components/routing-diagram/index.ts';
+export type {
+  RoutingDiagramNode,
+  RoutingDiagramPath,
+  RoutingDiagramProps,
+} from '@lostgradient/routing-diagram/components/routing-diagram/index.ts';
 
 export {
   default as ScheduleBuilder,
@@ -1670,6 +1691,9 @@ export type {
   TooltipPlacement,
   TooltipProps,
 } from '@lostgradient/tooltip/components/tooltip/index.ts';
+
+export { default as TransferCurve } from '@lostgradient/parameter-field/components/transfer-curve/index.ts';
+export type { TransferCurveProps } from '@lostgradient/parameter-field/components/transfer-curve/index.ts';
 
 export {
   default as VirtualList,

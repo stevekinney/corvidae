@@ -24,4 +24,25 @@ Adjust one numeric value using a rotary dial.
 ## Props
 
 <!-- generated:props:start -->
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `class` | `string` | no | — | Additional wrapper classes. |
+| `disabled` | `boolean` | no | — | Disable all interaction. |
+| `label` | `string` | yes | — | Accessible and visible name. |
+| `labelVisible` | `boolean` | no | — | Whether the label is visible. Hidden labels remain accessible. |
+| `max` | `number` | no | — | Maximum value. Default 100. |
+| `min` | `number` | no | — | Minimum value. Default 0. |
+| `pageStep` | `number` | no | — | Page key increment. Defaults to ten arrow increments. |
+| `step` | `number` | no | — | Discrete step, or 0 for continuous input. Default 1. |
+| `value` | `number` | no | — | Bindable numeric value. Defaults to the minimum. |
+| `valueVisible` | `boolean` | no | — | Whether the current value is visible. Hidden values remain accessible. |
+| `displayValue` | `(opaque)` | no | — | Visible value formatter. Not expressible in JSON Schema; see the component types for the signature. |
+| `onAssign` | `(opaque)` | no | — | Request assignment through the context menu. Not expressible in JSON Schema; see the component types for the signature. |
+| `onEdit` | `(opaque)` | no | — | Request precise editing with Enter or double-click. Not expressible in JSON Schema; see the component types for the signature. |
+| `onValueCancel` | `(opaque)` | no | — | Restore the initial value of an abandoned gesture. Not expressible in JSON Schema; see the component types for the signature. |
+| `onValueChange` | `(opaque)` | no | — | Preview each changed value. Not expressible in JSON Schema; see the component types for the signature. |
+| `onValueCommit` | `(opaque)` | no | — | Settle a changed gesture once. Not expressible in JSON Schema; see the component types for the signature. |
+| `valueText` | `(opaque)` | no | — | Accessible value formatter. Not expressible in JSON Schema; see the component types for the signature. |
+
 <!-- generated:props:end -->

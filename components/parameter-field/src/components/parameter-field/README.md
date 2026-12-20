@@ -27,12 +27,12 @@ For a custom editor, the child snippet receives `value`, `overridden`, `labelled
 | `base` | `number` | yes | — | Inherited or default numeric value. |
 | `class` | `string` | no | — | Additional class merged with `.cinder-parameter-field`. |
 | `experimental` | `boolean` | no | `false` | Marks the parameter as experimental. Defaults to `false`. |
-| `hideReset` | `boolean` | no | — | Hide the built-in reset when the consumer owns that action. |
 | `id` | `string` | yes | — | Stable id used for label and output association. |
 | `label` | `string` | yes | — | Visible parameter label. |
 | `override` | `number` | no | — | Optional local numeric override. Bindable. |
 | `resetDisabled` | `boolean` | no | — | Prevent reset while the consumer is busy. |
 | `resetLabel` | `string` | no | — | Text for the built-in reset action. |
+| `resetVisible` | `boolean` | no | — | Show the built-in reset action. Defaults to true. |
 | `state` | `"pending"` \| `"verified"` \| `"rejected"` | no | — | Consumer-owned write verification state. Omit when no write is in flight. |
 | `unit` | `string` | no | — | Optional unit appended to the value and reset tooltip. |
 | `unsaved` | `boolean` | no | `false` | Marks the current override as not yet persisted. Defaults to `false`. |

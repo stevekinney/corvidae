@@ -1,17 +1,18 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import Meter from './meter.svelte';
-  import type { MeterLevel, MeterProps } from './meter.types.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import type { HTMLAttributes } from 'svelte/elements';
+  import type { MeterLevel, MeterSize } from './meter.types.ts';
 
   interface Props {
     level: MeterLevel;
     min: number;
     max: number;
-    size: MeterProps['size'];
-    ariaLabel?: string;
-    ariaLabelledby?: string;
-    class?: string;
-    attributes: Omit<MeterProps, 'level'>;
+    size: MeterSize;
+    ariaLabel?: string | undefined;
+    ariaLabelledby?: string | undefined;
+    class?: string | undefined;
+    attributes: HTMLAttributes<HTMLDivElement>;
   }
   let {
     level,
@@ -28,7 +29,7 @@
   const format = $derived(level.formatValue ?? String);
   const text = $derived(
     reading
-      ? `${format(reading.value)}, peak ${format(reading.peak)}${reading.clipped ? ', clipped' : ''}${stale ? ', stale input' : ''}`
+      ? `${format(reading.value)}, peak ${format(reading.peak)}${reading.clipped ? ', clipped' : ''}`
       : 'Waiting for input',
   );
 
@@ -63,7 +64,12 @@
         clearTimeout(staleTimer);
         staleTimer = setTimeout(
           () => {
-            if (active) stale = true;
+            if (!active) return;
+            reading = undefined;
+            peak = lower;
+            clipped = false;
+            expires = 0;
+            stale = true;
           },
           Math.max(0, staleAfterMilliseconds),
         );
@@ -82,20 +88,31 @@
   data-cinder-stale={stale || undefined}
   data-cinder-clipped={reading?.clipped || undefined}
 >
-  <span class="cinder-meter-level__reading">{text}</span>
-  {#if reading && !stale}
+  {#if reading}
+    <span class="cinder-meter-level__reading">{text}</span>
     <div class="cinder-meter-level__track">
-      <Meter
+      <div
         {...attributes}
-        value={reading.value}
-        {min}
-        {max}
-        {size}
-        {ariaLabel}
-        {ariaLabelledby}
-        ariaValueText={text}
-        class={className}
-      />
+        class={classNames('cinder-meter', className)}
+        role="meter"
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledby}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={reading.value}
+        aria-valuetext={text}
+        data-cinder-size={size}
+        data-value={reading.value}
+        data-min={min}
+        data-max={max}
+      >
+        <div class="cinder-meter__track">
+          <div
+            class="cinder-meter__fill"
+            style:--_cinder-meter-progress={(reading.value - min) / (max - min)}
+          ></div>
+        </div>
+      </div>
       <span
         class="cinder-meter-level__marker"
         aria-hidden="true"
