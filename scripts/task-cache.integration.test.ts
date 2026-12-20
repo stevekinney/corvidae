@@ -324,20 +324,20 @@ const scenario6 = await outcomeOf(async () => {
       manifestPath,
       JSON.stringify({
         ...manifest,
-        workspaces: [...manifest.workspaces, 'testing/browser-fixtures'],
+        workspaces: [...manifest.workspaces, 'components/examples/browser/fixture-support'],
         scripts: { 'test:browser-fixtures': 'bun scripts/generate.ts' },
       }),
     );
     await Bun.write(
-      join(directory, 'testing/browser-fixtures/package.json'),
+      join(directory, 'components/examples/browser/fixture-support/package.json'),
       JSON.stringify({
-        name: '@lostgradient/browser-fixtures',
+        name: '@lostgradient/examples',
         private: true,
         devDependencies: { '@fixture/library': 'workspace:*' },
       }),
     );
     const outputs = ['manifest.json', 'fixture-modules.ts', 'manifest-inputs.sha256'].map((file) =>
-      join('testing/browser-fixtures/.playwright', file),
+      join('components/examples/browser/.playwright', file),
     );
     await Bun.write(
       join(directory, 'scripts/generate.ts'),
@@ -425,14 +425,14 @@ const scenario8 = await outcomeOf(async () => {
       manifestPath,
       JSON.stringify({
         ...manifest,
-        workspaces: [...manifest.workspaces, 'testing/browser-fixtures'],
+        workspaces: [...manifest.workspaces, 'components/examples/browser/fixture-support'],
         scripts: { 'test:browser-fixtures': 'bun --eval "void 0"' },
       }),
     );
     await Bun.write(
-      join(directory, 'testing/browser-fixtures/package.json'),
+      join(directory, 'components/examples/browser/fixture-support/package.json'),
       JSON.stringify({
-        name: '@lostgradient/browser-fixtures',
+        name: '@lostgradient/examples',
         private: true,
         devDependencies: { '@fixture/cinder': 'workspace:*' },
       }),
@@ -443,7 +443,10 @@ const scenario8 = await outcomeOf(async () => {
     );
     for (const [path, text] of [
       ['components/core/src/index.ts', 'export const value = 1;\n'],
-      ['testing/browser-fixtures/scripts/fixture.test.ts', 'export const fixture = 1;\n'],
+      [
+        'components/examples/browser/fixture-support/scripts/fixture.test.ts',
+        'export const fixture = 1;\n',
+      ],
       ['scripts/bun-test-junit.ts', 'export const runner = 1;\n'],
       ['packages/process-lease/src/owned-process-gate.ts', 'export const gate = 1;\n'],
       ['packages/process-lease/src/owned-process-group.ts', 'export const group = 1;\n'],
@@ -481,10 +484,10 @@ const scenario8 = await outcomeOf(async () => {
     // Generated output and machine-local files under the fixtures' own directory are ignored by
     // Git but not by an explicit glob, so each would key the task per machine and per run.
     for (const ignoredFile of [
-      'testing/browser-fixtures/test-results/report.txt',
-      'testing/browser-fixtures/.playwright/manifest.json',
-      'testing/browser-fixtures/snapshots/.DS_Store',
-      'testing/browser-fixtures/scripts/debug.log',
+      'components/examples/browser/fixture-support/test-results/report.txt',
+      'components/examples/browser/.playwright/manifest.json',
+      'components/examples/browser/fixture-support/snapshots/.DS_Store',
+      'components/examples/browser/fixture-support/scripts/debug.log',
     ]) {
       await Bun.write(join(directory, ignoredFile), 'x\n');
       expect(await fixturesKey(), ignoredFile).toBe(before);
@@ -493,7 +496,10 @@ const scenario8 = await outcomeOf(async () => {
     // Provider source, the fixtures' own files, and the root runner it executes each move it.
     const changes: Array<[string, string]> = [
       ['components/core/src/index.ts', 'export const value = 2;\n'],
-      ['testing/browser-fixtures/scripts/fixture.test.ts', 'export const fixture = 2;\n'],
+      [
+        'components/examples/browser/fixture-support/scripts/fixture.test.ts',
+        'export const fixture = 2;\n',
+      ],
       ['scripts/bun-test-junit.ts', 'export const runner = 2;\n'],
       ['packages/process-lease/src/owned-process-gate.ts', 'export const gate = 2;\n'],
       ['packages/process-lease/src/owned-process-group.ts', 'export const group = 2;\n'],
@@ -526,15 +532,15 @@ const scenario9 = await outcomeOf(async () => {
       manifestPath,
       JSON.stringify({
         ...manifest,
-        workspaces: [...manifest.workspaces, 'testing/browser-fixtures'],
+        workspaces: [...manifest.workspaces, 'components/examples/browser/fixture-support'],
         scripts: {
           'test:browser-fixtures': `bun --eval "console.log('browsers=' + process.env.PLAYWRIGHT_BROWSERS_PATH)"`,
         },
       }),
     );
     await Bun.write(
-      join(directory, 'testing/browser-fixtures/package.json'),
-      JSON.stringify({ name: '@lostgradient/browser-fixtures', private: true }),
+      join(directory, 'components/examples/browser/fixture-support/package.json'),
+      JSON.stringify({ name: '@lostgradient/examples', private: true }),
     );
     await run(directory, [process.execPath, 'install']);
     const command = [join(root, 'node_modules/.bin/turbo'), 'run', 'test:browser-fixtures'];
@@ -560,7 +566,7 @@ test('the browser-fixtures task reaches the browsers the Playwright image instal
 test('the browser-fixtures task declares every root file its commands read, and no host variable', async () => {
   // Inputs that are not `$TURBO_DEFAULT$` must name each root or application script the lane runs or imports,
   // or a change to one replays a cached pass. The lane is the root `test:browser-fixtures`
-  // script: it runs `scripts/bun-test-junit.ts` over `testing/browser-fixtures/scripts`, so every
+  // script: it runs `scripts/bun-test-junit.ts` over `components/examples/browser/fixture-support/scripts`, so every
   // code file the fixtures workspace holds is an entrypoint, and so is every script the command
   // names. Data the runner and the tests read directly cannot be found by import, so they are
   // listed here.
@@ -577,7 +583,7 @@ test('the browser-fixtures task declares every root file its commands read, and 
   const command: string = manifest.scripts['test:browser-fixtures'];
   const workspaces = discoverWorkspaces(root);
   const { paths } = listTree(root);
-  const fixturesDirectory = 'testing/browser-fixtures/';
+  const fixturesDirectory = 'components/examples/browser/fixture-support/';
   const isSharedScript = (path: string) =>
     (path.startsWith('scripts/') && !path.startsWith(fixturesDirectory)) ||
     /^applications\/[^/]+\/scripts\//.test(path);
@@ -633,12 +639,16 @@ test('the browser-fixtures task declares every root file its commands read, and 
     required.filter((path) => !covers(path)).toSorted(),
     'shared scripts and root files the lane reads that its inputs omit',
   ).toEqual([]);
-  expect(inputs).toContain('testing/browser-fixtures/**');
+  expect(inputs).toContain('components/examples/browser/fixture-support/**');
 
   // Globs that include ignored directories hash generated output, so the key would drift.
-  const exclusion = inputs.find((input) => input.startsWith('!testing/browser-fixtures/'));
+  const exclusion = inputs.find((input) =>
+    input.startsWith('!components/examples/browser/fixture-support/'),
+  );
   expect(exclusion, 'generated and installed directories must be excluded').toBeDefined();
-  const ignored = inputs.filter((input) => input.startsWith('!testing/browser-fixtures/'));
+  const ignored = inputs.filter((input) =>
+    input.startsWith('!components/examples/browser/fixture-support/'),
+  );
   for (const generated of ['.playwright', 'node_modules', 'test-results', 'test-output']) {
     expect(ignored.join(' '), generated).toContain(generated);
   }
@@ -655,7 +665,7 @@ test('the browser-fixtures task declares every root file its commands read, and 
   // `prepare-manifest.ts` skips regeneration when the hash it recorded still matches its inputs,
   // so a cache restore must bring the record back together with the files it vouches for.
   const generated = ['manifest.json', 'fixture-modules.ts', 'manifest-inputs.sha256'].map(
-    (file) => `testing/browser-fixtures/.playwright/${file}`,
+    (file) => `components/examples/browser/.playwright/${file}`,
   );
   expect(task.outputs ?? []).toEqual(expect.arrayContaining(generated));
 });
@@ -664,7 +674,7 @@ test('the root package depends on no workspace but its compiler configuration', 
   // Turbo hashes the files of every workspace the root package depends on, transitively, into
   // the global hash that every task key includes. A workspace the root depends on therefore
   // invalidates every cached task in the repository whenever it changes. Tooling that needs a
-  // workspace belongs in a workspace of its own, as `testing/browser-fixtures` is.
+  // workspace belongs in a workspace of its own, as `components/examples/browser/fixture-support` is.
   const manifest = await Bun.file(join(root, 'package.json')).json();
   const workspaceDependencies = Object.entries({
     ...manifest.dependencies,
@@ -1023,9 +1033,17 @@ test('a package task keys on every root script it runs and every root script tho
   for (const [taskKey, definition] of Object.entries(tasks)) {
     const reached = reachable.get(taskKey);
     if (reached === undefined) continue;
+    const generic = taskKey.includes('#')
+      ? tasks[taskKey.slice(taskKey.lastIndexOf('#') + 1)]
+      : undefined;
     for (const input of definition.inputs ?? []) {
       const match = /^\$TURBO_ROOT\$\/(scripts\/[^*]+\.ts)$/.exec(input);
-      if (match !== null && reachedAnywhere.has(match[1]!) && !reached.has(match[1]!)) {
+      if (
+        match !== null &&
+        !(generic?.inputs ?? []).includes(input) &&
+        reachedAnywhere.has(match[1]!) &&
+        !reached.has(match[1]!)
+      ) {
         unreachable.push(`${taskKey} declares ${match[1]!}, which no script it runs reaches`);
       }
     }
@@ -1033,11 +1051,6 @@ test('a package task keys on every root script it runs and every root script tho
   // Over-declarations that predate this guard; the list can only shrink, so a fixed entry must be
   // deleted here and a new one cannot be added without review.
   const knownOverDeclarations = [
-    // Interborough's `lint` override keeps every input the generic task declares (the guard
-    // above), though its scripts do not run `check-inherited-key-reads.ts`, which every `#lint`
-    // override must still list.
-    '@lostgradient/interborough#lint declares scripts/check-inherited-key-reads.ts, which no script it runs reaches',
-    '@lostgradient/ventriloquist#typecheck declares scripts/typecheck-contracts.ts, which no script it runs reaches',
     'test:slow declares scripts/bun-test.ts, which no script it runs reaches',
   ];
   expect(unreachable.toSorted()).toEqual(knownOverDeclarations);

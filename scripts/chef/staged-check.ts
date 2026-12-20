@@ -41,7 +41,8 @@ export function contractChecks(changed: readonly string[]): string[][] {
 export function rootOxlintTargets(paths: readonly string[]): string[] {
   return paths.filter(
     (path) =>
-      (path.startsWith('scripts/') || path.startsWith('testing/browser-fixtures/')) &&
+      (path.startsWith('scripts/') ||
+        path.startsWith('components/examples/browser/fixture-support/')) &&
       /\.[cm]?[jt]sx?$/.test(path),
   );
 }

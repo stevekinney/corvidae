@@ -41,8 +41,8 @@ export const TERMINAL_BEHAVIORAL_SPECS = [
 export const TERMINAL_VISUAL_SPEC = 'terminal-visual.playwright.ts';
 
 /** Themes and viewports in the harness; each visual fixture is swept across all of them. */
-export const THEME_COUNT = 2;
-export const VIEWPORT_COUNT = 3;
+const THEME_COUNT = 2;
+const VIEWPORT_COUNT = 3;
 
 type ReportTest = {
   projectName?: string;
@@ -172,10 +172,7 @@ export function titlesByFile(tests: readonly SelectedTest[]): Record<string, str
  * may be selected, so removing a test from all three browsers fails the guard as surely as
  * removing it from one.
  */
-export function manifestProblems(
-  tests: readonly SelectedTest[],
-  recorded: TitleManifest,
-): string[] {
+function manifestProblems(tests: readonly SelectedTest[], recorded: TitleManifest): string[] {
   const problems: string[] = [];
   for (const [file, titles] of Object.entries(recorded)) {
     const projects = file === TERMINAL_VISUAL_SPEC ? ['chromium'] : [...TERMINAL_PROJECTS];

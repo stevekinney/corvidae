@@ -139,7 +139,7 @@ describe('scan roots', () => {
         'applications/interborough',
         // The browser fixtures draw the copy the screenshot baselines and the design review show,
         // so a separator there is seen as the owner sees it.
-        'testing/browser-fixtures/src',
+        'components/examples/browser/fixture-support/src',
       ]),
     );
   });

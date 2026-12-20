@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { defaultManifestLayout } from '../../testing/browser-fixtures/scripts/prepare-manifest.ts';
+import { defaultManifestLayout } from '../../components/examples/browser/fixture-support/scripts/prepare-manifest.ts';
 
 import { MANIFEST_PATH, manifestSlugs } from './evidence-plan.ts';
 import { landingPlan } from './landing-plan.ts';
@@ -110,8 +110,8 @@ describe('deriveInputs', () => {
     const inputs = deriveInputs([
       'components/core/src/components/approval-card/approval-card.svelte',
       'components/core/src/components/not-fixtured/x.svelte',
-      'testing/browser-fixtures/src/fixtures/terminal.svelte',
-      'testing/browser-fixtures/tests/approval-card-input-rows.playwright.ts',
+      'components/terminal/browser/fixtures/terminal.svelte',
+      'components/approval-card/browser/tests/approval-card-input-rows.playwright.ts',
       'applications/interborough/tests/e2e/chat-responsive.spec.ts',
       'components/core/src/components/approval-card/approval-card.test.ts',
       'components/core/src/components/table/table.test.ts',
@@ -120,7 +120,9 @@ describe('deriveInputs', () => {
     ]);
     expect(inputs).toEqual({
       fixtureComponents: ['approval-card', 'terminal'],
-      fixtureSpecs: ['testing/browser-fixtures/tests/approval-card-input-rows.playwright.ts'],
+      fixtureSpecs: [
+        'components/approval-card/browser/tests/approval-card-input-rows.playwright.ts',
+      ],
       e2eSpecs: ['tests/e2e/chat-responsive.spec.ts'],
       isolatedLanes: [],
       unitLanes: [
@@ -370,11 +372,11 @@ describe('run', () => {
 
   test('builds the command from the diff and passes only inputs that name something', () => {
     const { dependencies, calls } = fake([
-      'testing/browser-fixtures/src/fixtures/description-list.svelte',
+      'components/description-list/browser/fixtures/description-list.svelte',
     ]);
     const result = run(['--dry-run'], dependencies);
     expect(result.output).toBe(
-      `'gh' 'workflow' 'run' 'targeted-checks.yml' '--ref' 'chef/x' '-f' 'plan_digest=${landingPlan(['testing/browser-fixtures/src/fixtures/description-list.svelte']).digest}' '-f' 'fixture_components=description-list'\n# requires_full_run: false`,
+      `'gh' 'workflow' 'run' 'targeted-checks.yml' '--ref' 'chef/x' '-f' 'plan_digest=${landingPlan(['components/description-list/browser/fixtures/description-list.svelte']).digest}' '-f' 'fixture_components=description-list'\n# requires_full_run: false`,
     );
     expect(calls.some((call) => call[0] === 'gh')).toBe(false);
   });
@@ -698,7 +700,7 @@ describe('run', () => {
 
   test('a plan without requires_full_run still dispatches targeted-checks.yml', () => {
     const { dependencies } = fake([
-      'testing/browser-fixtures/src/fixtures/description-list.svelte',
+      'components/description-list/browser/fixtures/description-list.svelte',
     ]);
     const json = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
     expect(json.requiresFullRun).toBe(false);
@@ -929,6 +931,23 @@ describe('the workflow and the manifest', () => {
     ).text();
     for (const retired of ['unit_workspace', 'unit_paths', 'unit_config'])
       expect(workflow).not.toContain(`      ${retired}:`);
+  });
+
+  test('the unit lane provisions Chromium from the runner classification', async () => {
+    const workflow = Bun.YAML.parse(
+      await Bun.file(
+        new URL('../../.github/workflows/targeted-checks.yml', import.meta.url),
+      ).text(),
+    ) as { jobs: { unit: { steps: { id?: string; run?: string; if?: string }[] } } };
+    const steps = workflow.jobs.unit.steps;
+    const classify = steps.findIndex(({ id }) => id === 'unit-scope');
+    const install = steps.findIndex(({ run }) =>
+      run?.includes('playwright install --with-deps chromium'),
+    );
+    expect(classify).toBeGreaterThanOrEqual(0);
+    expect(install).toBeGreaterThan(classify);
+    expect(steps[classify]?.run).toContain('targeted-unit.sh --classify');
+    expect(steps[install]?.if).toContain('steps.unit-scope.outputs.curated');
   });
 
   // The slugs come from the generated manifest the suite reads, not a copy of its fixture roots:

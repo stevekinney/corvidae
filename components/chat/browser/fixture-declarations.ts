@@ -1,6 +1,6 @@
 /**
  * The application fixtures in `fixtures/`, by component, that chat's browser suite serves. The
- * root suite (`testing/browser-fixtures`) serves them too, so its component sweep covers them.
+ * shared fixture host serves them too, so its component sweep covers them.
  */
 export const chatAppFixtureDeclarations = {
   chat: ['assertion'],
@@ -11,4 +11,12 @@ export const chatAppFixtureDeclarations = {
   // The composer's rich text editor: empty, holding formatted Markdown, disabled with a draft, and
   // with a file attached; the host reads the name from `?fixture=` (`chat-composer.svelte`).
   'chat-composer': ['assertion', 'formatted', 'disabled', 'attachment'],
+  'a2ui-a2a-part': ['assertion'],
+  'a2ui-surface': ['assertion'],
+  'chat-composer-popover': ['assertion'],
+  'chat-conversation-header': ['assertion'],
+  'chat-navigation-rail': ['assertion'],
+  'chat-stress': ['assertion'],
+  'chat-sub-session': ['assertion'],
+  'chat-tool-rows': ['assertion'],
 } as const satisfies Record<string, readonly string[]>;

@@ -232,8 +232,10 @@ describe('Turborepo cache in the workflows', () => {
       expect(definition?.passThroughEnv ?? []).not.toContain('PLAYWRIGHT_SHARD');
       expect(definition?.passThroughEnv ?? []).not.toContain('PLAYWRIGHT_BASE_IMAGE');
       expect(definition?.dependsOn).toContain(
-        `@lostgradient/${job === 'fixtures' ? 'browser-fixtures' : 'interborough'}#transit`,
+        `@lostgradient/${job === 'fixtures' ? 'examples' : 'interborough'}#transit`,
       );
+      if (job === 'fixtures')
+        expect(definition?.dependsOn).toContain('@lostgradient/playground#transit');
     });
 
     test('sets the image the job runs in as the image the task hashes', () => {

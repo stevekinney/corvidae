@@ -45,7 +45,7 @@ describe('JUnit artifact paths', () => {
     try {
       const expected = [
         writeReport(fixture, 'test-output/junit/root.xml'),
-        writeReport(fixture, 'testing/browser-fixtures/test-output/junit/fixtures.xml'),
+        writeReport(fixture, 'testing/testing/test-output/junit/fixtures.xml'),
         ...workspaceParentDirectories.map((parent) =>
           writeReport(fixture, `${parent}/existing/test-output/junit/existing.xml`),
         ),
@@ -83,4 +83,12 @@ describe('JUnit artifact paths', () => {
     expect(manifest.scripts['test:host']).toContain('bun-test-junit.ts');
     expect(manifest.scripts['test:ui']).toContain('run-ui-shards.ts');
   });
+});
+
+test('the fixture job retains reports from the relocated curated build', async () => {
+  const source = await workflow.text();
+  const artifact = source
+    .split('name: junit-root-browser-fixtures')[1]
+    ?.split('if-no-files-found:')[0];
+  expect(artifact).toContain('components/examples/browser/fixture-support/test-output/junit/*.xml');
 });

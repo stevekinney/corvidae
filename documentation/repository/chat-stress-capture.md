@@ -4,7 +4,7 @@ The Cinder Chat board (COR-2289) is proved against the real `@lostgradient/chat`
 
 ## The fixture
 
-`testing/browser-fixtures/src/fixtures/chat-stress.svelte` is registered in `src/app-fixture-declarations.ts` as `chat-stress`. It is served by case: `/page/chat-stress?case=NN`, where `NN` is 1 to 85. The Chromium component sweep leaves it out, because `capture-chat-stress.ts` owns its images.
+`components/chat/browser/fixtures/chat-stress.svelte` is registered in `src/app-fixture-declarations.ts` as `chat-stress`. It is served by case: `/page/chat-stress?case=NN`, where `NN` is 1 to 85. The Chromium component sweep leaves it out, because `capture-chat-stress.ts` owns its images.
 
 - `chat-stress.json` holds the 85 cases: the scenario each builds, its parameters, the design rows it shows, the real interactions the capture performs, and its variants.
 - `chat-stress/stress-scenarios.ts` turns a scenario into the conversation and plain props for one real `Chat`. A scenario seeds only what a person finds on arrival. Typing, Send now instead, choosing an option and answering are steps the capture presses through the page's controls, so no seeded receipt or preselected answer stands in for an interaction.
@@ -24,4 +24,4 @@ Set `CHAT_STRESS_SUPPLEMENTAL=1` (the workflow's `supplemental` input) to add a 
 
 Images are named `<width>-<theme>-<case>.png` for a primary and `<width>-<theme>-<case>-<variant>.png` for a variant: `33-expanded`, `59-collapsed`, `68-option2`, `68-something-else`, `69-question-2-of-3`, `71-live`, `71-folded`, `72-scrolled`, and `73-focus-<index>` for each stop of case 73's tab sweep. A complete run of all 85 cases holds 425 primaries (five profiles; 510 with the supplemental profile) and 32 fixed variants plus the focus stops. `manifest.jsonl`, the files on disk and `gallery.html` must agree, and `summary.json` names every failure by case, profile and measurement. A failed gallery says Failed at its top and never reads as a pass.
 
-`scripts/chat-stress-plan.ts` holds the pure parts (profiles, names, counts, measurement rules, the gallery) and is covered by `chat-stress-plan.test.ts` and `chat-stress-cases.test.ts` in the default lane.
+`components/examples/browser/fixture-support/scripts/chat-stress-plan.ts` holds the pure parts (profiles, names, counts, measurement rules, the gallery) and is covered by `chat-stress-plan.test.ts` and `chat-stress-cases.test.ts` in the default lane.

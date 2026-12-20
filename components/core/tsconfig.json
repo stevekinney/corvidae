@@ -3,6 +3,11 @@
   "compilerOptions": {
     "types": ["bun"]
   },
-  "include": ["src", "scripts", "../../packages/component-tooling/src/test/jest-dom-matchers.d.ts"],
-  "exclude": ["node_modules", "coverage", "fixtures", "**/build/**"]
+  "include": [
+    "src",
+    "browser",
+    "scripts",
+    "../../packages/component-tooling/src/test/jest-dom-matchers.d.ts"
+  ],
+  "exclude": ["node_modules", "coverage", "fixtures", "**/build/**", "browser/.playwright"]
 }

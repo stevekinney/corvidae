@@ -63,7 +63,7 @@
     {
       "id": "COR-3312-AC4",
       "status": "met-on-branch",
-      "evidence": "Verdicts: Button UI-002 narrowed to a several-word label in a narrower container and re-pointed to testing/browser-fixtures/tests/button-label-wrap.playwright.ts (measures at 200% text); FilterBar UI-002 narrowed to the folded Status select, facet selects not claimed, re-pointed to filter-bar-fit.playwright.ts; SideNavigationItem UI-223 kept and narrowed to the vertical item row, the group trigger beside it not claimed (the unit test pins no fixed height). Audit evidence: the Select-clipped-at-2x finding was declined by the lane (cannot be shown without layout) and the 86 > 80 group trigger probe was a duplicate false positive. Recorded in this criteria ledger, since components/ui.decisions.json must stay byte-identical. The Playwright fixtures were not run here: they are in the CI plan."
+      "evidence": "Verdicts: Button UI-002 narrowed to a several-word label in a narrower container and re-pointed to components/button/browser/tests/button-label-wrap.playwright.ts (measures at 200% text); FilterBar UI-002 narrowed to the folded Status select, facet selects not claimed, re-pointed to filter-bar-fit.playwright.ts; SideNavigationItem UI-223 kept and narrowed to the vertical item row, the group trigger beside it not claimed (the unit test pins no fixed height). Audit evidence: the Select-clipped-at-2x finding was declined by the lane (cannot be shown without layout) and the 86 > 80 group trigger probe was a duplicate false positive. Recorded in this criteria ledger, since components/ui.decisions.json must stay byte-identical. The Playwright fixtures were not run here: they are in the CI plan."
     },
     {
       "id": "COR-3312-AC5",

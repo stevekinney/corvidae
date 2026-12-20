@@ -74,10 +74,12 @@ describe.each([
     const command = manifest.scripts[script];
     if (command === undefined) throw new Error(`missing root script ${script}`);
     const directory =
-      job === 'fixtures' ? 'testing/browser-fixtures/' : 'applications/interborough/';
+      job === 'fixtures'
+        ? 'components/examples/browser/fixture-support/'
+        : 'applications/interborough/';
     const entrypoint =
       job === 'fixtures'
-        ? 'testing/browser-fixtures/scripts/prepare-manifest.ts'
+        ? 'components/examples/browser/fixture-support/scripts/prepare-sweeps.ts'
         : 'applications/interborough/scripts/run-gated-browser-suite.ts';
     // Workspace source follows its `transit` dependency; the root has no workspace dependency on
     // its runner helpers, so those are the files this task must declare itself. `hang-guard.ts`
@@ -99,12 +101,13 @@ describe.each([
       if (!isCodeFile(path)) return false;
       if (job === 'fixtures')
         return (
-          path === 'testing/browser-fixtures/playwright.config.ts' ||
-          path === 'testing/browser-fixtures/scripts/prepare-manifest.ts' ||
-          path === 'testing/browser-fixtures/scripts/build.ts' ||
-          path === 'testing/browser-fixtures/scripts/serve.ts' ||
-          path.startsWith('testing/browser-fixtures/src/') ||
-          (path.endsWith('.playwright.ts') && path.startsWith('testing/browser-fixtures/tests/'))
+          path === 'components/examples/browser/fixture-support/playwright.config.ts' ||
+          path === 'components/examples/browser/fixture-support/scripts/prepare-manifest.ts' ||
+          path === 'components/examples/browser/fixture-support/scripts/build.ts' ||
+          path === 'components/examples/browser/fixture-support/scripts/serve.ts' ||
+          path.startsWith('components/examples/browser/fixture-support/src/') ||
+          (/^(?:components|packages)\/[^/]+\/browser\/tests\//u.test(path) &&
+            /\.(?:playwright|spec)\.ts$/u.test(path))
         );
       return (
         path === 'applications/interborough/playwright.config.ts' ||
@@ -219,7 +222,7 @@ describe.each([
       // The Cinder metadata task keys tooling sources and its own manifest. It reaches the tooling
       // manifest through the tooling package's transit task (`^transit`, never its own package's,
       // so an example edit does not reach it). Verify the effective Turbo graph for both suite entrypoints.
-      const workspace = job === 'fixtures' ? 'browser-fixtures' : 'interborough';
+      const workspace = job === 'fixtures' ? 'examples' : 'interborough';
       const suite = plannedTask(task);
       const metadata = plannedTask(`@lostgradient/${workspace}#metadata`);
       const cinder = plannedTask('@lostgradient/cinder#metadata');

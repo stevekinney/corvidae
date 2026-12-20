@@ -1,6 +1,31 @@
 #!/usr/bin/env bash
 set -eo pipefail
 read -r -a paths <<< "$UNIT_PATHS"
+fixture_root=components/examples/browser/fixture-support
+curated_root="$fixture_root/fixtures/curated-highlighter"
+curated=0
+manifest=0
+remaining=()
+for path in "${paths[@]}"; do
+  selected="${path#./}"
+  selected="${selected%/}"
+  if [ "$selected" = . ]; then selected=; fi
+  if [ "$UNIT_WORKSPACE" != . ]; then selected="$UNIT_WORKSPACE${selected:+/$selected}"; fi
+  if [[ -z "$selected" || "$selected" = "$fixture_root" || "$selected" = "$fixture_root/"* || "$fixture_root" = "$selected/"* ]]; then
+    manifest=1
+  fi
+  if [[ -z "$selected" || "$selected" = "$curated_root" || "$selected" = "$curated_root/"* || "$curated_root" = "$selected/"* ]]; then
+    curated=1
+    # The verifier runs every curated artifact case with its build output. A parent directory
+    # remains selected for its other tests, with the curated test excluded from Bun below.
+    if [[ "$selected" = "$curated_root" || "$selected" = "$curated_root/"* ]]; then continue; fi
+  fi
+  remaining+=("$path")
+done
+if [ "${1:-}" = --classify ]; then
+  if [ "$curated" = 1 ]; then echo 'curated=true'; else echo 'curated=false'; fi
+  exit
+fi
 # Every lane starts `bun test` through the shared runner, which carries the repository's per-test
 # deadline (scripts/test-deadlines.ts). Bun's own five-second default applies to a bare `bun test`.
 runner="$PWD/scripts/bun-test.ts"
@@ -9,14 +34,18 @@ bun_test() { bun "$runner" "$@"; }
 bun -e 'import { TEST_TIMEOUT_ARGUMENT } from "./scripts/test-deadlines.ts"; console.log(`::notice::targeted unit lane runs bun test ${TEST_TIMEOUT_ARGUMENT} through scripts/bun-test.ts`);'
 reporter=(--reporter=junit "--reporter-outfile=$RUNNER_TEMP/ci-replay-junit-raw.xml")
 
-if [ "$UNIT_WORKSPACE" = . ]; then
-  bun_test "${reporter[@]}" "${paths[@]}"
-  exit
+exclude=()
+if [ "$curated" = 1 ]; then
+  bun components/examples/browser/fixture-support/scripts/verify-curated-build.ts
+  paths=("${remaining[@]}")
+  if [ "${#paths[@]}" = 0 ]; then exit; fi
+  exclude=("--path-ignore-patterns=**/curated-highlighter/artifacts.test.ts")
 fi
-if [ "$UNIT_WORKSPACE" = testing/browser-fixtures ]; then
-  bun testing/browser-fixtures/scripts/prepare-manifest.ts
-  (cd "$UNIT_WORKSPACE" && bun_test "${reporter[@]}" --conditions browser --conditions svelte "${paths[@]}")
-  bun testing/browser-fixtures/scripts/verify-curated-build.ts
+if [ "$manifest" = 1 ]; then
+  bun components/examples/browser/fixture-support/scripts/prepare-manifest.ts
+fi
+if [ "$UNIT_WORKSPACE" = . ]; then
+  bun_test "${reporter[@]}" "${exclude[@]}" "${paths[@]}"
   exit
 fi
 cd "$UNIT_WORKSPACE"
@@ -40,7 +69,7 @@ if [ "$UNIT_WORKSPACE" = packages/bureau-sdk ]; then
   conditions=()
 fi
 if [ "$UNIT_WORKSPACE" = applications/playground ]; then
-  bun_test "${reporter[@]}" --isolate "${config[@]}" "${conditions[@]}" "${paths[@]}"
+  bun_test "${reporter[@]}" --isolate "${config[@]}" "${conditions[@]}" "${exclude[@]}" "${paths[@]}"
   exit
 fi
-bun_test "${reporter[@]}" "${config[@]}" "${conditions[@]}" "${paths[@]}"
+bun_test "${reporter[@]}" "${config[@]}" "${conditions[@]}" "${exclude[@]}" "${paths[@]}"

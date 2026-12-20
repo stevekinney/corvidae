@@ -1208,7 +1208,7 @@ describe('the Playwright specs that playwright-timeout reads', () => {
   test.each([
     join('applications', 'interborough', 'tests', 'e2e'),
     join('applications', 'interborough', 'tests', 'panels'),
-    join('testing', 'browser-fixtures', 'tests'),
+    join('components', 'button', 'browser', 'tests'),
   ])('includes %s, and the directory exists', (directory) => {
     expect(PLAYWRIGHT_SPEC_DIRECTORIES).toContain(directory);
     expect(existsSync(join(import.meta.dir, '..', directory))).toBe(true);

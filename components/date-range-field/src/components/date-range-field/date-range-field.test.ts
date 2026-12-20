@@ -1136,7 +1136,7 @@ describe('DateRangeField', () => {
   });
 
   // COR-2909's row spacing is geometry, which happy-dom cannot lay out: it is measured by
-  // `testing/browser-fixtures/tests/date-range-field-spacing.playwright.ts`.
+  // `components/date-range-field/browser/tests/date-range-field-spacing.playwright.ts`.
 });
 
 const dateRangeFieldCss = await Bun.file(new URL('./date-range-field.css', import.meta.url)).text();

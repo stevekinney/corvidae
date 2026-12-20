@@ -13,7 +13,8 @@ const baselinePath = join(import.meta.dir, 'browser-fixture-token-literals-basel
 // examples workspace for those that mount components of more than one family: every
 // `components/<workspace>/src/components`.
 const fixtureLocations = [
-  { directory: 'testing/browser-fixtures/src/fixtures', pattern: '**/*.{css,svelte}' },
+  { directory: 'components', pattern: '*/browser/fixtures/**/*.{css,svelte}' },
+  { directory: 'packages', pattern: '*/browser/fixtures/**/*.{css,svelte}' },
   { directory: 'components', pattern: '*/src/components/**/*.fixture.svelte' },
 ];
 
@@ -203,13 +204,27 @@ export function inspectFixtureStyles(source: string, filePath: string): FixtureS
   return { literals: found.toSorted((left, right) => left.line - right.line), inlineStyleLines };
 }
 
+/** Keep the existing pilot scope while scanning every fixture moved from the root suite. */
+export function isGuardedFixture(path: string, appFixtures: Record<string, string>): boolean {
+  const pilot = /^components\/(chat|editor|terminal)\/browser\/fixtures\/([^/]+)/.exec(path);
+  if (!pilot) return true;
+  const slug = pilot[2]!.replace(/\.[^.]+$/, '');
+  return Object.hasOwn(appFixtures, slug) && appFixtures[slug] === pilot[1];
+}
+
 /** Collect only authored fixtures, including Svelte fixtures colocated with Cinder components. */
 async function scanBrowserFixtureStyles(): Promise<Map<string, FixtureStyles>> {
   const found = new Map<string, FixtureStyles>();
+  const placement = (await Bun.file(
+    join(import.meta.dir, '..', 'browser-spec-placement.json'),
+  ).json()) as {
+    appFixtures: Record<string, string>;
+  };
   for (const { directory, pattern } of fixtureLocations) {
     const glob = new Glob(pattern);
     for await (const file of glob.scan({ cwd: join(repository, directory) })) {
       const relativePath = `${directory}/${file.replaceAll('\\', '/')}`;
+      if (!isGuardedFixture(relativePath, placement.appFixtures)) continue;
       const source = await Bun.file(join(repository, relativePath)).text();
       found.set(relativePath, inspectFixtureStyles(source, relativePath));
     }

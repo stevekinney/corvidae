@@ -6,7 +6,13 @@ const schema = z.object({
   browserFixtureManifest: z.string().optional().meta({ env: 'BROWSER_FIXTURE_MANIFEST' }),
   // The fixture host's origin, which a browser suite's Playwright configuration sets.
   browserFixtureUrl: z.string().optional().meta({ env: 'BROWSER_FIXTURE_URL' }),
+  cinderBrowserPilotOnly: z.string().optional().meta({ env: 'CINDER_BROWSER_PILOT_ONLY' }),
   cinderTestComponents: z.string().optional().meta({ env: 'CINDER_TEST_COMPONENTS' }),
+  cinderUpdateSeamAudit: z
+    .string()
+    .optional()
+    .transform((value) => value === '1')
+    .meta({ env: 'CINDER_UPDATE_SEAM_AUDIT' }),
   cinderUpdateSnapshots: z
     .string()
     .optional()
@@ -37,7 +43,9 @@ function loadEnvironment() {
   const keyByEnvironmentName: Record<string, string> = {
     BROWSER_FIXTURE_MANIFEST: 'browserFixtureManifest',
     BROWSER_FIXTURE_URL: 'browserFixtureUrl',
+    CINDER_BROWSER_PILOT_ONLY: 'cinderBrowserPilotOnly',
     CINDER_TEST_COMPONENTS: 'cinderTestComponents',
+    CINDER_UPDATE_SEAM_AUDIT: 'cinderUpdateSeamAudit',
     CINDER_UPDATE_SNAPSHOTS: 'cinderUpdateSnapshots',
     CINDER_VISUAL_CAPTURE_DIRECTORY: 'cinderVisualCaptureDirectory',
     CINDER_VISUAL_DIFF: 'cinderVisualDiff',
@@ -53,6 +61,15 @@ function loadEnvironment() {
     if (value !== undefined) values[key] = value;
   }
   return Object.keys(values).length === 0 ? undefined : { values, location: 'process.env' };
+}
+
+/** Environment inherited by a browser child when no explicit launch environment is supplied. */
+export function browserChildEnvironment(): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(process.env).flatMap(([name, value]) =>
+      value === undefined ? [] : [[name, value]],
+    ),
+  );
 }
 
 /** Resolve the testing package's process configuration at the point of use. */

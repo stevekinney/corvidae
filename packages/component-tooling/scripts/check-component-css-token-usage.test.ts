@@ -46,7 +46,7 @@ describe('workspaceScanRoots — scan roots from the workspace list (COR-2079)',
     withRepository(
       {
         'package.json': JSON.stringify({
-          workspaces: ['components/*', 'testing/browser-fixtures'],
+          workspaces: ['components/*'],
         }),
         'components/core/package.json': '{}',
         'components/button/src/components/button/button.svelte': '',
@@ -57,7 +57,7 @@ describe('workspaceScanRoots — scan roots from the workspace list (COR-2079)',
         'components/gallery/src/components/tile/tile.svelte': '',
         'components/gallery/browser/fixtures/tile-fixture.svelte': '',
         'components/not-a-workspace/src/components/x/x.svelte': '',
-        'testing/browser-fixtures/src/fixtures/page.svelte': '',
+        'components/examples/browser/fixture-support/src/fixtures/page.svelte': '',
       },
       (root) => {
         expect(
@@ -88,8 +88,8 @@ describe('workspaceScanRoots — scan roots from the workspace list (COR-2079)',
             componentsPrefix: null,
           },
           {
-            dir: 'testing/browser-fixtures/src',
-            reportPrefix: 'testing/browser-fixtures/src',
+            dir: 'components/examples/browser/fixture-support/src',
+            reportPrefix: 'components/examples/browser/fixture-support/src',
             componentsPrefix: null,
           },
         ]);
@@ -101,7 +101,7 @@ describe('workspaceScanRoots — scan roots from the workspace list (COR-2079)',
     const repositoryRoot = join(import.meta.dir, '../../..');
     const walked = new Set(workspaceScanRoots(repositoryRoot).map((root) => root.dir));
     const existing = [
-      'testing/browser-fixtures/src',
+      'components/examples/browser/fixture-support/src',
       ...readdirSync(join(repositoryRoot, 'components')).map(
         (name) => `components/${name}/browser/fixtures`,
       ),

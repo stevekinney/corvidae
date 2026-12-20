@@ -195,6 +195,7 @@ describe('light shadows', () => {
         'nested/b.svelte',
         'c.ts',
         'c.test.ts',
+        'c.playwright.ts',
         'node_modules/d.css',
         '.hidden/e.css',
         'readme.md',

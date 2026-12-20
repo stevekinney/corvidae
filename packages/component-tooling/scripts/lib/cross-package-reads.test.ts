@@ -129,7 +129,10 @@ describe('a components workspace test', () => {
     // depends on every family through core, or its workspace declares the dependency; Turborepo
     // cannot see the dependency otherwise.
     const offenders = workspaces.flatMap((workspace) => crossPackageReadOffenders(workspace));
-    expect(workspaces.length).toBeGreaterThan(190);
+    const familyMap = JSON.parse(
+      readFileSync(join(REPOSITORY_ROOT, 'packages/component-tooling/families.json'), 'utf8'),
+    ) as { layers: string[][] };
+    expect(familyMap.layers.flat().filter((family) => !workspaces.includes(family))).toEqual([]);
     expect(offenders).toEqual([]);
   });
 

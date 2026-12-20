@@ -6,7 +6,7 @@
 #
 #   gh workflow run targeted-checks.yml --ref <branch> \
 #     -f fixture_components='approval-card,description-list' \
-#     -f fixture_specs='testing/browser-fixtures/tests/approval-card-input-rows.playwright.ts' \
+#     -f fixture_specs='components/approval-card/browser/tests/approval-card-input-rows.playwright.ts' \
 #     -f e2e_specs='tests/e2e/chat-responsive.spec.ts tests/e2e/chat-toast-clearance.spec.ts' \
 #     -f unit_lanes='[{"workspace":"components/core","paths":["src/components/approval-card"],"config":""}]'
 #
@@ -14,7 +14,7 @@
 # workspaces; each other job runs only when its inputs name something. The browser jobs copy
 # the image and setup of `browser-suites.yml`, so both workflows use the same renderer and fonts.
 # The fixtures job uploads `playwright-fixtures-targeted` on failure.
-# `testing/browser-fixtures/scripts/browser-suites-workflow.test.ts` keeps the image tag equal to the
+# `components/examples/browser/fixture-support/scripts/browser-suites-workflow.test.ts` keeps the image tag equal to the
 # Playwright that `bun.lock` resolves. Inputs reach the shell through `env`, never interpolated.
 name: Targeted checks
 
@@ -204,20 +204,38 @@ jobs:
       - run: bun scripts/chef/ci-replay.ts run -- bunx turbo run metadata
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
-      - run: bun scripts/chef/ci-replay.ts run -- bun testing/browser-fixtures/scripts/prepare-manifest.ts
+      - run: bun scripts/chef/ci-replay.ts run -- bun components/examples/browser/fixture-support/scripts/prepare-sweeps.ts
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
       # Named components with no spec run the screenshot suite for those components alone.
       - run: |
-          read -r -a specs <<< "$FIXTURE_SPECS"
-          if [ -n "$CINDER_TEST_COMPONENTS" ]; then
-            specs+=(testing/browser-fixtures/tests/components.playwright.ts testing/browser-fixtures/tests/components-sweep.playwright.ts)
-          fi
-          PLAYWRIGHT_HTML_OUTPUT_DIR="$GITHUB_WORKSPACE/playwright-output/report" \
-          PLAYWRIGHT_JSON_OUTPUT_FILE="$GITHUB_WORKSPACE/playwright-output/results.json" \
-          PLAYWRIGHT_JUNIT_OUTPUT_FILE="$RUNNER_TEMP/ci-replay-junit-raw.xml" \
-          bun scripts/chef/ci-replay.ts run -- bun --bun playwright test --config testing/browser-fixtures/playwright.config.ts \
-            --project=chromium --workers=4 --reporter=line,html,json,junit "${specs[@]}"
+          read -r -a requested <<< "$FIXTURE_SPECS"
+          routing="$(bun scripts/chef/fixture-spec-routing.ts "${requested[@]}")"
+          compiled=0
+          for group in aggregate chat editor terminal; do
+            mapfile -t specs < <(bun -e 'const entries = JSON.parse(process.argv[2])[process.argv[1]]; process.stdout.write(entries.join("\n"));' "$group" "$routing")
+            if [ "$group" = aggregate ] && [ -n "$CINDER_TEST_COMPONENTS" ]; then
+              BROWSER_FIXTURE_MANIFEST="$GITHUB_WORKSPACE/components/examples/browser/.playwright/manifest.json" \
+                bun components/examples/browser/fixture-support/src/capture-inventory.ts --test-list > "$RUNNER_TEMP/fixture-selection.txt"
+              while IFS= read -r selection; do
+                specs+=("${selection%% > *}")
+              done < "$RUNNER_TEMP/fixture-selection.txt"
+            fi
+            [ "${#specs[@]}" -gt 0 ] || continue
+            config="components/examples/browser/fixture-support/playwright.config.ts"
+            if [ "$group" != aggregate ]; then
+              if [ "$compiled" -eq 0 ]; then
+                bun scripts/chef/ci-replay.ts run -- bunx turbo run @lostgradient/examples#fixtures:compile
+                compiled=1
+              fi
+              config="components/$group/browser/playwright.config.ts"
+            fi
+            PLAYWRIGHT_HTML_OUTPUT_DIR="$GITHUB_WORKSPACE/playwright-output/$group/report" \
+            PLAYWRIGHT_JSON_OUTPUT_FILE="$GITHUB_WORKSPACE/playwright-output/$group/results.json" \
+            PLAYWRIGHT_JUNIT_OUTPUT_FILE="$RUNNER_TEMP/ci-replay-junit-raw.xml" \
+            bun scripts/chef/ci-replay.ts run -- bun --bun playwright test --config "$config" \
+              --project=chromium --workers=4 --reporter=line,html,json,junit "${specs[@]}"
+          done
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
           CI_REPLAY_NO_CREDENTIALS: 'true'
@@ -228,7 +246,11 @@ jobs:
         if: ${{ !cancelled() && inputs.fixture_specs != '' }}
         with:
           name: playwright-fixture-evidence
-          path: testing/browser-fixtures/test-results/**/attachments/*.png
+          path: |
+            components/examples/browser/fixture-support/test-results/**/attachments/*.png
+            components/chat/browser/test-results/**/attachments/*.png
+            components/editor/browser/test-results/**/attachments/*.png
+            components/terminal/browser/test-results/**/attachments/*.png
           retention-days: 14
           if-no-files-found: ignore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -236,7 +258,11 @@ jobs:
         continue-on-error: true
         with:
           name: playwright-fixtures-targeted
-          path: testing/browser-fixtures/test-results/**/*-actual.png
+          path: |
+            components/examples/browser/fixture-support/test-results/**/*-actual.png
+            components/chat/browser/test-results/**/*-actual.png
+            components/editor/browser/test-results/**/*-actual.png
+            components/terminal/browser/test-results/**/*-actual.png
           retention-days: 14
           if-no-files-found: ignore
       - name: Retain first-failure replay record
@@ -407,9 +433,11 @@ jobs:
       - run: bun scripts/chef/ci-replay.ts run -- bunx turbo run metadata
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
+      - id: unit-scope
+        run: bash scripts/chef/targeted-unit.sh --classify >> "$GITHUB_OUTPUT"
       # Fixture verification launches Chromium even when it runs in the unit lane.
       - run: bun scripts/chef/ci-replay.ts run -- bunx playwright install --with-deps chromium
-        if: ${{ matrix.lane.workspace == 'testing/browser-fixtures' }}
+        if: ${{ steps.unit-scope.outputs.curated == 'true' }}
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
       - run: bun scripts/chef/ci-replay.ts run -- bash scripts/chef/targeted-unit.sh

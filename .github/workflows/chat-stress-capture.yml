@@ -1,4 +1,4 @@
-# Runs the Chat stress capture (`testing/browser-fixtures/scripts/capture-chat-stress.ts`,
+# Runs the Chat stress capture (`components/examples/browser/fixture-support/scripts/capture-chat-stress.ts`,
 # `documentation/repository/chat-stress-capture.md`) on a GitHub runner and uploads its gallery,
 # manifest, summary and source identity (the captured SHA), so the 425 primaries of the 85 cases at the
 # five default profiles (510 with `supplemental`, which adds a sixth) have a hosted path instead of a developer host (COR-2728):
@@ -9,7 +9,7 @@
 # It runs in the image of the other browser suites, so the fonts, and with them the layout, are the
 # ones the layout measurements expect. The capture's own exit code decides the job; the upload runs
 # either way, so a failed gallery (which says Failed at its top) is still there to read. A dispatch
-# captures its own ref. `testing/browser-fixtures/scripts/browser-suites-workflow.test.ts` keeps the
+# captures its own ref. `components/examples/browser/fixture-support/scripts/browser-suites-workflow.test.ts` keeps the
 # image tag equal to the Playwright that `bun.lock` resolves.
 name: Chat stress capture
 

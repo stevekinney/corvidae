@@ -171,7 +171,7 @@ export function collectScannedFiles(directory: string, paths: string[]): void {
     } else if (
       entry.isFile() &&
       SCANNED_EXTENSIONS.has(entry.name.slice(entry.name.lastIndexOf('.'))) &&
-      !/\.(?:test|spec)\.[jt]s$/.test(entry.name)
+      !/\.(?:test|spec|playwright)\.[jt]s$/.test(entry.name)
     ) {
       paths.push(path);
     }

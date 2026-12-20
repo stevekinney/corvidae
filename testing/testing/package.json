@@ -12,6 +12,7 @@
     "./browser/host": "./src/browser/host.ts",
     "./browser/manifest": "./src/browser/manifest.ts",
     "./browser/package-suite": "./src/browser/package-suite.ts",
+    "./browser/playground-metadata": "./src/browser/playground-metadata.ts",
     "./browser/playwright-configuration": "./src/browser/playwright-configuration.ts",
     "./browser/prepare-manifest": "./src/browser/prepare-manifest.ts",
     "./browser/server": "./src/browser/server.ts",
@@ -25,8 +26,11 @@
     "./hang-guard": "./src/hang-guard.ts",
     "./module-scope-scenario": "./src/module-scope-scenario.ts",
     "./node-runtime": "./src/node-runtime.ts",
+    "./playwright/capture-font": "./src/playwright/capture-font.ts",
+    "./playwright/capture-font-test": "./src/playwright/capture-font-test.ts",
     "./playwright/component-page-fixture": "./src/playwright/component-page-fixture.ts",
     "./playwright/component-sweep": "./src/playwright/component-sweep.ts",
+    "./playwright/component-sweep-suite": "./src/playwright/component-sweep-suite.ts",
     "./playwright/editor-fixture": "./src/playwright/editor-fixture.ts",
     "./playwright/editors-complex-support": "./src/playwright/editors-complex-support.ts",
     "./playwright/overlay-fixture": "./src/playwright/overlay-fixture.ts",
@@ -58,6 +62,8 @@
     "@testing-library/svelte": "catalog:",
     "@playwright/test": "catalog:",
     "@axe-core/playwright": "catalog:",
+    "pixelmatch": "catalog:",
+    "pngjs": "catalog:",
     "postcss-value-parser": "catalog:",
     "@lostgradient/bun-plugin-svelte": "catalog:",
     "@lostgradient/environmentalist": "catalog:"
@@ -65,6 +71,7 @@
   "devDependencies": {
     "@lostgradient/typescript": "workspace:*",
     "@types/node": "catalog:",
+    "@types/pngjs": "catalog:",
     "@types/bun": "catalog:",
     "oxlint": "catalog:"
   }

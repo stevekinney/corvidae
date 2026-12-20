@@ -1,6 +1,8 @@
 import { defineConfig, devices, type PlaywrightTestConfig, type Project } from '@playwright/test';
-import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 
+import { environmentConfiguration } from '../environment-configuration.ts';
 import { HANG_GUARD_MILLISECONDS } from '../hang-guard.ts';
 import { browserPorts } from './browser-ports.ts';
 
@@ -9,6 +11,34 @@ import { browserPorts } from './browser-ports.ts';
  * sets it for the Bun lanes and the root suite's configuration names it.
  */
 const TEST_TIMEOUT_MILLISECONDS = 2 * HANG_GUARD_MILLISECONDS;
+
+/** Exclude the moved aggregate inventory when CI runs the independently owned pilot cases. */
+export function pilotTestIgnore(root: string, repositoryRoot: string): string[] {
+  const inventory = JSON.parse(
+    readFileSync(
+      resolve(repositoryRoot, 'packages/component-tooling/browser-file-placement.json'),
+      'utf8',
+    ),
+  ) as {
+    files: Record<string, string>;
+  };
+  const placement = JSON.parse(
+    readFileSync(
+      resolve(repositoryRoot, 'packages/component-tooling/browser-spec-placement.json'),
+      'utf8',
+    ),
+  ) as {
+    splitSpecs?: Record<string, string>;
+  };
+  const tests = resolve(root, 'tests') + '/';
+  return [
+    '**/components-sweep.playwright.ts',
+    ...[...Object.values(inventory.files), ...Object.values(placement.splitSpecs ?? {})]
+      .map((path) => resolve(repositoryRoot, path))
+      .filter((path) => path.startsWith(tests) && /\.(?:playwright|spec)\.ts$/u.test(path))
+      .map((path) => `**/${basename(path)}`),
+  ];
+}
 
 export type PackageSuiteConfiguration = {
   /** The package's `browser/` directory, beside `harness.ts` and `tests/`. */
@@ -34,6 +64,12 @@ export function packageSuiteConfiguration(
   process.env['BROWSER_FIXTURE_URL'] = origin;
   process.env['BROWSER_FIXTURE_MANIFEST'] = resolve(
     configuration.root,
+    '..',
+    '..',
+    '..',
+    'components',
+    'examples',
+    'browser',
     '.playwright',
     'manifest.json',
   );
@@ -41,6 +77,10 @@ export function packageSuiteConfiguration(
     testDir: resolve(configuration.root, 'tests'),
     outputDir: resolve(configuration.root, 'test-results'),
     testMatch: '**/*.{spec,playwright}.ts',
+    testIgnore:
+      environmentConfiguration().cinderBrowserPilotOnly === '1'
+        ? pilotTestIgnore(configuration.root, resolve(configuration.root, '../../..'))
+        : [],
     timeout: TEST_TIMEOUT_MILLISECONDS,
     expect: { timeout: HANG_GUARD_MILLISECONDS },
     use: { baseURL: origin, trace: 'retain-on-failure' },

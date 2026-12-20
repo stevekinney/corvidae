@@ -64,7 +64,7 @@ const WORKSPACE_DIRECTORIES = [...workspaceParentDirectories];
  * Workspaces whose lanes the root scripts run (`test:browser-fixtures`, `test:self:slow`) because
  * the workspace has no `scripts` field of its own. The root workspace owns their test files.
  */
-const ROOT_LANE_WORKSPACES = ['testing/browser-fixtures'];
+const ROOT_LANE_WORKSPACES: string[] = [];
 const SKIPPED_DIRECTORIES = new Set([
   'node_modules',
   'build',

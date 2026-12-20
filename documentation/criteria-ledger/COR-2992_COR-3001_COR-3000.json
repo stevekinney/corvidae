@@ -68,7 +68,7 @@
     {
       "id": "COR-2992 C8 fixture",
       "status": "met-on-branch",
-      "evidence": "host fixture testing/browser-fixtures/src/fixtures/drop-zone.svelte (declared 'drop-zone': ['assertion'] in app-fixture-declarations.ts) dispatches a real dragenter with a File; spec testing/browser-fixtures/tests/drop-zone.playwright.ts asserts the overlay label and its drag-active face; NOT RUN (browser suite barred on this host)"
+      "evidence": "host fixture components/drop-zone/browser/fixtures/drop-zone.svelte (declared 'drop-zone': ['assertion'] in app-fixture-declarations.ts) dispatches a real dragenter with a File; spec components/drop-zone/browser/tests/drop-zone.playwright.ts asserts the overlay label and its drag-active face; NOT RUN (browser suite barred on this host)"
     },
     {
       "id": "COR-3001 AC1",
@@ -78,7 +78,7 @@
     {
       "id": "COR-3001 AC2",
       "status": "met-on-branch",
-      "evidence": "select.css auto width rules and testing/browser-fixtures/tests/select-width.playwright.ts (moved to testing/browser-fixtures by the merge of main); NOT RUN, the coordinator runs it"
+      "evidence": "select.css auto width rules and components/select/browser/tests/select-width.playwright.ts (moved to testing/browser-fixtures by the merge of main); NOT RUN, the coordinator runs it"
     },
     {
       "id": "COR-3001 AC3",

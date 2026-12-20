@@ -128,6 +128,7 @@ export function replayParameters(environment: Readonly<Record<string, string | u
     'UNIT_WORKSPACE',
     'UNIT_PATHS',
     'UNIT_CONFIG',
+    'CINDER_BROWSER_PILOT_ONLY',
     'CINDER_TEST_COMPONENTS',
     'FIXTURE_SPECS',
     'E2E_SPECS',

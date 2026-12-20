@@ -44,6 +44,9 @@
     },
     "components/*": {
       "entry": [
+        "browser/playwright.config.ts",
+        "browser/fixture-declarations.ts",
+        "browser/fixtures/**/*.svelte",
         "src/components/{drawer,filter-bar,command-menu}/*.type-test.ts",
         "**/*.test.ts",
         "**/*.integration.test.ts",
@@ -56,6 +59,7 @@
       ],
       "project": [
         "src/**/*.{ts,svelte}!",
+        "browser/**/*.{ts,svelte}",
         "scripts/**/*.ts",
         "!src/**/*.test.ts!",
         "!src/components/{drawer,filter-bar,command-menu}/*.type-test.ts!",
@@ -68,17 +72,32 @@
     },
     "components/examples": {
       "entry": [
+        "browser/playwright.config.ts",
+        "browser/fixture-declarations.ts",
+        "browser/fixtures/**/*.svelte",
+        "browser/host.ts",
+        "browser/fixture-support/fixtures/curated-highlighter/src/main.ts",
         "src/components/*/examples/*.example.svelte!",
         "**/*.test.ts",
         "**/*.integration.test.ts",
         "**/*.slow.test.ts",
         "**/*.fixture.svelte",
-        "src/components/*/*-fixtures.ts"
+        "src/components/*/*-fixtures.ts",
+        "browser/**/*.playwright.ts",
+        "browser/**/*.spec.ts",
+        "browser/fixture-support/fixtures/workspace-web-components.ts"
       ],
-      "project": ["src/**/*.{ts,svelte}!", "!src/**/*.test.ts!", "!src/**/*.fixture.svelte!"]
+      "project": [
+        "src/**/*.{ts,svelte}!",
+        "browser/**/*.{ts,svelte}",
+        "!src/**/*.test.ts!",
+        "!src/**/*.fixture.svelte!"
+      ]
     },
     "components/tokens": {
       "entry": [
+        "browser/playwright.config.ts",
+        "browser/**/*.playwright.ts",
         "src/index.ts",
         "**/*.test.ts",
         "**/*.integration.test.ts",
@@ -87,6 +106,7 @@
       ],
       "project": [
         "src/**/*.ts!",
+        "browser/**/*.ts",
         "scripts/**/*.ts",
         "!src/**/*.test.ts!",
         "!src/**/*.test-support.ts!"
@@ -110,6 +130,9 @@
     },
     "components/core": {
       "entry": [
+        "browser/playwright.config.ts",
+        "browser/fixture-declarations.ts",
+        "browser/fixtures/**/*.svelte",
         "src/index.ts",
         "src/web-components/browser-renderer.svelte.ts!",
         "src/web-components/element-lifecycle.ts!",
@@ -124,6 +147,7 @@
       ],
       "project": [
         "src/**/*.{ts,svelte}!",
+        "browser/**/*.{ts,svelte}",
         "scripts/**/*.ts",
         "!src/**/*.test.ts!",
         "!src/**/*.spec.ts!",
@@ -134,6 +158,9 @@
     },
     "packages/*": {
       "entry": [
+        "browser/playwright.config.ts",
+        "browser/fixture-declarations.ts",
+        "browser/fixtures/**/*.svelte",
         "**/*.test.ts",
         "**/*.integration.test.ts",
         "**/*.slow.test.ts",
@@ -148,6 +175,7 @@
       ],
       "project": [
         "src/**/*.ts!",
+        "browser/**/*.{ts,svelte}",
         "scripts/**/*.ts",
         "!src/**/*.test.ts!",
         "!src/workerd.workerd-suite.ts!",
@@ -639,6 +667,23 @@
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
     },
+    "testing/testing": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "**/*.slow.test.ts",
+        "src/playwright/chart-focus-rings-visual-support.ts!",
+        "src/playwright/pixel-probe.ts!",
+        "src/node-runtime-fixtures/{sibling,failing,bundled,passing}.ts"
+      ],
+      "project": [
+        "src/**/*.ts!",
+        "!src/playwright/**/*.ts!",
+        "src/playwright/**/*.ts",
+        "!src/**/*.test.ts!",
+        "scripts/**/*.ts"
+      ]
+    },
     "testing/evaluation": {
       "entry": [
         "**/*.test.ts",
@@ -700,32 +745,6 @@
     },
     "packages/storage-cloudflare": {
       "entry": ["src/**/*.workerd-suite.ts", "src/fixtures/**"]
-    },
-    "testing/browser-fixtures": {
-      "entry": [
-        "tests/**/*.playwright.ts",
-        "scripts/**/*.slow.test.ts",
-        "scripts/render-fixtures-ci.test.ts",
-        "scripts/suite-results.test.ts",
-        "scripts/visual-render-workflow.test.ts",
-        "src/fixtures/tool-call-rail.svelte",
-        "src/fixtures/backchannel-svelte.svelte",
-        "src/fixtures/grouped-list-more.svelte",
-        "src/fixtures/grouped-list-header-edge.svelte",
-        "src/fixtures/chat-tool-rows.svelte",
-        "src/fixtures/input-touch.svelte",
-        "src/fixtures/select-touch.svelte",
-        "src/fixtures/shared-surfaces.svelte",
-        "src/fixtures/stack-rhythm.svelte",
-        "src/fixtures/stacked-rows-leading-edge.svelte",
-        "src/fixtures/table-column-visibility.svelte",
-        "src/fixtures/table-first-paint.svelte",
-        "src/fixtures/filter-bar-first-paint.svelte",
-        "src/fixtures/rtl-logical-insets.svelte",
-        "src/fixtures/skeleton-table.svelte",
-        "fixtures/workspace-web-components.ts"
-      ],
-      "project": ["src/**/*.{ts,svelte}", "scripts/**/*.ts", "tests/**/*.playwright.ts"]
     },
     "scripts/groom": {
       "entry": ["**/*.test.ts"],

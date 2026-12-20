@@ -386,16 +386,22 @@ describe('evidence plan: a Cinder prop diff', () => {
     ]);
   });
 
-  test('a fixture script isolated test stays repository-relative on the root lane', () => {
-    const fixture = 'testing/browser-fixtures/scripts/serve.integration.test.ts';
+  test('a fixture script isolated test stays in the examples workspace lane', () => {
+    const fixture = 'components/examples/browser/fixture-support/scripts/serve.integration.test.ts';
     const plan = computeEvidencePlan(
       [fixture],
       standIn({
         files: { [fixture]: '' },
-        selected: [{ directory: 'testing/browser-fixtures', mode: 'partial', tests: [fixture] }],
+        selected: [{ directory: 'components/examples', mode: 'partial', tests: [fixture] }],
       }),
     );
-    expect(plan.isolated_tests).toEqual([{ workspace: '', full: false, paths: [fixture] }]);
+    expect(plan.isolated_tests).toEqual([
+      {
+        workspace: 'components/examples',
+        full: false,
+        paths: ['browser/fixture-support/scripts/serve.integration.test.ts'],
+      },
+    ]);
   });
 });
 
@@ -407,7 +413,7 @@ describe('evidence plan: a Playwright specification is never a unit test file', 
   const specifications = [
     `${interborough}/tests/e2e/confirm-dialog-states.spec.ts`,
     `${interborough}/tests/panels/schedule-editor.spec.ts`,
-    'testing/browser-fixtures/tests/smoke.spec.ts',
+    'components/dropdown/browser/tests/smoke.spec.ts',
   ];
 
   test('a spec-only change names no specification in any unit lane, and keeps the unit tests', () => {
@@ -501,6 +507,23 @@ describe('evidence plan: the PageHeader landing whose density and mounts specs b
       'whole-suite: shared Cinder component or token change reaches the whole Interborough suite',
     );
   });
+});
+
+test('selects a moved package spec through a shared testing helper', () => {
+  const spec = 'components/button/browser/tests/control-state.playwright.ts';
+  const helper = 'testing/testing/src/playwright/control-support.ts';
+  const plan = computeEvidencePlan(
+    ['components/button/src/components/button/button.svelte'],
+    standIn({
+      slugs: ['button'],
+      files: {
+        [spec]:
+          "import { check } from '../../../../testing/testing/src/playwright/control-support.ts';",
+        [helper]: "export const check = 'button';",
+      },
+    }),
+  );
+  expect(plan.fixture_specs).toContain(spec);
 });
 
 describe('evidence plan: whole-suite plans require the sharded full run', () => {

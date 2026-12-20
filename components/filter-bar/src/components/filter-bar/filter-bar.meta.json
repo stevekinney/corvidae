@@ -23,7 +23,7 @@
       "id": "UI-002",
       "handling": "default",
       "note": "At 200% text the folded Status select keeps its value: it is never narrower than its content, and its prefix drops away before the value is cut. The facet selects in the row are not claimed.",
-      "test": "testing/browser-fixtures/tests/filter-bar-fit.playwright.ts"
+      "test": "components/filter-bar/browser/tests/filter-bar-fit.playwright.ts"
     }
   ]
 }

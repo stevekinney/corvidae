@@ -1,7 +1,7 @@
 // Green defaults for the landing check (`landing-evidence.ts`): a fake `gh` and plan runner, and a
 // provider, that let a fixture land. A test varies one input to make a refusal. No process starts.
 
-import { FIXTURE_RASTERIZATION_FLAG } from '../../testing/browser-fixtures/scripts/historical-capture.ts';
+import { FIXTURE_RASTERIZATION_FLAG } from '../../components/examples/browser/fixture-support/scripts/historical-capture.ts';
 import {
   ciEvidenceRequestKey,
   type CiEvidenceProvider,
@@ -309,7 +309,7 @@ export const BUTTON_FIXTURE = 'components/core/src/components/button/button-fixt
 export const ACCORDION_FIXTURE = 'components/core/src/components/accordion/accordion-fixtures.ts';
 export const VALID_FIXTURE = "export default [{ name: 'primary', props: { label: 'Café' } }];";
 
-/** One fixture render of the `button` component at `sha`, as `testing/browser-fixtures` records it. */
+/** One fixture render of the `button` component at `sha`, as `components/examples/browser/fixture-support` records it. */
 function fixtureRender(sha: string, slug = 'button') {
   return {
     sha,

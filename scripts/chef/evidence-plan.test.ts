@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { run, UsageError, type EvidencePlanDependencies } from './evidence-plan.ts';
+import { preparedSlugs, run, UsageError, type EvidencePlanDependencies } from './evidence-plan.ts';
 import type { Runner } from './process-runner.ts';
 
 function fake(
@@ -29,8 +29,25 @@ function fake(
 }
 
 describe('evidence-plan', () => {
+  test('prepares the manifest and reports the actionable failure', () => {
+    const calls: string[][] = [];
+    const runner: Runner = (command) => {
+      calls.push(command);
+      return { code: 0, stdout: '', stderr: '' };
+    };
+    expect(preparedSlugs(runner, () => new Set(['button']))).toEqual(new Set(['button']));
+    expect(calls).toEqual([
+      ['bun', 'components/examples/browser/fixture-support/scripts/prepare-manifest.ts'],
+    ]);
+    const failed: Runner = () => ({
+      code: 1,
+      stdout: '',
+      stderr: '253 | context\nerror: missing metadata',
+    });
+    expect(() => preparedSlugs(failed, () => new Set())).toThrow('error: missing metadata');
+  });
   test('reads the existing files that differ from the base, three dots', () => {
-    const { dependencies, calls } = fake(['testing/browser-fixtures/src/fixtures/card.svelte']);
+    const { dependencies, calls } = fake(['components/examples/browser/fixtures/card.svelte']);
     const plan = JSON.parse(run(['--json', '--base', 'origin/dev'], dependencies).output);
     expect(calls).toEqual([['git', 'diff', '--name-only', '--diff-filter=d', 'origin/dev...HEAD']]);
     expect(plan.fixture_slugs).toEqual(['card']);
