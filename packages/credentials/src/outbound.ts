@@ -93,23 +93,25 @@ const storeUnavailable = () => fail('store-unavailable', true);
 const conflictLost = () => fail('conflict-lost', true);
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
+const fieldsOf = <Key extends string>(value: unknown): Partial<Record<Key, unknown>> | null =>
+  typeof value === 'object' && value !== null ? (value as Partial<Record<Key, unknown>>) : null;
 
 function parseScope(value: unknown): OutboundScope | null {
-  if (!isObject(value)) return null;
-  const { ownerId, workspaceId, provider, connectionId } = value;
+  const fields = fieldsOf<keyof OutboundScope>(value);
+  if (!fields) return null;
+  const { ownerId, workspaceId, provider, connectionId } = fields;
   if (![ownerId, workspaceId, provider, connectionId].every(isText)) return null;
   return { ownerId, workspaceId, provider, connectionId } as OutboundScope;
 }
 
 function parseMaterial(value: unknown): OutboundMaterial | null {
-  if (!isObject(value) || !isText(value.secret)) return null;
-  const { refreshSecret, expiresAt } = value;
+  const fields = fieldsOf<keyof OutboundMaterial>(value);
+  if (!fields || !isText(fields.secret)) return null;
+  const { refreshSecret, expiresAt } = fields;
   if (refreshSecret !== undefined && !isText(refreshSecret)) return null;
   if (expiresAt !== undefined && !Number.isFinite(expiresAt)) return null;
   return {
-    secret: value.secret,
+    secret: fields.secret,
     ...(refreshSecret === undefined ? {} : { refreshSecret }),
     ...(expiresAt === undefined ? {} : { expiresAt: expiresAt as number }),
   };
@@ -117,10 +119,11 @@ function parseMaterial(value: unknown): OutboundMaterial | null {
 
 /** A malformed record is `null`. A tombstone wins over any material it still carries. */
 function parseRecord(value: unknown): StoredRecord | null {
-  if (!isObject(value) || value.version !== 1) return null;
-  if (value.state === 'revoked' || 'revokedAt' in value) return { kind: 'revoked' };
-  if (value.state !== 'active') return null;
-  const material = parseMaterial(value.material);
+  const fields = fieldsOf<'version' | 'state' | 'material' | 'revokedAt'>(value);
+  if (!fields || fields.version !== 1) return null;
+  if (fields.state === 'revoked' || 'revokedAt' in fields) return { kind: 'revoked' };
+  if (fields.state !== 'active') return null;
+  const material = parseMaterial(fields.material);
   return material ? { kind: 'active', material } : null;
 }
 

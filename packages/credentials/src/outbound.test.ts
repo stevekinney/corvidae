@@ -5,6 +5,7 @@ import {
   type OutboundCredentialStore,
   type OutboundGrant,
   type OutboundMaterial,
+  type OutboundResult,
   type OutboundScope,
 } from './outbound.ts';
 
@@ -578,7 +579,7 @@ describe('secret handling (AC3)', () => {
       },
     });
     await seed(harness, { secret: SENTINEL, refreshSecret: SENTINEL, expiresAt: NOW - 1 });
-    const results = [
+    const results: OutboundResult<unknown>[] = [
       await harness.service.withCredential(scope, use),
       await harness.service.withCredential(scope, async () => {
         throw new Error(SENTINEL, { cause: SENTINEL });
