@@ -114,9 +114,7 @@ interface ProviderObject {
 }
 
 function object(value: unknown): ProviderObject | undefined {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value
-    : undefined;
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
 }
 
 function outcome(runner: Runner, id: string, attempt: number): JobConclusion[] {
