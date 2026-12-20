@@ -28,7 +28,7 @@
   .cinder-xy-pad__crosshair {
     position: absolute;
     width: 1rem;
-    height: 1rem;
+    aspect-ratio: 1;
     left: calc(0.5rem + var(--_cinder-xy-x) * (100% - 1rem));
     top: calc(0.5rem + var(--_cinder-xy-y) * (100% - 1rem));
     transform: translate(-50%, -50%);

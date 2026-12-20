@@ -45,9 +45,12 @@
   const generatedId = $props.id();
 
   const verdictLevel = $derived.by<MeterState | 'unknown' | undefined>(() => {
-    const level = (verdict as { level?: unknown } | undefined)?.level;
-    return level === 'low' || level === 'optimum' || level === 'high' || level === 'unknown'
-      ? level
+    const candidate = (verdict as { level?: unknown } | undefined)?.level;
+    return candidate === 'low' ||
+      candidate === 'optimum' ||
+      candidate === 'high' ||
+      candidate === 'unknown'
+      ? candidate
       : undefined;
   });
   const hasVerdict = $derived(verdictLevel !== undefined);
