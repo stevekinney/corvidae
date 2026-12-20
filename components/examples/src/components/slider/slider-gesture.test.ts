@@ -96,20 +96,26 @@ test('range touch completion preserves endpoint order, focus and accessible text
 });
 
 test('keyboard cancellation ignores orphan repeats and allows a fresh held-key gesture', async () => {
-  const { thumb, onValueCancel, onValueCommit } = mount();
+  const { thumb, onValueCancel, onValueCommit, onValueChange } = mount();
   await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
+  expect(thumb.getAttribute('aria-valuenow')).toBe('21');
   await fireEvent.keyDown(thumb, { key: 'Escape' });
+  expect(thumb.getAttribute('aria-valuenow')).toBe('20');
   await fireEvent.keyDown(thumb, { key: 'ArrowRight', repeat: true });
   await fireEvent.keyDown(thumb, { key: 'ArrowRight', repeat: true });
   await fireEvent.keyUp(thumb, { key: 'ArrowRight' });
+  expect(thumb.getAttribute('aria-valuenow')).toBe('20');
+  expect(onValueChange).toHaveBeenCalledTimes(1);
   expect(onValueCancel).toHaveBeenCalledTimes(1);
   expect(onValueCancel).toHaveBeenCalledWith(20);
   expect(onValueCommit).not.toHaveBeenCalled();
   await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
+  expect(thumb.getAttribute('aria-valuenow')).toBe('21');
   await fireEvent.keyDown(thumb, { key: 'ArrowRight', repeat: true });
+  expect(thumb.getAttribute('aria-valuenow')).toBe('22');
   await fireEvent.keyUp(thumb, { key: 'ArrowRight' });
   expect(onValueCommit).toHaveBeenCalledTimes(1);
-  expect(onValueCommit).toHaveBeenCalledWith(23);
+  expect(onValueCommit).toHaveBeenCalledWith(22);
 });
 
 test('mouse track click completes the preview and ignores secondary button drags', async () => {

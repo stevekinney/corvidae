@@ -8,7 +8,7 @@
     min-inline-size: 0;
     margin: 0;
     padding: var(--cinder-space-3);
-    border: 1px solid var(--cinder-border-contrast);
+    border: var(--cinder-border-width) solid var(--cinder-border-contrast);
     border-radius: var(--cinder-radius-md);
   }
 }

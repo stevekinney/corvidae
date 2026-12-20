@@ -20,7 +20,7 @@
     aspect-ratio: 1;
     min-width: var(--cinder-touch-target-min);
     min-height: var(--cinder-touch-target-min);
-    border: 1px solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-control-background);
     touch-action: none;

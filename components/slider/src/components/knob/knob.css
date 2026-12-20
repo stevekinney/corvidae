@@ -43,7 +43,7 @@
     position: absolute;
     inset: 17%;
     border-radius: 50%;
-    border: 1px solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     background: var(--cinder-control-background);
   }
   .cinder-knob__indicator {
