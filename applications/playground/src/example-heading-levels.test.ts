@@ -23,7 +23,7 @@ describe('example heading levels', () => {
     for (const { path, relativePath } of await listExampleFiles()) {
       const source = await Bun.file(path).text();
       for (const match of source.matchAll(/<ArticleHeader\b([\s\S]*?)\/>/g)) {
-        if (!/\bheadingLevel\s*=\s*\{[2-6]\}/.test(match[1] ?? '')) {
+        if (!/\bheadingLevel\s*=\s*\{2\}/.test(match[1] ?? '')) {
           offenders.push(relativePath);
         }
       }
