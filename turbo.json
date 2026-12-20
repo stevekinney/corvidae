@@ -1636,7 +1636,7 @@
         "!$TURBO_ROOT$/components/core/src/**/*.test.ts",
         "$TURBO_ROOT$/components/foundation/src/**",
         "!$TURBO_ROOT$/components/foundation/src/**/*.test.ts",
-        "$TURBO_ROOT$/components/*/src/components/**",
+        "$TURBO_ROOT$/components/*/src/components/**/*.css",
         "!$TURBO_ROOT$/components/*/src/components/**/*.test.ts",
         "!$TURBO_ROOT$/components/examples/src/**",
         "$TURBO_ROOT$/components/core/package.json",

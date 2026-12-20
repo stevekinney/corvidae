@@ -407,6 +407,44 @@ const scenario7 = await outcomeOf(async () => {
 test('a change leaves the cache keys of packages it cannot affect untouched', () =>
   rethrow(scenario7));
 
+const tokenFamilyInputs = await outcomeOf(async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'corvidae-token-family-inputs-'));
+  try {
+    await createWorkspace(directory);
+    await Bun.write(
+      join(directory, 'components/tokens/package.json'),
+      JSON.stringify({
+        name: '@lostgradient/tokens',
+        private: true,
+        scripts: { test: 'bun --eval "void 0"' },
+      }),
+    );
+    const component = join(directory, 'components/library/src/components/example/example.svelte');
+    const css = join(directory, 'components/library/src/components/example/example.css');
+    await Bun.write(component, '<p>Example</p>\n');
+    await Bun.write(css, '.example { color: red; }\n');
+    await run(directory, [process.execPath, 'install']);
+    const command = [
+      join(root, 'node_modules/.bin/turbo'),
+      'run',
+      'test',
+      '--filter=@lostgradient/tokens',
+      '--dry=json',
+    ];
+    const tokenTaskHash = async () =>
+      taskHash(await run(directory, command), '@lostgradient/tokens#test');
+    const before = await tokenTaskHash();
+    await Bun.write(component, '<!-- changed -->\n<p>Example</p>\n');
+    expect(await tokenTaskHash()).toBe(before);
+    await Bun.write(css, '.example { color: blue; }\n');
+    expect(await tokenTaskHash()).not.toBe(before);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+test('token tests hash family CSS without hashing unrelated component markup', () =>
+  rethrow(tokenFamilyInputs));
+
 const scenario8 = await outcomeOf(async () => {
   // The root browser-fixtures task once hashed every tracked file of the repository (about 14,700
   // inputs), so an edit to AGENTS.md or to an application the fixtures never import re-ran it, and
