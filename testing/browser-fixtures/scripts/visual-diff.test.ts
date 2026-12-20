@@ -19,12 +19,35 @@ import {
   FIXTURE_RASTERIZATION_FLAG,
   FIXTURE_RASTERIZATION_SWITCHES,
 } from './historical-capture.ts';
-import { planFixtureComparison } from './visual-diff-selection.ts';
+import { fixtureSlugsAtRevision, planFixtureComparison } from './visual-diff-selection.ts';
 import { runVisualDiff } from './visual-diff.ts';
 
 const beforeSha = 'a'.repeat(40);
 const afterSha = 'b'.repeat(40);
 const directories: string[] = [];
+
+test('finds fixture slugs in declarations distributed across workspaces', () => {
+  const paths = [
+    'components/button/browser/fixture-declarations.ts',
+    'components/button/browser/fixtures/button.svelte',
+    'packages/backchannel-svelte/browser/fixture-declarations.ts',
+    'packages/backchannel-svelte/browser/fixtures/backchannel-svelte.svelte',
+  ];
+  const slugs = fixtureSlugsAtRevision(([program, command, revision]) => {
+    expect(program).toBe('git');
+    if (command === 'ls-tree') return { code: 0, stdout: paths.join('\0'), stderr: '' };
+    if (command === 'show') {
+      const name = revision?.includes('backchannel-svelte') ? 'backchannel-svelte' : 'button';
+      return {
+        code: 0,
+        stdout: `export const fixtures = { '${name}': ['assertion'] } as const;`,
+        stderr: '',
+      };
+    }
+    throw new Error(`Unexpected Git operation ${command}`);
+  }, beforeSha);
+  expect([...slugs].toSorted()).toEqual(['backchannel-svelte', 'button']);
+});
 afterEach(() => {
   for (const directory of directories.splice(0))
     rmSync(directory, { recursive: true, force: true });
