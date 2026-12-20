@@ -5,11 +5,18 @@ const [output, sha] = Bun.argv.slice(2);
 assert.ok(output && sha);
 const { chromium } = await import(Bun.resolveSync('@playwright/test', process.cwd()));
 const { default: AxeBuilder } = await import(Bun.resolveSync('@axe-core/playwright', join(process.cwd(), 'applications/playground')));
-const port = '54232';
-const server = Bun.spawn(['bun', 'applications/playground/scripts/serve-static-export.ts', '--port', port], { stdout: 'pipe', stderr: 'inherit' });
+const { startStaticServer, loadStaticHostConfiguration } = await import(join(process.cwd(), 'applications/playground/scripts/static-playground-server.ts'));
+const server = startStaticServer({
+  directory: join(process.cwd(), 'applications/playground/build'),
+  configuration: await loadStaticHostConfiguration(),
+});
+const baselineMediaResponse = await fetch(`${server.origin}/media/briefing.mp3`, { headers: { Range: 'bytes=0-1023' } });
+const rangeProbe = {
+  status: baselineMediaResponse.status,
+  contentRange: baselineMediaResponse.headers.get('content-range'),
+  bytes: (await baselineMediaResponse.arrayBuffer()).byteLength,
+};
 try {
-  const ready = await server.stdout.getReader().read();
-  assert.match(new TextDecoder().decode(ready.value), /serve-static-export/);
   const browser = await chromium.launch();
   try {
     for (const slug of ['copyable-value', 'guidance-region', 'markdown-field']) {
@@ -25,7 +32,7 @@ try {
         if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
       });
       try {
-        const response = await page.goto(`http://127.0.0.1:${port}/page/${slug}`);
+        const response = await page.goto(`${server.origin}/page/${slug}`);
         const readySelector = '[data-component-page][data-page-hydrated]';
         let readiness: string | null = null;
         try {
@@ -63,7 +70,7 @@ try {
         cdp.on('Network.loadingFailed', event => {
           if (mediaIds.has(event.requestId)) events.push({ failed: event.requestId, error: event.errorText, canceled: event.canceled });
         });
-        await page.goto(`http://127.0.0.1:${port}/page/audio-player`, { waitUntil: 'load' });
+        await page.goto(`${server.origin}/page/audio-player`, { waitUntil: 'load' });
         await page.locator('.dx-stage__canvas [data-example-preview-ready]').first().waitFor({ state: 'attached' });
         await page.waitForLoadState('networkidle');
         const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
@@ -89,11 +96,10 @@ try {
         await context.close();
       }
     }));
-    await Bun.write(join(output, 'audio-player.json'), JSON.stringify({ sha, audioTrials }, null, 2));
+    await Bun.write(join(output, 'audio-player.json'), JSON.stringify({ sha, rangeProbe, audioTrials }, null, 2));
   } finally {
     await browser.close();
   }
 } finally {
-  server.kill();
-  await server.exited;
+  await server.stop();
 }
