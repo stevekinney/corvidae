@@ -241,9 +241,7 @@
   .cinder-meter[data-cinder-state='high'] .cinder-meter__fill {
     background: var(--cinder-status-danger-solid);
   }
-}
 
-@layer cinder.components {
   .cinder-meter-level {
     display: grid;
     gap: var(--cinder-space-2);

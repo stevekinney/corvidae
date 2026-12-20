@@ -13,6 +13,7 @@
   }
 
   .cinder-parameter-field__header {
+    flex-wrap: wrap;
     padding-inline-start: var(--_cinder-parameter-field-inset);
     display: flex;
     gap: var(--cinder-space-2);
@@ -27,6 +28,7 @@
   }
 
   .cinder-parameter-field__badges {
+    flex-wrap: wrap;
     display: inline-flex;
     gap: var(--cinder-space-1);
   }
@@ -112,17 +114,9 @@
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
-}
 
-@layer cinder.components {
   .cinder-parameter-field__reset:disabled {
     cursor: not-allowed;
-    color: var(--cinder-text-muted);
-  }
-  .cinder-parameter-field__header {
-    flex-wrap: wrap;
-  }
-  .cinder-parameter-field__badges {
-    flex-wrap: wrap;
+    color: var(--cinder-text-disabled);
   }
 }

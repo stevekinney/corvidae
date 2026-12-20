@@ -1,6 +1,6 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '../slider/slider.css';
 
-@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
   .cinder-xy-pad {
     display: grid;
