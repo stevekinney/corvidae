@@ -3,7 +3,7 @@
   import ListDetail from './list-detail.svelte';
   import type { ListDetailProps } from './list-detail.types.ts';
 
-  type Chat = { id: string; title: string };
+  type Chat = { id: string; title: string; href?: string };
 
   type FixtureProps = Partial<
     Omit<ListDetailProps<Chat>, 'items' | 'key' | 'list' | 'detail' | 'listFooter'>
@@ -13,8 +13,6 @@
     withFooter?: boolean;
     /** Passes the detail's own `empty` content in place of the default message. */
     customEmpty?: boolean;
-    /** Uses native links for the rows' primary actions. */
-    linkedRows?: boolean;
     /** Exposes selection changes for native browser activation assertions. */
     withSelectionCount?: boolean;
   };
@@ -30,7 +28,6 @@
     selectedKey = $bindable(null),
     withFooter = false,
     customEmpty = false,
-    linkedRows = false,
     withSelectionCount = false,
     onSelectedKeyChange,
     ...rest
@@ -66,8 +63,8 @@
     {#snippet trailingActions()}
       <button type="button" aria-label={`More actions for ${chat.title}`}>⋯</button>
     {/snippet}
-    {#if linkedRows}
-      <SelectableRow selected={row.selected} href={`#${chat.id}`} {title} {trailingActions} />
+    {#if chat.href !== undefined}
+      <SelectableRow selected={row.selected} href={chat.href} {title} {trailingActions} />
     {:else}
       <SelectableRow
         selected={row.selected}

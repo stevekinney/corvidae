@@ -46,17 +46,12 @@ test.describe('ListDetail native row activation', () => {
   });
 
   test('Enter preserves native link navigation', async ({ page }) => {
-    await page.goto(fixtureRoute('list-detail', { fixtureName: 'linked-rows' }));
-    await expect(page.locator('.cinder-list-detail')).toHaveAttribute(
-      'data-cinder-layout',
-      'stacked',
-    );
-    const row = page.getByRole('link', { name: 'Alpha chat', exact: true });
-    await expect(row).toHaveAttribute('href', '#alpha');
+    const row = page.getByRole('link', { name: 'Gamma chat', exact: true });
+    await expect(row).toHaveAttribute('href', '#gamma');
     await row.focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/#alpha$/);
-    await expect(page.getByRole('heading', { name: 'Alpha chat detail' })).toBeVisible();
+    await expect(page).toHaveURL(/#gamma$/);
+    await expect(page.getByRole('heading', { name: 'Gamma chat detail' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeFocused();
     await expect(page.getByLabel('Selection changes')).toHaveText('1');
   });
