@@ -19,7 +19,7 @@ jobs:
   measure:
     if: ${{ inputs.phase == 'pre' || inputs.phase == 'post' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
