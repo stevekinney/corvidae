@@ -637,19 +637,28 @@ try {
       builder.onLoad({ filter: /\.css$/ }, () => ({ contents: '', loader: 'js' }));
     },
   };
-  const result = await Bun.build({
-    entrypoints: [...modules].toSorted(),
-    root: join(sourceRoot, 'src'),
-    outdir: join(stage, 'dist'),
-    naming: { entry: '[dir]/[name].js', chunk: 'chunks/[name]-[hash].js' },
-    splitting: true,
-    target: 'node',
-    format: 'esm',
-    external: [...dependencies.keys(), 'svelte'].filter(
-      (dependency) => dependency !== '@lucide/svelte',
-    ),
-    plugins: [serverSources, sveltePlugin({ generate: 'server', development: false })],
-  });
+  // Bun includes source paths in split chunks relative to the process working directory. Build
+  // from the isolated stage so its random parent cannot change the published JavaScript.
+  const previousDirectory = process.cwd();
+  if (isCinder) process.chdir(sourceRoot);
+  let result: Awaited<ReturnType<typeof Bun.build>>;
+  try {
+    result = await Bun.build({
+      entrypoints: [...modules].toSorted(),
+      root: join(sourceRoot, 'src'),
+      outdir: join(stage, 'dist'),
+      naming: { entry: '[dir]/[name].js', chunk: 'chunks/[name]-[hash].js' },
+      splitting: true,
+      target: 'node',
+      format: 'esm',
+      external: [...dependencies.keys(), 'svelte'].filter(
+        (dependency) => dependency !== '@lucide/svelte',
+      ),
+      plugins: [serverSources, sveltePlugin({ generate: 'server', development: false })],
+    });
+  } finally {
+    if (isCinder) process.chdir(previousDirectory);
+  }
   if (!result.success) throw new AggregateError(result.logs, `Failed to build ${name} for Node`);
   // The `browser` and `svelte` conditions resolve here. A Svelte-aware bundler compiles it with
   // no dependency-optimizer configuration, because nothing in it is TypeScript but the components.
