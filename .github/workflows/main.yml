@@ -1,4 +1,4 @@
-name: Cinder grouped approval capture
+name: Cinder ArticleHeader Playground capture
 
 on:
   workflow_dispatch:
@@ -43,16 +43,17 @@ jobs:
           set -euo pipefail
           test "$(git -C before rev-parse HEAD)" = "$BASE"
           test "$(git -C after rev-parse HEAD)" = "$CANDIDATE"
-          captures="$RUNNER_TEMP/approval-group-captures"
+          captures="$RUNNER_TEMP/article-header-captures"
           mkdir -p "$captures/before" "$captures/after"
-          cp diagnostics/.github/cor-2094-approval-capture.ts "$RUNNER_TEMP/cor-2094-approval-capture.ts"
+          cp diagnostics/.github/cor-2094-article-capture.ts "$RUNNER_TEMP/cor-2094-article-capture.ts"
           for arm in before after; do
             (
               cd "$arm"
               bun install --frozen-lockfile
               if [[ "$arm" == before ]]; then bunx playwright install --with-deps chromium; fi
               bunx turbo run build --filter=@lostgradient/playground
-              bun "$RUNNER_TEMP/cor-2094-approval-capture.ts" "$captures/$arm" "$(git rev-parse HEAD)"
+              bun "$RUNNER_TEMP/cor-2094-article-capture.ts" "$captures/$arm" "$(git rev-parse HEAD)"
+              if [[ "$arm" == after ]]; then bun run --filter=@lostgradient/playground test:production; fi
             )
           done
           for capture in "$captures/before/"*.png; do
@@ -61,6 +62,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ always() }}
         with:
-          name: grouped-approval-before-after
-          path: ${{ runner.temp }}/approval-group-captures
+          name: article-header-before-after
+          path: ${{ runner.temp }}/article-header-captures
           if-no-files-found: error
