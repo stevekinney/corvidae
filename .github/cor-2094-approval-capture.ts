@@ -14,6 +14,7 @@ try {
   const browser = await chromium.launch();
   try {
     const captures: string[] = [];
+    const geometry: Record<string, unknown> = {};
     for (const colorScheme of ['light', 'dark'] as const) {
       for (const width of [320, 375, 1280, 1920]) {
         const page = await browser.newPage({ colorScheme, viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
@@ -35,6 +36,7 @@ try {
           // inside the viewport at a stable offset before screenshotting the viewport.
           await group.evaluate(async (element: HTMLElement) => {
             await document.fonts.ready;
+            element.scrollIntoView({ block: 'center', behavior: 'instant' });
             const bounds = () => {
               const { x, y, width, height } = element.getBoundingClientRect();
               return [x, y, width, height, scrollY];
@@ -64,12 +66,13 @@ try {
           assert.deepEqual(afterward, rect, 'Group geometry changed during the capture');
           assert.deepEqual(errors, []);
           captures.push(name);
+          geometry[name] = rect;
         } finally {
           await page.close();
         }
       }
     }
-    await Bun.write(join(directory, 'receipt.json'), JSON.stringify({ sha, captures }, null, 2));
+    await Bun.write(join(directory, 'receipt.json'), JSON.stringify({ sha, captures, geometry }, null, 2));
   } finally {
     await browser.close();
   }
