@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -117,6 +117,30 @@ const baseFiles: Record<string, string> = {
 };
 
 describe('import graph selection', () => {
+  test('the fencing generator selects real dependencies without a dynamic fallback', () => {
+    const helper = 'packages/gamma/src/testing/multi-engine-fencing.test-support.ts';
+    const fixture = 'packages/gamma/src/testing/fencing.integration.test.ts';
+    const files = {
+      ...baseFiles,
+      [helper]: readFileSync(
+        join(root, 'packages/weft/src/testing/multi-engine-fencing.test-support.ts'),
+        'utf8',
+      ),
+      [fixture]: "import './multi-engine-fencing.test-support.ts'; import '@scope/alpha/extra';",
+    };
+    const workspaces = [
+      rootWorkspace,
+      alpha,
+      beta,
+      workspace('@scope/gamma', 'packages/gamma', { dependencies: ['@scope/alpha'] }),
+    ];
+    expect(
+      select(files, ['packages/alpha/src/deep.test.ts'], workspaces).selected('@scope/gamma'),
+    ).not.toContain(fixture);
+    expect(
+      select(files, ['packages/alpha/src/extra.ts'], workspaces).selected('@scope/gamma'),
+    ).toContain(fixture);
+  });
   test('selects a changed test file and nothing else in its workspace', () => {
     const { selected, mode } = select(baseFiles, ['packages/gamma/src/gamma.test.ts']);
     expect(selected('@scope/gamma')).toEqual(['packages/gamma/src/gamma.test.ts']);
