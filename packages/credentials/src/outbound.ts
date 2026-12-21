@@ -59,7 +59,11 @@ export type OutboundCredentialStore = {
 
 export type OutboundCredentialOptions = {
   store: OutboundCredentialStore;
-  /** Returns the current grant for a scope, or `null`. Called again after every await before use. */
+  /**
+   * Returns the current grant for a scope, or `null`. Before each provider-facing action
+   * (`refresh`, the renewal write and `use`) the package re-reads the record, then calls this as
+   * the last await before the action starts.
+   */
   resolveGrant: (scope: OutboundScope) => Promise<OutboundGrant | null>;
   /**
    * The trusted provider adapter's renewal. Throw `ReauthorizeRequired` when the provider says the
@@ -204,10 +208,27 @@ export function createOutboundCredentials(options: OutboundCredentialOptions) {
     return loaded.revision === revision ? ('same' as const) : ('moved' as const);
   }
 
+  type Gated<Value> =
+    { ran: true; value: Value } | { ran: false; outcome: OutboundFailure | 'moved' };
+
   /**
-   * The final gate before `use`: the grant still holds, and the record still sits at the revision
-   * the material came from. A revoke that commits after this read is linearized after the dispatch.
+   * The one gate in front of every provider-facing action (`refresh`, the renewal write and
+   * `use`): re-read the record at the revision the action depends on, check the grant, then start
+   * the action. The grant check is the last await before the action. A revoke that commits during
+   * that check is ordered after the action.
    */
+  async function gate<Value>(
+    key: string,
+    scope: OutboundScope,
+    revision: string | undefined,
+    action: () => Promise<Value>,
+  ): Promise<Gated<Value>> {
+    const confirmed = await confirm(key, revision);
+    if (confirmed !== 'same') return { ran: false, outcome: confirmed };
+    if (!(await granted(scope))) return { ran: false, outcome: fail('forbidden') };
+    return { ran: true, value: await action() };
+  }
+
   async function dispatch<Value>(
     material: OutboundMaterial,
     revision: string | undefined,
@@ -215,11 +236,9 @@ export function createOutboundCredentials(options: OutboundCredentialOptions) {
     scope: OutboundScope,
     use: (secret: string) => Promise<Value>,
   ): Promise<OutboundResult<Value> | 'moved'> {
-    if (!(await granted(scope))) return fail('forbidden');
-    const confirmed = await confirm(key, revision);
-    if (confirmed !== 'same') return confirmed;
     try {
-      return { ok: true, value: await use(material.secret) };
+      const gated = await gate(key, scope, revision, () => use(material.secret));
+      return gated.ran ? { ok: true, value: gated.value } : gated.outcome;
     } catch {
       return fail('provider-rejected');
     }
@@ -233,11 +252,7 @@ export function createOutboundCredentials(options: OutboundCredentialOptions) {
   /** One in-flight renewal per connection and revision, so overlapping calls share one refresh. */
   const renewals = new Map<string, Promise<Renewal>>();
 
-  /**
-   * Renews stale material, or adopts the winner of a lost race. The record is read again, with the
-   * grant checked in between, immediately before the provider is called: a revoke or rotate that
-   * landed since the first read stops the call here.
-   */
+  /** Renews stale material, or adopts the winner of a lost race. */
   async function renew(
     key: string,
     scope: OutboundScope,
@@ -245,15 +260,15 @@ export function createOutboundCredentials(options: OutboundCredentialOptions) {
     current: OutboundMaterial,
   ): Promise<Renewal> {
     const failure = (value: OutboundFailure): Renewal => ({ kind: 'failure', failure: value });
-    const second = await confirm(key, revision);
-    if (second !== 'same') return second === 'moved' ? { kind: 'retry' } : failure(second);
-    if (!(await granted(scope))) return failure(fail('forbidden'));
-    const third = await confirm(key, revision);
-    if (third !== 'same') return third === 'moved' ? { kind: 'retry' } : failure(third);
 
     let next: OutboundMaterial | null;
     try {
-      next = parseMaterial(await refresh?.({ ...current }, { ...scope }));
+      const refreshed = await gate(key, scope, revision, () =>
+        Promise.resolve(refresh?.({ ...current }, { ...scope })),
+      );
+      if (!refreshed.ran)
+        return refreshed.outcome === 'moved' ? { kind: 'retry' } : failure(refreshed.outcome);
+      next = parseMaterial(refreshed.value);
     } catch (error) {
       return failure(
         error instanceof ReauthorizeRequired
@@ -262,13 +277,11 @@ export function createOutboundCredentials(options: OutboundCredentialOptions) {
       );
     }
     if (!next) return failure(fail('provider-rejected'));
-    if (!(await granted(scope))) return failure(fail('forbidden'));
 
-    const written = await put(
-      key,
-      { version: 1, state: 'active', material: next, savedAt: now() },
-      revision,
-    );
+    const record = { version: 1, state: 'active', material: next, savedAt: now() };
+    const gated = await gate(key, scope, revision, () => put(key, record, revision));
+    if (!gated.ran && gated.outcome !== 'moved') return failure(gated.outcome);
+    const written: Written = gated.ran ? gated.value : { ok: false, conflict: true };
     if (written.ok) return { kind: 'material', material: next, revision: written.revision };
     if (!written.conflict) return failure(storeUnavailable());
 
@@ -314,7 +327,6 @@ export function createOutboundCredentials(options: OutboundCredentialOptions) {
       const blocked = unusable(first);
       if (blocked) return blocked;
       const current = (first.record as { kind: 'active'; material: OutboundMaterial }).material;
-      if (!(await granted(scope))) return fail('forbidden');
 
       let material = current;
       let revision = first.revision;

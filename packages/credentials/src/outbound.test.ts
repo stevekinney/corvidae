@@ -680,38 +680,90 @@ describe('correction round 1', () => {
     expect(JSON.stringify([...store.data.values()])).not.toContain('resurrect');
   });
 
-  it('a grant removed after the second read stops the call before refresh', async () => {
-    let calls = 0;
+  // The gate runs before every provider-facing action: re-read the record, check the grant, act.
+  // Stale path reads: 1 seed, 2 first read, 3 refresh gate, 4 write gate, 5 use gate.
+  // Stale path grants: 1 first check, 2 refresh gate, 3 write gate, 4 use gate.
+  // Fresh path reads: 1 seed, 2 first read, 3 use gate. Grants: 1 first check, 2 use gate.
+  function gatedHarness(material: OutboundMaterial) {
+    const store = memoryStore();
+    const state = { denied: false, grantCalls: 0, denyGrantCall: 0 };
     const harness = setup({
-      // Calls: 1 and 2 before and after the first read; 3 follows the second read.
+      store,
       grant: async () => {
-        calls += 1;
-        return calls === 3 ? null : { ...scope };
+        state.grantCalls += 1;
+        return state.denied || state.grantCalls === state.denyGrantCall ? null : { ...scope };
       },
       refresh: async () => ({ secret: 'next', expiresAt: NOW + 10 ** 7 }),
     });
-    await seed(harness, stale());
+    return { store, harness, state, material, seeded: seed(harness, material) };
+  }
+
+  it.each([
+    ['refresh', 3],
+    ['the write', 4],
+    ['use', 5],
+  ])(
+    'a grant removed during the gate re-read before %s stops that action',
+    async (name, readIndex) => {
+      const { store, harness, state, seeded } = gatedHarness(stale());
+      await seeded;
+      const before = JSON.stringify([...store.data.values()]);
+      store.hooks.afterRead = async (count) => {
+        if (count === readIndex) state.denied = true;
+      };
+      uses.length = 0;
+      expect(await harness.service.withCredential(scope, use)).toEqual({
+        ok: false,
+        code: 'forbidden',
+        retryable: false,
+      });
+      expect(harness.calls.refresh).toBe(name === 'refresh' ? 0 : 1);
+      expect(uses).toEqual([]);
+      if (name !== 'use') expect(JSON.stringify([...store.data.values()])).toBe(before);
+    },
+  );
+
+  it('a grant removed during the fresh path gate re-read stops use', async () => {
+    const { store, harness, state, seeded } = gatedHarness(fresh());
+    await seeded;
+    store.hooks.afterRead = async (count) => {
+      if (count === 3) state.denied = true;
+    };
     uses.length = 0;
-    expect(await harness.service.withCredential(scope, use)).toEqual({
-      ok: false,
-      code: 'forbidden',
-      retryable: false,
-    });
-    expect(harness.calls.refresh).toBe(0);
+    const result = await harness.service.withCredential(scope, use);
+    expect(result).toEqual({ ok: false, code: 'forbidden', retryable: false });
     expect(uses).toEqual([]);
   });
 
-  it('a revoke after the second read stops the call before refresh', async () => {
-    const store = memoryStore();
-    const harness = setup({
-      store,
-      refresh: async () => ({ secret: 'next', expiresAt: NOW + 10 ** 7 }),
-    });
-    await seed(harness, stale());
+  it('a grant removed after refresh but before the write writes nothing and never uses', async () => {
+    const { store, harness, state, seeded } = gatedHarness(stale());
+    await seeded;
+    const before = JSON.stringify([...store.data.values()]);
+    state.denyGrantCall = 3;
+    uses.length = 0;
+    const result = await harness.service.withCredential(scope, use);
+    expect(result).toEqual({ ok: false, code: 'forbidden', retryable: false });
+    expect(harness.calls.refresh).toBe(1);
+    expect(JSON.stringify([...store.data.values()])).toBe(before);
+    expect(uses).toEqual([]);
+  });
+
+  it('a grant removed after the write but before use never calls use', async () => {
+    const { harness, state, seeded } = gatedHarness(stale());
+    await seeded;
+    state.denyGrantCall = 4;
+    uses.length = 0;
+    const result = await harness.service.withCredential(scope, use);
+    expect(result).toEqual({ ok: false, code: 'forbidden', retryable: false });
+    expect(uses).toEqual([]);
+  });
+
+  it('a revoke between the first read and the refresh gate stops refresh', async () => {
+    const { store, harness, seeded } = gatedHarness(stale());
+    await seeded;
     let fired = false;
     store.hooks.afterRead = async (count) => {
-      // Read 1 is the seed; 2 is the first read; 3 is the second read.
-      if (count === 3 && !fired) {
+      if (count === 2 && !fired) {
         fired = true;
         await peer(harness).revoke(scope);
       }
@@ -726,30 +778,54 @@ describe('correction round 1', () => {
     expect(uses).toEqual([]);
   });
 
-  it('a revoke during the final grant check never reaches use, on fresh and refreshed material', async () => {
-    for (const [material, revokeAt] of [
-      [fresh(), 3],
-      [stale(), 5],
-    ] as const) {
-      const store = memoryStore();
-      let granting = 0;
-      let revoker: ReturnType<typeof peer> | undefined;
-      const harness = setup({
-        store,
-        grant: async () => {
-          granting += 1;
-          if (granting === revokeAt) await revoker?.revoke(scope);
-          return { ...scope };
-        },
-        refresh: async () => ({ secret: 'next', expiresAt: NOW + 10 ** 7 }),
-      });
-      revoker = peer(harness);
-      await seed(harness, material);
-      uses.length = 0;
-      const result = await harness.service.withCredential(scope, use);
-      expect(result).toEqual({ ok: false, code: 'revoked', retryable: false });
-      expect(uses).toEqual([]);
-    }
+  it('a revoke during the write gate grant check fails the write and never reaches use', async () => {
+    const { store, harness, seeded } = gatedHarness(stale());
+    await seeded;
+    let grants = 0;
+    const revoker = peer(harness);
+    const racing = setup({
+      store,
+      grant: async () => {
+        grants += 1;
+        if (grants === 3) await revoker.revoke(scope);
+        return { ...scope };
+      },
+      refresh: async () => ({ secret: 'next', expiresAt: NOW + 10 ** 7 }),
+    });
+    uses.length = 0;
+    expect(await racing.service.withCredential(scope, use)).toEqual({
+      ok: false,
+      code: 'revoked',
+      retryable: false,
+    });
+    expect(uses).toEqual([]);
+    expect(JSON.stringify([...store.data.values()])).not.toContain('next');
+  });
+
+  it('a revoke that commits during the final grant check is ordered after the dispatch', async () => {
+    const store = memoryStore();
+    let grants = 0;
+    let revoker: ReturnType<typeof peer> | undefined;
+    const harness = setup({
+      store,
+      grant: async () => {
+        grants += 1;
+        if (grants === 2) await revoker?.revoke(scope);
+        return { ...scope };
+      },
+    });
+    revoker = peer(harness);
+    await seed(harness, fresh());
+    uses.length = 0;
+    expect(await harness.service.withCredential(scope, use)).toEqual({
+      ok: true,
+      value: 'used:fresh',
+    });
+    expect(await harness.service.withCredential(scope, use)).toEqual({
+      ok: false,
+      code: 'revoked',
+      retryable: false,
+    });
   });
 
   it('revoke needs a grant and writes nothing without one', async () => {
