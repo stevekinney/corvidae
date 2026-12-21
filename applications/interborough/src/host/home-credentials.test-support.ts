@@ -8,7 +8,7 @@ import { createHomeCredentials } from './home-credentials.ts';
 import type { memoryHome } from './tool-source-memory-home.test-support.ts';
 
 /** The owner every test home's records are bound to. */
-const TEST_OWNER = 'host-owner';
+export const TEST_OWNER = 'host-owner';
 
 /** The sealed credentials of `home`, sealed with `keys`. */
 export function homeCredentialsOver(

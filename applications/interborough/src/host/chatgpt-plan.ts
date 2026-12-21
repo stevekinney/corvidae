@@ -106,6 +106,8 @@ export const CHATGPT_CONNECTION_ID = 'chatgpt-plan';
 
 /** The store key of the list of models: the host's own record, beside the account's. */
 const CATALOG_KEY = 'chatgpt-plan-catalog';
+/** The account workflow's pointer record, where an older host also kept the list. */
+const ACCOUNT_POINTER_KEY = 'chatgpt-account';
 
 /** The model whose limits every plan model takes: assumed at or under each plan model's own. */
 const LIMITS_MODEL = 'gpt-4o';
@@ -590,13 +592,28 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   }
 
   /**
+   * The list an older host kept in the account pointer (COR-3127), read only until this host
+   * saves a record of its own. The older bytes are never rewritten here.
+   */
+  async function pointerCatalog(): Promise<CachedPlanCatalog | undefined> {
+    const pointer = await store.read(ACCOUNT_POINTER_KEY);
+    const value = pointer?.value;
+    if (typeof value !== 'object' || value === null || !Object.hasOwn(value, 'catalog'))
+      return undefined;
+    const listed: unknown = Reflect.get(value, 'catalog');
+    if (typeof listed !== 'object' || listed === null) return undefined;
+    return cachedPlanCatalog({ ...listed, version: 1 });
+  }
+
+  /**
    * The list of models kept beside the credential, so the rows of the account that stopped working
    * come back after a restart. It is the host's record of its own, never read as authority.
    */
   async function readCatalog(subject: string | undefined): Promise<void> {
     try {
       const stored = await store.read(CATALOG_KEY);
-      const cached = cachedPlanCatalog(stored?.value);
+      const cached =
+        stored === undefined ? await pointerCatalog() : cachedPlanCatalog(stored.value);
       // An expired sign-in names no account: its own list is shown, and the next fetch replaces it.
       if (cached === undefined || (subject !== undefined && cached.subject !== subject)) return;
       models = cached.models;
@@ -610,9 +627,13 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     subject: string,
     listed: readonly OpenAIPlanModel[],
     at: string,
+    revision: number,
   ): Promise<void> {
     try {
       const stored = await store.read(CATALOG_KEY);
+      // A sign-in or a sign-out since the list arrived may have saved a newer one, which this
+      // read's revision would let the write replace.
+      if (revision !== connectionRevision) return;
       const cached = cachedPlanCatalog(stored?.value);
       if (cached?.subject === subject && JSON.stringify(cached.models) === JSON.stringify(listed))
         return;
@@ -669,6 +690,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       signal.throwIfAborted();
       if (view?.state !== 'signed-in') return;
       const subject = view.accountId;
+      const revision = connectionRevision;
       // Under a policy the list is a call like any other: a denied plan sends no request, and the
       // previous list stands.
       const decision = await Promise.race([policy.decide(connectionId, 'direct'), aborted.promise]);
@@ -682,7 +704,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
         displayName: displayNames.get(id) ?? id,
       }));
       freshness = new Date(now()).toISOString();
-      if (subject !== undefined) await saveCatalog(subject, models, freshness);
+      if (subject !== undefined) await saveCatalog(subject, models, freshness, revision);
     } catch {
       // The previous list stands, and the error may name a request: nothing of it is kept.
     } finally {

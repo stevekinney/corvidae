@@ -11,9 +11,9 @@ import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
 import {
   isOpenAIPlanError,
+  openaiProvider,
   openAIResponsesRows,
   openAIRows,
-  openaiProvider,
 } from '@lostgradient/operative-openai';
 import type { GenerateContext } from '@lostgradient/operative/provider-kit';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
@@ -22,10 +22,12 @@ import { createToolbox } from 'armorer';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
+import { credentialSecretName } from '@lostgradient/model-connections/credential-store';
+import { signInBindingOf } from '@lostgradient/model-connections/sign-in-store';
 import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import { CHATGPT_CONNECTION_ID, createChatgptPlan } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
-import { homeCredentialsOver } from './home-credentials.test-support.ts';
+import { homeCredentialsOver, TEST_OWNER } from './home-credentials.test-support.ts';
 import { createCredentialEligibilityStore, type HostWorkload } from './host-eligibility.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
@@ -702,6 +704,62 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
     await h.store.write('chatgpt-plan-catalog', saved, current?.revision);
     const status = await h.makePlan().status();
     expect(status.models.map((model) => model.slug)).toEqual(['gpt-5', 'gpt-5-mini']);
+  });
+
+  test('a list saved by an older host in its account pointer comes back until this host saves its own', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    const { clientId } = (await h.valueOf(CHATGPT_ACCOUNT_KEY)) as { clientId: string };
+    const { version: _version, ...catalog } = (await h.valueOf('chatgpt-plan-catalog')) as Record<
+      string,
+      unknown
+    >;
+    const pointer = await h.store.read(CHATGPT_ACCOUNT_KEY);
+    await h.store.write(CHATGPT_ACCOUNT_KEY, { version: 1, clientId, catalog }, pointer?.revision);
+    // An older home has no record of this host's.
+    h.home.state.secrets.delete(
+      credentialSecretName(
+        signInBindingOf(TEST_OWNER, h.home.bungalow.workspaceId, 'chatgpt-plan-catalog'),
+      ),
+    );
+    expect(await h.store.read('chatgpt-plan-catalog')).toBeUndefined();
+
+    const status = await h.makePlan().status();
+
+    expect(status.models.map((model) => model.slug)).toEqual(['gpt-5', 'gpt-5-mini']);
+  });
+
+  test('a save delayed past a sign-out and a new sign-in does not replace the newer list', async () => {
+    let hold: Promise<void> | undefined;
+    let held = 0;
+    const h = await createHarness({
+      wrapStore: (inner) => ({
+        ...inner,
+        read: async (key) => {
+          if (key === 'chatgpt-plan-catalog' && hold !== undefined && held === 0) {
+            held += 1;
+            await hold;
+          }
+          return inner.read(key);
+        },
+      }),
+    });
+    await h.signInThroughBrowser();
+    const release = Promise.withResolvers<void>();
+    hold = release.promise;
+    h.listed.models = [{ slug: 'older-model', display_name: 'Older', visibility: 'list' }];
+    const refresh = h.plan.refresh();
+    await waitUntil(() => held === 1);
+    h.listed.models = [{ slug: 'newer-model', display_name: 'Newer', visibility: 'list' }];
+
+    await h.plan.signOut();
+    await h.signInThroughBrowser();
+    release.resolve();
+    await refresh;
+    await h.plan.idle();
+
+    const saved = (await h.valueOf('chatgpt-plan-catalog')) as { models: Array<{ slug: string }> };
+    expect(saved.models.map((model) => model.slug)).toEqual(['newer-model']);
   });
 
   test('no token, list or account detail reaches what a plugin or a browser is given', async () => {

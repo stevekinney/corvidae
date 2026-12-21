@@ -617,7 +617,8 @@ describe('a home with a granted plan and an API key', () => {
 
     const again = await startAt(world);
     // The selection made without a registry is under the identifier the registry derives.
-    expect((await statusOf(again)).signedIn).toBe(true);
+    const status = await statusOf(again);
+    expect(status.signedIn).toBe(true);
     await closeHost(world, again);
     const connections = await registeredConnections(world.directory);
     expect(connections.map((entry) => `${entry.provider}:${entry.kind}`).toSorted()).toEqual([
