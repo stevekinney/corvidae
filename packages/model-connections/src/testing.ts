@@ -7,7 +7,99 @@ import type {
 } from './admission.ts';
 import type { BillingSelection, ProviderCapability } from './capability.ts';
 import type { ModelConnection } from './descriptor.ts';
-import type { AuthoritySnapshot, ConnectionAuthority, CredentialReader } from './resolver.ts';
+import type {
+  DiscoveryAuthority,
+  DiscoveryClock,
+  DiscoveryProviderRequest,
+  DiscoverySnapshot,
+  ModelDiscoveryProvider,
+} from './discovery.ts';
+import type {
+  AuthoritySnapshot,
+  ConnectionAuthority,
+  CredentialReader,
+  ResolutionRequest,
+} from './resolver.ts';
+
+/** A manual clock: time moves only when a test calls `advance`. */
+export function createFakeClock(start = 1_000_000): DiscoveryClock & {
+  advance(milliseconds: number): void;
+} {
+  let current = start;
+  return {
+    now: () => current,
+    advance: (milliseconds) => {
+      current += milliseconds;
+    },
+  };
+}
+
+/** A complete, signed-in discovery snapshot for the connection, on `account-1`. */
+export function exampleDiscoverySnapshot(
+  connection: ModelConnection,
+  overrides: Partial<DiscoverySnapshot> = {},
+): DiscoverySnapshot {
+  return {
+    memberOfWorkspace: true,
+    grantedOrganizations: [],
+    connection,
+    accountId: 'account-1',
+    signedIn: true,
+    deploymentAvailable: true,
+    ...overrides,
+  };
+}
+
+/** An in-memory discovery authority whose snapshots a test can change between calls. */
+export function createFakeDiscoveryAuthority(
+  initial: Readonly<Record<string, DiscoverySnapshot | null>>,
+): {
+  readonly port: DiscoveryAuthority;
+  set(connectionId: string, snapshot: DiscoverySnapshot | null): void;
+  readonly lookups: () => number;
+} {
+  const snapshots = new Map<string, DiscoverySnapshot | null>(Object.entries(initial));
+  let count = 0;
+  return {
+    set: (connectionId, snapshot) => void snapshots.set(connectionId, snapshot),
+    lookups: () => count,
+    port: {
+      lookup: async (_request: ResolutionRequest, connectionId: string) => {
+        count += 1;
+        return snapshots.get(connectionId) ?? null;
+      },
+    },
+  };
+}
+
+/**
+ * A discovery provider a test drives by hand. Every `discover` call parks until the test settles
+ * it with `respond` or `fail`, so a test can change the host's state while a read is in flight and
+ * then complete the old response. `calls` records each request the provider received.
+ */
+export function createFakeDiscoveryProvider(): {
+  readonly provider: ModelDiscoveryProvider;
+  readonly calls: DiscoveryProviderRequest[];
+  /** Settle the oldest unsettled call with a raw answer. */
+  respond(answer: unknown): void;
+  /** Settle the oldest unsettled call by throwing. */
+  fail(error: unknown): void;
+} {
+  const calls: DiscoveryProviderRequest[] = [];
+  const pending: { resolve(value: unknown): void; reject(error: unknown): void }[] = [];
+  return {
+    calls,
+    provider: {
+      discover: (request) =>
+        new Promise<unknown>((resolve, reject) => {
+          calls.push(request);
+          pending.push({ resolve, reject });
+        }),
+    },
+    respond: (answer) => pending.shift()?.resolve(answer),
+    fail: (error) => pending.shift()?.reject(error),
+  };
+}
 
 /** A throwaway declaration for a provider that supports an interactive, API-key call everywhere. */
 export function exampleCapability(overrides: Partial<ProviderCapability> = {}): ProviderCapability {
