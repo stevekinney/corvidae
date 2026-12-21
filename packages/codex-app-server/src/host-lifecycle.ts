@@ -220,6 +220,12 @@ export interface CodexTrackedTurn {
   readonly turnId: string;
   /** Settles exactly once. While the turn's client is gone and a recovery may still follow, it stays pending. */
   readonly settled: Promise<CodexTurnOutcome>;
+  /**
+   * Ends this turn, and only this one, as `abandoned` and forgets its pending approvals. Call it
+   * when the caller is done with the turn: a turn whose client closed first would otherwise stay
+   * open and make the lifecycle refuse a new start with `turns-active`. Does nothing once settled.
+   */
+  end(): void;
 }
 
 export interface CodexPendingApproval {
@@ -312,7 +318,12 @@ export function createCodexActiveTurns(): CodexActiveTurns {
       const record: TurnRecord = { threadId, turnId, state: 'running', settle: resolve };
       records.add(record);
       void follow(record, turn);
-      return { threadId, turnId, settled: promise };
+      return {
+        threadId,
+        turnId,
+        settled: promise,
+        end: () => settle(record, { kind: 'ended', reason: 'abandoned' }),
+      };
     },
     active(threadId) {
       return [...records]

@@ -1,0 +1,99 @@
+import { resolve as resolvePath } from 'node:path';
+
+import {
+  refusedCodexRun,
+  startCodexRun,
+  type CodexRun,
+  type CodexRunSpecification,
+} from './bound-codex-run.ts';
+import type { CodexApprovalAnswer, CodexApprovalRequest } from './codex-approval-router.ts';
+import {
+  createCodexConnectionBinding,
+  type CodexConnectionBindingOptions,
+} from './codex-connection-binding.ts';
+import type { CodexItemSummary } from './codex-items.ts';
+import type { InterruptTimer } from './create-codex-delegation-tool.ts';
+
+export interface BoundCodexChildRunOptions extends CodexConnectionBindingOptions {
+  /** The directories Codex may work in, by the name the caller gives, each an absolute path. */
+  readonly directories: Readonly<Record<string, string>>;
+  /** Decides each approval Codex asks; it never receives a credential. */
+  readonly approve: (request: CodexApprovalRequest) => Promise<CodexApprovalAnswer>;
+  readonly onItem?: (item: CodexItemSummary) => void;
+  readonly interruptWaitMilliseconds?: number;
+  readonly interruptTimer?: InterruptTimer;
+  /** Names a child. Defaults to `codex-<uuid>`. */
+  readonly createId?: () => string;
+}
+
+export interface BoundCodexChildRun {
+  /**
+   * Starts one child: a new thread and one turn in the named directory, under the connection
+   * revision this factory was created with. A name the host did not register, and a directory
+   * another child holds, are refused without touching the host. `signal` cancels the child.
+   */
+  start(request: {
+    readonly task: string;
+    readonly directory: string;
+    readonly signal?: AbortSignal;
+  }): CodexRun;
+}
+
+/**
+ * Delegated Codex children bound to one authorized connection revision. A child that loses its
+ * client fails at once with `runtime-unavailable`; it is never rejoined on another account.
+ */
+export function createBoundCodexChildRun(options: BoundCodexChildRunOptions): BoundCodexChildRun {
+  const { approve, onItem, interruptWaitMilliseconds, interruptTimer } = options;
+  // Copied before anything awaits, own properties only: the host names the directories once.
+  const directories = new Map<string, string>();
+  for (const name of Object.keys(options.directories)) {
+    const path = Object.hasOwn(options.directories, name) ? options.directories[name] : undefined;
+    if (typeof path !== 'string' || path === '') {
+      throw new TypeError(`The Codex directory "${name}" needs an absolute path.`);
+    }
+    directories.set(name, resolvePath(path));
+  }
+  const createId = options.createId ?? (() => `codex-${crypto.randomUUID()}`);
+  const binding = createCodexConnectionBinding(options);
+  const busy = new Set<string>();
+
+  return {
+    start(request) {
+      const id = createId();
+      const { task, directory: name, signal } = request;
+      if (typeof task !== 'string' || task === '' || typeof name !== 'string') {
+        throw new TypeError('A Codex child needs a task and a directory name.');
+      }
+      const directory = directories.get(name);
+      if (directory === undefined) return refusedCodexRun(id, 'unknown-directory');
+      // Checked and taken in one step, with no await between them.
+      if (busy.has(directory)) return refusedCodexRun(id, 'directory-busy');
+      busy.add(directory);
+      const specification: CodexRunSpecification = {
+        id,
+        binding,
+        input: task,
+        thread: {
+          parameters: { cwd: directory, sandbox: 'workspace-write', approvalPolicy: 'untrusted' },
+        },
+        recoverable: false,
+        approve,
+        onItem,
+        interruptWaitMilliseconds,
+        interruptTimer,
+        onSettled: () => {
+          busy.delete(directory);
+        },
+      };
+      const run = startCodexRun(specification);
+      if (signal !== undefined) {
+        const cancel = (): void => void run.cancel();
+        if (signal.aborted) cancel();
+        else signal.addEventListener('abort', cancel, { once: true });
+        void run.settled.then(() => signal.removeEventListener('abort', cancel));
+      }
+      return run;
+    },
+  };
+}

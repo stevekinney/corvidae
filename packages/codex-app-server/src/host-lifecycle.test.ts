@@ -232,6 +232,30 @@ test('a turn settles exactly once, however it ends', async () => {
   expect(turns.active()).toEqual([]);
 });
 
+test('ending a tracked turn ends that turn alone, once, and frees the lifecycle to start again', async () => {
+  const turns = createCodexActiveTurns();
+  const { lifecycle } = lifecycleFixture(turns);
+  const client = await lifecycle.connect();
+  const mine = turnOf('thread-1', 'turn-1');
+  const other = turnOf('thread-2', 'turn-2');
+  const tracked = turns.track(mine);
+  const bystander = turns.track(other);
+  // The client goes away first, so the turn is lost and would block a start forever.
+  await client.close();
+  mine.lose();
+  await waitUntil(() => lifecycle.liveConnections === 0, { message: 'the client to close' });
+  tracked.end();
+  tracked.end();
+  expect(await tracked.settled).toEqual({ kind: 'ended', reason: 'abandoned' });
+  expect(turns.active()).toEqual([{ threadId: 'thread-2', turnId: 'turn-2' }]);
+  other.finish('done');
+  expect(await bystander.settled).toEqual({ kind: 'finished', result: 'done' });
+  await lifecycle.connect();
+  // A turn that finished is not reopened or overwritten by ending it.
+  bystander.end();
+  expect(await bystander.settled).toEqual({ kind: 'finished', result: 'done' });
+});
+
 test('a turn that lost its client stays open until recovered, and resumes on its own thread', async () => {
   const turns = createCodexActiveTurns();
   const first = turnOf('thread-1', 'turn-1');

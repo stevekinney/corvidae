@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@lostgradient/codex-app-server": "workspace:*",
+    "@lostgradient/model-connections": "workspace:*",
     "@lostgradient/operative": "workspace:*",
     "armorer": "workspace:*",
     "conversationalist": "workspace:*",
