@@ -7,6 +7,8 @@ import {
   type WorkerActivityRequest,
   type WorkerEligibilitySnapshot,
   type WorkerRefusal,
+  type WorkerRefusalOutcome,
+  type WorkerRefusalReason,
   type WorkerSessionRecord,
 } from '@lostgradient/backchannel/worker-contracts';
 
@@ -20,23 +22,53 @@ import {
   createMockAdapter,
   freshnessWindow,
   grant,
+  invocationCount,
   lastSeenAt,
   modelConnection,
   otherConnection,
   recordWith,
   request,
+  selectAndDispatch,
   snapshotOf,
   temporalRecord,
 } from './worker-eligibility.test-support.ts';
 
 const sentinel = 'SENTINEL_9f3a7c1e';
 
-/** Logs what a reviewer needs to see: the request, the accepted candidate or refusal, and the invocation count. */
-function log(name: string, selection: ReturnType<typeof selectWorkerCandidate>, calls = 0): void {
-  const verdict = selection.ok
+/** Logs what a reviewer needs to see: the accepted candidate or refusal reason, and the invocation count. */
+function log(name: string, verdict: string): void {
+  console.info(`[eligibility] ${name}: ${verdict}`);
+}
+
+function selectionVerdict(selection: ReturnType<typeof selectWorkerCandidate>): string {
+  return selection.ok
     ? `accepted ${selection.selected.registrationId}`
     : `refused ${selection.outcome}/${selection.reason}`;
-  console.info(`[eligibility] ${name}: ${verdict}; adapter invocations ${calls}`);
+}
+
+/** One adapter per registration: the fixture Worker and a second Worker verified only for the other connection. */
+function fallbackAdapters() {
+  return new Map([
+    ['registration-1', createMockAdapter()],
+    ['registration-other', createMockAdapter()],
+  ]);
+}
+
+/** A grant-covered healthy second connection and Worker, with the requested connection in `status`. */
+function fallbackSnapshot(requested: Readonly<{ status: 'available' | 'offline' | 'exhausted' }>) {
+  return snapshotOf({
+    connections: [{ ...connections[0], status: requested.status }, connections[1]],
+    candidates: [
+      candidateOf(baseRecord),
+      candidateOf(
+        recordWith({
+          workerId: 'worker-other',
+          registrationId: 'registration-other',
+          accepted: { ...baseRecord.accepted, verifiedConnections: [otherConnection] },
+        }),
+      ),
+    ],
+  });
 }
 
 function refusalOf(selection: ReturnType<typeof selectWorkerCandidate>): WorkerRefusal | undefined {
@@ -46,7 +78,7 @@ function refusalOf(selection: ReturnType<typeof selectWorkerCandidate>): WorkerR
 describe('selectWorkerCandidate', () => {
   test('the fixture Worker is the baseline every refusal departs from', () => {
     const selection = selectWorkerCandidate(request, snapshotOf());
-    log('baseline', selection);
+    log('baseline', `${selectionVerdict(selection)}; invocations 0`);
     expect(selection).toEqual({
       ok: true,
       operationId: 'operation-1',
@@ -250,7 +282,7 @@ describe('selectWorkerCandidate', () => {
 
   test.each(refusals)('refuses $name', ({ name, request: requestOverride, snapshot, expected }) => {
     const selection = selectWorkerCandidate(requestOverride ?? request, snapshotOf(snapshot));
-    log(name, selection);
+    log(name, `${selectionVerdict(selection)}; invocations 0`);
     expect(refusalOf(selection)).toEqual(expected);
   });
 
@@ -306,7 +338,7 @@ describe('selectWorkerCandidate', () => {
       workerId: 'worker-good',
       registrationId: 'registration-good',
     });
-    const bad: ReadonlyArray<readonly [string, WorkerSessionRecord, string]> = [
+    const bad: ReadonlyArray<readonly [string, WorkerSessionRecord, WorkerRefusalReason]> = [
       ['changed scope', recordWith({ workerId: 'w-scope', scope: 'scope-other' }), 'scope_changed'],
       [
         'stale heartbeat',
@@ -334,7 +366,7 @@ describe('selectWorkerCandidate', () => {
     test('only the current, authorized and matching Worker qualifies', () => {
       const candidates = [...bad.map(([, record]) => candidateOf(record)), candidateOf(good)];
       const selection = selectWorkerCandidate(request, snapshotOf({ candidates }));
-      log('several', selection);
+      log('several', `${selectionVerdict(selection)}; invocations 0`);
       expect(selection.ok && selection.selected.workerId).toBe('worker-good');
       expect(selection.decisions.filter((decision) => decision.eligible)).toHaveLength(1);
       expect(
@@ -358,10 +390,10 @@ describe('selectWorkerCandidate', () => {
       const busier = candidateOf(recordWith({ workerId: 'worker-a', registrationId: 'r-a' }), {
         inFlight: 5,
       });
-      const roomier = candidateOf(recordWith({ workerId: 'worker-c', registrationId: 'r-c' }), {
+      const roomier = candidateOf(recordWith({ workerId: 'worker-c', registrationId: 'r-a' }), {
         inFlight: 1,
       });
-      const tied = candidateOf(recordWith({ workerId: 'worker-b', registrationId: 'r-b' }), {
+      const tied = candidateOf(recordWith({ workerId: 'worker-b', registrationId: 'r-z' }), {
         inFlight: 1,
       });
       const selection = selectWorkerCandidate(
@@ -387,21 +419,80 @@ describe('selectWorkerCandidate', () => {
       const unsupported = candidateOf(
         recordWith({ workerId: 'w-3', accepted: { ...baseRecord.accepted, activities: [] } }),
       );
-      const wrongScope = candidateOf(recordWith({ workerId: 'w-4', scope: 'scope-other' }));
       const disabled = candidateOf(recordWith({ workerId: 'w-5' }), {
         localPermission: 'disabled',
       });
-      const order: ReadonlyArray<readonly [readonly (typeof stale)[], string]> = [
+      const order: ReadonlyArray<readonly [readonly (typeof stale)[], WorkerRefusalOutcome]> = [
         [[stale], 'offline'],
         [[stale, full], 'capacity-limited'],
         [[stale, full, unsupported], 'unavailable'],
-        [[stale, full, unsupported, wrongScope], 'changed'],
-        [[stale, full, unsupported, wrongScope, disabled], 'revoked'],
+        [[stale, full, unsupported, disabled], 'revoked'],
       ];
       for (const [candidates, outcome] of order) {
         const selection = selectWorkerCandidate(request, snapshotOf({ candidates }));
         expect(refusalOf(selection)?.outcome).toBe(outcome);
       }
+    });
+
+    test('the reported reason does not depend on candidate order', () => {
+      const unsupported = candidateOf(
+        recordWith({ workerId: 'w-a', accepted: { ...baseRecord.accepted, activities: [] } }),
+      );
+      const unverified = candidateOf(
+        recordWith({
+          workerId: 'w-b',
+          accepted: { ...baseRecord.accepted, verifiedConnections: [] },
+        }),
+      );
+      for (const candidates of [
+        [unsupported, unverified],
+        [unverified, unsupported],
+      ]) {
+        const selection = selectWorkerCandidate(request, snapshotOf({ candidates }));
+        expect(refusalOf(selection)).toEqual({
+          outcome: 'unavailable',
+          reason: 'activity_not_accepted',
+        });
+      }
+    });
+
+    test('a replaced or foreign registration does not mask the pinned Worker', () => {
+      const replaced = candidateOf(
+        recordWith({
+          workerId: 'w-old',
+          registrationId: 'r-old',
+          generation: 2,
+          lifecycle: 'superseded',
+        }),
+      );
+      const foreign = candidateOf(
+        recordWith({ workerId: 'w-foreign', registrationId: 'r-foreign', scope: 'scope-other' }),
+      );
+      const stalePinned = candidateOf(recordWith({ lastSeenAt: lastSeenAt - freshnessWindow - 1 }));
+      const selection = selectWorkerCandidate(
+        request,
+        snapshotOf({ candidates: [replaced, foreign, stalePinned] }),
+      );
+      expect(refusalOf(selection)).toEqual({ outcome: 'offline', reason: 'heartbeat_stale' });
+      // Every candidate is still listed, with its own reason.
+      expect(selection.decisions.map((decision) => !decision.eligible && decision.reason)).toEqual([
+        'generation_changed',
+        'scope_changed',
+        'heartbeat_stale',
+      ]);
+    });
+
+    test('with no candidate at the pinned registration, the outcome is changed', () => {
+      const selection = selectWorkerCandidate(
+        request,
+        snapshotOf({
+          candidates: [
+            candidateOf(recordWith({ scope: 'scope-other' })),
+            candidateOf(recordWith({ generation: 4, workerId: 'w-new', registrationId: 'r-new' })),
+          ],
+        }),
+      );
+      expect(refusalOf(selection)?.outcome).toBe('changed');
     });
   });
 
@@ -502,7 +593,7 @@ describe('dispatchWorkerActivity', () => {
       readSnapshot: source.read,
       signal: controller.signal,
     });
-    log('dispatch', selection, mock.calls.length);
+    log('dispatch', `${selectionVerdict(selection)}; invocations ${mock.calls.length}`);
     expect(result).toEqual({ dispatched: true });
     expect(mock.calls).toEqual([{ method: 'start', operationId: 'operation-1' }]);
     expect(mock.contexts[0]?.signal).toBe(controller.signal);
@@ -583,103 +674,127 @@ describe('dispatchWorkerActivity', () => {
         readSnapshot: source.read,
         signal: controller.signal,
       });
-      log(`dispatch after ${name}`, selection, mock.calls.length);
+      log(
+        `dispatch after ${name}`,
+        `selected ${selectionVerdict(selection)}; refused ${result.dispatched ? 'nothing' : `${result.outcome}/${result.reason}`}; invocations ${mock.calls.length}`,
+      );
       expect(result).toEqual({ dispatched: false, ...expected });
       expect(mock.calls).toHaveLength(0);
     },
   );
 
   test('a different Worker that now qualifies does not inherit the authorization', async () => {
-    const original = createMockAdapter();
-    const replacement = createMockAdapter();
-    const source = authority(
-      snapshotOf({
-        candidates: [
-          candidateOf(recordWith({ workerId: 'worker-weft-1', registrationId: 'registration-1' })),
-        ],
-      }),
-    );
-    const selection = selectWorkerCandidate(request, source.read());
+    const adapters = new Map([
+      ['registration-1', createMockAdapter()],
+      ['registration-other', createMockAdapter()],
+    ]);
+    const before = snapshotOf({ candidates: [candidateOf(baseRecord)] });
+    const other = recordWith({ workerId: 'worker-other', registrationId: 'registration-other' });
+    const after = snapshotOf({
+      candidates: [candidateOf(recordWith({ lifecycle: 'superseded' })), candidateOf(other)],
+    });
+    // The selection happens against `before`; dispatch reads `after`.
+    const selection = selectWorkerCandidate(request, before);
     expect(selection.ok).toBe(true);
-    source.replace(
-      snapshotOf({
-        candidates: [
-          candidateOf(
-            recordWith({
-              workerId: 'worker-weft-1',
-              registrationId: 'registration-1',
-              lifecycle: 'superseded',
-            }),
-          ),
-          candidateOf(
-            recordWith({ workerId: 'worker-other', registrationId: 'registration-other' }),
-          ),
-        ],
-      }),
-    );
+    const mock = adapters.get('registration-1')!;
     const result = await dispatchWorkerActivity({
-      adapter: original.adapter,
+      adapter: mock.adapter,
       request,
       attempt,
       selected,
-      readSnapshot: source.read,
+      readSnapshot: () => after,
       signal: controller.signal,
     });
-    expect(result.dispatched).toBe(false);
-    expect(original.calls).toHaveLength(0);
-    expect(replacement.calls).toHaveLength(0);
+    log(
+      'replaced registration',
+      `refused after selection; invocations ${invocationCount(adapters)}`,
+    );
+    expect(result).toEqual({
+      dispatched: false,
+      outcome: 'unavailable',
+      reason: 'worker_not_active',
+    });
+    expect(invocationCount(adapters)).toBe(0);
+    // The other Worker does qualify if asked afresh; it is just not the one that was authorized.
+    expect(selectWorkerCandidate(request, after).ok).toBe(true);
   });
 
   test('an offline connection never falls back to another connection or payer', async () => {
-    const adapters = [createMockAdapter(), createMockAdapter()];
-    const offline = snapshotOf({
-      // The grant covers a second, healthy connection and a second billing intent.
-      connections: [{ ...connections[0], status: 'offline' }, connections[1]],
-      candidates: [
-        candidateOf(baseRecord),
-        candidateOf(
-          recordWith({
-            workerId: 'worker-other',
-            registrationId: 'registration-other',
-            accepted: { ...baseRecord.accepted, verifiedConnections: [otherConnection] },
-          }),
-        ),
-      ],
-    });
-    const selection = selectWorkerCandidate(request, offline);
-    log('offline connection', selection, 0);
-    expect(refusalOf(selection)).toEqual({ outcome: 'offline', reason: 'connection_offline' });
-    const result = await dispatchWorkerActivity({
-      adapter: adapters[0]!.adapter,
+    const adapters = fallbackAdapters();
+    const offline = fallbackSnapshot({ status: 'offline' });
+    const { selection, result } = await selectAndDispatch({
       request,
-      attempt,
-      selected,
+      adapters,
       readSnapshot: () => offline,
-      signal: controller.signal,
     });
-    expect(result).toEqual({
-      dispatched: false,
-      outcome: 'offline',
-      reason: 'connection_offline',
-    });
-    expect(adapters.flatMap((mock) => mock.calls)).toHaveLength(0);
+    log(
+      'offline connection',
+      `${selectionVerdict(selection)}; invocations ${invocationCount(adapters)}`,
+    );
+    expect(refusalOf(selection)).toEqual({ outcome: 'offline', reason: 'connection_offline' });
+    expect(result).toBeUndefined();
+    expect(invocationCount(adapters)).toBe(0);
   });
 
-  test('an exhausted connection never falls back to another connection or payer', () => {
-    const exhausted = snapshotOf({
-      connections: [{ ...connections[0], status: 'exhausted' }, connections[1]],
+  test('an exhausted connection never falls back to another connection or payer', async () => {
+    const adapters = fallbackAdapters();
+    const exhausted = fallbackSnapshot({ status: 'exhausted' });
+    const { selection } = await selectAndDispatch({
+      request,
+      adapters,
+      readSnapshot: () => exhausted,
     });
-    const selection = selectWorkerCandidate(request, exhausted);
     expect(refusalOf(selection)).toEqual({
       outcome: 'capacity-limited',
       reason: 'connection_exhausted',
     });
-    expect(selection.decisions.every((decision) => !decision.eligible)).toBe(true);
-    const alternate = selectWorkerCandidate(
-      { ...request, billingIntent: 'billing-intent-2' },
-      exhausted,
-    );
-    expect(alternate.ok).toBe(false);
+    // Asking for the other billing intent the grant covers does not get past an exhausted connection.
+    const otherPayer = await selectAndDispatch({
+      request: { ...request, billingIntent: 'billing-intent-2' },
+      adapters,
+      readSnapshot: () => exhausted,
+    });
+    expect(otherPayer.selection.ok).toBe(false);
+    expect(invocationCount(adapters)).toBe(0);
+  });
+
+  test('an offline pinned installation never falls back to a healthy one elsewhere', async () => {
+    const adapters = fallbackAdapters();
+    const snapshot = snapshotOf({
+      candidates: [
+        candidateOf(recordWith({ lastSeenAt: lastSeenAt - freshnessWindow - 1 })),
+        candidateOf(
+          recordWith({
+            workerId: 'worker-other',
+            registrationId: 'registration-other',
+            installationId: 'installation-2',
+            scope: 'scope-elsewhere',
+          }),
+        ),
+      ],
+    });
+    const { selection } = await selectAndDispatch({
+      request,
+      adapters,
+      readSnapshot: () => snapshot,
+    });
+    expect(refusalOf(selection)).toEqual({ outcome: 'offline', reason: 'heartbeat_stale' });
+    expect(invocationCount(adapters)).toBe(0);
+  });
+
+  test('a Worker verified only for another connection never receives the request', async () => {
+    const adapters = fallbackAdapters();
+    const snapshot = fallbackSnapshot({ status: 'available' });
+    const { selection, result } = await selectAndDispatch({
+      request,
+      adapters,
+      readSnapshot: () => snapshot,
+    });
+    // The first Worker wins; the Worker verified only for the second connection is not tried.
+    expect(selection.ok && selection.selected.registrationId).toBe('registration-1');
+    expect(result).toEqual({ dispatched: true });
+    expect(adapters.get('registration-other')?.calls).toHaveLength(0);
+    expect(adapters.get('registration-1')?.calls).toHaveLength(1);
   });
 
   test('mutation between selection and execution reaches a running adapter through its callback', async () => {

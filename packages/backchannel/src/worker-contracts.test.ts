@@ -115,6 +115,8 @@ describe('round trips under one schema', () => {
       'worker-contract-schemas',
       'worker-contract-parse',
       'worker-eligibility',
+      'worker-engine-adapter',
+      'worker-session-checks',
     ];
     const transpiler = new Bun.Transpiler({ loader: 'ts' });
     const imports = new Set<string>();
@@ -125,8 +127,9 @@ describe('round trips under one schema', () => {
     expect([...imports].toSorted()).toEqual([
       './worker-contract-parse.ts',
       './worker-contract-schemas.ts',
-      './worker-contracts.ts',
       './worker-eligibility.ts',
+      './worker-engine-adapter.ts',
+      './worker-session-checks.ts',
       'zod',
     ]);
   });

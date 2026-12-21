@@ -1,15 +1,13 @@
 import {
   WORKER_CAPABILITIES,
   type WorkerCapability,
-  type WorkerHeartbeat,
-  type WorkerRegistrationRequest,
   type WorkerSessionRecord,
 } from './worker-contract-schemas.ts';
 import {
   evaluateWorkerFreshness,
   isWorkerActivityAccepted,
   isWorkerCapabilityGranted,
-} from './worker-contracts.ts';
+} from './worker-session-checks.ts';
 
 /**
  * Transport-independent Activity eligibility for version 1 of the Worker contract: the in-process
@@ -185,6 +183,28 @@ function refuse(outcome: WorkerRefusalOutcome, reason: WorkerRefusalReason): Wor
   return { outcome, reason };
 }
 
+/** Refuses when the condition holds. Every check is a pure read, so evaluating them all is safe. */
+function refuseIf(
+  condition: boolean,
+  outcome: WorkerRefusalOutcome,
+  reason: WorkerRefusalReason,
+): WorkerRefusal | undefined {
+  return condition ? refuse(outcome, reason) : undefined;
+}
+
+/** The first refusal in check order, or `undefined` when every check passed. */
+function firstRefusal(
+  ...refusals: readonly (WorkerRefusal | undefined)[]
+): WorkerRefusal | undefined {
+  return refusals.find((refusal) => refusal !== undefined);
+}
+
+/** Compares by UTF-16 code unit, so the order never depends on a locale. */
+function compareText(left: string, right: string): number {
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
+}
+
 function identityOf(record: WorkerSessionRecord): WorkerCandidateIdentity {
   return {
     workerId: record.workerId,
@@ -202,42 +222,135 @@ function checkRequest(
   request: WorkerActivityRequest,
   snapshot: WorkerEligibilitySnapshot,
 ): WorkerRefusal | undefined {
-  const { grant } = snapshot;
+  return firstRefusal(
+    checkVocabulary(request),
+    checkGrant(request, snapshot.grant),
+    checkConnectionState(request, snapshot.connections),
+  );
+}
+
+/** Refuses a capability name outside the closed vocabulary instead of ignoring it. */
+function checkVocabulary(request: WorkerActivityRequest): WorkerRefusal | undefined {
   const vocabulary: readonly string[] = WORKER_CAPABILITIES;
-  if (request.requiredCapabilities.some((name) => !vocabulary.includes(name))) {
-    return refuse('unavailable', 'unknown_feature');
-  }
-  if (grant.revoked) return refuse('revoked', 'grant_revoked');
-  if (grant.principal !== request.principal) return refuse('revoked', 'grant_principal_mismatch');
-  if (grant.scope !== request.scope) return refuse('revoked', 'grant_scope_mismatch');
-  if (!grant.activities.includes(request.activity)) {
-    return refuse('revoked', 'grant_activity_missing');
-  }
-  if (request.requiredCapabilities.some((name) => !grant.capabilities.some((c) => c === name))) {
-    return refuse('revoked', 'grant_capability_missing');
-  }
-  if (
-    request.billingIntent !== undefined &&
-    !grant.billingIntents.includes(request.billingIntent)
-  ) {
-    return refuse('revoked', 'grant_billing_missing');
-  }
+  return refuseIf(
+    request.requiredCapabilities.some((name) => !vocabulary.includes(name)),
+    'unavailable',
+    'unknown_feature',
+  );
+}
+
+/** Checks the caller's grant against the exact principal, scope, activity, capabilities, billing and connection. */
+function checkGrant(
+  request: WorkerActivityRequest,
+  grant: WorkerCallerGrant,
+): WorkerRefusal | undefined {
+  const { connection, billingIntent } = request;
+  return firstRefusal(
+    refuseIf(grant.revoked, 'revoked', 'grant_revoked'),
+    refuseIf(grant.principal !== request.principal, 'revoked', 'grant_principal_mismatch'),
+    refuseIf(grant.scope !== request.scope, 'revoked', 'grant_scope_mismatch'),
+    refuseIf(!grant.activities.includes(request.activity), 'revoked', 'grant_activity_missing'),
+    refuseIf(
+      request.requiredCapabilities.some((name) => !grant.capabilities.some((c) => c === name)),
+      'revoked',
+      'grant_capability_missing',
+    ),
+    refuseIf(
+      billingIntent !== undefined && !grant.billingIntents.includes(billingIntent),
+      'revoked',
+      'grant_billing_missing',
+    ),
+    refuseIf(
+      connection !== undefined &&
+        !grant.connections.some((reference) => sameReference(reference, connection.reference)),
+      'revoked',
+      'grant_connection_missing',
+    ),
+  );
+}
+
+/** Checks the one connection the request names: known, not revoked, at the authorized revision, online, not exhausted. */
+function checkConnectionState(
+  request: WorkerActivityRequest,
+  connections: readonly WorkerConnectionState[],
+): WorkerRefusal | undefined {
   const { connection } = request;
   if (connection === undefined) return undefined;
-  if (!grant.connections.some((reference) => sameReference(reference, connection.reference))) {
-    return refuse('revoked', 'grant_connection_missing');
-  }
-  const state = snapshot.connections.find((entry) =>
-    sameReference(entry.reference, connection.reference),
+  const state = connections.find((entry) => sameReference(entry.reference, connection.reference));
+  return firstRefusal(
+    refuseIf(state === undefined, 'unavailable', 'connection_unknown'),
+    refuseIf(state?.status === 'revoked', 'revoked', 'connection_revoked'),
+    refuseIf(state?.revision !== connection.revision, 'changed', 'connection_revision_changed'),
+    refuseIf(state?.status === 'offline', 'offline', 'connection_offline'),
+    refuseIf(state?.status === 'exhausted', 'capacity-limited', 'connection_exhausted'),
   );
-  if (state === undefined) return refuse('unavailable', 'connection_unknown');
-  if (state.status === 'revoked') return refuse('revoked', 'connection_revoked');
-  if (state.revision !== connection.revision) {
-    return refuse('changed', 'connection_revision_changed');
-  }
-  if (state.status === 'offline') return refuse('offline', 'connection_offline');
-  if (state.status === 'exhausted') return refuse('capacity-limited', 'connection_exhausted');
-  return undefined;
+}
+
+/** Checks that the record is the scope, installation and generation the request pinned. */
+function checkIdentity(
+  request: WorkerActivityRequest,
+  record: WorkerSessionRecord,
+): WorkerRefusal | undefined {
+  return firstRefusal(
+    refuseIf(record.scope !== request.scope, 'changed', 'scope_changed'),
+    refuseIf(record.installationId !== request.installationId, 'changed', 'installation_changed'),
+    refuseIf(record.generation !== request.expectedGeneration, 'changed', 'generation_changed'),
+  );
+}
+
+/** Checks that the Worker is active, heard from within one freshness window, and permitted locally. */
+function checkLiveness(candidate: WorkerCandidate, now: number): WorkerRefusal | undefined {
+  const { record } = candidate;
+  return firstRefusal(
+    refuseIf(
+      record.lifecycle === 'superseded' || record.lifecycle === 'removed',
+      'unavailable',
+      'worker_not_active',
+    ),
+    refuseIf(record.lifecycle === 'draining', 'unavailable', 'worker_draining'),
+    refuseIf(evaluateWorkerFreshness(record, now) !== 'fresh', 'offline', 'heartbeat_stale'),
+    refuseIf(candidate.localPermission !== 'enabled', 'revoked', 'local_permission_disabled'),
+  );
+}
+
+/** Reports whether every required capability is both declared by the Worker and granted by the server. */
+function hasEveryCapability(request: WorkerActivityRequest, record: WorkerSessionRecord): boolean {
+  const declared: readonly string[] = record.claims.capabilities;
+  return request.requiredCapabilities.every(
+    (name) =>
+      declared.includes(name) && isWorkerCapabilityGranted(record.grants, name as WorkerCapability),
+  );
+}
+
+/** Checks the execution requirements against the server's accepted values: activity, runtime, capabilities, connection and capacity. */
+function checkRequirements(
+  request: WorkerActivityRequest,
+  candidate: WorkerCandidate,
+): WorkerRefusal | undefined {
+  const { record } = candidate;
+  const { connection, runtimes } = request;
+  return firstRefusal(
+    refuseIf(
+      !isWorkerActivityAccepted(record, request.activity),
+      'unavailable',
+      'activity_not_accepted',
+    ),
+    refuseIf(
+      runtimes !== undefined && !runtimes.includes(record.claims.runtime.name),
+      'unavailable',
+      'runtime_unsupported',
+    ),
+    refuseIf(!hasEveryCapability(request, record), 'unavailable', 'capability_unavailable'),
+    refuseIf(
+      connection !== undefined &&
+        !record.accepted.verifiedConnections.some((reference) =>
+          sameReference(reference, connection.reference),
+        ),
+      'unavailable',
+      'connection_not_verified',
+    ),
+    refuseIf(candidate.inFlight >= record.accepted.concurrency, 'capacity-limited', 'no_capacity'),
+  );
 }
 
 /** Checks one Worker against the request. The first failing check is the reason. */
@@ -246,56 +359,23 @@ function checkCandidate(
   candidate: WorkerCandidate,
   now: number,
 ): WorkerRefusal | undefined {
-  const { record } = candidate;
-  if (record.scope !== request.scope) return refuse('changed', 'scope_changed');
-  if (record.installationId !== request.installationId) {
-    return refuse('changed', 'installation_changed');
-  }
-  if (record.generation !== request.expectedGeneration) {
-    return refuse('changed', 'generation_changed');
-  }
-  if (record.lifecycle === 'superseded' || record.lifecycle === 'removed') {
-    return refuse('unavailable', 'worker_not_active');
-  }
-  if (record.lifecycle === 'draining') return refuse('unavailable', 'worker_draining');
-  if (evaluateWorkerFreshness(record, now) !== 'fresh') return refuse('offline', 'heartbeat_stale');
-  if (candidate.localPermission !== 'enabled') {
-    return refuse('revoked', 'local_permission_disabled');
-  }
-  if (!isWorkerActivityAccepted(record, request.activity)) {
-    return refuse('unavailable', 'activity_not_accepted');
-  }
-  if (request.runtimes !== undefined && !request.runtimes.includes(record.claims.runtime.name)) {
-    return refuse('unavailable', 'runtime_unsupported');
-  }
-  const declared: readonly string[] = record.claims.capabilities;
-  const capabilityMissing = request.requiredCapabilities.some(
-    (name) =>
-      !declared.includes(name) ||
-      !isWorkerCapabilityGranted(record.grants, name as WorkerCapability),
+  return firstRefusal(
+    checkIdentity(request, candidate.record),
+    checkLiveness(candidate, now),
+    checkRequirements(request, candidate),
   );
-  if (capabilityMissing) return refuse('unavailable', 'capability_unavailable');
-  const { connection } = request;
-  if (
-    connection !== undefined &&
-    !record.accepted.verifiedConnections.some((reference) =>
-      sameReference(reference, connection.reference),
-    )
-  ) {
-    return refuse('unavailable', 'connection_not_verified');
-  }
-  if (candidate.inFlight >= record.accepted.concurrency) {
-    return refuse('capacity-limited', 'no_capacity');
-  }
-  return undefined;
 }
 
+/**
+ * The order in which an outcome is reported. `changed` is last because it can only be reported when
+ * no candidate is the pinned registration, so it never competes with another outcome.
+ */
 const REFUSAL_PRECEDENCE: readonly WorkerRefusalOutcome[] = [
   'revoked',
-  'changed',
   'unavailable',
   'capacity-limited',
   'offline',
+  'changed',
 ];
 
 /** Free slots under the server's accepted concurrency. */
@@ -312,7 +392,8 @@ function freeCapacity(candidate: WorkerCandidate): number {
  * connection's current state. A Worker's own claims, its queue name and any discovery response
  * confer none, and the engine kind is never read, so equivalent Weft and Temporal descriptors give
  * the same decision. When nothing qualifies, the refusal is the highest-precedence outcome among
- * the candidates (revoked, changed, unavailable, capacity-limited, offline).
+ * the candidates (revoked, unavailable, capacity-limited, offline, then changed). `changed` is last,
+ * so a record from another scope, installation or generation never masks the pinned one.
  */
 export function selectWorkerCandidate(
   request: WorkerActivityRequest,
@@ -345,15 +426,19 @@ export function selectWorkerCandidate(
   const [best] = qualified.toSorted(
     (left, right) =>
       freeCapacity(right) - freeCapacity(left) ||
-      left.record.workerId.localeCompare(right.record.workerId) ||
-      left.record.registrationId.localeCompare(right.record.registrationId),
+      compareText(left.record.workerId, right.record.workerId) ||
+      compareText(left.record.registrationId, right.record.registrationId),
   );
   if (best !== undefined) {
     return { ok: true, operationId, selected: identityOf(best.record), decisions };
   }
   for (const outcome of REFUSAL_PRECEDENCE) {
-    const found = refusals.find((refusal) => refusal.outcome === outcome);
-    if (found !== undefined) return { ok: false, operationId, decisions, ...found };
+    // The lowest reason of the winning outcome, so input order never changes the answer.
+    const [reason] = refusals
+      .filter((refusal) => refusal.outcome === outcome)
+      .map((refusal) => refusal.reason)
+      .toSorted(compareText);
+    if (reason !== undefined) return { ok: false, operationId, decisions, outcome, reason };
   }
   return { ok: false, operationId, decisions, ...refuse('unavailable', 'no_candidates') };
 }
@@ -381,73 +466,4 @@ export function recheckWorkerCandidate(
   if (candidate === undefined) return { ok: false, ...refuse('changed', 'registration_missing') };
   const refusal = checkCandidate(request, candidate, snapshot.now);
   return refusal === undefined ? { ok: true } : { ok: false, ...refusal };
-}
-
-/** What an engine adapter receives with every callback. */
-export type WorkerAdapterContext = Readonly<{
-  /** Aborts when the work is cancelled, the Worker drains or the host shuts down. */
-  signal: AbortSignal;
-  /** Re-reads current authority on demand. An adapter calls it before any step that spends authority. */
-  currentAuthority: () => WorkerAuthorityCheck;
-}>;
-
-/** An adapter's answer to an admission question. */
-export type WorkerAdmission =
-  Readonly<{ admitted: true }> | Readonly<{ admitted: false } & WorkerRefusal>;
-
-/**
- * The minimal surface an engine (Weft or a Temporal Activity host) implements. There is no
- * operation that downloads code, runs a shell command or reads a file: an adapter only starts,
- * advertises, admits, reports liveness, cancels and drains the Activities it already hosts.
- */
-export interface WorkerEngineAdapter {
-  /** Starts one engine attempt of an authorized request. Called only after authority was re-read. */
-  start(
-    request: WorkerActivityRequest,
-    attempt: WorkerActivityAttempt,
-    context: WorkerAdapterContext,
-  ): Promise<void>;
-  /** Describes the Worker for registration, as a claim the control plane verifies or clamps. */
-  advertise(context: WorkerAdapterContext): Promise<WorkerRegistrationRequest>;
-  /** Decides whether the host itself will take the request now. */
-  admit(request: WorkerActivityRequest, context: WorkerAdapterContext): Promise<WorkerAdmission>;
-  /** Produces the next liveness report for the given registration. */
-  heartbeat(
-    registrationId: string,
-    generation: number,
-    context: WorkerAdapterContext,
-  ): Promise<WorkerHeartbeat>;
-  /** Cancels the logical operation's in-flight attempt. */
-  cancel(operationId: string, context: WorkerAdapterContext): Promise<void>;
-  /** Stops taking new work and lets in-flight work finish. */
-  drain(context: WorkerAdapterContext): Promise<void>;
-}
-
-/** The result of an attempt to dispatch. A refusal means the adapter was not called. */
-export type WorkerDispatchResult =
-  Readonly<{ dispatched: true }> | Readonly<{ dispatched: false } & WorkerRefusal>;
-
-/**
- * Dispatches a selected Activity to an adapter. Authority is read fresh, here, after the selection
- * and immediately before `start`: a candidate whose grant was revoked, whose connection changed or
- * whose registration was replaced since the selection is refused and the adapter is never invoked.
- * There is no retry and no fallback to another candidate; a caller selects again if it wants one.
- */
-export async function dispatchWorkerActivity(
-  input: Readonly<{
-    adapter: WorkerEngineAdapter;
-    request: WorkerActivityRequest;
-    attempt: WorkerActivityAttempt;
-    selected: WorkerCandidateIdentity;
-    readSnapshot: () => WorkerEligibilitySnapshot;
-    signal: AbortSignal;
-  }>,
-): Promise<WorkerDispatchResult> {
-  const { adapter, request, attempt, selected, readSnapshot, signal } = input;
-  const currentAuthority = (): WorkerAuthorityCheck =>
-    recheckWorkerCandidate(request, selected, readSnapshot());
-  const check = currentAuthority();
-  if (!check.ok) return { dispatched: false, outcome: check.outcome, reason: check.reason };
-  await adapter.start(request, attempt, { signal, currentAuthority });
-  return { dispatched: true };
 }

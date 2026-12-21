@@ -1,14 +1,18 @@
-import type {
-  WorkerActivityAttempt,
-  WorkerActivityRequest,
-  WorkerAdapterContext,
-  WorkerAdmission,
-  WorkerCallerGrant,
-  WorkerCandidate,
-  WorkerConnectionState,
-  WorkerEligibilitySnapshot,
-  WorkerEngineAdapter,
-  WorkerSessionRecord,
+import {
+  dispatchWorkerActivity,
+  selectWorkerCandidate,
+  type WorkerActivityAttempt,
+  type WorkerActivityRequest,
+  type WorkerAdapterContext,
+  type WorkerAdmission,
+  type WorkerCallerGrant,
+  type WorkerCandidate,
+  type WorkerConnectionState,
+  type WorkerDispatchResult,
+  type WorkerEligibilitySnapshot,
+  type WorkerEngineAdapter,
+  type WorkerSelection,
+  type WorkerSessionRecord,
 } from '@lostgradient/backchannel/worker-contracts';
 
 import {
@@ -107,7 +111,7 @@ export function snapshotOf(
 }
 
 /** What a mock adapter was asked, in order, for the invocation log. */
-export type AdapterCall = Readonly<{ method: keyof WorkerEngineAdapter; operationId?: string }>;
+type AdapterCall = Readonly<{ method: keyof WorkerEngineAdapter; operationId?: string }>;
 
 /** A typed mock adapter that counts every callback it receives. */
 export type MockAdapter = Readonly<{
@@ -166,4 +170,35 @@ export function createMockAdapter(): MockAdapter {
       return { release };
     },
   };
+}
+
+/**
+ * Selects a candidate and dispatches to whichever adapter belongs to the selected registration.
+ * Every registration has its own adapter, so a test can assert that no other adapter was touched.
+ */
+export async function selectAndDispatch(
+  input: Readonly<{
+    request: WorkerActivityRequest;
+    adapters: ReadonlyMap<string, MockAdapter>;
+    readSnapshot: () => WorkerEligibilitySnapshot;
+  }>,
+): Promise<{ selection: WorkerSelection; result?: WorkerDispatchResult }> {
+  const selection = selectWorkerCandidate(input.request, input.readSnapshot());
+  if (!selection.ok) return { selection };
+  const mock = input.adapters.get(selection.selected.registrationId);
+  if (mock === undefined) throw new Error('No adapter for the selected registration.');
+  const result = await dispatchWorkerActivity({
+    adapter: mock.adapter,
+    request: input.request,
+    attempt,
+    selected: selection.selected,
+    readSnapshot: input.readSnapshot,
+    signal: new AbortController().signal,
+  });
+  return { selection, result };
+}
+
+/** Total callbacks received by every adapter in the map. */
+export function invocationCount(adapters: ReadonlyMap<string, MockAdapter>): number {
+  return [...adapters.values()].reduce((total, mock) => total + mock.calls.length, 0);
 }
