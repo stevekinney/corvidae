@@ -890,6 +890,41 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
       code: 'subscription_sharing_usage_limit_exceeded',
     });
 
+  /** Another host process over the same store records a failure: the entitlement is gone. */
+  async function spendElsewhere(h: Awaited<ReturnType<typeof createHarness>>): Promise<void> {
+    const state = (await h.valueOf('eligibility-state')) as {
+      selections: Record<string, { accountId: string }>;
+    };
+    const accountId = state.selections[CHATGPT_CONNECTION_ID]?.accountId ?? '';
+    const other = chatgptEligibility(
+      {
+        environment: 'user-installation',
+        localCredentialStorage: true,
+        principal: 'host-owner',
+        workspace: 'deployment-1',
+        deployment: 'deployment-1',
+        state: createCredentialEligibilityStore(h.store),
+      },
+      { account: () => accountId, revision: () => 0, readCredential: async () => 'unused' },
+      CHATGPT_CONNECTION_ID,
+    );
+    await other.dispatch(CHATGPT_CONNECTION_ID, 'direct', async () => {
+      throw new Error('the other process failed');
+    });
+  }
+
+  /** The plan's stream entry, called the way the host's runner calls it. */
+  function streamOf(h: Awaited<ReturnType<typeof createHarness>>) {
+    const definition = h.plan.hostProviders()[0]?.definition;
+    if (definition?.stream === undefined) throw new Error('the plan declares no stream');
+    const stream = definition.stream({ model: 'gpt-5' });
+    return (extra: Partial<GenerateContext> = {}) =>
+      stream({
+        ...context(extra),
+        streaming: { update: () => {}, messageId: 'message-1' },
+      });
+  }
+
   test('local sign-in works, the person is selected, and a call runs once with the plan token', async () => {
     const h = await createHarness({ policy: {} });
     const routes = chatgptRoutes(h.plan, () => undefined) as unknown as Record<
@@ -1029,6 +1064,9 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
     expect(await h.plan.status()).toMatchObject({ attempt: { outcome: 'failed' } });
     // Revoked and marked signed out, not left holding a credential nothing can select.
     expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).toMatchObject({ signedOut: true });
+    // The issuer was told, and the stored credential holds no tokens: nothing live is left.
+    expect(h.issuer.revokedTokens).toHaveLength(1);
+    expect(await h.valueOf('issued-client-1')).toMatchObject({ tokens: null });
     const status = await h.plan.status();
     expect(status.planUse === undefined || status.planUse === 'granted').toBe(true);
     expect(h.chatgptRows().every((row) => row.availability === 'unavailable')).toBe(true);
@@ -1061,30 +1099,49 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
     const inFlight = h.failure(generate(context()));
     await waitUntil(() => held === 1, { message: 'the token read to start' });
     // Another host process over the same store records a failure for this scope.
-    const state = (await h.valueOf('eligibility-state')) as {
-      selections: Record<string, { accountId: string }>;
-    };
-    const accountId = state.selections[CHATGPT_CONNECTION_ID]?.accountId ?? '';
-    const other = chatgptEligibility(
-      {
-        environment: 'user-installation',
-        localCredentialStorage: true,
-        principal: 'host-owner',
-        workspace: 'deployment-1',
-        deployment: 'deployment-1',
-        state: createCredentialEligibilityStore(h.store),
-      },
-      { account: () => accountId, revision: () => 0, readCredential: async () => 'unused' },
-      CHATGPT_CONNECTION_ID,
-    );
-    await other.dispatch(CHATGPT_CONNECTION_ID, 'direct', async () => {
-      throw new Error('the other process failed');
-    });
+    await spendElsewhere(h);
     release.resolve();
     const error = await inFlight;
 
     expect(error).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'selection' });
     expect(h.client.calls).toHaveLength(0);
     expect(h.apiKeyRequests).toEqual([]);
+  });
+
+  test('the stream entry is gated like the generate entry: a removed entitlement makes no request and tries no key', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const stream = streamOf(h);
+    await stream();
+    expect(h.client.calls).toHaveLength(1);
+
+    await spendElsewhere(h);
+    const error = await h.failure(stream());
+
+    expect(error).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'selection' });
+    expect(h.client.calls).toHaveLength(1);
+    expect(h.apiKeyRequests).toEqual([]);
+  });
+
+  test('another local runtime asking for the token is judged as a harness: allowed it gets the token, denied it gets none', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+
+    expect(await h.plan.accessToken()).toBe(await h.storedToken());
+
+    await spendElsewhere(h);
+    const error = await rejectionOf(h.plan.accessToken());
+    expect(error).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'selection' });
+    expect(serialize(error)).not.toContain(await h.storedToken());
+  });
+
+  test('a host that cannot connect lists no provider at all, where a local one lists the plan', async () => {
+    const hosted = await createHarness({ policy: { localCredentialStorage: false } });
+    await hosted.plan.refresh();
+    expect(hosted.plan.hostProviders()).toEqual([]);
+
+    const local = await createHarness({ policy: {} });
+    await local.signInThroughBrowser();
+    expect(local.plan.hostProviders()).toHaveLength(1);
   });
 });

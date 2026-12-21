@@ -49,6 +49,29 @@ export type HostWorkload = 'direct' | 'harness' | 'delegated' | 'scheduled';
  * How the host's four workloads map to the contract's two: a person is present for a direct
  * call or a harness a person started, and absent for delegated and scheduled work.
  */
+/**
+ * What started a run, read from the origin the host's own task record keeps for it (never from a
+ * caller). A person's chat, a person, or the API is a direct call; a child an agent started, a
+ * goal attempt or a workflow step is delegated; a schedule's fire, a trigger or the Bureau itself
+ * is scheduled. A run whose record or origin the host cannot read is not guessed to be a person's:
+ * it is treated as unattended.
+ */
+export function workloadOfOrigin(kind: string | undefined): HostWorkload {
+  switch (kind) {
+    case 'chat':
+    case 'person':
+    case 'api':
+      return 'direct';
+    case 'agent':
+    case 'agent-run':
+    case 'goal':
+    case 'parent':
+      return 'delegated';
+    default:
+      return 'scheduled';
+  }
+}
+
 const WORKLOAD_KINDS: Readonly<Record<HostWorkload, WorkloadKind>> = Object.freeze({
   direct: 'interactive',
   harness: 'interactive',

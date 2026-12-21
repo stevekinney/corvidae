@@ -179,8 +179,11 @@ export type ChatgptPlanOptions = {
    * recorded durably.
    */
   readonly eligibility?: (binding: ChatgptEligibilityBinding) => HostEligibility;
-  /** Who started a call, from the host's own run record. Defaults to a direct call. */
-  readonly workload?: () => HostWorkload;
+  /**
+   * Who started a call, read from the host's own record of the run (`runId` is the generate
+   * context's, never a caller's claim). Defaults to a direct call.
+   */
+  readonly workload?: (runId: string | undefined) => Promise<HostWorkload>;
 };
 
 /** What the plan lends the policy: the plan's current account, revision and credential read. */
@@ -380,7 +383,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     revision: () => connectionRevision,
     readCredential: () => accessToken(),
   });
-  const workload = options.workload ?? (() => 'direct' as const);
+  const workload = options.workload ?? (() => Promise.resolve('direct' as const));
   let connectable = policy === undefined;
   let eligible = policy === undefined;
   let denied: SafeExplanation | undefined;
@@ -390,7 +393,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     if (policy === undefined) return;
     try {
       connectable = await policy.canConnect(CHATGPT_CONNECTION_ID);
-      const decision = await policy.decide(CHATGPT_CONNECTION_ID, workload());
+      const decision = await policy.decide(CHATGPT_CONNECTION_ID, 'direct');
       eligible = decision.eligible;
       denied = decision.eligible ? undefined : decision.explanation;
     } catch {
@@ -514,7 +517,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
    */
   async function listingToken(): Promise<string> {
     if (policy === undefined) return accessToken();
-    const granted = await policy.admit(CHATGPT_CONNECTION_ID, workload());
+    const granted = await policy.admit(CHATGPT_CONNECTION_ID, 'direct');
     if (!granted.ok) throw new ChatgptEligibilityError(granted.explanation);
     return granted.handle.reveal() ?? '';
   }
@@ -636,14 +639,15 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
    * a failure of the plan and records nothing.
    */
   async function admitted<Result>(
-    signal: AbortSignal | undefined,
+    context: { readonly signal?: AbortSignal | undefined; readonly runId?: string | undefined },
     run: (token: () => Promise<string>) => Promise<Result>,
   ): Promise<Result> {
     if (policy === undefined) return run(accessToken);
+    const signal = context.signal;
     type Ran = { readonly ran: Result } | { readonly abandoned: unknown };
     const outcome = await policy.dispatch(
       CHATGPT_CONNECTION_ID,
-      workload(),
+      await workload(context.runId),
       async (handle): Promise<Ran> => {
         const token = handle.reveal();
         try {
@@ -676,7 +680,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
           observe(context.signal, () =>
             policy === undefined
               ? descriptors(context)
-              : admitted(context.signal, (token) =>
+              : admitted(context, (token) =>
                   createOpenAIResponsesProvider(providerOptions(configuration.model, token))(
                     context,
                   ),
@@ -692,7 +696,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
           observe(context.signal, () =>
             policy === undefined
               ? descriptors(context)
-              : admitted(context.signal, (token) =>
+              : admitted(context, (token) =>
                   createOpenAIResponsesProviderStream(providerOptions(configuration.model, token))(
                     context,
                   ),
@@ -898,7 +902,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       return inOrder(performSignOut);
     },
     hostProviders() {
-      if (!available || !connectable || models === undefined) return [];
+      if (!available || models === undefined) return [];
       const signedIn = usable(session) && issue !== 'not-eligible' && eligible;
       const expired = !explicitlySignedOut && session?.signedIn === false;
       return [

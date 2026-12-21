@@ -23,6 +23,7 @@ import {
   type HostEligibility,
   type HostWorkload,
   type SafeExplanation,
+  workloadOfOrigin,
 } from './host-eligibility.ts';
 
 /** A credential store whose writes are conditioned on a revision, like the host's. */
@@ -477,6 +478,78 @@ describe('what the host confirms', () => {
 
     expect(await rejectionOf(eligibility.decide('plan', 'direct'))).toBeInstanceOf(Error);
     expect(host.reads).toEqual([]);
+  });
+
+  test('every malformed shape of the record denies, and the record that was written parses', async () => {
+    const written = memoryStore();
+    const seeded = harness(
+      { ...INSTALLED, connection: planConnection, capability: planCapability },
+      written,
+    );
+    await seeded.eligibility.select('plan');
+    const valid = (await written.read('eligibility-state'))?.value as {
+      version: number;
+      generation: number;
+      blocked: Record<string, number>;
+      selections: Record<string, Record<string, unknown>>;
+    };
+    const selection = valid.selections['plan'] ?? {};
+    const corrupt: Record<string, unknown> = {
+      'a non-object record': 'eligibility',
+      'a null record': null,
+      'an array record': [],
+      'a missing generation': { ...valid, generation: undefined },
+      'a negative generation': { ...valid, generation: -1 },
+      'a fractional generation': { ...valid, generation: 1.5 },
+      'a string generation': { ...valid, generation: '1' },
+      'a blocked list': { ...valid, blocked: [] },
+      'a missing blocked map': { ...valid, blocked: undefined },
+      'a negative blocked entry': { ...valid, blocked: { 'plan-scope': -1 } },
+      'a fractional blocked entry': { ...valid, blocked: { 'plan-scope': 0.5 } },
+      'a string blocked entry': { ...valid, blocked: { 'plan-scope': '0' } },
+      'a selections list': { ...valid, selections: [] },
+      'a missing selections map': { ...valid, selections: undefined },
+      'a selection that is not an object': { ...valid, selections: { plan: 'selected' } },
+      'a selection without a generation': {
+        ...valid,
+        selections: { plan: { ...selection, generation: undefined } },
+      },
+    };
+    for (const [name, record] of Object.entries(corrupt)) {
+      const store = memoryStore();
+      await store.write('eligibility-state', record, undefined);
+      const { host, eligibility } = harness(
+        { ...INSTALLED, connection: planConnection, capability: planCapability },
+        store,
+      );
+      const error = await rejectionOf(eligibility.decide('plan', 'direct'));
+      expect(error, name).toBeInstanceOf(Error);
+      expect(host.reads, name).toEqual([]);
+    }
+
+    // The control: the record as written is readable, so each denial above is its corruption.
+    const control = harness(
+      { ...INSTALLED, connection: planConnection, capability: planCapability },
+      written,
+    );
+    expect(await control.eligibility.decide('plan', 'direct')).toMatchObject({ eligible: true });
+  });
+});
+
+describe('the workload of a run, from the origin the host recorded', () => {
+  test('a person or the API is direct, an agent or goal child is delegated, and anything unattended or unreadable is scheduled', () => {
+    expect(['chat', 'person', 'api'].map(workloadOfOrigin)).toEqual(['direct', 'direct', 'direct']);
+    expect(['agent', 'agent-run', 'goal', 'parent'].map(workloadOfOrigin)).toEqual([
+      'delegated',
+      'delegated',
+      'delegated',
+      'delegated',
+    ]);
+    expect(
+      ['schedule', 'trigger', 'system', 'a-kind-from-a-newer-release', undefined].map(
+        workloadOfOrigin,
+      ),
+    ).toEqual(['scheduled', 'scheduled', 'scheduled', 'scheduled', 'scheduled']);
   });
 });
 

@@ -225,7 +225,7 @@ import {
 } from './folder-plugins.ts';
 import { hookOptionsFor } from './hook-options.ts';
 import { buildDiagnostics, providerDiagnostics, type HostDiagnostics } from './host-diagnostics.ts';
-import { createCredentialEligibilityStore } from './host-eligibility.ts';
+import { createCredentialEligibilityStore, workloadOfOrigin } from './host-eligibility.ts';
 import { createHostEvents } from './host-events.ts';
 import { HOST_STATUS_ROUTE, type HostStatus } from './host-status.ts';
 import { hostStorageReport, hostStorageSummary } from './host-storage.ts';
@@ -1280,9 +1280,17 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       eligibility: (binding) =>
         chatgptEligibility(
           {
-            // A home that can keep a local credential is the user's installation. Any other home
-            // names no environment here, so the plan is refused there as `deployment`.
-            environment: localCredentialStorage ? 'user-installation' : undefined,
+            // What the home says it is (never inferred from its mode) is the trusted deployment
+            // fact: only one person's own machine, held by one instance, that can also keep a
+            // local credential is the user's installation. A shared or hosted home with a
+            // writable local store is not, and names no environment, so the plan is refused as
+            // `deployment`.
+            environment:
+              bungalow.capabilities.personalMachine &&
+              !bungalow.capabilities.sharedBetweenInstances &&
+              localCredentialStorage
+                ? 'user-installation'
+                : undefined,
             localCredentialStorage,
             principal: ANONYMOUS_LOCAL_OWNER,
             workspace: bungalow.deploymentId,
@@ -1292,6 +1300,13 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
           binding,
           CHATGPT_CONNECTION_ID,
         ),
+      // Who started a call is the host's own record of the run, read by the id the generate
+      // context carries; a call with no run is a direct one.
+      workload: async (runId) => {
+        if (runId === undefined) return 'direct';
+        const record = await held.bureau?.tasks.get(runId);
+        return workloadOfOrigin(record?.origin?.kind);
+      },
       ...options.chatgptPlan,
     });
     held.chatgptPlan = chatgptPlan;
