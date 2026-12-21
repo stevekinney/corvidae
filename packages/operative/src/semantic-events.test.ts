@@ -278,7 +278,7 @@ it('keeps provider, model and call key from start to success and failure', async
 it('adopts the response model only when the start did not know one, and ignores malformed metadata', async () => {
   const observations: SemanticExecutionObservation[] = [];
   const script = scriptedGenerations({ includeLabels: true, observations });
-  const bare = { content: '', toolCalls: [] } as const;
+  const bare = { content: '', toolCalls: [] };
   script.start('known-provider');
   script.complete({ ...bare, metadata: { effectiveModel: 'late-model' } });
   script.start('known-provider');
