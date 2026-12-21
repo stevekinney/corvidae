@@ -37,14 +37,17 @@ const exports = Object.fromEntries<PublishedExport>(
   }),
 );
 const dependencyVersions = new Map(Object.entries(repositoryManifest.catalog));
+const bundledMathPlugins = ['remark-math', 'rehype-katex'] as const;
 const dependencies = Object.fromEntries(
-  Object.entries(sourceManifest.dependencies).map(([name, specifier]) => {
-    const dependencyVersion = dependencyVersions.get(name);
-    if (specifier !== 'catalog:' || !dependencyVersion) {
-      throw new Error(`Expected a catalog version for Markdown dependency ${name}`);
-    }
-    return [name, dependencyVersion];
-  }),
+  Object.entries(sourceManifest.dependencies)
+    .filter(([name]) => !bundledMathPlugins.some((plugin) => plugin === name))
+    .map(([name, specifier]) => {
+      const dependencyVersion = dependencyVersions.get(name);
+      if (specifier !== 'catalog:' || !dependencyVersion) {
+        throw new Error(`Expected a catalog version for Markdown dependency ${name}`);
+      }
+      return [name, dependencyVersion];
+    }),
 );
 
 const scratch = await mkdtemp(join(tmpdir(), 'corvidae-markdown-release-'));
@@ -72,6 +75,49 @@ try {
     }),
   );
   await $`${join(repositoryRoot, 'node_modules/.bin/tsc')} -p ${compilerConfiguration}`;
+
+  const mathPluginBuilds = await Promise.all(
+    bundledMathPlugins.map(async (plugin) => {
+      const result = await Bun.build({
+        entrypoints: [Bun.resolveSync(plugin, workspaceRoot)],
+        outdir: join(distribution, 'math-plugins'),
+        naming: `${plugin}.js`,
+        target: 'browser',
+        format: 'esm',
+        external: ['katex', 'hast-util-from-html-isomorphic'],
+        metafile: true,
+      });
+      if (!result.success) throw new AggregateError(result.logs, `Failed to bundle ${plugin}`);
+      return result;
+    }),
+  );
+  if (mathPluginBuilds.some((result) => !result.metafile)) {
+    throw new Error('Expected math plugin build metadata');
+  }
+
+  for (const [path, replacements] of [
+    [
+      'rendering/render-parser.js',
+      bundledMathPlugins.map(
+        (plugin) =>
+          [`import('${plugin}')`, `import('../math-plugins/${plugin}.js')`] as const,
+      ),
+    ],
+    [
+      'templates/placeholder-source-scanner.js',
+      [["from 'remark-math'", "from '../math-plugins/remark-math.js'"]],
+    ],
+  ] as const) {
+    const file = Bun.file(join(distribution, path));
+    let source = await file.text();
+    for (const [original, replacement] of replacements) {
+      if (source.split(original).length !== 2) {
+        throw new Error(`Expected one ${original} in ${path}`);
+      }
+      source = source.replace(original, replacement);
+    }
+    await Bun.write(file, source);
+  }
 
   const renderer = Bun.file(join(distribution, 'rendering/render-async.js'));
   const rendererSource = await renderer.text();
