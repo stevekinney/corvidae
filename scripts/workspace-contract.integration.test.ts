@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { lstat, mkdtemp, readdir, readlink, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
@@ -50,6 +50,60 @@ function isFamilyWithoutFastTests(directory: string): boolean {
   }
   return true;
 }
+
+function isIsolatedOnlyTestingWorkspace(
+  directory: string,
+  paths: readonly string[],
+  slowScript: string,
+): boolean {
+  if (!directory.startsWith('testing/')) return false;
+  const isolatedSuffixes = ['.slow.test.ts', '.integration.test.ts'];
+  return (
+    paths.length > 0 &&
+    paths.every((path) => isolatedSuffixes.some((suffix) => path.endsWith(suffix))) &&
+    isolatedSuffixes.every(
+      (suffix) => !paths.some((path) => path.endsWith(suffix)) || slowScript.includes(suffix),
+    )
+  );
+}
+
+function testingWorkspaceTestFiles(directory: string): string[] {
+  const skipped = new Set([
+    'node_modules',
+    'build',
+    'dist',
+    'artifacts',
+    'coverage',
+    'playwright-report',
+    'test-results',
+    'test-output',
+  ]);
+  const files: string[] = [];
+  function visit(path: string): void {
+    for (const entry of readdirSync(path, { withFileTypes: true })) {
+      const child = join(path, entry.name);
+      if (entry.isDirectory() && !entry.name.startsWith('.') && !skipped.has(entry.name)) {
+        visit(child);
+      } else if (entry.isFile() && /[._](?:test|spec)\.[jt]sx?$/.test(entry.name)) {
+        files.push(child);
+      }
+    }
+  }
+  visit(join(root, directory));
+  return files;
+}
+
+test('only testing workspaces with exclusively wired isolated tests omit the fast lane', () => {
+  const isolated = ['src/example.integration.test.ts'];
+  const lane = 'bun ../../scripts/bun-test-selected.ts .integration.test.ts';
+  expect(isIsolatedOnlyTestingWorkspace('testing/example', isolated, lane)).toBe(true);
+  expect(
+    isIsolatedOnlyTestingWorkspace('testing/example', [...isolated, 'src/fast.spec.ts'], lane),
+  ).toBe(false);
+  expect(isIsolatedOnlyTestingWorkspace('testing/example', isolated, '')).toBe(false);
+  expect(isIsolatedOnlyTestingWorkspace('testing/example', [], lane)).toBe(false);
+  expect(isIsolatedOnlyTestingWorkspace('packages/example', isolated, lane)).toBe(false);
+});
 // Foundation and Tokens emit declarations for shared subpaths but keep source root entries.
 const componentDirectoryLibraries = [...componentLibraries, 'tokens', 'foundation', 'examples'];
 const verificationLibraries = ['testing', 'evaluation', 'workerd'];
@@ -422,7 +476,14 @@ describe('internal workspace architecture', () => {
       const manifest = await readManifest(directory);
       const scripts = manifest.scripts ?? {};
 
-      const hasNoFastTests = isFamilyWithoutFastTests(directory);
+      const hasNoFastTests =
+        isFamilyWithoutFastTests(directory) ||
+        (directory.startsWith('testing/') &&
+          isIsolatedOnlyTestingWorkspace(
+            directory,
+            testingWorkspaceTestFiles(directory),
+            scripts['test:slow'] ?? '',
+          ));
       for (const script of ['lint', 'lint:fix', 'test', 'typecheck']) {
         if (script === 'test' && hasNoFastTests) continue;
         expect(scripts[script], `${directory}: ${script}`).toBeString();
