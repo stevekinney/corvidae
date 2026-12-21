@@ -1010,3 +1010,258 @@ describe('guards of the account workflow', () => {
     expect(host.listeners.at(-1)?.closed).toBe(true);
   });
 });
+
+describe('the answer is the host and the store of the moment it is given', () => {
+  /** Parks the next read of `key` until the test releases it; the read then sees the store as it is. */
+  function parkRead(host: ExampleHost, key: string) {
+    const read = host.store.read.bind(host.store);
+    const reached = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let armed = false;
+    host.store.read = async (name) => {
+      if (name !== key || !armed) return read(name);
+      armed = false;
+      reached.resolve();
+      await release.promise;
+      return read(name);
+    };
+    return {
+      arm: () => {
+        armed = true;
+      },
+      reached: reached.promise,
+      release: release.resolve,
+    };
+  }
+
+  /** Installs another account's pointer the way a concurrent sign-in would. */
+  async function installAccount(host: ExampleHost, clientId: string) {
+    const stored = await host.store.read('chatgpt-account');
+    await host.store.write('chatgpt-account', { version: 1, clientId }, stored?.revision);
+  }
+
+  async function signedInWithExpiredToken() {
+    const host = await createExampleHost({ fetchCatalog: () => Promise.resolve('models') });
+    const account = host.startSession();
+    await signInThrough(host, account);
+    host.clock.time += 56 * minute + 40_000;
+    return { host, account };
+  }
+
+  test('a revocation during the pointer read refuses a renewal before the issuer is asked', async () => {
+    const { host, account } = await signedInWithExpiredToken();
+    const parked = parkRead(host, 'chatgpt-account');
+    parked.arm();
+    const renewal = rejectionOf(account.accessToken());
+    await parked.reached;
+    host.authority.revoked = true;
+    parked.release();
+    const refusal = await renewal;
+    expect(refusal.reason).toBe('revoked');
+    expect(refreshGrants(host)).toEqual([]);
+    expectNoToken(host, refusal.message);
+  });
+
+  test('an epoch that moves during the pointer read refuses a renewal before the issuer is asked', async () => {
+    const { host, account } = await signedInWithExpiredToken();
+    const parked = parkRead(host, 'chatgpt-account');
+    parked.arm();
+    const renewal = rejectionOf(account.accessToken());
+    await parked.reached;
+    host.authority.epoch = '2';
+    parked.release();
+    expect((await renewal).reason).toBe('epoch_changed');
+    expect(refreshGrants(host)).toEqual([]);
+  });
+
+  test('a catalog read refuses when the host revokes during its pointer read', async () => {
+    const { host, account } = await signedInWithExpiredToken();
+    const parked = parkRead(host, 'chatgpt-account');
+    parked.arm();
+    const refresh = account.refreshCatalog();
+    await parked.reached;
+    host.authority.revoked = true;
+    parked.release();
+    expect(await refresh).toEqual({ ok: false, reason: 'revoked' });
+  });
+
+  test('an owner that changes during the session read exposes no saved email', async () => {
+    const { host, account } = await signedInWithExpiredToken();
+    const parked = parkRead(host, 'issued-client-1');
+    parked.arm();
+    const view = account.active();
+    await parked.reached;
+    host.authority.owner = 'another-owner';
+    parked.release();
+    expect(await view).toEqual({ state: 'unavailable', reason: 'owner_mismatch', pending: false });
+  });
+
+  test('an epoch that moves during the session read exposes no saved email', async () => {
+    const { host, account } = await signedInWithExpiredToken();
+    const parked = parkRead(host, 'issued-client-1');
+    parked.arm();
+    const view = account.active();
+    await parked.reached;
+    host.authority.epoch = '2';
+    parked.release();
+    expect(await view).toEqual({ state: 'unavailable', reason: 'epoch_changed', pending: false });
+  });
+
+  test('a failing authority lookup after the session read is reported, not hidden', async () => {
+    const { host, account: signedIn } = await signedInWithExpiredToken();
+    await signedIn.close();
+    let reads = 0;
+    const account = host.startSession({
+      authority: () => {
+        reads += 1;
+        return reads === 1
+          ? Promise.resolve({ ...host.authority })
+          : Promise.reject(new Error('Bearer secret-sentinel'));
+      },
+    });
+    expect(await account.active()).toEqual({
+      state: 'unavailable',
+      reason: 'authority_unavailable',
+      pending: false,
+    });
+  });
+
+  test('a sign-out cannot overwrite an account another sign-in installed meanwhile', async () => {
+    const host = await createExampleHost();
+    const account = host.startSession();
+    await signInThrough(host, account);
+    const write = host.store.write.bind(host.store);
+    let installed = false;
+    host.store.write = async (key, value, expected) => {
+      if (key === 'chatgpt-account' && !installed) {
+        installed = true;
+        await installAccount(host, 'issued-client-2');
+      }
+      return write(key, value, expected);
+    };
+    expect(await reasonOfRefusal(account.signOut())).toBe('account_changed');
+    expect(await pointerOf(host)).toEqual({
+      ok: true,
+      clientId: 'issued-client-2',
+      signedOut: false,
+    });
+    expect(await tokensOf(host)).not.toBeNull();
+    expect(host.transitions.map((transition) => transition.kind)).toEqual(['signed-in']);
+  });
+
+  test('a rollback cannot overwrite an account another sign-in installed meanwhile', async () => {
+    const host = await createExampleHost();
+    const account = host.startSession();
+    const write = host.store.write.bind(host.store);
+    let moved = false;
+    host.store.write = async (key, value, expected) => {
+      const result = await write(key, value, expected);
+      if (key === 'chatgpt-account' && !moved) {
+        moved = true;
+        host.authority.epoch = '2';
+        await installAccount(host, 'issued-client-2');
+      }
+      return result;
+    };
+    const { outcome } = await signInThrough(host, account);
+    expect(outcome).toEqual({ status: 'refused', reason: 'epoch_changed' });
+    expect(await pointerOf(host)).toEqual({
+      ok: true,
+      clientId: 'issued-client-2',
+      signedOut: false,
+    });
+  });
+
+  test('a sign-in that completes replaces a pointer another account wrote in the meantime', async () => {
+    const host = await createExampleHost();
+    const account = host.startSession();
+    const write = host.store.write.bind(host.store);
+    let raced = false;
+    host.store.write = async (key, value, expected) => {
+      if (key === 'chatgpt-account' && !raced) {
+        raced = true;
+        await installAccount(host, 'issued-client-9');
+      }
+      return write(key, value, expected);
+    };
+    const { outcome } = await signInThrough(host, account);
+    expect(outcome).toEqual({ status: 'completed' });
+    expect(await pointerOf(host)).toEqual({
+      ok: true,
+      clientId: 'issued-client-1',
+      signedOut: false,
+    });
+  });
+
+  test('callback parameters changed after delivery change neither the check nor the completion', async () => {
+    const host = await createExampleHost();
+    const reached = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let armed = false;
+    const account = host.startSession({
+      authority: async () => {
+        if (armed) {
+          armed = false;
+          reached.resolve();
+          await release.promise;
+        }
+        return { ...host.authority };
+      },
+    });
+    const begun = await account.begin();
+    const query = host.redirect(begun.authorizationUrl);
+    armed = true;
+    host.listeners.at(-1)?.deliver(query);
+    await reached.promise;
+    query.set('code', 'tampered-code');
+    query.set('state', 'forged-state');
+    release.resolve();
+    expect(await begun.completion).toEqual({ status: 'completed' });
+    expect(await stateOf(account)).toBe('signed-in');
+  });
+
+  test('a transient store failure while a sign-in begins stays retryable', async () => {
+    const host = await createExampleHost();
+    const account = host.startSession();
+    const read = host.store.read.bind(host.store);
+    host.store.read = (key) =>
+      key === 'chatgpt-account' ? Promise.reject(new Error('disk')) : read(key);
+    const refusal = await rejectionOf(account.begin());
+    expect(refusal.reason).toBe('store_failed');
+    expect(refusal.retryable).toBe(true);
+  });
+
+  test('a failing authority lookup after a sign-in began stays retryable', async () => {
+    const host = await createExampleHost();
+    let reads = 0;
+    const account = host.startSession({
+      authority: () => {
+        reads += 1;
+        return reads === 1
+          ? Promise.resolve({ ...host.authority })
+          : Promise.reject(new Error('down'));
+      },
+    });
+    const refusal = await rejectionOf(account.begin());
+    expect(refusal.reason).toBe('authority_unavailable');
+    expect(refusal.retryable).toBe(true);
+    expect(host.pending.size).toBe(0);
+  });
+
+  test('a failing authority lookup after a renewal stays retryable', async () => {
+    const { host, account: signedIn } = await signedInWithExpiredToken();
+    await signedIn.close();
+    let reads = 0;
+    const account = host.startSession({
+      authority: () => {
+        reads += 1;
+        return reads <= 2
+          ? Promise.resolve({ ...host.authority })
+          : Promise.reject(new Error('down'));
+      },
+    });
+    const refusal = await rejectionOf(account.accessToken());
+    expect(refusal.reason).toBe('authority_unavailable');
+    expect(refusal.retryable).toBe(true);
+  });
+});

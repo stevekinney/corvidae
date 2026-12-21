@@ -45,6 +45,7 @@ export type AccountRefusalReason =
   | 'revoked'
   | 'owner_mismatch'
   | 'epoch_changed'
+  | 'account_changed'
   | 'authority_unavailable'
   | 'authority_malformed'
   | 'cancelled'
@@ -344,32 +345,65 @@ export function createChatgptAccount<Catalog = never>(
       : { pointer: parseAccountPointer(stored.value), revision: stored.revision };
   }
 
-  /** Saves the pointer against the revision it just read, so a concurrent change loses, not wins. */
-  async function writePointer(clientId: string, signedOut: boolean): Promise<void> {
+  /** The pointer an operation targeted: the revision it read and the account that revision names. */
+  interface PointerBase {
+    readonly revision: string | undefined;
+    readonly clientId: string | undefined;
+  }
+
+  async function pointerBase(): Promise<PointerBase> {
+    const stored = await readPointer();
+    return {
+      revision: stored?.revision,
+      clientId: stored?.pointer.ok === true ? stored.pointer.clientId : undefined,
+    };
+  }
+
+  /**
+   * Saves the pointer against the revision the operation targeted and returns the new revision. A
+   * conflict re-reads the pointer: another write to the same account is adopted, but a
+   * replacement by another account is refused unless this write installs an account (`installs`,
+   * a completed sign-in), so a stale operation never overwrites a newer account.
+   */
+  async function writePointer(
+    clientId: string,
+    signedOut: boolean,
+    base: PointerBase,
+    installs = false,
+  ): Promise<string> {
+    let expected = base;
     for (let round = 0; round < pointerRetries; round += 1) {
       let written;
       try {
-        const stored = await store.read(pointerKey);
         written = await store.write(
           pointerKey,
           { version: 1, clientId, ...(signedOut ? { signedOut: true } : {}) },
-          stored?.revision,
+          expected.revision,
         );
       } catch {
         throw new ChatgptAccountError('store_failed', true);
       }
-      if (written.ok) return;
+      if (written.ok) return written.revision;
+      const current = await pointerBase();
+      if (!installs && current.clientId !== expected.clientId)
+        throw new ChatgptAccountError('account_changed');
+      expected = current;
     }
     throw new ChatgptAccountError('store_failed', true);
   }
 
-  /** The signed-in account right now: authority admitted and a pointer that is not signed out. */
+  /**
+   * The signed-in account right now. The authority is read again after the pointer, so the answer
+   * is the authority's at the point of use, not before the storage read.
+   */
   async function requireActive(): Promise<Active> {
-    const snapshot = await admitted();
+    const first = await admitted();
     const stored = await readPointer();
+    const second = await admitted();
+    if (second.epoch !== first.epoch) throw new ChatgptAccountError('epoch_changed');
     if (stored === undefined || !stored.pointer.ok) throw new ChatgptAccountError('not_signed_in');
     if (stored.pointer.signedOut) throw new ChatgptAccountError('signed_out');
-    return { epoch: snapshot.epoch, clientId: stored.pointer.clientId };
+    return { epoch: second.epoch, clientId: stored.pointer.clientId };
   }
 
   async function discard(target: Attempt): Promise<void> {
@@ -397,7 +431,9 @@ export function createChatgptAccount<Catalog = never>(
       }
       // Every way an attempt ends (cancel, supersede, close, sign-out) goes through `discard`.
       if (target.cancelled) return refuse('cancelled');
-      const parameters = typeof query === 'string' ? new URLSearchParams(query) : query;
+      // One snapshot, taken before the first await: the state check and the completion read the
+      // same values even if the listener's object changes afterwards.
+      const parameters = new URLSearchParams(typeof query === 'string' ? query : query.toString());
       if (parameters.get('state') !== target.state) {
         return refuse('state_unknown');
       }
@@ -436,20 +472,24 @@ export function createChatgptAccount<Catalog = never>(
       } catch (error) {
         return await undo(reasonOf(error));
       }
+      let installed: PointerBase;
       try {
-        await writePointer(clientId, false);
+        const written = await writePointer(clientId, false, await pointerBase(), true);
+        installed = { revision: written, clientId };
       } catch (error) {
         return await undo(reasonOf(error));
       }
+      // Rolling back only ever replaces the pointer this sign-in installed, never a newer one.
+      const rollback = () => writePointer(clientId, true, installed).catch(() => undefined);
       try {
         const third = await admitted();
         epoch = third.epoch;
         if (!matches(third)) {
-          await writePointer(clientId, true).catch(() => undefined);
+          await rollback();
           return await undo('epoch_changed');
         }
       } catch (error) {
-        await writePointer(clientId, true).catch(() => undefined);
+        await rollback();
         return await undo(reasonOf(error));
       }
       emit({ kind: 'signed-in', epoch: target.epoch });
@@ -526,10 +566,7 @@ export function createChatgptAccount<Catalog = never>(
       controller.abort();
       await listener.close().catch(() => undefined);
       throw error instanceof ChatgptAccountError || error instanceof ChatgptSignInError
-        ? new ChatgptAccountError(
-            reasonOf(error),
-            error instanceof ChatgptSignInError && error.retryable,
-          )
+        ? new ChatgptAccountError(reasonOf(error), error.retryable)
         : new ChatgptAccountError('sign_in_failed');
     }
   }
@@ -550,12 +587,37 @@ export function createChatgptAccount<Catalog = never>(
     try {
       after = await requireActive();
     } catch (error) {
-      throw new ChatgptAccountError(reasonOf(error));
+      throw new ChatgptAccountError(
+        reasonOf(error),
+        error instanceof ChatgptAccountError && error.retryable,
+      );
     }
     if (after.epoch !== before.epoch || after.clientId !== before.clientId)
       throw new ChatgptAccountError('epoch_changed');
     if (token.planUse !== 'granted') throw new ChatgptAccountError('plan_not_granted');
     return { token: token.accessToken, active: after };
+  }
+
+  async function readView(pending: boolean): Promise<AccountView> {
+    let stored;
+    try {
+      stored = await readPointer();
+    } catch {
+      return { state: 'unavailable', reason: 'store_failed', pending };
+    }
+    if (stored === undefined || !stored.pointer.ok) return { state: 'none', pending };
+    if (stored.pointer.signedOut) return { state: 'signed-out', pending };
+    let session;
+    try {
+      session = await signIn.getSession(stored.pointer.clientId);
+    } catch {
+      return { state: 'reauthorize', pending };
+    }
+    if (session === undefined) return { state: 'none', pending };
+    const email = session.email === undefined ? {} : { email: session.email };
+    if (!session.signedIn) return { state: 'reauthorize', ...email, pending };
+    if (session.planUse !== 'granted') return { state: 'plan-not-granted', ...email, pending };
+    return { state: 'signed-in', ...email, accountId: session.subject, pending };
   }
 
   return {
@@ -573,30 +635,22 @@ export function createChatgptAccount<Catalog = never>(
     },
     async active() {
       const pending = attempt !== undefined;
+      let first: AccountAuthoritySnapshot;
       try {
-        await admitted();
+        first = await admitted();
       } catch (error) {
         return { state: 'unavailable', reason: reasonOf(error), pending: false };
       }
-      let stored;
+      const view = await readView(pending);
+      // The saved account is exposed only if the host still admits it after the storage reads.
       try {
-        stored = await readPointer();
-      } catch {
-        return { state: 'unavailable', reason: 'store_failed', pending };
+        const second = await admitted();
+        if (second.epoch !== first.epoch)
+          return { state: 'unavailable', reason: 'epoch_changed', pending: false };
+      } catch (error) {
+        return { state: 'unavailable', reason: reasonOf(error), pending: false };
       }
-      if (stored === undefined || !stored.pointer.ok) return { state: 'none', pending };
-      if (stored.pointer.signedOut) return { state: 'signed-out', pending };
-      let session;
-      try {
-        session = await signIn.getSession(stored.pointer.clientId);
-      } catch {
-        return { state: 'reauthorize', pending };
-      }
-      if (session === undefined) return { state: 'none', pending };
-      const email = session.email === undefined ? {} : { email: session.email };
-      if (!session.signedIn) return { state: 'reauthorize', ...email, pending };
-      if (session.planUse !== 'granted') return { state: 'plan-not-granted', ...email, pending };
-      return { state: 'signed-in', ...email, accountId: session.subject, pending };
+      return view;
     },
     async accessToken() {
       const renewed = await renew();
@@ -632,20 +686,25 @@ export function createChatgptAccount<Catalog = never>(
           return { revocation: 'already_invalid', clearedLocally: true };
         }
         const { clientId } = stored.pointer;
-        // Fence first: from here a late renewal or catalog reply finds the account signed out.
-        await writePointer(clientId, true);
+        // Fence first: from here a late renewal or catalog reply finds the account signed out. The
+        // write targets the pointer read above, so a newer account installed meanwhile is refused.
+        const fenced: PointerBase = {
+          revision: await writePointer(clientId, true, { revision: stored.revision, clientId }),
+          clientId,
+        };
+        const restore = () => writePointer(clientId, false, fenced).catch(() => undefined);
         let result: SignOutResult;
         try {
           result = await signIn.signOut(clientId);
         } catch (error) {
           if (!(error instanceof ChatgptSignInError) || error.code !== 'account_unknown') {
-            await writePointer(clientId, false).catch(() => undefined);
+            await restore();
             throw new ChatgptAccountError(reasonOf(error), true);
           }
           result = { revocation: 'already_invalid', clearedLocally: true };
         }
         if (!result.clearedLocally) {
-          await writePointer(clientId, false).catch(() => undefined);
+          await restore();
           return result;
         }
         emit({ kind: 'signed-out', epoch: snapshot.epoch });
