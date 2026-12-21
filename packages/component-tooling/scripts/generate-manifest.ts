@@ -5,7 +5,7 @@
  *
  * The generator fails loudly when any component's `<name>.meta.json` is missing or invalid — a
  * partial manifest is never written to disk. `hasExamples` and `hasConstraints` follow the
- * authored `<name>.examples.json` and `<name>.constraints.json` on disk.
+ * generated examples and authored `<name>.constraints.json` on disk.
  */
 
 import { existsSync, realpathSync } from 'node:fs';

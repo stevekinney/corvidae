@@ -21,7 +21,9 @@ export type ExampleMetadata = {
   featured?: boolean;
 };
 
-function metadataDeclarations(source: string): Map<string, ts.Expression[]> {
+type MetadataDeclaration = { initializer: ts.Expression | undefined; constant: boolean };
+
+function metadataDeclarations(source: string): Map<string, MetadataDeclaration[]> {
   const module = source.match(/<script\b[^>]*\bmodule\b[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? source;
   const file = ts.createSourceFile(
     'example.ts',
@@ -30,30 +32,37 @@ function metadataDeclarations(source: string): Map<string, ts.Expression[]> {
     true,
     ts.ScriptKind.TS,
   );
-  const fields = new Map<string, ts.Expression[]>();
+  const fields = new Map<string, MetadataDeclaration[]>();
   for (const statement of file.statements) {
     if (
       !ts.isVariableStatement(statement) ||
-      !(statement.declarationList.flags & ts.NodeFlags.Const) ||
       !statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
     )
       continue;
     for (const declaration of statement.declarationList.declarations) {
       if (
         !ts.isIdentifier(declaration.name) ||
-        !['title', 'description', 'featured'].includes(declaration.name.text) ||
-        declaration.initializer === undefined
+        !['title', 'description', 'featured'].includes(declaration.name.text)
       )
         continue;
       const name = declaration.name.text;
-      fields.set(name, [...(fields.get(name) ?? []), declaration.initializer]);
+      fields.set(name, [
+        ...(fields.get(name) ?? []),
+        {
+          initializer: declaration.initializer,
+          constant: Boolean(statement.declarationList.flags & ts.NodeFlags.Const),
+        },
+      ]);
     }
   }
   return fields;
 }
 
-function literal(value: ts.Expression | undefined): string | undefined {
-  return value && (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value))
+function literal(declaration: MetadataDeclaration | undefined): string | undefined {
+  const value = declaration?.initializer;
+  return declaration?.constant &&
+    value &&
+    (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value))
     ? value.text
     : undefined;
 }
@@ -79,7 +88,10 @@ export function extractExampleMetadataFromSource(source: string): ExampleMetadat
   if (descriptionBody !== undefined) {
     meta.description = descriptionBody;
   }
-  if (fields.get('featured')?.[0]?.kind === ts.SyntaxKind.TrueKeyword) {
+  if (
+    fields.get('featured')?.[0]?.constant &&
+    fields.get('featured')?.[0]?.initializer?.kind === ts.SyntaxKind.TrueKeyword
+  ) {
     meta.featured = true;
   }
   return meta;
@@ -98,7 +110,9 @@ export function requireExampleMetadata(
   }
   const title = literal(fields.get('title')?.[0]);
   const description = literal(fields.get('description')?.[0]);
-  const featured = fields.get('featured')?.[0]?.kind === ts.SyntaxKind.TrueKeyword;
+  const featured =
+    fields.get('featured')?.[0]?.constant &&
+    fields.get('featured')?.[0]?.initializer?.kind === ts.SyntaxKind.TrueKeyword;
   const metadata = {
     title: title ?? 'Untitled',
     description,

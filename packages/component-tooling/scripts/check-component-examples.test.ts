@@ -53,6 +53,12 @@ describe('committed component examples', () => {
     ]);
   });
 
+  it('detects an added or removed last scenario', () => {
+    const issue = ['examples.json: generated examples differ from executable scenarios'];
+    expect(validateGeneratedExamples(undefined, validArtifact, 'examples.json')).toEqual(issue);
+    expect(validateGeneratedExamples(validArtifact, undefined, 'examples.json')).toEqual(issue);
+  });
+
   it('validates every sidecar against the schema and its owning manifest entry', async () => {
     expect(await checkCommittedExamples()).toEqual([]);
   });

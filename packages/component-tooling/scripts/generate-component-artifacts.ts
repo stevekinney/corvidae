@@ -10,7 +10,7 @@
  *
  * The default mode is each package's `metadata` Turborepo task. It writes only the ignored
  * `.metadata/` directory (see `lib/metadata-files.ts`): each component's schema and variables, a
- * copy of its authored examples and constraints, the package's `components.json` and
+ * examples and authored constraints, the package's `components.json` and
  * `token-readers.json`, and Cinder's A2UI catalog and guidance, as
  * plain JSON with no Prettier pass. It never writes a committed file, so its outputs cannot
  * invalidate its own cache.
@@ -20,8 +20,8 @@
  * authored constraints and examples are valid, and, in cinder, the root registries are current
  * and Bureau's copy of the A2UI catalog matches byte for byte.
  *
- * `--fix` rewrites what `--check` compares: the README regions, each `*.examples.json` entry's
- * `code` (generated from its example file) and, in cinder, the root registries. It generates in memory, so it needs no `metadata` run first.
+ * `--fix` rewrites the README regions, private-package example code and, in Cinder, the root registries.
+ * It generates in memory, so it needs no `metadata` run first.
  */
 
 import {

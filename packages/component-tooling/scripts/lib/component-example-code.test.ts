@@ -82,6 +82,11 @@ describe('readExecutableExamples', () => {
       MODULE_BLOCK.replace("title = 'Basic';", "title = 'Basic' + ' extra';") + BODY,
     );
     expect(read).toThrow('static string literal');
+    writeFileSync(
+      join(directory, 'examples', 'basic.example.svelte'),
+      MODULE_BLOCK.replace('</script>', '  export let featured = true;\n</script>') + BODY,
+    );
+    expect(read).toThrow('featured');
     writeFileSync(join(directory, 'examples', 'basic.example.svelte'), MODULE_BLOCK + BODY);
     writeFileSync(join(directory, 'examples', 'new.example.svelte'), MODULE_BLOCK + BODY);
     expect(read()?.examples.map((entry) => entry.id)).toEqual(['basic', 'new']);

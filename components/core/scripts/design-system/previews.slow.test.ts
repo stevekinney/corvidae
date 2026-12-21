@@ -3,7 +3,7 @@ import {
   removeTemporaryPath,
 } from '@lostgradient/testing/temporary-path';
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInThisContext } from 'node:vm';
 
@@ -58,11 +58,18 @@ describe('planPreview', () => {
     const examples = join(exampleRoot, 'button/examples');
     mkdirSync(examples, { recursive: true });
     mkdirSync(join(components, 'button'), { recursive: true });
-    writeFileSync(join(examples, 'basic.example.svelte'), '');
     writeFileSync(
-      join(components, 'button/button.examples.json'),
-      JSON.stringify({ examples: [{ id: 'basic', title: 'Basic button' }] }),
+      join(examples, 'basic.example.svelte'),
+      "<script module>export const title = 'Basic button'; export const description = 'A button.';</script><button>Button</button>",
     );
+    const metadata = JSON.parse(
+      readFileSync(
+        join(import.meta.dir, '../../../button/src/components/button/button.meta.json'),
+        'utf8',
+      ),
+    );
+    delete metadata.exampleOrder;
+    writeFileSync(join(components, 'button/button.meta.json'), JSON.stringify(metadata));
     expect(planPreview('button', components, [exampleRoot])).toEqual({
       id: 'button',
       examplesDirectory: examples,
