@@ -38,6 +38,10 @@ const exports = Object.fromEntries<PublishedExport>(
 );
 const dependencyVersions = new Map(Object.entries(repositoryManifest.catalog));
 const bundledMathPlugins = ['remark-math', 'rehype-katex'] as const;
+// remarkjs/remark-math, LICENSE: remark-math@6.0.0 commit
+// d5d0660b150810a535bbb07eac6cc96a4510aa24 and rehype-katex@7.0.1 commit
+// 88a9497e1ede93b958237c85edbf5651faeca7af contain this identical license.
+const sharedMathLicensePackages = new Set(['remark-math@6.0.0', 'rehype-katex@7.0.1']);
 const dependencies = Object.fromEntries(
   Object.entries(sourceManifest.dependencies)
     .filter(([name]) => !bundledMathPlugins.some((plugin) => plugin === name))
@@ -116,7 +120,9 @@ try {
     const files = (await readdir(directory))
       .filter((name) => /^(licen[cs]e|copying|notice)(\..*)?$/i.test(name))
       .toSorted();
-    if (!files.some((name) => /^(licen[cs]e|copying)(\..*)?$/i.test(name))) {
+    const hasLicense = files.some((name) => /^(licen[cs]e|copying)(\..*)?$/i.test(name));
+    const sharedMathLicense = sharedMathLicensePackages.has(`${manifest.name}@${manifest.version}`);
+    if (!hasLicense && !sharedMathLicense) {
       throw new Error(
         `No license file for bundled dependency ${manifest.name}@${manifest.version}`,
       );
@@ -124,6 +130,11 @@ try {
     const content = await Promise.all(
       files.map(async (name) => `${name}\n${await Bun.file(join(directory, name)).text()}`),
     );
+    if (!hasLicense && sharedMathLicense) {
+      content.unshift(
+        `LICENSE\n${await Bun.file(join(import.meta.dir, 'remark-math-license.txt')).text()}`,
+      );
+    }
     notices.push({ name: manifest.name, version: manifest.version, content: content.join('\n\n') });
   }
   notices.sort((left, right) =>
