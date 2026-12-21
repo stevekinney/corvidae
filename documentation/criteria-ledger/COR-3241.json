@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3241",
+  "branch": "steve/cor-3241-codex-host-lifecycle",
+  "checkedAt": "a2d898296adcca78cab7167d0802a2cc82d5a693",
+  "briefVersion": "e318f2287620",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "host-executable.test.ts and host.integration.test.ts (fake binary logs argv: only --version, missing or non-executable runs nothing, nothing installed); host-catalog.test.ts (account, release and billing mismatch each select nothing, second store agrees with the file, stale refresh saves nothing)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "host-catalog.test.ts (cancellation, shared flight, abort during connect, identity change mid-refresh); host-lifecycle.test.ts (disconnect, serialization, turn settles once, recover, abandon during resume, approvals keyed by thread, turn and item); host-resume.test.ts (pending approval re-asked after reattach, asked once, original thread); host.integration.test.ts (child exit, cancel and disconnect leave no child or home)"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "host.integration.test.ts (sentinel absent from argv, diagnostics, cache bytes and serialized errors; clean-import scenario); host-account.test.ts (null account and -32600 rate limits unknown); scripts/verify-agent-library-release.ts consumer scenario imports the helpers from the installed tarball (runs in CI only)"
+    }
+  ]
+}
