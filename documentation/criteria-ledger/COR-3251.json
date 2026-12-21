@@ -1,24 +1,24 @@
 {
   "issue": "COR-3251",
   "branch": "steve/cor-3251-codex-connection-binding",
-  "checkedAt": "63d779bb658071e6d3d5b4c4537cc164ebe7d94b",
+  "checkedAt": "a3e02f395a9d8b07ccd756dd3f3d2bdb8a964cd6",
   "briefVersion": "6fe396d07620",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "bound-codex-binding.test.ts, bound-codex-gaps.test.ts"
+      "evidence": "bound-codex-binding.test.ts: account and mode, replaced and revoked connection, purpose claim mismatch, epoch changed between sends"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "bound-codex-lifecycle.test.ts, bound-codex-gaps.test.ts, codex-approval-router.test.ts, host-lifecycle.test.ts"
+      "evidence": "bound-codex-lifecycle.test.ts: approval returns only to its turn after reconnect; one terminal outcome and one release for cancel, child exit, duplicate completion"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "standalone-host.test.ts"
+      "evidence": "standalone-host.test.ts: both examples without Interborough or plugins, unknown quota, credential sentinels; host-catalog.test.ts descriptors carry no daemon detail"
     }
   ]
 }
