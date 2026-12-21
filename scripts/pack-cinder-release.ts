@@ -542,7 +542,10 @@ try {
   for (const directory of ['src', '.types', '.metadata']) {
     await cp(join(workspaceRoot, directory), join(stage, directory), {
       recursive: true,
-      filter: (path) => !testOnly.test(path) && !isExampleDirectory(relative(workspaceRoot, path)),
+      filter: (path) =>
+        relative(workspaceRoot, path) !== join('.metadata', 'component-facts.json') &&
+        !testOnly.test(path) &&
+        !isExampleDirectory(relative(workspaceRoot, path)),
     });
   }
   if (isCinder) {

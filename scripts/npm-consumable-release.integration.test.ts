@@ -48,6 +48,16 @@ async function exercisePackedConsumers() {
       extracted,
     ]);
     const dist = join(extracted, 'package/dist');
+    const facts = await Bun.file(
+      join(repository, 'components/button/.metadata/component-facts.json'),
+    ).json();
+    expect(facts['button']).toBeDefined();
+    expect(
+      await Bun.file(join(repository, 'components/core/.metadata/component-facts.json')).exists(),
+    ).toBe(false);
+    expect(await Bun.file(join(extracted, 'package/.metadata/component-facts.json')).exists()).toBe(
+      false,
+    );
     let compiledFiles = 0;
     for await (const path of new Bun.Glob('**/*.js').scan({ cwd: dist })) {
       compiledFiles += 1;

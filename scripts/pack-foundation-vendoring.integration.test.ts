@@ -68,8 +68,14 @@ async function packedFiles(name: 'chat' | 'editor'): Promise<Map<string, string>
 const packed = { chat: await packedFiles('chat'), editor: await packedFiles('editor') };
 
 for (const name of ['chat', 'editor'] as const) {
-  test(`the ${name} tarball ships the foundation helpers it uses and never names the workspace`, () => {
+  test(`the ${name} tarball ships the foundation helpers it uses and never names the workspace`, async () => {
     const files = packed[name];
+    expect(files.has('.metadata/component-facts.json')).toBe(false);
+    expect(
+      await Bun.file(
+        join(repository, 'components', name, '.metadata/component-facts.json'),
+      ).exists(),
+    ).toBe(true);
     const naming = [...files]
       .filter(([, text]) => foundationSpecifier.test(text))
       .map(([path]) => path);

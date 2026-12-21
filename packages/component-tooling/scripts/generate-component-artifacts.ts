@@ -36,6 +36,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
+import type { ComponentMetadataResult } from './generate-component-metadata-parallel.ts';
 import { componentPackage, type ComponentPackage } from './lib/component-package.ts';
 
 type CheckStage = { issues: string[] };
@@ -103,7 +104,7 @@ async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Pro
 async function writePackageMetadata(
   pkg: ComponentPackage,
   components: readonly { directory: string; name: string }[],
-  results: readonly { schema: unknown; variables: unknown }[],
+  results: readonly ComponentMetadataResult[],
 ): Promise<void> {
   const { componentMetadataPath, enhancementMetadataPath, metadataRoot, relocatedJsonDocument } =
     await import('./lib/metadata-files.ts');
@@ -123,6 +124,16 @@ async function writePackageMetadata(
         relocatedJsonDocument(readFileSync(authored, 'utf8'), authored, target),
       );
     }
+  }
+  if (!pkg.isCinder) {
+    writeJson(
+      join(metadataRoot(pkg.root), 'component-facts.json'),
+      Object.fromEntries(
+        results
+          .filter((result) => result.facts !== null)
+          .map((result) => [result.name, result.facts]),
+      ),
+    );
   }
   if (pkg.isCinder) await copyFamilyMetadata(pkg.root);
   for (const { directory, name } of components) {
