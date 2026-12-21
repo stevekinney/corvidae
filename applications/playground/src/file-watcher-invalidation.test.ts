@@ -270,11 +270,13 @@ describe('startWatcher with watch events that carry no filename', () => {
   });
 
   it('reports a failed refresh and reloads when a valid edit repairs it', async () => {
-    const messages: string[] = [];
-    const controller = {
-      enqueue: (message: string) => messages.push(message),
-    } as ReadableStreamDefaultController<string>;
-    sseClients.add(controller);
+    let controller!: ReadableStreamDefaultController<string>;
+    const events = new ReadableStream<string>({
+      start(stream) {
+        controller = stream;
+        sseClients.add(controller);
+      },
+    }).getReader();
     const consoleError = spyOn(console, 'error').mockImplementation(() => {});
     let fail = true;
     setViewRefresher(async () => {
@@ -284,17 +286,20 @@ describe('startWatcher with watch events that carry no filename', () => {
       const documentGeneration = getDocumentGeneration();
       scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'first.ts'));
       await waitForPendingRebuild();
-      expect(messages).toEqual(['event: refresh-error\ndata: "invalid metadata"\n\n']);
+      expect((await events.read()).value).toBe(
+        'event: refresh-error\ndata: "invalid metadata"\n\n',
+      );
       expect(getDocumentGeneration()).toBe(documentGeneration);
       fail = false;
       scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'first.ts'));
       await waitForPendingRebuild();
-      expect(messages.at(-1)).toBe('event: shell-reload\ndata: {}\n\n');
+      expect((await events.read()).value).toBe('event: shell-reload\ndata: {}\n\n');
       expect(getDocumentGeneration()).toBe(documentGeneration + 1);
     } finally {
       setViewRefresher(null);
       sseClients.delete(controller);
       consoleError.mockRestore();
+      await events.cancel();
     }
   });
 

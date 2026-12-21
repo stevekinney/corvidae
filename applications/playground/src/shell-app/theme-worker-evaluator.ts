@@ -101,8 +101,11 @@ export function createWorkerEvaluator(
       // Live preview and palette fitting can construct separate envelopes for the same candidate.
       // Evaluation depends on base, override contents and context, not envelope identity or revision.
       const state = JSON.stringify([source.overrides, source.cssOverrides]);
-      const byContext = recent.get(source.base) ?? new Map();
-      recent.set(source.base, byContext);
+      let byContext = recent.get(source.base);
+      if (byContext === undefined) {
+        byContext = new Map();
+        recent.set(source.base, byContext);
+      }
       const matching = byContext.get(context);
       if (matching?.state === state) {
         const evaluation = matching.evaluation.then((result) => ({ ...result, revision, context }));
