@@ -39,15 +39,21 @@ export function mergeAndExpandExtends(
   lookupDocuments: TokenDocument[] = documents,
   sourceByDocument?: ReadonlyMap<object, string>,
 ): TokenDocument {
+  // Source lookup is also a validation boundary. Propagate a provider failure even if
+  // the documents turn out to need no inheritance.
+  const sources = sourceByDocument
+    ? Array.from(
+        new Set([...lookupDocuments, ...documents]),
+        (document) => [document, sourceByDocument.get(document)] as const,
+      )
+    : undefined;
   // A lookup stack can contribute members only through an authored extension.
   // Most edits need just the ordered merge, even when the caller supplies all six contexts.
   if (!documents.some(hasGroupExtension)) return mergeDocuments(documents);
-  const extensionOrigins: ExtensionOrigins | undefined = sourceByDocument
-    ? new WeakMap()
-    : undefined;
-  if (extensionOrigins)
-    for (const document of new Set([...lookupDocuments, ...documents]))
-      collectExtensionOrigins(document, '', sourceByDocument?.get(document), extensionOrigins);
+  const extensionOrigins: ExtensionOrigins | undefined = sources ? new WeakMap() : undefined;
+  if (sources && extensionOrigins)
+    for (const [document, source] of sources)
+      collectExtensionOrigins(document, '', source, extensionOrigins);
   const merged = mergeDocuments(documents, extensionOrigins);
   const groups = new Map<string, TokenGroup>();
   const lookupGroups = new Map<string, TokenGroup>();
@@ -219,7 +225,8 @@ function mergeToken(base: DesignToken, override: DesignToken): DesignToken {
   // Every namespace the base declares survives, not just Cinder's: the format
   // requires unknown extension data to survive resolution, and an override has
   // no way to restate a namespace it knows nothing about.
-  const extensions: TokenExtensions = { ...clone(baseExtensions), ...clone(merged.$extensions) };
+  // Both inputs already belong to this merge. Only the maps we write need a new identity.
+  const extensions: TokenExtensions = { ...baseExtensions, ...merged.$extensions };
 
   const baseCinder = baseExtensions[CINDER_EXTENSION_NAMESPACE];
   if (isObject(baseCinder)) {
@@ -233,10 +240,10 @@ function mergeToken(base: DesignToken, override: DesignToken): DesignToken {
     // makes "absent" mean "no recipe" whether the override omitted the key or
     // the whole block.
     const overrideCinder = merged.$extensions?.[CINDER_EXTENSION_NAMESPACE];
-    const cinder: Record<string, unknown> = isObject(overrideCinder) ? clone(overrideCinder) : {};
+    const cinder: Record<string, unknown> = isObject(overrideCinder) ? overrideCinder : {};
     for (const key of INHERITED_EXTENSION_KEYS) {
       if (cinder[key] === undefined && baseCinder[key] !== undefined) {
-        cinder[key] = clone(baseCinder[key]);
+        cinder[key] = baseCinder[key];
       }
     }
     extensions[CINDER_EXTENSION_NAMESPACE] = cinder;

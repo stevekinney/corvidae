@@ -67,7 +67,9 @@ export function withResolvedType(
   token: DesignToken,
   inheritedType?: DesignToken['$type'],
 ): DesignToken {
-  const resolved = clone(token);
+  // The merged document owns the nested data. Resolution replaces top-level fields
+  // and builds fresh composite values, leaving the group's raw token available to pointers.
+  const resolved: DesignToken = Object.assign(Object.create(null), token);
   const type = resolved.$type ?? inheritedType;
   if (type) resolved.$type = type;
   return resolved;
