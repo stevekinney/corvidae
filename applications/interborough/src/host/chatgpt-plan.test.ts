@@ -14,7 +14,6 @@ import {
   openAIResponsesRows,
   openAIRows,
   openaiProvider,
-  type OpenAIResponsesStreamingClient,
 } from '@lostgradient/operative-openai';
 import type { GenerateContext } from '@lostgradient/operative/provider-kit';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
@@ -48,8 +47,7 @@ function context(extra: Partial<GenerateContext> = {}): GenerateContext {
 }
 
 /** The events of one answer the plan endpoint streams. */
-async function* answer(text: string) {
-  yield { type: 'response.output_text.delta', delta: text };
+function answer(text: string) {
   const item = {
     type: 'message',
     id: 'message-1',
@@ -57,16 +55,27 @@ async function* answer(text: string) {
     status: 'completed',
     content: [{ type: 'output_text', text, annotations: [] }],
   };
-  yield { type: 'response.output_item.done', output_index: 0, item };
-  yield {
-    type: 'response.completed',
-    response: {
-      id: 'response-1',
-      status: 'completed',
-      output: [item],
-      usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
-    },
+  const response = {
+    id: 'response-1',
+    status: 'completed',
+    output: [item],
+    usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
   };
+  return [
+    { type: 'response.output_text.delta', delta: text },
+    { type: 'response.output_item.done', output_index: 0, item },
+    { type: 'response.completed', response },
+  ];
+}
+
+/** What the plan endpoint answers: the events of a stream, or the whole response. */
+function answered(text: string, stream: boolean): Response {
+  const events = answer(text);
+  if (stream) {
+    const body = events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+    return new Response(body.join(''), { headers: { 'content-type': 'text/event-stream' } });
+  }
+  return Response.json(events.at(-1)?.response);
 }
 
 /** Every string an error and its cause chain expose. */
@@ -136,21 +145,21 @@ async function createHarness(options: HarnessOptions = {}) {
     failure: undefined as unknown,
     gate: undefined as Promise<void> | undefined,
   };
-  const planClient: OpenAIResponsesStreamingClient = {
-    responses: {
-      create: async (params, requestOptions) => {
-        const headers = (requestOptions as { headers?: Record<string, string> } | undefined)
-          ?.headers;
-        client.calls.push({
-          authorization: headers?.['Authorization'],
-          params: params as Record<string, unknown>,
-        });
-        if (client.gate !== undefined) await client.gate;
-        if (client.failure !== undefined) throw client.failure;
-        return answer('Hello');
-      },
-    },
-  };
+  /** The plan's Responses endpoint: records what it was sent, then answers or refuses. */
+  async function answerResponses(init: RequestInit | undefined): Promise<Response> {
+    const params = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    client.calls.push({
+      authorization: new Headers(init?.headers).get('authorization') ?? undefined,
+      params,
+    });
+    if (client.gate !== undefined) await client.gate;
+    if (client.failure !== undefined) {
+      const { status, code } = client.failure as { status?: number; code?: string };
+      if (status === undefined) throw client.failure;
+      return Response.json({ error: { message: 'refused', code } }, { status });
+    }
+    return answered('Hello', params['stream'] === true);
+  }
   const modelRequests: Array<string | undefined> = [];
   /** What the plan's list answers now: a test changes it to play the vendor changing its list. */
   const listed = { models: [...(options.models ?? PLAN_MODELS)] };
@@ -159,37 +168,31 @@ async function createHarness(options: HarnessOptions = {}) {
   const lifetime = Promise.withResolvers<void>();
   const listeners: Array<Awaited<ReturnType<typeof startLoopbackListener>>> = [];
   const listenerClosures: string[] = [];
-  const makePlan = (planStore = store, policy = options.policy) =>
+  const makePlan = (planStore = store, policy = options.policy ?? {}) =>
     createChatgptPlan({
       available: true,
       store: planStore,
-      ...(policy === undefined
-        ? {}
-        : {
-            ...(policy.workload === undefined ? {} : { workload: policy.workload }),
-            eligibility: (binding) =>
-              chatgptEligibility(
-                {
-                  environment:
-                    (policy.localCredentialStorage ?? true) ? 'user-installation' : undefined,
-                  localCredentialStorage: policy.localCredentialStorage ?? true,
-                  principal: 'host-owner',
-                  workspace: 'deployment-1',
-                  deployment: 'deployment-1',
-                  state: createCredentialEligibilityStore(planStore),
-                },
-                binding,
-                CHATGPT_CONNECTION_ID,
-              ),
-          }),
+      ...(policy.workload === undefined ? {} : { workload: policy.workload }),
+      eligibility: (binding) =>
+        chatgptEligibility(
+          {
+            environment: (policy.localCredentialStorage ?? true) ? 'user-installation' : undefined,
+            localCredentialStorage: policy.localCredentialStorage ?? true,
+            principal: 'host-owner',
+            workspace: 'deployment-1',
+            deployment: 'deployment-1',
+            state: createCredentialEligibilityStore(planStore),
+          },
+          binding,
+          CHATGPT_CONNECTION_ID,
+        ),
       issuerFetch: issuer.fetch,
       ...(options.modelListSignal === undefined
         ? {}
         : { modelListSignal: options.modelListSignal }),
-      planFetch: async (_input, init) => {
-        modelRequests.push(
-          (init?.headers as Record<string, string> | undefined)?.['Authorization'],
-        );
+      planFetch: async (input, init) => {
+        if (String(input).endsWith('/responses')) return answerResponses(init);
+        modelRequests.push(new Headers(init?.headers).get('authorization') ?? undefined);
         // The list a request was asked for is the one it answers, whenever it is released.
         const answered = [...listed.models];
         // A held list waits once: the requests after it are answered at once.
@@ -198,7 +201,6 @@ async function createHarness(options: HarnessOptions = {}) {
         if (held !== undefined) await held;
         return Response.json({ models: answered });
       },
-      planClient,
       now,
       wait: () => Promise.resolve(),
       startListener: async (listenerOptions) => {
@@ -631,6 +633,68 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
     expect(h.modelRequests.at(-1)).toBe(`Bearer ${current}`);
     expect(h.client.calls.at(-1)?.authorization).toBe(`Bearer ${current}`);
     expect(h.apiKeyRequests).toEqual([]);
+  });
+
+  test('a renewal answered after a sign-out saves nothing and sends nothing', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    h.clock.time += 56 * MINUTE;
+    const listsBefore = h.modelRequests.length;
+    let renewals = 0;
+    const reply = Promise.withResolvers<void>();
+    h.issuer.state.onToken = async (form) => {
+      if (form.get('grant_type') !== 'refresh_token') return undefined;
+      renewals += 1;
+      await reply.promise;
+      return undefined;
+    };
+
+    const call = h.failure(h.generate()(context()));
+    await waitUntil(() => renewals === 1);
+    const signedOut = h.plan.signOut();
+    await waitUntil(
+      async () =>
+        ((await h.valueOf(CHATGPT_ACCOUNT_KEY)) as { signedOut?: true }).signedOut === true,
+    );
+    reply.resolve();
+    await signedOut;
+    await call;
+    await h.plan.idle();
+
+    expect(await h.signedIn()).toBe(false);
+    const { clientId } = (await h.valueOf(CHATGPT_ACCOUNT_KEY)) as { clientId: string };
+    expect((await h.valueOf(clientId)) as { tokens: unknown }).toMatchObject({ tokens: null });
+    expect(h.client.calls).toHaveLength(0);
+    expect(h.modelRequests).toHaveLength(listsBefore);
+    expect(h.apiKeyRequests).toEqual([]);
+  });
+
+  test('a saved list that does not parse, or belongs to another account, restores no rows', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    const saved = (await h.valueOf('chatgpt-plan-catalog')) as Record<string, unknown>;
+    const unusable: unknown[] = [
+      { ...saved, version: 2 },
+      { ...saved, subject: 'another-subject' },
+      { ...saved, freshness: 7 },
+      { ...saved, models: 'gpt-5' },
+      { ...saved, models: [{ slug: 'gpt-5' }] },
+      { ...saved, models: [{ displayName: 'GPT-5' }] },
+      { ...saved, models: [null] },
+      JSON.stringify(saved).slice(0, 20),
+      Object.create(saved),
+    ];
+    for (const value of unusable) {
+      const current = await h.store.read('chatgpt-plan-catalog');
+      await h.store.write('chatgpt-plan-catalog', value, current?.revision);
+      const status = await h.makePlan().status();
+      expect(status.models).toEqual([]);
+    }
+    // The control: the record as written restores them.
+    const current = await h.store.read('chatgpt-plan-catalog');
+    await h.store.write('chatgpt-plan-catalog', saved, current?.revision);
+    const status = await h.makePlan().status();
+    expect(status.models.map((model) => model.slug)).toEqual(['gpt-5', 'gpt-5-mini']);
   });
 
   test('no token, list or account detail reaches what a plugin or a browser is given', async () => {
@@ -1148,6 +1212,13 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
   test('a home signed in before the policy has no selection: denied until the person signs in again, and no list is fetched meanwhile', async () => {
     const h = await createHarness();
     await h.signInThroughBrowser();
+    // A home signed in before the policy saved no selection.
+    const state = await h.store.read('eligibility-state');
+    await h.store.write(
+      'eligibility-state',
+      { version: 1, generation: 0, blocked: {}, selections: {} },
+      state?.revision,
+    );
     const listsBefore = h.modelRequests.length;
 
     const adopted = h.makePlan(h.store, {});

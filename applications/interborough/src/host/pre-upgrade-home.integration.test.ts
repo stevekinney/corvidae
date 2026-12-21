@@ -28,6 +28,8 @@ import { join, relative } from 'node:path';
 
 import { startLoopbackListener } from '@lostgradient/chatgpt-sign-in/loopback-listener';
 
+import { answerEncryptionKeys } from './answer-encryption.ts';
+import { createHomeCredentials } from './home-credentials.ts';
 import { startHost, type Host } from './host.ts';
 import {
   ACCOUNT,
@@ -415,6 +417,23 @@ const REGISTRY_NAME = credentialSecretName({
   connectionId: 'registry',
 });
 
+/** The connections the home's registry names, read with the home's own keys. */
+async function registeredConnections(directory: string) {
+  const bungalow = await openBungalow({
+    name: 'interborough',
+    environment: { INTERBOROUGH_HOME: directory },
+  });
+  const { registry } = createHomeCredentials({
+    bungalow,
+    keys: await answerEncryptionKeys(bungalow),
+    ownerId: ANONYMOUS_LOCAL_OWNER,
+    audience: bungalow.deploymentId,
+  });
+  const connections = await registry.list();
+  bungalow.close();
+  return connections;
+}
+
 const PRE_UPGRADE_RECORDS = [STORE_KEYS.pointer, STORE_KEYS.host, STORE_KEYS.account]
   .map(secretNameOf)
   .toSorted();
@@ -693,6 +712,9 @@ describe('a home with an API key alone', () => {
     // restart leaves alone: the same connections, none twice.
     expect(registries[1]).toBe(registries[0]);
     expect(await sealedNames(world.directory)).toEqual([REGISTRY_NAME]);
+    expect(await registeredConnections(world.directory)).toContainEqual(
+      expect.objectContaining({ provider: 'openai', kind: 'api-key', reference: 'openai-api-key' }),
+    );
     expect(blocked).toEqual([]);
   });
 });

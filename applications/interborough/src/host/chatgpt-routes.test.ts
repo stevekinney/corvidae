@@ -224,9 +224,23 @@ describe('a remote home (AC7)', () => {
   test('reports it unavailable, refuses start and sign-out with 403 and the reason, and writes and loads nothing', async () => {
     const home = memoryHome('remote');
     let listenersStarted = 0;
+    const store = homeCredentialsOver(home, { current: await generateEncryptionKey() }).signInStore;
     const plan = createChatgptPlan({
       available: false,
-      store: homeCredentialsOver(home, { current: await generateEncryptionKey() }).signInStore,
+      store,
+      eligibility: (binding) =>
+        chatgptEligibility(
+          {
+            environment: undefined,
+            localCredentialStorage: false,
+            principal: 'host-owner',
+            workspace: 'deployment-1',
+            deployment: 'deployment-1',
+            state: createCredentialEligibilityStore(store),
+          },
+          binding,
+          CHATGPT_CONNECTION_ID,
+        ),
       issuerFetch: () => {
         throw new Error('the issuer must not be reached');
       },

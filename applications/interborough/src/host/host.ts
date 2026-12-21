@@ -1474,11 +1474,20 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
      */
     const registerKeyConnections = async (): Promise<void> => {
       for (const { name, secretKey } of providers.current().providers) {
-        if (secretKey === undefined || (await workspaceSecrets.read(secretKey)) === undefined)
-          continue;
-        await credentials.registry
-          .ensure({ provider: name, kind: 'api-key', reference: secretKey })
-          .catch(() => undefined);
+        if (secretKey === undefined) continue;
+        try {
+          if ((await workspaceSecrets.read(secretKey)) === undefined) continue;
+          await credentials.registry.ensure({
+            provider: name,
+            kind: 'api-key',
+            reference: secretKey,
+          });
+        } catch {
+          // The error may name the secret's value: only the provider is named.
+          (options.warn ?? ((message) => console.warn(message)))(
+            `The connection of the "${name}" key could not be recorded; it is tried again.`,
+          );
+        }
       }
     };
     // A change to the sign-in (completed, signed out, no longer usable) reaches the catalog.

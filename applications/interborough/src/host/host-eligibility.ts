@@ -37,6 +37,7 @@ import {
   type ExecutionEnvironment,
   type ModelConnection,
   type ModelConnectionHandle,
+  type ProviderAdmission,
   type ProviderCapability,
   type ProviderRestriction,
   type WorkloadKind,
@@ -338,6 +339,26 @@ export type HostEligibility = {
     run: (handle: ModelConnectionHandle) => Promise<Value>,
     claims?: HostClaims,
   ): Promise<HostDispatch<Value>>;
+  /**
+   * The admission one call of the connection is dispatched through, with the descriptor and the
+   * request it is judged under. It is for one call: the descriptor is the one the host holds now,
+   * and every admission of it reads the host's state again. A provider entry that admits each of
+   * its own requests (`operative-openai/connection`) takes these three.
+   */
+  bind(
+    connectionId: string,
+    workload: HostWorkload,
+  ): Promise<
+    | {
+        readonly ok: true;
+        readonly admission: ProviderAdmission;
+        readonly connection: ModelConnection;
+        readonly request: AdmissionRequest;
+        /** What the credential read threw during this call, for the caller's typed handling. */
+        readonly credentialError: () => unknown;
+      }
+    | Extract<HostDispatch<never>, { ok: false }>
+  >;
   /** Records the person's explicit selection of the connection as it is now, numbered by the host. */
   select(connectionId: string): Promise<BillingSelection>;
 };
@@ -345,7 +366,9 @@ export type HostEligibility = {
 const STATE_WRITE_ATTEMPTS = 5;
 
 /** The class of cause an admission reason belongs to. */
-function explain(reason: AdmissionReason | 'deployment' | 'provider-failure'): SafeExplanation {
+export function explain(
+  reason: AdmissionReason | 'deployment' | 'provider-failure',
+): SafeExplanation {
   switch (reason) {
     case 'deployment':
     case 'deployment-not-supported':
@@ -626,6 +649,18 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
         ...(reason === 'credential-unavailable' && box.error !== undefined
           ? { credentialError: box.error }
           : {}),
+      };
+    },
+    async bind(connectionId, workload) {
+      const built = await requestFor(connectionId, workload, undefined);
+      if ('denied' in built) return { ok: false, ...refusal(built.denied) };
+      const box: { error: unknown } = { error: undefined };
+      return {
+        ok: true,
+        admission: executionFor(box),
+        connection: built.connection,
+        request: built.request,
+        credentialError: () => box.error,
       };
     },
     async select(connectionId) {

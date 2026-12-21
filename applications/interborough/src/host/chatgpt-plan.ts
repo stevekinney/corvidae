@@ -69,8 +69,12 @@ import {
   openAIResponsesRows,
   resolveOpenAIEffort,
   type OpenAIPlanModel,
-  type OpenAIResponsesStreamingClient,
 } from '@lostgradient/operative-openai';
+import {
+  createOpenAIResponsesConnection,
+  OpenAIConnectionError,
+  type OpenAIResponsesConnection,
+} from '@lostgradient/operative-openai/connection';
 import {
   deepFreeze,
   degradationOf,
@@ -86,7 +90,13 @@ import type { GenerateResponse } from '@lostgradient/operative';
 
 import { CHATGPT_RUN_FAILURE } from '~/src/lib/chatgpt-run-failure.ts';
 
-import type { HostEligibility, HostWorkload, SafeExplanation } from './host-eligibility.ts';
+import type { ModelConnection as AdmittedConnection } from '@lostgradient/model-connections';
+import {
+  explain,
+  type HostEligibility,
+  type HostWorkload,
+  type SafeExplanation,
+} from './host-eligibility.ts';
 import type { HostContributedProvider } from './provider-manager.ts';
 
 /** The provider's name, which a catalog row's `provider` and an agent file's `model` prefix use. */
@@ -198,7 +208,6 @@ export type ChatgptPlanOptions = {
   /** Bounds a refresh, including obtaining the access token. */
   readonly modelListSignal?: () => AbortSignal;
   /** A streaming client to send plan requests with, for a test. Defaults to the SDK's. */
-  readonly planClient?: OpenAIResponsesStreamingClient;
   /** Sent to the issuer as the application's name on a first registration. */
   readonly applicationName?: string;
   /** Milliseconds since the epoch. Defaults to `Date.now`. */
@@ -217,7 +226,7 @@ export type ChatgptPlanOptions = {
    * the plan is listed and a call runs only where the policy admits it, and a failed call is
    * recorded durably.
    */
-  readonly eligibility?: (binding: ChatgptEligibilityBinding) => HostEligibility;
+  readonly eligibility: (binding: ChatgptEligibilityBinding) => HostEligibility;
   /**
    * Who started a call, read from the host's own record of the run (`runId` is the generate
    * context's, never a caller's claim). Defaults to a direct call.
@@ -434,18 +443,17 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
 
   // The host's eligibility policy over this plan (COR-3221). What it last decided is held for the
   // synchronous catalog; every call is judged again when it runs.
-  const policy = options.eligibility?.({
+  const policy = options.eligibility({
     account: () => view?.accountId,
     revision: () => connectionRevision,
     readCredential: () => accessToken(),
   });
   const workload = options.workload ?? (() => Promise.resolve('direct' as const));
-  let eligible = policy === undefined;
+  let eligible = false;
   let denied: SafeExplanation | undefined;
 
   /** Asks the policy again, with the same function a call is gated by. Any failure denies. */
   async function refreshEligibility(): Promise<void> {
-    if (policy === undefined) return;
     try {
       const decision = await policy.decide(connectionId, 'direct');
       eligible = decision.eligible;
@@ -459,7 +467,6 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   /** Whether a person may connect or disconnect the plan here: the home can hold it and the policy allows it. */
   async function mayConnect(): Promise<boolean> {
     if (!available) return false;
-    if (policy === undefined) return true;
     try {
       return await policy.canConnect(connectionId);
     } catch {
@@ -665,13 +672,8 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       const subject = view.accountId;
       // Under a policy the list is a call like any other: a denied plan sends no request, and the
       // previous list stands.
-      if (policy !== undefined) {
-        const decision = await Promise.race([
-          policy.decide(connectionId, 'direct'),
-          aborted.promise,
-        ]);
-        if (!decision.eligible) return;
-      }
+      const decision = await Promise.race([policy.decide(connectionId, 'direct'), aborted.promise]);
+      if (!decision.eligible) return;
       const result = await Promise.race([discover(), aborted.promise]);
       // A list that straddled a sign-out, a reauthorization or another account is `ok: false`.
       // Nothing is awaited between that answer and the assignment below.
@@ -734,11 +736,11 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     }
   }
 
-  function providerOptions(model: string, token: () => Promise<string> = accessToken) {
+  /** The options the model rows' descriptors are read from. No call is sent with them. */
+  function providerOptions(model: string) {
     return {
       model,
-      token,
-      ...(options.planClient === undefined ? {} : { client: options.planClient }),
+      token: accessToken,
       ...(options.planBaseURL === undefined ? {} : { baseURL: options.planBaseURL }),
     };
   }
@@ -753,44 +755,76 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     });
   }
 
-  /**
-   * Runs one call under the policy (COR-3221): judged, the token read, judged again, then `run`
-   * with that token. The call ran or it did not: a refusal makes no request, a failure is recorded
-   * durably before it is rethrown, and nothing tries an API key. A call the person aborted is not
-   * a failure of the plan and records nothing.
-   */
-  async function admitted<Result>(
-    context: { readonly signal?: AbortSignal | undefined; readonly runId?: string | undefined },
-    run: (token: () => Promise<string>) => Promise<Result>,
-  ): Promise<Result> {
-    if (policy === undefined) return run(accessToken);
-    const signal = context.signal;
-    type Ran = { readonly ran: Result } | { readonly abandoned: unknown };
-    const outcome = await policy.dispatch(
-      connectionId,
-      await workload(context.runId),
-      async (handle): Promise<Ran> => {
-        const token = handle.reveal();
-        try {
-          return { ran: await run(async () => token ?? '') };
-        } catch (error) {
-          // An abort is the person's, not the plan's: the policy is told the call did not fail.
-          if (signal?.aborted !== true) throw error;
-          return { abandoned: error };
-        }
-      },
-    );
-    if (outcome.ok) {
-      if ('abandoned' in outcome.value) throw outcome.value.abandoned;
-      return outcome.value.ran;
-    }
+  /** Every request of a call to the plan goes through the host's own `fetch`. */
+  const planFetch = (input: string, init?: RequestInit) =>
+    (options.planFetch ?? fetch)(input, init);
+
+  /** What a refused or failed call surfaces as, after the account and the catalog are read again. */
+  async function connectionFailure(
+    reason: string,
+    detail: OpenAIConnectionError['detail'],
+    credentialError: unknown,
+    failure: unknown,
+  ): Promise<unknown> {
+    // A call refused while the plan was already unusable changes nothing the catalog shows.
+    const wasUsable = usable(view);
     await loadSession();
-    void queueChange();
+    if (wasUsable) void queueChange();
     // An account that is no longer signed in is told to sign in again, not that the call was refused.
-    if (!usable(view)) throw tokenFailure(asSignInError(new ChatgptAccountError('not_signed_in')));
-    if ('thrown' in outcome) throw outcome.thrown;
-    if (outcome.credentialError !== undefined) throw tokenFailure(outcome.credentialError);
-    throw new ChatgptEligibilityError(outcome.explanation);
+    if (!usable(view)) return tokenFailure(asSignInError(new ChatgptAccountError('not_signed_in')));
+    if (reason === 'provider-failure') {
+      const { kind } = detail;
+      // The plan's own error, rebuilt from what the connection entry kept of it: no vendor text.
+      if (kind === undefined) return failure;
+      return new OpenAIPlanError({
+        kind,
+        message: `[provider:openai] the plan request failed (${kind})`,
+        cause: undefined,
+        retryable: false,
+        code: detail.vendorCode,
+        statusCode: detail.statusCode,
+        requestId: detail.requestId,
+        param: detail.param,
+        responseId: detail.responseId,
+        usage: detail.usage,
+      });
+    }
+    if (credentialError !== undefined) return tokenFailure(credentialError);
+    return new ChatgptEligibilityError(explain(reason as Parameters<typeof explain>[0]));
+  }
+
+  /**
+   * Runs one call of the plan through `operative-openai/connection` under the host's policy
+   * (COR-3221): the entry admits the call and each request of it, reads the token from that
+   * admission alone and records a failure with the host. A refusal makes no request and nothing
+   * tries an API key.
+   */
+  async function dispatched<Result>(
+    context: { readonly signal?: AbortSignal | undefined; readonly runId?: string | undefined },
+    run: (connection: OpenAIResponsesConnection<AdmittedConnection>) => Promise<Result>,
+  ): Promise<Result> {
+    const bound = await policy.bind(connectionId, await workload(context.runId));
+    if (!bound.ok) {
+      throw await connectionFailure(bound.reason, {}, undefined, undefined);
+    }
+    const connection = createOpenAIResponsesConnection({
+      admission: bound.admission,
+      connection: bound.connection,
+      request: bound.request,
+      fetch: planFetch,
+      ...(options.planBaseURL === undefined ? {} : { planBaseURL: options.planBaseURL }),
+    });
+    try {
+      return await run(connection);
+    } catch (error) {
+      if (!(error instanceof OpenAIConnectionError)) throw error;
+      // The person's own cancellation is theirs, not the plan's: nothing was recorded.
+      if (error.reason === 'cancelled') {
+        context.signal?.throwIfAborted();
+        throw error;
+      }
+      throw await connectionFailure(error.reason, error.detail, bound.credentialError(), error);
+    }
   }
 
   const definition: ProviderDefinition<typeof CHATGPT_PROVIDER, ProviderConfigurationBase> = {
@@ -801,13 +835,9 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       return withBackendDescriptors<ReturnType<typeof createOpenAIResponsesProvider>>(
         (context) =>
           observe(context.signal, () =>
-            policy === undefined
-              ? descriptors(context)
-              : admitted(context, (token) =>
-                  createOpenAIResponsesProvider(providerOptions(configuration.model, token))(
-                    context,
-                  ),
-                ),
+            dispatched(context, (connection) =>
+              connection.generate({ model: configuration.model })(context),
+            ),
           ),
         readBackendDescriptors(descriptors),
       );
@@ -817,13 +847,9 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       return withBackendDescriptors<ReturnType<typeof createOpenAIResponsesProviderStream>>(
         (context) =>
           observe(context.signal, () =>
-            policy === undefined
-              ? descriptors(context)
-              : admitted(context, (token) =>
-                  createOpenAIResponsesProviderStream(providerOptions(configuration.model, token))(
-                    context,
-                  ),
-                ),
+            dispatched(context, (connection) =>
+              connection.stream({ model: configuration.model })(context),
+            ),
           ),
         readBackendDescriptors(descriptors),
       );
@@ -837,18 +863,16 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     await loadSession();
     // Signing in is the person's explicit choice of the plan: the host numbers it, and a
     // failure that spent an earlier choice stays spent until this one.
-    if (policy !== undefined) {
-      try {
-        await policy.select(connectionId);
-      } catch (error) {
-        // No selection was recorded, so the credential just saved could never be used: revoke
-        // and clear it.
-        await account.signOut().catch(() => undefined);
-        await loadSession();
-        throw error;
-      }
-      await refreshEligibility();
+    try {
+      await policy.select(connectionId);
+    } catch (error) {
+      // No selection was recorded, so the credential just saved could never be used: revoke
+      // and clear it.
+      await account.signOut().catch(() => undefined);
+      await loadSession();
+      throw error;
     }
+    await refreshEligibility();
     await fetchModels();
     await queueChange();
     return true;
@@ -896,7 +920,6 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   return {
     async accessToken() {
       if (!(await mayConnect())) throw new ChatgptUnavailableError();
-      if (policy === undefined) return accessToken();
       // Another local host-owned runtime asks: it is a harness, and the policy judges it too.
       const granted = await policy.admit(connectionId, 'harness');
       if (granted.ok) return granted.handle.reveal() ?? '';
