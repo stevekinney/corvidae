@@ -84,20 +84,20 @@ async function siblingFailure() {
   const root = await mkdtemp(join(tmpdir(), 'metadata-workers-sibling-'));
   try {
     await writeFile(join(root, 'broken.types.ts'), 'export const notProps = true;');
-    await writeFile(join(root, 'alpha.types.ts'), 'export interface AlphaProps { label: string }');
     const components = [
       { directory: root, name: 'broken' },
       { directory: root, name: 'alpha' },
     ];
-    for (let index = 0; index < 100; index++) components.push({ directory: root, name: 'alpha' });
     const modulePath = join(import.meta.dir, 'generate-component-metadata-parallel.ts');
     const source = `import { generateComponentMetadataInWorkers } from ${JSON.stringify(modulePath)};
       import { existsSync } from 'node:fs'; import { dirname } from 'node:path';
       const spawn = Bun.spawn; const children = []; const paths = []; let kills = 0;
-      Bun.spawn = (...args) => { const child = spawn(...args); children.push(child); paths.push(args[0][4]);
+      Bun.spawn = (...args) => { paths.push(args[0][4]);
+        if (children.length === 1) args[0] = [process.execPath, '-e', 'await Bun.stdin.stream().getReader().read()'];
+        const child = spawn(...args); children.push(child);
         return new Proxy(child, { get(target, key) { if (key === 'kill') return (...values) => { kills++; return target.kill(...values); }; const value = Reflect.get(target, key, target); return typeof value === 'function' ? value.bind(target) : value; } }); };
-      let failed = false; try { await generateComponentMetadataInWorkers(${JSON.stringify(components)}); } catch { failed = true; }
-      console.log(JSON.stringify({ failed, count: children.length, kills, settled: children.every(child => child.exitCode !== null || child.signalCode !== null), cleaned: paths.every(path => !existsSync(dirname(path))) }));`;
+      let error = ''; try { await generateComponentMetadataInWorkers(${JSON.stringify(components)}); } catch (caught) { error = String(caught); }
+      console.log(JSON.stringify({ error, count: children.length, kills, settled: children.every(child => child.exitCode !== null || child.signalCode !== null), cleaned: paths.every(path => !existsSync(dirname(path))) }));`;
     const child = spawnWithHangGuard([process.execPath, '-e', source], {
       stdout: 'pipe',
       stderr: 'pipe',
@@ -236,23 +236,15 @@ test('singleton and uneven batches return the complete set in order', () => {
 });
 test('a worker failure cancels and drains its sibling before cleanup', () => {
   expect(sibling.exit).toBe(0);
+  expect(sibling.stderr).toContain('broken.types.ts');
+  expect(sibling.stderr).toContain('BrokenProps');
   expect(JSON.parse(sibling.stdout)).toEqual({
-    failed: true,
+    error: 'Error: Component metadata worker exited 1',
     count: 2,
     kills: 1,
     settled: true,
     cleaned: true,
   });
-});
-test('singleton and uneven batches return the complete set in order', () => {
-  for (const [result, names] of [
-    [singleton, ['alpha']],
-    [odd, ['alpha', 'beta', 'gamma']],
-  ] as const) {
-    expect(result.exit).toBe(0);
-    expect(result.stderr).toBe('');
-    expect((JSON.parse(result.stdout) as Array<{ name: string }>).map(({ name }) => name)).toEqual(names);
-  }
 });
 test('two real workers return a multi-megabyte payload intact', () => {
   expect(large.stderr).toBe('');
