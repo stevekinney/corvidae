@@ -14,7 +14,16 @@ import { currentBranchRef, run } from './targeted-run.ts';
 function dispatchFor(changed: string[]) {
   const runner: Runner = (command) => ({
     code: 0,
-    stdout: command[1] === 'rev-parse' ? 'chef/x\n' : `${changed.join('\n')}\n`,
+    stdout:
+      command[1] === 'rev-parse'
+        ? 'chef/x\n'
+        : command[1] === 'merge-base'
+          ? `${'a'.repeat(40)}\n`
+          : command.includes('--name-status')
+            ? ''
+            : command.includes('-z')
+              ? `${changed.join('\0')}\0`
+              : `${changed.join('\n')}\n`,
     stderr: '',
   });
   const dependencies: TargetedDependencies = {
