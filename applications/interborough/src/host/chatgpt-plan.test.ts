@@ -154,6 +154,8 @@ async function createHarness(options: HarnessOptions = {}) {
   const modelRequests: Array<string | undefined> = [];
   /** What the plan's list answers now: a test changes it to play the vendor changing its list. */
   const listed = { models: [...(options.models ?? PLAN_MODELS)] };
+  /** Holds the plan's list of models, so a test can act while a refresh waits for its answer. */
+  const listing: { gate: Promise<void> | undefined } = { gate: undefined };
   const lifetime = Promise.withResolvers<void>();
   const listeners: Array<Awaited<ReturnType<typeof startLoopbackListener>>> = [];
   const listenerClosures: string[] = [];
@@ -188,7 +190,13 @@ async function createHarness(options: HarnessOptions = {}) {
         modelRequests.push(
           (init?.headers as Record<string, string> | undefined)?.['Authorization'],
         );
-        return Response.json({ models: listed.models });
+        // The list a request was asked for is the one it answers, whenever it is released.
+        const answered = [...listed.models];
+        // A held list waits once: the requests after it are answered at once.
+        const held = listing.gate;
+        listing.gate = undefined;
+        if (held !== undefined) await held;
+        return Response.json({ models: answered });
       },
       planClient,
       now,
@@ -341,6 +349,7 @@ async function createHarness(options: HarnessOptions = {}) {
     failure,
     expectNoSecrets,
     listed,
+    listing,
     warnings,
     async close() {
       await plan.close();
@@ -535,6 +544,112 @@ describe('sign-in and sign-out ordering', () => {
     reply.resolve();
     await h.generate()(context());
     expect(h.modelRequests).toHaveLength(1);
+  });
+});
+
+describe('overlapping host operations (COR-3248 AC2)', () => {
+  const lateModel = { slug: 'late-model', display_name: 'Late', visibility: 'list' };
+
+  test('a sign-out wins over a refresh still waiting for its list: nothing the late answer holds is published or usable', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const before = h.chatgptRows().map((row) => row.model);
+    const held = Promise.withResolvers<void>();
+    h.listing.gate = held.promise;
+    const original = [...h.listed.models];
+    h.listed.models = [lateModel];
+    const refresh = h.plan.refresh();
+    await waitUntil(() => h.modelRequests.length === 2);
+    h.listed.models = original;
+
+    await h.plan.signOut();
+    held.resolve();
+    await refresh;
+    await h.plan.idle();
+
+    expect(await h.signedIn()).toBe(false);
+    expect(h.chatgptRows().map((row) => row.model)).toEqual(before);
+    expect(h.chatgptRows().every((row) => row.availability === 'unavailable')).toBe(true);
+    const saved = (await h.valueOf('chatgpt-plan-catalog')) as { models: Array<{ slug: string }> };
+    expect(saved.models.map((model) => model.slug)).toEqual(['gpt-5', 'gpt-5-mini']);
+    // The revoked connection cannot be used: no call reaches the plan, none reaches a key.
+    const refusal = await h.failure(h.generate()(context()));
+    expect(h.client.calls).toHaveLength(0);
+    expect(h.apiKeyRequests).toEqual([]);
+    expect(h.issuer.revokedTokens).toHaveLength(1);
+    h.expectNoSecrets(refusal);
+  });
+
+  test('a list that began under an earlier grant is dropped after a sign-out and a new sign-in, and the current grant’s list stands', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const held = Promise.withResolvers<void>();
+    h.listing.gate = held.promise;
+    const original = [...h.listed.models];
+    h.listed.models = [lateModel];
+    const refresh = h.plan.refresh();
+    await waitUntil(() => h.modelRequests.length === 2);
+    h.listed.models = original;
+
+    await h.plan.signOut();
+    await h.signInThroughBrowser();
+    held.resolve();
+    await refresh;
+    await h.plan.idle();
+
+    expect(await h.signedIn()).toBe(true);
+    expect(h.chatgptRows().map((row) => row.model)).toEqual(['gpt-5', 'gpt-5-mini']);
+    expect(h.chatgptRows().every((row) => row.availability === 'available')).toBe(true);
+    const saved = (await h.valueOf('chatgpt-plan-catalog')) as { models: Array<{ slug: string }> };
+    expect(saved.models.map((model) => model.slug)).toEqual(['gpt-5', 'gpt-5-mini']);
+    expect(h.apiKeyRequests).toEqual([]);
+  });
+
+  test('a list and a call that both need a renewal share one renewal and converge on the current grant', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const staleToken = await h.storedToken();
+    h.clock.time += 56 * MINUTE;
+    const renewals: string[] = [];
+    const reply = Promise.withResolvers<void>();
+    h.issuer.state.onToken = async (form) => {
+      if (form.get('grant_type') !== 'refresh_token') return undefined;
+      renewals.push(form.get('refresh_token') ?? '');
+      await reply.promise;
+      return undefined;
+    };
+
+    const refresh = h.plan.refresh();
+    const call = h.generate()(context());
+    await waitUntil(() => renewals.length > 0);
+    reply.resolve();
+    await Promise.all([refresh, call]);
+
+    expect(renewals).toHaveLength(1);
+    const current = await h.storedToken();
+    expect(current).not.toBe(staleToken);
+    expect(h.modelRequests.at(-1)).toBe(`Bearer ${current}`);
+    expect(h.client.calls.at(-1)?.authorization).toBe(`Bearer ${current}`);
+    expect(h.apiKeyRequests).toEqual([]);
+  });
+
+  test('no token, list or account detail reaches what a plugin or a browser is given', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const [contributed] = h.plan.hostProviders();
+    const routes = chatgptRoutes(h.plan, () => undefined) as unknown as Record<
+      string,
+      Record<string, (request: Request) => Promise<Response>>
+    >;
+    const answer = await routes['/host/chatgpt']!['GET']!(new Request('http://host/host/chatgpt'));
+    const body = await answer.text();
+
+    // The provider the plan contributes carries no key and no configuration a plugin could read.
+    expect(contributed?.secretKey).toBeUndefined();
+    expect(contributed?.configuration).toBeUndefined();
+    const projected = { ...contributed, definition: undefined };
+    h.expectNoSecrets(projected, body, await h.plan.status());
+    for (const token of h.issuer.issuedTokens) expect(body).not.toContain(token);
   });
 });
 

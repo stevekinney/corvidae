@@ -419,8 +419,6 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   let issue: ChatgptStatus['issue'];
   /** Changes whenever a sign-in, a sign-out or a reauthorization changes the credential. */
   let connectionRevision = 0;
-  /** Advances with the epoch: a list fetched under an earlier one is never published. */
-  let catalogGeneration = 0;
   let applyChange: (() => Promise<unknown>) | undefined;
   const changes = new Set<Promise<unknown>>();
   let closed = false;
@@ -462,16 +460,15 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
 
   const usable = (candidate: AccountView | undefined): boolean => candidate?.state === 'signed-in';
 
-  // The host's authority over the one connection: its epoch advances with every transition, and a
-  // transition also voids the list a fetch began under.
+  // The host's authority over the one connection: its epoch advances with every transition, and
+  // the workflow refuses an operation that straddles one.
   const bridge = createChatgptAccountBridge({
     scope,
     epoch: createMemoryAccountEpoch(),
     facts: async () => ({ revoked: false, deploymentAvailable: await mayConnect() }),
     connection: () => Promise.resolve(describeConnection(connectionRevision + 1)),
-    invalidate: () => {
-      catalogGeneration += 1;
-    },
+    // The list is not cached by discovery: the workflow's own check voids a list in flight.
+    invalidate: () => undefined,
     discoveryScope: { workspace: scope.installation, principal: scope.owner, connectionId },
   });
 
@@ -496,7 +493,6 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     ) {
       // Synchronous, before any listener of the host can read the credential again.
       connectionRevision += 1;
-      catalogGeneration += 1;
     }
     bridge.notify(transition);
   }
@@ -556,15 +552,12 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     subject: string,
     listed: readonly OpenAIPlanModel[],
     at: string,
-    generation: number,
   ): Promise<void> {
     try {
       const stored = await store.read(CATALOG_KEY);
       const cached = cachedPlanCatalog(stored?.value);
       if (cached?.subject === subject && JSON.stringify(cached.models) === JSON.stringify(listed))
         return;
-      // A transition since the fetch began voids it: nothing is saved for an account that moved on.
-      if (generation !== catalogGeneration) return;
       await store.write(
         CATALOG_KEY,
         { version: 1, subject, freshness: at, models: listed },
@@ -617,8 +610,6 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     try {
       signal.throwIfAborted();
       if (view?.state !== 'signed-in') return;
-      const generation = catalogGeneration;
-      const revision = connectionRevision;
       const subject = view.accountId;
       // Under a policy the list is a call like any other: a denied plan sends no request, and the
       // previous list stands.
@@ -630,16 +621,14 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
         if (!decision.eligible) return;
       }
       const result = await Promise.race([account.refreshCatalog(), aborted.promise]);
-      // Everything read before the await is read again: the authority moved, or it did not.
+      // The workflow reads the authority and the pointer again after the list arrives, so a list
+      // that straddled a sign-out, a reauthorization or another account is `ok: false`. Nothing is
+      // awaited between that answer and the assignment below.
       if (!result.ok) return;
-      if (generation !== catalogGeneration || revision !== connectionRevision) return;
-      const current = await account.active();
-      if (current.state !== 'signed-in' || current.accountId !== subject) return;
-      if (generation !== catalogGeneration || revision !== connectionRevision) return;
       const seen = new Set<string>();
       models = result.catalog.filter((model) => !seen.has(model.slug) && seen.add(model.slug));
       freshness = new Date(now()).toISOString();
-      await saveCatalog(subject, models, freshness, generation);
+      if (subject !== undefined) await saveCatalog(subject, models, freshness);
     } catch {
       // The previous list stands, and the error may name a request: nothing of it is kept.
     } finally {
