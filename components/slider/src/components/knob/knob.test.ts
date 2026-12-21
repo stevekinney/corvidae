@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, expect, mock, test } from 'bun:test';
-import AudioBindings from './audio-bindings.fixture.svelte';
+import AudioBindings from './audio-bindings.test.svelte';
 import Knob from './knob.svelte';
 afterEach(cleanup);
 test('parent and audio controls update each other through bindings', async () => {
