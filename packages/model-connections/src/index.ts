@@ -57,6 +57,7 @@ export {
   type DiscoveryCacheEntry,
   type DiscoveryClock,
   type DiscoveryFailureCode,
+  type DiscoveryProviderFailureCode,
   type DiscoveryProviderRequest,
   type DiscoveryResult,
   type DiscoveryScope,

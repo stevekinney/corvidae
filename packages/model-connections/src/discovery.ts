@@ -39,24 +39,27 @@ export type DiscoveryFailureCode =
   | 'authority-unavailable'
   | 'refused';
 
-const failureCodes: readonly string[] = [
+/**
+ * The codes a provider may throw. The rest (`malformed-response`, `scope-changed`, `invalidated`,
+ * `authority-unavailable`, `refused`) are decided here from the provider's answer and the host's
+ * authority, so a provider cannot forge one.
+ */
+export type DiscoveryProviderFailureCode =
+  'reauthorize' | 'signed-out' | 'unreachable' | 'quota-exhausted' | 'deployment-unavailable';
+
+const providerFailureCodes: readonly string[] = [
   'reauthorize',
   'signed-out',
   'unreachable',
   'quota-exhausted',
   'deployment-unavailable',
-  'malformed-response',
-  'scope-changed',
-  'invalidated',
-  'authority-unavailable',
-  'refused',
 ];
 
 /** What a discovery provider throws. Its message is the code and nothing else. */
 export class DiscoveryFailure extends Error {
-  readonly code: DiscoveryFailureCode;
+  readonly code: DiscoveryProviderFailureCode;
 
-  constructor(code: DiscoveryFailureCode) {
+  constructor(code: DiscoveryProviderFailureCode) {
     super(code);
     this.name = 'DiscoveryFailure';
     this.code = code;
@@ -64,24 +67,23 @@ export class DiscoveryFailure extends Error {
 }
 
 /** Map anything a provider threw to a code. An unrecognized throw is `unreachable`; its message is never read. */
-export function classifyDiscoveryFailure(error: unknown): DiscoveryFailureCode {
+export function classifyDiscoveryFailure(error: unknown): DiscoveryProviderFailureCode {
   if (error instanceof DiscoveryFailure) return error.code;
   if (typeof error === 'object' && error !== null && Object.hasOwn(error, 'code')) {
     const code: unknown = Reflect.get(error, 'code');
-    if (typeof code === 'string' && failureCodes.includes(code)) {
-      return code as DiscoveryFailureCode;
+    if (typeof code === 'string' && providerFailureCodes.includes(code)) {
+      return code as DiscoveryProviderFailureCode;
     }
   }
   switch (classifyProviderFailure(error)) {
     case 'reauthorize':
     case 'operation-denied':
+    case 'account-changed':
       return 'reauthorize';
     case 'runtime-unavailable':
       return 'deployment-unavailable';
     case 'quota-exhausted':
       return 'quota-exhausted';
-    case 'account-changed':
-      return 'scope-changed';
     default:
       return 'unreachable';
   }
@@ -341,6 +343,10 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
     if (keep === undefined) {
       const scopeKey = JSON.stringify([scope.workspace, scope.principal, scope.connectionId]);
       epochs.set(scopeKey, (epochs.get(scopeKey) ?? 0) + 1);
+      // A request already in flight began before this void: a later reader must not join it.
+      for (const [flightKey, flight] of flights.entries()) {
+        if (sameScope(flight.scope, scope)) flights.delete(flightKey);
+      }
     }
     for (const [key, entry] of cache.entries()) {
       if (key !== keep && sameScope(entry.scope, scope)) cache.delete(key);
@@ -459,10 +465,6 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
     invalidate(scopeInput) {
       const scope: DiscoveryScope = { ...scopeInput };
       purgeScope(scope);
-      for (const [key, flight] of flights.entries()) {
-        if (!sameScope(flight.scope, scope)) continue;
-        flights.delete(key);
-      }
     },
 
     async read(connectionInput, requestInput) {
@@ -496,9 +498,9 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
       if (!second.resolved.snapshot.deploymentAvailable) {
         return failureResult(second.resolved, { ok: false, failure: 'deployment-unavailable' });
       }
+      if (!outcome.ok) return failureResult(second.resolved, outcome);
       // No await between this fence and the publish below.
       if (epochOf(scope) !== startEpoch) return { ok: false, failure: 'invalidated' };
-      if (!outcome.ok) return failureResult(second.resolved, outcome);
       cache.set(key, outcome.entry);
       return { ok: true, catalog: catalogOf(outcome.entry, false) };
     },

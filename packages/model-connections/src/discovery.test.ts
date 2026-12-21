@@ -317,20 +317,77 @@ describe('a failed refresh is never authorization (AC2)', () => {
   });
 
   it('removes prior rows the moment the host revokes or signs out, with no stale copy', async () => {
-    for (const change of [
-      { memberOfWorkspace: false },
-      { signedIn: false },
-    ] satisfies Partial<DiscoverySnapshot>[]) {
-      const context = setup();
+    const granted = exampleConnection({
+      id: 'connection-1',
+      owner: 'organization',
+      ownerId: 'organization-1',
+    });
+    const withdrawals: readonly (readonly [string, Partial<DiscoverySnapshot> | null])[] = [
+      ['membership', { memberOfWorkspace: false }],
+      ['sign-out', { signedIn: false }],
+      ['organization grant', { grantedOrganizations: [] }],
+      ['connection removal', null],
+    ];
+    for (const [name, change] of withdrawals) {
+      const context = setup({ connection: granted });
+      const grant = { grantedOrganizations: ['organization-1'] };
+      context.authority.set(granted.id, exampleDiscoverySnapshot(granted, grant));
       catalogOf(await readOnce(context, answer()));
       context.authority.set(
-        context.connection.id,
-        exampleDiscoverySnapshot(context.connection, change),
+        granted.id,
+        change === null ? null : exampleDiscoverySnapshot(granted, { ...grant, ...change }),
       );
-      const result = await context.discovery.read(context.connection, request);
-      expect(result.ok).toBe(false);
-      expect(result).not.toHaveProperty('stale');
-      expect(context.cached()).toBe(0);
+      const result = await context.discovery.read(granted, request);
+      expect(result.ok, name).toBe(false);
+      expect(result, name).not.toHaveProperty('stale');
+      expect(context.cached(), name).toBe(0);
+    }
+  });
+
+  it('does not let a flight begun before a sign-out be joined or published after sign-in', async () => {
+    const context = setup();
+    const old = context.discovery.read(context.connection, request);
+    await settle();
+    const signedOut = exampleDiscoverySnapshot(context.connection, { signedIn: false });
+    context.authority.set(context.connection.id, signedOut);
+    expect(await context.discovery.read(context.connection, request)).toEqual({
+      ok: false,
+      failure: 'signed-out',
+    });
+    context.authority.set(context.connection.id, exampleDiscoverySnapshot(context.connection));
+    const later = context.discovery.read(context.connection, request);
+    await settle();
+    expect(context.fake.calls).toHaveLength(2);
+    context.fake.respond(answer(['before-sign-out']));
+    context.fake.respond(answer(['after-sign-in']));
+    expect(await old).toEqual({ ok: false, failure: 'invalidated' });
+    expect(catalogOf(await later).models.map((model) => model.id)).toEqual(['after-sign-in']);
+  });
+
+  it('gives two readers of one failed request the same failure', async () => {
+    const context = setup();
+    const first = context.discovery.read(context.connection, request);
+    const second = context.discovery.read(context.connection, request);
+    await settle();
+    expect(context.fake.calls).toHaveLength(1);
+    context.fake.fail(new DiscoveryFailure('reauthorize'));
+    expect(await Promise.all([first, second])).toEqual([
+      { ok: false, failure: 'reauthorize' },
+      { ok: false, failure: 'reauthorize' },
+    ]);
+  });
+
+  it('does not let a provider forge a decision that belongs to the host', async () => {
+    for (const forged of ['refused', 'invalidated', 'scope-changed', 'authority-unavailable']) {
+      const context = setup();
+      catalogOf(await readOnce(context, answer()));
+      context.clock.advance(freshFor);
+      const pending = context.discovery.read(context.connection, request);
+      await settle();
+      context.fake.fail({ code: forged });
+      const result = await pending;
+      expect(result, forged).toMatchObject({ ok: false, failure: 'unreachable' });
+      if (!result.ok) expect(result.stale?.available).toBe(false);
     }
   });
 
@@ -823,7 +880,9 @@ describe('classifyDiscoveryFailure', () => {
     [new ProviderFailure('operation-denied'), 'reauthorize'],
     [new ProviderFailure('runtime-unavailable'), 'deployment-unavailable'],
     [new ProviderFailure('quota-exhausted'), 'quota-exhausted'],
-    [new ProviderFailure('account-changed'), 'scope-changed'],
+    [new ProviderFailure('account-changed'), 'reauthorize'],
+    [{ code: 'malformed-response' }, 'unreachable'],
+    [{ code: 'refused' }, 'unreachable'],
     [new ProviderFailure('transient'), 'unreachable'],
     [new ProviderFailure('uncertain-completion'), 'unreachable'],
     [{ code: 'deployment-unavailable' }, 'deployment-unavailable'],
