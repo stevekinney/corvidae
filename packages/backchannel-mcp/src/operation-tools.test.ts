@@ -16,6 +16,7 @@ import { z } from 'zod';
 import {
   createOperationHandler,
   defineOperation,
+  principalFromApiKey,
   type OperationHandlerMountContext,
 } from '@lostgradient/backchannel';
 import type { AuthContext } from '@lostgradient/backchannel/internals';
@@ -387,7 +388,7 @@ describe.each(eras)('catalog operations as MCP tools ($era era)', ({ mode, versi
     ) => {
       const calls: unknown[] = [];
       const context: OperationHandlerMountContext = {
-        principal: readerContext().principal,
+        principal: principalFromApiKey({ subject, scopes: ['events:read'] }),
         operations: [operation],
         dispatch: async (_name, input) => {
           calls.push(input);
