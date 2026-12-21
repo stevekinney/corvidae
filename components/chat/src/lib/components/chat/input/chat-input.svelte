@@ -2720,6 +2720,8 @@
 
   .chat-input-editor :global(.ProseMirror) {
     display: block;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     min-block-size: var(--_chat-input-row-height);
     max-block-size: min(12rem, 35dvh);
     overflow-y: auto;

@@ -70,12 +70,15 @@ test('the Chat Playground can search, switch and restart a working example by ke
   await control.press('Enter');
   const search = page.locator('#chat-state-search');
   await search.fill('zzzzz');
-  await expect(page.getByText(/No chat states match/)).toBeVisible();
+  await expect(
+    page.getByRole('group', { name: 'Chat state' }).getByText(/No chat states match/),
+  ).toBeVisible();
   await search.fill('Adapter-driven streaming');
   await search.press('Enter');
   await expect(control).toBeFocused();
   await expect(playground).toContainText('No messages yet');
   const editor = playground.getByRole('textbox');
+  await expect(editor).toHaveCSS('white-space', 'pre-wrap');
   await editor.fill('Please summarize this order.');
   await editor.press('Enter');
   await expect(playground).toContainText('Please summarize this order.');
@@ -91,22 +94,26 @@ test('all discovered Chat states render individually at phone width', async ({ p
   const choices = page.getByRole('option');
   const scenarios = await discoverExamples('chat');
   await expect(choices).toHaveCount(scenarios.length);
-  const labels = await choices.allTextContents();
-  await page.keyboard.press('Escape');
+  // The picker opens on the current state. Step through its choices by keyboard
+  // so each transition exercises the next example without searching for it again.
+  const search = page.locator('#chat-state-search');
+  const control = page.locator('#chat-state');
   const seen = new Set<string>();
-  for (const label of labels) {
-    // Exercise every option directly. The keyboard test covers filtering the list.
-    await page.locator('#chat-state').press('Enter');
-    await page.getByRole('option', { name: label.trim(), exact: true }).click();
+  for (let index = 0; index < scenarios.length; index++) {
+    if (index > 0) await control.press('Enter');
+    await search.press('ArrowDown');
+    await search.press('Enter');
+    const label = await control.innerText();
     const example = page.locator('[data-example^="chat/"]');
     await expect(example.locator(':scope > *').first(), label).toBeVisible();
-    await expect(example.locator('.example__problem'), label).toHaveCount(0);
-    const id = await example.getAttribute('data-example');
-    seen.add(id!.slice('chat/'.length));
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-      label,
-    ).toBeLessThanOrEqual(375);
+    const result = await example.evaluate((node) => ({
+      id: node.getAttribute('data-example')?.slice('chat/'.length),
+      problem: node.querySelector('.example__problem')?.textContent,
+      width: document.documentElement.scrollWidth,
+    }));
+    expect(result.problem, label).toBeUndefined();
+    expect(result.width, label).toBeLessThanOrEqual(375);
+    seen.add(result.id!);
   }
   expect([...seen].toSorted()).toEqual(scenarios);
 });
