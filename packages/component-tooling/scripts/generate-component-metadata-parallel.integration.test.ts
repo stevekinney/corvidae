@@ -244,6 +244,16 @@ test('a worker failure cancels and drains its sibling before cleanup', () => {
     cleaned: true,
   });
 });
+test('singleton and uneven batches return the complete set in order', () => {
+  for (const [result, names] of [
+    [singleton, ['alpha']],
+    [odd, ['alpha', 'beta', 'gamma']],
+  ] as const) {
+    expect(result.exit).toBe(0);
+    expect(result.stderr).toBe('');
+    expect((JSON.parse(result.stdout) as Array<{ name: string }>).map(({ name }) => name)).toEqual(names);
+  }
+});
 test('two real workers return a multi-megabyte payload intact', () => {
   expect(large.stderr).toBe('');
   expect(large.exit).toBe(0);
