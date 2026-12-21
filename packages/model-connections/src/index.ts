@@ -1,4 +1,28 @@
 export {
+  createProviderAdmission,
+  type AdmissionAuthority,
+  type AdmissionReason,
+  type AdmissionRecord,
+  type AdmissionRequest,
+  type AdmissionResult,
+  type AdmissionSnapshot,
+  type DispatchFailureReport,
+  type DispatchResult,
+  type FailureRecorder,
+  type ProviderAdmission,
+  type ProviderAdmissionOptions,
+} from './admission.ts';
+export {
+  parseBillingSelection,
+  parseProviderCapability,
+  type BillingSelection,
+  type ExecutionEnvironment,
+  type ParseCapabilityResult,
+  type ProviderCapability,
+  type ProviderRestriction,
+  type WorkloadKind,
+} from './capability.ts';
+export {
   modelConnectionFields,
   parseModelConnection,
   serializeModelConnection,
@@ -13,6 +37,12 @@ export {
   type ModelConnectionIssueCode,
   type ParseModelConnectionResult,
 } from './descriptor.ts';
+export {
+  ProviderFailure,
+  classifyProviderFailure,
+  isProviderFailureCode,
+  type ProviderFailureCode,
+} from './provider-failure.ts';
 export {
   createModelConnectionResolver,
   type AuthoritySnapshot,
