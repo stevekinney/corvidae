@@ -1,24 +1,24 @@
 {
   "issue": "COR-3221",
   "branch": "steve/cor-3221-host-eligibility-policy",
-  "checkedAt": "9e5292502ec48465abc179fc837cb5fc1760460b",
+  "checkedAt": "3b116687b3a8a35886876204c38b04388c0927e4",
   "briefVersion": "f56aa4c3a410",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "chatgpt-routes.test.ts 'both hosted modes under the eligibility policy': customer-worker and saas answer 200 available:false reason deployment on status and 403 reason deployment on sign-in and sign-out with a browser claiming local mode in query, header and origin, zero listeners, zero secret writes, no account text; chatgpt-plan.test.ts 'local sign-in works' signs in through the route and runs one call with the plan token"
+      "evidence": "chatgpt-host-wiring.test.ts starts the real host on a home that reports a shared, non-personal machine while keeping a writable local store: status available:false reason deployment, sign-in 403 reason deployment, no catalog rows, zero issuer and plan requests (killed by dropping the capability binding and by eligibility:undefined). chatgpt-routes.test.ts covers customer-worker and saas; chatgpt-plan.test.ts 'local sign-in works' signs in through the route."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "host-eligibility.test.ts: 17-cell matrix (installed, private remote, multi-tenant; missing flag, disabled provider, granted customer Worker, unsupported subscription, workload cells) with exact reasons and zero provider calls in every denial; 'what the host confirms' denies a claimed environment, mode, billing or workload before any credential read. Limit: the host binds no workload from a run record yet (default direct)"
+      "evidence": "host-eligibility.test.ts 17-cell matrix and claim denials; the environment is bound from the home's own capabilities (personalMachine and not sharedBetweenInstances) plus canStoreLocalCredential, never from credential location alone; the stream and harness entries are gated (chatgpt-plan.test.ts, each mutant killed); workload is read from the host's task origin by the generate context's run id (workloadOfOrigin, covering direct, delegated, scheduled), and the harness is the accessToken path. Limit: the run-id to workload wiring is asserted at the plan level; the capability allows both workloads, so the host-level result is not observable."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "host-eligibility.test.ts asserts decide() equals dispatch() in every matrix cell and 'removing an entitlement' tests hold the lookup and the credential read behind deferred barriers (zero provider calls); chatgpt-plan.test.ts 'a selection spent between discovery and dispatch' holds the token read, records a failure from a second host over the same store, and sees zero client calls and zero API key requests; codex-host.test.ts shows a refused plan never becomes an API key"
+      "evidence": "chatgpt-host-wiring.test.ts drives a real generate through startHost: after a plan failure records the spent selection, the function discovered earlier makes no further plan request, rows go unavailable, no key is tried. Also the stream-path barrier test, the harness allow and deny test, and the existing between-discovery-and-dispatch test."
     }
   ]
 }
