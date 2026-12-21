@@ -284,7 +284,7 @@ describe('ListDetail', () => {
     );
   });
 
-  test('J and K move the cursor and focus, activation opens, and the URL follows', async () => {
+  test('J and K move the cursor and focus, Enter opens, and the URL follows', async () => {
     const location = memoryLocation();
     const onSelectedKeyChange = mock();
     const { container } = render(ListDetailFixture, {
@@ -310,8 +310,11 @@ describe('ListDetail', () => {
     expect(document.activeElement).toBe(primaryOf(container, 'beta'));
 
     expect(detailText(container)).toContain('Nothing selected');
-    // Happy DOM does not synthesize native clicks from keyboard events; browser coverage exercises Enter.
-    await fireEvent.click(document.activeElement!);
+    const activate = mock();
+    document.activeElement!.addEventListener('click', activate);
+    const uncancelled = await fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+    expect(uncancelled).toBe(false);
+    expect(activate).toHaveBeenCalledTimes(1);
     await tick();
 
     expect(detailText(container)).toBe('Beta chat detail');
