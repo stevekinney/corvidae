@@ -1,27 +1,11 @@
 import { describeExampleMounts } from '@lostgradient/component-tooling/test/example-mounts.ts';
 import { expectSharedGroupLabelTypography } from '@lostgradient/component-tooling/test/group-label-typography.test-support.ts';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { tick } from 'svelte';
 
 await describeExampleMounts(import.meta.dirname);
 
-Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-  value: function () {
-    this.setAttribute('open', '');
-  },
-  configurable: true,
-  writable: true,
-});
-Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-  value: function () {
-    this.removeAttribute('open');
-    this.dispatchEvent(new Event('close'));
-  },
-  configurable: true,
-  writable: true,
-});
-
-const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
+const { render, fireEvent } = await import('@testing-library/svelte');
 const { default: GroupedExample } =
   await import('./command-palette/examples/grouped.example.svelte');
 const { default: SearchExample } =
@@ -30,11 +14,6 @@ const { default: BasicExample } =
   await import('./click-away-listener/examples/basic.example.svelte');
 const { default: JsonDiffViewer } =
   await import('@lostgradient/json-diff-viewer/components/json-diff-viewer/json-diff-viewer.svelte');
-
-afterEach(() => {
-  cleanup();
-  document.body.replaceChildren();
-});
 
 test('the grouped palette example uses the shared label for each named group', async () => {
   const { getByRole } = render(GroupedExample);
