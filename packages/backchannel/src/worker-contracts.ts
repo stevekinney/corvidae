@@ -1,4 +1,8 @@
-import { parseStrict, type WorkerContractParseResult } from './worker-contract-parse.ts';
+import {
+  parseStrict,
+  parseStrictText,
+  type WorkerContractParseResult,
+} from './worker-contract-parse.ts';
 import {
   WorkerHeartbeatResponseSchema,
   WorkerHeartbeatSchema,
@@ -65,6 +69,47 @@ export function parseWorkerSessionRecord(
   input: unknown,
 ): WorkerContractParseResult<WorkerSessionRecord> {
   return parseStrict(WorkerSessionRecordSchema, input);
+}
+
+/** Parses registration request JSON text, refusing a repeated key at any depth. */
+export function parseWorkerRegistrationRequestText(
+  text: string,
+): WorkerContractParseResult<WorkerRegistrationRequest> {
+  return parseStrictText(WorkerRegistrationRequestSchema, text);
+}
+
+/** Parses registration response JSON text, refusing a repeated key at any depth. */
+export function parseWorkerRegistrationResponseText(
+  text: string,
+): WorkerContractParseResult<WorkerRegistrationResponse> {
+  return parseStrictText(WorkerRegistrationResponseSchema, text);
+}
+
+/** Parses heartbeat JSON text, refusing a repeated key at any depth. */
+export function parseWorkerHeartbeatText(text: string): WorkerContractParseResult<WorkerHeartbeat> {
+  return parseStrictText(WorkerHeartbeatSchema, text);
+}
+
+/** Parses heartbeat response JSON text, refusing a repeated key at any depth. */
+export function parseWorkerHeartbeatResponseText(
+  text: string,
+): WorkerContractParseResult<WorkerHeartbeatResponse> {
+  return parseStrictText(WorkerHeartbeatResponseSchema, text);
+}
+
+/** Parses session record JSON text, refusing a repeated key at any depth. */
+export function parseWorkerSessionRecordText(
+  text: string,
+): WorkerContractParseResult<WorkerSessionRecord> {
+  return parseStrictText(WorkerSessionRecordSchema, text);
+}
+
+/**
+ * Reports whether the control plane accepted an activity for a Worker. A scheduler asks this, not
+ * the Worker's claims: a claimed activity the server did not accept is not routable.
+ */
+export function isWorkerActivityAccepted(record: WorkerSessionRecord, name: string): boolean {
+  return record.accepted.activities.includes(name);
 }
 
 /**

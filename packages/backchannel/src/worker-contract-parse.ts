@@ -19,6 +19,8 @@ export type WorkerContractIssueCode =
   | 'invalid_version'
   | 'unsupported_version'
   | 'unknown_key'
+  | 'duplicate_key'
+  | 'malformed_json'
   | 'duplicate'
   | 'out_of_range'
   | 'too_long'
@@ -148,4 +150,72 @@ export function parseStrict<Schema extends z.ZodType>(
     path: issue.path.filter((segment): segment is string | number => typeof segment !== 'symbol'),
   }));
   return { ok: false, issues };
+}
+
+const MAXIMUM_TEXT_LENGTH = 262_144;
+
+type ObjectFrame = { keys: Set<string> | undefined; expectKey: boolean };
+
+/** Finds the closing quote of the string that opens at `start`, honouring backslash escapes. */
+function endOfString(text: string, start: number): number {
+  let index = start + 1;
+  while (index < text.length && text[index] !== '"') index += text[index] === '\\' ? 2 : 1;
+  return index;
+}
+
+/** Reports whether a syntactically valid JSON text repeats a key inside any one object. */
+function hasDuplicateKey(text: string): boolean {
+  const stack: ObjectFrame[] = [];
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (character === '"') {
+      const end = endOfString(text, index);
+      if (repeatsKey(stack.at(-1), text.slice(index, end + 1))) return true;
+      index = end;
+    } else {
+      trackStructure(stack, character);
+    }
+  }
+  return false;
+}
+
+function trackStructure(stack: ObjectFrame[], character: string | undefined): void {
+  if (character === '{') stack.push({ keys: new Set(), expectKey: true });
+  else if (character === '[') stack.push({ keys: undefined, expectKey: false });
+  else if (character === '}' || character === ']') stack.pop();
+  else if (character === ',') {
+    const top = stack.at(-1);
+    if (top?.keys) top.expectKey = true;
+  }
+}
+
+/** Records a string literal as a key when one is expected, and reports a key seen twice. */
+function repeatsKey(top: ObjectFrame | undefined, literal: string): boolean {
+  if (!top?.keys || !top.expectKey) return false;
+  const key = JSON.parse(literal) as string;
+  if (top.keys.has(key)) return true;
+  top.keys.add(key);
+  top.expectKey = false;
+  return false;
+}
+
+/**
+ * Parses JSON text. `JSON.parse` keeps only the last of two equal keys, so a duplicate would
+ * silently change meaning; this refuses one at any depth before it parses.
+ */
+export function parseStrictText<Schema extends z.ZodType>(
+  schema: Schema,
+  text: unknown,
+): WorkerContractParseResult<z.output<Schema>> {
+  if (typeof text !== 'string' || text.length > MAXIMUM_TEXT_LENGTH) {
+    return { ok: false, issues: [{ code: 'malformed_json', path: [] }] };
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return { ok: false, issues: [{ code: 'malformed_json', path: [] }] };
+  }
+  if (hasDuplicateKey(text)) return { ok: false, issues: [{ code: 'duplicate_key', path: [] }] };
+  return parseStrict(schema, value);
 }

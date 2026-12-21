@@ -56,6 +56,25 @@ export const temporalRegistrationRequest = {
   connections: [],
 } as const satisfies WorkerRegistrationRequest;
 
+/**
+ * The runtime identity Weft reports, typed structurally from `WorkerRuntimeIdentity`
+ * (`packages/weft/src/worker/manifest/types.ts`), which this package must not import. Weft sends an
+ * empty `version` on a runtime that exposes none, such as a browser or edge worker.
+ */
+const weftBrowserRuntime = { name: 'browser', version: '' } as const satisfies {
+  readonly name: string;
+  readonly version: string;
+};
+
+/** A Weft browser-worker registration, whose runtime has no version. */
+export const weftBrowserRegistrationRequest = {
+  ...weftRegistrationRequest,
+  workerId: 'worker-weft-browser-1',
+  runtime: weftBrowserRuntime,
+  capabilities: [],
+  connections: [],
+} as const satisfies WorkerRegistrationRequest;
+
 /** What the control plane answers to the Weft request: model access is granted, cancellation is not decided. */
 export const acceptedRegistrationResponse = {
   version: 1,
@@ -67,6 +86,7 @@ export const acceptedRegistrationResponse = {
   supersedesGeneration: 2,
   acceptedActivities: ['sendEmail'],
   concurrency: 8,
+  verifiedConnections: [{ scope: 'scope-main', id: 'model-connection-1' }],
   capabilityGrants: [{ capability: 'model-access', decision: 'granted' }],
   heartbeat: { intervalMilliseconds: 10_000, freshnessMilliseconds: 30_000 },
   registeredAt: 1_778_608_949_187,
@@ -99,6 +119,11 @@ export const sessionRecord = {
   lastSequence: 4,
   heartbeat: { intervalMilliseconds: 10_000, freshnessMilliseconds: 30_000 },
   grants: [{ capability: 'model-access', decision: 'granted' }],
+  accepted: {
+    activities: ['sendEmail'],
+    concurrency: 8,
+    verifiedConnections: [{ scope: 'scope-main', id: 'model-connection-1' }],
+  },
   claims: {
     engine: weftRegistrationRequest.engine,
     runtime: weftRegistrationRequest.runtime,
@@ -114,6 +139,7 @@ export const sessionRecord = {
 /** Every canonical example, for the sentinel scan and the documentation. */
 export const canonicalExamples = {
   weftRegistrationRequest,
+  weftBrowserRegistrationRequest,
   temporalRegistrationRequest,
   acceptedRegistrationResponse,
   heartbeat,

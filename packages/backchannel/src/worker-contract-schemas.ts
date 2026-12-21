@@ -78,10 +78,10 @@ const identifierSchema = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/)
   .refine((value) => !looksSecretShaped(value), { message: SECRET });
 
-function textSchema(maximum: number) {
+function textSchema(maximum: number, minimum = 1) {
   return z
     .string()
-    .min(1)
+    .min(minimum)
     .max(maximum)
     .refine((value) => !hasControlCharacter(value), { message: 'invalid_value' })
     .refine((value) => !looksSecretShaped(value), { message: SECRET })
@@ -92,7 +92,7 @@ const activityNameSchema = z
   .string()
   .min(1)
   .max(128)
-  .regex(/^[A-Za-z][A-Za-z0-9_.-]*$/)
+  .regex(/^[A-Za-z][A-Za-z0-9_-]*(?:[.:/][A-Za-z0-9_-]+)*$/)
   .refine((value) => !looksSecretShaped(value), { message: SECRET });
 
 const digestSchema = z.string().regex(/^sha256:[0-9a-f]{64}$/);
@@ -132,9 +132,13 @@ const engineSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
+const referenceSchema = z.strictObject({ scope: identifierSchema, id: identifierSchema });
+const referenceKey = (reference: { scope: string; id: string }) =>
+  JSON.stringify([reference.scope, reference.id]);
+
 const connectionSchema = z.strictObject({
   kind: z.enum(['model', 'harness']),
-  reference: z.strictObject({ scope: identifierSchema, id: identifierSchema }),
+  reference: referenceSchema,
   summary: z.strictObject({
     label: textSchema(128),
     availability: z.enum(['available', 'unavailable', 'unknown']),
@@ -143,7 +147,7 @@ const connectionSchema = z.strictObject({
 
 const claimFields = {
   engine: engineSchema,
-  runtime: z.strictObject({ name: textSchema(64), version: textSchema(64) }),
+  runtime: z.strictObject({ name: textSchema(64), version: textSchema(64, 0) }),
   sdkVersion: textSchema(64),
   deployment: z.strictObject({
     name: textSchema(128),
@@ -200,6 +204,7 @@ export const WorkerRegistrationResponseSchema = z
       supersedesGeneration: generationSchema.optional(),
       acceptedActivities: uniqueArray(activityNameSchema, MAXIMUM_ACTIVITIES, (name) => name),
       concurrency: concurrencySchema,
+      verifiedConnections: uniqueArray(referenceSchema, MAXIMUM_CONNECTIONS, referenceKey),
       capabilityGrants: grantsSchema,
       heartbeat: heartbeatPolicySchema,
       registeredAt: timestampSchema,
@@ -265,8 +270,10 @@ export const WorkerHeartbeatResponseSchema = z.discriminatedUnion('outcome', [
 
 /**
  * The control plane's record of one registered Worker generation. Server-owned fields (`scope`,
- * `registeredAt`, `lastSeenAt`, `lastSequence`, `lifecycle`, `grants`) are separate from the
- * Worker's `claims`, which stay advisory.
+ * `registeredAt`, `lastSeenAt`, `lastSequence`, `lifecycle`, `grants`, `accepted`) are separate
+ * from the Worker's `claims`, which stay advisory. A scheduler reads `accepted`, never `claims`:
+ * the accepted activities are a subset of the claimed ones, and the accepted concurrency never
+ * exceeds the claim.
  */
 export const WorkerSessionRecordSchema = z
   .strictObject({
@@ -290,9 +297,34 @@ export const WorkerSessionRecordSchema = z
       .optional(),
     heartbeat: heartbeatPolicySchema,
     grants: grantsSchema,
+    accepted: z.strictObject({
+      activities: uniqueArray(activityNameSchema, MAXIMUM_ACTIVITIES, (name) => name),
+      concurrency: concurrencySchema,
+      verifiedConnections: uniqueArray(referenceSchema, MAXIMUM_CONNECTIONS, referenceKey),
+    }),
     claims: z.strictObject(claimFields),
   })
-  .refine((record) => record.lastSeenAt >= record.registeredAt, { message: 'invalid_value' });
+  .refine((record) => record.lastSeenAt >= record.registeredAt, { message: 'invalid_value' })
+  .refine(
+    ({ accepted, claims }) => {
+      const claimed = new Set(claims.activities);
+      return accepted.activities.every((name) => claimed.has(name));
+    },
+    { message: 'invalid_value', path: ['accepted', 'activities'] },
+  )
+  .refine(({ accepted, claims }) => accepted.concurrency <= claims.concurrency, {
+    message: 'invalid_value',
+    path: ['accepted', 'concurrency'],
+  })
+  .refine(
+    ({ accepted, claims }) => {
+      const claimed = new Set(claims.connections.map(({ reference }) => referenceKey(reference)));
+      return accepted.verifiedConnections.every((reference) =>
+        claimed.has(referenceKey(reference)),
+      );
+    },
+    { message: 'invalid_value', path: ['accepted', 'verifiedConnections'] },
+  );
 
 /** One control-plane decision about one capability. Absence of a decision is not a grant. */
 export type WorkerCapabilityGrant = z.infer<typeof grantSchema>;

@@ -3,12 +3,16 @@ import { describe, expect, test } from 'bun:test';
 import {
   applyWorkerHeartbeat,
   evaluateWorkerFreshness,
+  isWorkerActivityAccepted,
   isWorkerCapabilityGranted,
   parseWorkerHeartbeat,
   parseWorkerHeartbeatResponse,
+  parseWorkerHeartbeatText,
   parseWorkerRegistrationRequest,
+  parseWorkerRegistrationRequestText,
   parseWorkerRegistrationResponse,
   parseWorkerSessionRecord,
+  parseWorkerSessionRecordText,
   planWorkerRegistration,
   supersedeWorkerSession,
   type WorkerContractIssueCode,
@@ -22,6 +26,7 @@ import {
   heartbeat,
   sessionRecord,
   temporalRegistrationRequest,
+  weftBrowserRegistrationRequest,
   weftRegistrationRequest,
 } from './worker-contracts.test-support.ts';
 
@@ -51,6 +56,8 @@ interface Payload {
   heartbeat?: unknown;
   capabilityGrants?: unknown;
   sequence?: unknown;
+  accepted?: unknown;
+  verifiedConnections?: unknown;
 }
 
 function clone<Value>(value: Value): Value {
@@ -630,8 +637,162 @@ describe('generation and sequence', () => {
         request: { workerId: 'worker-other', resumeGeneration: 3 },
         current,
         highWaterGeneration: 3,
-      }).resumed,
-    ).toBe(false);
+      }),
+    ).toEqual({ generation: 4, supersedesGeneration: 3, resumed: false });
+  });
+});
+
+describe('server-authoritative acceptance', () => {
+  test('a scheduler reads accepted activities and concurrency, not the claims', () => {
+    const parsed = record();
+    expect(parsed.claims.activities).toContain('chargeCard');
+    expect(isWorkerActivityAccepted(parsed, 'sendEmail')).toBe(true);
+    expect(isWorkerActivityAccepted(parsed, 'chargeCard')).toBe(false);
+    expect(parsed.accepted.concurrency).toBe(8);
+    expect(parsed.claims.concurrency).toBe(10);
+  });
+
+  test('an accepted activity outside the claims is rejected', () => {
+    const payload = mutable(sessionRecord);
+    (payload.accepted as Payload).activities = ['sendEmail', 'wireTransfer'];
+    const result = parseWorkerSessionRecord(payload);
+    expect(result).toEqual({
+      ok: false,
+      issues: [{ code: 'invalid_value', path: ['accepted', 'activities'] }],
+    });
+  });
+
+  test('an accepted concurrency above the claim is rejected, and equal is allowed', () => {
+    const above = mutable(sessionRecord);
+    (above.accepted as Payload)['concurrency'] = 11;
+    expect(parseWorkerSessionRecord(above)).toEqual({
+      ok: false,
+      issues: [{ code: 'invalid_value', path: ['accepted', 'concurrency'] }],
+    });
+    const equal = mutable(sessionRecord);
+    (equal.accepted as Payload)['concurrency'] = 10;
+    expect(parseWorkerSessionRecord(equal).ok).toBe(true);
+  });
+
+  test('a verified connection the Worker never claimed is rejected', () => {
+    const payload = mutable(sessionRecord);
+    (payload.accepted as Payload).verifiedConnections = [{ scope: 'scope-main', id: 'unclaimed' }];
+    expect(parseWorkerSessionRecord(payload)).toEqual({
+      ok: false,
+      issues: [{ code: 'invalid_value', path: ['accepted', 'verifiedConnections'] }],
+    });
+  });
+
+  test('accepted activities and verified connections reject duplicates and unknown keys', () => {
+    const duplicate = mutable(sessionRecord);
+    (duplicate.accepted as Payload).activities = ['sendEmail', 'sendEmail'];
+    expect(parseWorkerSessionRecord(duplicate).ok).toBe(false);
+    const extra = mutable(sessionRecord);
+    (extra.accepted as Payload)['grants'] = [];
+    expect(codes(parseWorkerSessionRecord(extra))).toEqual(['unknown_key']);
+    const response = mutable(acceptedRegistrationResponse);
+    response.verifiedConnections = [
+      { scope: 'scope-main', id: 'a' },
+      { scope: 'scope-main', id: 'a' },
+    ];
+    expect(codes(parseWorkerRegistrationResponse(response))).toEqual(['duplicate']);
+  });
+});
+
+describe('Weft runtimes without a version', () => {
+  test('a browser worker with an empty runtime version round-trips', () => {
+    const parsed = parseWorkerRegistrationRequest(clone(weftBrowserRegistrationRequest));
+    expect(parsed.ok && parsed.value.runtime).toEqual({ name: 'browser', version: '' });
+  });
+
+  test('an empty runtime name, sdk version or other label is still rejected', () => {
+    const name = mutable(weftBrowserRegistrationRequest);
+    (name.runtime as Payload).name = '';
+    expect(parseWorkerRegistrationRequest(name).ok).toBe(false);
+    const sdk = mutable(weftBrowserRegistrationRequest);
+    sdk['sdkVersion'] = '';
+    expect(parseWorkerRegistrationRequest(sdk).ok).toBe(false);
+    const long = mutable(weftBrowserRegistrationRequest);
+    (long.runtime as Payload).version = 'v'.repeat(65);
+    expect(codes(parseWorkerRegistrationRequest(long))).toContain('too_long');
+  });
+});
+
+describe('Temporal activity names', () => {
+  test('names with colons and slashes are accepted', () => {
+    for (const name of ['payments:charge', 'payments/charge', 'ns.payments:charge/v2']) {
+      const payload = mutable(temporalRegistrationRequest);
+      payload.activities = [name];
+      expect({ name, ok: parseWorkerRegistrationRequest(payload).ok }).toEqual({ name, ok: true });
+    }
+  });
+
+  test('separators cannot start, end, repeat or form a path', () => {
+    for (const name of [
+      ':charge',
+      'charge:',
+      'a::b',
+      'a//b',
+      'a/../b',
+      'a/./b',
+      '/charge',
+      'a b',
+    ]) {
+      const payload = mutable(temporalRegistrationRequest);
+      payload.activities = [name];
+      expect({ name, ok: parseWorkerRegistrationRequest(payload).ok }).toEqual({ name, ok: false });
+    }
+  });
+});
+
+describe('raw JSON text', () => {
+  test('a repeated key is rejected at the top level and at any depth, with a safe error', () => {
+    const cases = [
+      '{"version":1,"kind":"worker-heartbeat","generation":3,"generation":1}',
+      '{"version":1,"engine":{"kind":"weft","kind":"weft"}}',
+      '{"version":1,"connections":[{"summary":{"label":"a","label":"b"}}]}',
+      '{"version":1,"a":{"b":1},"a":{"b":1}}',
+      '{"version":1,"\\u0061":1,"a":2}',
+    ];
+    for (const text of cases) {
+      expect(parseWorkerHeartbeatText(text)).toEqual({
+        ok: false,
+        issues: [{ code: 'duplicate_key', path: [] }],
+      });
+    }
+  });
+
+  test('equal keys in different objects, and quoted text that resembles keys, are not duplicates', () => {
+    const text = JSON.stringify({ ...heartbeat, note: '{"a":1,"a":2}' });
+    expect(codes(parseWorkerHeartbeatText(text))).toEqual(['unknown_key']);
+    const sibling = JSON.stringify(mutable(weftRegistrationRequest));
+    expect(parseWorkerRegistrationRequestText(sibling).ok).toBe(true);
+    const sessionText = JSON.stringify(sessionRecord);
+    expect(parseWorkerSessionRecordText(sessionText).ok).toBe(true);
+  });
+
+  test('truncated, empty, non-text and oversized input is malformed', () => {
+    const complete = JSON.stringify(heartbeat);
+    for (const text of [complete.slice(0, -1), '', '{', '{"version":1,', 'nope']) {
+      expect(parseWorkerHeartbeatText(text)).toEqual({
+        ok: false,
+        issues: [{ code: 'malformed_json', path: [] }],
+      });
+    }
+    expect(codes(parseWorkerHeartbeatText(42 as unknown as string))).toEqual(['malformed_json']);
+    expect(codes(parseWorkerHeartbeatText(' '.repeat(262_145) + complete))).toEqual([
+      'malformed_json',
+    ]);
+  });
+
+  test('text that parses is validated like a value, and its errors echo nothing', () => {
+    expect(parseWorkerHeartbeatText(JSON.stringify(heartbeat)).ok).toBe(true);
+    const text = JSON.stringify({ ...heartbeat, version: 2, [sentinel]: sentinel });
+    const result = parseWorkerHeartbeatText(text);
+    expect(codes(result)).toEqual(['unsupported_version']);
+    expect(JSON.stringify(result)).not.toContain(sentinel);
+    const duplicate = parseWorkerHeartbeatText(`{"version":1,"${sentinel}":1,"${sentinel}":2}`);
+    expect(JSON.stringify(duplicate)).not.toContain(sentinel);
   });
 });
 

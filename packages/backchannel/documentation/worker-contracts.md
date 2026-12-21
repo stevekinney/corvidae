@@ -25,8 +25,9 @@ Version 1 has no minor version. Because unknown keys are rejected, an additive c
 | `installationId`, `bindingId` | control plane | The Worker echoes values it was paired with. |
 | `workerId` | Worker | Stable per Worker process family; the server keys on it. |
 | `engine`, `runtime`, `sdkVersion`, `deployment` | Worker | Yes. Diagnostics and routing hints; never an authorization. |
-| `activities` | Worker | A claim. The response's `acceptedActivities` is authoritative. |
-| `concurrency` | Worker | A claim. The response's `concurrency` is authoritative. |
+| `activities` | Worker | A claim. The response's `acceptedActivities` and the record's `accepted.activities` are authoritative, and a scheduler reads only those. |
+| `concurrency` | Worker | A claim. The response's `concurrency` and the record's `accepted.concurrency` are authoritative, and never exceed the claim. |
+| `acceptedActivities`, `accepted.activities`, `accepted.concurrency`, `verifiedConnections`, `accepted.verifiedConnections` | control plane | No. The record rejects an accepted activity or connection the Worker did not claim, and an accepted concurrency above the claim. |
 | `capabilities` | Worker | A declaration of what the Worker can do, never a grant. |
 | `connections` | Worker | Opaque scoped references and safe summaries; the server verifies each reference. |
 | `resumeGeneration` | Worker | An echo; the server proves or ignores it. |
@@ -49,7 +50,7 @@ Connections reference a model or a harness by `{ scope, id }` and describe it wi
 | `engine.protocolVersion` | `register.protocolVersion` | Not applicable. |
 | `engine.manifestDigest` | `registerAck.acceptedManifestDigest` shape (`sha256:` and 64 hex digits) | Not applicable. |
 | `engine.namespace`, `taskQueue` | The queue comes from the worker-stream URL, so the server assigns it. | Worker options `namespace` and `taskQueue`. |
-| `runtime`, `sdkVersion` | `manifest.runtime`, `manifest.sdkVersion` | Process runtime and SDK package version. |
+| `runtime`, `sdkVersion` | `manifest.runtime`, `manifest.sdkVersion`. A browser or edge worker sends `runtime.version: ""`, which the contract allows for that one field. | Process runtime and SDK package version. |
 | `deployment.name`, `buildId` | `manifest.deployment.name`, `manifest.deployment.buildId` | Service name and the Worker build identifier. |
 | `deployment.artifactDigest` | `manifest.deployment.artifactDigest` | Optional build digest. |
 | `activities` | Derived from `manifest.workflows[*].activities` keys. | Registered activity type names. |
@@ -67,6 +68,8 @@ Where the contract differs from Weft today, an adapter bridges the gap, not the 
 - The Temporal Cloud namespace form is `name.account`. A host that does not want to reveal its account sends the name alone; the binding is the authority for the full namespace.
 
 ## Registration, generations and replacement
+
+Supersession is per installation. An installation has one live generation at a time, and the generation counter belongs to the installation. The `workerId` is the resume key: a different `workerId` can never resume, and its registration supersedes the installation's live record just as a restart of the same Worker does.
 
 A registration gets a generation from `planWorkerRegistration`. A Worker that echoes `resumeGeneration` equal to its live record's generation, with the same `workerId`, resumes: the generation and the sequence continue. Any other registration takes `highWaterGeneration + 1`, reports `supersedesGeneration` when it replaces a live record, and starts its sequence at zero. The control plane then marks the old record `superseded` with `supersedeWorkerSession`. A generation is never reused, even after the old record is removed.
 
@@ -91,8 +94,9 @@ An accepted heartbeat changes only `lastSequence`, `lastSeenAt` and `lastObserve
 Each `parseWorker*` function returns `{ ok: true, value }` or `{ ok: false, issues }`. An issue is a closed code and a path of schema-defined keys. It never contains an input value or an input key.
 
 - Input is copied from own enumerable data properties first. Inherited fields, accessors, symbols, class instances, array extras, deep or oversized input and non-finite numbers are refused as `unsafe_shape`.
-- Unknown keys, duplicates, out-of-range numbers, over-long strings and over-long arrays are refused.
-- Strings that look like a credential (a known token prefix, a `Bearer` header, a JWT, a long opaque run or a URL) are refused as `secret_shaped`. Strings that look like a local path are refused as `local_path`. Activity names are names, never command lines.
+- Unknown keys, duplicates inside arrays, out-of-range numbers, over-long strings and over-long arrays are refused.
+- A parsed object cannot show a repeated key, because `JSON.parse` keeps the last one. To refuse a repeated key at any depth, parse the raw text with the `parseWorker*Text` entries (`parseWorkerRegistrationRequestText` and its siblings). They return `duplicate_key` or `malformed_json` and then apply the same validation. Text longer than 262,144 characters is `malformed_json`.
+- Strings that look like a credential (a known token prefix, a `Bearer` header, a JWT, a long opaque run or a URL) are refused as `secret_shaped`. Strings that look like a local path are refused as `local_path`. Activity names are names, never command lines: letters, digits, `_` and `-` in segments joined by single `.`, `:` or `/` (for example `payments:charge`), at most 128 characters.
 
 ## Examples
 
@@ -168,6 +172,7 @@ The control plane granted `model-access`, decided nothing about `cancellation` (
   "supersedesGeneration": 2,
   "acceptedActivities": ["sendEmail"],
   "concurrency": 8,
+  "verifiedConnections": [{ "scope": "scope-main", "id": "model-connection-1" }],
   "capabilityGrants": [{ "capability": "model-access", "decision": "granted" }],
   "heartbeat": { "intervalMilliseconds": 10000, "freshnessMilliseconds": 30000 },
   "registeredAt": 1778608949187
