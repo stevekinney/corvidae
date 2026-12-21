@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3338",
+  "branch": "steve/iw-packing-0935",
+  "checkedAt": "92eb32064772c6b180648d348283a270ff5b9321",
+  "briefVersion": "7b571223a34a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3338 AC1",
+      "status": "met-on-branch",
+      "evidence": "On f6e1a237 the two raw archives diverged at byte 979648. On 92eb3206 independent fresh staging roots yielded 8,613 files each with identical SHA-256 6e4ca388ce5831ed8e0be3a17cc3c45c98e7eecb6bd91fe8b35bec02eaf44d5e. Raw cmp exited 0."
+    },
+    {
+      "id": "COR-3338 AC2",
+      "status": "met-on-branch",
+      "evidence": "The isolated consumer regression caught a random staging path in index.js on the original packer. It passed on the corrected packer with 774 assertions in the focused check and no emitted temporary path."
+    },
+    {
+      "id": "COR-3338 AC3",
+      "status": "met-on-branch",
+      "evidence": "The release, isolated Cinder and Armorer consumer and foundation vendoring suites passed all 29 tests with 851 assertions. Strict publint and the existing esm-only attw invocation both exited 0."
+    }
+  ]
+}
