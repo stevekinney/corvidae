@@ -189,14 +189,19 @@ async function findHeroHeading(name: string): Promise<HTMLHeadingElement> {
 
 describe('component-page live reload', () => {
   /** An `EventSource` that records the address and event names the page asked for. */
-  function installRecordingEventSource(): { urls: string[]; registeredNames: string[] } {
-    const recorded = { urls: [] as string[], registeredNames: [] as string[] };
+  function installRecordingEventSource() {
+    const recorded = {
+      urls: [] as string[],
+      registeredNames: [] as string[],
+      handlers: new Map<string, EventListener>(),
+    };
     class RecordingEventSource {
       constructor(url: string) {
         recorded.urls.push(url);
       }
-      addEventListener(name: string): void {
+      addEventListener(name: string, handler: EventListener): void {
         recorded.registeredNames.push(name);
+        recorded.handlers.set(name, handler);
       }
       removeEventListener(): void {}
       close(): void {}
@@ -232,6 +237,21 @@ describe('component-page live reload', () => {
     expect(recorded.urls).toEqual(['/events']);
     expect(recorded.registeredNames).toContain('reload');
     expect(recorded.registeredNames).toContain('shell-reload');
+    unmount();
+  });
+
+  test('shows a refresh failure while retaining the current page', async () => {
+    const recorded = installRecordingEventSource();
+    advertiseStream();
+    const { unmount } = render(ComponentPage, { props: { sidebarComponents: ['button'] } });
+    await tick();
+    recorded.handlers.get('refresh-error')?.(
+      new MessageEvent('refresh-error', { data: JSON.stringify('invalid metadata') }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain('invalid metadata'),
+    );
+    expect(document.querySelector('[data-component-page]')).not.toBeNull();
     unmount();
   });
 

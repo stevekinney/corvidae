@@ -51,6 +51,7 @@ import { readEnvironmentConfiguration } from './environment-configuration.ts';
 import {
   hasPendingRebuild,
   invalidateCachesForChange,
+  seedTypeSourceSnapshots,
   setViewRefresher,
   startWatcher,
   waitForPendingRebuild,
@@ -111,14 +112,21 @@ export const PORT = resolvePreferredPort();
 let startupReady = true;
 const liveSchemas = new Map<string, JsonValue>();
 const liveExamples = new Map<string, JsonValue>();
+const liveManifests = new Map<string, ComponentManifest>();
+const liveExampleMetadata = new Map<
+  string,
+  Awaited<ReturnType<typeof loadExampleMetadataUncached>>
+>();
 let dependencyIndex: Map<string, Set<string>> | null = null;
 let refreshQueue: Promise<void> = Promise.resolve();
+let viewEpoch = 0;
 
 function refreshChangedViews(
   change: { paths: ReadonlySet<string>; unknown: boolean },
   generation: number,
 ): Promise<void> {
-  const refresh = refreshQueue.then(() => performRefreshChangedViews(change, generation));
+  const epoch = viewEpoch;
+  const refresh = refreshQueue.then(() => performRefreshChangedViews(change, generation, epoch));
   refreshQueue = refresh.catch(() => {});
   return refresh;
 }
@@ -126,16 +134,27 @@ function refreshChangedViews(
 async function performRefreshChangedViews(
   change: { paths: ReadonlySet<string>; unknown: boolean },
   generation: number,
+  epoch: number,
 ): Promise<void> {
   const definitions = await discoverComponentDefinitions();
   dependencyIndex ??= await componentDependencyIndex(definitions, REPOSITORY_ROOT);
   const roots = [...new Set(definitions.flatMap((definition) => definition.source.exampleRoots()))];
   const affected = classifyComponentChanges(change.paths, change.unknown, dependencyIndex, roots);
+  const syntaxChecker = new Bun.Transpiler({ loader: 'ts' });
+  for (const path of change.paths) {
+    if (!path.endsWith('.ts')) continue;
+    const file = Bun.file(path);
+    if (await file.exists()) syntaxChecker.transformSync(await file.text());
+  }
+  if (affected.unknown)
+    process.stdout.write('[playground] Unknown change; refreshing all component facts.\n');
   const names = affected.unknown
     ? definitions.map((definition) => definition.name)
     : [...affected.owners];
   const schemas = new Map(liveSchemas);
   const examples = new Map(liveExamples);
+  const exampleMetadata = new Map(liveExampleMetadata);
+  if ([...affected.other].some((path) => path.endsWith('.css'))) exampleMetadata.clear();
   const updated = new Map<string, ComponentManifest>();
   const nextIndex = new Map([...dependencyIndex].map(([path, owners]) => [path, new Set(owners)]));
   for (const name of names) {
@@ -162,8 +181,54 @@ async function performRefreshChangedViews(
     if (!definition) {
       throw new Error(`Unknown example owner ${name}`);
     }
+    const previousMetadata = exampleMetadata.get(name);
+    if (previousMetadata) {
+      const allScenarios = await discoverExamples(name);
+      const entries = new Map(
+        previousMetadata.examples.map((example) => [example.scenario, example]),
+      );
+      for (const scenario of scenarios) {
+        if (!allScenarios.includes(scenario)) entries.delete(scenario);
+        else
+          entries.set(scenario, {
+            scenario,
+            ...(await readExampleMetadata(examplePath(definition.source, name, scenario))),
+          });
+      }
+      const componentStylesheetUrl = documentationComponentStylesheetUrl(definition.source, name);
+      const componentStylesheetUrls = [
+        ...documentationExampleStylesheetUrls(definition.source, name, allScenarios),
+        ...(componentStylesheetUrl === null ? [] : [componentStylesheetUrl]),
+      ].filter((url, index, urls) => urls.indexOf(url) === index);
+      exampleMetadata.set(name, {
+        componentStylesheetUrls,
+        examples: allScenarios.map((scenario) => {
+          const entry = entries.get(scenario);
+          if (!entry) throw new Error(`Missing example metadata for ${name}/${scenario}`);
+          return entry;
+        }),
+      });
+    }
     const path = join(dirname(definition.source.manifestPath), name, 'examples.json');
-    const current = examples.get(name) ?? (await Bun.file(path).json());
+    const stored = Bun.file(path);
+    const current = examples.has(name)
+      ? examples.get(name)
+      : (await stored.exists())
+        ? await stored.json()
+        : null;
+    if (current === null) {
+      const value =
+        readExecutableExamples(
+          dirname(definition.filePath),
+          name,
+          definition.importPath,
+          '../../../../packages/component-tooling/src/schemas/examples.schema.json',
+          dirname(examplePath(definition.source, name, [...scenarios][0]!)),
+        ) ?? null;
+      if (!isJsonValue(value)) throw new Error(`Invalid examples for ${name}`);
+      examples.set(name, value);
+      continue;
+    }
     if (
       !isJsonValue(current) ||
       !current ||
@@ -192,26 +257,41 @@ async function performRefreshChangedViews(
       };
     }
     const value = structural
-      ? readExecutableExamples(
+      ? (readExecutableExamples(
           dirname(definition.filePath),
           name,
           definition.importPath,
           String(current['$schema']),
           dirname(examplePath(definition.source, name, [...scenarios][0]!)),
-        )
+        ) ?? null)
       : { ...current, examples: entries };
     if (!isJsonValue(value)) throw new Error(`Invalid examples for ${name}`);
     examples.set(name, value);
   }
-  if (generation !== getRebuildGeneration() || hasPendingRebuild()) return;
+  if (epoch !== viewEpoch || generation !== getRebuildGeneration() || hasPendingRebuild()) return;
   dependencyIndex = nextIndex;
   liveSchemas.clear();
   for (const [name, schema] of schemas) liveSchemas.set(name, schema);
   liveExamples.clear();
   for (const [name, value] of examples) liveExamples.set(name, value);
-  if (manifestCache !== null)
-    setManifestCache(manifestCache.map((manifest) => updated.get(manifest.kebabName) ?? manifest));
+  liveExampleMetadata.clear();
+  for (const [name, value] of exampleMetadata) liveExampleMetadata.set(name, value);
+  if (manifestCache !== null) {
+    const active = new Set(definitions.map((definition) => definition.name));
+    const manifests = manifestCache
+      .filter((manifest) => active.has(manifest.kebabName))
+      .map((manifest) => updated.get(manifest.kebabName) ?? manifest);
+    const existing = new Set(manifests.map((manifest) => manifest.kebabName));
+    for (const [name, manifest] of updated) if (!existing.has(name)) manifests.push(manifest);
+    setManifestCache(
+      manifests.toSorted((left, right) => left.kebabName.localeCompare(right.kebabName)),
+    );
+    for (const name of componentManifestCache.keys())
+      if (!active.has(name)) componentManifestCache.delete(name);
+    for (const name of liveManifests.keys()) if (!active.has(name)) liveManifests.delete(name);
+  }
   for (const [name, manifest] of updated) componentManifestCache.set(name, manifest);
+  for (const [name, manifest] of updated) liveManifests.set(name, manifest);
 }
 const SOCIAL_IMAGE_FILE = join(PLAYGROUND_ROOT, 'src', 'assets', 'social.png');
 const MEDIA_ROUTE_PATTERN = /^\/media\/([a-z0-9-]+\.(?:mp3|mp4|jpg))$/;
@@ -278,6 +358,8 @@ async function getManifests(): Promise<ComponentManifest[]> {
 async function readComponentDefinition(
   definition: DiscoveredComponent,
 ): Promise<ComponentManifest> {
+  const live = liveManifests.get(definition.name);
+  if (live !== undefined && isLiveReloadAdvertised()) return live;
   const [manifest] = await readPreparedComponentFacts([definition]);
   if (manifest === undefined) throw new Error(`Missing prepared component ${definition.name}`);
   return manifest;
@@ -292,7 +374,16 @@ async function readComponentDefinition(
 export async function readComponentDefinitions(
   definitions: readonly DiscoveredComponent[],
 ): Promise<ComponentManifest[]> {
-  const manifests = await readPreparedComponentFacts(definitions);
+  const prepared = isLiveReloadAdvertised()
+    ? definitions.filter((definition) => !liveManifests.has(definition.name))
+    : definitions;
+  const manifests = await readPreparedComponentFacts(prepared);
+  if (isLiveReloadAdvertised()) {
+    for (const definition of definitions) {
+      const live = liveManifests.get(definition.name);
+      if (live) manifests.push(live);
+    }
+  }
   return manifests.toSorted((left, right) => left.kebabName.localeCompare(right.kebabName));
 }
 
@@ -324,6 +415,17 @@ async function getStandaloneManifests(): Promise<ComponentManifest[]> {
 }
 
 async function loadExampleMetadata(componentName: string) {
+  if (!isLiveReloadAdvertised()) return loadExampleMetadataUncached(componentName);
+  const cached = liveExampleMetadata.get(componentName);
+  if (cached) return cached;
+  const generation = getRebuildGeneration();
+  const result = await loadExampleMetadataUncached(componentName);
+  if (generation === getRebuildGeneration() && !hasPendingRebuild())
+    liveExampleMetadata.set(componentName, result);
+  return result;
+}
+
+async function loadExampleMetadataUncached(componentName: string) {
   const componentDefinition = await discoverComponentDefinition(componentName);
   const scenarios = await discoverExamples(componentName);
   const componentStylesheetUrl =
@@ -838,7 +940,13 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
   let watchers: FSWatcher[] = [];
 
   const dispose = createSharedDisposer(async () => {
+    viewEpoch += 1;
     setViewRefresher(null);
+    liveSchemas.clear();
+    liveExamples.clear();
+    liveManifests.clear();
+    liveExampleMetadata.clear();
+    dependencyIndex = null;
     advertiseLiveReload(false);
     for (const watcher of watchers) {
       watcher.close();
@@ -866,6 +974,12 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
     }
     process.stdout.write(`[playground] Listening at http://localhost:${actualPort}\n`);
 
+    viewEpoch += 1;
+    dependencyIndex = await componentDependencyIndex(
+      await discoverComponentDefinitions(),
+      REPOSITORY_ROOT,
+    );
+    seedTypeSourceSnapshots(dependencyIndex.keys());
     setViewRefresher(refreshChangedViews);
     watchers = startWatcher();
     advertiseLiveReload(true);

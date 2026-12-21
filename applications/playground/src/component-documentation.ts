@@ -438,13 +438,34 @@ export async function buildComponentDocumentation(
 ): Promise<ComponentDocumentationPayload> {
   const packageManifest =
     packageManifestOverride ?? (await loadPackageManifestForDocumentation(componentSource));
-  const entry = packageManifest.components.find((component) => component.id === componentName);
-  if (entry === undefined) {
+  const preparedEntry = packageManifest.components.find(
+    (component) => component.id === componentName,
+  );
+  if (preparedEntry === undefined) {
     throw new ComponentDocumentationError(
       'unknown-component',
       `Component "${componentName}" is not listed in ${componentSource.manifestPath}`,
     );
   }
+  const entry =
+    liveArtifacts?.examples === undefined
+      ? preparedEntry
+      : (() => {
+          const { examples: _examples, ...artifacts } = preparedEntry.artifacts;
+          return {
+            ...preparedEntry,
+            hasExamples: liveArtifacts.examples !== null,
+            artifacts:
+              liveArtifacts.examples === null
+                ? artifacts
+                : {
+                    ...artifacts,
+                    examples:
+                      preparedEntry.artifacts.examples ??
+                      preparedEntry.artifacts.schema.replace(/schema\.json$/, 'examples.json'),
+                  },
+          };
+        })();
 
   const readmeMarkdownPromise = readRequiredText(
     readmePath(componentSource, componentName),

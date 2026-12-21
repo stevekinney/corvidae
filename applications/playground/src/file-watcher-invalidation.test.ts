@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from 'bun:test';
+import { afterAll, describe, expect, it, spyOn } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
@@ -11,12 +11,15 @@ import {
 import {
   classifyPackageSourceChange,
   invalidateCachesForChange,
+  preservesDocumentBuild,
   scheduleRebuild,
+  seedTypeSourceSnapshots,
   setViewRefresher,
   startWatcher,
   waitForPendingRebuild,
 } from './file-watcher.ts';
-import { getRebuildGeneration } from './rebuild-generation.ts';
+import { getDocumentGeneration, getRebuildGeneration } from './rebuild-generation.ts';
+import { sseClients } from './sse-broadcast.ts';
 import { useSyntheticSources } from './synthetic-component-sources.test-support.ts';
 
 // The watcher watches the packages the playground documents, so these cases run it over the three
@@ -28,6 +31,27 @@ afterAll(() => restore());
 const documentedSources = componentSources();
 
 describe('invalidateCachesForChange', () => {
+  it('preserves document builds only when the emitted runtime code is unchanged', () => {
+    const path = join(synthetic.editor.packageRoot, 'watcher-types-fixture.types.ts');
+    try {
+      writeFileSync(path, 'export const value = 1; export type Label = string;');
+      seedTypeSourceSnapshots([path]);
+      writeFileSync(path, 'export const value = 1; export type Label = number;');
+      expect(preservesDocumentBuild({ paths: new Set([path]), unknown: false })).toBe(true);
+      writeFileSync(path, 'export type Label = number;');
+      expect(preservesDocumentBuild({ paths: new Set([path]), unknown: false })).toBe(false);
+      expect(
+        preservesDocumentBuild({
+          paths: new Set([path, join(synthetic.editor.packageRoot, 'view.svelte')]),
+          unknown: false,
+        }),
+      ).toBe(false);
+      expect(preservesDocumentBuild({ paths: new Set([path]), unknown: true })).toBe(false);
+    } finally {
+      rmSync(path, { force: true });
+      seedTypeSourceSnapshots([]);
+    }
+  });
   // A watched `components.json` edit adds a component or renames an export. If the
   // export names read before the edit survived the invalidation, the next page
   // bundle would write a shim for an export that no longer exists, or fail to find
@@ -108,6 +132,35 @@ describe('startWatcher with watch events that carry no filename', () => {
   // component, markdown, examples, and playground-source trees each already say how far a change
   // there reaches, so a missing name must widen the invalidation, never drop the event.
   type WatchCallback = (event: string, filename: string | null) => void;
+
+  it('reports a failed refresh and reloads when a valid edit repairs it', async () => {
+    const messages: string[] = [];
+    const controller = {
+      enqueue: (message: string) => messages.push(message),
+    } as ReadableStreamDefaultController<string>;
+    sseClients.add(controller);
+    const consoleError = spyOn(console, 'error').mockImplementation(() => {});
+    let fail = true;
+    setViewRefresher(async () => {
+      if (fail) throw new Error('invalid metadata');
+    });
+    try {
+      const documentGeneration = getDocumentGeneration();
+      scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'first.ts'));
+      await waitForPendingRebuild();
+      expect(messages).toEqual(['event: refresh-error\ndata: "invalid metadata"\n\n']);
+      expect(getDocumentGeneration()).toBe(documentGeneration);
+      fail = false;
+      scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'first.ts'));
+      await waitForPendingRebuild();
+      expect(messages.at(-1)).toBe('event: shell-reload\ndata: {}\n\n');
+      expect(getDocumentGeneration()).toBe(documentGeneration + 1);
+    } finally {
+      setViewRefresher(null);
+      sseClients.delete(controller);
+      consoleError.mockRestore();
+    }
+  });
 
   it('carries unsettled paths into a newer refresh', async () => {
     let release!: () => void;

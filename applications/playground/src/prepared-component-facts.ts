@@ -121,9 +121,12 @@ export function classifyComponentChanges(
       }
     }
     if (example) continue;
+    if (/\.(?:css|md)$/.test(path)) {
+      result.other.add(path);
+      continue;
+    }
     const owners = index.get(path);
     if (owners) for (const owner of owners) result.owners.add(owner);
-    else if (/\.(?:css|md)$/.test(path)) result.other.add(path);
     else result.unknown = true;
   }
   return result;

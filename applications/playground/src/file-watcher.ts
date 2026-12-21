@@ -1,4 +1,4 @@
-import { existsSync, watch, type FSWatcher } from 'node:fs';
+import { existsSync, readFileSync, watch, type FSWatcher } from 'node:fs';
 import { basename, dirname, join, posix, relative, resolve } from 'node:path';
 
 import { fixtureBuildPromiseByKey } from './build-artifacts-shared.ts';
@@ -8,8 +8,12 @@ import { resetPlaygroundStylesheetBuilds } from './documentation-styles.ts';
 import { clearFixtureBundleCaches } from './fixture-bundle.ts';
 import { clearManifestCaches } from './manifest-cache.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
-import { getRebuildGeneration, incrementRebuildGeneration } from './rebuild-generation.ts';
-import { triggerReload } from './sse-broadcast.ts';
+import {
+  getRebuildGeneration,
+  incrementDocumentGeneration,
+  incrementRebuildGeneration,
+} from './rebuild-generation.ts';
+import { reportRefreshError, triggerReload } from './sse-broadcast.ts';
 import { invalidateThemeBuilderBundles } from './theme-builder-bundle.ts';
 
 /**
@@ -58,7 +62,51 @@ export type InvalidatedChange = { paths: ReadonlySet<string>; unknown: boolean }
 let refreshViews: ((change: InvalidatedChange, generation: number) => Promise<void>) | null = null;
 const unsettledPaths = new Set<string>();
 let unsettledUnknown = false;
+let unsettledDocumentChange = false;
 const activeRefreshes = new Set<Promise<void>>();
+const typeSourceSnapshots = new Map<string, string>();
+const typeTranspiler = new Bun.Transpiler({ loader: 'ts', minifyWhitespace: true });
+
+/** Seed pre-edit source bytes so removing a runtime export is never mistaken for a type-only edit. */
+export function seedTypeSourceSnapshots(paths: Iterable<string>): void {
+  typeSourceSnapshots.clear();
+  for (const path of paths) {
+    if (!path.endsWith('.types.ts')) continue;
+    try {
+      typeSourceSnapshots.set(path, readFileSync(path, 'utf8'));
+    } catch {
+      /* Unknown files force a rebuild. */
+    }
+  }
+}
+
+export function preservesDocumentBuild(change: InvalidatedChange): boolean {
+  if (change.unknown) {
+    typeSourceSnapshots.clear();
+    return false;
+  }
+  let equivalent = change.paths.size > 0;
+  for (const path of change.paths) {
+    if (!path.endsWith('.types.ts')) {
+      equivalent = false;
+      continue;
+    }
+    const previous = typeSourceSnapshots.get(path);
+    try {
+      const current = readFileSync(path, 'utf8');
+      typeSourceSnapshots.set(path, current);
+      if (
+        previous === undefined ||
+        typeTranspiler.transformSync(previous) !== typeTranspiler.transformSync(current)
+      )
+        equivalent = false;
+    } catch {
+      typeSourceSnapshots.delete(path);
+      equivalent = false;
+    }
+  }
+  return equivalent;
+}
 
 export function setViewRefresher(refresher: typeof refreshViews): void {
   refreshViews = refresher;
@@ -99,10 +147,12 @@ export function scheduleRebuild(scope: ChangeScope, path?: string): void {
     pendingPaths.clear();
     pendingUnknownChange = false;
 
-    if (shellChanged) invalidateCachesForChange({ kind: 'shell' });
-    else if (componentsChanged) invalidateCachesForChange({ kind: 'components' });
+    const preserveDocuments = preservesDocumentBuild(change);
+    unsettledDocumentChange ||= !preserveDocuments;
+    if (shellChanged) invalidateCachesForChange({ kind: 'shell' }, true);
+    else if (componentsChanged) invalidateCachesForChange({ kind: 'components' }, true);
     else if (exampleNames.size > 0) {
-      invalidateCachesForChange({ kind: 'examples', names: exampleNames });
+      invalidateCachesForChange({ kind: 'examples', names: exampleNames }, true);
     }
     for (const path of change.paths) unsettledPaths.add(path);
     unsettledUnknown ||= change.unknown;
@@ -114,10 +164,14 @@ export function scheduleRebuild(scope: ChangeScope, path?: string): void {
         if (generation === getRebuildGeneration() && !hasPendingRebuild()) {
           unsettledPaths.clear();
           unsettledUnknown = false;
+          if (unsettledDocumentChange) incrementDocumentGeneration();
+          unsettledDocumentChange = false;
           triggerReload(shellChanged || componentsChanged ? 'shell-reload' : 'reload');
         }
       } catch (error) {
         console.error('[playground] Failed to refresh changed views:', error);
+        if (generation === getRebuildGeneration() && !hasPendingRebuild())
+          reportRefreshError(error);
       }
     })();
     activeRefreshes.add(refresh);
@@ -155,12 +209,12 @@ export async function waitForPendingRebuild(): Promise<number> {
  * observe a half-invalidated cache — this is what makes it safe for route
  * handlers to read the cache maps directly with no additional coordination.
  */
-export function invalidateCachesForChange(_scope: ChangeScope): void {
+export function invalidateCachesForChange(_scope: ChangeScope, preserveDocuments = false): void {
   // Bump first: a lazy build already in flight captured the OLD generation
   // and will skip publishing its entry-name pointer once it notices the
   // generation moved on (see `buildPageBundle` et al.), so it can't
   // republish a stale pointer after the clears below.
-  incrementRebuildGeneration();
+  incrementRebuildGeneration(preserveDocuments);
 
   // Component files may have been added, renamed, or removed — re-scan on
   // next request.

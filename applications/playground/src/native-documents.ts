@@ -14,7 +14,7 @@ import {
   PLAYGROUND_TEMP_ROOT,
   repositoryRelativePath,
 } from './playground-paths.ts';
-import { getRebuildGeneration } from './rebuild-generation.ts';
+import { getDocumentGeneration } from './rebuild-generation.ts';
 import { DEPICT_THEME_VARIABLES, FAVICON_HREF, PRE_PAINT_THEME_SCRIPT } from './render-shell.ts';
 import { isLiveReloadAdvertised } from './sse-broadcast.ts';
 import { stripInlineSourcemaps } from './strip-inline-sourcemaps.ts';
@@ -126,7 +126,7 @@ export function createNativeDocuments(
   let pending: Promise<void> | undefined;
 
   async function get(): Promise<Documents> {
-    const revision = getRebuildGeneration();
+    const revision = getDocumentGeneration();
     if (current?.revision === revision) return current.documents;
     if (pending === undefined) {
       pending = buildDocuments()
