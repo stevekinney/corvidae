@@ -1,6 +1,7 @@
 import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
+import { stageMcpHttpFixture } from '@lostgradient/testing/mcp-http-fixture';
 import { expect, test } from 'bun:test';
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -30,25 +31,7 @@ async function exercisePackedConsumer() {
       repository,
     );
     const sharedDirectory = join(directory, 'shared-http');
-    const manifest = JSON.parse(
-      await readFile(join(repository, 'packages/mcp/package.json'), 'utf8'),
-    );
-    await mkdir(join(sharedDirectory, 'src'), { recursive: true });
-    await copyFile(
-      join(repository, 'packages/mcp/src/http.ts'),
-      join(sharedDirectory, 'src/http.ts'),
-    );
-    await writeFile(
-      join(sharedDirectory, 'package.json'),
-      JSON.stringify({
-        name: manifest.name,
-        version: manifest.version,
-        private: manifest.private,
-        type: manifest.type,
-        sideEffects: manifest.sideEffects,
-        exports: { './http': manifest.exports['./http'] },
-      }),
-    );
+    await stageMcpHttpFixture(join(repository, 'packages/mcp'), sharedDirectory);
     await run(
       ['bun', 'pm', 'pack', '--ignore-scripts', '--destination', directory, '--quiet'],
       sharedDirectory,
