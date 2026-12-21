@@ -114,6 +114,8 @@ type HarnessOptions = {
   readonly modelListSignal?: () => AbortSignal;
   /** The models the plan lists. */
   readonly models?: ReadonlyArray<{ slug: string; display_name: string; visibility: string }>;
+  /** The host's removal of older records, which a sign-out calls and reports. */
+  readonly removeSupersededRecords?: () => Promise<void>;
   /** Wraps the credential store, to make a write fail the way a test says. */
   readonly wrapStore?: (store: HomeSignInStore) => HomeSignInStore;
 };
@@ -179,6 +181,9 @@ async function createHarness(options: HarnessOptions = {}) {
     createChatgptPlan({
       available: true,
       store: planStore,
+      ...(options.removeSupersededRecords === undefined
+        ? {}
+        : { removeSupersededRecords: options.removeSupersededRecords }),
       ...(policy.workload === undefined ? {} : { workload: policy.workload }),
       eligibility: (binding) =>
         chatgptEligibility(
@@ -728,6 +733,24 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
     await h.plan.idle();
 
     expect(await slugs()).toEqual(['gpt-6']);
+  });
+
+  test('a sign-out that cannot remove an older record fails, and signing out again tries it again', async () => {
+    let removals = 0;
+    const h = await createHarness({
+      removeSupersededRecords: async () => {
+        removals += 1;
+        if (removals === 1) throw new Error('the older record is still readable');
+      },
+    });
+    await h.signInThroughBrowser();
+
+    await rejectionOf(h.plan.signOut());
+
+    // The account is signed out all the same: the failure is that an older build could read it.
+    expect(await h.signedIn()).toBe(false);
+    await h.plan.signOut();
+    expect(removals).toBe(2);
   });
 
   test('a cancelled sign-in closes its listener, so its callback is refused', async () => {
