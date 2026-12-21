@@ -648,6 +648,14 @@ test('bounded PostgreSQL cleanup removes 1,000 expired records per OAuth family 
       }),
     ).toBe(true);
   }
+  function* batches(first: number) {
+    for (let start = first; start < totalRows; start += seedBatchSize) {
+      yield Array.from(
+        { length: Math.min(seedBatchSize, totalRows - start) },
+        (_, offset) => start + offset,
+      );
+    }
+  }
   async function settleBatch(operations: Promise<void>[]) {
     // Do not restore the clock or close storage while sibling writes/reads are
     // still running when one assertion or database operation rejects.
@@ -664,7 +672,7 @@ test('bounded PostgreSQL cleanup removes 1,000 expired records per OAuth family 
     // Every family must advance past every primary record, plus a final empty
     // page when the last populated page ends exactly at its bound.
     const maximumPages = Math.ceil((totalRows * 4) / cleanupPageSize) + 1;
-    for (let page = 0; page < maximumPages; page++) {
+    do {
       const result = await store.purgeExpired({
         maximumEntries: cleanupPageSize,
         ...(cursor ? { cursor } : {}),
@@ -672,13 +680,14 @@ test('bounded PostgreSQL cleanup removes 1,000 expired records per OAuth family 
       expect(result.scanned).toBeLessThanOrEqual(cleanupPageSize);
       scanned += result.scanned;
       deleted += result.deleted;
-      if (!result.cursor) return { scanned, deleted };
-      expect(result.scanned).toBeGreaterThan(0);
-      expect(cursors.has(result.cursor)).toBe(false);
-      cursors.add(result.cursor);
       cursor = result.cursor;
-    }
-    throw new Error('OAuth cleanup did not complete its bounded traversal');
+      if (!cursor) break;
+      expect(result.scanned).toBeGreaterThan(0);
+      expect(cursors.has(cursor)).toBe(false);
+      cursors.add(cursor);
+      expect(cursors.size).toBeLessThan(maximumPages);
+    } while (cursor);
+    return { scanned, deleted };
   }
   try {
     expect(
@@ -693,13 +702,7 @@ test('bounded PostgreSQL cleanup removes 1,000 expired records per OAuth family 
         secretExpiresAt: null,
       }),
     ).toBe(true);
-    for (let start = 0; start < totalRows; start += seedBatchSize) {
-      await settleBatch(
-        Array.from({ length: Math.min(seedBatchSize, totalRows - start) }, (_, offset) =>
-          seed(start + offset),
-        ),
-      );
-    }
+    for (const batch of batches(0)) await settleBatch(batch.map(seed));
     for (const family of ['consent', 'code', 'access', 'refresh']) {
       expect(await storage.count(`oauth:${family}:`)).toBe(totalRows);
     }
@@ -708,10 +711,9 @@ test('bounded PostgreSQL cleanup removes 1,000 expired records per OAuth family 
     for (const family of ['consent', 'code', 'access', 'refresh']) {
       expect(await storage.count(`oauth:${family}:`)).toBe(liveRows);
     }
-    for (let start = expiredRows; start < totalRows; start += seedBatchSize) {
+    for (const batch of batches(expiredRows)) {
       await settleBatch(
-        Array.from({ length: Math.min(seedBatchSize, totalRows - start) }, async (_, offset) => {
-          const index = start + offset;
+        batch.map(async (index) => {
           expect(await store.getConsent(`pending-${index}`, binding)).toMatchObject({
             expiresAt: liveUntil,
           });
