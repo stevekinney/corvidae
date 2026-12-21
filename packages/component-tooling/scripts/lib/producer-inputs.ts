@@ -87,6 +87,15 @@ export function tokenProducerInputs(
       join(root, 'package.json'),
       join(root, 'bun.lock'),
       join(root, 'packages/component-tooling/scripts/lib/prettier-resolution.ts'),
+      join(root, 'packages/component-tooling/scripts/lib/component-families.ts'),
+      join(root, 'packages/component-tooling/scripts/lib/component-meta.ts'),
+      join(root, 'packages/component-tooling/scripts/lib/decisions-ledger.ts'),
+      join(root, 'packages/component-tooling/scripts/lib/rule-claims.ts'),
+      join(root, 'packages/component-tooling/scripts/lib/settable-variables.ts'),
+      join(root, 'packages/component-tooling/src/manifest.meta.ts'),
+      join(root, 'packages/component-tooling/src/loupe-rules.index.json'),
+      join(root, 'packages/component-tooling/scripts/lib/producer-inputs.ts'),
+      join(root, 'packages/component-tooling/scripts/lib/producer-receipt.ts'),
     ]),
   ];
 }
