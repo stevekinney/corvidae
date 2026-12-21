@@ -58,6 +58,7 @@ export async function waitForCondition(
  * id. Works with both the operative `Store` and the gateway `Bureau`.
  */
 export interface RunLookup {
+  /** Looks up a run by its identifier. */
   getRun(id: string): { status: string } | undefined;
 }
 

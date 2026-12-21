@@ -85,8 +85,11 @@ export interface ReactiveSourceConformanceOptions<TSnapshot> {
 
 /** Test registration and structural equality supplied by the caller. */
 export interface ReactiveSourceConformanceTestRunner {
+  /** Registers a group of conformance cases. */
   describe(label: string, fn: () => void): void;
+  /** Registers one conformance case. */
   it(name: string, fn: () => void | Promise<void>): void;
+  /** Asserts structural equality for the supplied values. */
   equal(left: unknown, right: unknown): boolean;
 }
 
