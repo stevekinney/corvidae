@@ -32,15 +32,21 @@ import type { Barrier, BarrierRegistry } from './barriers';
  * work is started concurrently.
  */
 export interface Schedule {
+  /** Order in which the parties are released. */
   readonly order: readonly string[];
+  /** Returns the barrier for a party. */
   barrier(party: string): Barrier;
+  /** Waits for each party and releases it in schedule order. */
   releaseInOrder(): Promise<void>;
 }
 
+/** Inputs for a bounded, seeded exploration of party orderings. */
 export interface BoundedScheduleOptions {
+  /** Registry containing the parties' barriers. */
   readonly barriers: BarrierRegistry;
   /** Two or three party names. Any other length throws {@link InvalidPartyCountError}. */
   readonly parties: readonly string[];
+  /** Scenario run once for each selected ordering. */
   readonly scenario: (schedule: Schedule) => Promise<void>;
   /**
    * Caps how many schedules this call may run. Required — there is no
@@ -61,15 +67,19 @@ export interface BoundedScheduleOptions {
   readonly seed: string;
 }
 
+/** Result of a bounded schedule exploration. */
 export interface BoundedScheduleReport {
+  /** Number of schedules attempted. */
   readonly schedulesRun: number;
   /** The ordering that failed, present only when a schedule failed before exhaustion. */
   readonly failingSchedule?: readonly string[] | undefined;
+  /** Seed used to order the attempted schedules. */
   readonly seed: string;
 }
 
 /** Thrown when `parties.length` is anything other than two or three. */
 export class InvalidPartyCountError extends Error {
+  /** Number of parties supplied. */
   readonly partyCount: number;
   constructor(partyCount: number) {
     super(
@@ -83,6 +93,7 @@ export class InvalidPartyCountError extends Error {
 
 /** Thrown when `maximumSchedules` is not a positive integer. */
 export class InvalidMaximumSchedulesError extends Error {
+  /** Invalid schedule limit supplied. */
   readonly maximumSchedules: number;
   constructor(maximumSchedules: number) {
     super(
@@ -96,6 +107,7 @@ export class InvalidMaximumSchedulesError extends Error {
 
 /** Thrown when two or more entries in `parties` are the same name. */
 export class DuplicatePartyNameError extends Error {
+  /** Name that appeared more than once. */
   readonly partyName: string;
   constructor(partyName: string) {
     super(
@@ -117,7 +129,9 @@ export class DuplicatePartyNameError extends Error {
  * "failing schedule" report untrustworthy.
  */
 export class UnsupportedScenarioError extends Error {
+  /** Name of the unsupported scenario. */
   readonly scenarioName: string;
+  /** Issue responsible for implementing the scenario. */
   readonly owningIssue: string;
   constructor(scenarioName: string, owningIssue: string, detail?: string) {
     super(

@@ -1,4 +1,4 @@
-/** Two isolated, sequential schema generators for a component package's metadata task. */
+/** Isolated schema generators for a component package's metadata task. */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,10 +13,10 @@ const resultSchema = z.object({
 export type ComponentMetadataResult = z.infer<typeof resultSchema>;
 
 /** Divide the already-sorted components evenly without changing their order within a batch. */
-export function partitionComponents<T>(components: readonly T[]): [T[], T[]] {
+export function partitionComponents<T>(components: readonly T[]): T[][] {
   const batches: [T[], T[]] = [[], []];
   components.forEach((component, index) => batches[index % 2]!.push(component));
-  return batches;
+  return batches.filter((batch) => batch.length > 0);
 }
 
 /** Refuse incomplete, duplicate or unexpected results, then restore discovery order. */
@@ -52,10 +52,12 @@ export async function readWorkerResult(
   }
 }
 
-/** Run both owned workers to settlement, cancelling their siblings on failure or interruption. */
+/** Run owned workers to settlement, cancelling their siblings on failure or interruption. */
 export async function generateComponentMetadataInWorkers(
   components: readonly DiscoveredComponent[],
 ): Promise<ComponentMetadataResult[]> {
+  const batches = partitionComponents(components);
+  if (batches.length === 0) return [];
   const children: Array<ReturnType<typeof Bun.spawn<'pipe', 'ignore', 'inherit'>>> = [];
   const resultDirectory = mkdtempSync(join(tmpdir(), 'component-metadata-'));
   let interrupted = false;
@@ -79,10 +81,8 @@ export async function generateComponentMetadataInWorkers(
   try {
     // Results travel through a file, never a pipe: a large payload on a piped stdout was lost
     // or corrupted in CI under load (COR-2088).
-    const resultPaths = partitionComponents(components).map((_, index) =>
-      join(resultDirectory, `worker-${index}.json`),
-    );
-    for (const [index, batch] of partitionComponents(components).entries()) {
+    const resultPaths = batches.map((_, index) => join(resultDirectory, `worker-${index}.json`));
+    for (const [index, batch] of batches.entries()) {
       children.push(
         Bun.spawn(
           [

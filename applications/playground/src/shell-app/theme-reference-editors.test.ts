@@ -189,6 +189,26 @@ describe('impact preview', () => {
     expect(proposal.impact.changed.every((row) => row.context === 'light/default')).toBe(true);
   });
 
+  test('successive previews resolve dependent values from their own candidate and context', () => {
+    const source = fixtureDraft();
+    const row = catalogueRowByPath('accent.solid')!;
+    const first = proposeCssOverride(source, row, ['light/default'], 'oklch(55% 0.2 270)', null);
+    const second = proposeCssOverride(source, row, ['light/default'], 'oklch(65% 0.2 270)', null);
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    if (!first.ok || !second.ok) return;
+    const firstDependent = first.impact.changed.find((item) => item.path === 'accent.solid.hover');
+    const secondDependent = second.impact.changed.find(
+      (item) => item.path === 'accent.solid.hover',
+    );
+    expect(firstDependent?.context).toBe('light/default');
+    expect(secondDependent?.context).toBe('light/default');
+    expect(firstDependent?.before).toBe(secondDependent?.before);
+    expect(firstDependent?.after).not.toBe(secondDependent?.after);
+    expect(first.impact.changed.every((item) => item.context === 'light/default')).toBe(true);
+    expect(second.impact.changed.every((item) => item.context === 'light/default')).toBe(true);
+  });
+
   test('a rejected CSS value is never previewed', () => {
     for (const text of ['url(https://example.com/x)', 'red; background: blue', '']) {
       const proposal = proposeCssOverride(

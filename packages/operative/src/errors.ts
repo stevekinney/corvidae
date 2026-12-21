@@ -462,7 +462,9 @@ export class ResponsePartsMismatchError extends AgentRunError {
  * tools runs.
  */
 export class InvalidToolCallIdentifierError extends AgentRunError {
+  /** Step whose response carried the invalid identifier. */
   readonly step: number;
+  /** Why the identifier could not be used. */
   readonly problem: 'empty' | 'repeated-in-response' | 'repeated-from-earlier-step';
   /** The offending id; an empty string for `empty`. */
   readonly toolCallId: string;

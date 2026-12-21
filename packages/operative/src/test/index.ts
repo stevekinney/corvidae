@@ -188,16 +188,20 @@ export function createMockGenerateOnce(response: GenerateResponse): GenerateFunc
  * `event.foo` on the event object directly.
  */
 export interface RunRecorder {
+  /** Events recorded from the run. */
   events: Array<{
     type: CombinedOperativeEventType;
     detail: CombinedOperativeEventMap[CombinedOperativeEventType];
   }>;
+  /** Completed steps recorded from the run. */
   steps: StepResult[];
+  /** Clears recorded events and steps. */
   clear: () => void;
   /** Removes every listener this recorder registered on the run; later events are not recorded. Idempotent. */
   dispose: () => void;
 }
 
+/** Creates a scratchpad seeded with values for a test. */
 export function createMockScratchpad(initialValues?: Record<string, unknown>): Scratchpad {
   return createScratchpad({ initialValues });
 }

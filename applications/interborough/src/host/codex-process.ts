@@ -55,6 +55,7 @@ export async function installPinnedCodex(
   }
 }
 
+/** Start an app-server client with the selected executable and credential. */
 export function startCodexClient(
   configuration: CodexAppServerOptions,
 ): Promise<CodexAppServerClient> {

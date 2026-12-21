@@ -24,17 +24,23 @@ export type SemanticExecutionObservation =
 
 const offerObservation = Symbol('offerSemanticObservation');
 
+/** A bounded, asynchronous destination for semantic execution observations. */
 export interface SemanticEventExporter {
+  /** Offers an observation to the exporter's queue. */
   [offerObservation](observation: SemanticExecutionObservation): void;
   /** Waits for the current queue. Applications own this wait independently of the run. */
   flush(): Promise<void>;
   /** Drops pending observations and signals the active write to stop. */
   close(): void;
+  /** Counts queued, delivered, dropped and failed observations. */
   stats(): Readonly<{ pending: number; delivered: number; dropped: number; failed: number }>;
 }
 
+/** Queue capacity and destination for a semantic event exporter. */
 export interface SemanticEventExporterOptions {
+  /** Maximum pending observations; defaults to 64. */
   readonly capacity?: number | undefined;
+  /** Writes one observation and receives the exporter's cancellation signal. */
   readonly write: (
     observation: SemanticExecutionObservation,
     signal: AbortSignal,
@@ -99,10 +105,13 @@ export function createSemanticEventExporter({
   };
 }
 
+/** Semantic event export settings for a run. */
 export interface SemanticEventOptions {
   /** The authority issuing product run references. */
   readonly scope: string;
+  /** Exporter receiving observations from the run. */
   readonly exporter: SemanticEventExporter;
+  /** Session identifier included in run references when available. */
   readonly sessionId?: string | undefined;
   /** Include catalog labels where the observed operation identifies them. Defaults to masking labels. */
   readonly includeLabels?: boolean | undefined;

@@ -41,14 +41,21 @@ export interface DurableActiveRunContext {
 
 /** Options for a durable ActiveRun. */
 export interface DurableActiveRunOptions {
+  /** Identifier of the durable run. */
   runId: string;
+  /** Identifier of the session containing the run. */
   sessionId: string;
   /** Workflow tags to launch the durable workflow with. */
   tags?: readonly string[] | undefined;
+  /** Name of the agent running the session. */
   agentName?: string | undefined;
+  /** Options passed to the run. */
   options: RunOptions;
+  /** Input supplied when starting the session. */
   prompt?: SessionInputPayload | undefined;
+  /** Receives events emitted by the run. */
   emitter?: OperativeEventEmitter | undefined;
+  /** Configuration for exporting semantic events. */
   semanticEvents?: SemanticEventOptions | undefined;
   /**
    * Receives the run's `DurableRunDeps` (the exact object Weft hands back as
@@ -62,7 +69,10 @@ export interface DurableActiveRunOptions {
    * acknowledged or any start lifecycle/effect runs. A rejection abandons the prepared record.
    */
   beforeLaunch?: (() => Promise<void>) | undefined;
+  /** Whether to adopt an existing reserved run. */
   adoptReserved?: boolean | undefined;
+  /** Clock used by the liveness watchdog. */
   livenessClock?: StallWatchdogClock | undefined;
+  /** Owner recorded by the liveness watchdog. */
   livenessOwner?: string | undefined;
 }

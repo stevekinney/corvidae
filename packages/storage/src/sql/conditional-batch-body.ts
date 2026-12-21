@@ -9,9 +9,11 @@ export interface ConditionalBatchBodyHandlers {
   read(key: string): Uint8Array | null;
   put(key: string, value: Uint8Array): void;
   delete(key: string): void;
+  /** Clock used to check the optional deadline, in epoch milliseconds. */
   now?(): number;
 }
 
+/** Signals that the deadline expired before the transaction could commit. */
 export class ConditionalBatchDeadlineExpired extends Error {}
 
 /**

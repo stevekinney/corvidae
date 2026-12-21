@@ -154,7 +154,15 @@ export function readEntryPoints(directory: string, exports: unknown): EntryPoint
       ),
   );
   return sourceEntries.map(([subpath, entry]) => {
-    const target = exportSourceTarget(entry);
+    const target =
+      typeof entry === 'object' &&
+      entry !== null &&
+      'browser' in entry &&
+      entry.browser === null &&
+      'default' in entry &&
+      typeof entry.default === 'string'
+        ? entry.default
+        : exportSourceTarget(entry);
     if (target === null || !/\.tsx?$/.test(target)) {
       throw new Error(
         `${directory}: export ${subpath} must map to a TypeScript source file, got ${JSON.stringify(entry)}`,
@@ -165,6 +173,7 @@ export function readEntryPoints(directory: string, exports: unknown): EntryPoint
 }
 
 function isAmbientSvelteModule(declaration: ts.Declaration): boolean {
+  if (declaration.getSourceFile().fileName.endsWith('.svelte.d.ts')) return true;
   for (let node: ts.Node | undefined = declaration; node; node = node.parent) {
     if (ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name)) {
       return node.name.text.endsWith('.svelte');

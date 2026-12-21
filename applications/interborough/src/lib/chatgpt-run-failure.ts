@@ -5,6 +5,7 @@ export const CHATGPT_RUN_FAILURE = {
   'sign-in-again': 'Your ChatGPT sign-in expired',
 } as const;
 
+/** Recognized ChatGPT plan failures with dedicated presentation. */
 export type ChatgptRunFailure = keyof typeof CHATGPT_RUN_FAILURE;
 
 /** Task summaries can hold a serialized AgentRunError. Read only its public message. */

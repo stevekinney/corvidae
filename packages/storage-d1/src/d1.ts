@@ -33,15 +33,21 @@ type ChangesRow = { changes: number };
 
 /** The D1 binding surface this adapter needs; no Cloudflare runtime types are imported. */
 export type D1PreparedStatement = {
+  /** Bind positional values to this statement. */
   bind(...values: unknown[]): D1PreparedStatement;
+  /** Return the first row, or null when no row matched. */
   first<Row>(): Promise<Row | null>;
+  /** Return every result row. */
   all<Row>(): Promise<D1Result<Row>>;
 };
 
 /** A Cloudflare D1 database binding, structurally typed for Bun and workerd. */
 export type D1Database = {
+  /** Prepare a SQL statement. */
   prepare(query: string): D1PreparedStatement;
+  /** Execute statements together in a batch. */
   batch<Row>(statements: D1PreparedStatement[]): Promise<D1Result<Row>[]>;
+  /** Execute SQL without returning rows. */
   exec(query: string): Promise<unknown>;
 };
 
@@ -86,6 +92,7 @@ export class D1Storage implements Storage {
     };
   }
 
+  /** Read a key, returning null when absent. */
   async get(key: string): Promise<Uint8Array | null> {
     const row = await this.#database
       .prepare(`SELECT value FROM ${KEY_VALUE_TABLE} WHERE key = ?`)
@@ -94,6 +101,7 @@ export class D1Storage implements Storage {
     return row === null ? null : new Uint8Array(row.value);
   }
 
+  /** Store bytes under a key. */
   async put(key: string, value: Uint8Array): Promise<void> {
     await this.#database.batch([
       this.#database
@@ -104,12 +112,14 @@ export class D1Storage implements Storage {
     ]);
   }
 
+  /** Delete a key if present. */
   async delete(key: string): Promise<void> {
     await this.#database.batch([
       this.#database.prepare(`DELETE FROM ${KEY_VALUE_TABLE} WHERE key = ?`).bind(key),
     ]);
   }
 
+  /** Return whether a key exists. */
   async has(key: string): Promise<boolean> {
     return (
       (await this.#database
@@ -119,6 +129,7 @@ export class D1Storage implements Storage {
     );
   }
 
+  /** Count keys with the given prefix. */
   async count(prefix: string): Promise<number> {
     const { parameters, sql } = buildSqliteCountKeysByPrefix(prefix, KEY_VALUE_TABLE);
     const row = await this.#database
@@ -128,11 +139,13 @@ export class D1Storage implements Storage {
     return row?.count ?? 0;
   }
 
+  /** Delete keys with the prefix and return the count removed. */
   async deletePrefix(prefix: string): Promise<number> {
     const { parameters, sql } = buildSqliteDeleteKeysByPrefix(prefix, KEY_VALUE_TABLE);
     return this.#deleteAndCount(sql, parameters);
   }
 
+  /** Delete keys within a prefix and range, returning the count removed. */
   async deleteRange(prefix: string, options: DeleteRangeOptions): Promise<number> {
     const { parameters, sql } = buildSqliteKeyRangeDelete(
       prefix,
@@ -142,6 +155,7 @@ export class D1Storage implements Storage {
     return this.#deleteAndCount(sql, parameters);
   }
 
+  /** Iterate matching key/value pairs in the requested order. */
   async *scan(prefix: string, options: ScanOptions = {}): AsyncIterable<[string, Uint8Array]> {
     const { parameters, sqlSuffix } = buildSqliteKeyRangeQuery(prefix, options);
     const result = await this.#database
@@ -151,6 +165,7 @@ export class D1Storage implements Storage {
     for (const row of result.results) yield [row.key, new Uint8Array(row.value)];
   }
 
+  /** Iterate matching keys in the requested order. */
   async *keys(prefix: string, options: ScanOptions = {}): AsyncIterable<string> {
     const { parameters, sqlSuffix } = buildSqliteKeyRangeQuery(prefix, options);
     const result = await this.#database
@@ -160,12 +175,14 @@ export class D1Storage implements Storage {
     for (const row of result.results) yield row.key;
   }
 
+  /** Apply a batch of puts and deletes atomically. */
   async batch(operations: BatchOperation[]): Promise<void> {
     assertStorageBatchOperationCount('batch operations', operations.length);
     if (operations.length === 0) return;
     await this.#database.batch(operations.map((operation) => this.#operationStatement(operation)));
   }
 
+  /** Apply a batch only if all value conditions still match. */
   async conditionalBatch(
     conditions: ConditionalBatchCondition[],
     operations: BatchOperation[],
@@ -259,5 +276,6 @@ export class D1Storage implements Storage {
     return rows?.[0]?.changes ?? 0;
   }
 
+  /** Release this non-owning view. */
   [Symbol.dispose](): void {}
 }

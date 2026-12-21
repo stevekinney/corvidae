@@ -23,6 +23,9 @@ const files: Record<string, string> = {
   'package/src/ambient.d.ts':
     "declare module '*.svelte' {\n  const component: unknown;\n  export default component;\n}\n",
   'package/src/button.svelte': '',
+  'package/src/generated.svelte.d.ts':
+    'declare const Generated: unknown; export default Generated;\n',
+  'package/src/ordinary.d.ts': 'export declare const ordinary: unknown;\n',
   'package/src/declared.ts': [
     '/** Documented where it is declared. */',
     'export const reexported = 1;',
@@ -36,6 +39,8 @@ const files: Record<string, string> = {
     "export type { Shared, SharedUndocumented } from './declared.ts';",
     "export { borrowed } from '../../neighbor/src/index.ts';",
     "export { default as Button } from './button.svelte';",
+    "export { default as Generated } from './generated.svelte';",
+    "export { ordinary } from './ordinary';",
     '/** Documented in place. */',
     'export class Documented {}',
     'export class Undocumented {}',
@@ -178,6 +183,7 @@ describe('findUndocumentedExports', () => {
       '. SharedUndocumented',
       '. Undocumented',
       '. bare',
+      '. ordinary',
       '. tagged',
       './extra onlyHere',
     ]);
@@ -258,6 +264,11 @@ describe('findUndocumented members', () => {
 });
 
 describe('readEntryPoints', () => {
+  test('reads a server-only conditional source export', () => {
+    expect(
+      readEntryPoints(directory, { './server': { browser: null, default: './src/server.ts' } }),
+    ).toEqual([{ subpath: './server', file: join(directory, 'src/server.ts') }]);
+  });
   test('accepts a bare string export as the root entry point', () => {
     expect(readEntryPoints(directory, './src/index.ts')).toEqual([
       { subpath: '.', file: join(directory, 'src/index.ts') },
