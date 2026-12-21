@@ -342,7 +342,10 @@ describe('the entry lists', () => {
       ...files,
       'tests/interface-lint-pending.json': JSON.stringify({ entries: [entry] }),
     });
-    expect(checkInterfaceRules(listed)).toEqual({ unlisted: [], stale: [] });
+    const { unlisted, stale, violations } = checkInterfaceRules(listed);
+    expect({ unlisted, stale }).toEqual({ unlisted: [], stale: [] });
+    expect(violations).toEqual(collectViolations(listed));
+    expect(violations).toHaveLength(1);
   });
 
   test('a stale pending entry and a stale allowlist entry each fail the check', () => {

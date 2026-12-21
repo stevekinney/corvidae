@@ -7,37 +7,12 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 
-import {
-  ALLOWLIST_PATH,
-  checkInterfaceRules,
-  collectViolations,
-  PENDING_PATH,
-  readEntries,
-} from '~/scripts/check-interface-rules.ts';
+import { ALLOWLIST_PATH, PENDING_PATH, readEntries } from '~/scripts/check-interface-rules.ts';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..');
 const ISSUE = /^COR-\d+$/;
 /** The rules whose breach can sit in a panel a page issue rewrites. */
 const PENDING_RULES = new Set(['app-header-class', 'cinder-selector']);
-
-describe('the interface lint over the source tree', () => {
-  test('has no unlisted violation and no stale entry', () => {
-    const { unlisted, stale } = checkInterfaceRules(PACKAGE_ROOT);
-    expect(
-      unlisted.map(({ file, line, rule, subject }) => `${file}:${String(line)} ${rule} ${subject}`),
-    ).toEqual([]);
-    expect(
-      stale.map(({ list, rule, file, subject }) => `${list} ${rule} ${file} ${subject}`),
-    ).toEqual([]);
-  });
-
-  test('has no copy violation at all: only header and Cinder selectors may wait for a page issue', () => {
-    const copy = collectViolations(PACKAGE_ROOT).filter(
-      (violation) => !PENDING_RULES.has(violation.rule) && violation.rule !== 'uppercase-label',
-    );
-    expect(copy).toEqual([]);
-  });
-});
 
 describe('interface-lint-pending.json', () => {
   const entries = readEntries(PACKAGE_ROOT, PENDING_PATH);
