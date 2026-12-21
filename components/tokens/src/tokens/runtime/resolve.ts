@@ -9,6 +9,7 @@ import {
   collectExtensionOrigins,
   collectGroups,
   collectTokens,
+  hasGroupExtension,
   isObject,
   isToken,
   isTokenGroup,
@@ -38,6 +39,9 @@ export function mergeAndExpandExtends(
   lookupDocuments: TokenDocument[] = documents,
   sourceByDocument?: ReadonlyMap<object, string>,
 ): TokenDocument {
+  // A lookup stack can contribute members only through an authored extension.
+  // Most edits need just the ordered merge, even when the caller supplies all six contexts.
+  if (!documents.some(hasGroupExtension)) return mergeDocuments(documents);
   const extensionOrigins: ExtensionOrigins | undefined = sourceByDocument
     ? new WeakMap()
     : undefined;

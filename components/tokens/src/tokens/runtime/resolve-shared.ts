@@ -38,33 +38,29 @@ export function isTokenGroup(value: unknown): value is TokenGroup {
   return isObject(value) && !isToken(value);
 }
 
-export function clone<T>(value: T, extensionOrigins?: ExtensionOrigins): T {
-  const copy = structuredClone(value);
-  normalizeObjectPrototypes(copy);
-  if (extensionOrigins) copyExtensionOrigins(value, copy, extensionOrigins);
-  return copy;
-}
-
-export function copyExtensionOrigins(
-  value: unknown,
-  copy: unknown,
-  origins: ExtensionOrigins,
-): void {
-  if (!isObject(value) || !isObject(copy)) return;
-  const origin = origins.get(value);
-  if (origin) origins.set(copy, origin);
-  for (const [key, child] of Object.entries(value))
-    copyExtensionOrigins(child, ownEntry(copy, key), origins);
-}
-
-export function normalizeObjectPrototypes(value: unknown): void {
-  if (Array.isArray(value)) {
-    for (const entry of value) normalizeObjectPrototypes(entry);
-    return;
+/** Copy JSON token data and its source locations in one pass. Every object is a dictionary. */
+export function clone<T>(value: T, extensionOrigins?: ExtensionOrigins): T;
+export function clone(value: unknown, extensionOrigins?: ExtensionOrigins): unknown {
+  if (Array.isArray(value)) return value.map((entry: unknown) => clone(entry, extensionOrigins));
+  if (!isObject(value)) return value;
+  const result: JsonObject = Object.create(null);
+  const origin = extensionOrigins?.get(value);
+  if (origin) extensionOrigins?.set(result, origin);
+  for (const key of Object.keys(value)) {
+    result[key] = clone(ownEntry(value, key), extensionOrigins);
   }
-  if (!isObject(value)) return;
-  Object.setPrototypeOf(value, null);
-  for (const entry of Object.values(value)) normalizeObjectPrototypes(entry);
+  return result;
+}
+
+/** Only group members can introduce inheritance. Token values and vendor metadata cannot. */
+export function hasGroupExtension(group: TokenGroup): boolean {
+  if (Object.hasOwn(group, '$extends')) return true;
+  for (const key of Object.keys(group)) {
+    if (key.startsWith('$')) continue;
+    const child = group[key];
+    if (isTokenGroup(child) && hasGroupExtension(child)) return true;
+  }
+  return false;
 }
 
 export function withResolvedType(
