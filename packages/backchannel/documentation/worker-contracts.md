@@ -89,6 +89,42 @@ An accepted heartbeat changes only `lastSequence`, `lastSeenAt` and `lastObserve
 
 `evaluateWorkerFreshness` measures age from the server's `lastSeenAt`. Within one `freshnessMilliseconds` the Worker is `fresh`. Within three it is `stale`, which a scheduler should treat as unproven. Beyond that, or once the record is `superseded` or `removed`, it is `unavailable`.
 
+## Eligibility and dispatch
+
+`selectWorkerCandidate` decides which registered Worker may run an authorized Activity request. It is pure: it reads a `WorkerEligibilitySnapshot` the caller built (the caller's grant, the control plane's connection states, the candidate records with their local permission and in-flight count, and the control plane's clock) and returns a decision. It owns no queue, lease or retry. These types are in-process, not a wire format, so they add no wire field and no parser; the ownership table above is unchanged.
+
+A request names a logical `operationId`, the exact `principal` and `scope`, the `installationId` and `expectedGeneration`, the `activity`, the `requiredCapabilities`, optional `runtimes`, an opaque `connection` (a `{ scope, id }` reference plus the revision the caller authorized) and an opaque `billingIntent`. Engine attempt details (`WorkerActivityAttempt`) are a separate argument, so a retry is the same request.
+
+The selector intersects five things, and the first failure is the reason:
+
+- the caller's grant: not revoked, and covers the principal, scope, activity, capabilities, connection and billing intent;
+- the current registration: the server's `accepted` values and `grants`, in the same scope, installation and generation the request expects, active, and heard from within one freshness window;
+- local permission: the Worker host has it enabled;
+- an eligible connection: the control plane knows it, has not revoked it, still has the revision the caller authorized, and reports it neither offline nor exhausted, and the server verified it for that Worker;
+- the execution requirements: the activity is accepted, the runtime name is among the requested ones, every required capability is both declared and granted, and a slot is free.
+
+Refusals are five separate outcomes with stable reasons. A reason is a fixed literal, never built from input, so it holds no secret:
+
+| Outcome | Reasons |
+| --- | --- |
+| `revoked` | `grant_revoked`, `grant_principal_mismatch`, `grant_scope_mismatch`, `grant_activity_missing`, `grant_capability_missing`, `grant_connection_missing`, `grant_billing_missing`, `connection_revoked`, `local_permission_disabled` |
+| `changed` | `scope_changed`, `installation_changed`, `generation_changed`, `connection_revision_changed`, `registration_missing` |
+| `offline` | `heartbeat_stale`, `connection_offline` |
+| `capacity-limited` | `no_capacity`, `connection_exhausted` |
+| `unavailable` | `unknown_feature`, `connection_unknown`, `worker_not_active`, `worker_draining`, `activity_not_accepted`, `runtime_unsupported`, `capability_unavailable`, `connection_not_verified`, `no_candidates` |
+
+A freshness window is inclusive: a heartbeat exactly one window old is still fresh, and one millisecond later is `heartbeat_stale`. When nothing qualifies, the reported outcome is the highest of `revoked`, `changed`, `unavailable`, `capacity-limited`, `offline`; among qualifying Workers the most free capacity wins, then the lowest `workerId` and `registrationId`, so input order never matters.
+
+An offline, exhausted or revoked connection refuses every candidate. The selector never tries another connection, billing intent, provider or location in its place, because the request names exactly one of each and the grant is checked against that one.
+
+Authority is read again immediately before dispatch. `dispatchWorkerActivity` calls its `readSnapshot` after selection and passes only if the same registration and generation is still present and eligible. Otherwise it returns the refusal and never invokes the adapter. A different Worker that now qualifies does not inherit the authorization; the caller selects again if it wants one. The adapter receives the same check as its `currentAuthority` callback, so a long-running step can ask again.
+
+A queue name, a task queue, a discovery response or a Worker's `claims` can never grant authority. Each is chosen or reported by the Worker or by whatever sits in front of it, and anyone can name a queue after a grant. The selector reads authority only from the grant and the connection states, which the control plane owns, and from the record's server-owned `accepted`, `grants`, `scope`, `generation`, `lifecycle` and `lastSeenAt`. It reads `claims.runtime.name` only to match an execution requirement and `claims.capabilities` only to confirm the Worker declared what the server granted; both narrow a decision and neither widens it. It never reads `claims.engine`, so equivalent Weft and Temporal descriptors decide identically.
+
+`WorkerEngineAdapter` is the whole surface an engine implements: `start`, `advertise`, `admit`, `heartbeat`, `cancel` and `drain`, each given an `AbortSignal` and `currentAuthority`. It has no operation to download code, run a shell command or read a file.
+
+This stops where engine routing starts. Weft's `selectWorkerDeployment` (`packages/weft/src/worker/deployment-routing.ts`) picks a build and a Worker by deployment version, workflow revision and capacity among Workers that are already allowed to run the work. The eligibility check answers whether a Worker may; engine routing answers which of the eligible ones takes it.
+
 ## Strict parsing
 
 Each `parseWorker*` function returns `{ ok: true, value }` or `{ ok: false, issues }`. An issue is a closed code and a path of schema-defined keys. It never contains an input value or an input key.

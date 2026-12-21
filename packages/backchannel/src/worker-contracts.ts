@@ -26,7 +26,8 @@ import {
  * This entry owns data shapes and pure decision functions only. It performs no pairing,
  * persistence or transport, and it imports nothing but `zod` and its two sibling files, so a
  * browser, a Worker runtime and either engine can import it without importing an engine, an
- * application or a Node API.
+ * application or a Node API. `worker-eligibility.ts` adds the in-process Activity request, adapter
+ * and selector types; it too imports only this package's files.
  *
  * @module worker-contracts
  */
@@ -37,6 +38,7 @@ export type {
   WorkerContractParseResult,
 } from './worker-contract-parse.ts';
 export * from './worker-contract-schemas.ts';
+export * from './worker-eligibility.ts';
 
 /** Strictly parses a registration request. */
 export function parseWorkerRegistrationRequest(
