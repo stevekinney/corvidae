@@ -114,3 +114,83 @@ The suite calls the factory once per case and plays the host itself, so every pr
 Per lane (`inference` and `harness`, whose fixtures are separate) and per declared mode, the checks are `credential-pending`, `dispatch`, `failure-once`, `secret-leak`, `cancellation`, `revocation-before-dispatch`, `revocation-mid-stream`, `account-change-mid-stream`, `payer-stability`, `rebind`, `discovery-catalog`, `discovery-quota-absent`, `discovery-quota-live` and `discovery-account`. A mode the adapter does not declare gets one `unsupported-mode` case, and a lane it does not declare gets one `purpose-boundary` case: both are `unavailable` when the adapter refuses explicitly without a provider call, and `fail` when it runs anyway. `discovery`, `liveQuota` and `cancellation` set to `false` make their cases `unavailable`. A local runtime has no credential, so the credential cases are `unavailable` with `no-credential`. An adapter that declares a lane but has no entry for it, or that answers with a canned result instead of the request's content, fails.
 
 The pieces are exported for a host's own cases. `createFakeProvider` is the controllable provider: it counts every call it receives (`dispatchCount`, `calls`), attributes a call to the account of its credential, injects a failure before a chunk (`failAt`, optionally echoing the credential in its message, as a provider that repeats a rejected key does) and runs an action at an exact point of a stream (`atBarrier(call, chunk, action)`), where a test revokes a member, replaces an account or aborts, with no timer and no turn counting. `inferenceFixture` and `harnessFixture` are the two lanes' fixtures. `createReferenceAdapter({ abilities })` is the conforming adapter over admission, and `createBrokenAdapter(defect)` is the same adapter with one deliberate mistake from `adapterDefects` (`leaks-credential`, `wrong-account`, `fabricated-quota`, `double-terminal`, `silent-payer-change`, `dispatch-after-revocation`, `ignores-cancellation`, `ignores-abilities`, `harness-as-inference`), so a host can confirm its own suite catches each. Reuse an Operative provider's fixtures only in an optional adapter that depends on this package; this package never depends on Operative.
+
+## Sealed credential store
+
+`@lostgradient/model-connections/credential-store` is an optional integration entry for a host that already opens a Bungalow home and wants provider credentials sealed on disk. Nothing in the portable entry or in `/testing` reaches it, and `portable-entry.test.ts` fails if one ever does. It imports only `@lostgradient/cryptography`: no Bungalow module, provider SDK or application, so Bungalow stays free of all of them. It is not wired into any application yet.
+
+`createSealedCredentialStore({ records, keys, workspaceId, legacy?, now? })` returns a `SealedCredentialStore`. Its `read(key)` and `write(key, value, expectedRevision)` have the shape of the `store` that `createOutboundCredentials` of `@lostgradient/credentials/outbound` takes, so the two compose with no adapter: the outbound service's key is `outbound-credentials:<owner>:<workspace>:<provider>:<connection>`, each part percent-encoded, and `parseCredentialKey` reads exactly that and nothing else. `write` is compare-and-set: the expected revision is `undefined` for a key that must not exist yet, and a stale or missing revision returns `{ ok: false, reason: 'conflict' }`. The value must be JSON; the caller's value is copied before the first `await`. `savePending(state, value, expiresAt)` and `takePending(state)` keep a sign-in's transient callback state, such as a PKCE verifier, in this process's memory only: it is copied, single-use, expires by the injected clock, and never reaches `records`.
+
+### The stored format
+
+The format is persisted, so it is versioned and strict. A record is the JSON text `{ "format": "sealed-credential", "version": 2, "binding": { ownerId, workspaceId, provider, connectionId }, "sealed": { version, ciphertext, iv, keyId } }`, stored under the secret name `credentialSecretName(binding)`: `sealed-credential-` and the sha256 hex of the JSON array of a domain label and the four binding fields. `sealed` is an AES-256-GCM value from `@lostgradient/cryptography` that opens to `{ version: 2, binding, value }`. The cryptography helpers take no additional authenticated data, so the binding sits inside the authenticated plaintext and again outside it. A record opens only when the outer binding, the sealed binding and the binding its name was derived from are all the one the reader asked for, so equal provider IDs under two owners, or a record copied from one owner's name to another's, read as unreadable.
+
+`parseRecord` and `openRecord` are strict: only own properties count, every object has exactly its fields, and malformed, truncated, contradictory or oversized (`MAXIMUM_RECORD_CHARACTERS`) text is `malformed`. A record whose `format` matches and whose version is not 2 is `unsupported-version`; reading it returns `value: null`, and a write over it throws `CredentialStoreError` `unsupported-version` and leaves it as it was, so an older build never overwrites a newer one's record. A record that cannot be opened (a wrong key, a damaged ciphertext) reads `{ value: null, revision }`, never a value and never a message that holds one, and can be replaced on that revision. `sealRecord`, `openRecord`, `parseRecord`, `textRevision` (the sha256 hex of a stored text, which is the revision the Bungalow adapter reports), `SEALED_CREDENTIAL_FORMAT` and `SEALED_CREDENTIAL_VERSION` are exported so a host's own record store or test can build and read records.
+
+`CredentialKeys` is `{ current, retired? }` over cryptography's `EncryptionKey`: the current key seals, and `retired(keyId)` supplies a retired one that only opens. Bureau's `AnswerEncryptionKeys` is one.
+
+### Where records live, and who arbitrates
+
+`records` is a `SealedRecordStore`: `read(name)`, a conditional `write(name, text, expectedRevision)` that returns `committed` or `conflict`, and two booleans. `writable` says whether it can write at all, and `versioned` says the write is conditional on a revision the store itself assigned. The credential store keeps no flag of its own about authorization: the record store decides every race. `write` refuses before it reads, seals or calls the store, with `CredentialStoreError` code `read-only` or `unversioned`, unless both are true, and a read still works. Two writers holding one revision cannot both commit, a write from a stale revision never replaces a newer record, and a tombstone written with `write` wins over a renewal that read before it. Errors carry a fixed message and a `code`, never a key, a value or a stored text.
+
+`createBungalowRecordStore(home, { serializer?, exclusiveHomeLock? })` is the record store over an open home's deployment secrets, one file per record. It is `writable` for a local home on a personal machine, not shared between instances, whose secrets can be written, and `versioned` only when the host also injects the `serializer` and attests `exclusiveHomeLock: true`. Bungalow exposes no way to read whether this process holds the home's exclusive lock, so the adapter cannot confirm it and fails closed without the attestation; an injected `deploymentSecrets` or lock is the host's responsibility. The fence therefore covers one process holding the home's exclusive lock, and nothing wider. The `serializer` is a `WriteSerializer` that runs one conditional write at a time. The host creates exactly one with `createWriteSerializer()` per open home and passes it to every record store over that home, because two serializers do not exclude each other and no object identity, of the home or of a wrapper around it, is what keeps writers apart. A write compares the revision of the stored text with the expected one and replaces it inside the serializer's turn, and the exclusive lock keeps any other process from holding a writable handle to the root. Without a serializer or the attestation, on a remote home, on a read-only handle (`access: 'read'`) and on a shared-machine home, the store is not versioned, so the credential store refuses every write before any mutation (`unversioned`, or `read-only` where it cannot write at all). A host whose secrets are shared outside that lock passes its own `SealedRecordStore` instead. `BungalowCredentialHome` is the structural subset of an open `Bungalow` the adapters read.
+
+```ts
+import { createOutboundCredentials } from '@lostgradient/credentials/outbound';
+import {
+  createBungalowLegacyReader,
+  createBungalowRecordStore,
+  createSealedCredentialStore,
+  createWriteSerializer,
+  translateChatgptSignInRecord,
+  type BungalowCredentialHome,
+  type CredentialKeys,
+} from '@lostgradient/model-connections/credential-store';
+
+declare const home: BungalowCredentialHome & { readonly workspaceId: string };
+declare const keys: CredentialKeys;
+declare const ownerId: string;
+
+// One serializer per open home, shared by every record store over it.
+const serializer = createWriteSerializer();
+
+const store = createSealedCredentialStore({
+  records: createBungalowRecordStore(home, {
+    serializer,
+    // Attest that this process holds the home's exclusive lock (see below).
+    exclusiveHomeLock: true,
+  }),
+  keys,
+  workspaceId: home.workspaceId,
+  // Only for an existing single-user home: see the next section.
+  legacy: createBungalowLegacyReader(home, {
+    ownerId,
+    provider: 'chatgpt',
+    connectionId: 'account',
+    legacyKey: 'chatgpt-account',
+    // Attest only once the application's own store no longer writes for this owner.
+    writerQuiesced: true,
+    // The old value is the sign-in package's `CredentialRecord`: nested tokens with their expiry.
+    translate: translateChatgptSignInRecord,
+  }),
+});
+
+const outbound = createOutboundCredentials({
+  store,
+  resolveGrant: async (scope) => scope,
+});
+```
+
+### Existing single-user homes
+
+An existing home holds the application's older ChatGPT records: version 1, `{ version, key, sealed }`, under the secret `chatgpt-sign-in-<sha256 hex of the store key>`, bound by the home's `secretBindings` configuration or left as a file in `secrets/`. They name no owner or workspace. `legacy` lets the store read them, and only for the one trusted installation: the lookup happens only for a key in the store's own `workspaceId` whose `ownerId`, `provider` and `connectionId` are the `legacy.ownerId`, `legacy.provider` and `legacy.connectionId` the host names, and for no other owner, provider or connection is the legacy source read, so one legacy key never stands in for every connection. `createBungalowLegacyReader(home, { ownerId, provider, connectionId, legacyKey, writerQuiesced?, translate? })` builds a `LegacyCredentialAccess` over an open home; it reads through the home's own secret provider and never writes. `openLegacyRecord(text, legacyKey, keys)` is its strict parser.
+
+Opening an old record needs no new sign-in and rewrites nothing. It reads as `{ value, revision: 'legacy:<sha256 of the old text>' }`. The first `write` that names that revision, checked against the old text again, creates a new record by an absence-conditional write and leaves the old secret untouched. From then on a connection with a record of its own, including a sign-out tombstone, never falls back to the old one, so neither a restart nor a stale renewal brings an old record back. A create that expects no record loses to an old record that exists. `translate(value, binding)` maps the old store's value to the value the new store returns; it defaults to the value itself, and returning `undefined` makes the old record read as unreadable (`value: null`). The old value is the sign-in package's `CredentialRecord` (`tokens: { accessToken, refreshToken, expiresAt } | null`, plus the account fields), not an outbound record, so a host that composes `legacy` with `createOutboundCredentials` passes `translateChatgptSignInRecord` as `translate`, as the example above does. It maps the nested tokens to active material and keeps `expiresAt`, so the old sign-in is used and renewed with no new login. A record with `tokens: null` (signed out, or ended by a terminal refresh error) or of any other shape yields `undefined`: it reads as not found, never active, and a new sign-in replaces it. Without one, the outbound service reads the old value as not found, which is a new sign-in. The tests run an old fixture through the outbound service with a `translate`: a fresh token is used with no write, and an expired one renews once, leaves the old secret alone, and the renewal survives a reopen.
+
+The legacy parser is stricter than the application's: it requires exactly the properties the application writes (`version`, `key` and `sealed`, then `key` and `value` inside the seal). The application's store is the only writer of that format, and its history holds no earlier shape. The first write over an old record is not atomic with the check of the old text, because the old store is not a writer this package fences. So that a stale write never hides a newer old record, the first write for a connection the old store could hold is refused before any mutation with `CredentialStoreError` code `legacy-writer-active`, unless the host passes `writerQuiesced: true` on `legacy` to attest that the application's own store no longer writes for that owner. Reads of the old record keep working without the attestation.
+
+The older store's format is pinned by one synthetic fixture (`OLD_FIXTURE` in `credential-store.test-support.ts`), read here and by `applications/interborough/src/host/chatgpt-credential-store-fixture.test.ts` through the real application store.
+
+### Testing
+
+`@lostgradient/model-connections/credential-store/testing` exports `createFakeRecordStore(mode)`, an in-memory record store in `versioned`, `read-only` or `unversioned` mode (`FakeRecordStoreMode`; its `FakeRecordStore` also exposes `seed`, `writeCalls` and `texts`), and `runCredentialStoreConformance(subject)`, a plain async function that runs the same checks against any `SealedRecordStore` and returns `{ passed, failed }` (`CredentialStoreConformanceReport`, whose failures are `CredentialStoreConformanceFailure` values naming the check and never a value). A `CredentialStoreConformanceSubject` is the record store plus `seed` and `writeCalls`. Every subject is held to the read checks (a record under another owner's name, a wrong key, a truncated or damaged text, an unknown version and a contradictory binding read as unreadable). A writable, versioned subject is also held to the write guarantees, including two writers on one revision released together by a barrier; any other subject must refuse every write before its `write` is called. The tests run it against a versioned fake, a read-only fake, an unversioned fake, and a real throwaway local home through close and reopen.

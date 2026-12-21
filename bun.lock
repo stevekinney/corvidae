@@ -5577,8 +5577,13 @@
     },
     "packages/model-connections": {
       "name": "@lostgradient/model-connections",
+      "dependencies": {
+        "@lostgradient/cryptography": "workspace:*",
+      },
       "devDependencies": {
+        "@lostgradient/bungalow": "workspace:*",
         "@lostgradient/chatgpt-sign-in": "workspace:*",
+        "@lostgradient/credentials": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
