@@ -41,10 +41,12 @@ export type WorkerContractParseResult<Value> =
 type Copied = Readonly<{ value: unknown }> | undefined;
 type Budget = { nodes: number };
 
-function ownDataValue(owner: object, key: string | number): Copied {
-  const descriptor = Object.getOwnPropertyDescriptor(owner, key);
-  if (!descriptor || !('value' in descriptor)) return undefined;
-  return { value: descriptor.value as unknown };
+/**
+ * Reads an own data property. An accessor has no `value`, so it reads as `undefined` and the
+ * caller refuses it. A getter is never called: a descriptor lookup does not run one.
+ */
+function ownValue(owner: object, key: string | number): unknown {
+  return Object.getOwnPropertyDescriptor(owner, key)?.value;
 }
 
 function copyArray(value: unknown[], depth: number, budget: Budget): Copied {
@@ -54,8 +56,7 @@ function copyArray(value: unknown[], depth: number, budget: Budget): Copied {
   }
   const result: unknown[] = [];
   for (let index = 0; index < value.length; index += 1) {
-    const entry = ownDataValue(value, index);
-    const item = entry && copyValue(entry.value, depth + 1, budget);
+    const item = copyValue(ownValue(value, index), depth + 1, budget);
     if (!item) return undefined;
     result.push(item.value);
   }
@@ -68,8 +69,7 @@ function copyObject(value: object, depth: number, budget: Budget): Copied {
   const result = Object.create(null) as Record<string, unknown>;
   for (const key of Reflect.ownKeys(value)) {
     if (typeof key !== 'string') return undefined;
-    const entry = ownDataValue(value, key);
-    const item = entry && copyValue(entry.value, depth + 1, budget);
+    const item = copyValue(ownValue(value, key), depth + 1, budget);
     if (!item || !Object.getOwnPropertyDescriptor(value, key)?.enumerable) return undefined;
     Object.defineProperty(result, key, {
       value: item.value,

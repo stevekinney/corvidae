@@ -117,6 +117,27 @@ describe('round trips under one schema', () => {
   });
 });
 
+describe('documentation', () => {
+  test('each JSON example in the documentation is a canonical fixture and parses', async () => {
+    const text = await Bun.file(
+      new URL('../documentation/worker-contracts.md', import.meta.url),
+    ).text();
+    const blocks = [...text.matchAll(/```json\n([\s\S]*?)```/g)].map(
+      ([, body]) => JSON.parse(body ?? '') as unknown,
+    );
+    expect(blocks).toEqual([
+      weftRegistrationRequest,
+      temporalRegistrationRequest,
+      acceptedRegistrationResponse,
+      heartbeat,
+    ]);
+    expect(parseWorkerRegistrationRequest(blocks[0]).ok).toBe(true);
+    expect(parseWorkerRegistrationRequest(blocks[1]).ok).toBe(true);
+    expect(parseWorkerRegistrationResponse(blocks[2]).ok).toBe(true);
+    expect(parseWorkerHeartbeat(blocks[3]).ok).toBe(true);
+  });
+});
+
 describe('capabilities', () => {
   test('a declared capability is not a grant, and an absent decision is not a denial', () => {
     const declared = weftRegistrationRequest.capabilities;
@@ -339,9 +360,9 @@ describe('duplicates and bounds', () => {
 
   test('the issue list is capped', () => {
     const payload = mutable(weftRegistrationRequest);
-    for (let index = 0; index < 50; index += 1) payload[`extra${index}`] = index;
+    payload.activities = Array.from({ length: 50 }, () => 'not a name');
     const result = parseWorkerRegistrationRequest(payload);
-    expect(!result.ok && result.issues.length).toBeLessThanOrEqual(20);
+    expect(!result.ok && result.issues.length).toBe(20);
   });
 });
 
@@ -352,6 +373,7 @@ describe('secrets, paths and executables', () => {
     'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart',
     'Bearer abc.def',
     'AKIAIOSFODNN7EXAMPLE',
+    'abcdefgh.ijklmnop.qrstuvwx',
     'https://user:pass@host.example/path',
     'a'.repeat(48),
   ];
@@ -444,6 +466,10 @@ describe('own properties only', () => {
     });
     expect(codes(parseWorkerHeartbeat(accessor))).toEqual(['unsafe_shape']);
     expect(called).toBe(false);
+
+    const hidden = mutable(heartbeat);
+    Object.defineProperty(hidden, 'sequence', { value: 5, enumerable: false });
+    expect(codes(parseWorkerHeartbeat(hidden))).toEqual(['unsafe_shape']);
 
     const symbol = mutable(heartbeat);
     Object.defineProperty(symbol, Symbol('x'), { value: 1, enumerable: true });
