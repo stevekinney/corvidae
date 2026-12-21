@@ -384,7 +384,6 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     readCredential: () => accessToken(),
   });
   const workload = options.workload ?? (() => Promise.resolve('direct' as const));
-  let connectable = policy === undefined;
   let eligible = policy === undefined;
   let denied: SafeExplanation | undefined;
 
@@ -392,12 +391,10 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   async function refreshEligibility(): Promise<void> {
     if (policy === undefined) return;
     try {
-      connectable = await policy.canConnect(CHATGPT_CONNECTION_ID);
       const decision = await policy.decide(CHATGPT_CONNECTION_ID, 'direct');
       eligible = decision.eligible;
       denied = decision.eligible ? undefined : decision.explanation;
     } catch {
-      connectable = false;
       eligible = false;
       denied = 'unavailable';
     }

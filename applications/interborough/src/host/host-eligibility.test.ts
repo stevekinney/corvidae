@@ -487,7 +487,8 @@ describe('what the host confirms', () => {
       written,
     );
     await seeded.eligibility.select('plan');
-    const valid = (await written.read('eligibility-state'))?.value as {
+    const record = await written.read('eligibility-state');
+    const valid = record?.value as {
       version: number;
       generation: number;
       blocked: Record<string, number>;

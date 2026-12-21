@@ -145,7 +145,8 @@ describe('a local home', () => {
     const url = new URL(authorizationUrl);
     const query = issuer.authorize(url);
     const redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
-    expect((await fetch(`${redirect.origin}${redirect.pathname}?${query}`)).status).toBe(200);
+    const callback = await fetch(`${redirect.origin}${redirect.pathname}?${query}`);
+    expect(callback.status).toBe(200);
     const rows = () =>
       host.bureau.models.catalog().descriptors.filter((row) => row.provider === 'chatgpt');
     await waitUntil(() => rows().some((row) => row.availability === 'available'));
