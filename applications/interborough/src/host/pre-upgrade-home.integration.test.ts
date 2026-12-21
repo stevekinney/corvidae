@@ -1,0 +1,706 @@
+/**
+ * COR-3223: existing Interborough homes, in the format that existed before the host's eligibility
+ * policy (`pre-upgrade-home.test-support.ts`), opened by the current host and again after a
+ * restart. Each home is a disposable directory with a saved model selection, a workspace
+ * identifier and a session; the providers are loopback servers and the issuer's fake, so nothing
+ * here reaches a real provider (every outbound request that is not loopback fails the test).
+ *
+ * The seeding opens the home once with a real host to give it its session, before any credential
+ * is written, so the credentials of every home are the pinned writer's bytes and nobody else's.
+ */
+import { openBungalow, type Bungalow, type OpenBungalowOptions } from '@lostgradient/bungalow';
+import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
+import { createAgent, stopWhen } from '@lostgradient/operative';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { createToolbox } from 'armorer';
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { Conversation } from 'conversationalist';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+
+import { startLoopbackListener } from '@lostgradient/chatgpt-sign-in/loopback-listener';
+
+import { startHost, type Host } from './host.ts';
+import {
+  ACCOUNT,
+  checkSeededHome,
+  HOME_IDENTITY,
+  SAVED_MODEL,
+  savedAgentFile,
+  secretNameOf,
+  SENTINELS,
+  STORE_KEYS,
+  writeBaseHome,
+  writeCredentials,
+  type HomeKind,
+} from './pre-upgrade-home.test-support.ts';
+
+const THREAD = 'pre-upgrade-session';
+const SHARED_HOME = { sharedBetweenInstances: true, personalMachine: false } as const;
+
+type Request = { readonly path: string; readonly authorization: string | null };
+
+type Cleanup = () => Promise<unknown> | unknown;
+const cleanups: Cleanup[] = [];
+const logged: string[] = [];
+const blocked: string[] = [];
+let realFetch: typeof fetch;
+
+beforeEach(() => {
+  logged.length = 0;
+  blocked.length = 0;
+  realFetch = globalThis.fetch;
+  // Nothing may leave the machine: a request to any host but loopback is recorded and refused.
+  const guarded = (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    const url = new URL(
+      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+    );
+    if (url.hostname !== '127.0.0.1') {
+      blocked.push(url.hostname);
+      return Promise.reject(new Error(`A test request left the machine: ${url.hostname}`));
+    }
+    return realFetch(input, init);
+  };
+  globalThis.fetch = Object.assign(guarded, { preconnect: realFetch.preconnect });
+  for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+    const spy = spyOn(console, method).mockImplementation((...values: unknown[]) => {
+      logged.push(values.map(String).join(' '));
+    });
+    cleanups.push(() => spy.mockRestore());
+  }
+});
+
+afterEach(async () => {
+  globalThis.fetch = realFetch;
+  for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
+});
+
+/** The events of one streamed answer, as server-sent events. */
+function streamedAnswer(text: string): string {
+  const item = {
+    type: 'message',
+    id: 'message-1',
+    role: 'assistant',
+    status: 'completed',
+    content: [{ type: 'output_text', text, annotations: [] }],
+  };
+  const events = [
+    { type: 'response.output_text.delta', delta: text },
+    { type: 'response.output_item.done', output_index: 0, item },
+    {
+      type: 'response.completed',
+      response: {
+        id: 'response-1',
+        status: 'completed',
+        output: [item],
+        usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+      },
+    },
+  ];
+  return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('');
+}
+
+/** One chat completion, as the API-key endpoint answers a request that did not ask to stream. */
+function chatCompletion(text: string) {
+  return {
+    id: 'completion-1',
+    object: 'chat.completion',
+    created: 0,
+    model: 'gpt-4.1',
+    choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: text } }],
+    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+  };
+}
+
+/** The same completion as the chunks of a stream. */
+function chatCompletionStream(text: string): string {
+  const chunk = (delta: object, finish: string | null) =>
+    `data: ${JSON.stringify({
+      id: 'completion-1',
+      object: 'chat.completion.chunk',
+      created: 0,
+      model: 'gpt-4.1',
+      choices: [{ index: 0, delta, finish_reason: finish }],
+    })}\n\n`;
+  return `${chunk({ role: 'assistant', content: text }, null)}${chunk({}, 'stop')}data: [DONE]\n\n`;
+}
+
+/** A loopback server that answers as a provider and records every request it gets. */
+function startProvider(kind: 'plan' | 'key') {
+  const requests: Request[] = [];
+  const behavior = { refuse: false };
+  const server = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    fetch: (request) => {
+      const path = new URL(request.url).pathname;
+      requests.push({ path, authorization: request.headers.get('authorization') });
+      if (path.endsWith('/models'))
+        return Response.json({
+          models: [{ slug: 'gpt-5', display_name: 'GPT-5', visibility: 'list' }],
+        });
+      if (behavior.refuse)
+        return Response.json({ error: { message: `${kind} refused` } }, { status: 400 });
+      if (path.endsWith('/chat/completions'))
+        return request.json().then((body: { stream?: boolean }) =>
+          body.stream === true
+            ? new Response(chatCompletionStream(`Hello from the ${kind}`), {
+                headers: { 'content-type': 'text/event-stream' },
+              })
+            : Response.json(chatCompletion(`Hello from the ${kind}`)),
+        );
+      return new Response(streamedAnswer(`Hello from the ${kind}`), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    },
+  });
+  cleanups.push(() => server.stop(true));
+  return { requests, behavior, baseURL: `http://127.0.0.1:${server.port}/v1` };
+}
+
+type World = Awaited<ReturnType<typeof createWorld>>;
+
+/** Everything one home's tests need: the home, its fake issuer, its two provider servers. */
+async function createWorld(kind: HomeKind) {
+  const directory = await mkdtemp(join(tmpdir(), 'interborough-pre-upgrade-'));
+  cleanups.push(() => rm(directory, { recursive: true, force: true }));
+  const plan = startProvider('plan');
+  const key = startProvider('key');
+  const issuer = await createFakeIssuer({ now: () => Date.now() });
+  const world = {
+    kind,
+    directory,
+    plan,
+    key,
+    issuer,
+    listeners: { started: 0 },
+    hosts: [] as Host[],
+    /** Where each count stood when the current start began. */
+    marks: { issuer: 0, plan: 0, key: 0 },
+  };
+  await writeBaseHome({ directory, kind, keyEndpointBaseURL: key.baseURL });
+  // The session: a real host opens the home, which holds no credential yet, and chats once.
+  const seeding = await startAt(world);
+  await chat(seeding, THREAD);
+  expect(await sessionKept(seeding)).toBe(true);
+  await closeHost(world, seeding);
+  await writeCredentials(directory, kind);
+  if (kind === 'plan-and-key') expect(await checkSeededHome(directory)).toEqual([]);
+  return world;
+}
+
+async function closeHost(world: World, host: Host): Promise<void> {
+  await host.close();
+  world.hosts.splice(world.hosts.indexOf(host), 1);
+}
+
+type StartOptions = { readonly capabilities?: Bungalow['capabilities'] };
+
+/** Starts the current host over the home, with the issuer's fake and the two loopback providers. */
+async function startAt(world: World, options: StartOptions = {}): Promise<Host> {
+  world.marks = {
+    issuer: world.issuer.requests.length,
+    plan: world.plan.requests.length,
+    key: world.key.requests.length,
+  };
+  const host = await startHost({
+    environment: { INTERBOROUGH_HOME: world.directory },
+    port: 0,
+    log: () => undefined,
+    warn: (message) => logged.push(message),
+    ...(options.capabilities === undefined
+      ? {}
+      : {
+          openHome: async (openOptions: OpenBungalowOptions): Promise<Bungalow> => {
+            const real = await openBungalow({
+              ...openOptions,
+              environment: { INTERBOROUGH_HOME: world.directory },
+            });
+            return { ...real, capabilities: options.capabilities as Bungalow['capabilities'] };
+          },
+        }),
+    extraAgents: {
+      agents: {
+        writer: createAgent({
+          name: 'writer',
+          generate: async () => ({ content: 'Hello from the session.', toolCalls: [] }),
+          stopWhen: stopWhen.noToolCalls(),
+        }),
+      },
+    },
+    chatgptPlan: {
+      issuerFetch: world.issuer.fetch,
+      planBaseURL: world.plan.baseURL,
+      wait: () => Promise.resolve(),
+      startListener: (listenerOptions) => {
+        world.listeners.started += 1;
+        return startLoopbackListener(listenerOptions);
+      },
+    },
+  });
+  world.hosts.push(host);
+  cleanups.push(async () => {
+    if (world.hosts.includes(host)) await closeHost(world, host);
+  });
+  return host;
+}
+
+/** One chat turn with the code agent, on `threadId`: the session of the home. */
+async function chat(host: Host, threadId: string): Promise<void> {
+  const response = await fetch(new URL('/bureau/ag-ui/agents/writer/run', host.url), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+    body: JSON.stringify({
+      threadId,
+      runId: crypto.randomUUID(),
+      messages: [{ id: 'user-1', role: 'user', content: 'Hello.' }],
+      tools: [],
+      context: [],
+      state: {},
+      forwardedProps: {},
+    }),
+  });
+  expect(response.status).toBe(200);
+  await response.text();
+}
+
+/** Whether the home still holds the session it was seeded with. */
+async function sessionKept(host: Host): Promise<boolean> {
+  const response = await fetch(new URL('/bureau/jsonrpc', host.url), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'bureau.memory.list',
+      params: { agentId: 'writer' },
+    }),
+  });
+  return (await response.text()).includes(THREAD);
+}
+
+type Status = {
+  available: boolean;
+  reason?: string;
+  denied?: string;
+  signedIn: boolean;
+  planUse?: string;
+  email?: string;
+  models: Array<{ slug: string }>;
+};
+
+async function statusOf(host: Host): Promise<Status> {
+  return (await (await fetch(new URL('/host/chatgpt', host.url))).json()) as Status;
+}
+
+function rowsOf(host: Host, provider: string): string[] {
+  return host.bureau.models
+    .catalog()
+    .descriptors.filter((row) => row.provider === provider)
+    .map((row) => `${row.model}:${row.availability}`);
+}
+
+async function call(host: Host, selection: { provider: string; model: string }) {
+  const conversation = new Conversation();
+  conversation.appendUserMessage('Hi');
+  return host.generateFor(selection)({ conversation, step: 0, toolbox: createToolbox([]) });
+}
+
+/** What a test records of one start of a home: identities, standing and request counts, no credential. */
+type Capture = {
+  readonly start: string;
+  readonly workspaceId: string;
+  readonly deploymentId: string;
+  readonly available: boolean;
+  readonly signedIn: boolean;
+  readonly denied: string;
+  readonly planUse: string;
+  readonly account: string;
+  readonly planRows: string[];
+  readonly keyRowsAvailable: boolean;
+  readonly savedModel: string;
+  readonly session: boolean;
+  readonly issuerRequests: number;
+  readonly planRequests: number;
+  readonly keyRequests: number;
+};
+
+async function capture(world: World, host: Host, start: string): Promise<Capture> {
+  const status = await statusOf(host);
+  const agent = await readFile(join(world.directory, 'agents', 'assistant.md'), 'utf8');
+  return {
+    start,
+    workspaceId: host.workspaceId,
+    deploymentId: host.deploymentId,
+    available: status.available,
+    signedIn: status.signedIn,
+    denied: status.denied ?? status.reason ?? '-',
+    planUse: status.planUse ?? '-',
+    account: status.email ?? '-',
+    planRows: rowsOf(host, 'chatgpt'),
+    keyRowsAvailable: rowsOf(host, 'openai').some((row) => row.endsWith(':available')),
+    savedModel: /^model: (.*)$/m.exec(agent)?.[1] ?? '',
+    session: await sessionKept(host),
+    issuerRequests: world.issuer.requests.length - world.marks.issuer,
+    planRequests: world.plan.requests.length - world.marks.plan,
+    keyRequests: world.key.requests.length - world.marks.key,
+  };
+}
+
+/** The table of starts and provider request counts, as a person reads it. */
+function tableOf(rows: ReadonlyArray<readonly [string, Capture]>): string {
+  const head = '| home | start | signed in | denied | plan rows | key rows | issuer | plan | key |';
+  const body = rows.map(
+    ([home, c]) =>
+      `| ${home} | ${c.start} | ${c.signedIn} | ${c.denied} | ${c.planRows.length} | ${c.keyRowsAvailable ? 'available' : 'unavailable'} | ${c.issuerRequests} | ${c.planRequests} | ${c.keyRequests} |`,
+  );
+  return [head, ...body].join('\n');
+}
+
+/** Every file of the home that holds a credential or a record of one, by relative path. */
+async function snapshot(directory: string): Promise<Map<string, string>> {
+  const files = new Map<string, string>();
+  for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
+    const path = relative(directory, join(entry.parentPath, entry.name));
+    const owned =
+      path.startsWith('secrets/chatgpt-sign-in-') ||
+      path === 'secrets/openai-api-key' ||
+      path === 'secrets/answer-encryption-key' ||
+      path === 'configuration.json' ||
+      path.startsWith('.managed-secrets/') ||
+      path.startsWith('agents/');
+    if (entry.isFile() && owned) files.set(path, await readFile(join(directory, path), 'utf8'));
+  }
+  return files;
+}
+
+/** The names of the home's ChatGPT records, bound or not: one name is one record. */
+async function recordNames(directory: string): Promise<string[]> {
+  const files = await snapshot(directory);
+  const names = new Set<string>();
+  for (const path of files.keys())
+    if (path.startsWith('secrets/chatgpt-sign-in-')) names.add(path.slice('secrets/'.length));
+  const bindings = JSON.parse(files.get('configuration.json') ?? '{}').secretBindings ?? {};
+  for (const name of Object.keys(bindings))
+    if (name.startsWith('chatgpt-sign-in-')) names.add(name);
+  return [...names].toSorted();
+}
+
+const PRE_UPGRADE_RECORDS = [STORE_KEYS.pointer, STORE_KEYS.host, STORE_KEYS.account]
+  .map(secretNameOf)
+  .toSorted();
+
+/** Starts a sign-in on the host and plays the browser, reauthorizing the account the home holds. */
+async function signInAgain(host: Host, world: World): Promise<void> {
+  const started = await fetch(new URL('/host/chatgpt/sign-in', host.url), { method: 'POST' });
+  expect(started.status).toBe(200);
+  const { authorizationUrl } = (await started.json()) as { authorizationUrl: string };
+  const url = new URL(authorizationUrl);
+  expect(url.searchParams.get('client_id')).toBe(ACCOUNT.clientId);
+  const query = world.issuer.authorize(url, { subject: ACCOUNT.subject });
+  const redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
+  expect((await fetch(`${redirect.origin}${redirect.pathname}?${query}`)).status).toBe(200);
+  await waitUntil(async () => !(await statusOf(host)).pending);
+  await waitUntil(() => rowsOf(host, 'chatgpt').some((row) => row.endsWith(':available')));
+}
+
+const NO_ONE: Pick<Capture, 'signedIn' | 'denied' | 'planUse' | 'account'> = {
+  signedIn: false,
+  denied: '-',
+  planUse: '-',
+  account: '-',
+};
+
+describe('a home with a granted plan and an API key', () => {
+  test('opens, and opens again after a restart, with its identities, its session and its model, and contacts no provider', async () => {
+    const world = await createWorld('plan-and-key');
+    const before = await snapshot(world.directory);
+    const first = await startAt(world);
+    const one = await capture(world, first, 'first');
+    await closeHost(world, first);
+    const second = await startAt(world);
+    const two = await capture(world, second, 'restart');
+
+    for (const seen of [one, two]) {
+      expect(seen).toMatchObject({
+        workspaceId: HOME_IDENTITY.workspaceId,
+        deploymentId: HOME_IDENTITY.deploymentId,
+        available: true,
+        savedModel: SAVED_MODEL['plan-and-key'],
+        session: true,
+        issuerRequests: 0,
+        planRequests: 0,
+        keyRequests: 0,
+        // A home signed in before the policy has no selection: the plan is held, not used.
+        signedIn: false,
+        denied: 'selection',
+        planUse: 'granted',
+        account: ACCOUNT.email,
+        planRows: [],
+        keyRowsAvailable: true,
+      });
+    }
+    expect(blocked).toEqual([]);
+    // Opening reads the records and rewrites none: one record per name, byte for byte.
+    expect(await snapshot(world.directory)).toEqual(before);
+    expect(await recordNames(world.directory)).toEqual(PRE_UPGRADE_RECORDS);
+    expect(
+      tableOf([
+        ['plan and key', one],
+        ['plan and key', two],
+      ]),
+    ).toBe(
+      [
+        '| home | start | signed in | denied | plan rows | key rows | issuer | plan | key |',
+        '| plan and key | first | false | selection | 0 | available | 0 | 0 | 0 |',
+        '| plan and key | restart | false | selection | 0 | available | 0 | 0 | 0 |',
+      ].join('\n'),
+    );
+  });
+
+  test('uses the plan ahead of the saved key once the person has chosen it again, on the same account', async () => {
+    const world = await createWorld('plan-and-key');
+    await closeHost(world, await startAt(world));
+    const host = await startAt(world);
+    const exported = await snapshot(world.directory);
+
+    await signInAgain(host, world);
+    const after = await capture(world, host, 'signed in again');
+    const reply = await call(host, { provider: 'chatgpt', model: 'gpt-5' });
+
+    expect(JSON.stringify(reply)).toContain('Hello from the plan');
+    expect(after).toMatchObject({
+      workspaceId: HOME_IDENTITY.workspaceId,
+      signedIn: true,
+      denied: '-',
+      planUse: 'granted',
+      account: ACCOUNT.email,
+      planRows: ['gpt-5:available'],
+      session: true,
+    });
+    // The plan listed and answered, under the token the sign-in issued, never the saved one.
+    expect(world.plan.requests.map((request) => request.path.split('/').at(-1))).toEqual([
+      'models',
+      'responses',
+    ]);
+    for (const request of world.plan.requests)
+      expect(request.authorization).toMatch(/^Bearer access-token-/);
+    expect(world.key.requests).toEqual([]);
+    // The same account, not a second one: no new registration, one record per name, plus the
+    // host's own record of the choice.
+    expect(await recordNames(world.directory)).toEqual(
+      [...PRE_UPGRADE_RECORDS, secretNameOf('eligibility-state')].toSorted(),
+    );
+    expect(world.issuer.requestsTo('/api/accounts/oauth/token')).toHaveLength(1);
+    expect(exported.has('secrets/openai-api-key')).toBe(true);
+    expect(blocked).toEqual([]);
+  });
+
+  test('sends no key request when the plan refuses, and refuses the next call before it reaches the plan', async () => {
+    const world = await createWorld('plan-and-key');
+    const host = await startAt(world);
+    await signInAgain(host, world);
+    world.plan.behavior.refuse = true;
+    const requestsBefore = world.plan.requests.length;
+
+    const first = await rejectionOf(call(host, { provider: 'chatgpt', model: 'gpt-5' }));
+    expect(first).toBeDefined();
+    expect(world.plan.requests.length - requestsBefore).toBe(1);
+    await waitUntil(() => rowsOf(host, 'chatgpt').every((row) => row.endsWith(':unavailable')));
+    const second = await rejectionOf(call(host, { provider: 'chatgpt', model: 'gpt-5' }));
+
+    expect(second).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'selection' });
+    expect(world.plan.requests.length - requestsBefore).toBe(1);
+    expect(world.key.requests).toEqual([]);
+    expect((await statusOf(host)).signedIn).toBe(false);
+  });
+
+  test('signs out the saved credential: the issuer revokes it, nothing is sent to the plan or the key, and a restart stays signed out', async () => {
+    const world = await createWorld('plan-and-key');
+    const host = await startAt(world);
+
+    const out = await fetch(new URL('/host/chatgpt', host.url), { method: 'DELETE' });
+
+    expect(out.status).toBe(200);
+    expect(await out.json()).toEqual({ revocation: 'confirmed', clearedLocally: true });
+    expect(world.issuer.revokedTokens).toEqual([SENTINELS.refreshToken]);
+    await closeHost(world, host);
+    const again = await startAt(world);
+    const seen = await capture(world, again, 'after sign-out');
+    expect(seen).toMatchObject({ signedIn: false, planRows: [], session: true });
+    expect(await rejectionOf(call(again, { provider: 'chatgpt', model: 'gpt-5' }))).toBeDefined();
+    expect(world.plan.requests).toEqual([]);
+    expect(world.key.requests).toEqual([]);
+    expect(await recordNames(world.directory)).toEqual(expect.arrayContaining(PRE_UPGRADE_RECORDS));
+  });
+
+  test('leaves no credential in the home’s answers, its diagnostics, its logs or its files', async () => {
+    const world = await createWorld('plan-and-key');
+    const host = await startAt(world);
+    await signInAgain(host, world);
+    await call(host, { provider: 'chatgpt', model: 'gpt-5' });
+    const captures = [await capture(world, host, 'signed in again')];
+
+    const answers = [
+      JSON.stringify(await statusOf(host)),
+      JSON.stringify(host.bureau.models.catalog()),
+      JSON.stringify(host.diagnostics()),
+      JSON.stringify(captures),
+      ...logged,
+    ];
+    const files = [...(await snapshot(world.directory))].filter(
+      ([path]) => path !== 'secrets/openai-api-key',
+    );
+    const credentials = [
+      SENTINELS.accessToken,
+      SENTINELS.refreshToken,
+      SENTINELS.idToken,
+      SENTINELS.apiKey,
+      ...world.issuer.issuedTokens,
+    ];
+    for (const secret of credentials) {
+      for (const text of answers) expect(text).not.toContain(secret);
+      for (const [path, text] of files) expect(`${path}\n${text}`).not.toContain(secret);
+    }
+    // The key's own file is the key in the plain, by the format of a saved key.
+    expect((await snapshot(world.directory)).get('secrets/openai-api-key')).toBe(SENTINELS.apiKey);
+  });
+});
+
+describe('a home whose plan credential cannot be opened', () => {
+  test('offers no plan, sends nothing to any provider, rewrites nothing, and keeps its identities across a restart', async () => {
+    const world = await createWorld('inaccessible');
+    const before = await snapshot(world.directory);
+    const first = await startAt(world);
+    const one = await capture(world, first, 'first');
+    await closeHost(world, first);
+    const second = await startAt(world);
+    const two = await capture(world, second, 'restart');
+
+    for (const seen of [one, two]) {
+      expect(seen).toMatchObject({
+        workspaceId: HOME_IDENTITY.workspaceId,
+        available: true,
+        session: true,
+        savedModel: SAVED_MODEL.inaccessible,
+        ...NO_ONE,
+        planRows: [],
+        issuerRequests: 0,
+        planRequests: 0,
+        keyRequests: 0,
+      });
+    }
+    expect(await rejectionOf(call(second, { provider: 'chatgpt', model: 'gpt-5' }))).toBeDefined();
+    expect(world.plan.requests).toEqual([]);
+    expect(world.key.requests).toEqual([]);
+    expect(await snapshot(world.directory)).toEqual(before);
+    for (const [, text] of before) expect(text).not.toContain(SENTINELS.accessToken);
+    expect(blocked).toEqual([]);
+  });
+});
+
+describe('a home with an API key alone', () => {
+  test('keeps using its key on both starts, and never asks the plan or the issuer', async () => {
+    const world = await createWorld('key-only');
+    const captures: Capture[] = [];
+    for (const start of ['first', 'restart']) {
+      const host = await startAt(world);
+      const reply = await call(host, { provider: 'openai', model: 'gpt-4.1' });
+      captures.push(await capture(world, host, start));
+      expect(JSON.stringify(reply)).toContain('Hello from the key');
+      await closeHost(world, host);
+    }
+
+    for (const seen of captures) {
+      expect(seen).toMatchObject({
+        workspaceId: HOME_IDENTITY.workspaceId,
+        session: true,
+        savedModel: SAVED_MODEL['key-only'],
+        ...NO_ONE,
+        planRows: [],
+        keyRowsAvailable: true,
+        issuerRequests: 0,
+        planRequests: 0,
+        keyRequests: 1,
+      });
+    }
+    expect(world.key.requests.map((request) => request.authorization)).toEqual([
+      `Bearer ${SENTINELS.apiKey}`,
+      `Bearer ${SENTINELS.apiKey}`,
+    ]);
+    expect(world.plan.requests).toEqual([]);
+    expect(await recordNames(world.directory)).toEqual([]);
+    expect(blocked).toEqual([]);
+  });
+});
+
+describe('a home with no provider', () => {
+  test('stays usable on both starts: its session survives, a sign-in can start, and nothing is requested', async () => {
+    const world = await createWorld('empty');
+    const first = await startAt(world);
+    const one = await capture(world, first, 'first');
+    await chat(first, 'second-session');
+    await closeHost(world, first);
+    const second = await startAt(world);
+    const two = await capture(world, second, 'restart');
+    const started = await fetch(new URL('/host/chatgpt/sign-in', second.url), { method: 'POST' });
+
+    for (const seen of [one, two]) {
+      expect(seen).toMatchObject({
+        workspaceId: HOME_IDENTITY.workspaceId,
+        session: true,
+        savedModel: SAVED_MODEL.empty,
+        ...NO_ONE,
+        planRows: [],
+        keyRowsAvailable: false,
+        planRequests: 0,
+        keyRequests: 0,
+        issuerRequests: 0,
+      });
+    }
+    expect(started.status).toBe(200);
+    expect(world.listeners.started).toBe(1);
+    expect(world.plan.requests).toEqual([]);
+    expect(world.key.requests).toEqual([]);
+    expect(blocked).toEqual([]);
+  });
+});
+
+describe('a remote home', () => {
+  test('refuses local sign-in and sign-out without a listener, a request or a write, on both starts', async () => {
+    const world = await createWorld('plan-and-key');
+    const before = await snapshot(world.directory);
+    const captures: Capture[] = [];
+    for (const start of ['first', 'restart']) {
+      const host = await startAt(world, { capabilities: SHARED_HOME });
+      captures.push(await capture(world, host, start));
+      const signIn = await fetch(new URL('/host/chatgpt/sign-in', host.url), { method: 'POST' });
+      expect(signIn.status).toBe(403);
+      expect(await signIn.json()).toMatchObject({ reason: 'deployment' });
+      const signOut = await fetch(new URL('/host/chatgpt', host.url), { method: 'DELETE' });
+      expect(signOut.status).toBe(403);
+      expect(await signOut.json()).toMatchObject({ reason: 'deployment' });
+      await closeHost(world, host);
+    }
+
+    for (const seen of captures) {
+      expect(seen).toMatchObject({
+        workspaceId: HOME_IDENTITY.workspaceId,
+        available: false,
+        denied: 'deployment',
+        signedIn: false,
+        planRows: [],
+        session: true,
+        issuerRequests: 0,
+        planRequests: 0,
+        keyRequests: 0,
+      });
+    }
+    expect(world.listeners.started).toBe(0);
+    expect(world.issuer.requests).toEqual([]);
+    expect(await snapshot(world.directory)).toEqual(before);
+    expect(savedAgentFile('plan-and-key')).toBe(before.get('agents/assistant.md') ?? '');
+  });
+});
