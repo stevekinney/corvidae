@@ -1033,7 +1033,7 @@ describe('runChecks', () => {
     const result = await runChecks('/repo', options, deps);
     expect(result.code).toBe(3);
     expect(result.output).toContain('focused-checks: lint:root: killed by SIGTERM');
-    expect(result.output).toContain('1 passed, 0 failed, 1 killed by a signal');
+    expect(result.output).toContain('3 passed, 0 failed, 1 killed by a signal');
     expect(result.output).not.toContain('(lint:root)');
   });
 
@@ -1326,6 +1326,36 @@ describe('the saved result (COR-2972)', () => {
     const { saved: _fake, ...rest } = dependencies(runner, exitCodes);
     return rest;
   };
+
+  test('a parent signal while collecting receipts cannot save a pass', async () => {
+    await withRoot(async (root) => {
+      const { runner } = fakeRunner({ changed: ['scripts/chef/a.integration.test.ts'] });
+      const interruption: { signal?: NodeJS.Signals } = {};
+      const result = await runChecks(
+        root,
+        { base: 'origin/main', json: true, dryRun: false },
+        {
+          ...realSaving(runner),
+          interruption,
+          exists: () => true,
+          readText: (path) => {
+            if (path === 'package.json') interruption.signal = 'SIGTERM';
+            return '';
+          },
+        },
+      );
+      expect(result.code).toBe(3);
+      expect(JSON.parse(result.output).ok).toBe(false);
+      const lookup = await run(['--saved-result', '--head', head], {}, root);
+      expect(lookup.code).toBe(1);
+      const next = await runChecks(
+        root,
+        { base: 'origin/main', json: true, dryRun: false },
+        realSaving(runner),
+      );
+      expect(next.code).toBe(0);
+    });
+  });
 
   test('a passing run is saved for its commit and looked up as passed, with stdout discarded', async () => {
     await withRoot(async (root) => {

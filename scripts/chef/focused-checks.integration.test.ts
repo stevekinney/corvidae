@@ -20,12 +20,15 @@ function stepWithGrandchild(file: string): string[] {
   return ['sh', '-c', `sleep 600 & echo $! > ${file}; wait`];
 }
 
-async function grandchildPid(file: string): Promise<number> {
+async function grandchildPid(file: string, finished: () => boolean = () => false): Promise<number> {
   const read = async () => {
     const text = (await Bun.file(file).exists()) ? await readFile(file, 'utf8') : '';
     return text.trim();
   };
-  await waitUntil(async () => (await read()) !== '');
+  await waitUntil(async () => {
+    if (finished()) throw new Error('focused checks ended before the child became ready');
+    return (await read()) !== '';
+  });
   return Number(await read());
 }
 
@@ -103,8 +106,9 @@ describe('a focused-checks step runs in a process group', () => {
     const head = 'c'.repeat(40);
     const runner: Runner = (command) => {
       const text = command.join(' ');
-      const output =
-        text === 'git rev-parse HEAD'
+      const output = text.startsWith('git merge-base')
+        ? 'base-sha\n'
+        : text === 'git rev-parse HEAD'
           ? `${head}\n`
           : text.startsWith('git diff --name-only')
             ? 'scripts/chef/example.ts\n'
@@ -116,8 +120,10 @@ describe('a focused-checks step runs in a process group', () => {
     const file = join(root, 'pid');
     let count = 0;
     let interruptAt = 1;
+    const interruption: { signal?: NodeJS.Signals } = {};
     const dependencies = {
       runner,
+      interruption,
       exists: (path: string) => path.endsWith('example.ts'),
       workspaces: () => [],
       fixtureSpecs: () => new Map(),
@@ -142,7 +148,12 @@ describe('a focused-checks step runs in a process group', () => {
         { base: 'origin/main', json: true, dryRun: false },
         dependencies,
       );
-      const firstPid = await grandchildPid(file);
+      let firstFinished = false;
+      void first.then(() => {
+        firstFinished = true;
+      });
+      const firstPid = await grandchildPid(file, () => firstFinished);
+      interruption.signal = 'SIGINT';
       expect(await interruptActiveStep('SIGINT', () => {})).toBe(130);
       const firstResult = await first;
       await waitUntil(() => !alive(firstPid));
@@ -155,12 +166,18 @@ describe('a focused-checks step runs in a process group', () => {
       await rm(file);
       count = 0;
       interruptAt = 3;
+      delete interruption.signal;
       const checks = runChecks(
         root,
         { base: 'origin/main', json: true, dryRun: false },
         dependencies,
       );
-      const pid = await grandchildPid(file);
+      let checksFinished = false;
+      void checks.then(() => {
+        checksFinished = true;
+      });
+      const pid = await grandchildPid(file, () => checksFinished);
+      interruption.signal = 'SIGTERM';
       expect(await interruptActiveStep('SIGTERM', () => {})).toBe(143);
       const result = await checks;
       await waitUntil(() => !alive(pid));
@@ -175,7 +192,7 @@ describe('a focused-checks step runs in a process group', () => {
       const next = await runChecks(
         root,
         { base: 'origin/main', json: true, dryRun: false },
-        { ...dependencies, execute: () => 0 },
+        { ...dependencies, interruption: {}, execute: () => 0 },
       );
       expect(next.code).toBe(0);
       const passingLookup = await run(['--saved-result', '--head', head], {}, root);

@@ -638,6 +638,8 @@ export const STEP_HANG_GUARD_MILLISECONDS = 60 * 60_000;
 export interface FocusedDependencies {
   /** Runs the read-only git and selection commands. */
   runner?: Runner;
+  /** A parent signal belongs to this invocation, including the gaps between steps. */
+  interruption?: { signal?: NodeJS.Signals };
   /**
    * Runs one step's command with its output visible and returns its exit code, or how it ended
    * without one.
@@ -987,6 +989,7 @@ export async function runChecks(
       if (typeof begun === 'string') attemptId = begun;
     });
   for (const step of steps) {
+    if (dependencies.interruption?.signal !== undefined) break;
     const command = step.command.join(' ');
     if (options.dryRun) {
       results.push({ name: step.name, command, exitCode: null });
@@ -994,14 +997,16 @@ export async function runChecks(
     }
     log(`focused-checks: ${step.name}: ${command}`);
     activeStep.name = step.name;
-    const ended = await execute(step.command, root, options.json);
+    const executed = await execute(step.command, root, options.json);
+    const parentSignal = dependencies.interruption?.signal;
+    const ended = parentSignal === undefined ? executed : { signal: parentSignal };
     activeStep.name = undefined;
     results.push(
       typeof ended === 'number'
         ? { name: step.name, command, exitCode: ended }
         : { name: step.name, command, exitCode: null, ...ended },
     );
-    if (typeof ended !== 'number' && 'signal' in ended) break;
+    if (parentSignal !== undefined) break;
   }
   const isolatedTests = await isolatedTestReceipts(selectedTests, workspaces, readText);
   for (const test of isolatedTests)
@@ -1013,9 +1018,17 @@ export async function runChecks(
   const failed = results.filter((step) => step.exitCode !== null && step.exitCode !== 0);
   const killed = results.filter((step) => step.signal !== undefined);
   const hung = results.filter((step) => step.hung === true);
-  const ok = failed.length + killed.length + hung.length === 0;
+  const interrupted = dependencies.interruption?.signal;
+  const ok = interrupted === undefined && failed.length + killed.length + hung.length === 0;
   // A signal or a hang means a step gave no verdict, so it outranks a failure that did.
-  const code = killed.length > 0 ? 3 : hung.length > 0 ? 4 : failed.length > 0 ? 1 : 0;
+  const code =
+    interrupted !== undefined || killed.length > 0
+      ? 3
+      : hung.length > 0
+        ? 4
+        : failed.length > 0
+          ? 1
+          : 0;
   const payload = {
     ok,
     steps: results,
@@ -1055,6 +1068,9 @@ export async function runChecks(
       : []),
     ...(options.dryRun ? results.map((step) => `  ${step.name}: ${step.command}`) : []),
     ...killed.map((step) => `focused-checks: ${step.name}: killed by ${step.signal}`),
+    ...(interrupted !== undefined && killed.length === 0
+      ? [`focused-checks: interrupted by ${interrupted} between steps`]
+      : []),
     ...hung.map(
       (step) =>
         `focused-checks: ${step.name}: hung (no result within ${STEP_HANG_GUARD_MILLISECONDS / 60_000} minutes; stopped)`,
@@ -1149,12 +1165,14 @@ export async function run(
 
 if (import.meta.main) {
   let interruption: Promise<number> | undefined;
+  const interrupted: { signal?: NodeJS.Signals } = {};
   for (const signal of ['SIGTERM', 'SIGINT'] as const)
     process.on(signal, () => {
+      interrupted.signal ??= signal;
       interruption ??= interruptActiveStep(signal);
     });
   try {
-    const { code, output } = await run(Bun.argv.slice(2));
+    const { code, output } = await run(Bun.argv.slice(2), { interruption: interrupted });
     emitResult(Bun.argv.slice(2), { code, output });
     process.exitCode = interruption === undefined ? code : await interruption;
   } catch (error) {
