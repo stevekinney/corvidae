@@ -56,10 +56,15 @@ export type CodexRunOutcome =
       readonly turnId?: string;
     };
 
+/**
+ * What `reconnect` did: `resumed` rejoined the turn, `not-lost` found nothing to rejoin, `refused`
+ * ended the run because the host no longer authorizes it, and `ended` ended it for another reason.
+ */
 export type CodexReconnectResult = 'resumed' | 'not-lost' | 'refused' | 'ended';
 
 /** One Codex turn under one connection revision. */
 export interface CodexRun {
+  /** The run's identifier, which approvals carry as `childId`. */
   readonly id: string;
   /** The thread and turn once the turn has started, or `undefined` when the run ended before it. */
   readonly started: Promise<{ readonly threadId: string; readonly turnId: string } | undefined>;
@@ -187,16 +192,17 @@ export function startCodexRun(specification: CodexRunSpecification): CodexRun {
   }
 
   /** Takes a lease for the run, or releases it at once when the run ended while it was connecting. */
-  function adopt(next: CodexLease): boolean {
+  function adopt(incoming: CodexLease): boolean {
     if (terminal !== undefined) {
-      void next.release();
+      void incoming.release();
       return false;
     }
-    lease = next;
-    void next.client.closed.then(
-      () => onLost(next),
-      () => onLost(next),
-    );
+    lease = incoming;
+    void (async () => {
+      // Whether the client's end is a clean close or a failure, it is the end of this attempt.
+      await incoming.client.closed.catch(() => undefined);
+      await onLost(incoming);
+    })();
     return true;
   }
 
@@ -379,9 +385,10 @@ export function startCodexRun(specification: CodexRunSpecification): CodexRun {
     claimed.bindTurn(turn.id);
     const following = runtime.turns.track(turn);
     tracked = following;
-    void following.settled.then((ended) => {
-      if (ended.kind === 'ended') void finish({ status: 'ended', reason: ended.reason, ...ids() });
-    });
+    void (async () => {
+      const ended = await following.settled;
+      if (ended.kind === 'ended') await finish({ status: 'ended', reason: ended.reason, ...ids() });
+    })();
     started.resolve({ threadId: thread.id, turnId: turn.id });
     // And once more now that the turn exists: a change during the start stops it.
     const after = await binding.check(epoch);

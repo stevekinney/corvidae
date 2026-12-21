@@ -14,20 +14,27 @@ import {
 import type { CodexItemSummary } from './codex-items.ts';
 import type { InterruptTimer } from './create-codex-delegation-tool.ts';
 
+/** What `createBoundCodexSession` needs: the binding's options, a directory and a decider. */
 export interface BoundCodexSessionOptions extends CodexConnectionBindingOptions {
   /** The directory Codex works in, an absolute path the host names. */
   readonly directory: string;
+  /** The model Codex uses, when the host chooses one. */
   readonly model?: string;
+  /** Developer instructions for the thread. */
   readonly instructions?: string;
   /** Decides each approval Codex asks; it never receives a credential. */
   readonly approve: (request: CodexApprovalRequest) => Promise<CodexApprovalAnswer>;
+  /** Told of each completed item, once, as a summary. */
   readonly onItem?: (item: CodexItemSummary) => void;
+  /** How long a cancel waits for Codex to answer `turn/interrupt`. Defaults to five seconds. */
   readonly interruptWaitMilliseconds?: number;
+  /** The wait itself, replaceable by a test. */
   readonly interruptTimer?: InterruptTimer;
   /** Names a run. Defaults to `codex-session-<uuid>`. */
   readonly createId?: () => string;
 }
 
+/** A direct Codex session under one authorized connection revision. */
 export interface BoundCodexSession {
   /** The thread the session's turns share, once its first turn has started. */
   readonly threadId: string | undefined;
@@ -87,9 +94,10 @@ export function createBoundCodexSession(options: BoundCodexSessionOptions): Boun
         },
       };
       const run = startCodexRun(specification);
-      void run.started.then((started) => {
+      void (async () => {
+        const started = await run.started;
         if (started !== undefined) threadId = started.threadId;
-      });
+      })();
       return run;
     },
   };

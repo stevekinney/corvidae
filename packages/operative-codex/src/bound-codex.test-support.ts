@@ -3,11 +3,7 @@
  * failure record and the credential store of `@lostgradient/model-connections`, plus the fake
  * daemon. Every protected fact lives in these host records, and no live account is touched.
  */
-import {
-  createProviderAdmission,
-  type AdmissionRequest,
-  type ModelConnection,
-} from '@lostgradient/model-connections';
+import { createProviderAdmission, type ModelConnection } from '@lostgradient/model-connections';
 import {
   createCountingCredentialReader,
   createFakeAdmissionAuthority,
@@ -81,7 +77,7 @@ export function hostFixture() {
   ): CodexConnectionBindingOptions => ({
     admission,
     connection,
-    request: exampleAdmissionRequest(connection) as AdmissionRequest,
+    request: exampleAdmissionRequest(connection),
     account: 'account-1',
     runtime: daemon.runtime,
     ...overrides,

@@ -1,4 +1,5 @@
 import type { CodexConnectRequest } from '@lostgradient/codex-app-server';
+import { exampleAdmissionSnapshot } from '@lostgradient/model-connections/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
@@ -94,7 +95,8 @@ describe('AC1: a run starts under the selected account and mode', () => {
     const third = delegated.start({ task: 'three', directory: 'app' });
     await third.started;
     host.daemon.latest?.complete('completed');
-    expect((await third.settled).status).toBe('completed');
+    const thirdOutcome = await third.settled;
+    expect(thirdOutcome.status).toBe('completed');
     expectReleasedOnce();
   });
 
@@ -197,10 +199,9 @@ describe('AC1: a run starts under the selected account and mode', () => {
     // The host's own failure record now blocks the selection, in a fresh snapshot.
     host.policy.set(
       host.connection.id,
-      (await import('@lostgradient/model-connections/testing')).exampleAdmissionSnapshot(
-        host.connection,
-        { blockedThroughGeneration: host.failures.blockedThrough('user-1', 'workspace-1') },
-      ),
+      exampleAdmissionSnapshot(host.connection, {
+        blockedThroughGeneration: host.failures.blockedThrough('user-1', 'workspace-1'),
+      }),
     );
     host.daemon.startTurnFailure = undefined;
     const before = host.daemon.connects.length;
@@ -224,6 +225,15 @@ describe('AC1: a run starts under the selected account and mode', () => {
     expect(await run.settled).toEqual({ status: 'refused', reason: 'epoch-changed' });
     expect(host.daemon.counters.interrupts).toBe(1);
     expectReleasedOnce();
+  });
+
+  it('refuses a run whose epoch moved while its authorization was being read, connecting nothing', async () => {
+    fresh();
+    let reads = 0;
+    // The first read opens the check and the second closes it, after admission has judged.
+    const run = session({ readEpoch: async () => (reads++ === 0 ? 1 : 2) }).send('x');
+    expect(await run.settled).toEqual({ status: 'refused', reason: 'epoch-changed' });
+    expect(host.daemon.connects).toEqual([]);
   });
 
   it('refuses a run whose epoch moved before the turn was admitted, creating no turn', async () => {
@@ -362,7 +372,8 @@ describe('public input is validated at the boundary', () => {
     const run = direct.send('x');
     await run.started;
     host.daemon.latest?.complete('completed');
-    expect((await run.settled).status).toBe('completed');
+    const outcome = await run.settled;
+    expect(outcome.status).toBe('completed');
   });
 
   it('rejects a message, task or directory that is not text', () => {

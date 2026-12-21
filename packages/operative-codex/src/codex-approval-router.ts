@@ -10,19 +10,29 @@ export type CodexApprovalAnswer = 'accept' | 'decline' | 'cancel';
 export interface CodexApprovalRequest {
   /** The non-secret account label the run started under. */
   readonly account: string;
+  /** The connection the run started under. */
   readonly connectionId: string;
   /** The connection revision the run started under. */
   readonly revision: number;
   /** The run (a direct turn or a delegated child) the approval belongs to. */
   readonly childId: string;
+  /** The thread Codex asked on. */
   readonly threadId: string;
+  /** The one turn this approval may answer. */
   readonly turnId: string;
+  /** Codex's own request id, as text. */
   readonly requestId: string;
+  /** What Codex asks to do. */
   readonly action: 'command' | 'file-change';
+  /** The command, for a command approval, when Codex named it. */
   readonly command?: string;
+  /** The working directory, or the root a file change asks to write under. */
   readonly cwd?: string;
+  /** Codex's stated reason, when it gave one. */
   readonly reason?: string;
+  /** How many files a file change touches, when Codex described it. */
   readonly fileCount?: number;
+  /** A bounded preview of a file change: each path and its diff. */
   readonly files?: readonly { readonly path: string; readonly diff: string }[];
 }
 
@@ -40,14 +50,17 @@ export type CodexRoutedApproval = Pick<
   | 'files'
 >;
 
+/** One run's claim on the approvals of one thread. */
 export interface CodexApprovalRoute {
   /** Names the turn this route serves. Requests that name another turn are declined. */
   bindTurn(turnId: string): void;
   /** Ends the route: waiting and later requests are declined. Safe to call again. */
   release(): void;
+  /** Whether the route has ended. */
   readonly released: boolean;
 }
 
+/** Sends each approval a Codex client asks to the one run that owns its thread and turn. */
 export interface CodexApprovalRouter {
   /**
    * The handlers the host gives its Codex clients (through `CodexActiveTurns.approvals`). A request
@@ -103,7 +116,7 @@ export function createCodexApprovalRouter(): CodexApprovalRouter {
         requestId: String(requestId),
         action: 'command',
         ...(params.command == null ? {} : { command: params.command }),
-        ...(params.cwd == null ? {} : { cwd: String(params.cwd) }),
+        ...(params.cwd == null ? {} : { cwd: params.cwd }),
         ...(params.reason == null ? {} : { reason: params.reason }),
       })),
     fileChange: (params, { requestId, fileChange }) =>

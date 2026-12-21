@@ -134,11 +134,11 @@ class TurnView implements BoundCodexTurn {
   }
 
   /** The client went away: this view fails, and the daemon's turn goes on. */
-  lose(error: unknown): void {
+  lose(error: unknown, endStream = true): void {
     if (this.#done) return;
     this.#done = true;
     this.turn.views.delete(this);
-    this.queue.end(error);
+    if (endStream) this.queue.end(error);
     this.#reject(error);
   }
 
@@ -224,6 +224,21 @@ export class FakeClient implements BoundCodexClient {
   /** The connection to the daemon is lost under the client: nothing called `close`. */
   drop(): void {
     this.#end(new CodexProcessExitedError(1, null, ''));
+  }
+
+  /**
+   * The client ends but its turn views have not heard yet: the returned function delivers `error`
+   * to them later, as a stream that reports its failure after the client's own end does.
+   */
+  dropQuietly(): (error: unknown) => void {
+    const views = [...this.views];
+    this.ended = true;
+    // The result fails now, so the host's registry sees the turn lost; the stream says nothing yet.
+    for (const view of views) view.lose(new CodexProcessExitedError(1, null, ''), false);
+    this.#finish();
+    return (error) => {
+      for (const view of views) view.queue.end(error);
+    };
   }
 
   #end(error: unknown): void {
@@ -331,6 +346,16 @@ export function createFakeDaemon(): FakeDaemon {
 export const fakeItems = {
   agentMessage: (id: string, text: string): ThreadItem =>
     ({ type: 'agentMessage', id, text }) as unknown as ThreadItem,
+  command: (id: string, command: string, output: string): ThreadItem =>
+    ({
+      type: 'commandExecution',
+      id,
+      command,
+      cwd: '/work',
+      exitCode: 0,
+      status: 'completed',
+      aggregatedOutput: output,
+    }) as unknown as ThreadItem,
   fileChange: (id: string, paths: string[]): ThreadItem =>
     ({
       type: 'fileChange',

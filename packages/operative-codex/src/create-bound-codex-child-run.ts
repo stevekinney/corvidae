@@ -14,18 +14,23 @@ import {
 import type { CodexItemSummary } from './codex-items.ts';
 import type { InterruptTimer } from './create-codex-delegation-tool.ts';
 
+/** What `createBoundCodexChildRun` needs: the binding's options, the directories and a decider. */
 export interface BoundCodexChildRunOptions extends CodexConnectionBindingOptions {
   /** The directories Codex may work in, by the name the caller gives, each an absolute path. */
   readonly directories: Readonly<Record<string, string>>;
   /** Decides each approval Codex asks; it never receives a credential. */
   readonly approve: (request: CodexApprovalRequest) => Promise<CodexApprovalAnswer>;
+  /** Told of each completed item, once, as a summary. */
   readonly onItem?: (item: CodexItemSummary) => void;
+  /** How long a cancel waits for Codex to answer `turn/interrupt`. Defaults to five seconds. */
   readonly interruptWaitMilliseconds?: number;
+  /** The wait itself, replaceable by a test. */
   readonly interruptTimer?: InterruptTimer;
   /** Names a child. Defaults to `codex-<uuid>`. */
   readonly createId?: () => string;
 }
 
+/** Delegated Codex children under one authorized connection revision. */
 export interface BoundCodexChildRun {
   /**
    * Starts one child: a new thread and one turn in the named directory, under the connection

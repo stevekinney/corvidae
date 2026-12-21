@@ -1,13 +1,9 @@
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
-import {
-  KEY_SENTINEL,
-  SENTINEL,
-  gate,
-  hostFixture,
-  type Gate,
-} from './bound-codex.test-support.ts';
+import { startCodexRun } from './bound-codex-run.ts';
+import { KEY_SENTINEL, SENTINEL, gate, hostFixture } from './bound-codex.test-support.ts';
+import { createCodexConnectionBinding } from './codex-connection-binding.ts';
 import { createBoundCodexChildRun } from './create-bound-codex-child-run.ts';
 import { createBoundCodexSession } from './create-bound-codex-session.ts';
 import { fakeItems } from './fake-codex-daemon.test-support.ts';
@@ -50,7 +46,7 @@ async function pendingApproval(run: { started: Promise<unknown> }) {
   const started = (await run.started) as { threadId: string; turnId: string };
   const answer = host.daemon.askCommand({ ...started, command: 'rm -rf build' });
   await waitUntil(() => host.approvals.length === 1, { message: 'the approval to be asked' });
-  return { started, answer, release: host.approval.gate as Gate };
+  return { started, answer, release: host.approval.gate };
 }
 
 describe('AC2: approvals, cancellation and exit', () => {
@@ -208,6 +204,21 @@ describe('AC2: approvals, cancellation and exit', () => {
     expectReleased();
   });
 
+  it('is not failed by an error the lost client reports after the run was rejoined', async () => {
+    fresh();
+    const run = session().send('x');
+    await run.started;
+    const lateFailure = host.daemon.clients[0]?.dropQuietly();
+    await run.lost;
+    expect(await run.reconnect()).toBe('resumed');
+    // The old stream now reports a failure that is not a loss. It belongs to the old attempt.
+    lateFailure?.(new Error('stale stream failure'));
+    host.daemon.latest?.item(fakeItems.agentMessage('m', 'still going'));
+    host.daemon.latest?.complete('completed');
+    expect(await run.settled).toMatchObject({ status: 'completed', message: 'still going' });
+    expectReleased();
+  });
+
   it('reconnects only a lost run, and only once', async () => {
     fresh();
     const run = session().send('x');
@@ -249,7 +260,8 @@ describe('AC2: approvals, cancellation and exit', () => {
     await next.started;
     expect(host.daemon.connects.map((connect) => connect.mode)).toEqual(['start', 'start']);
     host.daemon.latest?.complete('completed');
-    expect((await next.settled).status).toBe('completed');
+    const nextOutcome = await next.settled;
+    expect(nextOutcome.status).toBe('completed');
     expectReleased();
   });
 
@@ -283,6 +295,28 @@ describe('AC2: approvals, cancellation and exit', () => {
     expectReleased();
   });
 
+  it('runs its settlement hook once, however many paths end the run', async () => {
+    fresh();
+    let settlements = 0;
+    const run = startCodexRun({
+      id: 'child-1',
+      binding: createCodexConnectionBinding(host.bindingOptions()),
+      input: 'x',
+      thread: { parameters: { cwd: '/work/app' } },
+      recoverable: false,
+      approve: host.approve,
+      onSettled: () => {
+        settlements += 1;
+      },
+    });
+    await run.started;
+    await Promise.all([run.cancel(), run.cancel()]);
+    host.daemon.latest?.complete('completed');
+    await run.cancel();
+    expect(await run.settled).toMatchObject({ status: 'cancelled' });
+    expect(settlements).toBe(1);
+  });
+
   it('ends a run that completes while cancel is waiting as completed, and delivers one outcome', async () => {
     fresh();
     host.daemon.interruptBehavior = 'hang';
@@ -292,10 +326,11 @@ describe('AC2: approvals, cancellation and exit', () => {
     const cancelling = run.cancel();
     await waitUntil(() => host.daemon.counters.interrupts === 1, { message: 'interrupt sent' });
     host.daemon.latest?.complete('completed');
-    expect((await run.settled).status).toBe('completed');
+    const outcome = await run.settled;
+    expect(outcome.status).toBe('completed');
     waiting.resolve();
     await cancelling;
-    expect((await run.settled).status).toBe('completed');
+    expect(await run.settled).toBe(outcome);
     expectReleased();
   });
 
@@ -372,7 +407,8 @@ describe('AC2: approvals, cancellation and exit', () => {
     await run.started;
     host.daemon.latest?.item(fakeItems.agentMessage('m1', 'fine'));
     host.daemon.latest?.complete('completed');
-    expect((await run.settled).status).toBe('completed');
+    const outcome = await run.settled;
+    expect(outcome.status).toBe('completed');
   });
 
   it('maps a rejected credential to reauthorize and a failed turn to an uncertain completion, with no message', async () => {
@@ -404,7 +440,8 @@ describe('AC2: approvals, cancellation and exit', () => {
     expect(await second.settled).toEqual({ status: 'refused', reason: 'thread-busy' });
     expect(host.daemon.counters.startTurns).toBe(1);
     host.daemon.latest?.complete('completed');
-    expect((await first.settled).status).toBe('completed');
+    const firstOutcome = await first.settled;
+    expect(firstOutcome.status).toBe('completed');
     expectReleased();
   });
 });

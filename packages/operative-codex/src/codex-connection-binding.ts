@@ -25,7 +25,9 @@ export type BoundCodexTurn = CodexTurnPort & CodexTrackableTurn;
 
 /** A thread the runtime opened for one run. */
 export interface BoundCodexThread {
+  /** The thread's identifier. */
   readonly id: string;
+  /** Starts one turn on the thread. */
   startTurn(input: string): Promise<BoundCodexTurn>;
 }
 
@@ -33,8 +35,11 @@ export interface BoundCodexThread {
 export interface BoundCodexClient extends CodexLifecycleClient {
   /** The billing source the host chose for this client, when it says. A different one is refused. */
   readonly billing?: CodexBilling;
+  /** Opens a new thread. */
   startThread(parameters: ThreadStartParams): Promise<BoundCodexThread>;
+  /** Reopens a saved thread. */
   resumeThread(threadId: string, parameters: ThreadStartParams): Promise<BoundCodexThread>;
+  /** Rejoins a turn still running on the daemon, or `undefined` when it has none. */
   resumeActiveTurn(threadId: string, turnId: string): Promise<BoundCodexTurn | undefined>;
 }
 
@@ -44,8 +49,11 @@ export interface BoundCodexClient extends CodexLifecycleClient {
  * A `CodexHostLifecycle` and a `CodexActiveTurns` from `@lostgradient/codex-app-server` fit.
  */
 export interface CodexRuntime {
+  /** Connects one client, refusing an account or billing source that changed. */
   readonly lifecycle: { connect(request?: CodexConnectRequest): Promise<BoundCodexClient> };
+  /** Follows each turn until it ends, and rejoins one whose client went away. */
   readonly turns: Pick<CodexActiveTurns, 'track' | 'recover'>;
+  /** Routes each approval to the run that owns its thread and turn. */
   readonly approvals: CodexApprovalRouter;
 }
 
@@ -63,6 +71,7 @@ export type CodexRefusalReason =
 
 /** What the host's own records say about the connection a run started under. */
 export interface CodexConnectionBindingOptions {
+  /** The host's admission, which judges the connection before every turn and records failures. */
   readonly admission: ProviderAdmission;
   /** The descriptor the run was authorized under, with the revision it carries. Copied at once. */
   readonly connection: ModelConnection;
@@ -74,6 +83,7 @@ export interface CodexConnectionBindingOptions {
    * daemon whose identity names another account before it connects anything.
    */
   readonly account: string;
+  /** The host's Codex runtime. */
   readonly runtime: CodexRuntime;
   /**
    * The host's authorization epoch for this principal, workspace and connection: it advances on
@@ -120,7 +130,7 @@ export interface CodexConnectionBinding {
   readonly billedTo: CodexBilling;
   readonly runtime: CodexRuntime;
   /** Reads the host's authorization now. `expectedEpoch` is the epoch the run began under. */
-  check(expectedEpoch?: string | number | undefined): Promise<CodexAuthorization>;
+  check(expectedEpoch?: string | number): Promise<CodexAuthorization>;
   /** Reads the epoch the host holds now, or `undefined` when the host keeps none. */
   readEpoch(): Promise<string | number | undefined>;
   /**

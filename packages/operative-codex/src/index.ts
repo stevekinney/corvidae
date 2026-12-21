@@ -10,6 +10,7 @@ export type {
   BoundCodexClient,
   BoundCodexThread,
   BoundCodexTurn,
+  CodexConnectionBindingOptions,
   CodexRefusalReason,
   CodexRuntime,
 } from './codex-connection-binding.ts';
@@ -35,6 +36,8 @@ export type {
   CreateCodexDelegationToolOptions,
   InterruptTimer,
 } from './create-codex-delegation-tool.ts';
+export { createCodexRuntime } from './create-codex-runtime.ts';
+export type { CodexHostRuntime, CodexRuntimeOptions } from './create-codex-runtime.ts';
 export {
   createCodexSessionRunner,
   type CodexSessionRunnerOptions,

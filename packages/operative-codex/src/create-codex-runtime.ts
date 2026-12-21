@@ -12,6 +12,7 @@ import {
 import { createCodexApprovalRouter } from './codex-approval-router.ts';
 import type { BoundCodexClient, CodexRuntime } from './codex-connection-binding.ts';
 
+/** What `createCodexRuntime` needs from a standalone host. */
 export interface CodexRuntimeOptions<Client extends BoundCodexClient> {
   /** The Codex home this runtime owns. A second live runtime on it in one process is refused. */
   readonly home: string;
@@ -34,8 +35,11 @@ export interface CodexRuntimeOptions<Client extends BoundCodexClient> {
   readonly release?: string;
 }
 
+/** A standalone host's runtime, with the handlers its clients need and the way to free its home. */
 export interface CodexHostRuntime<Client extends BoundCodexClient> extends CodexRuntime {
+  /** The lifecycle that owns the Codex home. */
   readonly lifecycle: CodexHostLifecycle<Client>;
+  /** The registry of open turns. */
   readonly turns: CodexActiveTurns;
   /** The approval handlers every client of this runtime must be started with. */
   readonly approvalHandlers: CodexApprovalHandlers;
