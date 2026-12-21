@@ -123,6 +123,7 @@ type StepAgentOptions = Pick<
   readonly children?: readonly string[];
 };
 
+/** Worker dependencies used to run Temporal session Activities. */
 export interface TemporalSessionActivityOptions {
   /**
    * Load the named, pinned definition in the specified scope, or refuse the step. Its `guardrails`
