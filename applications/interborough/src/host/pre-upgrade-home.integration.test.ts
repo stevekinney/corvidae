@@ -535,7 +535,7 @@ describe('a home with a granted plan and an API key', () => {
     expect(await recordNames(world.directory)).toEqual(PRE_UPGRADE_RECORDS);
     for (const name of PRE_UPGRADE_RECORDS)
       expect(await readFile(join(world.directory, 'secrets', name), 'utf8')).toBe(
-        exported.get(`secrets/${name}`),
+        exported.get(`secrets/${name}`) ?? '',
       );
     expect(await sealedNames(world.directory)).toEqual(
       [

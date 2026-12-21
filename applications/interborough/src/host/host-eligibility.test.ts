@@ -822,8 +822,8 @@ describe('a connection whose identifier changed (COR-3248)', () => {
         connectionId: 'chatgpt-plan',
         selectionId: 'chatgpt-plan:3',
         generation: 3,
-        mode: 'plan',
-        billing: 'plan',
+        mode: 'plan' as const,
+        billing: 'plan' as const,
         accountId: 'account-1',
       },
     },
@@ -857,7 +857,10 @@ describe('a connection whose identifier changed (COR-3248)', () => {
   });
 
   test('keeps a selection already saved under the new identifier', async () => {
-    const current = { ...saved.selections['chatgpt-plan'], connectionId: 'connection-new' };
+    const current = {
+      ...saved.selections['chatgpt-plan'],
+      connectionId: 'connection-new',
+    };
     const store = createCredentialEligibilityStore(
       {
         read: async () => ({

@@ -391,7 +391,7 @@ function asSignInError(error: unknown): unknown {
   if (!(error instanceof ChatgptAccountError)) return error;
   if (SIGN_IN_AGAIN_REASONS.has(error.reason))
     return new ChatgptSignInError('sign_in_again', 'Sign in with ChatGPT first.', false, {
-      reason: error.reason === 'not_signed_in' ? 'account_unknown' : undefined,
+      ...(error.reason === 'not_signed_in' ? { reason: 'account_unknown' as const } : {}),
     });
   return new ChatgptSignInError('retryable', 'The ChatGPT credential could not be read now.', true);
 }
