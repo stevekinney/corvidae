@@ -55,7 +55,7 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns the Milkdown
 
 ## Value and forms
 
-`value` is the Markdown source and is bindable. Rich-text edits produce Markdown, and setting `value` renders it formatted; the editor normalises the Markdown it writes back (for example, it writes `_` for italics and `-` for list items). A change reaches `value` shortly after the person stops typing.
+`value` is the Markdown source and is bindable. Rich-text edits produce Markdown, and setting `value` renders it formatted; the editor normalises the Markdown it writes back (for example, it writes `_` for italics and `*` for bullet list items). A change reaches `value` shortly after the person stops typing.
 
 Pass `name` and the Markdown submits with a native form under that name. The field renders no control for it: it adds the current Markdown to the form's data through the form's `formdata` event, which fires whenever the browser builds that data (a submit, or `new FormData(form)`). A form that submits inside the typing delay therefore still receives the live document. A `disabled` field does not submit.
 
