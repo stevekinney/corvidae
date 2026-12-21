@@ -3,12 +3,12 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { rejectionOf } from '../testing/testing/src/helpers/promise-outcome.ts';
+import { isExampleDirectory, isTestArtifact } from './cinder-release-files.ts';
 import {
   editorEntries,
   emitLibrary,
   exportsMapTarget,
   importTargets,
-  isExampleDirectory,
   libraryImports,
   librarySideEffect,
   missingTargets,
@@ -209,6 +209,26 @@ describe('the editor entries of a packed release', () => {
 });
 
 describe('the sources a packed release leaves out', () => {
+  test('omits Svelte test harnesses and declarations while preserving public fixtures', () => {
+    for (const path of [
+      'src/lib/markdown-editor-bindable-harness.svelte',
+      'src/lib/markdown-editor-reactive-props-harness.svelte.ts',
+      '.types/src/lib/markdown-editor-onewaysync-harness.svelte.d.ts',
+      'src/components/_tree-test-harness.svelte',
+      'src/lib/__fixtures__/editor.svelte',
+      'src/lib/editor.test-support.ts',
+    ]) {
+      expect(isTestArtifact(path), path).toBe(true);
+    }
+    for (const path of [
+      'src/lib/fixtures.ts',
+      'src/lib/harness-controls.svelte',
+      '.types/src/lib/editor.svelte.d.ts',
+    ]) {
+      expect(isTestArtifact(path), path).toBe(false);
+    }
+  });
+
   test('leaves out a documentation example directory and its files, not a name that contains one', () => {
     expect(isExampleDirectory('src/components/card/examples')).toBe(true);
     expect(isExampleDirectory('src/components/card/examples/basic.example.svelte')).toBe(true);
