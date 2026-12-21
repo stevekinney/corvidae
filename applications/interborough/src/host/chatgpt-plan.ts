@@ -294,34 +294,51 @@ export type ChatgptPlan = {
   close(): Promise<void>;
 };
 
+/**
+ * The saved list of the plan's models, version 1:
+ * `{ version, subject, freshness, models: [{ slug, displayName }] }`, those fields and no other.
+ */
 type CachedPlanCatalog = {
   readonly subject: string;
   readonly freshness: string;
   readonly models: readonly OpenAIPlanModel[];
 };
 
-/** A stored list of models, own properties only, or `undefined` when it is anything else. */
+/** Whether `value` is an object whose own properties are exactly `names`. */
+function hasExactly(value: unknown, names: readonly string[]): value is object {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === names.length &&
+    names.every((name) => Object.hasOwn(value, name))
+  );
+}
+
+/** A stored list of models, or `undefined` when it is anything but a version 1 record. */
 function cachedPlanCatalog(value: unknown): CachedPlanCatalog | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-  const own = (name: string): unknown =>
-    Object.hasOwn(value, name) ? Reflect.get(value, name) : undefined;
-  const subject = own('subject');
-  const freshness = own('freshness');
-  const listed = own('models');
-  if (own('version') !== 1 || typeof subject !== 'string' || typeof freshness !== 'string')
-    return undefined;
-  if (!Array.isArray(listed)) return undefined;
+  if (!hasExactly(value, ['version', 'subject', 'freshness', 'models'])) return undefined;
+  const subject: unknown = Reflect.get(value, 'subject');
+  const freshness: unknown = Reflect.get(value, 'freshness');
+  const listed: unknown = Reflect.get(value, 'models');
+  if (Reflect.get(value, 'version') !== 1 || typeof subject !== 'string') return undefined;
+  if (typeof freshness !== 'string' || !Array.isArray(listed)) return undefined;
   const rows: OpenAIPlanModel[] = [];
   for (const model of listed as unknown[]) {
-    if (typeof model !== 'object' || model === null) return undefined;
-    const slug = Object.hasOwn(model, 'slug') ? Reflect.get(model, 'slug') : undefined;
-    const displayName = Object.hasOwn(model, 'displayName')
-      ? Reflect.get(model, 'displayName')
-      : undefined;
+    if (!hasExactly(model, ['slug', 'displayName'])) return undefined;
+    const slug: unknown = Reflect.get(model, 'slug');
+    const displayName: unknown = Reflect.get(model, 'displayName');
     if (typeof slug !== 'string' || typeof displayName !== 'string') return undefined;
     rows.push({ slug, displayName });
   }
   return { subject, freshness, models: rows };
+}
+
+/** Whether a stored list was written by a newer version, which this one never replaces. */
+function isNewerCatalog(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || !Object.hasOwn(value, 'version')) return false;
+  const version: unknown = Reflect.get(value, 'version');
+  return typeof version === 'number' && version > 1;
 }
 
 /** The effort a plan row offers, from the same resolver the request uses, so no tier is promised twice. */
@@ -642,6 +659,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       // A sign-in or a sign-out since the list arrived may have saved a newer one, which this
       // read's revision would let the write replace.
       if (revision !== connectionRevision) return;
+      if (isNewerCatalog(stored?.value)) return;
       const cached = cachedPlanCatalog(stored?.value);
       if (cached?.subject === subject && JSON.stringify(cached.models) === JSON.stringify(listed))
         return;

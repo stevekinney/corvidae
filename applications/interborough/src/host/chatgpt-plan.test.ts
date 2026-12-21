@@ -691,6 +691,8 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
       { ...saved, models: [{ slug: 'gpt-5' }] },
       { ...saved, models: [{ displayName: 'GPT-5' }] },
       { ...saved, models: [null] },
+      { ...saved, more: true },
+      { ...saved, models: [{ slug: 'gpt-5', displayName: 'GPT-5', more: true }] },
       JSON.stringify(saved).slice(0, 20),
       Object.create(saved),
     ];
@@ -705,6 +707,29 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
     await h.store.write('chatgpt-plan-catalog', saved, current?.revision);
     const status = await h.makePlan().status();
     expect(status.models.map((model) => model.slug)).toEqual(['gpt-5', 'gpt-5-mini']);
+  });
+
+  test('saves the list as this record and no other: the persisted format, version 1', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+
+    expect(JSON.stringify(await h.valueOf('chatgpt-plan-catalog'))).toBe(
+      '{"version":1,"subject":"subject-issued-client-1","freshness":"2026-12-12T12:00:00.000Z",' +
+        '"models":[{"slug":"gpt-5","displayName":"GPT-5"},{"slug":"gpt-5-mini","displayName":"GPT-5 mini"}]}',
+    );
+  });
+
+  test('never replaces a list a newer version saved', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    const newer = { version: 2, subject: 'subject-issued-client-1', added: 'by a newer host' };
+    const current = await h.store.read('chatgpt-plan-catalog');
+    await h.store.write('chatgpt-plan-catalog', newer, current?.revision);
+    const stored = await h.store.read('chatgpt-plan-catalog');
+
+    await h.makePlan().refresh();
+
+    expect(await h.store.read('chatgpt-plan-catalog')).toEqual(stored);
   });
 
   test('a list saved by an older host in its account pointer comes back until this host saves its own', async () => {
