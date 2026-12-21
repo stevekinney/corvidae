@@ -177,9 +177,19 @@ test.describe('a first visit', () => {
     page,
   }) => {
     await openBuilder(page, DESKTOP);
+    const frame = await previewFrame(page);
+    const signUp = frame.getByTestId('everything').getByRole('button', { name: 'Sign up' }).first();
+    await signUp.evaluate((element) => {
+      element.style.transition = 'background-color 30s';
+    });
     const before = await signUpBackground(page);
     await changeBrandColor(page, 'oklch(0.6 0.2 30)');
     await expect.poll(() => signUpBackground(page)).not.toBe(before);
+    expect(
+      await signUp.evaluate((element) =>
+        element.getAnimations().some((animation) => animation instanceof CSSTransition),
+      ),
+    ).toBe(false);
     const report = page.getByTestId('change-report');
     await expect(report).toBeVisible();
     await expect(report).toContainText(/Changed \d+ places in the preview/);
@@ -189,7 +199,6 @@ test.describe('a first visit', () => {
     expect(await offScaleText(page.getByTestId('theme-workbench'))).toEqual([]);
     const pairs = await typePairs(page.locator('body'));
     expect(pairs.length, pairs.join('\n')).toBeLessThanOrEqual(11);
-    const frame = await previewFrame(page);
     expect(await frame.locator('[data-theme-preview-marks] > *').count()).toBeGreaterThan(0);
   });
 

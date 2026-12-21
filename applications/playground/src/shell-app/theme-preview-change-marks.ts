@@ -5,8 +5,8 @@
  * places changed, so it can say so, or say that the change does not show in this view.
  *
  * An inherited change (text color, font) is counted once, at the highest element it changed: a
- * paragraph whose color changed is one place, not one per word inside it. Transitions are turned
- * off while the styles are read, since a transition would report the old value at its start.
+ * paragraph whose color changed is one place, not one per word inside it. Finish CSS transitions
+ * before reading styles, since a transition would report the old value at its start.
  *
  * The outlines use fixed colors, not theme tokens: a change to the tokens must never hide the
  * marks that point at it.
@@ -52,7 +52,6 @@ const INHERITED = new Set<string>([
 ]);
 
 const MARKS_ATTRIBUTE = 'data-theme-preview-marks';
-const STILL_ATTRIBUTE = 'data-theme-preview-measuring';
 /** At most this many outlines are drawn; the count still includes every place. */
 const MAXIMUM_MARKS = 80;
 /** How long the outlines, and the builder's note that names them, stay. */
@@ -149,27 +148,26 @@ function changedBetween(before: Snapshot, after: Snapshot): Element[] {
   return changed;
 }
 
-/**
- * Run `apply` and return the elements under `root` whose look it changed. Transitions are held
- * off for the two reads, so each read sees the settled value.
- */
+// Reading animations flushes the pending style change. Settle only CSS transitions so
+// other animations keep running and the browser need not restyle every node twice
+// to add and remove a universal transition override.
+function settleTransitions(document: Document): void {
+  const view = document.defaultView;
+  if (!view?.CSSTransition) return;
+  for (const animation of document.getAnimations()) {
+    if (animation instanceof view.CSSTransition) animation.cancel();
+  }
+}
+
+/** Run `apply` and return the elements under `root` whose settled look changed. */
 export function measureChange(root: Element, apply: () => void): Element[] {
   const document = root.ownerDocument;
-  const hold = document.createElement('style');
-  hold.setAttribute(STILL_ATTRIBUTE, '');
-  hold.textContent = '*, *::before, *::after { transition-property: none !important; }';
-  document.head.append(hold);
-  try {
-    const before = read(measured(root));
-    apply();
-    const after = read(measured(root));
-    return changedBetween(before, after).filter((element) => shownBox(element) !== null);
-  } finally {
-    // Read once more so the held style is flushed before it goes: removing it must not start
-    // transitions from the old values.
-    void root.getBoundingClientRect();
-    hold.remove();
-  }
+  settleTransitions(document);
+  const before = read(measured(root));
+  apply();
+  settleTransitions(document);
+  const after = read(measured(root));
+  return changedBetween(before, after).filter((element) => shownBox(element) !== null);
 }
 
 /** Outlines over changed elements, drawn in the frame's own document and gone after a moment. */
