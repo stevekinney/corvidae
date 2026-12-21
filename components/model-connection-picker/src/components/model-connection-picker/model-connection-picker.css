@@ -1,0 +1,27 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+
+@layer cinder.components {
+  .model-connection-picker,
+  .model-connection-picker__connection {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cinder-space-3);
+    min-inline-size: 0;
+  }
+
+  .model-connection-picker {
+    gap: var(--cinder-space-6);
+  }
+
+  /* Names come from providers and people, so a long unbroken one wraps instead of widening. */
+  .model-connection-picker__text {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  .model-connection-picker__models {
+    min-inline-size: 0;
+    padding-inline: var(--cinder-space-4);
+    overflow-wrap: anywhere;
+  }
+}
