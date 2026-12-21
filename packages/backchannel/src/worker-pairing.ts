@@ -171,6 +171,24 @@ export function authorizeWorkerPairing(
   );
 }
 
+type OpenAttempt = Extract<WorkerPairingRecord, { state: 'pending' | 'confirmed' }>;
+type ExchangeCommand = Extract<WorkerPairingCommand, { kind: 'confirm' | 'claim' }>;
+
+function openAttempt(record: WorkerPairingRecord): record is OpenAttempt {
+  return record.state === 'pending' || record.state === 'confirmed';
+}
+
+function canReplaceAttempt(
+  current: WorkerPairingRecord,
+  attemptId: string,
+  keyId: string,
+  now: number,
+): boolean {
+  if (current.attemptId === attemptId || current.state === 'active') return false;
+  if (current.state === 'revoked') return current.keyId !== keyId;
+  return current.expiresAt <= now;
+}
+
 function planStart(
   current: WorkerPairingRecord | undefined,
   command: Extract<WorkerPairingCommand, { kind: 'start' }>,
@@ -181,26 +199,15 @@ function planStart(
   const previous = current?.generation ?? 0;
   if (previous !== command.previousGeneration || previous === MAXIMUM_GENERATION)
     return refusal('generation');
-  if (current) {
-    const open = current.state === 'pending' || current.state === 'confirmed';
-    if (
-      current.attemptId === command.attemptId ||
-      current.state === 'active' ||
-      (current.state === 'revoked' && current.keyId === actor.keyId) ||
-      (open && now < current.expiresAt)
-    )
-      return refusal('state');
-  }
+  if (current && !canReplaceAttempt(current, command.attemptId, actor.keyId, now))
+    return refusal('state');
   const expiresAt = now + WORKER_PAIRING_LIFETIME_MS;
   if (!timestamp.safeParse(expiresAt).success) return refusal('invalid');
+  const { kind: _kind, previousGeneration: _previousGeneration, ...binding } = command;
   return {
     ok: true,
     record: {
-      version: command.version,
-      scopeId: command.scopeId,
-      installationId: command.installationId,
-      origin: command.origin,
-      attemptId: command.attemptId,
+      ...binding,
       ownerId: actor.ownerId,
       keyId: actor.keyId,
       generation: previous + 1,
@@ -210,49 +217,40 @@ function planStart(
   };
 }
 
-function planTransition(
-  current: WorkerPairingRecord | undefined,
-  command: WorkerPairingCommand,
+function exchangeAuthorized(
+  current: WorkerPairingRecord,
+  command: ExchangeCommand,
+  actor: WorkerPairingAuthority,
+): boolean {
+  if (command.attemptId !== current.attemptId || actor.attemptId !== current.attemptId)
+    return false;
+  return command.kind === 'confirm'
+    ? actor.kind === 'owner'
+    : actor.kind === 'machine' && actor.keyId === current.keyId;
+}
+
+function planExchange(
+  current: WorkerPairingRecord,
+  command: ExchangeCommand,
   actor: WorkerPairingAuthority,
   now: number,
 ): WorkerPairingTransition {
-  if (
-    !sameDestination(command, actor) ||
-    (current && (!sameDestination(current, actor) || current.ownerId !== actor.ownerId))
-  )
-    return refusal('denied');
-  if (command.kind === 'start') return planStart(current, command, actor, now);
-  if (!current) return refusal('state');
-  if (command.generation !== current.generation) return refusal('generation');
-
-  if (command.kind === 'confirm' || command.kind === 'claim') {
-    if (command.attemptId !== current.attemptId || actor.attemptId !== current.attemptId)
-      return refusal('denied');
-    if (
-      command.kind === 'confirm'
-        ? actor.kind !== 'owner'
-        : actor.kind !== 'machine' || actor.keyId !== current.keyId
-    )
-      return refusal('denied');
-    if (current.state !== 'pending' && current.state !== 'confirmed') return refusal('state');
-    if (now >= current.expiresAt) return refusal('expired');
-    if (command.kind === 'confirm' && current.state === 'pending')
-      return { ok: true, record: { ...current, state: 'confirmed' } };
-    if (command.kind === 'claim' && current.state === 'confirmed') {
-      const { expiresAt: _expiresAt, ...binding } = current;
-      return { ok: true, record: { ...binding, state: 'active' } };
-    }
-    return refusal('state');
+  if (!exchangeAuthorized(current, command, actor)) return refusal('denied');
+  if (!openAttempt(current)) return refusal('state');
+  if (now >= current.expiresAt) return refusal('expired');
+  if (command.kind === 'confirm' && current.state === 'pending')
+    return { ok: true, record: { ...current, state: 'confirmed' } };
+  if (command.kind === 'claim' && current.state === 'confirmed') {
+    const { expiresAt: _expiresAt, ...binding } = current;
+    return { ok: true, record: { ...binding, state: 'active' } };
   }
+  return refusal('state');
+}
 
-  if (command.kind === 'revoke') {
-    if (actor.kind !== 'owner') return refusal('denied');
-    if (current.state === 'revoked') return refusal('state');
-    // Drop the enrollment expiry while keeping the generation fence.
-    const { expiresAt: _expiresAt, ...binding } = { ...current, expiresAt: undefined };
-    return { ok: true, record: { ...binding, state: 'revoked' } };
-  }
-
+function planRotation(
+  current: WorkerPairingRecord,
+  actor: WorkerPairingAuthority,
+): WorkerPairingTransition {
   if (
     actor.kind !== 'machine' ||
     actor.keyId !== current.keyId ||
@@ -270,6 +268,38 @@ function planTransition(
       generation: current.generation + 1,
     },
   };
+}
+
+function planRevocation(
+  current: WorkerPairingRecord,
+  actor: WorkerPairingAuthority,
+): WorkerPairingTransition {
+  if (actor.kind !== 'owner') return refusal('denied');
+  if (current.state === 'revoked') return refusal('state');
+  // Drop the enrollment expiry while retaining the generation fence.
+  const { expiresAt: _expiresAt, ...binding } = { ...current, expiresAt: undefined };
+  return { ok: true, record: { ...binding, state: 'revoked' } };
+}
+
+function bindingMatches(current: WorkerPairingRecord | undefined, actor: WorkerPairingAuthority) {
+  return (
+    current === undefined || (sameDestination(current, actor) && current.ownerId === actor.ownerId)
+  );
+}
+
+function planTransition(
+  current: WorkerPairingRecord | undefined,
+  command: WorkerPairingCommand,
+  actor: WorkerPairingAuthority,
+  now: number,
+): WorkerPairingTransition {
+  if (!sameDestination(command, actor) || !bindingMatches(current, actor)) return refusal('denied');
+  if (command.kind === 'start') return planStart(current, command, actor, now);
+  if (!current) return refusal('state');
+  if (command.generation !== current.generation) return refusal('generation');
+  if (command.kind === 'rotate') return planRotation(current, actor);
+  if (command.kind === 'revoke') return planRevocation(current, actor);
+  return planExchange(current, command, actor, now);
 }
 
 /** Plan in a host transaction that rechecks authority and persists the transition atomically. */
@@ -307,16 +337,38 @@ export type WorkerPairingStore = {
   ): Promise<boolean>;
 };
 
+type AppliedPairing =
+  | Extract<WorkerPairingTransition, { ok: false }>
+  | Readonly<{ ok: true; status: WorkerPairingStatus }>;
+
+async function commitTransition(
+  store: WorkerPairingStore,
+  key: BindingKey,
+  loaded: LoadedBinding | undefined,
+  command: WorkerPairingCommand,
+  actor: WorkerPairingAuthority,
+  now: number,
+): Promise<AppliedPairing> {
+  const current = WorkerPairingRecordSchema.optional().safeParse(loaded?.record);
+  if (!current.success) return refusal('unavailable');
+  const planned = planTransition(current.data, command, actor, now);
+  if (!planned.ok) return planned;
+  const timed = command.kind === 'start' ? planned.record : current.data;
+  const validBefore =
+    timed && openAttempt(timed) && command.kind !== 'revoke' ? timed.expiresAt : undefined;
+  const status = statusOf(planned.record);
+  if (!(await store.commit(key, loaded?.revision, planned.record, actor, validBefore)))
+    return refusal('conflict');
+  return { ok: true, status };
+}
+
 /** Apply one transition. An ambiguous commit is recovered through an authenticated status read. */
 export async function applyWorkerPairing(
   store: WorkerPairingStore,
   input: unknown,
   authority: WorkerPairingAuthority,
   now: number,
-): Promise<
-  | Extract<WorkerPairingTransition, { ok: false }>
-  | Readonly<{ ok: true; status: WorkerPairingStatus }>
-> {
+): Promise<AppliedPairing> {
   const command = parseWorkerPairingCommand(input);
   const actor = WorkerPairingAuthoritySchema.safeParse(authority);
   if (!command.ok || !actor.success || !timestamp.safeParse(now).success) return refusal('invalid');
@@ -324,19 +376,7 @@ export async function applyWorkerPairing(
   const key = { scopeId: actor.data.scopeId, installationId: actor.data.installationId };
   try {
     const loaded = await store.load(key);
-    const current = WorkerPairingRecordSchema.optional().safeParse(loaded?.record);
-    if (!current.success) return refusal('unavailable');
-    const planned = planTransition(current.data, command.value, actor.data, now);
-    if (!planned.ok) return planned;
-    const timed = command.value.kind === 'start' ? planned.record : current.data;
-    const validBefore =
-      timed && 'expiresAt' in timed && command.value.kind !== 'revoke'
-        ? timed.expiresAt
-        : undefined;
-    const status = statusOf(planned.record);
-    if (!(await store.commit(key, loaded?.revision, planned.record, actor.data, validBefore)))
-      return refusal('conflict');
-    return { ok: true, status };
+    return await commitTransition(store, key, loaded, command.value, actor.data, now);
   } catch {
     return refusal('unavailable');
   }
