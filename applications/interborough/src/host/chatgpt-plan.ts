@@ -184,7 +184,7 @@ export type ChatgptPlanOptions = {
 };
 
 /** What the plan lends the policy: the plan's current account, revision and credential read. */
-export type ChatgptEligibilityBinding = {
+type ChatgptEligibilityBinding = {
   /** The account of the saved sign-in, or `undefined` when none is loaded. */
   readonly account: () => string | undefined;
   /** Changes whenever a sign-in or a sign-out changes the credential. */

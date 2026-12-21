@@ -49,7 +49,7 @@ export type HostWorkload = 'direct' | 'harness' | 'delegated' | 'scheduled';
  * How the host's four workloads map to the contract's two: a person is present for a direct
  * call or a harness a person started, and absent for delegated and scheduled work.
  */
-export const WORKLOAD_KINDS: Readonly<Record<HostWorkload, WorkloadKind>> = Object.freeze({
+const WORKLOAD_KINDS: Readonly<Record<HostWorkload, WorkloadKind>> = Object.freeze({
   direct: 'interactive',
   harness: 'interactive',
   delegated: 'unattended',
@@ -67,7 +67,7 @@ export type SafeExplanation =
   | 'unavailable';
 
 /** What the host stores for one scope and installation. The persisted format, version 1. */
-export type EligibilityState = {
+type EligibilityState = {
   readonly version: 1;
   /** The host's own ordering counter: the generation of the newest selection it recorded. */
   readonly generation: number;
@@ -78,7 +78,7 @@ export type EligibilityState = {
 };
 
 /** A read of the record with the revision a write must name. */
-export type EligibilityRead = {
+type EligibilityRead = {
   readonly state: EligibilityState;
   readonly revision: string | undefined;
 };
@@ -165,7 +165,7 @@ export function createCredentialEligibilityStore(
 }
 
 /** What the host holds about one connection now. */
-export type HostConnectionRecord = {
+type HostConnectionRecord = {
   /** The canonical descriptor; its revision changes when the host's credential changes. */
   readonly connection: ModelConnection;
   /** The provider's declaration, or `null` when the host has none. */
@@ -203,14 +203,14 @@ export type HostEligibilityOptions = {
 };
 
 /** What a caller says about itself. Admission denies a claim the host does not confirm. */
-export type HostClaims = {
+type HostClaims = {
   readonly environment?: ExecutionEnvironment;
   readonly workload?: WorkloadKind;
   readonly mode?: ModelConnection['auth'];
   readonly billing?: ModelConnection['billing'];
 };
 
-export type HostDecision =
+type HostDecision =
   | { readonly eligible: true; readonly record: AdmissionRecord }
   | {
       readonly eligible: false;
@@ -219,7 +219,7 @@ export type HostDecision =
       readonly record?: AdmissionRecord;
     };
 
-export type HostDispatch<Value> =
+type HostDispatch<Value> =
   | { readonly ok: true; readonly value: Value }
   | {
       readonly ok: false;
@@ -260,9 +260,7 @@ export type HostEligibility = {
 const STATE_WRITE_ATTEMPTS = 5;
 
 /** The class of cause an admission reason belongs to. */
-export function explain(
-  reason: AdmissionReason | 'deployment' | 'provider-failure',
-): SafeExplanation {
+function explain(reason: AdmissionReason | 'deployment' | 'provider-failure'): SafeExplanation {
   switch (reason) {
     case 'deployment':
     case 'deployment-not-supported':
@@ -573,15 +571,15 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
 }
 
 /** The ChatGPT plan's declaration: a user's own installation only (the COR-3128 boundary). */
-export const CHATGPT_PLAN_CAPABILITY: ProviderCapability = Object.freeze({
+export const CHATGPT_PLAN_CAPABILITY: ProviderCapability = {
   provider: 'chatgpt',
   provenance: 'Sign in with ChatGPT from Interborough model settings (COR-3128), local-only plan',
-  deployments: Object.freeze(['user-installation']),
-  workloads: Object.freeze(['interactive', 'unattended']),
-  grants: Object.freeze([]),
-  billing: Object.freeze(['plan']),
-  modes: Object.freeze(['plan']),
-});
+  deployments: ['user-installation'],
+  workloads: ['interactive', 'unattended'],
+  grants: [],
+  billing: ['plan'],
+  modes: ['plan'],
+};
 
 /** What the host confirms about itself when it builds the plan's policy. */
 export type ChatgptEligibilityFacts = {
