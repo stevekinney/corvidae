@@ -34,7 +34,6 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import type { ComponentSchema } from '../../src/schema-types.ts';
 import {
-  invalidateProducerReceipt,
   publishProducerReceipt,
   type FileEvidence,
 } from './producer-receipt.ts';
@@ -54,19 +53,49 @@ export function publishStagedMetadata(
   validate: () => void,
 ): void {
   validate();
-  for (const publication of publications) {
-    const { stage, stagedMetadata, liveMetadata, receiptPath, inputs, outputs } = publication;
-    if (receiptPath !== undefined) invalidateProducerReceipt(receiptPath);
-    const backup = join(stage, 'previous');
-    try {
-      if (existsSync(liveMetadata)) renameSync(liveMetadata, backup);
+  const completed: Array<{
+    publication: StagedPublication;
+    metadataBackedUp: boolean;
+    receiptBackedUp: boolean;
+    receiptReady: boolean;
+    installed: boolean;
+  }> = [];
+  try {
+    for (const publication of publications) {
+      const { stage, stagedMetadata, liveMetadata, receiptPath, inputs, outputs } = publication;
+      const state = {
+        publication,
+        metadataBackedUp: false,
+        receiptBackedUp: false,
+        receiptReady: false,
+        installed: false,
+      };
+      completed.push(state);
+      if (receiptPath !== undefined && existsSync(receiptPath)) {
+        renameSync(receiptPath, join(stage, 'previous-receipt'));
+        state.receiptBackedUp = true;
+      }
+      state.receiptReady = true;
+      if (existsSync(liveMetadata)) {
+        renameSync(liveMetadata, join(stage, 'previous'));
+        state.metadataBackedUp = true;
+      }
       renameSync(stagedMetadata, liveMetadata);
-    } catch (error) {
-      if (!existsSync(liveMetadata) && existsSync(backup)) renameSync(backup, liveMetadata);
-      throw error;
+      state.installed = true;
+      if (receiptPath !== undefined && inputs !== undefined)
+        publishProducerReceipt(receiptPath, { version: 1, inputs, outputs });
     }
-    if (receiptPath !== undefined && inputs !== undefined)
-      publishProducerReceipt(receiptPath, { version: 1, inputs, outputs });
+  } catch (error) {
+    for (const state of completed.reverse()) {
+      const { stage, liveMetadata, receiptPath } = state.publication;
+      if (state.installed) rmSync(liveMetadata, { recursive: true, force: true });
+      if (state.metadataBackedUp) renameSync(join(stage, 'previous'), liveMetadata);
+      if (receiptPath !== undefined && state.receiptReady) {
+        rmSync(receiptPath, { force: true });
+        if (state.receiptBackedUp) renameSync(join(stage, 'previous-receipt'), receiptPath);
+      }
+    }
+    throw error;
   }
 }
 
