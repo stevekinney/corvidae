@@ -15,7 +15,6 @@ import {
   resolveFixtureFilePath,
   resolveFixtureHostPath,
 } from '@lostgradient/testing';
-import { analyzeComponent } from './analyze.ts';
 import { validateComponentDocumentationPayload } from './component-documentation-reference.ts';
 import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
 import {
@@ -62,6 +61,7 @@ import {
 import { createNativeDocuments } from './native-documents.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 import { createHttpServerOnAvailablePort, resolvePreferredPort } from './port-scanner.ts';
+import { readPreparedComponentFacts } from './prepared-component-facts.ts';
 import { getRebuildGeneration } from './rebuild-generation.ts';
 import { FAVICON_HREF, PRE_PAINT_THEME_SCRIPT, escapeHtml } from './render-shell.ts';
 import { humanizeComponentName } from './shell-app/humanize.ts';
@@ -230,15 +230,9 @@ export function mergeGeneratedSchemaMetadata(
 async function analyzeComponentDefinition(
   definition: DiscoveredComponent,
 ): Promise<ComponentManifest> {
-  const analyzedManifest = await analyzeComponent(definition.filePath, {
-    importPath: definition.importPath,
-  });
-  const schema = await readGeneratedComponentSchema(
-    Bun.file(join(dirname(definition.source.manifestPath), definition.name, 'schema.json')),
-  );
-  return schema === null
-    ? analyzedManifest
-    : mergeGeneratedSchemaMetadata(analyzedManifest, schema);
+  const [manifest] = await readPreparedComponentFacts([definition]);
+  if (manifest === undefined) throw new Error(`Missing prepared component ${definition.name}`);
+  return manifest;
 }
 
 /**
@@ -250,7 +244,7 @@ async function analyzeComponentDefinition(
 export async function analyzeComponentDefinitions(
   definitions: readonly DiscoveredComponent[],
 ): Promise<ComponentManifest[]> {
-  const manifests = await Promise.all(definitions.map(analyzeComponentDefinition));
+  const manifests = await readPreparedComponentFacts(definitions);
   return manifests.toSorted((left, right) => left.kebabName.localeCompare(right.kebabName));
 }
 
