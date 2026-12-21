@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3345",
+  "branch": "steve/iw-imports-0935",
+  "checkedAt": "56e82d4f24b36f4bcdc9cd0b72dc9232682470fb",
+  "briefVersion": "0344f794ee49",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3345 AC1",
+      "status": "met-on-branch",
+      "evidence": "The fast file retains the parser and policy cases. The exhaustive manifest scan runs through the existing isolated pattern. Both entry points use the original scanner in shared test support."
+    },
+    {
+      "id": "COR-3345 AC2",
+      "status": "met-on-branch",
+      "evidence": "The base and clean candidate had the same multiset of 296 case names. Assertions went from 157268 to 157277 because two more source files and seven additional import specifiers are scanned. An undeclared dependency inserted in a disposable storage source failed the isolated suite with the package and path named."
+    },
+    {
+      "id": "COR-3345 AC3",
+      "status": "met-on-branch",
+      "evidence": "When supplied both files, the existing root commands selected eight fast cases and 288 isolated cases. The fast JUnit report had zero exhaustive cases. The full focused run completed all 214 isolated tasks, including 288 fresh cases. No thresholds, exclusions or scripts changed in the root manifest."
+    }
+  ]
+}
