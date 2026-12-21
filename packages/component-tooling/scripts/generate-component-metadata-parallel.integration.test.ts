@@ -218,6 +218,12 @@ test('a failed worker reports its error and leaves previous metadata untouched',
   expect(failure.stderr).toContain('BrokenProps');
   expect(failure.previous).toBe('previous metadata');
 });
+test('workers return prepared component facts', () => {
+  const output = JSON.parse(success.stdout);
+  expect(output.results[0].facts.playground.importPath).toBe('@lostgradient/fixture');
+  expect(output.results[0].facts.bindings[0].name).toBe('label');
+  expect(output.results[1].facts).toBeNull();
+});
 test('two real workers return the complete component set in order', () => {
   expect(success.exit).toBe(0);
   expect(success.stderr).toBe('');
@@ -225,9 +231,6 @@ test('two real workers return the complete component set in order', () => {
   expect(output.count).toBe(2);
   expect(output.settled).toBe(true);
   expect(output.results.map(({ name }: { name: string }) => name)).toEqual(['alpha', 'beta']);
-  expect(output.results[0].facts.playground.importPath).toBe('@lostgradient/fixture');
-  expect(output.results[0].facts.bindings[0].name).toBe('label');
-  expect(output.results[1].facts).toBeNull();
 });
 test('singleton and uneven batches return the complete set in order', () => {
   for (const [result, names, count] of [
