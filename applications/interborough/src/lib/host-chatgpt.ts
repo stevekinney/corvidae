@@ -17,6 +17,7 @@ const statusSchema = z.object({
     .optional(),
 });
 
+/** Validated status of the host's ChatGPT connection. */
 export type ChatgptConnection = z.infer<typeof statusSchema>;
 
 async function request(path: string, init: RequestInit = {}): Promise<unknown> {
@@ -25,6 +26,7 @@ async function request(path: string, init: RequestInit = {}): Promise<unknown> {
   return response.json();
 }
 
+/** Read the host's current ChatGPT connection status. */
 export async function getChatgptConnection(signal?: AbortSignal): Promise<ChatgptConnection> {
   return statusSchema.parse(await request(PATH, signal === undefined ? {} : { signal }));
 }
@@ -44,11 +46,13 @@ async function signInAddress(attemptId?: string) {
   return start;
 }
 
+/** Cancel the named sign-in attempt. */
 export async function cancelChatgptSignIn(attemptId: string): Promise<void> {
   const query = new URLSearchParams({ attempt: attemptId });
   await request(`${PATH}/sign-in?${query}`, { method: 'DELETE' });
 }
 
+/** Clear local ChatGPT credentials and report their revocation status. */
 export async function signOutOfChatgpt() {
   return z
     .object({

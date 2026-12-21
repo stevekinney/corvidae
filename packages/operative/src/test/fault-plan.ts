@@ -62,10 +62,15 @@ export type FaultOccurrence =
  * addressing shape.
  */
 export interface FaultPlanEntry {
+  /** Identifier of this plan entry. */
   readonly id: string;
+  /** Lifecycle boundary at which the fault fires. */
   readonly boundary: FaultBoundary;
+  /** Operation selected for the fault. */
   readonly operation: FaultOperation;
+  /** Matching occurrence that triggers the fault. */
   readonly occurrence: FaultOccurrence;
+  /** Effect interpreted by the fault engine. */
   readonly effect: unknown;
 }
 
@@ -80,8 +85,12 @@ export type FaultPlan = readonly FaultPlanEntry[];
  * standing in for.
  */
 export interface FiredFault {
+  /** Identifier of the fired plan entry. */
   readonly plan: string;
+  /** Boundary where it fired. */
   readonly boundary: FaultBoundary;
+  /** Matching invocation number. */
   readonly occurrence: number;
+  /** Time the fault fired. */
   readonly firedAt: string;
 }

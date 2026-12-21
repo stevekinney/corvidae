@@ -314,8 +314,11 @@ export type CodeActivity = {
 
 /** The engine's aggregate-only activity for a code-defined type. It has no run receipt or progress. */
 export type CodeRunCounts = {
+  /** Number of currently running instances. */
   readonly running: number;
+  /** Number of instances created during the viewer's local day. */
   readonly today: number;
+  /** Creation time of the most recent run, or null when none exists. */
   readonly lastRunAt: string | null;
 };
 

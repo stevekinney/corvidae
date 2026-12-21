@@ -1,3 +1,16 @@
+import type { RequestAdmission } from './admission.ts';
+export {
+  createMemoryAdmissionStore,
+  createRedisAdmissionStore,
+  type AdmissionFailureObserver,
+  type AdmissionRedisClient,
+  type AdmissionStore,
+} from './admission-store.ts';
+export {
+  createRequestAdmission,
+  type RequestAdmission,
+  type RequestAdmissionOptions,
+} from './admission.ts';
 export interface VerifiedGrant {
   issuer: string;
   audience: string | readonly string[];
@@ -13,6 +26,7 @@ export interface Principal {
   delegableScopes: readonly string[];
 }
 
+/** Canonical resource configuration and application-owned authentication boundaries. */
 export interface ProtectedHttpOptions<T extends Principal> {
   origin: string;
   resourcePath: string;
@@ -20,6 +34,10 @@ export interface ProtectedHttpOptions<T extends Principal> {
   scopes: readonly string[];
   allowedOrigins?: readonly string[];
   maximumRequestBytes?: number;
+  /** Maximum bearer credential length before verification; defaults to 8192 characters. */
+  maximumBearerTokenLength?: number;
+  /** Shared admission controls; the host owns trusted client-address resolution. */
+  admission?: RequestAdmission;
   verifyAccessToken(token: string): Promise<VerifiedGrant | null>;
   subscribeGrantRevocation?(grantId: string, listener: () => void): () => void;
   resolvePrincipal(grant: VerifiedGrant): Promise<T | null>;
@@ -35,11 +53,12 @@ export interface ProtectedHttpOptions<T extends Principal> {
 }
 
 // `https:`, or `http:` on a loopback host, whose traffic never leaves the machine. This entry
-// installs as one file with no imports, so it keeps its own copy of the OAuth entry's rule.
+// keeps its URL validation independent of the OAuth issuer entry.
 const isHttpsOrLoopback = (url: URL) =>
   url.protocol === 'https:' ||
   (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
 
+/** Serve protected-resource discovery and dispatch authenticated, currently authorized requests. */
 export function createProtectedHttpHandler<T extends Principal>(
   options: ProtectedHttpOptions<T>,
 ): (request: Request) => Promise<Response> {
@@ -66,7 +85,9 @@ export function createProtectedHttpHandler<T extends Principal>(
     issuer.password ||
     options.scopes.some((scope) => !/^[\x21\x23-\x5B\x5D-\x7E]+$/.test(scope)) ||
     !Number.isSafeInteger(options.maximumRequestBytes ?? 1024 * 1024) ||
-    (options.maximumRequestBytes ?? 1024 * 1024) < 0
+    (options.maximumRequestBytes ?? 1024 * 1024) < 0 ||
+    !Number.isSafeInteger(options.maximumBearerTokenLength ?? 8192) ||
+    (options.maximumBearerTokenLength ?? 8192) <= 0
   )
     throw new TypeError('Invalid authorization configuration');
   const resource = new URL(options.resourcePath, origin).href;
@@ -74,7 +95,10 @@ export function createProtectedHttpHandler<T extends Principal>(
   const metadata = new URL(metadataPath, origin).href;
   const challenge = (error?: string, scopes?: readonly string[]) =>
     `Bearer resource_metadata="${metadata}"${error ? `, error="${error}"` : ''}${scopes ? `, scope="${scopes.join(' ')}"` : ''}`;
-  const handle = async (request: Request) => {
+  const handle = async (
+    request: Request,
+    admit?: (grant: VerifiedGrant) => Promise<Response | null>,
+  ) => {
     const path = new URL(request.url).pathname;
     if (path === metadataPath && request.method === 'GET')
       return Response.json({
@@ -109,7 +133,8 @@ export function createProtectedHttpHandler<T extends Principal>(
         status: 401,
         headers: { 'www-authenticate': challenge(authorization ? 'invalid_token' : undefined) },
       });
-    if (!match || match[1]!.length > 8192) return unauthorized();
+    if (!match || match[1]!.length > (options.maximumBearerTokenLength ?? 8192))
+      return unauthorized();
     let grant: VerifiedGrant | null;
     try {
       grant = await options.verifyAccessToken(match[1]!);
@@ -142,23 +167,38 @@ export function createProtectedHttpHandler<T extends Principal>(
       scopes: [...grant.scopes],
     };
     if (!(await options.resolvePrincipal(grant))) return unauthorized();
+    const refusal = await admit?.(grant);
+    if (refusal) return refusal;
     const maximum = options.maximumRequestBytes ?? 1024 * 1024;
-    if (Number(request.headers.get('content-length')) > maximum)
-      return new Response(null, { status: 413 });
+    const declared = request.headers.get('content-length');
+    if (declared !== null && (!/^[0-9]+$/.test(declared) || Number(declared) > maximum))
+      return Response.json({ error: 'payload_too_large' }, { status: 413 });
     if (request.body) {
       const reader = request.body.getReader();
       const chunks: Uint8Array<ArrayBuffer>[] = [];
       let length = 0;
-      while (true) {
-        const result = await reader.read();
-        if (result.done) break;
-        length += result.value.byteLength;
-        if (length > maximum) {
-          await reader.cancel();
-          return new Response(null, { status: 413 });
+      const signal = request.signal;
+      const cancelUpload = () => {
+        void reader.cancel(signal.reason).catch(() => {});
+      };
+      signal.addEventListener('abort', cancelUpload, { once: true });
+      try {
+        if (signal.aborted) cancelUpload();
+        while (!signal.aborted) {
+          const result = await reader.read();
+          if (result.done) break;
+          length += result.value.byteLength;
+          if (length > maximum) {
+            await reader.cancel();
+            return Response.json({ error: 'payload_too_large' }, { status: 413 });
+          }
+          chunks.push(new Uint8Array(result.value));
         }
-        chunks.push(new Uint8Array(result.value));
+      } finally {
+        signal.removeEventListener('abort', cancelUpload);
+        reader.releaseLock();
       }
+      if (signal.aborted) return new Response(null, { status: 499 });
       request = new Request(request, { method: request.method, body: new Blob(chunks) });
     }
     if (request.signal.aborted) return new Response(null, { status: 499 });
@@ -278,7 +318,12 @@ export function createProtectedHttpHandler<T extends Principal>(
     });
   };
   return async (request) => {
-    const response = await handle(request);
+    const protectedRequest =
+      new URL(request.url).pathname === options.resourcePath && request.method !== 'OPTIONS';
+    const response =
+      options.admission && protectedRequest
+        ? await options.admission.run(request, handle)
+        : await handle(request);
     const requestOrigin = request.headers.get('origin');
     if (!requestOrigin || !options.allowedOrigins!.includes(requestOrigin)) return response;
     const headers = new Headers(response.headers);

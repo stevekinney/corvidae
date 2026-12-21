@@ -36,7 +36,9 @@ export type ChatgptEligibilityFacts = {
   readonly localCredentialStorage: boolean;
   /** The host's owner, workspace and audience. */
   readonly principal: string;
+  /** Workspace bound to the eligibility record. */
   readonly workspace: string;
+  /** Deployment bound to the eligibility record. */
   readonly deployment: string;
   /** The authoritative store of the eligibility record. */
   readonly state: EligibilityStateStore;

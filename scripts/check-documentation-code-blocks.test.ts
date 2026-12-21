@@ -413,12 +413,17 @@ describe('manifestModuleMap', () => {
   test('maps each manifest export to its specifier', () => {
     const modules = manifestModuleMap('/workspace', {
       name: 'fixture',
-      exports: { '.': './src/index.ts', './protocol': './src/protocol/index.ts' },
+      exports: {
+        '.': './src/index.ts',
+        './protocol': './src/protocol/index.ts',
+        './server': { browser: null, default: './src/server.ts' },
+      },
     });
 
     expect([...modules]).toEqual([
       ['fixture', '/workspace/src/index.ts'],
       ['fixture/protocol', '/workspace/src/protocol/index.ts'],
+      ['fixture/server', '/workspace/src/server.ts'],
     ]);
   });
 });

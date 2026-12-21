@@ -18,6 +18,7 @@ function hasPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
+/** Whether a pathname addresses the native document asset prefix. */
 export function isNativeAssetPath(pathname: string): boolean {
   return hasPrefix(pathname, '/_assets');
 }

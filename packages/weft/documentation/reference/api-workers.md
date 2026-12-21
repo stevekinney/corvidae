@@ -16,8 +16,8 @@ import { WorkerPool, type WorkerPoolOptions } from '@lostgradient/weft';
 // The documented surface; assigning the real class checks it still matches.
 type WorkerPoolSurface = Disposable &
   AsyncDisposable & {
-    acquire(): Promise<Worker>;
-    release(worker: Worker): void;
+    acquire(): Promise<ReturnType<WorkerPoolOptions['createWorker']>>;
+    release(worker: ReturnType<WorkerPoolOptions['createWorker']>): void;
     readonly availableCount: number;
     readonly totalCount: number;
     readonly pendingCount: number;
@@ -28,7 +28,7 @@ const WorkerPoolClass: new (options: WorkerPoolOptions) => WorkerPoolSurface = W
 
 | Method / Property | Returns | Description |
 | --- | --- | --- |
-| `acquire()` | `Promise<Worker>` | Acquire a worker. Blocks if at capacity. Throws if disposed. |
+| `acquire()` | `Promise<ReturnType<WorkerPoolOptions['createWorker']>>` | Acquire a worker. Blocks if at capacity. Throws if disposed. |
 | `release(worker)` | `void` | Return a worker to the pool. Hands directly to the next queued requester if one is waiting. |
 | `availableCount` | `number` | Workers currently idle in the pool |
 | `totalCount` | `number` | Total workers created (idle + in-flight) |
