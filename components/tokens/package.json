@@ -10,14 +10,22 @@
     "./runtime/contrast/color-math": "./src/tokens/runtime/contrast/color-math.ts",
     "./runtime/types": "./src/tokens/runtime/types.ts",
     "./own-entry": "./src/_internal/own-entry.ts",
-    "./theme-transition-guard": "./src/utilities/theme-transition-guard.ts",
+    "./theme-transition-guard": {
+      "types": "./.types/src/utilities/theme-transition-guard.d.ts",
+      "svelte": "./src/utilities/theme-transition-guard.ts",
+      "default": "./src/utilities/theme-transition-guard.ts"
+    },
     "./test/contrast-readers": "./src/styles/token-contrast-test-readers.ts",
     "./test/contrast-values": "./src/styles/check-token-contrast-test-values.ts",
     "./tokens.css": "./src/styles/tokens.css",
     "./tokens-base.css": "./src/styles/tokens-base.css",
     "./utilities.css": "./src/styles/token-utilities.css",
     "./index.json": "./src/tokens/index.json",
-    "./registry": "./src/tokens/registry.generated.ts",
+    "./registry": {
+      "types": "./.types/src/tokens/registry.generated.d.ts",
+      "svelte": "./src/tokens/registry.generated.ts",
+      "default": "./src/tokens/registry.generated.ts"
+    },
     "./registry.json": "./src/tokens/registry.generated.json",
     "./resolver": "./src/tokens/cinder.resolver.json",
     "./sets/*": "./src/tokens/sets/*.tokens.json",

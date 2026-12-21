@@ -50,10 +50,7 @@ function isFamilyWithoutFastTests(directory: string): boolean {
   }
   return true;
 }
-/**
- * `tokens` and `foundation` live in `components/` but are source workspaces rather than component
- * libraries, so they keep the plain library export contract.
- */
+// Foundation and Tokens emit declarations for shared subpaths but keep source root entries.
 const componentDirectoryLibraries = [...componentLibraries, 'tokens', 'foundation', 'examples'];
 const verificationLibraries = ['testing', 'evaluation', 'workerd'];
 function checksSourcesAfterReferenceBuild(
@@ -706,7 +703,7 @@ describe('internal workspace architecture', () => {
           (path) =>
             existsSync(join(root, directory, path)) || TOKENS_GENERATED_OUTPUTS.includes(path),
           {
-            declarations: isComponentLibrary,
+            declarations: isComponentLibrary || library === 'foundation' || library === 'tokens',
             assets: ['tokens', 'core', 'foundation', ...cinderFamilies].includes(library),
             patterns: ['foundation', 'core', 'examples', ...cinderFamilies].includes(library),
           },

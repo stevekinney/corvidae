@@ -21,6 +21,7 @@ import {
   stripTypeScript,
   vendoredCollisions,
   vendoredDeclarationPath,
+  vendoredSourceExports,
   workspaceImportClosure,
   workspaceSpecifiersIn,
   type ExportTarget,
@@ -305,6 +306,26 @@ describe('the workspace specifiers a release vendors', () => {
     './tokens.css': './src/styles/tokens.css',
     './sets/*': './src/tokens/sets/*.tokens.json',
   };
+
+  test('rewrites conditional workspace imports relative to the staged declaration tree', () => {
+    const source = './src/tokens/registry.generated.ts';
+    const targets = vendoredSourceExports({
+      './registry': {
+        types: './.types/src/tokens/registry.generated.d.ts',
+        svelte: source,
+        default: source,
+      },
+    });
+    expect(
+      rewriteWorkspaceSpecifiers({
+        text: "export * from '@lostgradient/tokens/registry';",
+        packageName: '@lostgradient/tokens',
+        file: '/stage/.types/src/index.d.ts',
+        targetRoot: '/stage/.types/src',
+        exports: targets,
+      }),
+    ).toBe("export * from './tokens/registry.generated.ts';");
+  });
 
   test('maps a subpath to its target, exactly or through a pattern, and nothing else', () => {
     expect(exportsMapTarget(exports, './runtime')).toBe('./src/tokens/runtime/index.ts');

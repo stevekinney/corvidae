@@ -13,6 +13,11 @@
     "./*/variables": "./.metadata/*/variables.json",
     "./*/examples": "./.metadata/*/examples.json",
     "./*/constraints": "./.metadata/*/constraints.json",
+    "./_internal/*.ts": {
+      "types": "./.types/src/_internal/*.d.ts",
+      "svelte": "./src/_internal/*.ts",
+      "default": "./src/_internal/*.ts"
+    },
     "./_internal/*": "./src/_internal/*",
     "./components/*.ts": {
       "types": "./.types/src/components/*.d.ts",
@@ -20,6 +25,11 @@
       "default": "./src/components/*.ts"
     },
     "./components/*": "./src/components/*",
+    "./highlighters/*.ts": {
+      "types": "./.types/src/highlighters/*.d.ts",
+      "svelte": "./src/highlighters/*.ts",
+      "default": "./src/highlighters/*.ts"
+    },
     "./highlighters/*": "./src/highlighters/*",
     "./test/*": "./src/test/*"
   },
