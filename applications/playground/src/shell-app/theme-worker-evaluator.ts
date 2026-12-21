@@ -55,6 +55,10 @@ export function createWorkerEvaluator(
   createWorker: () => EvaluationWorker,
 ): ThemeEvaluator & { dispose: () => void } {
   const results = new WeakMap<ThemeEnvelope, Map<string, Promise<ThemeEvaluation>>>();
+  const recent = new WeakMap<
+    ThemeBase,
+    Map<ThemeContextId, { state: string; evaluation: Promise<ThemeEvaluation> }>
+  >();
   const pending = new Map<number, Pending>();
   let disposed = false;
   let worker: EvaluationWorker | null = null;
@@ -104,6 +108,18 @@ export function createWorkerEvaluator(
       results.set(source, forEnvelope);
       const remembered = forEnvelope.get(key);
       if (remembered !== undefined) return remembered;
+      // Live preview and palette fitting can construct separate envelopes for the same candidate.
+      // Evaluation depends on base, override contents and context, not envelope identity or revision.
+      const state = JSON.stringify([source.overrides, source.cssOverrides]);
+      const byContext = recent.get(source.base) ?? new Map();
+      recent.set(source.base, byContext);
+      const matching = byContext.get(context);
+      if (matching?.state === state) {
+        const evaluation = matching.evaluation.then((result) => ({ ...result, revision, context }));
+        forEnvelope.set(key, evaluation);
+        evaluation.catch(() => forEnvelope.delete(key));
+        return evaluation;
+      }
       const id = nextId;
       nextId += 1;
       const evaluation = new Promise<ThemeEvaluation>((resolve, reject) => {
@@ -138,8 +154,13 @@ export function createWorkerEvaluator(
         sentOverrides = overrides;
       });
       forEnvelope.set(key, evaluation);
+      const current = { state, evaluation };
+      byContext.set(context, current);
       // A failed evaluation is not remembered, so asking again retries on a fresh worker.
-      evaluation.catch(() => forEnvelope.delete(key));
+      evaluation.catch(() => {
+        forEnvelope.delete(key);
+        if (byContext.get(context) === current) byContext.delete(context);
+      });
       return evaluation;
     },
   };

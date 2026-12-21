@@ -89,12 +89,37 @@ describe('createWorkerEvaluator', () => {
     expect(FakeWorker.created[0]!.requests).toHaveLength(2);
   });
 
+  it('reuses an equal in-flight candidate across envelope instances and preserves revision', async () => {
+    FakeWorker.created = [];
+    const evaluator = createWorkerEvaluator(() => new FakeWorker());
+    const first = evaluator.evaluate(envelope, 1, 'light/default');
+    const equivalent = {
+      ...envelope,
+      overrides: structuredClone(envelope.overrides),
+      cssOverrides: structuredClone(envelope.cssOverrides),
+    };
+    const second = evaluator.evaluate(equivalent, 2, 'light/default');
+    const [one, two] = await Promise.all([first, second]);
+    expect(two).toEqual({ ...one, revision: 2 });
+    expect(FakeWorker.created[0]!.requests).toHaveLength(1);
+    await evaluator.evaluate(
+      { ...equivalent, base: structuredClone(envelope.base) },
+      3,
+      'light/default',
+    );
+    expect(FakeWorker.created[0]!.requests).toHaveLength(2);
+  });
+
   it('sends the base once per worker, not with every request', async () => {
     FakeWorker.created = [];
     const evaluator = createWorkerEvaluator(() => new FakeWorker());
     await evaluator.evaluate(envelope, 1, 'light/default');
-    await evaluator.evaluate({ ...envelope }, 2, 'light/default');
-    await evaluator.evaluate({ ...envelope }, 3, 'dark/default');
+    const edited = {
+      ...envelope,
+      cssOverrides: { 'radius.medium': { 'light/default': '7px' } },
+    };
+    await evaluator.evaluate(edited, 2, 'light/default');
+    await evaluator.evaluate(edited, 3, 'dark/default');
     const requests = FakeWorker.created[0]!.requests;
     expect(requests.map((request) => request.base !== undefined)).toEqual([true, false, false]);
     expect(new Set(requests.map((request) => request.baseId)).size).toBe(1);
