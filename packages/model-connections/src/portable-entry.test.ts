@@ -62,6 +62,41 @@ describe('the testing entry', () => {
   });
 });
 
+describe('the credential store entries (COR-3225)', () => {
+  it('are reachable from neither portable entry, so a host that skips them loads none of it', async () => {
+    for (const entry of ['./index.ts', './testing.ts']) {
+      const reachable = await reachableFrom(entry);
+      expect(
+        reachable.filter((name) => /credential-store/.test(name)),
+        entry,
+      ).toEqual([]);
+    }
+    // The walker does see the store's own files from its entry.
+    const store = await reachableFrom('./credential-store.ts');
+    expect(store).toContain('./credential-store-format.ts');
+    expect(store).toContain('./credential-store-bungalow.ts');
+  });
+
+  it('leave Bungalow depending on neither this package nor any provider SDK', async () => {
+    const bungalow = (await Bun.file(
+      new URL('../../bungalow/package.json', import.meta.url),
+    ).json()) as Record<string, Record<string, string> | undefined>;
+    for (const section of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+      expect(Object.keys(bungalow[section] ?? {}).toSorted(), section).toEqual(
+        section === 'dependencies' ? ['@lostgradient/cryptography', '@lostgradient/hoard'] : [],
+      );
+    }
+  });
+
+  it('import only the cryptography package: no Bungalow, provider SDK or application', async () => {
+    for (const entry of ['./credential-store.ts', './credential-store-testing.ts']) {
+      const reachable = await reachableFrom(entry);
+      const externals = reachable.filter((name) => name.startsWith('external:'));
+      expect(externals, entry).toEqual(['external:@lostgradient/cryptography']);
+    }
+  });
+});
+
 describe('the portable entry', () => {
   it('declares no runtime dependency on an engine, application or provider SDK', () => {
     const manifest = packageManifest as Record<string, unknown>;
