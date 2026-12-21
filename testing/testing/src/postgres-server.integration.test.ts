@@ -167,6 +167,43 @@ const scenario1 = await outcomeOf(async () => {
   ).toThrow('Could not start disposable PostgreSQL:');
 });
 
+const disposalScenario = await outcomeOf(async () => {
+  if (cluster === null) return;
+  const sibling = await createPostgresTestServer(
+    selectPostgresTestDatabase(undefined, postgresClientBinaries()),
+  );
+  const first = new Bun.SQL(cluster.url);
+  const second = new Bun.SQL(sibling.url);
+  let firstClosed = false;
+  try {
+    expect(cluster.port).not.toBe(sibling.port);
+    await first`CREATE TABLE items (name text)`;
+    await second`CREATE TABLE items (name text)`;
+    await second`INSERT INTO items VALUES ('original')`;
+    await first`ALTER TABLE items ADD COLUMN extra text`;
+    await first`DROP TABLE items`;
+    await first.close();
+    firstClosed = true;
+    await Promise.all([cluster[Symbol.asyncDispose](), cluster[Symbol.asyncDispose]()]);
+    await cluster[Symbol.asyncDispose]();
+    expect(
+      await throwingRejectionOf(
+        Bun.connect({
+          hostname: cluster.host,
+          port: cluster.port,
+          socket: { data: () => {} },
+        }),
+      ),
+    ).toBeDefined();
+    expect(await second`SELECT * FROM items`).toEqual([{ name: 'original' }]);
+    expect(await second`SELECT 1 AS value`).toEqual([{ value: 1 }]);
+  } finally {
+    if (!firstClosed) await first.close();
+    await second.close();
+    await sibling[Symbol.asyncDispose]();
+  }
+});
+
 describe('the disposable cluster failure path', () => {
   it('cleans up the working directory and reports the server log detail when initdb fails', () =>
     rethrow(scenario1));
@@ -175,18 +212,15 @@ describe('the disposable cluster failure path', () => {
 describe.skipIf(cluster === null)('the disposable PostgreSQL cluster', () => {
   afterAll(() => requireOpenedPostgresTestDatabase(cluster)[Symbol.asyncDispose]());
 
-  it('starts a cluster that accepts connections', async () => {
+  it('exposes the cluster connection details', () => {
     const server = requireOpenedPostgresTestDatabase(cluster);
 
     expect(server.host).toBe('127.0.0.1');
     expect(server.port).toBeGreaterThan(0);
     expect(server.url).toBe(`postgresql://corvidae_test@127.0.0.1:${server.port}/postgres`);
+  });
 
-    const socket = await Bun.connect({
-      hostname: '127.0.0.1',
-      port: server.port,
-      socket: { data: () => {} },
-    });
-    socket.end();
+  it('disposes repeatedly without affecting an independent cluster', () => {
+    rethrow(disposalScenario);
   });
 });

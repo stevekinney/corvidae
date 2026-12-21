@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3343",
+  "branch": "steve/iw-postgres-0935",
+  "checkedAt": "19ea60bcc236a14457c7135e159ade9bf9af6a1c",
+  "briefVersion": "a04dcf98088c",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3343 AC1",
+      "status": "met-on-branch",
+      "evidence": "On the control the regression exposed a second stop on an absent cluster directory. On this revision concurrent and later disposal shared one successful shutdown and the listener closed."
+    },
+    {
+      "id": "COR-3343 AC2",
+      "status": "met-on-branch",
+      "evidence": "Independent source review confirmed that shutdown and removal rejections propagate through the shared promise, removal follows a successful stop and supplied URLs retain caller ownership. The live suite passed all 17 cases."
+    },
+    {
+      "id": "COR-3343 AC3",
+      "status": "met-on-branch",
+      "evidence": "Two clusters used distinct ports and separate rows for the same key. After a schema change, reset, disconnect and repeated disposal on the first, the second retained its row and column names, answered a new query and shut down."
+    }
+  ]
+}

@@ -185,13 +185,16 @@ async function startDisposablePostgres(
       'start',
     ]);
     started = true;
+    let disposal: Promise<void> | undefined;
     return {
       host: '127.0.0.1',
       port,
       url: `postgresql://corvidae_test@127.0.0.1:${port}/postgres`,
-      async [Symbol.asyncDispose]() {
-        await runPostgresCommand([control, '-D', data, '-m', 'fast', '-w', 'stop']);
-        await rm(directory, { recursive: true });
+      [Symbol.asyncDispose]() {
+        return (disposal ??= (async () => {
+          await runPostgresCommand([control, '-D', data, '-m', 'fast', '-w', 'stop']);
+          await rm(directory, { recursive: true });
+        })());
       },
     };
   } catch (error) {
