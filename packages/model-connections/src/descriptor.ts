@@ -98,12 +98,22 @@ const knownFields: ReadonlySet<string> = new Set(modelConnectionFields);
 const rawSecretPattern = /^\s*(sk-|bearer\s)/i;
 
 /** Whether text looks like a raw credential instead of an identifier. */
-function looksLikeSecret(value: unknown): boolean {
+export function looksLikeSecret(value: unknown): boolean {
   return typeof value === 'string' && rawSecretPattern.test(value);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * A prototype-free copy of a record's own enumerable properties, read once. A parser reads only
+ * this copy, so an inherited value can never reach a parsed result.
+ */
+export function ownProperties(record: Record<string, unknown>): Record<string, unknown> {
+  const copy: Record<string, unknown> = Object.create(null);
+  for (const key of Object.keys(record)) copy[key] = record[key];
+  return copy;
 }
 
 function checkCombination(
@@ -125,7 +135,7 @@ function checkCombination(
  */
 export function parseModelConnection(input: unknown): ParseModelConnectionResult {
   if (!isRecord(input)) return { ok: false, issues: [{ code: 'not-an-object', path: '*' }] };
-  const record = input;
+  const record = ownProperties(input);
   if (!Object.hasOwn(record, 'version') || record['version'] !== 1) {
     return { ok: false, issues: [{ code: 'unknown-version', path: 'version' }] };
   }

@@ -121,6 +121,28 @@ describe('model connection descriptor rejection', () => {
     }
   });
 
+  it('ignores an inherited reference and treats an inherited required field as missing', () => {
+    const base = exampleConnection({ reference: undefined });
+    const inheritedReference = Object.create({ reference: 'vault/inherited' }) as Record<
+      string,
+      unknown
+    >;
+    Object.assign(inheritedReference, base);
+    const parsed = parseModelConnection(inheritedReference);
+    expect(parsed.ok && Object.hasOwn(parsed.value, 'reference')).toBe(false);
+
+    for (const field of ['id', 'workspace', 'owner', 'ownerId', 'audience', 'revision']) {
+      const input = Object.create({ [field]: exampleConnection()[field as 'id'] }) as Record<
+        string,
+        unknown
+      >;
+      for (const [key, value] of Object.entries(exampleConnection())) {
+        if (key !== field) input[key] = value;
+      }
+      expect(JSON.stringify(issuesFor(input))).toContain(`"missing-field","path":"${field}"`);
+    }
+  });
+
   it('keeps diagnostics free of every supplied value', () => {
     const issues = issuesFor({
       ...exampleConnection(),

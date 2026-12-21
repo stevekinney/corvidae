@@ -96,7 +96,7 @@ function ownerIsGranted(
  * Decide from a current snapshot. The supplied descriptor is only a claim: it must equal the
  * canonical one in every field, and on success the canonical descriptor is what the caller uses.
  */
-function judge(
+export function judge(
   supplied: ModelConnection,
   request: ResolutionRequest,
   snapshot: AuthoritySnapshot | null,
