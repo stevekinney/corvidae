@@ -564,9 +564,9 @@ describe('an old sign-in used through the outbound credential service (AC1)', ()
     const saved = await outbound.save(scope(home.workspaceId), { secret: 'sentinel-new-login' });
 
     expect(saved.ok).toBe(true);
-    expect(await outbound.withCredential(scope(home.workspaceId), async (secret) => secret)).toEqual(
-      { ok: true, value: 'sentinel-new-login' },
-    );
+    expect(
+      await outbound.withCredential(scope(home.workspaceId), async (secret) => secret),
+    ).toEqual({ ok: true, value: 'sentinel-new-login' });
     expect(await home.deploymentSecrets.read(OLD_FIXTURE.secretName)).toBe(signedOut);
   });
 
