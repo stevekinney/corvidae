@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3251",
+  "branch": "steve/cor-3251-codex-connection-binding",
+  "checkedAt": "63d779bb658071e6d3d5b4c4537cc164ebe7d94b",
+  "briefVersion": "6fe396d07620",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "bound-codex-binding.test.ts, bound-codex-gaps.test.ts"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "bound-codex-lifecycle.test.ts, bound-codex-gaps.test.ts, codex-approval-router.test.ts, host-lifecycle.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "standalone-host.test.ts"
+    }
+  ]
+}
