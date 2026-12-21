@@ -182,6 +182,7 @@ function firstLine(text: string): string {
 /** Verify the provider's squash against both the approved and preflight identities. */
 function verifySquash(input: {
   runner: Runner;
+  method: 'squash' | 'merge' | 'rebase';
   worktree: string;
   defaultBranch: string;
   head: string;
@@ -212,7 +213,8 @@ function verifySquash(input: {
   const parts = parents.stdout.trim().split(/\s+/);
   if (
     parents.code !== 0 ||
-    parts.length !== 2 ||
+    parts.length !== (input.method === 'merge' ? 3 : 2) ||
+    (input.method === 'merge' && parts[2] !== input.head) ||
     parts[0] !== input.mergeCommit ||
     !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(parts[1] ?? '')
   )
@@ -236,6 +238,12 @@ function verifySquash(input: {
     attested: input.attested,
   });
   if ('problem' in predicted) return predicted;
+  if (input.method === 'rebase') {
+    const expected = mergeHeadOnto(git, base, input.head);
+    if (!('tree' in expected) || expected.tree !== tree || tree !== input.predicted.tree)
+      return invalid;
+    return { base: input.predicted.base, tree };
+  }
   const actual = acceptMovedBase({
     runner: input.runner,
     worktree: input.worktree,
@@ -553,6 +561,7 @@ async function mergeGateCore(
   report.mergeCommit = mergeCommit;
   const checked = verifySquash({
     runner,
+    method: config.mergeMethod,
     worktree: options.worktree,
     defaultBranch,
     head,
@@ -692,6 +701,7 @@ async function recoverPullRequestMerge(
     return unresolved();
   const checked = verifySquash({
     runner,
+    method: config.mergeMethod,
     worktree: options.worktree,
     defaultBranch: config.defaultBranch,
     head: receipt.reviewedHead,

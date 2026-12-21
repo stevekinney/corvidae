@@ -1489,6 +1489,46 @@ scenarios.describe('a base that moved after the evidence', () => {
   });
 
   scenarios.scenario(
+    'confirms a configured merge commit with the reviewed second parent',
+    async () => {
+      const configuration = JSON.parse(readFileSync(options.configPath, 'utf8'));
+      writeFileSync(options.configPath, JSON.stringify({ ...configuration, mergeMethod: 'merge' }));
+      const world = fake();
+      const runner: Runner = (command, runnerOptions) => {
+        if (command[0] === 'git' && command[1] === 'rev-list' && command[2] === '--parents')
+          return { code: 0, stdout: `${MERGE} ${BASE} ${HEAD}\n`, stderr: '' };
+        return world.runner(command, runnerOptions);
+      };
+      const result = await mergeGateImplementation(options, { runner, verification });
+      expect(result).toMatchObject({ failedStep: null, merged: true });
+      const recovered = await mergeGateImplementation(options, { runner, verification });
+      expect(recovered).toMatchObject({ failedStep: null, merged: true });
+      expect(world.calls.filter((call) => call[0] === 'gh' && call[2] === 'merge')).toHaveLength(1);
+    },
+  );
+
+  scenarios.scenario('preserves configured rebase confirmation', async () => {
+    const configuration = JSON.parse(readFileSync(options.configPath, 'utf8'));
+    writeFileSync(options.configPath, JSON.stringify({ ...configuration, mergeMethod: 'rebase' }));
+    const world = fake();
+    const result = await mergeGateImplementation(options, { runner: world.runner, verification });
+    expect(result).toMatchObject({ failedStep: null, merged: true });
+  });
+
+  scenarios.scenario('refuses a merge commit with a different second parent', async () => {
+    const configuration = JSON.parse(readFileSync(options.configPath, 'utf8'));
+    writeFileSync(options.configPath, JSON.stringify({ ...configuration, mergeMethod: 'merge' }));
+    const world = fake();
+    const runner: Runner = (command, runnerOptions) => {
+      if (command[0] === 'git' && command[1] === 'rev-list' && command[2] === '--parents')
+        return { code: 0, stdout: `${MERGE} ${BASE} ${OTHER}\n`, stderr: '' };
+      return world.runner(command, runnerOptions);
+    };
+    const result = await mergeGate(options, { runner });
+    expect(result.failedStep).toBe('confirm');
+  });
+
+  scenarios.scenario(
     'recovers a pending merge after main advances without merging twice',
     async () => {
       const landedTree = '7'.repeat(40);

@@ -32,6 +32,10 @@ function runner(
     if (command[0] === 'git' && command[1] === 'fetch') return { code: 0, stdout: '', stderr: '' };
     if (command[0] === 'git' && command[1] === 'merge-tree')
       return { code: 0, stdout: `${request.integrationTree}\n`, stderr: '' };
+    if (command[0] === 'git' && command[1] === 'rev-list' && command[2] === '--parents')
+      return { code: 0, stdout: `${commit} ${request.base}\n`, stderr: '' };
+    if (command[0] === 'git' && command[1] === 'rev-parse' && command[2] === 'HEAD')
+      return { code: 0, stdout: `${request.revision}\n`, stderr: '' };
     if (command[0] === 'git' && command[1] === 'rev-parse')
       return { code: 0, stdout: `${request.integrationTree}\n`, stderr: '' };
     if (command[0] === 'gh' && command[1] === 'pr' && command[2] === 'view')
