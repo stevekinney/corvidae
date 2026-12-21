@@ -32,12 +32,14 @@ import {
 
 export {
   createBungalowLegacyReader,
+  createBungalowLegacyTextReader,
   createBungalowRecordStore,
   createWriteSerializer,
   type BungalowCredentialHome,
   type WriteSerializer,
 } from './credential-store-bungalow.ts';
 export {
+  credentialKeyOf,
   credentialSecretName,
   legacySecretName,
   MAXIMUM_RECORD_CHARACTERS,
