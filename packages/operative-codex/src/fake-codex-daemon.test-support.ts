@@ -90,6 +90,11 @@ class DaemonTurn {
     }
   }
 
+  /** The turn's result fails for every client attached to it, as an error the daemon reports does. */
+  fail(error: unknown): void {
+    for (const view of this.views) view.lose(error);
+  }
+
   /** Ends the turn. A second call is delivered again, as a duplicated `turn/completed` is. */
   complete(status: TurnStatus, error: unknown = null): void {
     const turn = { id: this.id, status, error, items: [] };

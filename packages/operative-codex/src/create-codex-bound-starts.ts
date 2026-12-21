@@ -2,10 +2,16 @@ import {
   CodexClientClosedError,
   CodexProcessExitedError,
   CodexRestartedError,
+  isCredentialRejected,
   type CodexApprovalHandlers,
   type CodexAppServerOptions,
   type CodexTrackedTurn,
 } from '@lostgradient/codex-app-server';
+import {
+  classifyProviderFailure,
+  ProviderFailure,
+  type ProviderFailureCode,
+} from '@lostgradient/model-connections';
 
 import type { CodexApprovalRoute } from './codex-approval-router.ts';
 import type {
@@ -189,13 +195,21 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
     }
 
     /** The turn as the runner sees it: a revocation reaches it as the refusal, not as a stop. */
-    function view(turn: BoundCodexTurn): BoundCodexTurn {
+    function view(turn: BoundCodexTurn, recorded: Promise<void>): BoundCodexTurn {
       live.set(turn.id, turn);
-      const result = turn.result.then((outcome) => {
-        finished.add(turn.id);
-        if (refusal !== undefined) throw refused();
-        return outcome;
-      });
+      // The turn settles for the runner only after the host has its failure record, if it has one.
+      const result = turn.result.then(
+        async (outcome) => {
+          finished.add(turn.id);
+          await recorded;
+          if (refusal !== undefined) throw refused();
+          return outcome;
+        },
+        async (error: unknown) => {
+          await recorded;
+          throw error;
+        },
+      );
       result.catch(() => undefined);
       return {
         id: turn.id,
@@ -216,14 +230,22 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
           return turn.steer(message, requestOptions);
         },
         async *[Symbol.asyncIterator]() {
-          yield* turn;
+          // The stream ends for the runner only after the host has its failure record. A consumer that
+          // stops early is not held back by it: only an error or the end of the stream waits.
+          try {
+            yield* turn;
+          } catch (error) {
+            await recorded;
+            throw error;
+          }
+          await recorded;
           if (refusal !== undefined) throw refused();
         },
       };
     }
 
     /** Authorization read once the turn exists: a change during the start stops it. */
-    async function confirm(turn: BoundCodexTurn): Promise<BoundCodexTurn> {
+    async function confirm(turn: BoundCodexTurn, recorded: Promise<void>): Promise<BoundCodexTurn> {
       const checked = await binding.check();
       if (!checked.ok || closed) {
         if (!checked.ok) revoke(checked.reason);
@@ -231,7 +253,38 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
         if (closed && checked.ok) throw new CodexClientClosedError();
         throw refused();
       }
-      return view(turn);
+      return view(turn, recorded);
+    }
+
+    /**
+     * The failure the provider gave a turn that has settled, or `undefined` when it gave none. A
+     * turn this call asked to stop, a call the host refused, and a client that went away are not the
+     * provider's failure: they are the person's cancel, the host's own decision, or its lifecycle.
+     */
+    async function failureOf(turn: BoundCodexTurn): Promise<ProviderFailureCode | undefined> {
+      let failure: ProviderFailureCode | undefined;
+      try {
+        const result = await turn.result;
+        if (result.status === 'failed') {
+          failure = isCredentialRejected(result) ? 'reauthorize' : 'uncertain-completion';
+        } else if (result.status === 'interrupted') {
+          failure = 'transient';
+        }
+      } catch (error) {
+        if (!isClientLoss(error)) failure = classifyProviderFailure(error);
+      }
+      return interruptions.has(turn) || refusal !== undefined ? undefined : failure;
+    }
+
+    /**
+     * Keeps the host's admitted operation open until the turn settles, so a failure that arrives
+     * after the turn exists is reported to the host's failure record by admission itself, before
+     * the turn settles for the runner. Resolves when that is done; a refusal here is the runner's
+     * business through `confirm`, not a second report.
+     */
+    async function outlast(turn: BoundCodexTurn): Promise<void> {
+      const failure = await failureOf(turn);
+      if (failure !== undefined) throw new ProviderFailure(failure);
     }
 
     function wrapThread(thread: BoundCodexThread): BoundCodexThread {
@@ -243,32 +296,48 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
           // Authorization is read again here, immediately before the turn is created. The callback
           // returns for an ended call or a lost client and never throws for them: a throw is
           // recorded with the host as a provider failure and would spend its selection.
+          const created = Promise.withResolvers<BoundCodexTurn>();
           const creation = binding.dispatch(async () => {
             if (closed) return undefined;
             try {
-              const created = await thread.startTurn(input, parameters, requestOptions);
-              if (!closed) return created;
-              // The call ended while the turn was being created: stop it while the client exists.
-              await stop(created);
-              return undefined;
+              const turn = await thread.startTurn(input, parameters, requestOptions);
+              if (closed) {
+                // The call ended while the turn was being created: stop it while the client exists.
+                await stop(turn);
+                return undefined;
+              }
+              created.resolve(turn);
+              // The admitted operation stays open until the turn settles, so a failure that comes
+              // later reaches the host's failure record, as one at creation does.
+              await outlast(turn);
+              return turn;
             } catch (error) {
               if (closed || isClientLoss(error)) return undefined;
               throw error;
             }
           });
-          creating = creation.then(
+          const recorded = creation.then(() => undefined);
+          // The call is being created until the turn exists or the operation ended without one.
+          creating = Promise.race([created.promise, creation]).then(
             () => undefined,
             () => undefined,
           );
-          const dispatched = await creation;
-          if (!dispatched.ok) {
-            throw new CodexConnectionRefusedError(dispatched.reason, dispatched.failure);
+          const first = await Promise.race([
+            created.promise.then((turn) => ({ turn })),
+            creation.then((dispatched) => ({ dispatched })),
+          ]);
+          if ('dispatched' in first && !first.dispatched.ok) {
+            throw new CodexConnectionRefusedError(
+              first.dispatched.reason,
+              first.dispatched.failure,
+            );
           }
-          const turn = dispatched.value;
+          const turn =
+            'turn' in first ? first.turn : first.dispatched.ok ? first.dispatched.value : undefined;
           if (turn === undefined) throw new CodexClientClosedError();
           route.bindTurn(turn.id);
           tracked.push(runtime.turns.track(turn));
-          return confirm(turn);
+          return confirm(turn, recorded);
         },
       };
     }
@@ -359,7 +428,10 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
         }
         assertOpen();
         route.bindTurn(captured.id);
-        return confirm(captured);
+        // A rejoined turn is held to the host the same way: its later failure is recorded too.
+        const rejoinedTurn = captured;
+        const recorded = binding.dispatch(() => outlast(rejoinedTurn)).then(() => undefined);
+        return confirm(captured, recorded);
       },
     };
   }

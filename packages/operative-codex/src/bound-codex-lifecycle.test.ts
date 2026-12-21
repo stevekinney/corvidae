@@ -4,6 +4,7 @@
  * once. Every case runs one of the two existing runners over the fake daemon, parks it at a barrier
  * the test opens, and counts what the daemon saw.
  */
+import { exampleAdmissionSnapshot } from '@lostgradient/model-connections/testing';
 import type { ExternalTurnInput } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -828,5 +829,125 @@ describe('AC2: a rejoined turn is cleaned up by the call that rejoined it', () =
     host.daemon.latest?.complete('completed');
     expect(await errorOf(next)).toBeUndefined();
     expectReleased();
+  });
+});
+
+describe('AC1: a failure after the turn started reaches the host before the call settles', () => {
+  const reported = () => host.failures.reports.map((report) => report.code);
+
+  it('records an uncertain completion, and spends the selection', async () => {
+    fresh();
+    const runner = host.session();
+    const running = turn(runner);
+    await started();
+    host.daemon.latest?.complete('failed', { message: 'the model failed' });
+    expect(await errorOf(running)).toBeDefined();
+    // The record exists by the time the runner has its outcome.
+    expect(reported()).toEqual(['uncertain-completion']);
+    expect(host.failures.reports[0]?.selectionId).toBe(host.bindingOptions().request.selectionId);
+    // The host's own failure record now blocks the selection, in a fresh snapshot.
+    host.policy.set(
+      host.connection.id,
+      exampleAdmissionSnapshot(host.connection, {
+        blockedThroughGeneration: host.failures.blockedThrough('user-1', 'workspace-1'),
+      }),
+    );
+    expectRefused(await turn(runner, { message: 'again' }), 'selection-blocked');
+  });
+
+  it('records a rejected credential as a request to reauthorize', async () => {
+    fresh();
+    const running = turn(host.session());
+    await started();
+    host.daemon.latest?.complete('failed', { message: 'denied', codexErrorInfo: 'unauthorized' });
+    await running;
+    expect(reported()).toEqual(['reauthorize']);
+    expect(JSON.stringify(host.failures.reports)).not.toContain(SENTINEL);
+  });
+
+  it('records the code a failed result carries, and any other failure as uncertain', async () => {
+    fresh();
+    const coded = turn(host.session());
+    await started();
+    host.daemon.latest?.fail(Object.assign(new Error('limit'), { code: 'quota-exhausted' }));
+    await coded;
+    expect(reported()).toEqual(['quota-exhausted']);
+
+    fresh();
+    const plain = turn(host.session());
+    await started();
+    host.daemon.latest?.fail(new Error('boom'));
+    await plain;
+    expect(reported()).toEqual(['uncertain-completion']);
+  });
+
+  it('records a turn something else stopped as transient, and a delegated child the same way', async () => {
+    fresh();
+    const running = turn(host.session());
+    await started();
+    host.daemon.latest?.complete('interrupted');
+    await running;
+    expect(reported()).toEqual(['transient']);
+
+    fresh();
+    const child = host.delegation().call({ task: 'x', directory: 'app' });
+    const rejected = child.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    await started();
+    host.daemon.latest?.complete('failed', { message: 'failed' });
+    await rejected;
+    expect(reported()).toEqual(['uncertain-completion']);
+  });
+
+  it('records a turn rejoined after a lost client when it fails later', async () => {
+    fresh();
+    const runner = host.session(host.starts());
+    const first = turn(runner);
+    await started();
+    const live = host.daemon.latest!;
+    host.daemon.clients[0]?.drop();
+    await first;
+    expect(reported()).toEqual([]);
+    const second = resume(runner, recovery(live));
+    await waitUntil(() => host.daemon.counters.resumes === 1, { message: 'the turn rejoined' });
+    live.complete('failed', { message: 'failed' });
+    await second;
+    expect(reported()).toEqual(['uncertain-completion']);
+  });
+
+  it('records nothing for a cancel, a lost client, a refusal or a turn that finished', async () => {
+    fresh();
+    const controller = new AbortController();
+    const cancelled = turn(host.session(), { signal: controller.signal });
+    await started();
+    controller.abort();
+    await cancelled;
+    expect(reported()).toEqual([]);
+
+    fresh();
+    const lost = turn(host.session());
+    await started();
+    host.daemon.clients[0]?.drop();
+    await lost;
+    expect(reported()).toEqual([]);
+
+    fresh();
+    const refused = turn(host.session());
+    await started();
+    host.epoch.current = 2;
+    // An approval answered now makes the host find the epoch moved: the call is refused.
+    expect(await ask(host.daemon.latest!)).toBe('decline');
+    host.daemon.latest?.complete('failed', { message: 'after the refusal' });
+    await refused;
+    expect(reported()).toEqual([]);
+
+    fresh();
+    const finished = turn(host.session());
+    await started();
+    host.daemon.latest?.complete('completed');
+    expect(await errorOf(finished)).toBeUndefined();
+    expect(reported()).toEqual([]);
   });
 });
