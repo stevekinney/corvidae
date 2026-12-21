@@ -5,7 +5,7 @@ import type { CredentialStore, StoredValue } from './types.ts';
  * (`authorize`), for a host's tests. It imports nothing from Node and is reachable only from here.
  */
 export { createFakeIssuer } from './fake-issuer.ts';
-export type { FakeIssuerOptions, IdTokenOverrides } from './fake-issuer.ts';
+export type { FakeIssuerOptions, IdTokenOverrides, RecordedRequest } from './fake-issuer.ts';
 
 /**
  * A whole independent host for the account workflow, in memory: synthetic redirects, a disposable
