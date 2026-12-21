@@ -11,6 +11,9 @@
   const overflowTrail = parameters.get('overflow') === '1';
   const overflowPopover = parameters.get('overflowPopover') === '1';
   const phoneLayout = parameters.get('phoneLayout');
+  const wrappingTrail = parameters.get('wrap');
+  const longTitle =
+    'Customer Support Agent Runs for Every Workflow Handling Subscription Upgrades, Delivery Exceptions, Returns, and International Refund Requests';
   const identifierTrail = [
     { label: 'Runs', href: '#runs' },
     { label: 'workflow-4472', href: '#workflow-4472', monospace: true },
@@ -26,6 +29,21 @@
     { label: 'Settings' },
   ]}
 />
+
+{#if wrappingTrail === '1' || wrappingTrail === 'popover'}
+  <Breadcrumbs
+    label="Wrapping trail"
+    overflow="wrap"
+    items={[
+      { label: 'Sempiternal Cloud Operations', href: '#home' },
+      { label: 'Customer Support Organization', href: '#organization' },
+      { label: 'Production Workflow Environment', href: '#environment' },
+      wrappingTrail === 'popover'
+        ? { label: longTitle, popover: true }
+        : { label: 'Customer Support Agent Runs' },
+    ]}
+  />
+{/if}
 
 {#if overflowTrail}
   <div data-testid="overflow-trail">
