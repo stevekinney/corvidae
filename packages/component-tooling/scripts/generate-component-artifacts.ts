@@ -268,7 +268,10 @@ async function writePackageMetadata(
     copyFileSync(enhancement, staged(target));
   }
   const { renderManifest } = await import('./generate-manifest.ts');
-  writeFileSync(join(target, 'components.json'), await renderManifest(pkg.root));
+  writeFileSync(
+    join(target, 'components.json'),
+    await renderManifest(pkg.root, { metadataDirectory: target }),
+  );
   const { buildCinderTokenReaders, buildTokenReaders } = await import('./lib/token-readers.ts');
   const { tokenReadersMetadataPath } = await import('./lib/metadata-files.ts');
   // Cinder answers for every component, wherever it lives.

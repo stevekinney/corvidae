@@ -84,6 +84,29 @@ describe('buildManifest() error formatting', () => {
 });
 
 describe('component-owned artifacts', () => {
+  it('uses staged examples for cold generation and removal', async () => {
+    const scratch = join(import.meta.dir, '../../../tmp/chef/cinder-d');
+    mkdirSync(scratch, { recursive: true });
+    const staged = mkdtempSync(join(scratch, 'manifest-'));
+    const example = join(staged, 'button', 'examples.json');
+    try {
+      mkdirSync(join(staged, 'button'), { recursive: true });
+      writeFileSync(example, '{}');
+      const cold = await buildManifest(undefined, { metadataDirectory: staged });
+      const button = cold.components.find((component) => component.id === 'button');
+      expect(button?.hasExamples).toBe(true);
+      expect(button?.artifacts.examples).toBe('.metadata/button/examples.json');
+
+      rmSync(example);
+      const removed = await buildManifest(undefined, { metadataDirectory: staged });
+      const withoutExamples = removed.components.find((component) => component.id === 'button');
+      expect(withoutExamples?.hasExamples).toBe(false);
+      expect(withoutExamples?.artifacts).not.toHaveProperty('examples');
+    } finally {
+      rmSync(staged, { recursive: true, force: true });
+    }
+  });
+
   it('detects an enhancement for any component with an enhancement source file', () => {
     const componentsRoot = mkdtempSync(join(tmpdir(), 'cinder-manifest-enhancement-'));
     const enhancementPath = join(componentsRoot, 'second-editor/second-editor-enhancement.ts');

@@ -318,6 +318,8 @@ export function formatDanglingAlternativeMessage(dangling: DanglingAlternative[]
 export type BuildManifestOptions = {
   /** The repository root `sourceDirectory` is relative to. Defaults to this repository. */
   repositoryRoot?: string;
+  /** Metadata directory being assembled, when it has not yet replaced the live directory. */
+  metadataDirectory?: string;
   /**
    * List the components of the package's family dependencies beside its own. Defaults to true for
    * core and false for every other package, whose dependencies on core are not its components.
@@ -365,7 +367,11 @@ export async function buildManifest(
       const exportName = kebabToPascal(meta.id);
       const location = locationById.get(meta.id)!;
       const hasExamplesFlag = pkg.isCinder
-        ? existsSync(componentMetadataPath(pkg.root, meta.id, 'examples'))
+        ? existsSync(
+            options.metadataDirectory === undefined
+              ? componentMetadataPath(pkg.root, meta.id, 'examples')
+              : join(options.metadataDirectory, meta.id, 'examples.json'),
+          )
         : hasExamplesArtifact(location.directory, meta.id);
       const hasConstraintsFlag = hasConstraintsArtifact(location.directory, meta.id);
 
