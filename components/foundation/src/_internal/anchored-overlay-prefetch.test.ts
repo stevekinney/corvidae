@@ -6,7 +6,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 // Isolated from anchored-overlay.test.ts on purpose: `@floating-ui/dom` dynamic imports are
-// cached at the module level (both by `createAnchoredOverlay`'s own prefetch cache AND by the
+// cached at the module level (both by `createAnchoredOverlay`'s own import cache AND by the
 // JS runtime's import cache backing `mock.module`), so a factory-invocation counter is only
 // meaningful if nothing else in this test file has imported the module first. Sharing a file
 // with anchored-overlay.test.ts's many `open: true` fixture renders would warm the cache before
@@ -46,40 +46,24 @@ afterEach(() => {
   cleanup();
 });
 
-describe('anchored overlay Floating UI prefetch', () => {
-  test('the @floating-ui/dom import starts as soon as the anchor/panel exist, before open() is true', async () => {
+describe('anchored overlay Floating UI loading', () => {
+  test('a closed overlay waits for first open and reuses the module on reopen', async () => {
+    const view = render(AnchoredOverlayBoundaryFixture, { open: false });
+    // Let mount effects and their dynamic imports settle before checking the idle state.
+    await Bun.sleep(0);
     expect(floatingUiFactoryCalls).toBe(0);
-
-    render(AnchoredOverlayBoundaryFixture, { open: false });
-
-    // The overlay is still closed — `computePosition` must not have run yet.
     expect(computePositionSpy).not.toHaveBeenCalled();
-
-    // But the module import itself should already have been kicked off speculatively by the
-    // mount-time prefetch effect, well before anything gates on `open()`.
-    await waitFor(() => {
-      expect(floatingUiFactoryCalls).toBe(1);
-    });
-
     const panel = screen.getByTestId('panel');
     expect(panel.getAttribute('style') ?? '').not.toContain('position:');
-  });
-
-  test('opening the overlay reuses the prefetched module instead of importing it again', async () => {
-    const view = render(AnchoredOverlayBoundaryFixture, { open: false });
-
-    await waitFor(() => {
-      expect(floatingUiFactoryCalls).toBe(1);
-    });
 
     await view.rerender({ open: true });
+    await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
+    expect(floatingUiFactoryCalls).toBe(1);
 
-    await waitFor(() => {
-      expect(computePositionSpy).toHaveBeenCalled();
-    });
-
-    // Still exactly one factory invocation: the open-gated effect awaited the same cached
-    // promise rather than starting a second `import('@floating-ui/dom')`.
+    await view.rerender({ open: false });
+    computePositionSpy.mockClear();
+    await view.rerender({ open: true });
+    await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
     expect(floatingUiFactoryCalls).toBe(1);
   });
 });

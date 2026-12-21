@@ -9,7 +9,7 @@ test('the sidecar imports the shared form-field stylesheet that lays the error r
 
 test('the listbox sheet is titled with the field label', async () => {
   const listbox = await Bun.file(new URL('./select-listbox.svelte', import.meta.url)).text();
-  const select = await Bun.file(new URL('./select.svelte', import.meta.url)).text();
+  const select = await Bun.file(new URL('./select-control.svelte', import.meta.url)).text();
   expect(listbox).toContain('const panelLabel = $derived(ariaLabel ?? sheetTitle);');
   expect(listbox).toContain('{...panelLabel ? { label: panelLabel } : {}}');
   expect(select).toContain('sheetTitle={label}');

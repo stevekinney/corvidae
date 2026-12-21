@@ -10,6 +10,7 @@ expect.extend(matchers as Parameters<typeof expect.extend>[0]);
 setupHappyDom();
 
 const { render, fireEvent, waitFor, cleanup } = await import('@testing-library/svelte');
+const { default: NativeSelect } = await import('./native-select.svelte');
 const { default: Select } = await import('./select.svelte');
 const { resetEscapeStack } = await import('@lostgradient/foundation/_internal/overlay.ts');
 
@@ -50,6 +51,25 @@ function renderListbox(props: Record<string, unknown> = {}) {
     props: { id: 'agent', label: 'Agent', options: agents, presentation: 'listbox', ...props },
   } as never);
 }
+
+test('NativeSelect submits the new option through its labelled platform control', async () => {
+  const changes: string[] = [];
+  const view = render(NativeSelect, {
+    props: {
+      id: 'agent',
+      name: 'agent',
+      label: 'Agent',
+      options: agents,
+      value: 'assistant',
+      onValueChange: (value: string) => changes.push(value),
+    },
+  });
+  const select = requiredInstance(view.getByLabelText('Agent'), HTMLSelectElement);
+  expect(select.value).toBe('assistant');
+  await fireEvent.change(select, { target: { value: 'echo' } });
+  expect(changes).toEqual(['echo']);
+  expect(select.value).toBe('echo');
+});
 
 describe('Select listbox presentation: trigger', () => {
   test('an explicitly offered empty value shows its label and can be selected', async () => {
