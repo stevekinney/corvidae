@@ -104,7 +104,7 @@ export async function readBestEffortCoverage(
   }
 }
 
-type SourceMapPayload = { sources: readonly string[]; mappings: string };
+type SourceMapPayload = { sources: readonly (string | null)[]; mappings: string };
 
 /** One mapped token: its offset in the generated script, and the source line it came from. */
 type Segment = { offset: number; source: string; line: number };
@@ -145,7 +145,7 @@ function decodeMappings(script: string, payload: SourceMapPayload): Segment[] {
       line += fields[2]!;
       const sourcePath = payload.sources[source];
       const start = lineStarts[generatedLine];
-      if (sourcePath === undefined || start === undefined) continue;
+      if (sourcePath === null || sourcePath === undefined || start === undefined) continue;
       segments.push({ offset: start + column, source: sourcePath, line: line + 1 });
     }
   }
