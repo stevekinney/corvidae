@@ -348,7 +348,8 @@ describe('the legacy fallback (AC1, AC3)', () => {
     expect(await store.read(otherConnection)).toBeUndefined();
     // Not a legacy connection, so a create is not held back by the older writer either.
     const { store: strict } = await setup({ writerQuiesced: false });
-    expect((await strict.write(otherProvider, { t: 1 }, undefined)).ok).toBe(true);
+    const created = await strict.write(otherProvider, { t: 1 }, undefined);
+    expect(created.ok).toBe(true);
     expect(legacyReads).toEqual([]);
   });
 

@@ -701,16 +701,9 @@ describe('when the record store may claim a versioned write (AC2)', () => {
 
     test('a binding inherited from the prototype never stands in for one of the configuration', async () => {
       const { home, calls } = stubHome(JSON.stringify({ secretBindings: {} }));
-      Object.defineProperty(Object.prototype, OLD_FIXTURE.secretName, {
-        value: 'inherited-reference',
-        configurable: true,
-      });
-      try {
-        expect(await reader(home).read(OLD_FIXTURE.secretName)).toBe('legacy-text');
-      } finally {
-        Reflect.deleteProperty(Object.prototype, OLD_FIXTURE.secretName);
-      }
-      expect(calls).toEqual({ legacy: [OLD_FIXTURE.secretName], version: [] });
+      // `constructor` is inherited by every plain object but is no entry of the bindings.
+      expect(await reader(home).read('constructor')).toBe('legacy-text');
+      expect(calls).toEqual({ legacy: ['constructor'], version: [] });
     });
   });
 });
