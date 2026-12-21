@@ -64,13 +64,14 @@ test('analyzes bindings, imported types, documentation and source dependencies',
 
 test('produces schema and playground projections with private default provenance', async () => {
   const file = join(directory, 'example.svelte');
-  await writeFile(file, `<script lang="ts">let { size = 1, onSelect } = $props();</script>`);
+  await writeFile(file, `<script lang="ts">let { size = 1, onSelect, callbacks } = $props();</script>`);
   await writeFile(
     join(directory, 'example.types.ts'),
     `export type ExampleProps = {
     /** @default 2 */
     size?: number;
     onSelect: () => void;
+    callbacks: Array<() => void>;
   };`,
   );
   const result = await analyzeSharedComponent({
@@ -78,7 +79,7 @@ test('produces schema and playground projections with private default provenance
     repositoryRoot,
     importPath: '@example',
   });
-  expect(result.schema.properties.size?.default).toBe(2);
+  expect(result.schema.properties['size']?.default).toBe(2);
   expect(result.playground.props.find((prop) => prop.name === 'size')?.defaultValue).toBe(2);
   expect(result.facts.rawPlayground.props.find((prop) => prop.name === 'size')?.defaultValue).toBe(
     1,
@@ -90,5 +91,10 @@ test('produces schema and playground projections with private default provenance
     result.schema.metadata?.unsupportedProps?.find((prop) => prop.name === 'onSelect')?.reason,
   ).toBe('function-or-snippet');
   expect(result.playground.isCompound).toBe(true);
+  expect(result.playground.props.find((prop) => prop.name === 'callbacks')?.control).toEqual({
+    kind: 'array',
+    element: { kind: 'opaque', rawType: '() => void' },
+    rawType: 'Array<() => void>',
+  });
   expect(JSON.parse(JSON.stringify(result.facts))).toBeDefined();
 });

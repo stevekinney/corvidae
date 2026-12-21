@@ -11,6 +11,7 @@ import type { ControlKind } from './component-analysis-types.ts';
 import {
   inferControlKindFromResolvedType,
   inferControlKindFromTypeNode,
+  isSnippetType,
   MAX_SHAPE_DEPTH,
 } from './component-control-analysis.ts';
 
@@ -154,18 +155,6 @@ export function chooseExclusiveArm(arms: ReadonlyArray<ReadonlyMap<string, ArmMe
  */
 export function isNeverProperty(prop: PropertySignature): boolean {
   return prop.getTypeNode()?.getKind() === SyntaxKind.NeverKeyword;
-}
-
-/**
- * True when a resolved type is Svelte's `Snippet` (or `Snippet<[…]>`).
- * Through mapped unions such as `PadUnion`, TypeScript keeps `Snippet` as
- * the symbol but drops its alias symbol. Both forms resolve to a call signature,
- * which would otherwise be classified as an opaque function type.
- */
-function isSnippetType(type: Type): boolean {
-  return (
-    type.getAliasSymbol()?.getName() === 'Snippet' || type.getSymbol()?.getName() === 'Snippet'
-  );
 }
 
 /**
