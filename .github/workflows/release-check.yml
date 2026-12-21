@@ -28,6 +28,7 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
       - uses: ./.github/actions/turbo-cache/restore
         with:
           name: release-check
