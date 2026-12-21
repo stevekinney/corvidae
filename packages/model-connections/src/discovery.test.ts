@@ -519,6 +519,87 @@ describe('a failed refresh is never authorization (AC2)', () => {
     expect(context.cached()).toBe(0);
   });
 
+  describe('an older completion never overwrites a newer entry', () => {
+    /** An instance whose Nth authority lookup parks until `release` is called. */
+    function parkingInstance(context: ReturnType<typeof setup>, parkOn: number) {
+      let lookups = 0;
+      let release: () => void = () => undefined;
+      const parked = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const discovery = createModelDiscovery({
+        authority: {
+          lookup: async (lookupRequest, connectionId) => {
+            lookups += 1;
+            if (lookups === parkOn) await parked;
+            return context.authority.port.lookup(lookupRequest, connectionId);
+          },
+        },
+        provider: context.fake.provider,
+        cache: context.cache,
+        clock: context.clock,
+        freshForMilliseconds: freshFor,
+        quotaStaleAfterMilliseconds: quotaStaleAfter,
+      });
+      return { discovery, release: () => release(), lookups: () => lookups };
+    }
+
+    async function run(newerReader: 'same instance' | 'another instance') {
+      const context = setup();
+      const older = parkingInstance(context, 2);
+      const pending = older.discovery.read(context.connection, request);
+      await settle();
+      context.fake.respond(answer(['older-model'], { quota: { remaining: 1 } }, ['older']));
+      await settle();
+      expect(older.lookups()).toBe(2);
+      context.clock.advance(1_000);
+      const newerReaderInstance =
+        newerReader === 'same instance' ? older.discovery : context.discovery;
+      const newer = newerReaderInstance.read(context.connection, request);
+      await settle();
+      expect(context.fake.calls).toHaveLength(2);
+      context.fake.respond(answer(['newer-model'], { quota: { remaining: 9 } }, ['newer']));
+      const newerCatalog = catalogOf(await newer);
+      expect(newerCatalog.models[0]?.id).toBe('newer-model');
+      older.release();
+      const olderCatalog = catalogOf(await pending);
+      const entries = context.cache.entries();
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.[1].models.map((model) => model.id)).toEqual(['newer-model']);
+      expect(entries[0]?.[1].quota).toEqual({ remaining: 9 });
+      expect(olderCatalog.models.map((model) => model.id)).toEqual(['newer-model']);
+      // The next reader is served the newer entry without a provider call.
+      const again = catalogOf(await context.discovery.read(context.connection, request));
+      expect(again.models.map((model) => model.id)).toEqual(['newer-model']);
+      expect(context.fake.calls).toHaveLength(2);
+    }
+
+    it('with the newer read on the same instance', () => run('same instance'));
+    it('with the newer read on another instance sharing the cache', () => run('another instance'));
+
+    it('does not let a failure from an older epoch purge or evict a newer read', async () => {
+      const context = setup();
+      const old = context.discovery.read(context.connection, request);
+      await settle();
+      context.authority.set(
+        context.connection.id,
+        exampleDiscoverySnapshot(context.connection, { epoch: 'epoch-2' }),
+      );
+      const replacement = context.discovery.read(context.connection, request);
+      await settle();
+      expect(context.fake.calls).toHaveLength(2);
+      context.fake.fail(new DiscoveryFailure('reauthorize'));
+      expect(await old).toEqual({ ok: false, failure: 'scope-changed' });
+      const joiner = context.discovery.read(context.connection, request);
+      await settle();
+      expect(context.fake.calls).toHaveLength(2);
+      context.fake.respond(answer(['replacement-model']));
+      expect(catalogOf(await replacement).models[0]?.id).toBe('replacement-model');
+      expect(catalogOf(await joiner).models[0]?.id).toBe('replacement-model');
+      expect(context.cached()).toBe(1);
+    });
+  });
+
   describe('two instances sharing one cache and one host', () => {
     function pair() {
       const context = setup();

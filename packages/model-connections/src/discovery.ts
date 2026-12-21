@@ -137,6 +137,8 @@ export interface DiscoveryCacheEntry {
   readonly scope: DiscoveryScope;
   /** The host's authorization epoch the answer was fetched under. */
   readonly epoch: string;
+  /** When the provider request began, by the injected clock. A newer start is never overwritten by an older one. */
+  readonly startedAt: number;
   readonly fetchedAt: number;
   readonly models: readonly DiscoveredModel[];
   readonly health: HealthStatus;
@@ -415,6 +417,7 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
       scope: resolved.scope,
       promise: Promise.resolve({ ok: false, failure: 'unreachable' }),
     };
+    const startedAt = clock.now();
     flight.promise = (async (): Promise<FlightOutcome> => {
       try {
         const raw = await provider.discover({
@@ -434,6 +437,7 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
           entry: {
             scope: resolved.scope,
             epoch: resolved.snapshot.epoch,
+            startedAt,
             fetchedAt,
             models,
             health,
@@ -509,6 +513,12 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
       }
       if (!outcome.ok) return failureResult(second.resolved, outcome);
       // The key carries the host's epoch, so reaching here means it is the epoch the read began under.
+      // Fence the publish: a request that started later is newer whichever finished first, and
+      // the cache may be shared, so an older completion never overwrites a newer entry.
+      const newer = sameEpoch(cache.get(key), second.resolved);
+      if (newer !== undefined && newer.startedAt > outcome.entry.startedAt) {
+        return { ok: true, catalog: catalogOf(newer, false) };
+      }
       cache.set(key, outcome.entry);
       return { ok: true, catalog: catalogOf(outcome.entry, false) };
     },
