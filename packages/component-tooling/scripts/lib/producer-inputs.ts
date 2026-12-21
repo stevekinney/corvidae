@@ -263,6 +263,7 @@ export function componentProducerInputs(
     ...(core
       ? [
           ...files(join(packageRoot, 'documentation'), undefined, snapshot),
+          ...files(join(packageRoot, 'scripts/design-system/assets'), undefined, snapshot),
           ...existing(
             [join(packageRoot, 'README.md'), join(root, 'components/ui.decisions.json')],
             snapshot,

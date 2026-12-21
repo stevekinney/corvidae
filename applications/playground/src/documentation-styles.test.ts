@@ -3,9 +3,28 @@ import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 
 import { CINDER_COMPONENT_SOURCE, DOCUMENTATION_CINDER_COMPONENTS } from './component-sources.ts';
-import { buildPlaygroundStylesheet } from './documentation-styles.ts';
+import {
+  buildPlaygroundStylesheet,
+  resetPlaygroundStylesheetBuilds,
+  stagePlaygroundStylesheets,
+} from './documentation-styles.ts';
+import { REPOSITORY_ROOT } from './playground-paths.ts';
 
 describe('documentation stylesheet', () => {
+  test('publishes shared styles from candidate token bytes only after staging succeeds', async () => {
+    const path = join(REPOSITORY_ROOT, 'components/tokens/src/styles/tokens-base.css');
+    const publish = await stagePlaygroundStylesheets(
+      new Map([[path, ':root { --cinder-probe: candidate; }']]),
+    );
+    try {
+      publish();
+      expect(await buildPlaygroundStylesheet('documentation')).toContain(
+        '--cinder-probe:candidate',
+      );
+    } finally {
+      resetPlaygroundStylesheetBuilds();
+    }
+  });
   test('bundles the shared documentation primitives into one stylesheet', async () => {
     const stylesheet = await buildPlaygroundStylesheet('documentation');
 

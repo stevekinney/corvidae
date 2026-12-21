@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { DiscoveredComponent } from './discover.ts';
 import {
@@ -28,6 +28,49 @@ test('selects only components whose own CSS changed without selecting type analy
   const css = join(root, 'src/button/button.css');
   expect(affectedVariableOwners([button, chart], new Set([css]))).toEqual(new Set(['button']));
   const change = classifyComponentChanges(new Set([css]), false, new Map(), []);
+  expect(change.owners.size).toBe(0);
+  expect(change.unknown).toBe(false);
+});
+
+test('keeps atomic example saves and helper changes out of component type analysis', () => {
+  const exampleRoot = join(root, 'examples');
+  const scenario = join(exampleRoot, 'button/examples/primary.example.svelte');
+  const temporary = `${scenario}.bench-tmp`;
+  const helper = join(exampleRoot, 'button/examples/support.ts');
+  const source = join(root, 'src/button/button.types.ts');
+  const sourceTemporary = `${source}.swp`;
+  const result = classifyComponentChanges(
+    new Set([scenario, temporary, helper, source, sourceTemporary]),
+    false,
+    new Map([[source, new Set(['button'])]]),
+    [exampleRoot],
+  );
+  expect(result.unknown).toBe(false);
+  expect(result.owners).toEqual(new Set(['button']));
+  expect(result.examples).toEqual(new Map([['button', new Set(['primary'])]]));
+  expect(result.other).toEqual(new Set([temporary, helper, sourceTemporary]));
+  expect(
+    classifyComponentChanges(new Set([join(root, 'unidentified.ts')]), false, new Map(), [
+      exampleRoot,
+    ]).unknown,
+  ).toBe(true);
+});
+
+test('an atomic example title and body replacement refreshes only that scenario', async () => {
+  const exampleRoot = join(root, 'atomic-examples');
+  const directory = join(exampleRoot, 'button/examples');
+  const scenario = join(directory, 'primary.example.svelte');
+  const temporary = `${scenario}.bench-tmp`;
+  await mkdir(directory, { recursive: true });
+  await writeFile(scenario, '<script module>export const title = "Before";</script><p>Before</p>');
+  const updated = '<script module>export const title = "After";</script><p>After</p>';
+  await writeFile(temporary, updated);
+  await rename(temporary, scenario);
+  const change = classifyComponentChanges(new Set([temporary, scenario]), false, new Map(), [
+    exampleRoot,
+  ]);
+  expect(await readFile(scenario, 'utf8')).toBe(updated);
+  expect(change.examples).toEqual(new Map([['button', new Set(['primary'])]]));
   expect(change.owners.size).toBe(0);
   expect(change.unknown).toBe(false);
 });

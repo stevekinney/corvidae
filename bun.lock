@@ -145,6 +145,7 @@
         "@lostgradient/markdown": "workspace:*",
         "@lostgradient/terminal": "workspace:*",
         "@lostgradient/testing": "workspace:*",
+        "@lostgradient/tokens": "workspace:*",
         "@lostgradient/velveteen": "workspace:*",
         "@lucide/svelte": "catalog:",
         "@shikijs/themes": "catalog:",

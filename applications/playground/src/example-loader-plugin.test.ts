@@ -2,8 +2,37 @@ import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 
 import { exampleLoaderPlugin, routeStylesPlugin } from './example-loader-plugin.ts';
+import { generatedFilesPlugin } from './manifest-cache.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 import { createSyntheticSources } from './synthetic-component-sources.test-support.ts';
+import { shippedThemeValuesPlugin } from './theme-shipped-values-plugin.ts';
+
+test('embeds the staged shipped token values for server rendering', async () => {
+  const plugin = await shippedThemeValuesPlugin({
+    light: { '--cinder-probe': 'candidate' },
+    dark: {},
+  });
+  let load!: () => unknown;
+  await plugin.setup({
+    onLoad(_filter: unknown, callback: () => unknown) {
+      load = callback;
+    },
+  } as unknown as Bun.PluginBuilder);
+  expect(await load()).toMatchObject({ contents: expect.stringContaining('candidate') });
+});
+
+test('bundles candidate generated JSON without writing it to disk', async () => {
+  const generated = join(REPOSITORY_ROOT, 'components/tokens/src/tokens/registry.generated.json');
+  const entry = join(PLAYGROUND_ROOT, 'src/.token-overlay-test.ts');
+  const result = await Bun.build({
+    entrypoints: [entry],
+    files: { [entry]: `import value from ${JSON.stringify(generated)}; console.log(value);` },
+    plugins: [generatedFilesPlugin(new Map([[generated, '{"probe":"candidate-token"}']]))],
+    target: 'browser',
+  });
+  expect(result.success).toBe(true);
+  expect(await result.outputs[0]!.text()).toContain('candidate-token');
+});
 
 test('builds a loader from the staged schema instead of stale prepared schema', async () => {
   const synthetic = await createSyntheticSources();

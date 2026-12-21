@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import type { DiscoveredComponent } from './discover.ts';
 import type { ComponentManifest, ObjectShape, ValueShape } from './types.ts';
@@ -118,8 +118,10 @@ export function classifyComponentChanges(
   };
   for (const path of paths) {
     let example = false;
+    let exampleHelper = false;
     for (const root of exampleRoots) {
       const parts = relative(root, path).split(sep);
+      if (parts.length >= 3 && parts[0] !== '..' && parts[1] === 'examples') exampleHelper = true;
       if (
         parts.length === 3 &&
         parts[0] !== '..' &&
@@ -134,6 +136,23 @@ export function classifyComponentChanges(
       }
     }
     if (example) continue;
+    const name = basename(path);
+    const transientSibling =
+      !existsSync(path) &&
+      [...paths].some((other) => {
+        if (other === path || dirname(other) !== dirname(path)) return false;
+        const target = basename(other);
+        return (
+          name.startsWith(`${target}.`) ||
+          name === `${target}~` ||
+          name.startsWith(`.${target}.`) ||
+          (name.startsWith('.tmp-') && index.has(other))
+        );
+      });
+    if (transientSibling && !index.has(path)) {
+      result.other.add(path);
+      continue;
+    }
     if (
       /\.(?:css|md)$/.test(path) ||
       path.endsWith('.meta.json') ||
@@ -144,6 +163,7 @@ export function classifyComponentChanges(
     }
     const owners = index.get(path);
     if (owners) for (const owner of owners) result.owners.add(owner);
+    else if (exampleHelper) result.other.add(path);
     else result.unknown = true;
   }
   return result;

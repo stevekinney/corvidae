@@ -10,7 +10,7 @@ import {
 } from './producer-inputs.ts';
 import { createProducerSnapshot } from './producer-receipt.ts';
 
-const scratch = join(import.meta.dir, '../../../../tmp/chef/cinder-b');
+const scratch = join(import.meta.dir, '../../../../tmp/chef/cinder-g');
 mkdirSync(scratch, { recursive: true });
 const directories: string[] = [];
 afterEach(() => {
@@ -91,10 +91,14 @@ test('producer discovery scopes source, examples and outputs to their owners', (
   const output = file('components/button/.metadata/button/schema.json');
   const token = file('components/tokens/src/tokens/source.json');
   const generated = file('components/tokens/src/tokens/registry.generated.json');
+  const guidance = file('components/core/scripts/design-system/assets/brand-book.md');
+  const archetype = file('components/core/scripts/design-system/assets/archetypes/browse.html');
   expect(componentProducerInputs(root, family, false)).toContain(component);
   expect(componentProducerInputs(root, family, false)).not.toContain(example);
   expect(componentProducerInputs(root, core, true)).toContain(example);
   expect(componentProducerInputs(root, core, true)).toContain(output);
+  expect(componentProducerInputs(root, core, true)).toContain(guidance);
+  expect(componentProducerInputs(root, core, true)).toContain(archetype);
   expect(metadataOutputs(family)).toEqual([output]);
   expect(tokenProducerInputs(root, tokens)).toContain(token);
   expect(tokenProducerInputs(root, tokens)).not.toContain(generated);

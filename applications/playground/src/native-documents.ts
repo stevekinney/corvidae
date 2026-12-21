@@ -8,6 +8,7 @@ import { discoverSidebarComponents } from './discover.ts';
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
 import { exampleLoaderPlugin, routeStylesPlugin } from './example-loader-plugin.ts';
 import { renderLandingReadmeHtml } from './landing-readme.ts';
+import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
 import { documentHead, type DocumentServices } from './native-document-data.ts';
 import {
   PLAYGROUND_ROOT,
@@ -61,15 +62,29 @@ export function createNativeDocuments(
     },
   };
 
-  async function buildDocuments(loaderOptions?: Parameters<typeof exampleLoaderPlugin>[0]) {
+  type StageOptions = NonNullable<Parameters<typeof exampleLoaderPlugin>[0]> & {
+    generatedFiles?: ReadonlyMap<string, string>;
+    themeValues?: Record<string, Record<string, string>>;
+  };
+  async function buildDocuments(loaderOptions?: StageOptions) {
     const [loaders, shippedValues] = await Promise.all([
       exampleLoaderPlugin(loaderOptions),
-      shippedThemeValuesPlugin(),
+      shippedThemeValuesPlugin(loaderOptions?.themeValues),
     ]);
     const generation = await buildProduction({
       projectDirectory: PLAYGROUND_ROOT,
-      browserPlugins: [loaders, shippedValues, routeStylesPlugin],
-      serverPlugins: [loaders, shippedValues, routeStylesPlugin],
+      browserPlugins: [
+        generatedFilesPlugin(loaderOptions?.generatedFiles ?? liveGeneratedFiles),
+        loaders,
+        shippedValues,
+        routeStylesPlugin,
+      ],
+      serverPlugins: [
+        generatedFilesPlugin(loaderOptions?.generatedFiles ?? liveGeneratedFiles),
+        loaders,
+        shippedValues,
+        routeStylesPlugin,
+      ],
       optimizeImports: PLAYGROUND_IMPORT_OPTIMIZATION,
       componentCss: 'injected',
       componentFilename: repositoryRelativePath,
@@ -133,7 +148,7 @@ export function createNativeDocuments(
   }
 
   /** Build a candidate without displacing the last working document graph. */
-  async function stage(loaderOptions?: Parameters<typeof exampleLoaderPlugin>[0]) {
+  async function stage(loaderOptions?: StageOptions) {
     const documents = await buildDocuments(loaderOptions);
     return {
       publish: () => publish(documents, getDocumentGeneration()),

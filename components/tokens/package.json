@@ -9,6 +9,9 @@
     "./runtime/contrast": "./src/tokens/runtime/contrast/index.ts",
     "./runtime/contrast/color-math": "./src/tokens/runtime/contrast/color-math.ts",
     "./runtime/types": "./src/tokens/runtime/types.ts",
+    "./tooling/generate-artifacts": "./scripts/tokens/generate-artifacts.ts",
+    "./tooling/generated-outputs": "./scripts/tokens/generated-outputs.ts",
+    "./tooling/load-corpus": "./scripts/tokens/generate.ts",
     "./own-entry": "./src/_internal/own-entry.ts",
     "./theme-transition-guard": {
       "types": "./.types/src/utilities/theme-transition-guard.d.ts",

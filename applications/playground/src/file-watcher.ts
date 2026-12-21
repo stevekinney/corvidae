@@ -1,8 +1,18 @@
 import { existsSync, readFileSync, watch, type FSWatcher } from 'node:fs';
 import { basename, dirname, join, posix, relative, resolve } from 'node:path';
 
+import {
+  ARCHETYPES_DIRECTORY,
+  GUIDANCE_DOCUMENT_PATHS,
+} from '@lostgradient/component-tooling/scripts/generate-guidance.ts';
+import { DECISIONS_LEDGER_PATH } from '@lostgradient/component-tooling/scripts/lib/decisions-ledger.ts';
+import { TOKENS_GENERATED_OUTPUTS } from '@lostgradient/tokens/tooling/generated-outputs';
 import { fixtureBuildPromiseByKey } from './build-artifacts-shared.ts';
-import { componentSources, resetComponentExportNames } from './component-sources.ts';
+import {
+  CINDER_COMPONENT_SOURCE,
+  componentSources,
+  resetComponentExportNames,
+} from './component-sources.ts';
 import { invalidateDiscoveryCache } from './discover.ts';
 import { resetPlaygroundStylesheetBuilds } from './documentation-styles.ts';
 import { clearFixtureBundleCaches } from './fixture-bundle.ts';
@@ -59,6 +69,32 @@ const pendingExampleNames = new Set<string>();
 const pendingPaths = new Set<string>();
 let pendingUnknownChange = false;
 export type InvalidatedChange = { paths: ReadonlySet<string>; unknown: boolean };
+const tokenRoot = join(REPOSITORY_ROOT, 'components/tokens');
+const tokenSources = join(tokenRoot, 'src/tokens');
+const tokenOutputs = new Set(TOKENS_GENERATED_OUTPUTS.map((path) => join(tokenRoot, path)));
+const guidanceFiles = Object.values(GUIDANCE_DOCUMENT_PATHS).map((path) =>
+  join(CINDER_COMPONENT_SOURCE.packageRoot, path),
+);
+const archetypesRoot = join(CINDER_COMPONENT_SOURCE.packageRoot, ARCHETYPES_DIRECTORY);
+const decisionsPath = join(REPOSITORY_ROOT, DECISIONS_LEDGER_PATH);
+function inside(root: string, path: string): boolean {
+  const candidate = relative(root, path);
+  return candidate !== '..' && !candidate.startsWith('../') && !candidate.startsWith('..\\');
+}
+export function isTokenSource(path: string): boolean {
+  return (
+    inside(tokenSources, path) &&
+    path.endsWith('.json') &&
+    !tokenOutputs.has(path) &&
+    !basename(path).startsWith('.')
+  );
+}
+export function isGuidanceSource(path: string): boolean {
+  return guidanceFiles.includes(path) || inside(archetypesRoot, path);
+}
+export function isDecisionsSource(path: string): boolean {
+  return path === decisionsPath;
+}
 type StagedDocuments = { publish: () => Promise<void> | undefined; discard: () => Promise<void> };
 let refreshViews:
   | ((
@@ -95,6 +131,7 @@ export function preservesDocumentBuild(change: InvalidatedChange): boolean {
   }
   let equivalent = change.paths.size > 0;
   for (const path of change.paths) {
+    if (isGuidanceSource(path) || isDecisionsSource(path)) continue;
     if (!path.endsWith('.types.ts')) {
       equivalent = false;
       continue;
@@ -185,6 +222,7 @@ export function scheduleRebuild(scope: ChangeScope, path?: string): void {
         ) {
           unsettledPaths.clear();
           unsettledUnknown = false;
+          invalidateDerivedBuilds();
           if (unsettledDocumentChange || staged) incrementDocumentGeneration();
           const retired = staged?.publish();
           unsettledDocumentChange = false;
@@ -253,8 +291,11 @@ export function invalidateCachesForChange(_scope: ChangeScope, preserveDocuments
     // `components.json` may have added a component or renamed an export.
     resetComponentExportNames();
   }
-  resetPlaygroundStylesheetBuilds();
+  if (refreshViews === null) resetPlaygroundStylesheetBuilds();
+  if (refreshViews === null) invalidateDerivedBuilds();
+}
 
+function invalidateDerivedBuilds(): void {
   // Fixture builds are lazy (per-fixture) and were never part of the eager
   // sweep. Clear them unconditionally on every invalidation tier — rebuilding
   // one fixture on next request is cheap regardless of what changed.
@@ -476,6 +517,25 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
       );
     }
 
+    if (existsSync(tokenSources)) {
+      created.push(
+        watchPath(tokenSources, { recursive: true }, (_event, filename) => {
+          const path = filename ? resolve(tokenSources, filename) : undefined;
+          if (path === undefined || isTokenSource(path))
+            scheduleRebuild({ kind: 'components' }, path);
+        }),
+      );
+    }
+    if (existsSync(archetypesRoot)) {
+      created.push(
+        watchPath(archetypesRoot, { recursive: true }, (_event, filename) => {
+          const path = filename ? resolve(archetypesRoot, filename) : undefined;
+          if (path === undefined || path.endsWith('.html'))
+            scheduleRebuild({ kind: 'components' }, path);
+        }),
+      );
+    }
+
     // The metadata files that change what every page shows, none of them under a watched source
     // tree: a package's `package.json` and `components.json` (its component inventory and export
     // names). A change to any of them would
@@ -484,10 +544,14 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
     created.push(
       ...watchMetadataFiles(
         watchPath,
-        componentSources().flatMap((componentSource) => [
-          join(componentSource.packageRoot, 'package.json'),
-          componentSource.manifestPath,
-        ]),
+        [
+          ...componentSources().flatMap((componentSource) => [
+            join(componentSource.packageRoot, 'package.json'),
+            componentSource.manifestPath,
+          ]),
+          ...guidanceFiles,
+          decisionsPath,
+        ],
         (path) => {
           if (path === undefined || path.endsWith('/package.json')) {
             try {

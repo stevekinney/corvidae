@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import tokensManifest from '../components/tokens/package.json';
 import { rejectionOf } from '../testing/testing/src/helpers/promise-outcome.ts';
 import {
   editorEntries,
@@ -300,6 +301,12 @@ describe('releaseWorkspaceDirectories', () => {
 });
 
 describe('the workspace specifiers a release vendors', () => {
+  test('keeps the private token generator out of vendored release exports', () => {
+    const exports = vendoredSourceExports(tokensManifest.exports);
+    expect(exports['./tooling/generate-artifacts']).toBeUndefined();
+    expect(exports['./tooling/generated-outputs']).toBeUndefined();
+    expect(exports['./tooling/load-corpus']).toBeUndefined();
+  });
   const exports = {
     '.': './src/index.ts',
     './runtime': './src/tokens/runtime/index.ts',

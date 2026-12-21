@@ -11,6 +11,9 @@ import {
 import {
   classifyPackageSourceChange,
   invalidateCachesForChange,
+  isDecisionsSource,
+  isGuidanceSource,
+  isTokenSource,
   preservesDocumentBuild,
   scheduleRebuild,
   seedTypeSourceSnapshots,
@@ -18,6 +21,7 @@ import {
   startWatcher,
   waitForPendingRebuild,
 } from './file-watcher.ts';
+import { REPOSITORY_ROOT } from './playground-paths.ts';
 import { getDocumentGeneration, getRebuildGeneration } from './rebuild-generation.ts';
 import { sseClients } from './sse-broadcast.ts';
 import { useSyntheticSources } from './synthetic-component-sources.test-support.ts';
@@ -31,6 +35,28 @@ afterAll(() => restore());
 const documentedSources = componentSources();
 
 describe('invalidateCachesForChange', () => {
+  it('recognizes token, guidance and decision inputs without treating generated output as input', () => {
+    expect(
+      isTokenSource(join(REPOSITORY_ROOT, 'components/tokens/src/tokens/sets/colors.tokens.json')),
+    ).toBe(true);
+    expect(
+      isTokenSource(join(REPOSITORY_ROOT, 'components/tokens/src/tokens/registry.generated.json')),
+    ).toBe(false);
+    expect(
+      isGuidanceSource(
+        join(REPOSITORY_ROOT, 'components/core/scripts/design-system/assets/brand-book.md'),
+      ),
+    ).toBe(true);
+    expect(
+      isGuidanceSource(
+        join(
+          REPOSITORY_ROOT,
+          'components/core/scripts/design-system/assets/archetypes/browse.html',
+        ),
+      ),
+    ).toBe(true);
+    expect(isDecisionsSource(join(REPOSITORY_ROOT, 'components/ui.decisions.json'))).toBe(true);
+  });
   it('preserves document builds only when the emitted runtime code is unchanged', () => {
     const path = join(synthetic.editor.packageRoot, 'watcher-types-fixture.types.ts');
     try {
@@ -132,6 +158,37 @@ describe('startWatcher with watch events that carry no filename', () => {
   // component, markdown, examples, and playground-source trees each already say how far a change
   // there reaches, so a missing name must widen the invalidation, never drop the event.
   type WatchCallback = (event: string, filename: string | null) => void;
+
+  it('watches token, guidance and decision sources and keeps their paths in one batch', async () => {
+    const callbacks = new Map<string, WatchCallback>();
+    const watchers = startWatcher(((path: string, ...rest: unknown[]) => {
+      callbacks.set(path, rest.find((argument) => typeof argument === 'function') as WatchCallback);
+      return { close() {} };
+    }) as unknown as Parameters<typeof startWatcher>[0]);
+    let paths: ReadonlySet<string> | undefined;
+    setViewRefresher(async (change) => {
+      paths = change.paths;
+    });
+    try {
+      const tokens = join(REPOSITORY_ROOT, 'components/tokens/src/tokens');
+      const core = join(REPOSITORY_ROOT, 'components/core');
+      const components = join(REPOSITORY_ROOT, 'components');
+      callbacks.get(tokens)!('change', 'sets/colors.tokens.json');
+      callbacks.get(core)!('change', 'README.md');
+      callbacks.get(components)!('change', 'ui.decisions.json');
+      await waitForPendingRebuild();
+      expect(paths).toEqual(
+        new Set([
+          join(tokens, 'sets/colors.tokens.json'),
+          join(core, 'README.md'),
+          join(components, 'ui.decisions.json'),
+        ]),
+      );
+    } finally {
+      setViewRefresher(null);
+      for (const watcher of watchers) watcher.close();
+    }
+  });
 
   it('rebinds source watchers when a family joins or leaves core dependencies', async () => {
     const watched: Array<{ path: string; callback: WatchCallback; closed: boolean }> = [];

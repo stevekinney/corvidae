@@ -6,7 +6,7 @@
  */
 
 import { existsSync, type FSWatcher } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 
 import {
   exampleCodeFromSource,
@@ -54,10 +54,17 @@ import {
   scanComponentDefinitions,
   type DiscoveredComponent,
 } from './discover.ts';
+import {
+  resetPlaygroundStylesheetBuilds,
+  stagePlaygroundStylesheets,
+} from './documentation-styles.ts';
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
 import {
   hasPendingRebuild,
   invalidateCachesForChange,
+  isDecisionsSource,
+  isGuidanceSource,
+  isTokenSource,
   seedTypeSourceSnapshots,
   setViewRefresher,
   startWatcher,
@@ -68,6 +75,7 @@ import { findFixture, loadFixtureFile } from './fixture-loader.ts';
 import { notFound } from './http-responses.ts';
 import {
   componentManifestCache,
+  liveGeneratedFiles,
   manifestCache,
   manifestPromise,
   setManifestCache,
@@ -125,6 +133,7 @@ const liveExampleSources = new Map<string, string>();
 const liveManifests = new Map<string, ComponentManifest>();
 let livePackageManifest:
   Awaited<ReturnType<typeof loadPackageManifestForDocumentation>> | undefined;
+let liveShippedThemeValues: Record<string, Record<string, string>> | undefined;
 const liveExampleMetadata = new Map<
   string,
   Awaited<ReturnType<typeof loadExampleMetadataUncached>>
@@ -132,6 +141,39 @@ const liveExampleMetadata = new Map<
 let dependencyIndex: Map<string, Set<string>> | null = null;
 let refreshQueue: Promise<void> = Promise.resolve();
 let viewEpoch = 0;
+
+function tokenVariablesByOwner(registry: unknown): Map<string, string> {
+  const owners = new Map<string, Set<string>>();
+  if (
+    typeof registry !== 'object' ||
+    registry === null ||
+    !('entries' in registry) ||
+    !Array.isArray(registry.entries)
+  )
+    throw new Error('Invalid token registry');
+  for (const entry of registry.entries) {
+    if (
+      typeof entry !== 'object' ||
+      entry === null ||
+      !('component' in entry) ||
+      !('cssProperty' in entry) ||
+      !('public' in entry)
+    )
+      continue;
+    if (
+      typeof entry.component !== 'string' ||
+      typeof entry.cssProperty !== 'string' ||
+      entry.public !== true
+    )
+      continue;
+    const values = owners.get(entry.component) ?? new Set<string>();
+    values.add(entry.cssProperty);
+    owners.set(entry.component, values);
+  }
+  return new Map(
+    [...owners].map(([name, values]) => [name, JSON.stringify([...values].toSorted())]),
+  );
+}
 
 function refreshChangedViews(
   change: { paths: ReadonlySet<string>; unknown: boolean },
@@ -157,16 +199,67 @@ async function performRefreshChangedViews(
 ) {
   let definitions = await discoverComponentDefinitions();
   dependencyIndex ??= await componentDependencyIndex(definitions, REPOSITORY_ROOT);
-  const roots = [...new Set(definitions.flatMap((definition) => definition.source.exampleRoots()))];
-  const affected = classifyComponentChanges(change.paths, change.unknown, dependencyIndex, roots);
+  const sources = [...new Set(definitions.map((definition) => definition.source))];
+  const roots = [...new Set(sources.flatMap((source) => source.exampleRoots()))];
+  const tokenChanged = [...change.paths].some(isTokenSource);
+  const guidanceChanged = [...change.paths].some(isGuidanceSource);
+  const decisionsChanged = [...change.paths].some(isDecisionsSource);
+  const analysisPaths = new Set(
+    [...change.paths].filter(
+      (path) =>
+        !isGuidanceSource(path) &&
+        !isDecisionsSource(path) &&
+        (!isTokenSource(path) || dependencyIndex!.has(path)),
+    ),
+  );
+  const affected = classifyComponentChanges(analysisPaths, change.unknown, dependencyIndex, roots);
+  if (guidanceChanged) {
+    const { buildGuidance } =
+      await import('@lostgradient/component-tooling/scripts/generate-guidance.ts');
+    buildGuidance(CINDER_COMPONENT_SOURCE.packageRoot);
+  }
+  if (decisionsChanged) {
+    const { readDecisionsLedger } =
+      await import('@lostgradient/component-tooling/scripts/lib/decisions-ledger.ts');
+    readDecisionsLedger(REPOSITORY_ROOT);
+  }
+  let generated = new Map(liveGeneratedFiles);
+  let shippedThemeValues = liveShippedThemeValues;
+  const registryPath = join(
+    REPOSITORY_ROOT,
+    'components/tokens/src/tokens/registry.generated.json',
+  );
+  const liveRegistry = generated.get(registryPath);
+  let registryOverride: unknown = liveRegistry === undefined ? undefined : JSON.parse(liveRegistry);
+  const changedTokenOwners = new Set<string>();
+  if (tokenChanged) {
+    const { buildAllGeneratedOutputs } =
+      await import('@lostgradient/tokens/tooling/generate-artifacts');
+    generated = await buildAllGeneratedOutputs();
+    const { evaluateShippedTokenValues } = await import('@lostgradient/tokens/tooling/load-corpus');
+    shippedThemeValues = await evaluateShippedTokenValues(generation);
+    const nextRegistry = generated.get(registryPath);
+    if (nextRegistry === undefined) throw new Error('Token generator did not produce its registry');
+    registryOverride = JSON.parse(nextRegistry);
+    const oldText = liveGeneratedFiles.get(registryPath) ?? (await Bun.file(registryPath).text());
+    const previous = tokenVariablesByOwner(JSON.parse(oldText));
+    const next = tokenVariablesByOwner(registryOverride);
+    for (const owner of new Set([...previous.keys(), ...next.keys()])) {
+      if (previous.get(owner) !== next.get(owner)) changedTokenOwners.add(owner);
+    }
+  }
   let packageManifest = livePackageManifest;
+  const componentRoots = [...new Set(sources.flatMap((source) => source.componentRoots()))];
   const structural = [...change.paths].some(
     (path) =>
       path.endsWith('.meta.json') ||
       path.endsWith('/package.json') ||
       (path.endsWith('.svelte') &&
         (!dependencyIndex!.has(path) || !existsSync(path)) &&
-        !path.endsWith('.example.svelte')),
+        componentRoots.some((root) => {
+          const parts = relative(root, path).split(sep);
+          return parts.length === 2 && parts[0] !== '..' && basename(path) === `${parts[0]}.svelte`;
+        })),
   );
   if (structural) definitions = await scanComponentDefinitions();
   if (structural) {
@@ -202,6 +295,7 @@ async function performRefreshChangedViews(
   let matrixChanged = false;
   const variables = new Map(liveVariables);
   const variableOwners = affectedVariableOwners(definitions, change.paths);
+  for (const owner of changedTokenOwners) variableOwners.add(owner);
   const examples = new Map(liveExamples);
   const exampleSources = new Map(liveExampleSources);
   const exampleMetadata = new Map(liveExampleMetadata);
@@ -260,6 +354,7 @@ async function performRefreshChangedViews(
       const result = await generateVariablesForComponent({
         componentDirectory: dirname(definition.filePath),
         componentName: name,
+        ...(registryOverride === undefined ? {} : { registry: registryOverride }),
       });
       if (!isJsonValue(result.variables)) throw new Error(`Invalid variables for ${name}`);
       variables.set(name, result.variables);
@@ -365,9 +460,17 @@ async function performRefreshChangedViews(
   const exportNames = new Map(
     packageManifest?.components.map((entry) => [entry.id, entry.exportName]) ?? [],
   );
+  const stylesChanged = tokenChanged || [...change.paths].some((path) => path.endsWith('.css'));
+  const publishStyles = stylesChanged ? await stagePlaygroundStylesheets(generated) : undefined;
   const staged =
     requiresDocumentBuild || matrixChanged
-      ? await nativeDocuments.stage({ definitions, schemas, exportNames })
+      ? await nativeDocuments.stage({
+          definitions,
+          schemas,
+          exportNames,
+          generatedFiles: generated,
+          ...(shippedThemeValues === undefined ? {} : { themeValues: shippedThemeValues }),
+        })
       : undefined;
   if (epoch !== viewEpoch || generation !== getRebuildGeneration() || hasPendingRebuild()) {
     await staged?.discard();
@@ -375,6 +478,13 @@ async function performRefreshChangedViews(
   }
   if (structural || affected.examples.size > 0) invalidateDiscoveryCache();
   dependencyIndex = nextIndex;
+  if (tokenChanged) {
+    liveGeneratedFiles.clear();
+    for (const [path, contents] of generated) liveGeneratedFiles.set(path, contents);
+    liveShippedThemeValues = shippedThemeValues;
+  }
+  if (publishStyles) publishStyles();
+  else if (structural) resetPlaygroundStylesheetBuilds();
   liveSchemas.clear();
   for (const [name, schema] of schemas) liveSchemas.set(name, schema);
   liveVariables.clear();
@@ -1085,9 +1195,11 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
     liveExamples.clear();
     liveExampleSources.clear();
     liveManifests.clear();
+    liveGeneratedFiles.clear();
     liveExampleMetadata.clear();
     dependencyIndex = null;
     livePackageManifest = undefined;
+    liveShippedThemeValues = undefined;
     setComponentManifestOverride(CINDER_COMPONENT_SOURCE);
     advertiseLiveReload(false);
     for (const watcher of watchers) {
