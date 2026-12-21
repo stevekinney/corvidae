@@ -553,17 +553,17 @@ const tokenMetadataInputs = await outcomeOf(async () => {
       '--filter=@lostgradient/tokens',
       '--dry=json',
     ];
-    const key = async () =>
+    const metadataHash = async () =>
       taskHash(await run(directory, command), '@lostgradient/tokens#metadata');
-    const before = await key();
+    const before = await metadataHash();
     await Bun.write(documentation, 'after');
     await Bun.write(example, 'after');
-    expect(await key()).toBe(before);
+    expect(await metadataHash()).toBe(before);
     await Bun.write(corpus, 'after');
-    const corpusKey = await key();
+    const corpusKey = await metadataHash();
     expect(corpusKey).not.toBe(before);
     await Bun.write(producer, 'after');
-    expect(await key()).not.toBe(corpusKey);
+    expect(await metadataHash()).not.toBe(corpusKey);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

@@ -13,6 +13,7 @@ import {
   captureProducerFiles,
   writeProducerReceipt,
 } from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';
+import { outcomeOf, rethrow } from '../../../scripts/module-scope-scenario.test-support.ts';
 
 import {
   CINDER_GENERATED_OUTPUTS,
@@ -28,24 +29,6 @@ const directories: string[] = [];
 afterEach(() => {
   for (const directory of directories.splice(0))
     rmSync(directory, { recursive: true, force: true });
-});
-
-test('token preparation repairs tokens without generating the component catalog', async () => {
-  const { root, cinder, tokens } = fixture();
-  rmSync(join(tokens, TOKENS_GENERATED_OUTPUTS[0]!));
-  rmSync(join(cinder, CINDER_GENERATED_OUTPUTS[0]!));
-  const generated = await ensureTokensGenerated({
-    root,
-    generate: (directory) => {
-      expect(directory).toBe(tokens);
-      writeFileSync(join(tokens, TOKENS_GENERATED_OUTPUTS[0]!), '');
-      recordTokens(root, tokens);
-      return 0;
-    },
-  });
-  expect(generated).toBe(true);
-  expect(existsSync(join(cinder, CINDER_GENERATED_OUTPUTS[0]!))).toBe(false);
-  expect(await ensureTokensGenerated({ root, generate: () => 1 })).toBe(false);
 });
 
 /**
@@ -111,6 +94,67 @@ function recordCore(root: string, cinder: string, tokens: string) {
     metadataOutputs(cinder),
   );
 }
+
+const tokenRecovery = await outcomeOf(async () => {
+  const { root, cinder, tokens } = fixture();
+  rmSync(join(tokens, TOKENS_GENERATED_OUTPUTS[0]!));
+  rmSync(join(cinder, CINDER_GENERATED_OUTPUTS[0]!));
+  const generated = await ensureTokensGenerated({
+    root,
+    generate: (directory) => {
+      expect(directory).toBe(tokens);
+      writeFileSync(join(tokens, TOKENS_GENERATED_OUTPUTS[0]!), '');
+      recordTokens(root, tokens);
+      return 0;
+    },
+  });
+  expect(generated).toBe(true);
+  expect(existsSync(join(cinder, CINDER_GENERATED_OUTPUTS[0]!))).toBe(false);
+  expect(await ensureTokensGenerated({ root, generate: () => 1 })).toBe(false);
+});
+
+const familyRecovery = await outcomeOf(async () => {
+  const { root, cinder, tokens } = fixture();
+  const family = join(root, 'components/button');
+  const component = join(family, 'src/components/button');
+  mkdirSync(component, { recursive: true });
+  writeFileSync(join(component, 'button.svelte'), 'one');
+  writeFileSync(join(family, 'package.json'), JSON.stringify({ name: '@lostgradient/button' }));
+  writeFileSync(
+    join(cinder, 'package.json'),
+    JSON.stringify({
+      name: CINDER_PACKAGE_NAME,
+      dependencies: { '@lostgradient/button': 'workspace:*' },
+    }),
+  );
+  const inputs = () => componentProducerInputs(root, family, false, tokens);
+  writeProducerReceipt(
+    root,
+    producerReceiptPath(family),
+    captureProducerFiles(root, inputs()),
+    inputs,
+    metadataOutputs(family),
+  );
+  recordCore(root, cinder, tokens);
+  expect(cinderGeneratedStaleness(cinder)).toBeUndefined();
+  expect(
+    await ensureCinderGenerated({
+      root,
+      generate: () => {
+        throw new Error('unexpected generation');
+      },
+    }),
+  ).toBe(false);
+  writeFileSync(join(component, 'new.ts'), 'new');
+  expect(cinderGeneratedStaleness(cinder)).toContain('button');
+  expect(await ensureCinderGenerated({ root, generate: () => 0 })).toBe(true);
+});
+
+test('token preparation repairs tokens without generating the component catalog', () =>
+  rethrow(tokenRecovery));
+
+test('family source membership triggers recovery but fresh files do not', () =>
+  rethrow(familyRecovery));
 
 const freshScenario = await (async () => {
   const { root } = fixture();

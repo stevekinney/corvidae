@@ -24,7 +24,7 @@ import {
   writeCollectionProof,
   writeProducerReceipt,
 } from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';
-import { cinderGeneratedStaleness, ensureCinderGenerated } from './ensure-cinder-generated.ts';
+import { cinderGeneratedStaleness } from './ensure-cinder-generated.ts';
 
 const scratch = join(import.meta.dir, '../../../tmp/chef/cinder-b');
 mkdirSync(scratch, { recursive: true });
@@ -131,14 +131,6 @@ test('direct freshness verifies producer inputs and every generated sidecar by c
   expect(await collectionProofFast(root, coreReceipt, roots)).toBe(false);
   writeFileSync(coreReceipt, previousCoreReceipt);
   expect(cinderGeneratedStaleness(core)).toBeUndefined();
-  expect(
-    await ensureCinderGenerated({
-      root,
-      generate: () => {
-        throw new Error('unexpected generation');
-      },
-    }),
-  ).toBe(false);
   expect(staleFamilyRoots(root, [family])).toEqual([]);
   utimesSync(input, 1, 1);
   expect(cinderGeneratedStaleness(core)).toBeUndefined();
@@ -151,7 +143,6 @@ test('direct freshness verifies producer inputs and every generated sidecar by c
   const added = file('components/button/src/components/button/new.ts', 'new');
   expect(await collectionProofFast(root, producerReceiptPath(core), roots)).toBe(false);
   expect(cinderGeneratedStaleness(core)).toContain('button');
-  expect(await ensureCinderGenerated({ root, generate: () => 0 })).toBe(true);
   rmSync(added);
   renameSync(input, `${input}.renamed`);
   expect(cinderGeneratedStaleness(core)).toContain('button');

@@ -89,7 +89,6 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     };
     expect(existsSync(manifest)).toBe(false);
     for (const command of commands) {
-      rmSync(join(terminal, '.metadata'), { recursive: true });
       const launched = await runWithHangGuard(['sh', '-c', command], {
         cwd: playground,
         env: environment,
@@ -98,8 +97,8 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
       expect(launched.exitCode, launched.stderr.toString()).toBe(0);
       expect(launched.stdout.toString()).toContain('metadata ready');
       expect(existsSync(manifest)).toBe(true);
+      rmSync(join(terminal, '.metadata'), { recursive: true });
     }
-    rmSync(join(terminal, '.metadata'), { recursive: true });
     await preparePlaygroundMetadata(root, environment);
     expect(existsSync(manifest)).toBe(true);
     rmSync(join(terminal, '.metadata'), { recursive: true });
