@@ -119,6 +119,7 @@ test.describe('a first visit', () => {
     await expect(page.locator('#theme-builder-preview-show')).toContainText('Everything');
     const frame = await previewFrame(page);
     await expect(frame.locator('main.stage')).toHaveAttribute('data-scene', 'everything');
+    await expect(frame.getByTestId('preview-cover')).toHaveCount(0);
     const everything = frame.locator('[data-testid="everything"]');
     await expect(everything).toBeVisible();
     // Controls, forms, feedback, data, navigation, writing and overlays, all at once.

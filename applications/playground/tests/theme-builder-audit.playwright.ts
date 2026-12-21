@@ -186,6 +186,9 @@ test('B2: a derived color shows the color it resolves to, and follows its source
     hover.evaluate((node) => getComputedStyle(node).getPropertyValue('--swatch'));
   const before = await swatch();
   expect(before).not.toBe('');
+  await chooseCategory(page, 'Foundations');
+  await chooseCategory(page, 'Colors');
+  await expect.poll(swatch).toBe(before);
   await applyAccent(page, 'oklch(0.45 0.2 20)');
   await expect.poll(swatch).not.toBe(before);
 });

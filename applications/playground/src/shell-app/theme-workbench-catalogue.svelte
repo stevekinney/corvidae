@@ -21,7 +21,6 @@
   import {
     CATALOGUE_GROUPS,
     catalogueRowByPath,
-    catalogueRows,
     describeValue,
     filterRows,
     filterRowsBy,
@@ -88,18 +87,8 @@
    * A derived color’s swatch: what it resolves to in the theme, read in the browser once the
    * page starts (UX audit B2). The row’s text still names the tokens it comes from.
    */
-  const COLOR_PROPERTIES = catalogueRows
-    .filter((row) => row.type === 'color')
-    .map((row) => row.cssProperty);
   let resolver = $state<HTMLElement>();
   let derivedColors = $state.raw<ReadonlyMap<string, string>>(new Map());
-  $effect(() => {
-    const host = resolver;
-    if (host === undefined) return;
-    const draft = controller?.draftValues;
-    const values = draft !== undefined && draft.size > 0 ? draft : seed;
-    derivedColors = resolveDerivedColors(host, values, COLOR_PROPERTIES);
-  });
 
   function swatchOf(row: CatalogueRow, value: string | undefined): string | undefined {
     return isLiteralColor(value) ? value : derivedColors.get(row.cssProperty);
@@ -146,6 +135,16 @@
   const shownRows = $derived(
     shownSections.flatMap((section) => section.rows.map((entry) => entry.row)),
   );
+  $effect(() => {
+    const host = resolver;
+    if (host === undefined) return;
+    const draft = controller?.draftValues;
+    const values = draft !== undefined && draft.size > 0 ? draft : seed;
+    const properties = shownRows
+      .filter((row) => row.type === 'color')
+      .map((row) => row.cssProperty);
+    derivedColors = resolveDerivedColors(host, values, properties);
+  });
   const tabStopPath = $derived(
     shownRows.some((row) => row.path === workbench.selectedTokenPath)
       ? workbench.selectedTokenPath

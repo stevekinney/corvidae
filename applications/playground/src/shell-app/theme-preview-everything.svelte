@@ -62,9 +62,27 @@
     Select,
     Slider,
   } from '@lostgradient/cinder';
+  import { onMount, tick } from 'svelte';
 
   import Example from './theme-preview-example.svelte';
 
+  let { onShown }: { onShown?: (() => void) | undefined } = $props();
+  let stage = $state(0);
+  onMount(() => {
+    let active = true;
+    void (async () => {
+      for (let next = 1; next <= 8; next += 1) {
+        if (!active) return;
+        stage = next;
+        await tick();
+        if (next < 8) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+      if (active) onShown?.();
+    })();
+    return () => {
+      active = false;
+    };
+  });
   const prefixOf = (exampleId: string): string => `everything-${exampleId.replace('/', '-')}`;
 </script>
 
@@ -75,143 +93,159 @@
 {/snippet}
 
 <div class="everything" data-testid="everything">
-  <div class="everything__header">
-    {@render examples(EVERYTHING_EXAMPLES.header)}
-    <PageHeader
-      headingLevel={2}
-      title="Workspace overview"
-      description="3 approvals waiting, 12 resolved this week"
-    >
-      {#snippet breadcrumbs()}
-        <Breadcrumbs
+  {#if stage >= 1}
+    <div class="everything__header">
+      {@render examples(EVERYTHING_EXAMPLES.header)}
+      <PageHeader
+        headingLevel={2}
+        title="Workspace overview"
+        description="3 approvals waiting, 12 resolved this week"
+      >
+        {#snippet breadcrumbs()}
+          <Breadcrumbs
+            items={[
+              { label: 'Home', href: '#' },
+              { label: 'Projects', href: '#' },
+              { label: 'Acme' },
+            ]}
+          />
+        {/snippet}
+        {#snippet actions()}
+          <Button variant="secondary" size="sm" label="Invite" />
+          <Button variant="primary" size="sm" label="New project" />
+        {/snippet}
+      </PageHeader>
+    </div>
+  {/if}
+
+  {#if stage >= 2}
+    <div class="everything__band">
+      {@render examples(EVERYTHING_EXAMPLES.overview)}
+    </div>
+  {/if}
+
+  {#if stage >= 3}
+    <div class="everything__columns">
+      <div class="everything__main">
+        {@render examples(EVERYTHING_EXAMPLES.activity)}
+      </div>
+      <div class="everything__aside">
+        <DescriptionList
           items={[
-            { label: 'Home', href: '#' },
-            { label: 'Projects', href: '#' },
-            { label: 'Acme' },
+            { term: 'Plan', definition: 'Pro' },
+            { term: 'Region', definition: 'United States, east' },
+            { term: 'Renews', definition: 'January 4, 2027' },
           ]}
         />
-      {/snippet}
-      {#snippet actions()}
-        <Button variant="secondary" size="sm" label="Invite" />
-        <Button variant="primary" size="sm" label="New project" />
-      {/snippet}
-    </PageHeader>
-  </div>
-
-  <div class="everything__band">
-    {@render examples(EVERYTHING_EXAMPLES.overview)}
-  </div>
-
-  <div class="everything__columns">
-    <div class="everything__main">
-      {@render examples(EVERYTHING_EXAMPLES.activity)}
-    </div>
-    <div class="everything__aside">
-      <DescriptionList
-        items={[
-          { term: 'Plan', definition: 'Pro' },
-          { term: 'Region', definition: 'United States, east' },
-          { term: 'Renews', definition: 'January 4, 2027' },
-        ]}
-      />
-      <div class="usage">
-        <p class="usage__label" id="everything-storage">
-          Storage <span class="usage__value">38 of 50 GB</span>
-        </p>
-        <Meter value={38} max={50} high={45} ariaLabelledby="everything-storage" />
+        <div class="usage">
+          <p class="usage__label" id="everything-storage">
+            Storage <span class="usage__value">38 of 50 GB</span>
+          </p>
+          <Meter value={38} max={50} high={45} ariaLabelledby="everything-storage" />
+        </div>
+        {@render examples(EVERYTHING_EXAMPLES.aside)}
       </div>
-      {@render examples(EVERYTHING_EXAMPLES.aside)}
     </div>
-  </div>
+  {/if}
 
-  <section class="everything__section" aria-labelledby="everything-settings">
-    <h2 id="everything-settings">Settings</h2>
-    <!--
+  {#if stage >= 4}
+    <section class="everything__section" aria-labelledby="everything-settings">
+      <h2 id="everything-settings">Settings</h2>
+      <!--
       Two stacks, not a cell each: the account form is as tall as everything beside it, so a grid
       row per pair left an empty block above the second pair in the narrow column.
     -->
-    <div class="everything__grid" data-testid="everything-settings">
-      <div class="everything__stack">
-        {@render examples(EVERYTHING_EXAMPLES.settings.slice(0, 1))}
-        <Select
-          id="everything-region"
-          label="Region"
-          value="us-east"
-          options={[
-            { value: 'us-east', label: 'United States, east' },
-            { value: 'eu-west', label: 'Europe, west' },
-            { value: 'ap-south', label: 'Asia Pacific, south' },
-          ]}
-        />
+      <div class="everything__grid" data-testid="everything-settings">
+        <div class="everything__stack">
+          {@render examples(EVERYTHING_EXAMPLES.settings.slice(0, 1))}
+          <Select
+            id="everything-region"
+            label="Region"
+            value="us-east"
+            options={[
+              { value: 'us-east', label: 'United States, east' },
+              { value: 'eu-west', label: 'Europe, west' },
+              { value: 'ap-south', label: 'Asia Pacific, south' },
+            ]}
+          />
+        </div>
+        <div class="everything__stack">
+          {@render examples(EVERYTHING_EXAMPLES.settings.slice(1, 3))}
+          <Slider label="Seats" value={12} min={1} max={50} />
+          {@render examples(EVERYTHING_EXAMPLES.settings.slice(3))}
+        </div>
       </div>
-      <div class="everything__stack">
-        {@render examples(EVERYTHING_EXAMPLES.settings.slice(1, 3))}
-        <Slider label="Seats" value={12} min={1} max={50} />
-        {@render examples(EVERYTHING_EXAMPLES.settings.slice(3))}
+    </section>
+  {/if}
+
+  {#if stage >= 5}
+    <section class="everything__section" aria-labelledby="everything-controls">
+      <h2 id="everything-controls">Actions</h2>
+      <div class="everything__flow">
+        {@render examples(EVERYTHING_EXAMPLES.controls)}
       </div>
-    </div>
-  </section>
+    </section>
+  {/if}
 
-  <section class="everything__section" aria-labelledby="everything-controls">
-    <h2 id="everything-controls">Actions</h2>
-    <div class="everything__flow">
-      {@render examples(EVERYTHING_EXAMPLES.controls)}
-    </div>
-  </section>
-
-  <section class="everything__section" aria-labelledby="everything-feedback">
-    <!-- Not "Status": the segmented control above already carries that word as its label. -->
-    <h2 id="everything-feedback">Messages and progress</h2>
-    <!--
+  {#if stage >= 6}
+    <section class="everything__section" aria-labelledby="everything-feedback">
+      <!-- Not "Status": the segmented control above already carries that word as its label. -->
+      <h2 id="everything-feedback">Messages and progress</h2>
+      <!--
       The callouts are as tall as the progress bar and the steps together, so those two share the
       column beside them; a grid cell each left an empty block beside the callouts (UX audit C9).
     -->
-    <div class="everything__grid">
-      {@render examples(EVERYTHING_EXAMPLES.feedback.slice(0, 1))}
-      <div class="everything__stack">
-        {@render examples(EVERYTHING_EXAMPLES.feedback.slice(1, 3))}
+      <div class="everything__grid">
+        {@render examples(EVERYTHING_EXAMPLES.feedback.slice(0, 1))}
+        <div class="everything__stack">
+          {@render examples(EVERYTHING_EXAMPLES.feedback.slice(1, 3))}
+        </div>
+        {@render examples(EVERYTHING_EXAMPLES.feedback.slice(3))}
       </div>
-      {@render examples(EVERYTHING_EXAMPLES.feedback.slice(3))}
-    </div>
-  </section>
+    </section>
+  {/if}
 
-  <section class="everything__section" aria-labelledby="everything-overlays">
-    <h2 id="everything-overlays">Overlays, shown open</h2>
-    <div class="overlays" inert data-testid="everything-overlays">
-      <div class="overlay overlay--dialog" role="presentation">
-        <p class="overlay__title">Rename workspace</p>
-        <p class="overlay__body">Everyone in the workspace sees the new name.</p>
-        <Input id="everything-overlay-name" label="Workspace name" value="Northwind" />
-        <div class="overlay__actions">
-          <Button variant="secondary" size="sm">Cancel</Button>
-          <Button variant="primary" size="sm">Rename</Button>
+  {#if stage >= 7}
+    <section class="everything__section" aria-labelledby="everything-overlays">
+      <h2 id="everything-overlays">Overlays, shown open</h2>
+      <div class="overlays" inert data-testid="everything-overlays">
+        <div class="overlay overlay--dialog" role="presentation">
+          <p class="overlay__title">Rename workspace</p>
+          <p class="overlay__body">Everyone in the workspace sees the new name.</p>
+          <Input id="everything-overlay-name" label="Workspace name" value="Northwind" />
+          <div class="overlay__actions">
+            <Button variant="secondary" size="sm">Cancel</Button>
+            <Button variant="primary" size="sm">Rename</Button>
+          </div>
+        </div>
+        <div class="overlay-stack">
+          <ul class="overlay overlay--menu" role="presentation">
+            <li class="menu__item">Duplicate <Kbd>D</Kbd></li>
+            <li class="menu__item menu__item--active">Move to folder</li>
+            <li class="menu__item">Share</li>
+            <li class="menu__separator" aria-hidden="true"></li>
+            <li class="menu__item menu__item--danger">Delete</li>
+          </ul>
+          <p class="overlay overlay--tooltip">Copied to the clipboard</p>
         </div>
       </div>
-      <div class="overlay-stack">
-        <ul class="overlay overlay--menu" role="presentation">
-          <li class="menu__item">Duplicate <Kbd>D</Kbd></li>
-          <li class="menu__item menu__item--active">Move to folder</li>
-          <li class="menu__item">Share</li>
-          <li class="menu__separator" aria-hidden="true"></li>
-          <li class="menu__item menu__item--danger">Delete</li>
-        </ul>
-        <p class="overlay overlay--tooltip">Copied to the clipboard</p>
-      </div>
-    </div>
-  </section>
+    </section>
+  {/if}
 
-  <section class="everything__section" aria-labelledby="everything-writing">
-    <h2 id="everything-writing">Writing</h2>
-    <div class="everything__grid">
-      <p class="everything__prose">
-        Press <Kbd>⌘</Kbd>
-        <Kbd>K</Kbd> to search every project. Drafts save as you type, and
-        <Link href="#everything-writing" underline="always">the activity log</Link> keeps every change
-        for 30 days.
-      </p>
-      {@render examples(EVERYTHING_EXAMPLES.writing)}
-    </div>
-  </section>
+  {#if stage >= 8}
+    <section class="everything__section" aria-labelledby="everything-writing">
+      <h2 id="everything-writing">Writing</h2>
+      <div class="everything__grid">
+        <p class="everything__prose">
+          Press <Kbd>⌘</Kbd>
+          <Kbd>K</Kbd> to search every project. Drafts save as you type, and
+          <Link href="#everything-writing" underline="always">the activity log</Link> keeps every change
+          for 30 days.
+        </p>
+        {@render examples(EVERYTHING_EXAMPLES.writing)}
+      </div>
+    </section>
+  {/if}
 </div>
 
 <style>

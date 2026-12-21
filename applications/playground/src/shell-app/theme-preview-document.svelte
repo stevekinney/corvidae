@@ -76,12 +76,13 @@
 
   $effect(() => {
     const current = loaded;
+    const isEverything = selection.kind === 'everything';
     let live = true;
     void (async () => {
       await current;
       // After the examples' own blocks have drawn from the same loads.
       await tick();
-      if (live) onShown?.();
+      if (live && !isEverything) onShown?.();
     })();
     return () => {
       live = false;
@@ -95,7 +96,7 @@
   {:then}
     {#if selection.kind === 'everything'}
       <h1 class="sr-only">Everything</h1>
-      <Everything />
+      <Everything {onShown} />
     {:else}
       <h1 class="scene-title">{selection.title}</h1>
       {#if selection.kind === 'component'}
