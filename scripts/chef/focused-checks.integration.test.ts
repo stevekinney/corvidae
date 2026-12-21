@@ -3,7 +3,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { waitUntil } from '../../testing/testing/src/wait-until.ts';
-import { activeStep, executeStep, interruptActiveStep } from './focused-checks.ts';
+import { activeStep, executeStep, interruptActiveStep, run, runChecks } from './focused-checks.ts';
+import type { Runner } from './process-runner.ts';
 
 function alive(pid: number): boolean {
   try {
@@ -58,7 +59,19 @@ const interruptResult = await interruptEnded;
 await waitUntil(() => !alive(interruptPid));
 activeStep.name = undefined;
 
-for (const directory of [hangDirectory, exitDirectory, interruptDirectory])
+const trappedDirectory = await mkdtemp(join(tmpdir(), 'focused-group-'));
+const trappedFile = join(trappedDirectory, 'pid');
+const trappedEnded = executeStep(
+  ['sh', '-c', `trap 'exit 0' TERM; sleep 600 & echo $! > ${trappedFile}; wait`],
+  trappedDirectory,
+  false,
+);
+const trappedPid = await grandchildPid(trappedFile);
+const trappedCode = await interruptActiveStep('SIGTERM', () => {});
+const trappedResult = await trappedEnded;
+await waitUntil(() => !alive(trappedPid));
+
+for (const directory of [hangDirectory, exitDirectory, interruptDirectory, trappedDirectory])
   await rm(directory, { recursive: true, force: true });
 
 describe('a focused-checks step runs in a process group', () => {
@@ -77,5 +90,98 @@ describe('a focused-checks step runs in a process group', () => {
     expect(interruptLines).toEqual(['focused-checks: interrupted by SIGTERM during step tests']);
     expect(interruptResult).toMatchObject({ signal: 'SIGTERM' });
     expect(alive(interruptPid)).toBe(false);
+  });
+
+  test('a child trapping TERM cannot turn an interruption into a success', () => {
+    expect(trappedCode).toBe(143);
+    expect(trappedResult).toEqual({ signal: 'SIGTERM' });
+    expect(alive(trappedPid)).toBe(false);
+  });
+
+  test('an interrupted last step is saved as failed and a later invocation can pass', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'focused-interrupted-'));
+    const head = 'c'.repeat(40);
+    const runner: Runner = (command) => {
+      const text = command.join(' ');
+      const output =
+        text === 'git rev-parse HEAD'
+          ? `${head}\n`
+          : text.startsWith('git diff --name-only')
+            ? 'scripts/chef/example.ts\n'
+            : text.startsWith('git diff --numstat')
+              ? '1\t0\tscripts/chef/example.ts\n'
+              : '';
+      return { code: 0, stdout: output, stderr: '' };
+    };
+    const file = join(root, 'pid');
+    let count = 0;
+    let interruptAt = 1;
+    const dependencies = {
+      runner,
+      exists: (path: string) => path.endsWith('example.ts'),
+      workspaces: () => [],
+      fixtureSpecs: () => new Map(),
+      scriptTests: () => new Map(),
+      testPaths: () => [],
+      readText: () => '',
+      writeSelection: () => 'digest',
+      log: () => {},
+      execute: async () => {
+        count++;
+        if (count !== interruptAt) return 0;
+        return executeStep(
+          ['sh', '-c', `trap 'exit 0' TERM INT; sleep 600 & echo $! > ${file}; wait`],
+          root,
+          false,
+        );
+      },
+    };
+    try {
+      const first = runChecks(
+        root,
+        { base: 'origin/main', json: true, dryRun: false },
+        dependencies,
+      );
+      const firstPid = await grandchildPid(file);
+      expect(await interruptActiveStep('SIGINT', () => {})).toBe(130);
+      const firstResult = await first;
+      await waitUntil(() => !alive(firstPid));
+      expect(firstResult.code).toBe(3);
+      expect(count).toBe(1);
+      expect(JSON.parse(firstResult.output).steps[0]).toMatchObject({
+        signal: 'SIGINT',
+        exitCode: null,
+      });
+      await rm(file);
+      count = 0;
+      interruptAt = 3;
+      const checks = runChecks(
+        root,
+        { base: 'origin/main', json: true, dryRun: false },
+        dependencies,
+      );
+      const pid = await grandchildPid(file);
+      expect(await interruptActiveStep('SIGTERM', () => {})).toBe(143);
+      const result = await checks;
+      await waitUntil(() => !alive(pid));
+      expect(result.code).toBe(3);
+      expect(count).toBe(3);
+      expect(JSON.parse(result.output).steps.at(-1)).toMatchObject({
+        signal: 'SIGTERM',
+        exitCode: null,
+      });
+      const interruptedLookup = await run(['--saved-result', '--head', head], {}, root);
+      expect(interruptedLookup.code).toBe(1);
+      const next = await runChecks(
+        root,
+        { base: 'origin/main', json: true, dryRun: false },
+        { ...dependencies, execute: () => 0 },
+      );
+      expect(next.code).toBe(0);
+      const passingLookup = await run(['--saved-result', '--head', head], {}, root);
+      expect(passingLookup.code).toBe(0);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });

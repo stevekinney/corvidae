@@ -1033,7 +1033,7 @@ describe('runChecks', () => {
     const result = await runChecks('/repo', options, deps);
     expect(result.code).toBe(3);
     expect(result.output).toContain('focused-checks: lint:root: killed by SIGTERM');
-    expect(result.output).toContain('3 passed, 0 failed, 1 killed by a signal');
+    expect(result.output).toContain('1 passed, 0 failed, 1 killed by a signal');
     expect(result.output).not.toContain('(lint:root)');
   });
 

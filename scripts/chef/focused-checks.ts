@@ -721,25 +721,37 @@ export async function executeStep(
   }
   activeStep.group = group;
   let hung = false;
+  let interrupted: NodeJS.Signals | undefined;
+  const markInterrupted = (signal: NodeJS.Signals) => {
+    interrupted ??= signal;
+  };
+  activeStep.interrupt = markInterrupted;
   const timer = setTimeout(() => {
     hung = true;
     void terminateProcessGroup(group);
   }, timeout);
+  let result: number | StepEnd;
   try {
     const [code, signal] = await exited;
-    if (hung) return { hung: true };
-    if (signal !== null) return { signal };
-    return code ?? 1;
+    result = hung ? { hung: true } : signal !== null ? { signal } : (code ?? 1);
   } finally {
     clearTimeout(timer);
-    activeStep.group = undefined;
     // What the step leaked (a worker still running) ends with it.
     await terminateProcessGroup(group);
+    if (activeStep.interrupt === markInterrupted) {
+      activeStep.group = undefined;
+      activeStep.interrupt = undefined;
+    }
   }
+  return interrupted === undefined ? result : { signal: interrupted };
 }
 
 /** The step running now: its name for the interruption line, and the group to end. */
-export const activeStep: { name?: string | undefined; group?: number | undefined } = {};
+export const activeStep: {
+  name?: string | undefined;
+  group?: number | undefined;
+  interrupt?: ((signal: NodeJS.Signals) => void) | undefined;
+} = {};
 
 /**
  * Ends the running step's process group after a signal to this command and says which step it
@@ -750,6 +762,7 @@ export async function interruptActiveStep(
   log: (line: string) => void = (line) => void process.stderr.write(`${line}\n`),
 ): Promise<number> {
   const { name, group } = activeStep;
+  activeStep.interrupt?.(signal);
   log(
     `focused-checks: interrupted by ${signal} during ${name === undefined ? 'no step' : `step ${name}`}`,
   );
@@ -988,6 +1001,7 @@ export async function runChecks(
         ? { name: step.name, command, exitCode: ended }
         : { name: step.name, command, exitCode: null, ...ended },
     );
+    if (typeof ended !== 'number' && 'signal' in ended) break;
   }
   const isolatedTests = await isolatedTestReceipts(selectedTests, workspaces, readText);
   for (const test of isolatedTests)
@@ -1134,14 +1148,15 @@ export async function run(
 }
 
 if (import.meta.main) {
+  let interruption: Promise<number> | undefined;
   for (const signal of ['SIGTERM', 'SIGINT'] as const)
     process.on(signal, () => {
-      void interruptActiveStep(signal).then((code) => process.exit(code));
+      interruption ??= interruptActiveStep(signal);
     });
   try {
     const { code, output } = await run(Bun.argv.slice(2));
     emitResult(Bun.argv.slice(2), { code, output });
-    process.exitCode = code;
+    process.exitCode = interruption === undefined ? code : await interruption;
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;
     process.stderr.write(`${error.message}\n`);
