@@ -134,10 +134,9 @@ describe('createWorkerEvaluator', () => {
     await throwingRejectionOf(waiting);
     await evaluator.evaluate({ ...envelope }, 6, 'light/default');
     expect(FakeWorker.created[1]!.requests[0]!.base).toBeDefined();
-    expect(Object.keys(FakeWorker.created[1]!.requests[0]!.overrides)).toHaveLength(5);
   });
 
-  it('preserves unchanged override documents across edits and validates each candidate', async () => {
+  it('matches direct evaluation across scope edits and rejects invalid candidates', async () => {
     FakeWorker.created = [];
     const evaluator = createWorkerEvaluator(() => new FakeWorker());
     const light = {
@@ -165,14 +164,6 @@ describe('createWorkerEvaluator', () => {
       expect(actual).toEqual(expected);
       if (index === 3) expect(actual.ok).toBe(false);
     }
-    expect(
-      FakeWorker.created[0]!.requests.map((request) => Object.keys(request.overrides)),
-    ).toEqual([
-      ['shared', 'light', 'dark', 'reduced', 'forcedReduced'],
-      ['light'],
-      ['dark'],
-      ['light'],
-    ]);
   });
 
   it('terminates its worker and cannot restart after disposal', async () => {

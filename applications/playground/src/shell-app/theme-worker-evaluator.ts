@@ -10,13 +10,7 @@
  */
 
 import type { ThemeEvaluation, ThemeEvaluator } from './theme-draft-evaluation.ts';
-import {
-  OVERRIDE_SCOPES,
-  type ThemeBase,
-  type ThemeContextId,
-  type ThemeEnvelope,
-  type ThemeOverrides,
-} from './theme-draft-types.ts';
+import type { ThemeBase, ThemeContextId, ThemeEnvelope } from './theme-draft-types.ts';
 
 /**
  * A request carries the envelope without its base. The base is the whole Cinder source
@@ -28,9 +22,7 @@ export type EvaluationRequest = {
   id: number;
   baseId: number;
   base?: ThemeBase;
-  source: Omit<ThemeEnvelope, 'base' | 'overrides'>;
-  /** Changed immutable scope documents; the worker retains the others from the prior request. */
-  overrides: Partial<ThemeOverrides>;
+  source: Omit<ThemeEnvelope, 'base'>;
   revision: number;
   context: ThemeContextId;
 };
@@ -67,7 +59,6 @@ export function createWorkerEvaluator(
   let nextBaseId = 1;
   // The bases the current worker already holds; a fresh worker holds none.
   let sentBases = new WeakSet<ThemeBase>();
-  let sentOverrides: ThemeOverrides | null = null;
 
   const failAll = (reason: string): void => {
     const waiting = [...pending.values()];
@@ -76,7 +67,6 @@ export function createWorkerEvaluator(
     // The next request starts a fresh worker rather than talking to a dead one.
     worker = null;
     sentBases = new WeakSet();
-    sentOverrides = null;
     for (const entry of waiting) entry.reject(new Error(reason));
   };
 
@@ -125,7 +115,7 @@ export function createWorkerEvaluator(
       const evaluation = new Promise<ThemeEvaluation>((resolve, reject) => {
         pending.set(id, { resolve, reject });
         worker ??= start();
-        const { base, overrides, ...rest } = source;
+        const { base, ...rest } = source;
         let baseId = baseIds.get(base);
         if (baseId === undefined) {
           baseId = nextBaseId;
@@ -133,17 +123,11 @@ export function createWorkerEvaluator(
           baseIds.set(base, baseId);
         }
         const firstSend = !sentBases.has(base);
-        const changedOverrides: Partial<ThemeOverrides> = {};
-        for (const scope of OVERRIDE_SCOPES) {
-          if (sentOverrides?.[scope] !== overrides[scope])
-            changedOverrides[scope] = overrides[scope];
-        }
         const request: EvaluationRequest = {
           id,
           baseId,
           ...(firstSend ? { base } : {}),
           source: rest,
-          overrides: changedOverrides,
           revision,
           context,
         };
@@ -151,7 +135,6 @@ export function createWorkerEvaluator(
         // oxlint-disable-next-line unicorn/require-post-message-target-origin
         worker.postMessage(request);
         sentBases.add(base);
-        sentOverrides = overrides;
       });
       forEnvelope.set(key, evaluation);
       const current = { state, evaluation };
