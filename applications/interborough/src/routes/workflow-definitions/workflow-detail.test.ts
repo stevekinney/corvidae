@@ -5,8 +5,8 @@
  * reload, and a file that changed on disk shows the "changed outside Interborough" state and
  * changes nothing. The send-signal form is its own case.
  */
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import type { QueryClient } from '@tanstack/svelte-query';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
@@ -1267,15 +1267,11 @@ describe('a type with little to show', () => {
 
 describe('a part of the page that fails', () => {
   test('says the schedules could not be loaded, and shows the rest', async () => {
-    const { container } = open(
-      '/workflows/order-processing',
-      { failSchedules: true },
-      (client) => {
-        client.setQueryDefaults(queryKeys.workflowCatalog.schedules('order-processing'), {
-          retryDelay: 0,
-        });
-      },
-    );
+    const { container } = open('/workflows/order-processing', { failSchedules: true }, (client) => {
+      client.setQueryDefaults(queryKeys.workflowCatalog.schedules('order-processing'), {
+        retryDelay: 0,
+      });
+    });
     const root = await ready(container);
     await waitFor(() =>
       expect(root.querySelector('[role="alert"]')?.textContent).toContain(

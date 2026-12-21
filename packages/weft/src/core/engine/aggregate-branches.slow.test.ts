@@ -22,7 +22,6 @@ function completedState(workflowId: string, overrides: Partial<WorkflowState> = 
   };
 }
 
-
 describe('aggregate scan caps', () => {
   it('rejects a full scan larger than the scan cap', async () => {
     const stateBytes = encode(completedState('cap-full'));

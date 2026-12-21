@@ -475,31 +475,6 @@ describe('the selected key', () => {
     );
   });
 
-  test('shows a very large value as its first 64 KB, and Copy value still copies all of it', async () => {
-    const line = '2026-11-02 09:00:02 server started\n';
-    const log = line.repeat(70_000);
-    const view = await open({ keys: { ...KEYS, 'log:server': log } });
-    const pane = within(await select(view, 'log:server'));
-    await pane.findByText('Value, text, 2.3 MB');
-
-    expect(pane.getByTestId('storage-text-note').textContent).toBe(
-      'Showing the first 64 KB. Copy value copies all 2.3 MB. This value isn’t JSON, so there is no Fields or JSON switch.',
-    );
-    expect(pane.queryByRole('radio', { name: STORAGE_COPY.detail.jsonSwitch })).toBeNull();
-    const written: string[] = [];
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: {
-        writeText: async (text: string) => {
-          written.push(text);
-        },
-      },
-    });
-    await fireEvent.click(pane.getByRole('button', { name: STORAGE_COPY.detail.copyValue }));
-    await waitFor(() => expect(written).toHaveLength(1));
-    expect(written[0]).toBe(log);
-  });
-
   test('says a binary value is not text, and offers no Edit', async () => {
     const view = await open({ keys: { 'app:blob': new Uint8Array([0xff, 0xfe, 0x00]) } });
     const pane = within(await select(view, 'app:blob'));

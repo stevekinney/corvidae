@@ -832,6 +832,7 @@ export function readEntries(root: string, path: string): InterfaceEntry[] {
 
 /** The violations neither list covers, and the entries of either list that cover nothing. */
 export function checkInterfaceRules(root: string = PACKAGE_ROOT): {
+  readonly violations: InterfaceViolation[];
   readonly unlisted: InterfaceViolation[];
   readonly stale: Array<InterfaceEntry & { readonly list: string }>;
 } {
@@ -844,7 +845,7 @@ export function checkInterfaceRules(root: string = PACKAGE_ROOT): {
     ...allowlist.map((entry) => ({ ...entry, list: ALLOWLIST_PATH })),
     ...pending.map((entry) => ({ ...entry, list: PENDING_PATH })),
   ].filter((entry) => !found.has(entryKey(entry)));
-  return { unlisted: covered.unlisted, stale };
+  return { violations, unlisted: covered.unlisted, stale };
 }
 
 /** Prints what is wrong, and returns the exit code. */

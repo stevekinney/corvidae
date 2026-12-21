@@ -6,7 +6,13 @@ import { waitForTaskState } from '../../test';
 import type { ContextWindowReport } from '../../bureau-types/contexts.ts';
 import { modelsOf, OPUS_5, OPUS_5_5 } from '../../testing/model-override.test-support.ts';
 import { createVendorCatalog } from '../../testing/vendor-catalog.test-support';
-import { openBureau, type OpenedBureau, OWNER, rpc, type RpcBody } from './management-fixtures.test-support.ts';
+import {
+  openBureau,
+  type OpenedBureau,
+  OWNER,
+  rpc,
+  type RpcBody,
+} from './management-fixtures.test-support.ts';
 
 const rows = createVendorCatalog().descriptors;
 const row = (choice: { provider: string; model: string }) => {
