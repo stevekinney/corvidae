@@ -2,6 +2,7 @@ import { inspect } from 'node:util';
 
 import { BungalowLockedError, openLocalBungalow, type Bungalow } from '@lostgradient/bungalow';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, test } from 'bun:test';
 
 import { runCredentialStoreConformance } from './credential-store-testing.ts';
@@ -260,9 +261,10 @@ describe('a real home through close and reopen (AC1)', () => {
     first.close();
 
     // Bungalow itself refuses to reopen the root under another workspace.
-    await expect(
+    const reopenError = await rejectionOf(
       openLocalBungalow({ name: 'credential-test', root, workspaceId: 'another-workspace' }),
-    ).rejects.toBeDefined();
+    );
+    expect(reopenError).toBeInstanceOf(Error);
 
     const second = await homes.open(root);
     let legacyReads = 0;
