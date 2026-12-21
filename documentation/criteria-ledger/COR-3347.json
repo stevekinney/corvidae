@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3347",
+  "branch": "codex/cor-3347-approval-journal",
+  "checkedAt": "f695167e82",
+  "briefVersion": "b29d2aadeb85",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The journal regression passed before and during focused-checks; its partial-record assertion failed against the original helper."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The journal regression released two worker threads together and checked all 100 approval and effect events and each writer's order."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "All four approval integration cases passed in the hosted Bureau slow shard at e9c5f19e3dacf69ea11db332fec92f9991b237de: https://github.com/stevekinney/corvidae/actions/runs/50713365539/job/156488722932. The journal publishes newline-delimited records without retrying parsing."
+    }
+  ]
+}

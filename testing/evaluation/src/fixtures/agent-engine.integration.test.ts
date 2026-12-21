@@ -49,3 +49,58 @@ test('expires an approval the same on both engines', () => {
   rethrow(observation);
   expect(stdout, stderr).toContain('Matched approval expiry on Weft and Temporal.');
 });
+
+test('refuses a guarded tool call on both engines', () => {
+  rethrow(observation);
+  expect(stdout, stderr).toContain('Matched guardrail refusal on Weft and Temporal.');
+});
+
+test('publishes an owner-scoped artifact on both engines', () => {
+  rethrow(observation);
+  expect(stdout, stderr).toContain('Matched owned artifact publication on Weft and Temporal.');
+});
+
+test('continues a context on both engines', () => {
+  rethrow(observation);
+  expect(stdout, stderr).toContain('Matched continued context on Weft and Temporal.');
+});
+
+test('resumes an owner-approved human wait on both engines', () => {
+  rethrow(observation);
+  expect(stdout, stderr).toContain('Matched human wait and resumption on Weft and Temporal.');
+});
+
+test('runs two occurrences of one schedule on both engines', () => {
+  rethrow(observation);
+  expect(stdout, stderr).toContain('Matched repeating schedule on Weft and Temporal.');
+});
+
+test('recalls owner-scoped memory on both engines', () => {
+  rethrow(observation);
+  expect(stdout, stderr).toContain('Matched owner memory recall on Weft and Temporal.');
+});
+
+test('lists an ordinary task for its owner on both engines', () => {
+  rethrow(observation);
+  expect(stdout, stderr).toContain('Matched owned task listing on Weft and Temporal.');
+});
+
+test('retries a goal until the validator accepts on both engines', () => {
+  rethrow(observation);
+  expect(stdout, stderr).toContain('Matched goal attempts on Weft and Temporal.');
+});
+
+test('executes only an approved tool on both engines', () => {
+  rethrow(observation);
+  expect(stdout, stderr).toContain('Matched approval and denial on Weft and Temporal.');
+});
+
+test('cancels a child on both engines', () => {
+  rethrow(observation);
+  expect(stdout, stderr).toContain('Matched canceled child on Weft and Temporal.');
+});
+
+test('recovers a committed tool receipt on both engines', () => {
+  rethrow(observation);
+  expect(stdout, stderr).toContain('Matched interrupted tool recovery on Weft and Temporal.');
+});
