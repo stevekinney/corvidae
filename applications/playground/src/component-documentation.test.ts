@@ -185,7 +185,15 @@ describe('buildComponentDocumentation', () => {
   // The fragment a link carries has to name a heading the target page really has. A link that
   // keeps its fragment but whose heading has no id is no better than the dropped fragment was.
   it('links every README section reference to a heading that exists on the target page', async () => {
-    const packageManifest = await loadPackageManifestForDocumentation();
+    const packageManifest = bulkValidationPackageManifest;
+    const manifests = new Map(
+      bulkValidationManifests.map((manifest) => [manifest.kebabName, manifest]),
+    );
+    const existingManifest = (name: string) => {
+      const manifest = manifests.get(name);
+      if (manifest === undefined) throw new Error(`Component ${name} was not analyzed`);
+      return manifest;
+    };
     const readmePaths = CINDER_COMPONENT_SOURCE.componentRoots().flatMap((componentsRoot) =>
       Array.from(new Bun.Glob('*/README.md').scanSync({ cwd: componentsRoot, absolute: true })),
     );
@@ -197,7 +205,7 @@ describe('buildComponentDocumentation', () => {
       if (!/\]\(\.\.\/[a-z0-9-]+\/README\.md#/.test(markdown)) continue;
       const payload = await buildComponentDocumentation(
         componentName,
-        await componentManifest(componentName),
+        existingManifest(componentName),
         packageManifest,
       );
       for (const [, slug, fragment] of payload.readme.html.matchAll(
@@ -215,7 +223,7 @@ describe('buildComponentDocumentation', () => {
     for (const [slug, fragments] of linkTargets) {
       const target = await buildComponentDocumentation(
         slug,
-        await componentManifest(slug),
+        existingManifest(slug),
         packageManifest,
       );
       for (const fragment of fragments) {

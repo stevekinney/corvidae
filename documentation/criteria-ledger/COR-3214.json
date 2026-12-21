@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3214",
+  "branch": "steve/cor-3214-exact-action-binding",
+  "checkedAt": "79046e6557faa0ab320870de93ba63fcebeea2aa",
+  "briefVersion": "768f6961dff6",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "routed operation dispatches once; retry replayed with 1 invocation"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "changed-alone field matrix, host routing matrix, legacy digest golden"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "barrier race tests over nine fields plus cancel (first and last read), withdraw, revoke, expiry; invocation count and held balance asserted"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "sentinel scan of stored rows, held and refused outcomes and thrown diagnostics; fixtures exported from testing entry with pinned vectors"
+    }
+  ]
+}
