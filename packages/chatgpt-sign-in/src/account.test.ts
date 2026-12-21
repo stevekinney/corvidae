@@ -929,7 +929,8 @@ describe('guards of the account workflow', () => {
     hold.release();
     expect(await begun.completion).toEqual({ status: 'completed' });
     expect(await stateOf(account)).toBe('signed-in');
-    const url = new URL((await next).authorizationUrl);
+    const nextBegun = await next;
+    const url = new URL(nextBegun.authorizationUrl);
     expect(url.searchParams.get('client_id')).toBe('issued-client-1');
     expect(url.searchParams.get('id_token_hint')).not.toBeNull();
   });
@@ -970,7 +971,7 @@ describe('guards of the account workflow', () => {
         throw new Error('hook failed');
       },
     });
-    expect((await signInThrough(host, account)).outcome).toEqual({ status: 'completed' });
+    expect(await statusOf(host, account)).toBe('completed');
     expect(await stateOf(account)).toBe('signed-in');
     expect(await account.signOut()).toEqual({ revocation: 'confirmed', clearedLocally: true });
   });
