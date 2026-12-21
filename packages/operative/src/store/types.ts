@@ -1,4 +1,9 @@
-import type { ObservableLike, RuntimeServices, Subscription } from '@lostgradient/lifecycle';
+import type {
+  ObservableLike,
+  RuntimeClock,
+  RuntimeServices,
+  Subscription,
+} from '@lostgradient/lifecycle';
 import type { ConversationSnapshot } from 'conversationalist';
 
 import type { ActiveRun } from '../create-run';
@@ -22,6 +27,11 @@ export interface Action {
   readonly type: string;
   readonly detail: unknown;
   readonly timestamp: number;
+  /**
+   * When a page says it happened, present only on a store given a display clock (COR-3319).
+   * {@link Action.timestamp} is what is stored, audited and compared; this is held in memory only.
+   */
+  readonly displayedAt?: number;
 }
 
 export interface RunState {
@@ -52,6 +62,8 @@ export interface StoreOptions {
    * timestamps and synthetic run ids are fully time-controlled.
    */
   runtime?: RuntimeServices | undefined;
+  /** The clock of each action's {@link Action.displayedAt}; without one an action has none. */
+  displayClock?: RuntimeClock | undefined;
 }
 
 export type StoreListener = (state: StoreState, action: Action) => void;

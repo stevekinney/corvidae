@@ -1110,7 +1110,7 @@ export function createFireApprovalRestore<D extends AgentDefinitions>(
                 {
                   decision: 'approve',
                   decidedBy: recovery.request.principal,
-                  decidedAt: runtimeServices.clock.nowISO(),
+                  decidedAt: core.shownClock.nowISO(),
                   ...(recovery.request.reason === undefined
                     ? {}
                     : { reason: recovery.request.reason }),

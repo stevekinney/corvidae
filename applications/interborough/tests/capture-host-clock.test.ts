@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
 import { SAMPLE_NOW_MILLISECONDS } from '~/fixtures/sample-now.ts';
+import { createOffsetRuntime, storyDisplayClock } from '~/src/host/offset-runtime.ts';
 import {
+  captureDisplayClock,
   createCodexHostHome,
   createThawableClock,
   fixtureEngineClock,
@@ -47,6 +49,43 @@ describe('the end-to-end host clocks (COR-3148)', () => {
 });
 
 describe('the Chat host in a capture (COR-3319)', () => {
+  test('its display clock holds the sample "now", and there is none outside a capture', () => {
+    let real = 1_000_000_000_000;
+    expect(captureDisplayClock(false, () => real)).toBeUndefined();
+    const clock = captureDisplayClock(true, () => real)!;
+    real += 987_654_321;
+    expect(clock.now()).toBe(SAMPLE_NOW_MILLISECONDS);
+    expect(Date.parse(clock.nowISO())).toBe(SAMPLE_NOW_MILLISECONDS);
+  });
+
+  test('a proof that waits for an expiry moves it once, when the real wait is over', () => {
+    let real = 0;
+    const clock = captureDisplayClock(true, () => real)!;
+    clock.moveAfter(20_000, 1_000);
+    real = 19_999;
+    expect(clock.now()).toBe(SAMPLE_NOW_MILLISECONDS);
+    real = 20_000;
+    expect(clock.now()).toBe(SAMPLE_NOW_MILLISECONDS + 1_000);
+    real = 90_000;
+    expect(clock.now()).toBe(SAMPLE_NOW_MILLISECONDS + 1_000);
+  });
+
+  test('the sample world’s display clock moves with its story and not with real time', () => {
+    let real = 0;
+    const seed = createThawableClock(() => real);
+    const runtime = createOffsetRuntime(1_000_000, { realNow: seed.now });
+    const display = storyDisplayClock(runtime, seed.now);
+    expect(display.now()).toBe(1_000_000);
+    runtime.setTime(2_000_000);
+    runtime.advance(400);
+    expect(display.now()).toBe(2_000_400);
+    // The seed is done: the host's own clock runs on, and what a chat shows does not.
+    seed.thaw();
+    real += 60_000;
+    expect(runtime.clock.now()).toBe(2_060_400);
+    expect(display.now()).toBe(2_000_400);
+  });
+
   test('the Codex host folder is as long as the temporary one it replaces', async () => {
     const parent = await mkdtemp(join(tmpdir(), 'capture-host-clock-'));
     try {

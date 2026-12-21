@@ -241,6 +241,8 @@ export function createReviewResolution<D extends AgentDefinitions>(
   const {
     assetServiceHolder,
     runtimeServices,
+    displayClock,
+    shownClock,
     store,
     runtime,
     diagnose,
@@ -267,7 +269,10 @@ export function createReviewResolution<D extends AgentDefinitions>(
   } = core;
 
   function listPendingReviews(): SessionPendingReview[] {
-    const now = runtimeServices.clock.now();
+    // A tool approval is asked, aged and expired on the clock a page shows. A question's park and a
+    // schedule fire's approval are stamped on the runtime's, so their ages are read on that one.
+    const now = shownClock.now();
+    const runningNow = displayClock === undefined ? now : runtimeServices.clock.now();
     const reviews: SessionPendingReview[] = [];
     const { runs } = store.getState();
 
@@ -282,7 +287,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
       // step (not just the last) — the run may have continued past it.
       const stepCompletedTimestamps = runState.actions
         .filter((action) => action.type === 'step.completed')
-        .map((action) => action.timestamp);
+        .map((action) => action.displayedAt ?? action.timestamp);
 
       for (const [stepIndex, step] of runState.steps.entries()) {
         for (const result of step.results) {
@@ -372,7 +377,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
               ...(inputSchema === undefined ? {} : { inputSchema }),
               ...(typeof said === 'string' && said !== '' ? { said } : {}),
               requestedAt: parkedAction.timestamp,
-              ageMilliseconds: now - parkedAction.timestamp,
+              ageMilliseconds: runningNow - parkedAction.timestamp,
               status: 'pending',
             });
           }
@@ -389,7 +394,8 @@ export function createReviewResolution<D extends AgentDefinitions>(
           continue;
         }
         // COR-1596: each approval of a fire that continues is listed at its own time.
-        const requestedAt = approvalRequestedAt.get(reviewId) ?? terminalReview.requestedAt;
+        const askedByFireAt = approvalRequestedAt.get(reviewId);
+        const requestedAt = askedByFireAt ?? terminalReview.requestedAt;
         reviews.push({
           kind: 'tool-approval',
           id: reviewId,
@@ -398,7 +404,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
           agentName: terminalReview.agentName,
           approval,
           requestedAt,
-          ageMilliseconds: now - requestedAt,
+          ageMilliseconds: (askedByFireAt === undefined ? now : runningNow) - requestedAt,
           status: 'pending',
           round: pendingApprovalRounds.get(reviewId) ?? 0,
           ...core.interruptedFields(reviewId),
@@ -523,7 +529,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
     const callId = review.approval.callId;
     const refusal = input.decision === 'reject' ? 'Tool call rejected' : 'Tool call denied';
     const message = input.reason === undefined ? refusal : `${refusal}: ${input.reason}`;
-    const decidedAtISO = runtimeServices.clock.nowISO();
+    const decidedAtISO = shownClock.nowISO();
     const asked = reviewed ? undefined : askedOf(review);
     const outcome =
       input.decision === 'approve'
@@ -1464,7 +1470,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
             reviewedRecoveryForDecision(review, reviewed, policy, input, claimRequest),
           );
           actionStarted = true;
-          const approvedCallStartedAt = runtimeServices.clock.nowISO();
+          const approvedCallStartedAt = shownClock.nowISO();
           result = await approvalToolbox.resumeApproval(
             { ...approval, approvalToken: approval.approvalToken },
             {
@@ -1483,7 +1489,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
           );
           approvalRunTimes.set(review.id, {
             startedAt: approvedCallStartedAt,
-            endedAt: runtimeServices.clock.nowISO(),
+            endedAt: shownClock.nowISO(),
           });
 
           // `resumeApproval` re-runs the tool's `beforeExecute` policy from

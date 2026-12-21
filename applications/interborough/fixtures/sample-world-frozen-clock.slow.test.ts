@@ -3,8 +3,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import {
+  chatReads,
+  instantsOf,
+  sendMessage,
+} from '../src/host/e2e-chat-host-times.test-support.ts';
 import { createThawableClock } from '../tests/e2e/capture-host-clock.ts';
 import { SAMPLE_NOW_MILLISECONDS } from './sample-now.ts';
+import { SAMPLE_WORLD_THREADS } from './sample-world-records.ts';
 import { seedSampleWorld } from './sample-world-seed.ts';
 
 /** The `emittedAtMs` of every fleet event the host replays, read up to the end of its replay. */
@@ -47,8 +53,11 @@ async function replayedFleetTimes(url: URL): Promise<number[]> {
   }
 }
 
-/** The audit keys of one seeding on a real clock that stands still while it seeds (COR-3148). */
-async function auditKeys(): Promise<string[]> {
+/**
+ * One seeding on a real clock that stands still while it seeds and runs again after: its audit keys
+ * (COR-3148), and every time its chats show, one of them started after the seed (COR-3319).
+ */
+async function boot(): Promise<{ keys: string[]; shown: string[] }> {
   const root = await mkdtemp(join(tmpdir(), 'sample-world-frozen-clock-'));
   try {
     const clock = createThawableClock();
@@ -62,10 +71,20 @@ async function auditKeys(): Promise<string[]> {
         new URL('/v1/storage?limit=10000&prefix=audit%3Av1%3A', world.host.url),
       );
       const body = await response.text();
-      return body
+      const keys = body
         .trim()
         .split('\n')
         .map((line) => (JSON.parse(line) as { key: string }).key);
+      const threads = [...Object.values(SAMPLE_WORLD_THREADS), 'after-the-seed'];
+      const instants = instantsOf(
+        await sendMessage(world.host, 'assistant', 'after-the-seed', 'hello'),
+        'after-the-seed event',
+      );
+      for (const thread of threads) {
+        instants.push(...instantsOf(await chatReads(world.host, thread), thread));
+      }
+      const shown = instants.map(([path, instant]) => `${path} ${new Date(instant).toISOString()}`);
+      return { keys, shown: [...new Set(shown)].toSorted() };
     } finally {
       await world.host.close();
     }
@@ -96,10 +115,13 @@ test('a frozen seed stamps every fleet event with the story clock, never the rea
   }
 }, 280_000);
 
-test('a frozen seed stamps a start before the missed runs it finds, and the same keys every time', async () => {
-  const first = await auditKeys();
-  const second = await auditKeys();
-  expect(second).toEqual(first);
+test('a frozen seed stamps a start before the missed runs it finds, and the same keys and chat times every time', async () => {
+  const { keys: first, shown } = await boot();
+  const second = await boot();
+  expect(second.keys).toEqual(first);
+  // What a chat shows is the same on both, the chat begun once real time ran again included.
+  expect(shown.filter((line) => line.startsWith('after-the-seed')).length).toBeGreaterThan(3);
+  expect(second.shown).toEqual(shown);
   // Recent activity lists the missed runs a start noticed above "Server started", so the start's
   // record is the older of the two, never tied with it.
   const instant = (key: string): number => Number(key.split(':')[2]);

@@ -72,13 +72,15 @@ export const CHANGELOG_WRITER_REPLY =
  * The eight agents. `approvalSecret` signs the refund approvals `tool-runner` raises; `undefined`
  * builds its toolbox without one, which only happens while the plugin is `needs-setup`, and the
  * plugin's gate then refuses every run of every demo agent. `approvals` is the host's
- * tool-approval rule, from the plugin's setup context.
+ * tool-approval rule, from the plugin's setup context, and `approvalNow` the clock those approvals are
+ * signed on.
  */
 export function createDemoAgents(
   approvalSecret: string | undefined,
   approvals: PluginSetupContext['approvals'],
   ledger: ReturnType<typeof createRefundLedger>,
   issueRefund: ReturnType<typeof createAdmittedRefundTool>,
+  approvalNow?: () => number,
 ): PluginAgent[] {
   return [
     {
@@ -102,7 +104,7 @@ export function createDemoAgents(
         description: 'Looks an order up, then asks for approval to refund it.',
         examples: ['Refund order 1234'],
         generate: toolRunnerGenerate(ledger),
-        toolbox: createToolRunnerToolbox(approvalSecret, approvals, issueRefund),
+        toolbox: createToolRunnerToolbox(approvalSecret, approvals, issueRefund, approvalNow),
         stopWhen: [stopWhen.pendingApproval(), stopWhen.noToolCalls()],
       }),
     },

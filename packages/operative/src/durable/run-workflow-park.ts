@@ -3,6 +3,7 @@ import type { NormalizeActivities, WorkflowContext, WorkflowOperation } from '@l
 import type { ToolExecutionResult } from 'armorer';
 import { Conversation, withMessageId } from 'conversationalist';
 
+import { runConversationEnvironment } from '../display-clock';
 import type { GuardrailPhase } from '../errors';
 import { ToolSettledBubbleEvent } from '../events';
 import { isFailureFinishReason } from '../finish-reason';
@@ -107,9 +108,10 @@ export function* runWorkflowPark(
       content: resolution,
       result: resolution,
     } satisfies ToolExecutionResult;
-    const conversation = Conversation.from(state.snapshot, {
-      runtime: runDepsFrom(ctx.services).options.runtime ?? createDefaultRuntimeServices(),
-    });
+    const conversation = Conversation.from(
+      state.snapshot,
+      runConversationEnvironment(runDepsFrom(ctx.services).options),
+    );
     // COR-2299: the child's answer reaches the model without the run loop's scan, so the run's
     // own `validateToolResult` hooks read it here, as they would an in-loop result. Journaled, so
     // a replay writes the verdict the first pass reached.
@@ -203,9 +205,10 @@ export function* runWorkflowPark(
       buildWakeupContinuationInput(requestedDuration, note, firedAt),
     );
     state.snapshot = (() => {
-      const resumedConversation = Conversation.from(state.snapshot, {
-        runtime: runDepsFrom(ctx.services).options.runtime ?? createDefaultRuntimeServices(),
-      });
+      const resumedConversation = Conversation.from(
+        state.snapshot,
+        runConversationEnvironment(runDepsFrom(ctx.services).options),
+      );
       resumedConversation.appendUserMessage(renderedMessage);
       return resumedConversation.snapshot();
     })();
@@ -247,9 +250,10 @@ export function* runWorkflowPark(
     // which a compaction can shrink.
     const parkOrdinal = state.humanWaitParkOrdinal;
     state.snapshot = (() => {
-      const resumedConversation = Conversation.from(state.snapshot, {
-        runtime: runDepsFrom(ctx.services).options.runtime ?? createDefaultRuntimeServices(),
-      });
+      const resumedConversation = Conversation.from(
+        state.snapshot,
+        runConversationEnvironment(runDepsFrom(ctx.services).options),
+      );
       const id =
         parkOrdinal === undefined
           ? undefined

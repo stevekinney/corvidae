@@ -5,7 +5,7 @@ import type { AgentContributions } from '../agent-contributions';
 import type { AgentWithBureauTools } from '../agents-with-bureau-tools';
 import type { AnswerEncryptionKeys } from '../secret-answers';
 import type { VersionedCatalog } from '../versioned-catalog';
-import type { RuntimeServices } from '@lostgradient/lifecycle';
+import type { RuntimeClock, RuntimeServices } from '@lostgradient/lifecycle';
 import type { GovernedMemory, MemoryCapability } from '@lostgradient/memory';
 import type {
   CacheOptions,
@@ -1122,6 +1122,19 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * `lifecycle`, which `@lostgradient/operative` re-exports it from).
    */
   runtime?: RuntimeServices;
+  /**
+   * The clock of the times a person reads in a chat: when a message was written and a chat last
+   * changed or was archived, when a tool call ran, when an approval was asked, decided and expires,
+   * and the time of each stream event. Omitted, each reads the clock it always read, and nothing
+   * else changes. It is for a host that makes screenshots, which holds it still so two boots show
+   * the same times; no setting or environment variable reaches it (COR-3319).
+   *
+   * It decides no ownership and measures no wait. Leases, claims, timers, backoffs, deadlines, the
+   * engine and the stored event and audit history stay on {@link BureauOptions.runtime}. What is
+   * compared with one of these times, a chat's retention or an approval's expiry, is read on this
+   * clock too, so a toolbox that signs approvals for this Bureau takes it as its `approvalNow`.
+   */
+  displayClock?: RuntimeClock;
   /**
    * Where a durable run gets its id when its start names none, and where every schedule run gets its
    * id: a workflow file's manual, trigger and signal starts, and the runs a schedule starts. Omit it

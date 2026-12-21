@@ -23,8 +23,14 @@ const FINISHED: CodexTurnResult = {
   },
 };
 
-export function codexDelegationAgent(bureau: () => Host['bureau'], workspace: string) {
+/** `now` is the clock the child's start is recorded on: the host's `displayClock` in a capture. */
+export function codexDelegationAgent(
+  bureau: () => Host['bureau'],
+  workspace: string,
+  now?: () => number,
+) {
   const delegate = createCodexDelegationTool({
+    now,
     name: TOOL,
     childName: 'Codex',
     directories: { workspace },

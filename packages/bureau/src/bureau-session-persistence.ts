@@ -1,6 +1,7 @@
 import type {
   AgentSession,
   JSONValue,
+  RuntimeClock,
   RuntimeServices,
   SessionStore,
   Store,
@@ -25,6 +26,7 @@ import {
 } from './session-authority';
 import type { DiagnosticSink } from './bureau-types/options';
 import { ContextArchivedError } from './bureau-errors';
+import { displayedConversation } from './display-clock';
 import { RUNNER_STATE_METADATA_KEY } from './external-runner-agent';
 
 const BUREAU_AGENT_NAME = 'bureau';
@@ -43,6 +45,8 @@ export interface SessionPersistenceDependencies {
    * clock like its `updatedAt`; the process's own services when absent.
    */
   readonly runtime?: RuntimeServices | undefined;
+  /** The clock a chat's messages are stamped on, when the host gave one (COR-3319). */
+  readonly displayClock?: RuntimeClock | undefined;
 }
 
 function messagesAreEqual(
@@ -268,13 +272,17 @@ export function createSessionPersistence(dependencies: SessionPersistenceDepende
     sleep,
     diagnose,
     serializeError,
+    displayClock,
   } = dependencies;
 
   async function loadConversation(sessionId: string) {
     if (!sessionStore) {
       return {
         session: undefined,
-        conversation: new Conversation(createConversationHistory({ id: sessionId })),
+        conversation: new Conversation(
+          createConversationHistory({ id: sessionId }),
+          displayedConversation(displayClock),
+        ),
       };
     }
 
@@ -283,6 +291,7 @@ export function createSessionPersistence(dependencies: SessionPersistenceDepende
       session,
       conversation: new Conversation(
         session?.conversationHistory ?? createConversationHistory({ id: sessionId }),
+        displayedConversation(displayClock),
       ),
     };
   }

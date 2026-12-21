@@ -1,0 +1,33 @@
+import type { RuntimeClock, RuntimeServices } from '@lostgradient/lifecycle';
+
+/**
+ * The clocks of a Bureau (COR-3319). `shownClock` is the one a stamp a chat shows, and whatever
+ * compares one, reads: the host's display clock, or the runtime's without one. `approvalNow` is the
+ * display clock for a toolbox to sign on, and `undefined` without one, so the toolbox keeps its own.
+ * Everything else reads `runtime.clock`.
+ */
+export function bureauClocks(
+  displayClock: RuntimeClock | undefined,
+  runtime: RuntimeServices,
+): {
+  readonly displayClock: RuntimeClock | undefined;
+  readonly shownClock: RuntimeClock;
+  readonly approvalNow: (() => number) | undefined;
+} {
+  return {
+    displayClock,
+    shownClock: displayClock ?? runtime.clock,
+    approvalNow: displayClock?.now,
+  };
+}
+
+/**
+ * What a conversation the Bureau loads outside a run is built with. These stamp the messages
+ * appended to them on the process's own clock, whatever `BureauOptions.runtime` says, and still do:
+ * only a host that gave a display clock changes it (COR-3319).
+ */
+export function displayedConversation(
+  displayClock: RuntimeClock | undefined,
+): { readonly now: () => string } | undefined {
+  return displayClock === undefined ? undefined : { now: () => displayClock.nowISO() };
+}

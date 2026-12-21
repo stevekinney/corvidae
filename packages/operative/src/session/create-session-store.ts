@@ -1,4 +1,4 @@
-import type { RuntimeServices } from '@lostgradient/lifecycle';
+import type { RuntimeClock, RuntimeServices } from '@lostgradient/lifecycle';
 import { createDefaultRuntimeServices, TypedEventTarget } from '@lostgradient/lifecycle';
 import type { ConditionalTextValueStore } from '@lostgradient/storage';
 import type { JSONValue } from 'armorer/protocol';
@@ -6,6 +6,7 @@ import type { ConversationHistory, Message } from 'conversationalist';
 import { getOwn, messageText } from 'conversationalist';
 
 import type { AgentSession } from '../agent-session';
+import { nextDisplayStamp } from '../display-clock';
 import type { OperativeEventMap } from '../events';
 import { SessionOutboxAppendedEvent } from '../events';
 import { matchesArchivedFilter } from './session-archive';
@@ -675,6 +676,13 @@ export interface CreateSessionStoreOptions {
    */
   runtime?: RuntimeServices | undefined;
   /**
+   * The clock a session's `createdAt` and `updatedAt` are stamped on, and the one `cleanup`'s age
+   * cutoff is then read on, since it is compared with them. Omitted, `updatedAt` and the cutoff read
+   * `runtime.clock`, and `createdAt` is the caller's. Outbox claims, their expiry and every commit
+   * time stay on `runtime.clock` either way (COR-3319).
+   */
+  displayClock?: RuntimeClock | undefined;
+  /**
    * COR-718 — called by `cleanup()` with the sessions it is about to remove,
    * once they are selected and before the batch that removes them commits. A
    * rejection aborts the cleanup, and nothing is removed, so a caller that must
@@ -694,6 +702,7 @@ export function createSessionStore(
     throw new TypeError('createSessionStore requires a ConditionalTextValueStore.');
   }
   const runtime = options.runtime ?? createDefaultRuntimeServices();
+  const { displayClock } = options;
   // AB-384, re-scoped by AB-389 — this store's own drain-trigger target. A
   // caller with no interest in draining the outbox never has to touch this;
   // Bureau (`runtime-composition.ts`) forwards `SessionOutboxAppendedEvent`
@@ -779,6 +788,29 @@ export function createSessionStore(
     return summaries;
   }
 
+  /**
+   * When the session was made and last changed, as a listing shows and orders it. On a display
+   * clock, which may stand still, a change is later than every one already stamped at that reading,
+   * so the listing keeps the order the sessions changed in rather than falling back to their ids. A
+   * new session's times are both put on that clock here, whoever made it and on whichever clock
+   * (a chat, a schedule fire, a goal attempt), because one listing sorts them together (COR-3319).
+   */
+  function sessionTimes(
+    session: AgentSession,
+    creating: boolean,
+    refreshUpdatedAt: boolean,
+    summaries: ReadonlyMap<string, SessionSummary>,
+  ): Pick<AgentSession, 'createdAt' | 'updatedAt'> {
+    const { createdAt, updatedAt } = session;
+    if (displayClock === undefined) {
+      return { createdAt, updatedAt: refreshUpdatedAt ? runtime.clock.nowISO() : updatedAt };
+    }
+    if (!creating && !refreshUpdatedAt) return { createdAt, updatedAt };
+    const issued = [...summaries.values()].map((summary) => summary.updatedAt);
+    const stamp = nextDisplayStamp(displayClock, issued);
+    return { createdAt: creating ? stamp : createdAt, updatedAt: stamp };
+  }
+
   async function commit(
     session: AgentSession,
     bodyKey: string,
@@ -830,7 +862,7 @@ export function createSessionStore(
       ...session,
       incarnation,
       revision: (current?.revision ?? 0) + 1,
-      updatedAt: refreshUpdatedAt ? runtime.clock.nowISO() : session.updatedAt,
+      ...sessionTimes(session, current === undefined, refreshUpdatedAt, currentSummaries),
     };
     // AB-389 — the outbox entry this commit produces, appended in the SAME
     // `conditionalBatch` call as the body and summary-index writes below, so
@@ -1361,7 +1393,8 @@ export function createSessionStore(
 
     async cleanup(cleanupOptions: SessionCleanupOptions): Promise<number> {
       return runMutation(async () => {
-        const cutoff = runtime.clock.now() - cleanupOptions.olderThan;
+        // Compared with `updatedAt`, so read on the clock that stamped it.
+        const cutoff = (displayClock ?? runtime.clock).now() - cleanupOptions.olderThan;
         await readBody('summary-index');
         for (let attempt = 0; attempt < MAXIMUM_INDEX_CONTENTION_ATTEMPTS; attempt += 1) {
           const keys = await listDataKeys(store);

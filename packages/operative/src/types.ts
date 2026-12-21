@@ -1,6 +1,7 @@
 import type {
   HookObservationCorrelation,
   HookRegistry,
+  RuntimeClock,
   RuntimeServices,
 } from '@lostgradient/lifecycle';
 import type { AnyToolbox, ToolExecuteOptions, ToolExecutionResult } from 'armorer';
@@ -991,6 +992,12 @@ export interface RunOptionsBase {
    * `@lostgradient/operative`.
    */
   runtime?: RuntimeServices | undefined;
+  /**
+   * The clock of the times a person reads in this run: when each message was written and when each
+   * tool call ran. Omitted, they read `runtime.clock`. No timer, claim or deadline reads it, so a
+   * host may hold it still (COR-3319). A `conversation` passed as a live instance keeps its own.
+   */
+  displayClock?: RuntimeClock | undefined;
 }
 
 /**

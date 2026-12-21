@@ -69,6 +69,7 @@ import { type Engine, KEYS, Mailbox, type RecoveredWorkflowInfo } from '@lostgra
 import { type Tool, type ToolRequestContext } from 'armorer';
 import type { PluginHost } from '@lostgradient/interborough-plugin';
 import { shutdownThenRethrow } from './composition-failure';
+import { bureauClocks } from './display-clock';
 import {
   BUREAU_PLUGIN_NAME,
   validateBuiltInPluginOptions,
@@ -821,6 +822,12 @@ async function constructBureau<const D extends AgentDefinitions>(
   // (not `runtime`) to avoid colliding with the pre-existing local `runtime`
   // below, which names the unrelated `RuntimeComposition` value.
   const runtimeServices: RuntimeServices = options.runtime ?? createDefaultRuntimeServices();
+  // COR-3319 — a stamp a chat shows, and whatever compares one, reads `shownClock`; everything else
+  // reads `runtimeServices.clock`.
+  const { displayClock, shownClock, approvalNow } = bureauClocks(
+    options.displayClock,
+    runtimeServices,
+  );
   // COR-1524: when this Bureau was built, on its own clock, for telling a reference left by an
   // earlier process apart. COR-2009: a plugin that did not load needs attention from here, and a
   // missed window that began before it is the catch-up after the host was off. Every time it is
@@ -837,7 +844,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   // with a manual runtime still stamps actions from `Date.now()`, so a test
   // had to construct and pass a pre-built store just to get deterministic
   // timestamps (AB-370's regression test did exactly that before this fix).
-  const store: Store = options.store ?? createStore({ runtime: runtimeServices });
+  const store: Store = options.store ?? createStore({ runtime: runtimeServices, displayClock });
   const emitter = new CompletableEventTarget<BureauEventMap>();
   const bureauId = options.id ?? runtimeServices.identifiers.next('bureau');
   // A bureau owns its own events: every dispatch onto `emitter` is also
@@ -1653,6 +1660,8 @@ async function constructBureau<const D extends AgentDefinitions>(
     pluginRegistry,
     ownsStore,
     runtimeServices,
+    displayClock,
+    shownClock,
     constructedAtMilliseconds,
     store,
     emitter,
@@ -3313,6 +3322,7 @@ async function constructBureau<const D extends AgentDefinitions>(
               ...(options.agentApprovalSecret === undefined
                 ? {}
                 : { approvalSecret: options.agentApprovalSecret }),
+              approvalNow,
               // COR-1828: a tool a person allowed for the rest of the chat skips its `on-changes` ask.
               rememberedTools: approvalGrantsOfRun,
               contributions: options.agentContributions,
@@ -4354,6 +4364,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     diagnose,
     serializeError: serializeUnknownError,
     runtime: runtimeServices,
+    displayClock,
   });
   const { loadConversation, saveSession, persistSessionUpdate } = sessionPersistence;
 
@@ -4870,7 +4881,8 @@ async function constructBureau<const D extends AgentDefinitions>(
   // The approvals a child run that is not an Operative agent puts to a person: each is a human-wait
   // review of the parent run, held only while its tool call waits in this process.
   const childApprovals = createChildApprovals({
-    now: runtimeServices.clock.now,
+    // Its only reads: when a review was asked and decided, and how old it is.
+    now: shownClock.now,
     parentOf: (runId) => {
       const run = store.getRun(runId);
       const sessionId = run === undefined ? '' : getRunSessionIdentifier(run);
@@ -5640,6 +5652,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       }),
     },
     runtimeServices,
+    displayClock,
     memory: runtime.memory,
     surfaces,
     get lifecycle() {
@@ -6313,7 +6326,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             terminalReviewSessions.set(restoredRunId, {
               sessionId: session.id,
               agentName: session.agentName,
-              requestedAt: Date.parse(session.updatedAt) || runtimeServices.clock.now(),
+              requestedAt: Date.parse(session.updatedAt) || shownClock.now(),
             });
             await restoreTerminalReviewSession(session, restoredRunId, committed);
           }

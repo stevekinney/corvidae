@@ -7,6 +7,7 @@ import type {
   EventObservableOptions,
   ObservableLike,
   Observer,
+  RuntimeClock,
   RuntimeServices,
   Subscription,
 } from '@lostgradient/lifecycle';
@@ -460,6 +461,8 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
    * the adapter too and not only the bureau.
    */
   readonly runtimeServices: RuntimeServices;
+  /** {@link BureauOptions.displayClock}, for an adapter that stamps what a person reads. */
+  readonly displayClock?: RuntimeClock | undefined;
   readonly memory: GovernedMemory | undefined;
   /**
    * The model namespace: the catalog the deployment offers (`catalog()`, `replace(rows)`), the

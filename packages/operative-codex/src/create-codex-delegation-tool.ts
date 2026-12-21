@@ -64,6 +64,12 @@ export interface CreateCodexDelegationToolOptions {
   readonly interruptTimer?: InterruptTimer | undefined;
   /** How each call's client starts: the binary, its environment and arguments, diagnostics. */
   readonly client?: Omit<CodexAppServerOptions, 'approvals' | 'cwd'> | undefined;
+  /**
+   * The clock a child's start is recorded on, in epoch milliseconds, which a chat shows how long the
+   * child ran by: the one its Bureau stamps events with (`BureauOptions.displayClock`). Defaults to
+   * `Date.now`.
+   */
+  readonly now?: (() => number) | undefined;
 }
 
 /** What the tool returns to the model when Codex finishes its turn. All of it is untrusted. */
@@ -235,7 +241,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
       }
 
       const childRunId = `codex-${crypto.randomUUID()}`;
-      const startedAt = Date.now();
+      const startedAt = (options.now ?? Date.now)();
       const controller = new AbortController();
       const signal =
         context.signal === undefined

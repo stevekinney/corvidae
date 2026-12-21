@@ -48,6 +48,7 @@ import type { ChildTopology } from '../child-topology';
 import type {
   CompletableEventTarget,
   HookRegistry,
+  RuntimeClock,
   RuntimeServices,
   RuntimeTimeoutHandle,
 } from '@lostgradient/lifecycle';
@@ -276,6 +277,10 @@ export interface BureauCore<D extends AgentDefinitions> {
   readonly ownsStore: boolean;
   /** The clock, timers and identifiers every seam uses. */
   readonly runtimeServices: RuntimeServices;
+  /** The display clock the host gave, when it gave one (`BureauOptions.displayClock`). */
+  readonly displayClock: RuntimeClock | undefined;
+  /** The clock of the times a person reads: `displayClock`, else `runtimeServices.clock`. */
+  readonly shownClock: RuntimeClock;
   /** When construction started, on `runtimeServices.clock`. */
   readonly constructedAtMilliseconds: number;
   /** The run store. */

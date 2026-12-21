@@ -79,6 +79,8 @@ export function createMaintenance<D extends AgentDefinitions>(
   const {
     options,
     runtimeServices,
+    displayClock,
+    shownClock,
     constructedAtMilliseconds,
     store,
     emitter,
@@ -848,7 +850,8 @@ export function createMaintenance<D extends AgentDefinitions>(
     const window = currentSettings()['retention.chats'];
     if (window === undefined || window === 'forever' || !runtime.sessionStore) return 0;
     try {
-      const cutoff = runtimeServices.clock.now() - window.olderThan;
+      // Compared with `updatedAt`, here and under the deletion's lease, so on the clock that wrote it.
+      const cutoff = shownClock.now() - window.olderThan;
       const oldest = await peers.listSessions({
         origin: 'chat',
         sortBy: 'updatedAt',
@@ -1028,7 +1031,9 @@ export function createMaintenance<D extends AgentDefinitions>(
       // COR-1622 — expired reviews go with a manual host's maintenance, as they do with the
       // automatic timer's: ahead of task retention, which holds a task open for a review it lists.
       try {
-        await peers.sweepExpiredReviews(now);
+        // The host's `now` is a time on the runtime's clock. An approval that expires on a display
+        // clock is judged on that one instead.
+        await peers.sweepExpiredReviews(displayClock === undefined ? now : undefined);
       } catch (error: unknown) {
         diagnose({
           level: 'error',

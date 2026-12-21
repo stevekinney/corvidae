@@ -4,8 +4,9 @@
  * times from the real one, so two boots of one revision read differently (COR-3148): the seeded
  * order-processing run said "Last run 12:48 PM" in one capture and "12:51 PM" in the next, and the
  * sample world's Storage keys carried the milliseconds its seed took (`<instant>:<sequence>` keys
- * of the audit log). Outside a capture both clocks are the real one, because the specifications
- * read what the host stamps against the real time.
+ * of the audit log). A chat's own times are a third clock, held still for the whole capture
+ * (COR-3319). Outside a capture every clock is the real one, because the specifications read what the
+ * host stamps against the real time.
  *
  * Each clock is handed to what stamps with it, and the global `Date` is never moved: a host compares
  * `Date` with the times of files, and one set back before its panels' sources were written stores no
@@ -14,6 +15,7 @@
  *
  * @module capture-host-clock
  */
+import type { RuntimeClock } from '@lostgradient/operative';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -38,6 +40,44 @@ export function fixtureEngineClock(
   if (!capturing) return realNow;
   const offset = SAMPLE_NOW_MILLISECONDS - FIXTURE_ENGINE_LEAD_MILLISECONDS - realNow();
   return () => realNow() + offset;
+}
+
+/** A host's display clock in a capture: it reads one instant however long the host has run. */
+export interface HeldDisplayClock extends RuntimeClock {
+  /**
+   * Moves the clock `milliseconds` forward, once, when `wait` milliseconds of real time have passed,
+   * and holds it still there. An approval's expiry is judged on this clock, so a proof that waits for
+   * one to lapse has to move it (`regeneration-proof-agent.ts`).
+   */
+  readonly moveAfter: (wait: number, milliseconds: number) => void;
+}
+
+/**
+ * The clock of the times the end-to-end and Codex hosts show in a chat (`HostOptions.displayClock`):
+ * in a capture, held at the sample world's "now", which is also what the page's clock reads, so every
+ * boot shows the same times and a step reads as taking no time; otherwise `undefined`, which leaves
+ * the host as it is (COR-3319). The host's leases and timers run on in real time either way.
+ */
+export function captureDisplayClock(
+  capturing: boolean = captureClock() !== undefined,
+  realNow: () => number = Date.now,
+): HeldDisplayClock | undefined {
+  if (!capturing) return undefined;
+  let instant = SAMPLE_NOW_MILLISECONDS;
+  let moves: readonly { readonly due: number; readonly milliseconds: number }[] = [];
+  const now = (): number => {
+    const real = realNow();
+    for (const { due, milliseconds } of moves) if (due <= real) instant += milliseconds;
+    moves = moves.filter(({ due }) => due > real);
+    return instant;
+  };
+  return {
+    now,
+    nowISO: () => new Date(now()).toISOString(),
+    moveAfter: (wait, milliseconds) => {
+      moves = [...moves, { due: realNow() + wait, milliseconds }];
+    },
+  };
 }
 
 /**

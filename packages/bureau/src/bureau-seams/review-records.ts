@@ -139,6 +139,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
 ) {
   const {
     runtimeServices,
+    displayClock,
+    shownClock,
     store,
     emitter,
     runSessionIncarnations,
@@ -204,7 +206,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
     if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) return [];
     const decided = session.metadata['resolvedReviewIds'];
     const rounds = session.metadata['pendingApprovalRounds'];
-    const now = runtimeServices.clock.now();
+    const now = shownClock.now();
     const result: Extract<PendingReview, { kind: 'tool-approval' }>[] = [];
     for (const [id, value] of Object.entries(overrides)) {
       if (!id.startsWith(`approval:${runId}:`) || (Array.isArray(decided) && decided.includes(id)))
@@ -471,8 +473,20 @@ export function createReviewRecords<D extends AgentDefinitions>(
     decidedAt: number,
   ): Promise<void> {
     if (!payload.type.startsWith('review.')) return;
-    const resolved = resolvedReviewOfAudit(payload, decidedAt);
-    if (resolved === undefined) return;
+    const decided = resolvedReviewOfAudit(payload, decidedAt);
+    if (decided === undefined) return;
+    // The record is kept, sorted and aged on the runtime's clock, which `decidedAt` is on. A review
+    // asked on a display clock is put on it too, by how long it had waited.
+    const resolved =
+      displayClock === undefined
+        ? decided
+        : {
+            ...decided,
+            review: {
+              ...decided.review,
+              requestedAt: decidedAt - Math.max(0, decided.review.ageMilliseconds),
+            },
+          };
     if (await core.resolvedReviewStore.record(resolved)) return;
     // A record already held is the same decision replayed, unless another decision won the review.
     const held = await core.resolvedReviewStore.get(resolved.review.id);
@@ -1229,7 +1243,10 @@ export function createReviewRecords<D extends AgentDefinitions>(
    * expiry is Weft's own wait timeout. `now` defaults to the bureau's own clock.
    */
   async function sweepExpiredReviews(now?: number): Promise<number> {
-    const effectiveNow = now ?? runtimeServices.clock.now();
+    const effectiveNow = now ?? shownClock.now();
+    // A schedule fire's approval is asked on the runtime's clock, which its persistence grace is
+    // measured on, so its age is too.
+    const runningNow = displayClock === undefined ? effectiveNow : runtimeServices.clock.now();
     let sweptCount = 0;
     const { runs } = store.getState();
 
@@ -1240,7 +1257,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
       const agentName = findRunAgentName(runState);
       const stepCompletedTimestamps = runState.actions
         .filter((action) => action.type === 'step.completed')
-        .map((action) => action.timestamp);
+        .map((action) => action.displayedAt ?? action.timestamp);
 
       for (const [stepIndex, step] of runState.steps.entries()) {
         for (const result of step.results) {
@@ -1285,7 +1302,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
 
         // Read before the drop, which deletes it: the record keeps the round the approval was at.
         const round = pendingApprovalRounds.get(id) ?? 0;
-        const requestedAt = approvalRequestedAt.get(id) ?? terminalReview.requestedAt;
+        const askedByFireAt = approvalRequestedAt.get(id);
+        const requestedAt = askedByFireAt ?? terminalReview.requestedAt;
         resolvedReviewIds.add(id);
         sweptCount += 1;
         await recordReviewStatusTransition(
@@ -1297,7 +1315,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
             agentName: terminalReview.agentName,
             approval,
             requestedAt,
-            ageMilliseconds: effectiveNow - requestedAt,
+            ageMilliseconds:
+              (askedByFireAt === undefined ? effectiveNow : runningNow) - requestedAt,
             status: 'expired',
             round,
           },

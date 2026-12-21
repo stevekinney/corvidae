@@ -54,7 +54,7 @@ import { humanWaitAnswerRowIdentifier, humanWaitDenialPayload } from '../human-w
 import type { PendingReview, ResolveReviewInput, BureauReviews } from '../bureau-types/reviews.ts';
 import type { BureauContexts } from '../bureau-types/contexts.ts';
 import type { BureauTasks } from '../bureau-types/tasks.ts';
-import type { BureauInternals } from '../bureau-types/facade.ts';
+import type { Bureau, BureauInternals } from '../bureau-types/facade.ts';
 import {
   answerFromText,
   formatReviewAnswerIssues,
@@ -137,7 +137,7 @@ export type ResumeBureau = {
   readonly contexts: Pick<BureauContexts, 'get'>;
 } & {
   readonly internals: Pick<BureauInternals, 'kv'>;
-};
+} & Pick<Bureau, 'displayClock'>;
 
 export type ResumeContext = {
   readonly bureau: ResumeBureau;
@@ -273,6 +273,8 @@ function withDecisionSurface<Input extends ResolveReviewInput>(
 
 export function createResume(context: ResumeContext) {
   const { bureau, environment, runtime } = context;
+  /** The time an event is stamped with; the command ledger keeps the runtime's own clock. */
+  const shownNow = (): number => (bureau.displayClock ?? runtime.clock).now();
   const ledger: CommandLedger<ResumeClaim, ResumeResult> = createCommandLedger({
     kv: bureau.internals.kv!,
     keyPrefix: 'command-ledger:ag-ui-resume:v1',
@@ -290,7 +292,7 @@ export function createResume(context: ResumeContext) {
    * the thread or the run. Only the ids the caller supplied, and the end of the command.
    */
   function acknowledgement(request: ResumeRequest): Response {
-    const stampContext = { now: () => runtime.clock.now() };
+    const stampContext = { now: shownNow };
     return eventsResponse([
       stamp(
         { type: EventType.RUN_STARTED, threadId: request.threadId, runId: request.runId },
@@ -325,7 +327,7 @@ export function createResume(context: ResumeContext) {
     const stampContext = {
       nativeRunId: result.runId,
       sessionId: request.threadId,
-      now: () => runtime.clock.now(),
+      now: shownNow,
     };
     return result.outcomes.flatMap((outcome) => {
       const review = reviews.get(outcome.interruptId);
@@ -747,7 +749,7 @@ export function createResume(context: ResumeContext) {
                 {
                   nativeRunId: result.runId,
                   sessionId: request.threadId,
-                  now: () => runtime.clock.now(),
+                  now: shownNow,
                 },
                 executed.get(review.approval.callId),
               )
