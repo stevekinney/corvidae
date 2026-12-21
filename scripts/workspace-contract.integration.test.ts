@@ -63,7 +63,7 @@ function isIsolatedOnlyTestingWorkspace(
   // This runner passes each positional suffix to Bun. Reject other arguments rather than
   // mistaking an ignore pattern or a flag value for a positive selection.
   if (
-    !/^(?:[A-Z_][A-Z_0-9]*=\S+\s+)*bun\s+\S*\/bun-test-selected\.ts(?:\s+\.(?:slow|integration)\.test\.ts)+\s*$/.test(
+    !/^(?:[A-Z_][A-Z_0-9]*=\S+\s+)*bun\s+\.\.\/\.\.\/scripts\/bun-test-selected\.ts(?:\s+\.(?:slow|integration)\.test\.ts)+\s*$/.test(
       slowScript,
     )
   )
@@ -108,6 +108,13 @@ test('only testing workspaces with exclusively wired isolated tests omit the fas
   const isolated = ['src/example.integration.test.ts'];
   const lane = 'bun ../../scripts/bun-test-selected.ts .integration.test.ts';
   expect(isIsolatedOnlyTestingWorkspace('testing/example', isolated, lane)).toBe(true);
+  expect(
+    isIsolatedOnlyTestingWorkspace(
+      'testing/example',
+      isolated,
+      'bun ./missing/bun-test-selected.ts .integration.test.ts',
+    ),
+  ).toBe(false);
   expect(
     isIsolatedOnlyTestingWorkspace('testing/example', [...isolated, 'src/fast.spec.ts'], lane),
   ).toBe(false);
