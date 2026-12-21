@@ -1,7 +1,7 @@
 {
   "issue": "COR-3227",
   "branch": "steve/cor-3227-model-discovery",
-  "checkedAt": "daf4a44ab2a1fa3c799495b8a9c5c79bd9e01fe4",
+  "checkedAt": "2ce49f28bfd0e5d4ba60cea8cf835a061f0ac03f",
   "briefVersion": "a3de5838e6b7",
   "status": "READY",
   "criteria": [
@@ -13,12 +13,12 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "discovery.test.ts 'a failed refresh is never authorization (AC2)': replace, revoke, sign-out, invalidate, deployment loss and parked-completion-lookup barrier regressions; model-connections test exit 0"
+      "evidence": "discovery.test.ts AC2 group: the host authorization epoch is part of the cache key and of each entry; two-instance barrier regressions sharing one cache (pre-sign-out answer completing after sign-in; another instance's invalidate during a disconnect) plus replace, revoke, sign-out, deployment loss and a parked completion lookup; each fails when the epoch is removed from the key"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "discovery.test.ts 'coalescing and cache keys (AC3)': one provider call for simultaneous readers, per-key-part isolation, malformed and truncated answers typed; model-connections test exit 0"
+      "evidence": "discovery.test.ts AC3 group: one provider call for simultaneous readers; account, revision, runtime version, billing source, owner kind, owner identity, connection ID, principal and workspace each isolated; malformed and truncated answers typed"
     }
   ]
 }
