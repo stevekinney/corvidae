@@ -41,6 +41,22 @@ export async function withTemporaryDirectory(
   }
 }
 
+/** Runs `body` with this process's `name` set to `value`, then restores it. */
+export async function withEnvironmentVariable(
+  name: string,
+  value: string,
+  body: () => Promise<void>,
+): Promise<void> {
+  const original = process.env[name];
+  process.env[name] = value;
+  try {
+    await body();
+  } finally {
+    if (original === undefined) delete process.env[name];
+    else process.env[name] = original;
+  }
+}
+
 /** Just enough environment for `bun` to run, plus the fake's own switches. */
 export function fakeEnvironment(
   extra: Readonly<Record<string, string>> = {},

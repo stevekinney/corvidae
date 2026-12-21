@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { access, constants } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 
+import { realTimers, type CodexTimers } from './connection.ts';
 import { defaultChildEnvironment } from './environment-configuration.ts';
 import { CodexHostUnavailableError } from './errors.ts';
 import { PINNED_CODEX_VERSION } from './version.ts';
@@ -27,6 +28,10 @@ export interface LocateCodexExecutableOptions {
   readonly release?: string;
   /** Reads the version a binary reports. Defaults to running it with `--version`. */
   readonly probe?: (executable: string) => Promise<string | undefined>;
+  /** How long the default probe lets `--version` run. Defaults to 3000. */
+  readonly probeTimeoutMilliseconds?: number;
+  /** The clock behind that limit. Defaults to real timers. */
+  readonly timers?: CodexTimers;
   /** Whether a path is an executable file. Defaults to a filesystem check that runs nothing. */
   readonly isExecutable?: (executable: string) => Promise<boolean>;
 }
@@ -37,19 +42,36 @@ export function parseCodexVersionOutput(output: string): string | undefined {
 }
 
 /** Runs `executable --version`, the only thing it ever executes, with no credential in its environment. */
-export function probeCodexVersion(executable: string): Promise<string | undefined> {
+export function probeCodexVersion(
+  executable: string,
+  { timeoutMilliseconds = 3000, timers = realTimers }: CodexProbeOptions = {},
+): Promise<string | undefined> {
   return new Promise((resolve) => {
+    let handle: unknown;
+    const finish = (version: string | undefined) => {
+      timers.clearTimeout(handle);
+      resolve(version);
+    };
     try {
-      execFile(
+      const child = execFile(
         executable,
         ['--version'],
-        { env: defaultChildEnvironment(), timeout: 3000, maxBuffer: 64 * 1024, windowsHide: true },
-        (error, stdout) => resolve(error === null ? parseCodexVersionOutput(stdout) : undefined),
+        { env: defaultChildEnvironment(), maxBuffer: 64 * 1024, windowsHide: true },
+        (error, stdout) => finish(error === null ? parseCodexVersionOutput(stdout) : undefined),
       );
+      // The limit runs on the injected clock: when it fires, the child is killed and the probe reads nothing.
+      handle = timers.setTimeout(() => child.kill('SIGKILL'), timeoutMilliseconds);
     } catch {
-      resolve(undefined);
+      finish(undefined);
     }
   });
+}
+
+export interface CodexProbeOptions {
+  /** How long `--version` may run before the child is killed. Defaults to 3000. */
+  readonly timeoutMilliseconds?: number;
+  /** The clock behind the limit. Defaults to real timers. */
+  readonly timers?: CodexTimers;
 }
 
 async function isExecutableFile(executable: string): Promise<boolean> {
@@ -79,7 +101,16 @@ export async function locateCodexExecutable(
     }
   }
   const release = options.release ?? PINNED_CODEX_VERSION;
-  const probe = options.probe ?? probeCodexVersion;
+  const { probeTimeoutMilliseconds, timers } = options;
+  const probe =
+    options.probe ??
+    ((executable: string) =>
+      probeCodexVersion(executable, {
+        ...(probeTimeoutMilliseconds === undefined
+          ? {}
+          : { timeoutMilliseconds: probeTimeoutMilliseconds }),
+        ...(timers === undefined ? {} : { timers }),
+      }));
   const isExecutable = options.isExecutable ?? isExecutableFile;
   let incompatible: CodexExecutableResolution | undefined;
   for (const executable of new Set(candidates)) {

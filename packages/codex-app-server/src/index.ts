@@ -8,7 +8,7 @@ export type {
 } from './approvals.ts';
 export { CodexAppServerClient } from './client.ts';
 export type { CodexAppServerOptions, CodexClientInfo, CodexServerIdentity } from './client.ts';
-export type { RequestOptions } from './connection.ts';
+export type { CodexTimers, RequestOptions } from './connection.ts';
 export { isCredentialRejected } from './credential.ts';
 export type { CodexCredential } from './credential.ts';
 export type { CodexDiagnostic, CodexDiagnosticHook } from './diagnostics.ts';
@@ -28,12 +28,7 @@ export {
 } from './errors.ts';
 export { readCodexAccount, readCodexRateLimits } from './host-account.ts';
 export type { CodexReading } from './host-account.ts';
-export {
-  createCodexModelCatalog,
-  createCodexModelStore,
-  listCodexModels,
-  parseCodexModelCatalog,
-} from './host-catalog.ts';
+export { createCodexModelCatalog } from './host-catalog.ts';
 export type {
   CodexBilling,
   CodexCatalogIdentity,
@@ -42,14 +37,8 @@ export type {
   CodexModelCatalogOptions,
   CodexModelChoice,
   CodexModelSource,
-  CodexModelStore,
 } from './host-catalog.ts';
-export {
-  locateCodexExecutable,
-  parseCodexVersionOutput,
-  probeCodexVersion,
-  requirePinnedCodex,
-} from './host-executable.ts';
+export { locateCodexExecutable, requirePinnedCodex } from './host-executable.ts';
 export type { CodexExecutableResolution, LocateCodexExecutableOptions } from './host-executable.ts';
 export { createCodexActiveTurns, createCodexHostLifecycle } from './host-lifecycle.ts';
 export type {
@@ -59,10 +48,10 @@ export type {
   CodexHostLifecycle,
   CodexHostLifecycleOptions,
   CodexLifecycleClient,
+  CodexPendingApproval,
+  CodexTrackableTurn,
+  CodexTrackedTurn,
   CodexTurnOutcome,
-  PendingApproval,
-  TrackableTurn,
-  TrackedTurn,
 } from './host-lifecycle.ts';
 export {
   connectManagedCodex,

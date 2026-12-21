@@ -91,7 +91,9 @@ export class CodexHostUnavailableError extends CodexAppServerError {
       | 'version-mismatch'
       | 'identity-changed'
       | 'unavailable'
-      | 'disconnecting',
+      | 'disconnecting'
+      | 'turns-active'
+      | 'home-in-use',
     message: string,
   ) {
     super(message);

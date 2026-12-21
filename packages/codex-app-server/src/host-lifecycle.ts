@@ -1,3 +1,5 @@
+import { realpathSync } from 'node:fs';
+
 import type { ApprovalContext, CodexApprovalHandlers } from './approvals.ts';
 import { CodexHostUnavailableError } from './errors.ts';
 import type { CodexBilling, CodexCatalogIdentity } from './host-catalog.ts';
@@ -13,12 +15,23 @@ export interface CodexLifecycleClient {
 }
 
 export interface CodexHostLifecycleOptions<Client extends CodexLifecycleClient> {
+  /**
+   * The Codex home this lifecycle owns, resolved to a real path. Within a process, a second live
+   * lifecycle on the same home throws `CodexHostUnavailableError` (`home-in-use`) until the first
+   * is disposed.
+   */
+  readonly home: string;
   /** The identity as it is right now. Asked again for every connection. */
   readonly identify: () => Promise<CodexCatalogIdentity>;
   /** Starts or rejoins a client. Called only after the identity checks pass, so a refusal spawns nothing. */
   readonly connect: (
     mode: CodexConnectMode,
-    identity: { readonly billing: CodexBilling; readonly executableVersion: string },
+    identity: {
+      readonly billing: CodexBilling;
+      readonly executableVersion: string;
+      /** The resolved home. */
+      readonly home: string;
+    },
   ) => Promise<Client>;
   /** Turns the lifecycle ends, once, when it disconnects. */
   readonly turns?: CodexActiveTurns;
@@ -40,8 +53,14 @@ export interface CodexHostLifecycle<Client extends CodexLifecycleClient> {
    * daemon and the ones that overlap it reuse it. A wrong release, a missing billing mode, or an
    * account or billing mode that differs from `request` rejects with `CodexHostUnavailableError`
    * before `connect` runs; so does a call made while a disconnect is pending.
+   *
+   * Rotation never restarts the daemon under a turn: when a tracked turn is still open and nothing
+   * is connected, a connection that is not a `reattach` is refused with `turns-active`. Recover or
+   * abandon the turns first, or reattach.
    */
   connect(request?: CodexConnectRequest): Promise<Client>;
+  /** Frees the home so another lifecycle can own it. Further connections are refused. */
+  dispose(): void;
   /**
    * Stops new connections, waits for the ones under way, closes every live client (their turns end
    * with the client's closed error), runs `stop`, and then ends every tracked turn that is still open.
@@ -51,11 +70,32 @@ export interface CodexHostLifecycle<Client extends CodexLifecycleClient> {
   readonly liveConnections: number;
 }
 
+/** The homes with a live lifecycle in this process. */
+const claimedHomes = new Set<string>();
+
+function realHome(home: string): string {
+  const absolute = resolvePath(home);
+  try {
+    return realpathSync(absolute);
+  } catch {
+    return absolute;
+  }
+}
+
 export function createCodexHostLifecycle<Client extends CodexLifecycleClient>(
   options: CodexHostLifecycleOptions<Client>,
 ): CodexHostLifecycle<Client> {
   const { identify, connect, turns } = options;
   const release = options.release ?? PINNED_CODEX_VERSION;
+  const home = realHome(options.home);
+  if (claimedHomes.has(home)) {
+    throw new CodexHostUnavailableError(
+      'home-in-use',
+      'Another Codex lifecycle in this process already owns this home.',
+    );
+  }
+  claimedHomes.add(home);
+  let disposed = false;
   const live = new Set<Client>();
   let queue: Promise<unknown> = Promise.resolve();
   let disconnecting = 0;
@@ -73,10 +113,14 @@ export function createCodexHostLifecycle<Client extends CodexLifecycleClient>(
     get liveConnections() {
       return live.size;
     },
+    dispose() {
+      disposed = true;
+      claimedHomes.delete(home);
+    },
     connect(request = {}) {
       const { billedTo, account, reattach = false } = request;
       return enqueue(async () => {
-        if (disconnecting > 0) {
+        if (disposed || disconnecting > 0) {
           throw new CodexHostUnavailableError('disconnecting', 'Codex is disconnecting.');
         }
         const current = await identify();
@@ -102,9 +146,16 @@ export function createCodexHostLifecycle<Client extends CodexLifecycleClient>(
           );
         }
         const mode: CodexConnectMode = reattach ? 'reattach' : live.size === 0 ? 'start' : 'reuse';
+        if (mode === 'start' && turns !== undefined && turns.active().length > 0) {
+          throw new CodexHostUnavailableError(
+            'turns-active',
+            'A Codex turn is still open. Recover or abandon it, or reattach, before starting again.',
+          );
+        }
         const client = await connect(mode, {
           billing: current.billing,
           executableVersion: current.executableVersion,
+          home,
         });
         live.add(client);
         void client.closed.then(
@@ -130,7 +181,7 @@ export function createCodexHostLifecycle<Client extends CodexLifecycleClient>(
 }
 
 /** A turn the registry can follow: the part of `CodexTurn` it reads. */
-export interface TrackableTurn {
+export interface CodexTrackableTurn {
   readonly id: string;
   readonly threadId: string;
   readonly result: Promise<unknown>;
@@ -144,21 +195,21 @@ export type CodexTurnOutcome =
       readonly cause?: unknown;
     };
 
-export interface TrackedTurn {
+export interface CodexTrackedTurn {
   readonly threadId: string;
   readonly turnId: string;
   /** Settles exactly once. While the turn's client is gone and a recovery may still follow, it stays pending. */
   readonly settled: Promise<CodexTurnOutcome>;
 }
 
-export interface PendingApproval {
+export interface CodexPendingApproval {
   readonly threadId: string;
   readonly requestId: ApprovalContext['requestId'];
 }
 
 export interface CodexActiveTurns {
   /** Follows a running turn until it finishes or is ended. */
-  track(turn: TrackableTurn): TrackedTurn;
+  track(turn: CodexTrackableTurn): CodexTrackedTurn;
   /** The turns not yet settled, optionally for one thread. */
   active(threadId?: string): readonly { readonly threadId: string; readonly turnId: string }[];
   /**
@@ -167,7 +218,7 @@ export interface CodexActiveTurns {
    * `not-resumable`.
    */
   recover(client: {
-    resumeActiveTurn(threadId: string, turnId: string): Promise<TrackableTurn | undefined>;
+    resumeActiveTurn(threadId: string, turnId: string): Promise<CodexTrackableTurn | undefined>;
   }): Promise<void>;
   /** Ends every turn that has not settled, and forgets its pending approvals. */
   abandon(reason?: 'abandoned' | 'disconnected'): void;
@@ -178,7 +229,7 @@ export interface CodexActiveTurns {
    */
   approvals(handlers: CodexApprovalHandlers): CodexApprovalHandlers;
   /** The approvals waiting on `threadId`. */
-  pendingApprovals(threadId: string): readonly PendingApproval[];
+  pendingApprovals(threadId: string): readonly CodexPendingApproval[];
 }
 
 interface TurnRecord {
@@ -221,7 +272,7 @@ export function createCodexActiveTurns(): CodexActiveTurns {
     record.settle(outcome);
   }
 
-  async function follow(record: TurnRecord, turn: TrackableTurn): Promise<void> {
+  async function follow(record: TurnRecord, turn: CodexTrackableTurn): Promise<void> {
     let result: unknown;
     try {
       result = await turn.result;
@@ -253,7 +304,7 @@ export function createCodexActiveTurns(): CodexActiveTurns {
       for (const record of lost) record.state = 'resuming';
       await Promise.all(
         lost.map(async (record) => {
-          let resumed: TrackableTurn | undefined;
+          let resumed: CodexTrackableTurn | undefined;
           let failure: unknown;
           try {
             resumed = await client.resumeActiveTurn(record.threadId, record.turnId);

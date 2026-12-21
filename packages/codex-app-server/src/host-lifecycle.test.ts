@@ -1,6 +1,9 @@
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { expect, test } from 'bun:test';
+import { mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import type { CodexApprovalHandlers, CommandExecutionRequestApprovalParams } from './approvals.ts';
 import { CodexHostUnavailableError } from './errors.ts';
@@ -10,12 +13,13 @@ import {
   createCodexHostLifecycle,
   type CodexConnectMode,
   type CodexLifecycleClient,
-  type TrackableTurn,
+  type CodexTrackableTurn,
 } from './host-lifecycle.ts';
 import { PINNED_CODEX_VERSION } from './version.ts';
 
 const ready: CodexCatalogIdentity = {
   account: 'account-alpha',
+  revision: 'revision-one',
   billing: 'plan-token',
   executableVersion: PINNED_CODEX_VERSION,
 };
@@ -39,15 +43,19 @@ class FakeClient implements CodexLifecycleClient {
   }
 }
 
-function lifecycleFixture(turns = createCodexActiveTurns()) {
-  const calls: { mode: CodexConnectMode; billing: string }[] = [];
+let homeCounter = 0;
+
+function lifecycleFixture(turns = createCodexActiveTurns(), home?: string) {
+  const calls: { mode: CodexConnectMode; billing: string; home: string }[] = [];
   const clients: FakeClient[] = [];
   const state = { identity: ready, gate: undefined as PromiseWithResolvers<void> | undefined };
+  homeCounter += 1;
   const lifecycle = createCodexHostLifecycle({
+    home: home ?? join(tmpdir(), `codex-lifecycle-home-${homeCounter}`),
     identify: async () => state.identity,
     turns,
     connect: async (mode, identity) => {
-      calls.push({ mode, billing: identity.billing });
+      calls.push({ mode, billing: identity.billing, home: identity.home });
       await state.gate?.promise;
       const client = new FakeClient();
       clients.push(client);
@@ -191,7 +199,7 @@ test('disconnect waits for a connection under way, and a failed stop still ends 
 
 function turnOf(threadId: string, id: string) {
   const result = Promise.withResolvers<unknown>();
-  const turn: TrackableTurn & { finish(value: unknown): void; lose(): void } = {
+  const turn: CodexTrackableTurn & { finish(value: unknown): void; lose(): void } = {
     id,
     threadId,
     result: result.promise,
@@ -269,7 +277,7 @@ test('recovering twice resumes a lost turn once', async () => {
   turns.track(turn);
   turn.lose();
   await waitUntil(() => turns.active().length === 1, { message: 'the turn to be listed' });
-  const hold = Promise.withResolvers<TrackableTurn>();
+  const hold = Promise.withResolvers<CodexTrackableTurn>();
   let asks = 0;
   const client = {
     resumeActiveTurn: async () => {
@@ -290,13 +298,13 @@ test('abandoning while a resume is under way ends the turn once and ignores the 
   const tracked = turns.track(turn);
   turn.lose();
   await waitUntil(() => turns.active().length === 1, { message: 'the turn to be listed' });
-  const hold = Promise.withResolvers<TrackableTurn>();
+  const hold = Promise.withResolvers<CodexTrackableTurn>();
   const recovering = turns.recover({ resumeActiveTurn: () => hold.promise });
   turns.abandon();
   expect(await tracked.settled).toEqual({ kind: 'ended', reason: 'abandoned' });
   const resumed = turnOf('thread-1', 'turn-1');
   let followed = 0;
-  const watched: TrackableTurn = {
+  const watched: CodexTrackableTurn = {
     id: resumed.id,
     threadId: resumed.threadId,
     get result() {
@@ -416,18 +424,94 @@ test('an approval that names no thread is declined and never held; a handler tha
   expect(turns.approvals({}).commandExecution).toBeUndefined();
 });
 
-test('a turn ending releases the approvals held for its thread', async () => {
+test('a turn that finishes releases only the approvals held for that thread and turn', async () => {
   const turns = createCodexActiveTurns();
   const wrapped = turns.approvals({ commandExecution: () => new Promise(() => undefined) });
-  void wrapped.commandExecution?.(approvalParams('thread-1', 'one'), { requestId: 3 });
-  void wrapped.commandExecution?.(approvalParams('thread-2', 'two'), { requestId: 4 });
-  const tracked = turns.track({
-    id: 'turn-1',
-    threadId: 'thread-1',
-    result: new Promise(() => undefined),
+  // approvalParams names turn `turn-<marker>`.
+  void wrapped.commandExecution?.(approvalParams('thread-1', '1'), { requestId: 3 });
+  void wrapped.commandExecution?.(approvalParams('thread-1', '2'), { requestId: 4 });
+  void wrapped.commandExecution?.(approvalParams('thread-2', '1'), { requestId: 5 });
+  const turn = turnOf('thread-1', 'turn-1');
+  const tracked = turns.track(turn);
+  expect(turns.pendingApprovals('thread-1')).toHaveLength(2);
+  turn.finish('done');
+  expect(await tracked.settled).toEqual({ kind: 'finished', result: 'done' });
+  expect(turns.pendingApprovals('thread-1')).toEqual([{ threadId: 'thread-1', requestId: 4 }]);
+  expect(turns.pendingApprovals('thread-2')).toEqual([{ threadId: 'thread-2', requestId: 5 }]);
+});
+
+test('an approval request missing its turn or item is declined and never held', async () => {
+  const turns = createCodexActiveTurns();
+  const asked: string[] = [];
+  const wrapped = turns.approvals({
+    commandExecution: () => {
+      asked.push('asked');
+      return 'accept';
+    },
   });
-  turns.abandon();
-  await tracked.settled;
+  const whole = approvalParams('thread-1', 'x');
+  for (const broken of [
+    { ...whole, turnId: undefined },
+    { ...whole, itemId: undefined },
+    { ...whole, turnId: 4 },
+    { ...whole, itemId: 4 },
+  ]) {
+    const answer = await wrapped.commandExecution?.(
+      broken as unknown as CommandExecutionRequestApprovalParams,
+      { requestId: 9 },
+    );
+    expect(answer).toBe('decline');
+  }
+  expect(asked).toEqual([]);
   expect(turns.pendingApprovals('thread-1')).toEqual([]);
-  expect(turns.pendingApprovals('thread-2')).toEqual([]);
+});
+
+test('rotating under a tracked turn never restarts the daemon: it is refused until the turn is recovered or abandoned', async () => {
+  const turns = createCodexActiveTurns();
+  const { lifecycle, calls, state } = lifecycleFixture(turns);
+  const client = await lifecycle.connect();
+  const turn = turnOf('thread-1', 'turn-1');
+  const tracked = turns.track(turn);
+  // The client goes away with the turn open, and the credential rotates.
+  await client.close();
+  turn.lose();
+  await waitUntil(() => lifecycle.liveConnections === 0, { message: 'the client to close' });
+  state.identity = { ...ready, revision: 'revision-two' };
+  const refused = await rejectionOf(lifecycle.connect());
+  expect((refused as CodexHostUnavailableError).reason).toBe('turns-active');
+  expect(calls.map((call) => call.mode)).toEqual(['start']);
+  // Reattaching is allowed, and so is starting once the turn is gone.
+  await lifecycle.connect({ reattach: true });
+  expect(calls.map((call) => call.mode)).toEqual(['start', 'reattach']);
+  turns.abandon();
+  expect(await tracked.settled).toEqual({ kind: 'ended', reason: 'abandoned' });
+});
+
+test('a second live lifecycle on the same home is refused until the first is disposed', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'codex-home-owner-'));
+  try {
+    const alias = `${root}-alias`;
+    await symlink(root, alias);
+    const first = lifecycleFixture(undefined, root);
+    const refused = (() => {
+      try {
+        // A symlink to the same directory is the same home.
+        lifecycleFixture(undefined, alias);
+      } catch (error) {
+        return error;
+      }
+      throw new Error('Expected the second lifecycle to be refused.');
+    })();
+    expect((refused as CodexHostUnavailableError).reason).toBe('home-in-use');
+    first.lifecycle.dispose();
+    const second = lifecycleFixture(undefined, alias);
+    expect(await rejectionOf(first.lifecycle.connect())).toBeInstanceOf(CodexHostUnavailableError);
+    // The connection sees the resolved home, not the alias.
+    await second.lifecycle.connect();
+    expect(second.calls[0]?.home).toBe(await realpath(root));
+    second.lifecycle.dispose();
+    await rm(alias);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

@@ -30,6 +30,7 @@ afterEach(async () => {
 
 const identity: CodexCatalogIdentity = {
   account: 'account-alpha',
+  revision: 'revision-one',
   billing: 'plan-token',
   executableVersion: PINNED_CODEX_VERSION,
 };
@@ -110,6 +111,8 @@ test('malformed, truncated and contradictory catalog files select nothing', asyn
     JSON.stringify({ ...parsed, extra: 1 }),
     JSON.stringify({ ...parsed, billing: 'other' }),
     JSON.stringify({ ...parsed, account: 'not-a-digest' }),
+    JSON.stringify({ ...parsed, revision: 'not-a-digest' }),
+    JSON.stringify({ ...parsed, revision: undefined }),
     JSON.stringify({ ...parsed, release: 7 }),
     JSON.stringify({ ...parsed, models: 'gpt' }),
     JSON.stringify({ ...parsed, models: [{ model: 'a', displayName: 'A', extra: true }] }),
@@ -349,6 +352,114 @@ test('cancelling while the client is still connecting closes it once it arrives 
   await waitUntil(() => fixture.clients.length === 1 && fixture.clients[0]?.closes === 1, {
     message: 'the late client to be closed once',
   });
+  expect(await readdir(directory)).toEqual([]);
+});
+
+test('a catalog saved under another credential revision is never selected', async () => {
+  const store = createCodexModelStore(file);
+  await store.write(identity, alpha);
+  expect(await store.read({ ...identity, revision: 'revision-two' })).toBeUndefined();
+  expect(await store.read({ ...identity, revision: undefined })).toBeUndefined();
+  expect(await store.read({ ...identity, revision: '' })).toBeUndefined();
+  expect(await store.write({ ...identity, revision: undefined }, alpha)).toBe(false);
+  expect(await store.read(identity)).toEqual(alpha);
+  const text = await readFile(file, 'utf8');
+  expect(text).not.toContain('revision-one');
+});
+
+test('a rotated credential misses the cache a refresh saved', async () => {
+  const { fixture, catalog } = catalogFixture();
+  await catalog.refresh();
+  fixture.current = { ...identity, revision: 'revision-two' };
+  expect(await catalog.select('gpt-alpha')).toBeUndefined();
+  const restored = await catalog.restore();
+  expect(restored.status).toBe('unavailable');
+});
+
+test('a catalog of more models than the cap is ignored', async () => {
+  await createCodexModelStore(file).write(identity, alpha);
+  const base = await readFile(file, 'utf8');
+  const withModels = (count: number) =>
+    JSON.stringify({
+      ...(JSON.parse(base) as Record<string, unknown>),
+      models: Array.from({ length: count }, (_, index) => ({
+        model: `model-${index}`,
+        displayName: `Model ${index}`,
+      })),
+    });
+  expect(parseCodexModelCatalog(withModels(1000))?.models).toHaveLength(1000);
+  expect(parseCodexModelCatalog(withModels(1001))).toBeUndefined();
+});
+
+test('the caller changing its models or identity after write is called changes nothing that is saved', async () => {
+  const store = createCodexModelStore(file);
+  const models = [{ model: 'gpt-alpha', displayName: 'Alpha' }];
+  const mutable: { -readonly [Key in keyof CodexCatalogIdentity]: CodexCatalogIdentity[Key] } = {
+    ...identity,
+  };
+  const writing = store.write(mutable, models);
+  models[0] = { model: 'gpt-other', displayName: 'Other' };
+  models.push({ model: 'gpt-extra', displayName: 'Extra' });
+  mutable.account = 'account-beta';
+  expect(await writing).toBe(true);
+  expect(await store.read(identity)).toEqual([{ model: 'gpt-alpha', displayName: 'Alpha' }]);
+  expect(await store.read({ ...identity, account: 'account-beta' })).toBeUndefined();
+});
+
+/** An identify that holds its `gatedCall`th call until released, and counts every call. */
+function gatedIdentify(gatedCall: number) {
+  const gate = Promise.withResolvers<void>();
+  const state = { calls: 0 };
+  return {
+    gate,
+    state,
+    identify: async (): Promise<CodexCatalogIdentity> => {
+      state.calls += 1;
+      if (state.calls === gatedCall) await gate.promise;
+      return identity;
+    },
+  };
+}
+
+test('cancelling while the identity is first read connects nothing, however late the read finishes', async () => {
+  const held = gatedIdentify(1);
+  const connected: unknown[] = [];
+  const catalog = createCodexModelCatalog({
+    file,
+    identify: held.identify,
+    connect: async (resolved) => {
+      connected.push(resolved);
+      return new FakeSource({ clients: [], connected: [], current: identity, gate: undefined }, []);
+    },
+  });
+  const controller = new AbortController();
+  const refreshing = rejectionOf(catalog.refresh({ signal: controller.signal }));
+  await waitUntil(() => held.state.calls === 1, { message: 'the identity read to begin' });
+  controller.abort();
+  held.gate.resolve();
+  expect(((await refreshing) as Error).name).toBe('AbortError');
+  expect(connected).toEqual([]);
+});
+
+test('cancelling while the identity is re-read after listing saves nothing', async () => {
+  const held = gatedIdentify(2);
+  const fixture: Fixture = { clients: [], connected: [], current: identity, gate: undefined };
+  const catalog = createCodexModelCatalog({
+    file,
+    identify: held.identify,
+    connect: async () => {
+      const source = new FakeSource(fixture, ['gpt-alpha']);
+      fixture.clients.push(source);
+      return source;
+    },
+  });
+  const controller = new AbortController();
+  const refreshing = rejectionOf(catalog.refresh({ signal: controller.signal }));
+  await waitUntil(() => held.state.calls === 2, { message: 'the second identity read to begin' });
+  controller.abort();
+  held.gate.resolve();
+  expect(((await refreshing) as Error).name).toBe('AbortError');
+  await waitUntil(() => fixture.clients[0]?.closes !== 0, { message: 'the client to close' });
   expect(await readdir(directory)).toEqual([]);
 });
 

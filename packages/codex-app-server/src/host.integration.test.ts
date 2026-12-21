@@ -22,14 +22,19 @@ import {
 } from './host-catalog.ts';
 import { locateCodexExecutable, requirePinnedCodex } from './host-executable.ts';
 import { createCodexActiveTurns, createCodexHostLifecycle } from './host-lifecycle.ts';
+import { ManualTimers } from './manual-timers.test-support.ts';
 import { reportScenarios, scenario } from './scenario.test-support.ts';
-import { withTemporaryDirectory } from './test-environment-configuration.ts';
+import {
+  withEnvironmentVariable,
+  withTemporaryDirectory,
+} from './test-environment-configuration.ts';
 import { PINNED_CODEX_VERSION } from './version.ts';
 
 const SENTINEL = 'sentinel-token-7e3a91d4c2b8';
 
 const identity: CodexCatalogIdentity = {
   account: 'account-alpha',
+  revision: 'revision-one',
   billing: 'plan-token',
   executableVersion: PINNED_CODEX_VERSION,
 };
@@ -90,6 +95,50 @@ await scenario(
     expect(() => requirePinnedCodex(incompatible)).toThrow('not the pinned release');
     // Probed again: still only `--version`, never `app-server`.
     expect(await logOf(log)).toEqual(['--version', '--version']);
+  },
+);
+
+await scenario(
+  'the version probe runs without credentials from the host environment',
+  async ({ scratch }) => {
+    const log = join(scratch, 'calls.log');
+    const probed = join(scratch, 'probed-codex');
+    await writeFile(
+      probed,
+      `#!/bin/sh\necho "$*:\${OPENAI_API_KEY:+leaked}\${ACCESS_TOKEN:+leaked}" >> '${log}'\necho "codex-cli ${PINNED_CODEX_VERSION}"\n`,
+    );
+    await chmod(probed, 0o755);
+    await withEnvironmentVariable('OPENAI_API_KEY', SENTINEL, async () => {
+      await withEnvironmentVariable('ACCESS_TOKEN', `${SENTINEL}-plan`, async () => {
+        const found = await locateCodexExecutable({ candidates: [probed] });
+        expect(found.status).toBe('ready');
+      });
+    });
+    expect(await logOf(log)).toEqual(['--version:']);
+  },
+);
+
+await scenario(
+  'a version probe that never answers is killed when the injected clock fires',
+  async ({ scratch }) => {
+    const hung = join(scratch, 'hung-codex');
+    await writeFile(hung, '#!/bin/sh\nexec sleep 300\n');
+    await chmod(hung, 0o755);
+    const timers = new ManualTimers();
+    const locating = locateCodexExecutable({
+      candidates: [hung],
+      probeTimeoutMilliseconds: 4321,
+      timers,
+    });
+    await waitUntil(() => timers.pending.size === 1, { message: 'the probe limit to be set' });
+    expect(timers.delays).toEqual([4321]);
+    timers.fire();
+    expect(await locating).toEqual({
+      status: 'incompatible',
+      executable: hung,
+      version: undefined,
+    });
+    expect(timers.pending.size).toBe(0);
   },
 );
 
@@ -238,6 +287,7 @@ await scenario(
       const turns = createCodexActiveTurns();
       const clients: CodexAppServerClient[] = [];
       const lifecycle = createCodexHostLifecycle({
+        home: join(scratch, 'codex-home'),
         identify: async () => identity,
         turns,
         connect: async () => {
