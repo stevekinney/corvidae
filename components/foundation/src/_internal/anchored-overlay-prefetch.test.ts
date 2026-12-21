@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, mock, test } from 'bun:test';
+import { settled } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -49,8 +50,7 @@ afterEach(() => {
 describe('anchored overlay Floating UI loading', () => {
   test('a closed overlay waits for first open and reuses the module on reopen', async () => {
     const view = render(AnchoredOverlayBoundaryFixture, { open: false });
-    // Let mount effects and their dynamic imports settle before checking the idle state.
-    await Bun.sleep(0);
+    await settled();
     expect(floatingUiFactoryCalls).toBe(0);
     expect(computePositionSpy).not.toHaveBeenCalled();
     const panel = screen.getByTestId('panel');
