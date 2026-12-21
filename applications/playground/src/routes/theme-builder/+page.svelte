@@ -69,6 +69,6 @@
 </svelte:head>
 
 <div id="theme-builder-root">
-  <ThemeWorkbench {workbench} {...controller === undefined ? {} : { controller }} />
+  <ThemeWorkbench {workbench} {controller} />
 </div>
 <noscript>The theme builder needs JavaScript.</noscript>

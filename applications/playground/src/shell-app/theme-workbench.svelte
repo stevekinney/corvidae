@@ -36,7 +36,7 @@
     /** Where the preview iframe loads from; tests point it at a static fixture. */
     previewPath?: string;
     /** The draft, history and storage controller (COR-490); without it the shell is inert. */
-    controller?: ThemeBuilderController;
+    controller?: ThemeBuilderController | undefined;
   };
   let { workbench = new ThemeWorkbenchState(), editor, previewPath, controller }: Props = $props();
 
