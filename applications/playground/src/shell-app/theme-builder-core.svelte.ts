@@ -108,6 +108,7 @@ export class ThemeBuilderCore {
   protected stopped = false;
   readonly #shipped = new WeakMap<object, ThemeEnvelope>();
   #commitQueue: Promise<unknown> = Promise.resolve();
+  #pendingTransactions = 0;
   #liveRequest = 0;
   /** The last typed value's evaluation, for the commit that applies the same state to reuse. */
   #previewed: {
@@ -197,7 +198,10 @@ export class ThemeBuilderCore {
     if (draft === null) return;
     this.workbench.themeName = draft.envelope.name;
     this.workbench.previewIsLastValid = previewIsStale(draft);
-    this.workbench.setPersistence(saveIndicator(draft, this.persistence?.failure ?? null));
+    const indicator = saveIndicator(draft, this.persistence?.failure ?? null);
+    // An autosaved input buffer does not include an Apply still being validated.
+    if (this.#pendingTransactions > 0) indicator.label = 'Unsaved locally';
+    this.workbench.setPersistence(indicator);
   }
 
   // --- evaluation and the preview ---------------------------------------------------
@@ -416,7 +420,12 @@ export class ThemeBuilderCore {
   // --- commits ------------------------------------------------------------------------
 
   #serialized<T>(work: () => Promise<T>): Promise<T> {
-    const run = this.#commitQueue.then(work);
+    this.#pendingTransactions += 1;
+    this.syncStatus();
+    const run = this.#commitQueue.then(work).finally(() => {
+      this.#pendingTransactions -= 1;
+      this.syncStatus();
+    });
     this.#commitQueue = run.catch(() => undefined);
     return run;
   }
