@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3170_COR-3210",
+  "branch": "steve/chef-markdown-field-rich-text",
+  "checkedAt": "4cd20acf87e9784bcbb84a74649a3bd9d81d8195",
+  "briefVersion": "8e1301742d6a",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-3170 reuse",
+      "status": "needs-decision",
+      "evidence": "components/editor/package.json depends on @lostgradient/cinder; components/core/package.json depends on @lostgradient/markdown-view and re-exports MarkdownField (core/src/index.ts:1849)"
+    },
+    {
+      "id": "COR-3170 other",
+      "status": "not-met",
+      "evidence": "no code written pending decision"
+    },
+    {
+      "id": "COR-3210 AC1",
+      "status": "not-met",
+      "evidence": "markdown-field case depends on COR-3170; other two need browser diagnosis"
+    },
+    {
+      "id": "COR-3210 AC2",
+      "status": "not-met",
+      "evidence": "off-host only"
+    }
+  ]
+}
