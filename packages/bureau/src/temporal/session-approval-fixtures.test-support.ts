@@ -4,7 +4,15 @@
  * process, and the agents whose tool calls ask for approval.
  */
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs';
 
 import type { ReviewPolicy } from '@lostgradient/bureau';
 import {
@@ -164,11 +172,23 @@ function fileValueStore(path: string) {
 
 /** The journal's events, in the order they were recorded. */
 export function readJournal(path: string): string[] {
-  return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as string[]) : [];
+  if (!existsSync(path)) return [];
+  const text = readFileSync(path, 'utf8');
+  const committed = text.slice(0, text.lastIndexOf('\n') + 1);
+  return committed
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as string);
 }
 
-function record(path: string, event: string): void {
-  writeFileSync(path, JSON.stringify([...readJournal(path), event]), { flush: true });
+export function record(path: string, event: string): void {
+  const record = Buffer.from(`${JSON.stringify(event)}\n`);
+  const fd = openSync(path, 'a');
+  try {
+    if (writeSync(fd, record) !== record.length) throw new Error('Incomplete journal write');
+  } finally {
+    closeSync(fd);
+  }
 }
 
 /** How many times the journal holds `event`. */
