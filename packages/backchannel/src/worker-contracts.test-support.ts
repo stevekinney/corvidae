@@ -75,6 +75,17 @@ export const weftBrowserRegistrationRequest = {
   connections: [],
 } as const satisfies WorkerRegistrationRequest;
 
+/** A Weft registration whose build identifier is the artifact digest, as Weft assigns it. */
+export const weftDigestBuildRegistrationRequest = {
+  ...weftRegistrationRequest,
+  workerId: 'worker-weft-digest-1',
+  deployment: {
+    name: 'payments',
+    buildId: 'sha256:41d0e2c3a1b2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbcc',
+    artifactDigest: 'sha256:41d0e2c3a1b2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbcc',
+  },
+} as const satisfies WorkerRegistrationRequest;
+
 /** What the control plane answers to the Weft request: model access is granted, cancellation is not decided. */
 export const acceptedRegistrationResponse = {
   version: 1,
@@ -140,6 +151,7 @@ export const sessionRecord = {
 export const canonicalExamples = {
   weftRegistrationRequest,
   weftBrowserRegistrationRequest,
+  weftDigestBuildRegistrationRequest,
   temporalRegistrationRequest,
   acceptedRegistrationResponse,
   heartbeat,

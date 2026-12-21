@@ -27,6 +27,7 @@ import {
   sessionRecord,
   temporalRegistrationRequest,
   weftBrowserRegistrationRequest,
+  weftDigestBuildRegistrationRequest,
   weftRegistrationRequest,
 } from './worker-contracts.test-support.ts';
 
@@ -696,6 +697,40 @@ describe('server-authoritative acceptance', () => {
       { scope: 'scope-main', id: 'a' },
     ];
     expect(codes(parseWorkerRegistrationResponse(response))).toEqual(['duplicate']);
+  });
+});
+
+describe('digest build identifiers', () => {
+  const digest = 'sha256:41d0e2c3a1b2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbcc';
+
+  test('a Weft build identifier that is the artifact digest round-trips', () => {
+    const parsed = parseWorkerRegistrationRequest(clone(weftDigestBuildRegistrationRequest));
+    expect(parsed.ok && parsed.value).toEqual(clone(weftDigestBuildRegistrationRequest));
+  });
+
+  test('only the exact digest form is exempt: bare hex, token prefixes and wrong forms are refused', () => {
+    const hex = digest.slice('sha256:'.length);
+    for (const buildId of [
+      hex,
+      `sk-${hex}`,
+      `ghp_${hex}`,
+      `sha256:${hex}0`,
+      `sha256:${hex.toUpperCase()}`,
+      `sha256:${hex.slice(1)}`,
+      `x sha256:${hex}`,
+      `sha1:${hex}`,
+    ]) {
+      const payload = mutable(weftRegistrationRequest);
+      (payload.deployment as Payload).buildId = buildId;
+      const result = parseWorkerRegistrationRequest(payload);
+      expect({ buildId, ok: result.ok }).toEqual({ buildId, ok: false });
+    }
+  });
+
+  test('the digest exemption does not reach other labels', () => {
+    const payload = mutable(weftRegistrationRequest);
+    (payload.deployment as Payload).name = digest;
+    expect(codes(parseWorkerRegistrationRequest(payload))).toEqual(['secret_shaped']);
   });
 });
 

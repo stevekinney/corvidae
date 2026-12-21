@@ -78,13 +78,22 @@ const identifierSchema = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/)
   .refine((value) => !looksSecretShaped(value), { message: SECRET });
 
-function textSchema(maximum: number, minimum = 1) {
+/**
+ * Free text with explicit bounds. With `allowDigest`, a value that is exactly a `sha256:` digest
+ * (the form `artifactDigest` accepts, checked by the same validator) skips the credential check,
+ * because Weft assigns the artifact digest to the build identifier. Any other text keeps it.
+ */
+function textSchema(maximum: number, minimum = 1, allowDigest = false) {
   return z
     .string()
     .min(minimum)
     .max(maximum)
     .refine((value) => !hasControlCharacter(value), { message: 'invalid_value' })
-    .refine((value) => !looksSecretShaped(value), { message: SECRET })
+    .refine(
+      (value) =>
+        (allowDigest && digestSchema.safeParse(value).success) || !looksSecretShaped(value),
+      { message: SECRET },
+    )
     .refine((value) => !looksLikeLocalPath(value), { message: LOCAL_PATH });
 }
 
@@ -151,7 +160,7 @@ const claimFields = {
   sdkVersion: textSchema(64),
   deployment: z.strictObject({
     name: textSchema(128),
-    buildId: textSchema(128),
+    buildId: textSchema(128, 1, true),
     artifactDigest: digestSchema.optional(),
   }),
   activities: uniqueArray(activityNameSchema, MAXIMUM_ACTIVITIES, (name) => name, 1),
