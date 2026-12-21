@@ -77,6 +77,101 @@ await waitUntil(() => !alive(trappedPid));
 for (const directory of [hangDirectory, exitDirectory, interruptDirectory, trappedDirectory])
   await rm(directory, { recursive: true, force: true });
 
+const savedInterruption = await (async () => {
+  const root = await mkdtemp(join(tmpdir(), 'focused-interrupted-'));
+  const head = 'c'.repeat(40);
+  const runner: Runner = (command) => {
+    const text = command.join(' ');
+    const output = text.startsWith('git merge-base')
+      ? 'base-sha\n'
+      : text === 'git rev-parse HEAD'
+        ? `${head}\n`
+        : text.startsWith('git diff --name-only')
+          ? 'scripts/chef/example.ts\n'
+          : text.startsWith('git diff --numstat')
+            ? '1\t0\tscripts/chef/example.ts\n'
+            : '';
+    return { code: 0, stdout: output, stderr: '' };
+  };
+  const file = join(root, 'pid');
+  let count = 0;
+  let interruptAt = 1;
+  const interruption: { signal?: NodeJS.Signals } = {};
+  const dependencies = {
+    runner,
+    interruption,
+    exists: (path: string) => path.endsWith('example.ts'),
+    workspaces: () => [],
+    fixtureSpecs: () => new Map(),
+    scriptTests: () => new Map(),
+    testPaths: () => [],
+    readText: () => '',
+    writeSelection: () => 'digest',
+    log: () => {},
+    execute: async () => {
+      count++;
+      if (count !== interruptAt) return 0;
+      return executeStep(
+        ['sh', '-c', `trap 'exit 0' TERM INT; sleep 600 & echo $! > ${file}; wait`],
+        root,
+        false,
+      );
+    },
+  };
+  try {
+    const first = runChecks(root, { base: 'origin/main', json: true, dryRun: false }, dependencies);
+    let firstFinished = false;
+    void first.then(() => {
+      firstFinished = true;
+    });
+    const firstPid = await grandchildPid(file, () => firstFinished);
+    interruption.signal = 'SIGINT';
+    const firstInterruptCode = await interruptActiveStep('SIGINT', () => {});
+    const firstResult = await first;
+    await waitUntil(() => !alive(firstPid));
+    const firstCount = count;
+    await rm(file);
+    count = 0;
+    interruptAt = 3;
+    delete interruption.signal;
+    const checks = runChecks(
+      root,
+      { base: 'origin/main', json: true, dryRun: false },
+      dependencies,
+    );
+    let checksFinished = false;
+    void checks.then(() => {
+      checksFinished = true;
+    });
+    const pid = await grandchildPid(file, () => checksFinished);
+    interruption.signal = 'SIGTERM';
+    const lastInterruptCode = await interruptActiveStep('SIGTERM', () => {});
+    const result = await checks;
+    await waitUntil(() => !alive(pid));
+    const lastCount = count;
+    const interruptedLookup = await run(['--saved-result', '--head', head], {}, root);
+    const next = await runChecks(
+      root,
+      { base: 'origin/main', json: true, dryRun: false },
+      { ...dependencies, interruption: {}, execute: () => 0 },
+    );
+    const passingLookup = await run(['--saved-result', '--head', head], {}, root);
+    return {
+      firstInterruptCode,
+      firstResult,
+      firstCount,
+      lastInterruptCode,
+      result,
+      lastCount,
+      interruptedLookup,
+      next,
+      passingLookup,
+    };
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+})();
+
 describe('a focused-checks step runs in a process group', () => {
   test('the hang guard ends the step and the grandchild it started', () => {
     expect(hangResult).toEqual({ hung: true });
@@ -101,104 +196,23 @@ describe('a focused-checks step runs in a process group', () => {
     expect(alive(trappedPid)).toBe(false);
   });
 
-  test('an interrupted last step is saved as failed and a later invocation can pass', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'focused-interrupted-'));
-    const head = 'c'.repeat(40);
-    const runner: Runner = (command) => {
-      const text = command.join(' ');
-      const output = text.startsWith('git merge-base')
-        ? 'base-sha\n'
-        : text === 'git rev-parse HEAD'
-          ? `${head}\n`
-          : text.startsWith('git diff --name-only')
-            ? 'scripts/chef/example.ts\n'
-            : text.startsWith('git diff --numstat')
-              ? '1\t0\tscripts/chef/example.ts\n'
-              : '';
-      return { code: 0, stdout: output, stderr: '' };
-    };
-    const file = join(root, 'pid');
-    let count = 0;
-    let interruptAt = 1;
-    const interruption: { signal?: NodeJS.Signals } = {};
-    const dependencies = {
-      runner,
-      interruption,
-      exists: (path: string) => path.endsWith('example.ts'),
-      workspaces: () => [],
-      fixtureSpecs: () => new Map(),
-      scriptTests: () => new Map(),
-      testPaths: () => [],
-      readText: () => '',
-      writeSelection: () => 'digest',
-      log: () => {},
-      execute: async () => {
-        count++;
-        if (count !== interruptAt) return 0;
-        return executeStep(
-          ['sh', '-c', `trap 'exit 0' TERM INT; sleep 600 & echo $! > ${file}; wait`],
-          root,
-          false,
-        );
-      },
-    };
-    try {
-      const first = runChecks(
-        root,
-        { base: 'origin/main', json: true, dryRun: false },
-        dependencies,
-      );
-      let firstFinished = false;
-      void first.then(() => {
-        firstFinished = true;
-      });
-      const firstPid = await grandchildPid(file, () => firstFinished);
-      interruption.signal = 'SIGINT';
-      expect(await interruptActiveStep('SIGINT', () => {})).toBe(130);
-      const firstResult = await first;
-      await waitUntil(() => !alive(firstPid));
-      expect(firstResult.code).toBe(3);
-      expect(count).toBe(1);
-      expect(JSON.parse(firstResult.output).steps[0]).toMatchObject({
-        signal: 'SIGINT',
-        exitCode: null,
-      });
-      await rm(file);
-      count = 0;
-      interruptAt = 3;
-      delete interruption.signal;
-      const checks = runChecks(
-        root,
-        { base: 'origin/main', json: true, dryRun: false },
-        dependencies,
-      );
-      let checksFinished = false;
-      void checks.then(() => {
-        checksFinished = true;
-      });
-      const pid = await grandchildPid(file, () => checksFinished);
-      interruption.signal = 'SIGTERM';
-      expect(await interruptActiveStep('SIGTERM', () => {})).toBe(143);
-      const result = await checks;
-      await waitUntil(() => !alive(pid));
-      expect(result.code).toBe(3);
-      expect(count).toBe(3);
-      expect(JSON.parse(result.output).steps.at(-1)).toMatchObject({
-        signal: 'SIGTERM',
-        exitCode: null,
-      });
-      const interruptedLookup = await run(['--saved-result', '--head', head], {}, root);
-      expect(interruptedLookup.code).toBe(1);
-      const next = await runChecks(
-        root,
-        { base: 'origin/main', json: true, dryRun: false },
-        { ...dependencies, interruption: {}, execute: () => 0 },
-      );
-      expect(next.code).toBe(0);
-      const passingLookup = await run(['--saved-result', '--head', head], {}, root);
-      expect(passingLookup.code).toBe(0);
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
+  test('an interrupted last step is saved as failed and a later invocation can pass', () => {
+    expect(savedInterruption.firstInterruptCode).toBe(130);
+    expect(savedInterruption.firstResult.code).toBe(3);
+    expect(savedInterruption.firstCount).toBe(1);
+    expect(JSON.parse(savedInterruption.firstResult.output).steps[0]).toMatchObject({
+      signal: 'SIGINT',
+      exitCode: null,
+    });
+    expect(savedInterruption.lastInterruptCode).toBe(143);
+    expect(savedInterruption.result.code).toBe(3);
+    expect(savedInterruption.lastCount).toBe(3);
+    expect(JSON.parse(savedInterruption.result.output).steps.at(-1)).toMatchObject({
+      signal: 'SIGTERM',
+      exitCode: null,
+    });
+    expect(savedInterruption.interruptedLookup.code).toBe(1);
+    expect(savedInterruption.next.code).toBe(0);
+    expect(savedInterruption.passingLookup.code).toBe(0);
   });
 });
