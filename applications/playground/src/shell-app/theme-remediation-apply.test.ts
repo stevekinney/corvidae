@@ -38,9 +38,9 @@ import { createRuntimeEvaluator } from './theme-runtime-evaluator.ts';
 // Runtime work happens once, at module scope; the evaluator remembers it by content.
 const restoreSearch = rememberForegroundSearch();
 afterAll(restoreSearch);
-// The tests below search for and apply fixes on states no module-scope fixture visits; each body
+// The scenarios search for and apply fixes on states no module-scope fixture visits; each body
 // runs once at the end of this file, outside Bun's per-test budget, so the registered run replays.
-const { group, scenario, warmScenarios } = warmedTests();
+const { group, scenario, test, warmScenarios } = warmedTests();
 const grayCanvas = withOverride('light', 'surface.canvas', oklchColor(0.5, 0, 0));
 const aliased = withOverride('light', 'text.default', {
   $type: 'color',
@@ -251,27 +251,28 @@ group('detach and repair', () => {
   );
 });
 
+for (const [title, envelope, record, shouldRestore] of [
+  ['does not evaluate a restore when contrast succeeds', dimmedText, dimmedRecord, false],
+  ['evaluates a restore when contrast fails', grayCanvas, grayRecord, true],
+] as const) {
+  test(title, async () => {
+    const { controller } = await openController(envelope);
+    const runtime = createRuntimeEvaluator();
+    const evaluated: string[] = [];
+    const evaluator = {
+      async evaluate(...args: Parameters<typeof runtime.evaluate>) {
+        evaluated.push(JSON.stringify(args[0].overrides.light));
+        return runtime.evaluate(...args);
+      },
+    };
+    const result = await proposeForFinding({ ...requestFor(controller, record), evaluator });
+    expect(result.ok).toBe(!shouldRestore);
+    if (!result.ok) expect(result.restore?.action).toBe('restore-overrides');
+    expect(evaluated.includes('{}')).toBe(shouldRestore);
+  });
+}
+
 group('restore fallbacks', () => {
-  for (const [title, envelope, record, shouldRestore] of [
-    ['does not evaluate a restore when contrast succeeds', dimmedText, dimmedRecord, false],
-    ['evaluates a restore when contrast fails', grayCanvas, grayRecord, true],
-  ] as const) {
-    scenario(title, async () => {
-      const { controller } = await openController(envelope);
-      const runtime = createRuntimeEvaluator();
-      const evaluated: string[] = [];
-      const evaluator = {
-        async evaluate(...args: Parameters<typeof runtime.evaluate>) {
-          evaluated.push(JSON.stringify(args[0].overrides.light));
-          return runtime.evaluate(...args);
-        },
-      };
-      const result = await proposeForFinding({ ...requestFor(controller, record), evaluator });
-      expect(result.ok).toBe(!shouldRestore);
-      if (!result.ok) expect(result.restore?.action).toBe('restore-overrides');
-      expect(evaluated.includes('{}')).toBe(shouldRestore);
-    });
-  }
   scenario(
     'no candidate: the blocking constraints are explained and a passing restore is offered',
     async () => {
