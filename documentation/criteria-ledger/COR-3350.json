@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3350",
+  "branch": "steve/iw-examples-0935",
+  "checkedAt": "9a9d4f8c759a411c34ed31ea6a5003a6799784e5",
+  "briefVersion": "00d24d8496a8",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3350 AC1",
+      "status": "met-on-branch",
+      "evidence": "Quiet Linux runs retained 1,181 original cases with 1,937 assertions. With setup included, elapsed time fell from 41.704 to 32.377 seconds and CPU time from 110.315 to 63.756 seconds. All four source-change probes reached the shared examples mount file."
+    },
+    {
+      "id": "COR-3350 AC2",
+      "status": "met-on-branch",
+      "evidence": "The real formatter returned the same fallback for circular input in 0.09 milliseconds against 2,563.29 on unchanged code. Approval Card retained its 107 cases and added two serialization regressions with four assertions for custom, shared, omitted, unsupported and cyclic values."
+    },
+    {
+      "id": "COR-3350 AC3",
+      "status": "met-on-branch",
+      "evidence": "Examples ran all 3,901 cases with 12,004 assertions and Approval Card ran 109 cases with 413 assertions. Neither package had stale allowances or duration failures. Each of the five reported cases took less than 31 milliseconds on this run. Chromium discovered and passed all 18 Approval Card cases. The separate hosted visual comparison and its required independent review are recorded on the delivery pull request."
+    }
+  ]
+}
