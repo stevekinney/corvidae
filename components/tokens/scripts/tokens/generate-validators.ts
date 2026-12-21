@@ -8,7 +8,9 @@
  * together under one producer receipt. The standalone command still writes only validators.
  */
 
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
 
 import { packageRoot, runtimeDirectory } from './generator-configuration.ts';
 import { buildSchemaValidatorOutputs } from './schema-validators.ts';
@@ -24,8 +26,12 @@ if (import.meta.main && !process.argv.includes('--metadata')) await writeSchemaV
 if (import.meta.main && process.argv.includes('--metadata')) {
   const { tokenProducerInputs, tokenProducerOutputs, producerReceiptPath, repositoryRoot } =
     await import('../../../../packages/component-tooling/scripts/lib/producer-inputs.ts');
-  const { captureProducerFiles, invalidateProducerReceipt, writeProducerReceipt } =
-    await import('../../../../packages/component-tooling/scripts/lib/producer-receipt.ts');
+  const {
+    captureProducerFiles,
+    captureStagedProducerFiles,
+    invalidateProducerReceipt,
+    publishProducerReceipt,
+  } = await import('../../../../packages/component-tooling/scripts/lib/producer-receipt.ts');
   const tokens = packageRoot;
   const root = repositoryRoot(tokens);
   const receipt = producerReceiptPath(tokens);
@@ -33,7 +39,32 @@ if (import.meta.main && process.argv.includes('--metadata')) {
   const initial = captureProducerFiles(root, inputs());
   invalidateProducerReceipt(receipt);
   await writeSchemaValidators();
-  const { main } = await import('./generate-artifacts.ts');
-  await main(true);
-  writeProducerReceipt(root, receipt, initial, inputs, tokenProducerOutputs(tokens));
+  const { buildAllGeneratedOutputs } = await import('./generate-artifacts.ts');
+  const generated = await buildAllGeneratedOutputs();
+  const cache = join(tokens, '.cache');
+  mkdirSync(cache, { recursive: true });
+  const stage = mkdtempSync(join(cache, 'tokens-stage-'));
+  try {
+    const outputs = tokenProducerOutputs(tokens);
+    for (const path of outputs) {
+      const content = generated.get(path);
+      if (content === undefined) throw new Error(`Token generator did not produce ${path}`);
+      const staged = join(stage, relative(tokens, path));
+      mkdirSync(dirname(staged), { recursive: true });
+      writeFileSync(staged, content);
+    }
+    const stagedFiles = outputs.map((path) => join(stage, relative(tokens, path)));
+    const evidence = captureStagedProducerFiles(root, stage, tokens, stagedFiles);
+    if (JSON.stringify(captureProducerFiles(root, inputs())) !== JSON.stringify(initial))
+      throw new Error('Token producer inputs changed during generation');
+    for (const path of outputs) {
+      mkdirSync(dirname(path), { recursive: true });
+      renameSync(join(stage, relative(tokens, path)), path);
+    }
+    if (JSON.stringify(captureProducerFiles(root, inputs())) !== JSON.stringify(initial))
+      throw new Error('Token producer inputs changed during generation');
+    publishProducerReceipt(receipt, { version: 1, inputs: initial, outputs: evidence });
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
 }

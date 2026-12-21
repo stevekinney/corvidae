@@ -39,6 +39,21 @@ export function captureProducerFiles(
   return entries;
 }
 
+/** Record intended live paths using bytes from the private completed staging tree. */
+export function captureStagedProducerFiles(
+  root: string,
+  stage: string,
+  destination: string,
+  paths: readonly string[],
+): FileEvidence[] {
+  return captureProducerFiles(root, paths).map((entry) => ({
+    ...entry,
+    path: relative(root, resolve(destination, relative(stage, resolve(root, entry.path))))
+      .split(sep)
+      .join('/'),
+  }));
+}
+
 /** Remove the previous success record before any output is modified. */
 export function invalidateProducerReceipt(path: string): void {
   rmSync(path, { force: true });
@@ -84,12 +99,16 @@ export function producerReceiptFresh(
   snapshot = createProducerSnapshot(),
 ): boolean {
   try {
+    const recorded = readFileSync(path, 'utf8');
     const expected: Receipt = {
       version: 1,
       inputs: captureProducerFiles(root, inputPaths, snapshot),
       outputs: captureProducerFiles(root, outputPaths, snapshot),
     };
-    return JSON.stringify(JSON.parse(readFileSync(path, 'utf8'))) === JSON.stringify(expected);
+    return (
+      recorded === readFileSync(path, 'utf8') &&
+      JSON.stringify(JSON.parse(recorded)) === JSON.stringify(expected)
+    );
   } catch {
     return false;
   }

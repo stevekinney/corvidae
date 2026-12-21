@@ -3,9 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { join } from 'node:path';
 import {
   captureProducerFiles,
+  captureStagedProducerFiles,
   createProducerSnapshot,
   invalidateProducerReceipt,
   producerReceiptFresh,
+  publishProducerReceipt,
   writeProducerReceipt,
 } from './producer-receipt.ts';
 
@@ -91,4 +93,28 @@ test('a snapshot shares reads only within that snapshot', () => {
   writeFileSync(join(root, 'input'), 'changed');
   expect(captureProducerFiles(root, ['input'], snapshot)).toEqual(first);
   expect(captureProducerFiles(root, ['input'], createProducerSnapshot())).not.toEqual(first);
+});
+
+test('a receipt for a completed staged set rejects partial and mixed published outputs', () => {
+  const { root, receipt, inputs } = fixture();
+  writeFileSync(join(root, 'second'), 'old second');
+  const stage = join(root, 'stage');
+  mkdirSync(stage);
+  writeFileSync(join(stage, 'output'), 'new first');
+  writeFileSync(join(stage, 'second'), 'new second');
+  const outputs = captureStagedProducerFiles(root, stage, root, [
+    join(stage, 'output'),
+    join(stage, 'second'),
+  ]);
+  publishProducerReceipt(receipt, {
+    version: 1,
+    inputs: captureProducerFiles(root, inputs()),
+    outputs,
+  });
+  writeFileSync(join(root, 'output'), 'new first');
+  expect(producerReceiptFresh(root, receipt, inputs(), ['output', 'second'])).toBe(false);
+  writeFileSync(join(root, 'second'), 'new second');
+  expect(producerReceiptFresh(root, receipt, inputs(), ['output', 'second'])).toBe(true);
+  writeFileSync(join(root, 'output'), 'other writer');
+  expect(producerReceiptFresh(root, receipt, inputs(), ['output', 'second'])).toBe(false);
 });

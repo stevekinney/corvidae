@@ -182,7 +182,7 @@ async function buildTokenIndex(
 // Entry point.
 // ---------------------------------------------------------------------------
 
-async function buildAllGeneratedOutputs(): Promise<Map<string, string>> {
+export async function buildAllGeneratedOutputs(): Promise<Map<string, string>> {
   const cssAndResolved = await buildGeneratedOutputs();
 
   const { resolver, documentsByPath } = await loadCorpus();
