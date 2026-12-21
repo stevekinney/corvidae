@@ -1,4 +1,10 @@
-import type { AdmissionAuthority, AdmissionRequest, AdmissionSnapshot } from './admission.ts';
+import type {
+  AdmissionAuthority,
+  AdmissionRequest,
+  AdmissionSnapshot,
+  DispatchFailureReport,
+  FailureRecorder,
+} from './admission.ts';
 import type { BillingSelection, ProviderCapability } from './capability.ts';
 import type { ModelConnection } from './descriptor.ts';
 import type { AuthoritySnapshot, ConnectionAuthority, CredentialReader } from './resolver.ts';
@@ -48,6 +54,7 @@ export function exampleAdmissionSnapshot(
     accountId: 'account-1',
     workload: 'interactive',
     generation: 1,
+    blockedThroughGeneration: 0,
     ...overrides,
   };
 }
@@ -68,6 +75,46 @@ export function exampleAdmissionRequest(
     billing: connection.billing,
     selectionId: `selection-${connection.id}`,
     ...overrides,
+  };
+}
+
+/**
+ * An in-memory host failure record: reports raise the highest invalidated generation per scope,
+ * and `blockedThrough` is what a host would put in `AdmissionSnapshot.blockedThroughGeneration`.
+ */
+export function createFakeFailureRecorder(): {
+  readonly recorder: FailureRecorder;
+  blockedThrough(principal: string, workspace: string): number;
+  /** Raise the record directly, as a host that learned of a failure another way would. */
+  block(principal: string, workspace: string, generation: number): void;
+  readonly reports: DispatchFailureReport[];
+} {
+  const through = new Map<string, number>();
+  const reports: DispatchFailureReport[] = [];
+  const key = (principal: string, workspace: string): string =>
+    JSON.stringify([principal, workspace]);
+  const blockedThrough = (principal: string, workspace: string): number =>
+    through.get(key(principal, workspace)) ?? 0;
+  const block = (principal: string, workspace: string, generation: number): void => {
+    through.set(
+      key(principal, workspace),
+      Math.max(blockedThrough(principal, workspace), generation),
+    );
+  };
+  return {
+    reports,
+    blockedThrough,
+    block,
+    recorder: {
+      recordFailure: async (report) => {
+        reports.push(report);
+        block(
+          report.principal,
+          report.workspace,
+          Math.max(report.selectionGeneration, report.observedGeneration),
+        );
+      },
+    },
   };
 }
 

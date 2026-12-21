@@ -6,7 +6,9 @@ export {
   type AdmissionRequest,
   type AdmissionResult,
   type AdmissionSnapshot,
+  type DispatchFailureReport,
   type DispatchResult,
+  type FailureRecorder,
   type ProviderAdmission,
   type ProviderAdmissionOptions,
 } from './admission.ts';

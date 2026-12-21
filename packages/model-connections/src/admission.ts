@@ -53,6 +53,34 @@ export interface AdmissionSnapshot {
    * A selection's `generation` is assigned by the host when the person makes it.
    */
   readonly generation: number;
+  /**
+   * The highest selection generation the host has invalidated in this principal and workspace
+   * scope because of a dispatch failure; `0` when none. Admission reads it on every lookup and
+   * keeps no copy: a selection at or below it is refused before any credential read.
+   */
+  readonly blockedThroughGeneration: number;
+}
+
+/** What admission reports to the host when a dispatched call fails. */
+export interface DispatchFailureReport {
+  /** The scope the failure invalidates selections in. */
+  readonly principal: string;
+  readonly workspace: string;
+  readonly selectionId: string;
+  /** The generation of the selection the failed call ran under. */
+  readonly selectionGeneration: number;
+  /**
+   * The host's own `generation` in the snapshot that admitted the call. To spend every selection
+   * that existed when the call failed, the host raises `blockedThroughGeneration` to at least
+   * this value, not only to `selectionGeneration`.
+   */
+  readonly observedGeneration: number;
+  readonly code: ProviderFailureCode;
+}
+
+/** The host's durable failure record. Admission never keeps one. */
+export interface FailureRecorder {
+  recordFailure(report: DispatchFailureReport): Promise<void>;
 }
 
 /** Read-only host policy. Returns `null` when the host holds nothing for the connection. */
@@ -110,8 +138,10 @@ export interface ProviderAdmission {
   admit(connection: ModelConnection, request: AdmissionRequest): Promise<AdmissionResult>;
   /**
    * Admit, run one call with the handle, and map a failure to a stable code. Any failure,
-   * including an uncertain completion, blocks the selection it ran under: a retry or a
-   * replacement needs a new explicit selection, and no other connection is ever tried.
+   * including an uncertain completion, is reported to the host's `FailureRecorder` before it is
+   * returned; the host then refuses every selection that existed, so a retry or a replacement
+   * needs a new explicit selection. Admission itself retains nothing and tries no other
+   * connection. A recorder that throws changes nothing about the returned failure.
    */
   dispatch<Value>(
     connection: ModelConnection,
@@ -123,6 +153,7 @@ export interface ProviderAdmission {
 export interface ProviderAdmissionOptions {
   readonly authority: ConnectionAuthority;
   readonly admission: AdmissionAuthority;
+  readonly failures: FailureRecorder;
   readonly readCredential: CredentialReader;
 }
 
@@ -173,7 +204,6 @@ function evaluate(
   canonical: ModelConnection,
   request: AdmissionRequest,
   snapshot: AdmissionSnapshot,
-  spentThrough: number,
 ): AdmissionReason | null {
   const capability = snapshot.capability;
   if (capability === null || capability.provenance.length === 0) return 'missing-evidence';
@@ -192,7 +222,8 @@ function evaluate(
   }
   // A selection numbered after the host's own generation contradicts the host.
   if (selection.generation > snapshot.generation) return 'selection-mismatch';
-  if (selection.generation <= spentThrough) return 'selection-blocked';
+  // The host's own failure record, read in this snapshot: nothing is remembered here.
+  if (selection.generation <= snapshot.blockedThroughGeneration) return 'selection-blocked';
   if (selection.accountId !== snapshot.accountId) return 'account-changed';
   if (request.environment !== snapshot.environment) return 'environment-mismatch';
   if (request.workload !== snapshot.workload) return 'workload-mismatch';
@@ -224,11 +255,18 @@ interface Confirmed {
   readonly environment: ExecutionEnvironment;
 }
 
+interface ObservedGenerations {
+  readonly selectionGeneration: number;
+  readonly hostGeneration: number;
+}
+
 type Verdict =
   | {
       readonly allowed: true;
       readonly canonical: ModelConnection;
       readonly confirmed: Confirmed;
+      /** The generations the host reported in the snapshot that allowed the call. */
+      readonly observed: ObservedGenerations;
     }
   | {
       readonly allowed: false;
@@ -243,37 +281,7 @@ type Verdict =
  * after the resolver returns; the last judgement follows no await before the handle is returned.
  */
 export function createProviderAdmission(options: ProviderAdmissionOptions): ProviderAdmission {
-  const { authority, admission, readCredential } = options;
-  // Per admission scope: the host generation up to which every selection is spent. While a
-  // failure's generation is being read the scope is closed to every selection.
-  const spent = new Map<string, { settled: number; pending: number }>();
-  const scopeOf = (request: ResolutionRequest): string =>
-    JSON.stringify([request.principal, request.workspace]);
-  const spentThrough = (scope: string): number => {
-    const state = spent.get(scope);
-    if (state === undefined) return -1;
-    return state.pending > 0 ? Number.POSITIVE_INFINITY : state.settled;
-  };
-
-  /**
-   * A failure spends every selection that existed in the scope: the scope closes at once, then
-   * reopens for selections the host numbers after its current generation. If the host cannot
-   * answer, the scope stays closed.
-   */
-  async function invalidate(request: AdmissionRequest, connectionId: string): Promise<void> {
-    const scope = scopeOf(request);
-    const state = spent.get(scope) ?? { settled: -1, pending: 0 };
-    spent.set(scope, state);
-    state.pending += 1;
-    try {
-      const snapshot = await admission.lookup(request, connectionId);
-      if (snapshot !== null) state.settled = Math.max(state.settled, snapshot.generation);
-      else state.settled = Number.POSITIVE_INFINITY;
-    } catch {
-      state.settled = Number.POSITIVE_INFINITY;
-    }
-    state.pending -= 1;
-  }
+  const { authority, admission, failures, readCredential } = options;
 
   async function verdict(supplied: ModelConnection, request: AdmissionRequest): Promise<Verdict> {
     let lookups: [
@@ -302,10 +310,18 @@ export function createProviderAdmission(options: ProviderAdmissionOptions): Prov
     if (snapshot === null) {
       return { allowed: false, reason: 'missing-evidence', canonical, confirmed: undefined };
     }
-    const reason = evaluate(canonical, request, snapshot, spentThrough(scopeOf(request)));
+    const reason = evaluate(canonical, request, snapshot);
     const confirmed = { workload: snapshot.workload, environment: snapshot.environment };
     return reason === null
-      ? { allowed: true, canonical, confirmed }
+      ? {
+          allowed: true,
+          canonical,
+          confirmed,
+          observed: {
+            selectionGeneration: snapshot.selection?.generation ?? 0,
+            hostGeneration: snapshot.generation,
+          },
+        }
       : { allowed: false, reason, canonical, confirmed };
   }
 
@@ -329,20 +345,20 @@ export function createProviderAdmission(options: ProviderAdmissionOptions): Prov
     };
   }
 
-  async function admit(
-    connectionInput: ModelConnection,
-    requestInput: AdmissionRequest,
-  ): Promise<AdmissionResult> {
-    // Snapshot both inputs before the first await: the caller may mutate them mid-lookup.
-    const supplied: ModelConnection = Object.freeze({ ...connectionInput });
-    const request: AdmissionRequest = Object.freeze({ ...requestInput });
+  /** Admit a call on inputs the caller can no longer change. */
+  async function admitSnapshot(
+    supplied: ModelConnection,
+    request: AdmissionRequest,
+  ): Promise<{ result: AdmissionResult; observed?: ObservedGenerations }> {
     const deny = (
       reason: AdmissionReason,
       canonical?: ModelConnection,
       confirmed?: Confirmed,
-    ): AdmissionResult => ({
-      ok: false,
-      record: record(request, canonical, 'denied', reason, supplied.id, confirmed),
+    ): { result: AdmissionResult } => ({
+      result: {
+        ok: false,
+        record: record(request, canonical, 'denied', reason, supplied.id, confirmed),
+      },
     });
 
     const first = await verdict(supplied, request);
@@ -369,26 +385,56 @@ export function createProviderAdmission(options: ProviderAdmissionOptions): Prov
     const last = await verdict(supplied, request);
     if (!last.allowed) return deny(last.reason, last.canonical, last.confirmed);
     return {
-      ok: true,
-      handle: resolved.handle,
-      record: record(request, last.canonical, 'admitted', 'admitted', supplied.id, last.confirmed),
+      result: {
+        ok: true,
+        handle: resolved.handle,
+        record: record(
+          request,
+          last.canonical,
+          'admitted',
+          'admitted',
+          supplied.id,
+          last.confirmed,
+        ),
+      },
+      observed: last.observed,
     };
   }
 
   return {
-    admit,
-    async dispatch(connection, requestInput, run) {
+    // Snapshot both inputs before the first await: the caller may mutate them mid-lookup.
+    async admit(connectionInput, requestInput) {
+      const supplied: ModelConnection = Object.freeze({ ...connectionInput });
       const request: AdmissionRequest = Object.freeze({ ...requestInput });
-      const admitted = await admit(connection, request);
-      if (!admitted.ok) return { ok: false, record: admitted.record };
+      const { result } = await admitSnapshot(supplied, request);
+      return result;
+    },
+    async dispatch(connectionInput, requestInput, run) {
+      const supplied: ModelConnection = Object.freeze({ ...connectionInput });
+      const request: AdmissionRequest = Object.freeze({ ...requestInput });
+      const { result, observed } = await admitSnapshot(supplied, request);
+      if (!result.ok || observed === undefined) return { ok: false, record: result.record };
       try {
-        return { ok: true, value: await run(admitted.handle), record: admitted.record };
+        return { ok: true, value: await run(result.handle), record: result.record };
       } catch (error) {
         const failure = classifyProviderFailure(error);
-        await invalidate(request, connection.id);
+        // The host owns the failure record. A host that cannot record it has still failed
+        // closed: the call failed, and nothing is kept here for a later admission to inherit.
+        try {
+          await failures.recordFailure({
+            principal: request.principal,
+            workspace: request.workspace,
+            selectionId: request.selectionId,
+            selectionGeneration: observed.selectionGeneration,
+            observedGeneration: observed.hostGeneration,
+            code: failure,
+          });
+        } catch {
+          // Reported to nobody: a thrown message can carry a credential.
+        }
         return {
           ok: false,
-          record: { ...admitted.record, outcome: 'failed', reason: 'provider-failure', failure },
+          record: { ...result.record, outcome: 'failed', reason: 'provider-failure', failure },
         };
       }
     },

@@ -6,6 +6,7 @@ import {
   type AdmissionRequest,
   type AdmissionResult,
   type AdmissionSnapshot,
+  type FailureRecorder,
   type ModelConnection,
   type ProviderCapability,
 } from './index.ts';
@@ -13,6 +14,7 @@ import {
   createCountingCredentialReader,
   createFakeAdmissionAuthority,
   createFakeAuthority,
+  createFakeFailureRecorder,
   exampleAdmissionRequest,
   exampleAdmissionSnapshot,
   exampleCapability,
@@ -41,6 +43,10 @@ interface SetupOptions {
   readonly beforePolicyLookup?: (call: number) => Promise<void> | void;
   /** Runs after the credential read starts and before it returns. */
   readonly duringRead?: () => Promise<void> | void;
+  /** The host's failure record; share one across setups to model a host that outlives an object. */
+  readonly host?: ReturnType<typeof createFakeFailureRecorder>;
+  /** Replaces the recorder admission reports failures to. */
+  readonly failures?: FailureRecorder;
 }
 
 function setup(connections: readonly ModelConnection[], options: SetupOptions = {}) {
@@ -63,24 +69,38 @@ function setup(connections: readonly ModelConnection[], options: SetupOptions = 
   const credentials = createCountingCredentialReader(
     Object.fromEntries(connections.map((connection) => [connection.reference ?? '', secret])),
   );
+  const host = options.host ?? createFakeFailureRecorder();
   let policyCalls = 0;
-  const admission = createProviderAdmission({
-    authority: authority.port,
-    admission: {
-      lookup: async (request, connectionId) => {
-        policyCalls += 1;
-        await options.beforePolicyLookup?.(policyCalls);
-        return policy.port.lookup(request, connectionId);
+  /** A fresh admission object over the same host, authority and credential store. */
+  const create = () =>
+    createProviderAdmission({
+      authority: authority.port,
+      admission: {
+        lookup: async (request, connectionId) => {
+          policyCalls += 1;
+          await options.beforePolicyLookup?.(policyCalls);
+          const snapshot = await policy.port.lookup(request, connectionId);
+          if (snapshot === null) return null;
+          return {
+            ...snapshot,
+            blockedThroughGeneration: Math.max(
+              snapshot.blockedThroughGeneration,
+              host.blockedThrough(request.principal, request.workspace),
+            ),
+          };
+        },
       },
-    },
-    readCredential: async (reference) => {
-      const value = await credentials.readCredential(reference);
-      await options.duringRead?.();
-      return value;
-    },
-  });
-  return { authority, policy, credentials, admission };
+      failures: options.failures ?? host.recorder,
+      readCredential: async (reference) => {
+        const value = await credentials.readCredential(reference);
+        await options.duringRead?.();
+        return value;
+      },
+    });
+  return { authority, policy, credentials, host, create, admission: create() };
 }
+
+const noFailures: FailureRecorder = { recordFailure: async () => {} };
 
 function asDenied(result: AdmissionResult, reason: AdmissionReason, connection: ModelConnection) {
   expect(result.ok).toBe(false);
@@ -301,6 +321,7 @@ describe('eligibility is judged before any credential read (AC1)', () => {
           throw new Error(`policy store failed for ${secret}`);
         },
       },
+      failures: noFailures,
       readCredential: credentials.readCredential,
     });
     const result = await throwing.admit(keyConnection, exampleAdmissionRequest(keyConnection));
@@ -565,64 +586,156 @@ describe('a failed call never reaches another billing source (AC2)', () => {
     });
   }
 
-  it('closes the scope while the host generation is unknown and when the host cannot answer', async () => {
-    let failing = false;
-    const { admission, credentials } = setup([planConnection, keyConnection], {
-      beforePolicyLookup: () => {
-        if (failing) throw new Error(`policy store down for ${secret}`);
-      },
-    });
+  it('reports the failure to the host, with the generations it needs, before returning it', async () => {
+    const { admission, host } = setup([planConnection]);
     await admission.dispatch(planConnection, exampleAdmissionRequest(planConnection), async () => {
-      failing = true;
       throw new ProviderFailure('quota-exhausted');
     });
-    failing = false;
-    const result = await admission.dispatch(
+    expect(host.reports).toEqual([
+      {
+        principal: 'user-1',
+        workspace: 'workspace-1',
+        selectionId: 'selection-plan',
+        selectionGeneration: 1,
+        observedGeneration: 1,
+        code: 'quota-exhausted',
+      },
+    ]);
+  });
+
+  it('refuses the key pre-existing selection on a NEW admission object after a plan failure', async () => {
+    const { create, credentials } = setup([planConnection, keyConnection]);
+    const calls = { plan: 0, key: 0 };
+    await create().dispatch(planConnection, exampleAdmissionRequest(planConnection), async () => {
+      calls.plan += 1;
+      throw new ProviderFailure('quota-exhausted');
+    });
+    const result = await create().dispatch(
       keyConnection,
       exampleAdmissionRequest(keyConnection),
-      async () => 'never',
+      async () => {
+        calls.key += 1;
+      },
     );
-    expect(result.record.reason).toBe('selection-blocked');
-    expect(JSON.stringify(result)).not.toContain(secret);
+    expect(result.record).toMatchObject({ outcome: 'denied', reason: 'selection-blocked' });
+    expect(calls).toEqual({ plan: 1, key: 0 });
     expect(credentials.reads).toEqual(['vault/plan']);
   });
 
-  it('refuses a pre-existing selection that is admitted while the failure generation is being read', async () => {
-    let atFailure = false;
-    let concurrent: AdmissionResult | undefined;
-    const { admission, credentials } = setup([planConnection, keyConnection], {
-      beforePolicyLookup: async () => {
-        if (!atFailure) return;
-        atFailure = false;
-        concurrent = await admission.admit(keyConnection, exampleAdmissionRequest(keyConnection));
+  it('admits a selection above the blocked generation on the same and on a new object', async () => {
+    const { admission, create, policy, credentials } = setup([planConnection, keyConnection]);
+    await admission.dispatch(planConnection, exampleAdmissionRequest(planConnection), async () => {
+      throw new ProviderFailure('reauthorize');
+    });
+    policy.set(
+      'key',
+      exampleAdmissionSnapshot(keyConnection, {
+        selection: exampleSelection(keyConnection, {
+          selectionId: 'selection-key-2',
+          generation: 2,
+        }),
+        generation: 2,
+      }),
+    );
+    const request = exampleAdmissionRequest(keyConnection, { selectionId: 'selection-key-2' });
+    const sameObject = await admission.admit(keyConnection, request);
+    const newObject = await create().admit(keyConnection, request);
+    expect(sameObject.ok).toBe(true);
+    expect(newObject.ok).toBe(true);
+    expect(credentials.reads).toEqual(['vault/plan', 'vault/key', 'vault/key']);
+  });
+
+  it('returns the original failure and does not lock out when the host cannot record it', async () => {
+    const { admission, policy, credentials } = setup([planConnection, keyConnection], {
+      failures: {
+        recordFailure: async () => {
+          throw new Error(`host store failed for ${secret}`);
+        },
       },
     });
-    await admission.dispatch(planConnection, exampleAdmissionRequest(planConnection), async () => {
-      atFailure = true;
-      throw new ProviderFailure('quota-exhausted');
+    const failed = await admission.dispatch(
+      planConnection,
+      exampleAdmissionRequest(planConnection),
+      async () => {
+        throw new ProviderFailure('quota-exhausted');
+      },
+    );
+    expect(failed.record).toMatchObject({
+      outcome: 'failed',
+      reason: 'provider-failure',
+      failure: 'quota-exhausted',
     });
-    expect(concurrent?.ok).toBe(false);
-    expect(concurrent?.record.reason).toBe('selection-blocked');
-    expect(credentials.reads).toEqual(['vault/plan']);
-  });
-
-  it('leaves another principal and workspace scope untouched by a failure', async () => {
-    const other = exampleConnection({
-      id: 'other-key',
-      ownerId: 'user-2',
-      reference: 'vault/other',
-    });
-    const { admission, credentials } = setup([planConnection, other]);
-    await admission.dispatch(planConnection, exampleAdmissionRequest(planConnection), async () => {
-      throw new ProviderFailure('quota-exhausted');
-    });
-    const result = await admission.dispatch(
-      other,
-      exampleAdmissionRequest(other, { principal: 'user-2' }),
+    expect(JSON.stringify(failed)).not.toContain(secret);
+    // Nothing is retained: the next admission is decided by the host's fresh snapshot.
+    policy.set(
+      'key',
+      exampleAdmissionSnapshot(keyConnection, {
+        selection: exampleSelection(keyConnection, {
+          selectionId: 'selection-key-2',
+          generation: 2,
+        }),
+        generation: 2,
+      }),
+    );
+    const next = await admission.dispatch(
+      keyConnection,
+      exampleAdmissionRequest(keyConnection, { selectionId: 'selection-key-2' }),
       async () => 'ok',
     );
-    expect(result.ok).toBe(true);
-    expect(credentials.reads).toEqual(['vault/plan', 'vault/other']);
+    expect(next.ok).toBe(true);
+    expect(credentials.reads).toEqual(['vault/plan', 'vault/key']);
+  });
+
+  it('denies a selection whose generation equals the blocked generation and admits the next', async () => {
+    const equal = setup([keyConnection], { snapshots: { key: { blockedThroughGeneration: 1 } } });
+    asDenied(
+      await equal.admission.admit(keyConnection, exampleAdmissionRequest(keyConnection)),
+      'selection-blocked',
+      keyConnection,
+    );
+    expect(equal.credentials.reads).toEqual([]);
+    const above = setup([keyConnection], {
+      snapshots: {
+        key: {
+          blockedThroughGeneration: 1,
+          generation: 2,
+          selection: exampleSelection(keyConnection, { generation: 2 }),
+        },
+      },
+    });
+    const admitted = await above.admission.admit(
+      keyConnection,
+      exampleAdmissionRequest(keyConnection),
+    );
+    expect(admitted.ok).toBe(true);
+  });
+
+  it('keeps no failure record of its own when the host has none', async () => {
+    const { admission } = setup([keyConnection], { failures: noFailures });
+    await admission.dispatch(keyConnection, exampleAdmissionRequest(keyConnection), async () => {
+      throw new ProviderFailure('quota-exhausted');
+    });
+    // The host never recorded the failure, so the host's snapshot still admits: durability is the host's.
+    const again = await admission.admit(keyConnection, exampleAdmissionRequest(keyConnection));
+    expect(again.ok).toBe(true);
+  });
+
+  it('snapshots the connection before dispatching, so a caller mutation cannot redirect the report', async () => {
+    const connection = { ...planConnection };
+    const { admission, host } = setup([planConnection], {
+      duringRead: () => {
+        (connection as { id: string }).id = 'other';
+      },
+    });
+    const failed = await admission.dispatch(
+      connection,
+      exampleAdmissionRequest(planConnection),
+      async () => {
+        throw new ProviderFailure('transient');
+      },
+    );
+    expect(failed.record).toMatchObject({ connectionId: 'plan', failure: 'transient' });
+    expect(host.reports).toHaveLength(1);
   });
 
   it('uses its own billing source for a new explicit selection', async () => {
@@ -745,6 +858,34 @@ describe('authority changing during an asynchronous gap fails the final check (A
     const result = await admission.admit(keyConnection, exampleAdmissionRequest(keyConnection));
     asDenied(result, 'account-changed', keyConnection);
     expect(credentials.reads).toEqual(['vault/key']);
+  });
+
+  it('discards the credential when the host blocks the selection during the read', async () => {
+    let block = () => {};
+    const { admission, credentials, host } = setup([keyConnection], { duringRead: () => block() });
+    block = () => host.block('user-1', 'workspace-1', 1);
+    asDenied(
+      await admission.admit(keyConnection, exampleAdmissionRequest(keyConnection)),
+      'selection-blocked',
+      keyConnection,
+    );
+    expect(credentials.reads).toEqual(['vault/key']);
+  });
+
+  it('reads no credential when the host blocks the selection after the first lookup', async () => {
+    const holder: { block: () => void } = { block: () => {} };
+    const { admission, credentials, host } = setup([keyConnection], {
+      beforePolicyLookup: (call) => {
+        if (call === 2) holder.block();
+      },
+    });
+    holder.block = () => host.block('user-1', 'workspace-1', 1);
+    asDenied(
+      await admission.admit(keyConnection, exampleAdmissionRequest(keyConnection)),
+      'selection-blocked',
+      keyConnection,
+    );
+    expect(credentials.reads).toEqual([]);
   });
 
   it('discards the credential when the selection is revoked during the read', async () => {
@@ -919,6 +1060,7 @@ describe('authority changing during an asynchronous gap fails the final check (A
     const admission = createProviderAdmission({
       authority: authority.port,
       admission: policy.port,
+      failures: noFailures,
       readCredential: async () => {
         throw new Error(`vault failed for ${secret}`);
       },
