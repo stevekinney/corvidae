@@ -292,7 +292,7 @@ export function createFakeDaemon(): FakeDaemon {
   const connects: { mode: CodexConnectMode; billing: CodexBilling }[] = [];
   homeCounter += 1;
   const runtime = createCodexRuntime<FakeClient>({
-    home: join(tmpdir(), `operative-codex-fake-home-${process.pid}-${homeCounter}`),
+    home: join(tmpdir(), `operative-codex-fake-home-${crypto.randomUUID()}-${homeCounter}`),
     identify: async () => daemon.identity,
     connect: async (mode, _approvals, identity) => {
       connects.push({ mode, billing: identity.billing });
