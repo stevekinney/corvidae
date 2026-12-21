@@ -1,0 +1,349 @@
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  createCodexModelCatalog,
+  createCodexModelStore,
+  listCodexModels,
+  parseCodexModelCatalog,
+  type CodexCatalogIdentity,
+  type CodexModelSource,
+} from './host-catalog.ts';
+import type { ModelListResponse } from './protocol/v2/ModelListResponse.ts';
+import { PINNED_CODEX_VERSION } from './version.ts';
+
+let directory: string;
+let file: string;
+
+beforeEach(async () => {
+  directory = await mkdtemp(join(tmpdir(), 'codex-catalog-'));
+  file = join(directory, 'models.json');
+});
+
+afterEach(async () => {
+  await rm(directory, { recursive: true, force: true });
+});
+
+const identity: CodexCatalogIdentity = {
+  account: 'account-alpha',
+  billing: 'plan-token',
+  executableVersion: PINNED_CODEX_VERSION,
+};
+const alpha = [{ model: 'gpt-alpha', displayName: 'Alpha' }];
+
+function model(id: string, hidden = false): ModelListResponse['data'][number] {
+  return { id, model: id, displayName: id.toUpperCase(), hidden } as never;
+}
+
+function page(ids: string[], nextCursor: string | null, hidden: string[] = []): ModelListResponse {
+  return {
+    data: [...ids.map((id) => model(id)), ...hidden.map((id) => model(id, true))],
+    nextCursor,
+  };
+}
+
+test('a saved catalog is selected only for exactly the account, release and billing it was saved for', async () => {
+  const store = createCodexModelStore(file);
+  expect(await store.write(identity, alpha)).toBe(true);
+  expect(await store.read(identity)).toEqual(alpha);
+  // A second store on the same file reads the same state: the file is the owner, not the object.
+  expect(await createCodexModelStore(file).read(identity)).toEqual(alpha);
+  // One field differs at a time, each with a distinct value.
+  expect(await store.read({ ...identity, account: 'account-beta' })).toBeUndefined();
+  expect(await store.read({ ...identity, billing: 'api-key' })).toBeUndefined();
+  expect(await createCodexModelStore(file, '0.0.1').read(identity)).toBeUndefined();
+  expect(
+    await createCodexModelStore(file, '0.0.1').read({ ...identity, executableVersion: '0.0.1' }),
+  ).toBeUndefined();
+});
+
+test('an unknown identity reads nothing and writes nothing', async () => {
+  const store = createCodexModelStore(file);
+  for (const unknown of [
+    { ...identity, account: undefined },
+    { ...identity, account: '' },
+    { ...identity, billing: undefined },
+    { ...identity, executableVersion: undefined },
+    { ...identity, executableVersion: '0.0.1' },
+  ]) {
+    expect(await store.write(unknown, alpha)).toBe(false);
+  }
+  expect(await readdir(directory)).toEqual([]);
+  await store.write(identity, alpha);
+  expect(await store.read({ ...identity, account: undefined })).toBeUndefined();
+});
+
+test('a rewrite for another account replaces the earlier entry, so the earlier account selects nothing', async () => {
+  const store = createCodexModelStore(file);
+  await store.write(identity, alpha);
+  await store.write({ ...identity, account: 'account-beta' }, [
+    { model: 'gpt-beta', displayName: 'Beta' },
+  ]);
+  expect(await store.read(identity)).toBeUndefined();
+  expect(await store.read({ ...identity, account: 'account-beta' })).toEqual([
+    { model: 'gpt-beta', displayName: 'Beta' },
+  ]);
+  expect(await readdir(directory)).toEqual(['models.json']);
+});
+
+test('the file holds no account label in the clear', async () => {
+  await createCodexModelStore(file).write(identity, alpha);
+  const text = await readFile(file, 'utf8');
+  expect(text).not.toContain('account-alpha');
+  expect(JSON.parse(text)).toMatchObject({ release: PINNED_CODEX_VERSION, billing: 'plan-token' });
+});
+
+test('malformed, truncated and contradictory catalog files select nothing', async () => {
+  const store = createCodexModelStore(file);
+  await store.write(identity, alpha);
+  const good = await readFile(file, 'utf8');
+  const parsed = JSON.parse(good) as Record<string, unknown>;
+  const variants: string[] = [
+    '',
+    good.slice(0, good.length - 7),
+    'null',
+    '[]',
+    JSON.stringify({ ...parsed, extra: 1 }),
+    JSON.stringify({ ...parsed, billing: 'other' }),
+    JSON.stringify({ ...parsed, account: 'not-a-digest' }),
+    JSON.stringify({ ...parsed, release: 7 }),
+    JSON.stringify({ ...parsed, models: 'gpt' }),
+    JSON.stringify({ ...parsed, models: [{ model: 'a', displayName: 'A', extra: true }] }),
+    JSON.stringify({ ...parsed, models: [{ model: '', displayName: 'A' }] }),
+    JSON.stringify({ ...parsed, models: [{ model: 'a' }] }),
+    // The same model twice under two names contradicts itself.
+    JSON.stringify({
+      ...parsed,
+      models: [
+        { model: 'a', displayName: 'First' },
+        { model: 'a', displayName: 'Second' },
+      ],
+    }),
+  ];
+  for (const variant of variants) {
+    await writeFile(file, variant);
+    expect(parseCodexModelCatalog(variant)).toBeUndefined();
+    expect(await store.read(identity)).toBeUndefined();
+  }
+  await rm(file);
+  expect(await store.read(identity)).toBeUndefined();
+});
+
+test('listing follows every page, skips hidden models and refuses a repeated cursor', async () => {
+  const pages = new Map([
+    [undefined, page(['a'], 'next', ['secret'])],
+    ['next', page(['b'], null)],
+  ]);
+  expect(
+    await listCodexModels({ listModels: async (cursor) => pages.get(cursor) ?? page([], null) }),
+  ).toEqual([
+    { model: 'a', displayName: 'A' },
+    { model: 'b', displayName: 'B' },
+  ]);
+  const loop = await rejectionOf(listCodexModels({ listModels: async () => page(['a'], 'same') }));
+  expect((loop as Error).message).toBe('Codex repeated a model list page.');
+  const controller = new AbortController();
+  controller.abort(new Error('cancelled'));
+  expect(
+    await rejectionOf(
+      listCodexModels({ listModels: async () => page([], null) }, controller.signal),
+    ),
+  ).toBe(controller.signal.reason);
+});
+
+interface Fixture {
+  readonly clients: FakeSource[];
+  readonly connected: unknown[];
+  current: CodexCatalogIdentity;
+  /** Holds each source's first page until released. */
+  gate: PromiseWithResolvers<void> | undefined;
+}
+
+class FakeSource implements CodexModelSource {
+  closes = 0;
+  constructor(
+    readonly fixture: Fixture,
+    readonly ids: string[],
+  ) {}
+  async listModels(): Promise<ModelListResponse> {
+    await this.fixture.gate?.promise;
+    if (this.closes > 0) throw new Error('closed');
+    return page(this.ids, null);
+  }
+  async close(): Promise<void> {
+    this.closes += 1;
+  }
+}
+
+function catalogFixture(ids: string[] = ['gpt-alpha']) {
+  const fixture: Fixture = { clients: [], connected: [], current: identity, gate: undefined };
+  const catalog = createCodexModelCatalog({
+    file,
+    identify: async () => fixture.current,
+    connect: async (resolved) => {
+      fixture.connected.push(resolved);
+      const source = new FakeSource(fixture, ids);
+      fixture.clients.push(source);
+      return source;
+    },
+  });
+  return { fixture, catalog };
+}
+
+test('a refresh saves the catalog, reports the release and billing, and closes its client', async () => {
+  const { fixture, catalog } = catalogFixture();
+  expect(await catalog.restore()).toEqual({ status: 'unavailable', models: [] });
+  const result = await catalog.refresh();
+  expect(result).toEqual({
+    status: 'fresh',
+    models: [{ model: 'gpt-alpha', displayName: 'GPT-ALPHA' }],
+    release: PINNED_CODEX_VERSION,
+    executableVersion: PINNED_CODEX_VERSION,
+    billing: 'plan-token',
+  });
+  expect(fixture.clients.map((client) => client.closes)).toEqual([1]);
+  expect((await catalog.select('gpt-alpha'))?.displayName).toBe('GPT-ALPHA');
+  expect((await catalog.restore()).status).toBe('cached');
+});
+
+test('a refresh for an unknown or incompatible identity connects nothing', async () => {
+  const { fixture, catalog } = catalogFixture();
+  for (const unknown of [
+    { ...identity, executableVersion: '0.0.1' },
+    { ...identity, executableVersion: undefined },
+    { ...identity, billing: undefined },
+    { ...identity, account: undefined },
+  ]) {
+    fixture.current = unknown;
+    expect(await catalog.refresh()).toEqual({ status: 'unavailable', models: [] });
+  }
+  expect(fixture.connected).toEqual([]);
+  expect(await readdir(directory)).toEqual([]);
+});
+
+test('models saved for another account, billing mode or release never select, even after a restore', async () => {
+  const { fixture, catalog } = catalogFixture();
+  await catalog.refresh();
+  fixture.current = { ...identity, account: 'account-beta' };
+  expect(await catalog.select('gpt-alpha')).toBeUndefined();
+  expect((await catalog.restore()).status).toBe('unavailable');
+  fixture.current = { ...identity, billing: 'api-key' };
+  expect(await catalog.select('gpt-alpha')).toBeUndefined();
+  fixture.current = identity;
+  expect((await catalog.select('gpt-alpha'))?.model).toBe('gpt-alpha');
+  // A new catalog object on the same file agrees with the file, not with the first object.
+  const other = createCodexModelCatalog({
+    file,
+    release: '0.0.1',
+    identify: async () => ({ ...identity, executableVersion: '0.0.1' }),
+    connect: async () => {
+      throw new Error('must not connect');
+    },
+  });
+  expect(await other.select('gpt-alpha')).toBeUndefined();
+});
+
+test('a refresh whose account changes while it lists saves nothing', async () => {
+  const { fixture, catalog } = catalogFixture();
+  fixture.gate = Promise.withResolvers<void>();
+  const refreshing = catalog.refresh();
+  await waitUntil(() => fixture.clients.length === 1, { message: 'the refresh to connect' });
+  fixture.current = { ...identity, account: 'account-beta' };
+  fixture.gate.resolve();
+  expect(await refreshing).toEqual({ status: 'stale', models: [] });
+  expect(await readdir(directory)).toEqual([]);
+  expect(fixture.clients[0]?.closes).toBe(1);
+  fixture.current = identity;
+  expect(await catalog.select('gpt-alpha')).toBeUndefined();
+});
+
+test('a refresh whose billing mode changes while it lists saves nothing', async () => {
+  const { fixture, catalog } = catalogFixture();
+  fixture.gate = Promise.withResolvers<void>();
+  const refreshing = catalog.refresh();
+  await waitUntil(() => fixture.clients.length === 1, { message: 'the refresh to connect' });
+  fixture.current = { ...identity, billing: 'api-key' };
+  fixture.gate.resolve();
+  expect((await refreshing).status).toBe('stale');
+  expect(await readdir(directory)).toEqual([]);
+});
+
+test('concurrent refreshes for one identity share one client; another identity gets its own', async () => {
+  const { fixture, catalog } = catalogFixture();
+  fixture.gate = Promise.withResolvers<void>();
+  const first = catalog.refresh();
+  const second = catalog.refresh();
+  await waitUntil(() => fixture.clients.length >= 1, { message: 'the refresh to connect' });
+  fixture.gate.resolve();
+  expect((await first).status).toBe('fresh');
+  expect((await second).status).toBe('fresh');
+  expect(fixture.connected).toHaveLength(1);
+});
+
+test('cancelling the only caller closes the client and saves nothing', async () => {
+  const { fixture, catalog } = catalogFixture();
+  fixture.gate = Promise.withResolvers<void>();
+  const controller = new AbortController();
+  const refreshing = rejectionOf(catalog.refresh({ signal: controller.signal }));
+  await waitUntil(() => fixture.clients.length === 1, { message: 'the refresh to connect' });
+  controller.abort();
+  const error = await refreshing;
+  expect((error as Error).name).toBe('AbortError');
+  await waitUntil(() => (fixture.clients[0]?.closes ?? 0) >= 1, { message: 'the client to close' });
+  fixture.gate.resolve();
+  expect(await readdir(directory)).toEqual([]);
+  // A new refresh starts a new client rather than joining the cancelled one.
+  fixture.gate = undefined;
+  expect((await catalog.refresh()).status).toBe('fresh');
+  expect(fixture.clients).toHaveLength(2);
+});
+
+test('cancelling one of two callers leaves the other running to completion', async () => {
+  const { fixture, catalog } = catalogFixture();
+  fixture.gate = Promise.withResolvers<void>();
+  const controller = new AbortController();
+  const cancelled = rejectionOf(catalog.refresh({ signal: controller.signal }));
+  const staying = catalog.refresh();
+  await waitUntil(() => fixture.clients.length === 1, { message: 'the refresh to connect' });
+  controller.abort();
+  expect((await cancelled) as Error).toBeInstanceOf(Error);
+  expect(fixture.clients[0]?.closes).toBe(0);
+  fixture.gate.resolve();
+  expect((await staying).status).toBe('fresh');
+  expect(fixture.connected).toHaveLength(1);
+});
+
+test('a refresh cancelled before it starts connects nothing', async () => {
+  const { fixture, catalog } = catalogFixture();
+  const controller = new AbortController();
+  controller.abort();
+  expect(
+    (await rejectionOf(catalog.refresh({ signal: controller.signal }))) as Error,
+  ).toBeInstanceOf(Error);
+  expect(fixture.connected).toEqual([]);
+});
+
+test('a client that fails while listing is closed and the failure reaches the caller', async () => {
+  const fixture: Fixture = { clients: [], connected: [], current: identity, gate: undefined };
+  const failure = new Error('the child exited');
+  const catalog = createCodexModelCatalog({
+    file,
+    identify: async () => identity,
+    connect: async () => {
+      const source = new FakeSource(fixture, []);
+      source.listModels = async () => {
+        throw failure;
+      };
+      fixture.clients.push(source);
+      return source;
+    },
+  });
+  expect(await rejectionOf(catalog.refresh())).toBe(failure);
+  expect(fixture.clients[0]?.closes).toBe(1);
+  expect(await readdir(directory)).toEqual([]);
+  expect((await rejectionOf(catalog.refresh())) as Error).toBe(failure);
+});

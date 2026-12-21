@@ -1,0 +1,288 @@
+/**
+ * The host helpers against real child processes: a throwaway `codex` shell script that logs every
+ * argument it receives, and the scripted fake App Server. Each scenario waits on conditions, never
+ * on time, and uses no installed Codex and no account.
+ */
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { expect } from 'bun:test';
+import { chmod, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import type { CodexAppServerClient } from './client.ts';
+import type { CodexCredential } from './credential.ts';
+import { everythingShown, leaksPartOf } from './error-text.test-support.ts';
+import { CodexProcessExitedError } from './errors.ts';
+import { startFakeClient } from './fake-client.test-support.ts';
+import {
+  createCodexModelCatalog,
+  type CodexCatalogIdentity,
+  type CodexModelSource,
+} from './host-catalog.ts';
+import { locateCodexExecutable, requirePinnedCodex } from './host-executable.ts';
+import { createCodexActiveTurns, createCodexHostLifecycle } from './host-lifecycle.ts';
+import { reportScenarios, scenario } from './scenario.test-support.ts';
+import { withTemporaryDirectory } from './test-environment-configuration.ts';
+import { PINNED_CODEX_VERSION } from './version.ts';
+
+const SENTINEL = 'sentinel-token-7e3a91d4c2b8';
+
+const identity: CodexCatalogIdentity = {
+  account: 'account-alpha',
+  billing: 'plan-token',
+  executableVersion: PINNED_CODEX_VERSION,
+};
+
+const credential: CodexCredential = { kind: 'plan-token', token: () => SENTINEL };
+
+function isAlive(pid: number | undefined): boolean {
+  if (pid === undefined) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/** A `codex` stand-in that appends its arguments to `log` and answers `--version` with `version`. */
+async function writeFakeBinary(
+  path: string,
+  log: string,
+  version: string,
+  mode = 0o755,
+): Promise<void> {
+  await writeFile(
+    path,
+    `#!/bin/sh\necho "$*" >> '${log}'\n[ "$1" = "--version" ] && echo "codex-cli ${version}"\nexit 0\n`,
+  );
+  await chmod(path, mode);
+}
+
+async function logOf(log: string): Promise<string[]> {
+  try {
+    return (await readFile(log, 'utf8')).trim().split('\n');
+  } catch {
+    return [];
+  }
+}
+
+await scenario(
+  'an installed pinned binary is found by running only --version; nothing else is executed or installed',
+  async ({ scratch }) => {
+    const log = join(scratch, 'calls.log');
+    const pinned = join(scratch, 'pinned-codex');
+    const old = join(scratch, 'old-codex');
+    await writeFakeBinary(pinned, log, PINNED_CODEX_VERSION);
+    await writeFakeBinary(old, log, '0.1.0');
+
+    const found = await locateCodexExecutable({ candidates: [pinned] });
+    expect(found).toEqual({ status: 'ready', executable: pinned, version: PINNED_CODEX_VERSION });
+    expect(requirePinnedCodex(found).executable).toBe(pinned);
+    expect(await logOf(log)).toEqual(['--version']);
+    expect((await readdir(scratch)).sort()).toEqual(['calls.log', 'old-codex', 'pinned-codex']);
+
+    const incompatible = await locateCodexExecutable({ candidates: [old] });
+    expect(incompatible).toEqual({ status: 'incompatible', executable: old, version: '0.1.0' });
+    expect(() => requirePinnedCodex(incompatible)).toThrow('not the pinned release');
+    // Probed again: still only `--version`, never `app-server`.
+    expect(await logOf(log)).toEqual(['--version', '--version']);
+  },
+);
+
+await scenario('a missing or non-executable candidate is never run', async ({ scratch }) => {
+  const log = join(scratch, 'calls.log');
+  const unexecutable = join(scratch, 'unexecutable-codex');
+  await writeFakeBinary(unexecutable, log, PINNED_CODEX_VERSION, 0o644);
+  const resolution = await locateCodexExecutable({
+    candidates: [join(scratch, 'absent-codex'), unexecutable],
+  });
+  expect(resolution).toEqual({ status: 'missing' });
+  expect(() => requirePinnedCodex(resolution)).toThrow('not installed');
+  expect(await logOf(log)).toEqual([]);
+});
+
+await scenario(
+  'a refresh on a real client saves the catalog, and the credential reaches no argument, diagnostic, cache or error',
+  async ({ scratch, start }) => {
+    const cache = join(scratch, 'codex', 'models.json');
+    const diagnostics: unknown[] = [];
+    const clients: CodexAppServerClient[] = [];
+    const catalog = createCodexModelCatalog({
+      file: cache,
+      identify: async () => identity,
+      connect: async () => {
+        const { client } = await start({
+          credential,
+          onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
+        });
+        clients.push(client);
+        return client;
+      },
+    });
+    const result = await catalog.refresh();
+    expect(result).toMatchObject({
+      status: 'fresh',
+      billing: 'plan-token',
+      models: [{ model: 'gpt-5', displayName: 'GPT-5' }],
+    });
+    expect((await catalog.select('gpt-5'))?.displayName).toBe('GPT-5');
+    expect(await readdir(join(scratch, 'codex'))).toEqual(['models.json']);
+
+    // A second client on the same credential shows what a child is given.
+    const { client: probe, diagnostics: probeDiagnostics } = await start({ credential });
+    const { arguments: argumentList } = await probe.request<{ arguments: string[] }>(
+      'fake/arguments',
+    );
+    await probe.request('fake/stderr', { text: `leaking ${SENTINEL}\n` });
+    const failure = await rejectionOf(probe.request('fake/exit'));
+    const shown = [
+      await readFile(cache, 'utf8'),
+      JSON.stringify(argumentList),
+      JSON.stringify(diagnostics),
+      JSON.stringify(probeDiagnostics),
+      everythingShown(failure),
+    ].join('\n');
+    expect(shown).not.toContain(SENTINEL);
+    expect(leaksPartOf(shown, SENTINEL)).toBe(false);
+    expect(failure).toBeInstanceOf(CodexProcessExitedError);
+    expect((failure as CodexProcessExitedError).standardErrorTail).toContain('[redacted]');
+  },
+);
+
+await scenario(
+  'a child that exits during a refresh fails it, leaves no child or home, and saves nothing',
+  async ({ scratch }) => {
+    await withTemporaryDirectory(scratch, async () => {
+      const cache = join(scratch, 'keep', 'models.json');
+      let pid: number | undefined;
+      const catalog = createCodexModelCatalog({
+        file: cache,
+        identify: async () => identity,
+        connect: async (): Promise<CodexModelSource> => {
+          const { client } = await startFakeClient({ credential });
+          pid = client.processId;
+          return {
+            close: () => client.close(),
+            listModels: () => client.request('fake/exit'),
+          };
+        },
+      });
+      const error = await rejectionOf(catalog.refresh());
+      expect(error).toBeInstanceOf(CodexProcessExitedError);
+      expect(everythingShown(error)).not.toContain(SENTINEL);
+      await waitUntil(() => !isAlive(pid), { message: 'the child to be gone' });
+      expect((await readdir(scratch)).filter((name) => name !== 'keep')).toEqual([]);
+      expect(await readdir(scratch)).not.toContain('keep');
+    });
+  },
+);
+
+await scenario(
+  'cancelling a refresh while the model list is pending ends the child and removes its home',
+  async ({ scratch }) => {
+    await withTemporaryDirectory(scratch, async () => {
+      const log = join(scratch, 'received.log');
+      const cache = join(scratch, 'keep', 'models.json');
+      let pid: number | undefined;
+      const catalog = createCodexModelCatalog({
+        file: cache,
+        identify: async () => identity,
+        connect: async () => {
+          const { client } = await startFakeClient({
+            credential,
+            logPath: log,
+            unanswered: ['model/list'],
+            // Only the cancellation can end this request, never the client's own time limit.
+            requestTimeoutMilliseconds: 24 * 60 * 60 * 1000,
+          });
+          pid = client.processId;
+          return client;
+        },
+      });
+      const controller = new AbortController();
+      const refreshing = rejectionOf(catalog.refresh({ signal: controller.signal }));
+      await waitUntil(async () => (await logOf(log)).includes('model/list'), {
+        message: 'the model list request to reach the child',
+      });
+      controller.abort();
+      expect(((await refreshing) as Error).name).toBe('AbortError');
+      await waitUntil(() => !isAlive(pid), { message: 'the child to be gone' });
+      await waitUntil(
+        async () => (await readdir(scratch)).every((name) => name === 'received.log'),
+        {
+          message: 'the temporary home to be removed',
+        },
+      );
+      await expect(readFile(cache)).rejects.toThrow();
+    });
+  },
+);
+
+await scenario(
+  'disconnecting with a turn running ends the turn once, the child, and the home',
+  async ({ scratch }) => {
+    await withTemporaryDirectory(scratch, async () => {
+      const turns = createCodexActiveTurns();
+      const clients: CodexAppServerClient[] = [];
+      const lifecycle = createCodexHostLifecycle({
+        identify: async () => identity,
+        turns,
+        connect: async () => {
+          const { client } = await startFakeClient({ credential });
+          clients.push(client);
+          return client;
+        },
+      });
+      const client = await lifecycle.connect();
+      const thread = await client.startThread();
+      const turn = await thread.startTurn('hold');
+      const tracked = turns.track(turn);
+      const pid = client.processId;
+      expect(turns.active(thread.id)).toHaveLength(1);
+
+      await lifecycle.disconnect(async () => 'stopped');
+
+      expect(await tracked.settled).toEqual({ kind: 'ended', reason: 'disconnected' });
+      expect(turns.active()).toEqual([]);
+      await waitUntil(() => !isAlive(pid), { message: 'the child to be gone' });
+      expect(await readdir(scratch)).toEqual([]);
+      expect(lifecycle.liveConnections).toBe(0);
+    });
+  },
+);
+
+await scenario(
+  'a turn whose child exits resumes its original thread on a new client and ends when the server has no such turn',
+  async ({ scratch }) => {
+    const home = join(scratch, 'home');
+    await mkdir(home);
+    const log = join(scratch, 'received.log');
+    const turns = createCodexActiveTurns();
+    const first = (await startFakeClient({ codexHome: home, credential, logPath: log })).client;
+    const thread = await first.startThread();
+    const turn = await thread.startTurn('hold');
+    const tracked = turns.track(turn);
+    const pid = first.processId;
+    // Another thread's turn on the same client; only the exited child's turns are asked about.
+    expect(await rejectionOf(first.request('fake/exit'))).toBeInstanceOf(CodexProcessExitedError);
+    await waitUntil(() => !isAlive(pid), { message: 'the first child to be gone' });
+    await waitUntil(() => turns.active(thread.id).length === 1, {
+      message: 'the turn to be listed',
+    });
+
+    const second = (await startFakeClient({ codexHome: home, credential, logPath: log })).client;
+    try {
+      await turns.recover(second);
+      expect(await tracked.settled).toMatchObject({ kind: 'ended', reason: 'not-resumable' });
+      expect(await logOf(log)).toContain('thread/resume');
+      expect(second.processId).not.toBe(pid);
+    } finally {
+      await second.close();
+      await first.close();
+    }
+    expect((await readdir(home)).sort()).toEqual(['rollouts', 'threads']);
+  },
+);
+
+reportScenarios();

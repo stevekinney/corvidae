@@ -17,6 +17,7 @@ export {
   CodexBinaryNotFoundError,
   CodexClientClosedError,
   CodexCredentialError,
+  CodexHostUnavailableError,
   CodexLineLimitError,
   CodexProcessExitedError,
   CodexRequestError,
@@ -25,6 +26,44 @@ export {
   CodexStartError,
   CodexVersionError,
 } from './errors.ts';
+export { readCodexAccount, readCodexRateLimits } from './host-account.ts';
+export type { CodexReading } from './host-account.ts';
+export {
+  createCodexModelCatalog,
+  createCodexModelStore,
+  listCodexModels,
+  parseCodexModelCatalog,
+} from './host-catalog.ts';
+export type {
+  CodexBilling,
+  CodexCatalogIdentity,
+  CodexCatalogResult,
+  CodexModelCatalog,
+  CodexModelCatalogOptions,
+  CodexModelChoice,
+  CodexModelSource,
+  CodexModelStore,
+} from './host-catalog.ts';
+export {
+  locateCodexExecutable,
+  parseCodexVersionOutput,
+  probeCodexVersion,
+  requirePinnedCodex,
+} from './host-executable.ts';
+export type { CodexExecutableResolution, LocateCodexExecutableOptions } from './host-executable.ts';
+export { createCodexActiveTurns, createCodexHostLifecycle } from './host-lifecycle.ts';
+export type {
+  CodexActiveTurns,
+  CodexConnectMode,
+  CodexConnectRequest,
+  CodexHostLifecycle,
+  CodexHostLifecycleOptions,
+  CodexLifecycleClient,
+  CodexTurnOutcome,
+  PendingApproval,
+  TrackableTurn,
+  TrackedTurn,
+} from './host-lifecycle.ts';
 export {
   connectManagedCodex,
   stopManagedCodex,

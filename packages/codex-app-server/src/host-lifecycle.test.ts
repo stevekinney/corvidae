@@ -1,0 +1,390 @@
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { expect, test } from 'bun:test';
+
+import type { CodexApprovalHandlers } from './approvals.ts';
+import { CodexHostUnavailableError } from './errors.ts';
+import type { CodexCatalogIdentity } from './host-catalog.ts';
+import {
+  createCodexActiveTurns,
+  createCodexHostLifecycle,
+  type CodexConnectMode,
+  type CodexLifecycleClient,
+  type TrackableTurn,
+} from './host-lifecycle.ts';
+import { PINNED_CODEX_VERSION } from './version.ts';
+
+const ready: CodexCatalogIdentity = {
+  account: 'account-alpha',
+  billing: 'plan-token',
+  executableVersion: PINNED_CODEX_VERSION,
+};
+
+class FakeClient implements CodexLifecycleClient {
+  readonly closed: Promise<void>;
+  closes = 0;
+  readonly #finish: () => void;
+  constructor() {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.closed = promise;
+    this.#finish = resolve;
+  }
+  async close(): Promise<void> {
+    this.closes += 1;
+    this.#finish();
+  }
+  /** The child ends by itself. */
+  exit(): void {
+    this.#finish();
+  }
+}
+
+function lifecycleFixture(turns = createCodexActiveTurns()) {
+  const calls: { mode: CodexConnectMode; billing: string }[] = [];
+  const clients: FakeClient[] = [];
+  const state = { identity: ready, gate: undefined as PromiseWithResolvers<void> | undefined };
+  const lifecycle = createCodexHostLifecycle({
+    identify: async () => state.identity,
+    turns,
+    connect: async (mode, identity) => {
+      calls.push({ mode, billing: identity.billing });
+      await state.gate?.promise;
+      const client = new FakeClient();
+      clients.push(client);
+      return client;
+    },
+  });
+  return { lifecycle, calls, clients, state, turns };
+}
+
+test('the first connection starts the daemon, overlapping ones reuse it, and a closed one frees the slot', async () => {
+  const { lifecycle, calls, clients } = lifecycleFixture();
+  const [first, second] = await Promise.all([lifecycle.connect(), lifecycle.connect()]);
+  expect(calls.map((call) => call.mode)).toEqual(['start', 'reuse']);
+  expect(lifecycle.liveConnections).toBe(2);
+  await first.close();
+  await second.close();
+  await waitUntil(() => lifecycle.liveConnections === 0, { message: 'both clients to close' });
+  await lifecycle.connect();
+  expect(calls.map((call) => call.mode)).toEqual(['start', 'reuse', 'start']);
+  await lifecycle.connect({ reattach: true });
+  expect(calls.at(-1)?.mode).toBe('reattach');
+  expect(clients).toHaveLength(4);
+});
+
+test('a child that exits by itself frees its slot', async () => {
+  const { lifecycle, clients } = lifecycleFixture();
+  await lifecycle.connect();
+  clients[0]?.exit();
+  await waitUntil(() => lifecycle.liveConnections === 0, { message: 'the exit to be seen' });
+});
+
+test('connections run one at a time, in call order', async () => {
+  const { lifecycle, calls, state } = lifecycleFixture();
+  state.gate = Promise.withResolvers<void>();
+  const first = lifecycle.connect();
+  const second = lifecycle.connect();
+  await waitUntil(() => calls.length === 1, { message: 'the first connection to start' });
+  // The second has not reached `connect` while the first is held.
+  expect(calls).toHaveLength(1);
+  state.gate.resolve();
+  await Promise.all([first, second]);
+  expect(calls.map((call) => call.mode)).toEqual(['start', 'reuse']);
+});
+
+test('a wrong release, no credential, or a changed account or billing mode spawns nothing', async () => {
+  const { lifecycle, calls, state } = lifecycleFixture();
+  const refusals: [CodexCatalogIdentity, Parameters<typeof lifecycle.connect>[0], string][] = [
+    [{ ...ready, executableVersion: undefined }, {}, 'executable-missing'],
+    [{ ...ready, executableVersion: '0.1.0' }, {}, 'version-mismatch'],
+    [{ ...ready, billing: undefined }, {}, 'unavailable'],
+    [{ ...ready, billing: 'api-key' }, { billedTo: 'plan-token' }, 'identity-changed'],
+    [{ ...ready, account: 'account-beta' }, { account: 'account-alpha' }, 'identity-changed'],
+  ];
+  for (const [identity, request, reason] of refusals) {
+    state.identity = identity;
+    const error = await rejectionOf(lifecycle.connect(request));
+    expect(error).toBeInstanceOf(CodexHostUnavailableError);
+    expect((error as CodexHostUnavailableError).reason).toBe(reason);
+  }
+  expect(calls).toEqual([]);
+  // Unknown account on either side is not a change: an environment credential has none.
+  state.identity = { ...ready, account: undefined };
+  await lifecycle.connect({ billedTo: 'plan-token' });
+  expect(calls).toHaveLength(1);
+});
+
+test('the request is read when connect is called, not when it runs', async () => {
+  const { lifecycle, calls, state } = lifecycleFixture();
+  state.gate = Promise.withResolvers<void>();
+  const holding = lifecycle.connect();
+  await waitUntil(() => calls.length === 1, { message: 'the first connection to start' });
+  const request = { billedTo: 'plan-token' as const };
+  const queued = lifecycle.connect(request);
+  (request as { billedTo: string }).billedTo = 'api-key';
+  state.gate.resolve();
+  await holding;
+  // Had the request been read late, 'api-key' would not match the plan credential and this would reject.
+  expect(await queued).toBeInstanceOf(FakeClient);
+});
+
+test('disconnect refuses new connections, closes every live client, then stops, and ends open turns once', async () => {
+  const turns = createCodexActiveTurns();
+  const { lifecycle, clients, calls } = lifecycleFixture(turns);
+  const client = await lifecycle.connect();
+  const never = Promise.withResolvers<unknown>();
+  const tracked = turns.track({ id: 'turn-1', threadId: 'thread-1', result: never.promise });
+  const order: string[] = [];
+  const stopping = lifecycle.disconnect(async () => {
+    order.push(`stop with ${clients[0]?.closes} close`);
+    return 'stopped';
+  });
+  const refused = await rejectionOf(lifecycle.connect());
+  expect((refused as CodexHostUnavailableError).reason).toBe('disconnecting');
+  expect(await stopping).toBe('stopped');
+  expect(order).toEqual(['stop with 1 close']);
+  expect(await tracked.settled).toEqual({ kind: 'ended', reason: 'disconnected' });
+  expect(calls).toHaveLength(1);
+  expect(client).toBe(clients[0]!);
+  // The turn rejecting afterwards cannot settle it a second time.
+  never.reject(new Error('closed'));
+  expect(turns.active()).toEqual([]);
+  // New work is accepted again once the disconnect is done.
+  await lifecycle.connect();
+  expect(calls).toHaveLength(2);
+});
+
+test('disconnect waits for a connection under way, and a failed stop still ends the turns and reopens', async () => {
+  const turns = createCodexActiveTurns();
+  const { lifecycle, calls, state, clients } = lifecycleFixture(turns);
+  state.gate = Promise.withResolvers<void>();
+  const connecting = lifecycle.connect();
+  await waitUntil(() => calls.length === 1, { message: 'the connection to start' });
+  const tracked = turns.track({
+    id: 'turn-1',
+    threadId: 'thread-1',
+    result: new Promise(() => undefined),
+  });
+  // A connection still queued behind the one under way is refused: the disconnect stops new work.
+  const queued = rejectionOf(lifecycle.connect());
+  const failure = new Error('the daemon would not stop');
+  const stopping = rejectionOf(
+    lifecycle.disconnect(async () => {
+      throw failure;
+    }),
+  );
+  state.gate.resolve();
+  await connecting;
+  expect(await stopping).toBe(failure);
+  expect(((await queued) as CodexHostUnavailableError).reason).toBe('disconnecting');
+  expect(calls).toHaveLength(1);
+  // The connection that was under way was closed by the disconnect, not left behind.
+  expect(clients[0]?.closes).toBe(1);
+  expect(await tracked.settled).toMatchObject({ kind: 'ended', reason: 'disconnected' });
+  state.gate = undefined;
+  await lifecycle.connect();
+});
+
+function turnOf(threadId: string, id: string) {
+  const result = Promise.withResolvers<unknown>();
+  const turn: TrackableTurn & { finish(value: unknown): void; lose(): void } = {
+    id,
+    threadId,
+    result: result.promise,
+    finish: result.resolve,
+    lose: () => result.reject(new Error('the client closed')),
+  };
+  return turn;
+}
+
+test('a turn settles exactly once, however it ends', async () => {
+  const turns = createCodexActiveTurns();
+  const turn = turnOf('thread-1', 'turn-1');
+  const tracked = turns.track(turn);
+  turn.finish({ status: 'completed' });
+  expect(await tracked.settled).toEqual({ kind: 'finished', result: { status: 'completed' } });
+  turns.abandon();
+  expect(await tracked.settled).toEqual({ kind: 'finished', result: { status: 'completed' } });
+  expect(turns.active()).toEqual([]);
+});
+
+test('a turn that lost its client stays open until recovered, and resumes on its own thread', async () => {
+  const turns = createCodexActiveTurns();
+  const first = turnOf('thread-1', 'turn-1');
+  const other = turnOf('thread-2', 'turn-9');
+  const tracked = turns.track(first);
+  turns.track(other);
+  first.lose();
+  await waitUntil(() => turns.active('thread-1').length === 1, {
+    message: 'the turn to be listed',
+  });
+  const asked: string[] = [];
+  const resumed = turnOf('thread-1', 'turn-1');
+  await turns.recover({
+    resumeActiveTurn: async (threadId, turnId) => {
+      asked.push(`${threadId}/${turnId}`);
+      return threadId === 'thread-1' ? resumed : undefined;
+    },
+  });
+  // The turn that never lost its client is not asked about.
+  expect(asked).toEqual(['thread-1/turn-1']);
+  resumed.finish('done');
+  expect(await tracked.settled).toEqual({ kind: 'finished', result: 'done' });
+  expect(turns.active()).toEqual([{ threadId: 'thread-2', turnId: 'turn-9' }]);
+});
+
+test('a turn the server no longer has, or one that answers as another thread, ends as not resumable', async () => {
+  const turns = createCodexActiveTurns();
+  const gone = turnOf('thread-1', 'turn-1');
+  const misrouted = turnOf('thread-2', 'turn-2');
+  const wrongTurn = turnOf('thread-3', 'turn-3');
+  const failing = turnOf('thread-4', 'turn-4');
+  const trackedAll = [gone, misrouted, wrongTurn, failing].map((turn) => turns.track(turn));
+  for (const turn of [gone, misrouted, wrongTurn, failing]) turn.lose();
+  await waitUntil(() => turns.active().length === 4, { message: 'the turns to be listed' });
+  const failure = new Error('resume failed');
+  await turns.recover({
+    resumeActiveTurn: async (threadId) => {
+      if (threadId === 'thread-2') return turnOf('thread-OTHER', 'turn-2');
+      if (threadId === 'thread-3') return turnOf('thread-3', 'turn-OTHER');
+      if (threadId === 'thread-4') throw failure;
+      return undefined;
+    },
+  });
+  const outcomes = await Promise.all(trackedAll.map((tracked) => tracked.settled));
+  expect(
+    outcomes.map((outcome) => (outcome.kind === 'ended' ? outcome.reason : outcome.kind)),
+  ).toEqual(['not-resumable', 'not-resumable', 'not-resumable', 'not-resumable']);
+  expect(outcomes[3]).toMatchObject({ cause: failure });
+  expect(turns.active()).toEqual([]);
+});
+
+test('recovering twice resumes a lost turn once', async () => {
+  const turns = createCodexActiveTurns();
+  const turn = turnOf('thread-1', 'turn-1');
+  turns.track(turn);
+  turn.lose();
+  await waitUntil(() => turns.active().length === 1, { message: 'the turn to be listed' });
+  const hold = Promise.withResolvers<TrackableTurn>();
+  let asks = 0;
+  const client = {
+    resumeActiveTurn: async () => {
+      asks += 1;
+      return hold.promise;
+    },
+  };
+  const first = turns.recover(client);
+  const second = turns.recover(client);
+  hold.resolve(turnOf('thread-1', 'turn-1'));
+  await Promise.all([first, second]);
+  expect(asks).toBe(1);
+});
+
+test('abandoning while a resume is under way ends the turn once and ignores the late resume', async () => {
+  const turns = createCodexActiveTurns();
+  const turn = turnOf('thread-1', 'turn-1');
+  const tracked = turns.track(turn);
+  turn.lose();
+  await waitUntil(() => turns.active().length === 1, { message: 'the turn to be listed' });
+  const hold = Promise.withResolvers<TrackableTurn>();
+  const recovering = turns.recover({ resumeActiveTurn: () => hold.promise });
+  turns.abandon();
+  expect(await tracked.settled).toEqual({ kind: 'ended', reason: 'abandoned' });
+  const resumed = turnOf('thread-1', 'turn-1');
+  let followed = 0;
+  const watched: TrackableTurn = {
+    id: resumed.id,
+    threadId: resumed.threadId,
+    get result() {
+      followed += 1;
+      return resumed.result;
+    },
+  };
+  hold.resolve(watched);
+  await recovering;
+  // The ended turn is not followed again.
+  expect(followed).toBe(0);
+  resumed.finish('late');
+  expect(await tracked.settled).toEqual({ kind: 'ended', reason: 'abandoned' });
+  expect(turns.active()).toEqual([]);
+});
+
+function approvalParams(threadId: unknown, marker: string) {
+  return { threadId, turnId: `turn-${marker}`, itemId: `item-${marker}`, command: marker } as never;
+}
+
+test('an approval is held under the thread it names, and a request asked again shares one answer', async () => {
+  const turns = createCodexActiveTurns();
+  const answers: string[] = [];
+  const decision = Promise.withResolvers<'accept'>();
+  const handlers: CodexApprovalHandlers = {
+    commandExecution: (params) => {
+      answers.push(String((params as { command: string }).command));
+      return decision.promise;
+    },
+  };
+  const first = turns.approvals(handlers);
+  const reattached = turns.approvals(handlers);
+  // The same request id on two threads is two approvals; each stays with its own thread.
+  const asked = [
+    first.commandExecution?.(approvalParams('thread-1', 'one'), { requestId: 7 }),
+    first.commandExecution?.(approvalParams('thread-2', 'two'), { requestId: 7 }),
+  ];
+  expect(turns.pendingApprovals('thread-1')).toEqual([{ threadId: 'thread-1', requestId: 7 }]);
+  expect(turns.pendingApprovals('thread-2')).toEqual([{ threadId: 'thread-2', requestId: 7 }]);
+  expect(turns.pendingApprovals('thread-3')).toEqual([]);
+  // After a reattach the server asks thread 1's request again on the new connection.
+  const again = reattached.commandExecution?.(approvalParams('thread-1', 'one'), { requestId: 7 });
+  expect(answers).toEqual(['one', 'two']);
+  decision.resolve('accept');
+  expect(await Promise.all([...asked, again])).toEqual(['accept', 'accept', 'accept']);
+  // The old connection's late confirmation cannot clear what the new connection now owns.
+  first.resolved?.(7);
+  expect(turns.pendingApprovals('thread-1')).toHaveLength(1);
+  expect(turns.pendingApprovals('thread-2')).toEqual([]);
+  reattached.resolved?.(7);
+  expect(turns.pendingApprovals('thread-1')).toEqual([]);
+});
+
+test('an approval that names no thread is declined and never held; a handler that throws is not kept', async () => {
+  const turns = createCodexActiveTurns();
+  const failure = new Error('the handler failed');
+  const wrapped = turns.approvals({
+    fileChange: () => {
+      throw failure;
+    },
+    commandExecution: () => 'accept',
+  });
+  for (const threadId of [undefined, '', 7]) {
+    expect(await wrapped.commandExecution?.(approvalParams(threadId, 'x'), { requestId: 1 })).toBe(
+      'decline',
+    );
+  }
+  expect(
+    await rejectionOf(
+      Promise.resolve(
+        wrapped.fileChange?.(approvalParams('thread-1', 'y') as never, { requestId: 2 }),
+      ),
+    ),
+  ).toBe(failure);
+  await waitUntil(() => turns.pendingApprovals('thread-1').length === 0, {
+    message: 'the failed approval to be dropped',
+  });
+  expect(turns.approvals({}).commandExecution).toBeUndefined();
+});
+
+test('a turn ending releases the approvals held for its thread', async () => {
+  const turns = createCodexActiveTurns();
+  const wrapped = turns.approvals({ commandExecution: () => new Promise(() => undefined) });
+  void wrapped.commandExecution?.(approvalParams('thread-1', 'one'), { requestId: 3 });
+  void wrapped.commandExecution?.(approvalParams('thread-2', 'two'), { requestId: 4 });
+  const tracked = turns.track({
+    id: 'turn-1',
+    threadId: 'thread-1',
+    result: new Promise(() => undefined),
+  });
+  turns.abandon();
+  await tracked.settled;
+  expect(turns.pendingApprovals('thread-1')).toEqual([]);
+  expect(turns.pendingApprovals('thread-2')).toEqual([]);
+});
