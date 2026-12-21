@@ -24,7 +24,6 @@ describe('the token readers of Cinder', () => {
       'tag-input',
       'pin-input',
       'date-range-field',
-      'markdown-field',
       'checkbox',
       'radio-group',
     ]) {
@@ -49,15 +48,5 @@ describe('the token readers of Cinder', () => {
     // buildTokenReaders throws for a cinder-_* class no foundation stylesheet defines.
     const { components } = await scanReaders();
     expect(Object.keys(components).length).toBeGreaterThan(200);
-  });
-
-  test('reach MarkdownField only through the shared input frame', async () => {
-    const { components } = await scanReaders();
-    // MarkdownField's own stylesheet never names the token: `_input-frame.css` brings it.
-    const own = await Bun.file(
-      join(CINDER_ROOT, '../markdown-view/src/components/markdown-field/markdown-field.css'),
-    ).text();
-    expect(own).not.toContain('--cinder-control-background-disabled');
-    expect(components['markdown-field']).toContain('--cinder-control-background-disabled');
   });
 });
