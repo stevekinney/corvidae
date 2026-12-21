@@ -1,8 +1,18 @@
-import { afterEach, expect, spyOn, test } from 'bun:test';
-import * as fileSystem from 'node:fs';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { afterEach, expect, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import {
+  componentProducerInputs,
+  metadataOutputs,
+  producerReceiptPath,
+  tokenProducerInputs,
+  tokenProducerOutputs,
+} from '../../../packages/component-tooling/scripts/lib/producer-inputs.ts';
+import {
+  captureProducerFiles,
+  writeProducerReceipt,
+} from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';
 
 import {
   CINDER_GENERATED_OUTPUTS,
@@ -41,13 +51,29 @@ function fixture(): { cinder: string; tokens: string } {
   utimesSync(join(root, 'package.json'), 1_000, 1_000);
   touch(join(root, 'bun.lock'), 1_000);
   touch(join(root, 'packages/component-tooling/package.json'), 1_000);
-  touch(join(cinder, 'package.json'), 1_000);
+  writeFileSync(join(cinder, 'package.json'), JSON.stringify({ name: CINDER_PACKAGE_NAME }));
   for (const output of CINDER_GENERATED_OUTPUTS) touch(join(cinder, output), 2_000);
   for (const output of TOKENS_GENERATED_OUTPUTS) touch(join(tokens, output), 2_000);
+  const tokenInputs = () => tokenProducerInputs(root, tokens);
+  writeProducerReceipt(
+    root,
+    producerReceiptPath(tokens),
+    captureProducerFiles(root, tokenInputs()),
+    tokenInputs,
+    tokenProducerOutputs(tokens),
+  );
+  const coreInputs = () => componentProducerInputs(root, cinder, true, tokens);
+  writeProducerReceipt(
+    root,
+    producerReceiptPath(cinder),
+    captureProducerFiles(root, coreInputs()),
+    coreInputs,
+    metadataOutputs(cinder),
+  );
   return { cinder, tokens };
 }
 
-test('changed metadata tooling and root package inputs invalidate Cinder outputs', () => {
+test('changed producer inputs invalidate receipts even with restored timestamps', () => {
   for (const relative of [
     'packages/component-tooling/scripts/generate.ts',
     'packages/component-tooling/src/schema.ts',
@@ -59,79 +85,37 @@ test('changed metadata tooling and root package inputs invalidate Cinder outputs
   ]) {
     const { cinder } = fixture();
     const root = join(cinder, '..', '..');
-    utimesSync(join(root, relative), 3_000, 3_000);
-    expect(cinderGeneratedStaleness(cinder)).toBe('an input is newer than the oldest output');
+    const path = join(root, relative);
+    writeFileSync(path, `${readFileSync(path, 'utf8')} `);
+    utimesSync(join(root, relative), 1_000, 1_000);
+    expect(cinderGeneratedStaleness(cinder)).toBeDefined();
   }
 });
 
-test('a changed README or interface guide invalidates the guidance Cinder generates from them', () => {
-  for (const relative of ['README.md', 'documentation/interface-guide.md']) {
+test('new guidance, foundation and decision inputs invalidate the core receipt', () => {
+  for (const relative of [
+    'core/README.md',
+    'core/documentation/interface-guide.md',
+    'foundation/src/styles/components/_input-frame.css',
+    'ui.decisions.json',
+  ]) {
     const { cinder } = fixture();
-    const path = join(cinder, relative);
+    const path = join(cinder, '..', relative);
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, '');
+    writeFileSync(path, 'new');
     utimesSync(path, 1_000, 1_000);
-    expect(cinderGeneratedStaleness(cinder)).toBeUndefined();
-    utimesSync(path, 3_000, 3_000);
-    expect(cinderGeneratedStaleness(cinder)).toBe('an input is newer than the oldest output');
+    expect(cinderGeneratedStaleness(cinder)).toBeDefined();
   }
 });
 
-test('a changed foundation partial invalidates the token readers Cinder generates from it', () => {
-  const { cinder } = fixture();
-  const partial = join(cinder, '..', 'foundation/src/styles/components/_input-frame.css');
-  mkdirSync(dirname(partial), { recursive: true });
-  writeFileSync(partial, '');
-  utimesSync(partial, 1_000, 1_000);
-  expect(cinderGeneratedStaleness(cinder)).toBeUndefined();
-  utimesSync(partial, 3_000, 3_000);
-  expect(cinderGeneratedStaleness(cinder)).toBe('an input is newer than the oldest output');
-});
-
-test('a changed settled-decisions ledger invalidates the decisions Cinder generates from it', () => {
-  const { cinder } = fixture();
-  const ledger = join(cinder, '..', 'ui.decisions.json');
-  writeFileSync(ledger, '');
-  utimesSync(ledger, 1_000, 1_000);
-  expect(cinderGeneratedStaleness(cinder)).toBeUndefined();
-  utimesSync(ledger, 3_000, 3_000);
-  expect(cinderGeneratedStaleness(cinder)).toBe('an input is newer than the oldest output');
-});
-
-test('reports a missing output and leaves fresh output current', () => {
-  const { cinder, tokens } = fixture();
-  expect(cinderGeneratedStaleness(cinder)).toBeUndefined();
-  rmSync(join(tokens, 'src/tokens/resolved/dark.json'));
-  expect(cinderGeneratedStaleness(cinder)).toContain('resolved/dark.json is missing');
-});
-
-test('an input newer than the oldest output is stale, and a test file is not an input', () => {
+test('missing outputs are stale and timestamp-only or test changes remain fresh', () => {
   const { cinder, tokens } = fixture();
   const input = join(tokens, 'src/tokens/sets/colors.tokens.json');
   utimesSync(input, 3_000, 3_000);
-  expect(cinderGeneratedStaleness(cinder)).toBe('an input is newer than the oldest output');
-  const test = join(tokens, 'src/tokens/sets/colors.test.ts');
-  writeFileSync(test, '');
-  utimesSync(input, 1_000, 1_000);
-  utimesSync(test, 3_000, 3_000);
+  writeFileSync(join(tokens, 'src/tokens/sets/colors.test.ts'), 'test');
   expect(cinderGeneratedStaleness(cinder)).toBeUndefined();
-});
-
-test('a temporary input removed after listing does not abort the freshness check', () => {
-  const { cinder } = fixture();
-  const temporary = join(cinder, 'src/.forbidden-style-fixture.svelte');
-  writeFileSync(temporary, '<style>p { color: red; }</style>');
-  const stat = fileSystem.statSync;
-  const read = spyOn(fileSystem, 'statSync').mockImplementation(((...args) => {
-    if (args[0] === temporary) rmSync(temporary);
-    return stat(...args);
-  }) as typeof stat);
-  try {
-    expect(cinderGeneratedStaleness(cinder)).toBeUndefined();
-    expect(read.mock.calls.some(([path]) => path === temporary)).toBe(true);
-  } finally {
-    read.mockRestore();
-  }
+  rmSync(join(tokens, 'src/tokens/resolved/dark.json'));
+  expect(cinderGeneratedStaleness(cinder)).toContain('token producer evidence');
 });
 
 test('finds the workspace named @lostgradient/cinder wherever it lives, skipping every other manifest', () => {

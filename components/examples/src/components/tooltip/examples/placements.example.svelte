@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Tooltip placements';
   export const description =
-    'Top, right, bottom, and left placement options. The triggers sit far enough apart that each tooltip lands in empty space and never covers a neighbouring trigger.';
+    'Top, right, bottom, and left placement options. The triggers are spaced to leave room for each tooltip; a placement flips when there is not enough room.';
 </script>
 
 <script lang="ts">

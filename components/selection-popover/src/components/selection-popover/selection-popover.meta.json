@@ -9,10 +9,21 @@
     "Surfacing selection-scoped actions such as quote, share, or comment near the user's pointer."
   ],
   "avoidWhen": [
-    { "reason": "Anchoring generic non-selection content to a trigger — use popover." },
+    {
+      "reason": "Anchoring generic non-selection content to a trigger — use popover."
+    },
     {
       "reason": "Building a general-purpose floating toolbar unrelated to text selection — compose a popover with custom controls."
     }
   ],
-  "related": ["popover"]
+  "related": ["popover"],
+  "exampleOrder": [
+    "basic",
+    "existing-comments",
+    "keyboard",
+    "null-position",
+    "toggled",
+    "viewport-clamping",
+    "quote"
+  ]
 }

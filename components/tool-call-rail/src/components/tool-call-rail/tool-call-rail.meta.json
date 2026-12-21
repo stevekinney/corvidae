@@ -12,8 +12,23 @@
     {
       "reason": "Showing the steps of a run with their own timing, retries and branches — use run-step-timeline."
     },
-    { "reason": "Listing dated events — use timeline." }
+    {
+      "reason": "Listing dated events — use timeline."
+    }
   ],
   "related": ["timeline", "run-step-timeline", "approval-card", "status-dot"],
-  "rationale": "Nearest alternative: Timeline — the rail is built on its `rows` variant, which keeps the marker column and connector and leaves each row's content (name, key input, result and duration, with no timestamp to lead with) to the rail."
+  "rationale": "Nearest alternative: Timeline — the rail is built on its `rows` variant, which keeps the marker column and connector and leaves each row's content (name, key input, result and duration, with no timestamp to lead with) to the rail.",
+  "exampleOrder": [
+    "long-turn",
+    "collapsed",
+    "running",
+    "denied",
+    "interrupted",
+    "failure-inside-the-run",
+    "short-turns",
+    "ends-on-a-tool-call",
+    "approved-under-the-row",
+    "selected-row",
+    "narrow"
+  ]
 }

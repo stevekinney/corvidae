@@ -118,7 +118,7 @@ export const REAL_ASSET_TEST_FILES = {
   'src/analyze.test.ts': 'analysis of real component files, with real repository-relative paths',
   'src/cinder-dependencies.test.ts': 'the real core package.json dependencies',
   'src/component-documentation.test.ts': 'the documentation payload of real Cinder and Chat',
-  'src/declared-examples.test.ts': 'the real `<name>.examples.json` files',
+  'src/declared-examples.test.ts': 'the generated Cinder examples and Terminal sidecar',
   'src/fixture-bundle.test.ts': 'fixtures built from the real core components root',
   'src/manifest-reference.test.ts': 'manifests analyzed from the real core components root',
   'src/readme-tables.test.ts': 'the tables of the real component READMEs',

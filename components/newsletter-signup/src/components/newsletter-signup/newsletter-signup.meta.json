@@ -19,5 +19,6 @@
     }
   ],
   "related": ["input", "button", "form", "call-to-action", "footer"],
-  "rationale": "Nearest alternative: Form with an Input — a general form with its own fields and focus handling; NewsletterSignup is the one-field marketing sign-up, with a hidden label, a privacy line and a success state that replaces the form."
+  "rationale": "Nearest alternative: Form with an Input — a general form with its own fields and focus handling; NewsletterSignup is the one-field marketing sign-up, with a hidden label, a privacy line and a success state that replaces the form.",
+  "exampleOrder": ["inline", "stacked", "call-to-action"]
 }

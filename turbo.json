@@ -149,6 +149,7 @@
     "metadata": {
       "dependsOn": ["^transit", "^metadata"],
       "outputs": [
+        ".cache/metadata-receipt.json",
         ".metadata/**",
         "src/styles/tokens-base.css",
         "src/styles/token-utilities.css",
@@ -180,6 +181,52 @@
         "!$TURBO_ROOT$/packages/component-tooling/scripts/**/*.test.ts",
         "$TURBO_ROOT$/packages/component-tooling/src/**",
         "!$TURBO_ROOT$/packages/component-tooling/src/**/*.test.ts",
+        "$TURBO_ROOT$/package.json"
+      ]
+    },
+    "@lostgradient/tokens#metadata": {
+      "dependsOn": ["^transit"],
+      "inputs": [
+        "package.json",
+        "src/tokens/**",
+        "scripts/tokens/**",
+        "!**/*.test.ts",
+        "!src/tokens/resolved/**",
+        "!src/tokens/index.json",
+        "!src/tokens/registry.generated.*",
+        "!src/tokens/runtime/*.generated.*",
+        "$TURBO_ROOT$/packages/component-tooling/scripts/lib/prettier-resolution.ts",
+        "$TURBO_ROOT$/packages/component-tooling/scripts/lib/producer-inputs.ts",
+        "$TURBO_ROOT$/packages/component-tooling/scripts/lib/producer-receipt.ts",
+        "$TURBO_ROOT$/package.json"
+      ],
+      "outputs": [
+        ".cache/metadata-receipt.json",
+        "src/styles/tokens-base.css",
+        "src/styles/token-utilities.css",
+        "src/tokens/resolved/**",
+        "src/tokens/index.json",
+        "src/tokens/registry.generated.*",
+        "src/tokens/runtime/*.generated.*"
+      ]
+    },
+    "@lostgradient/cinder#metadata": {
+      "dependsOn": ["^transit", "^metadata"],
+      "outputs": [".metadata/**", ".cache/metadata-receipt.json"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.test.ts",
+        "$TURBO_ROOT$/components/examples/src/components/**/*.example.svelte",
+        "$TURBO_ROOT$/components/foundation/src/**",
+        "!$TURBO_ROOT$/components/foundation/src/**/*.test.ts",
+        "$TURBO_ROOT$/components/foundation/rules.meta.json",
+        "$TURBO_ROOT$/components/ui.decisions.json",
+        "$TURBO_ROOT$/components/tokens/rules.meta.json",
+        "$TURBO_ROOT$/packages/component-tooling/scripts/**",
+        "!$TURBO_ROOT$/packages/component-tooling/scripts/**/*.test.ts",
+        "$TURBO_ROOT$/packages/component-tooling/src/**",
+        "!$TURBO_ROOT$/packages/component-tooling/src/**/*.test.ts",
+        "$TURBO_ROOT$/packages/component-tooling/families.json",
         "$TURBO_ROOT$/package.json"
       ]
     },
@@ -616,7 +663,7 @@
       "outputs": ["browser/test-results/fixture-screenshots/**"]
     },
     "@lostgradient/interborough#build": {
-      "dependsOn": ["transit", "^metadata"],
+      "dependsOn": ["transit", "@lostgradient/tokens#metadata"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/components/core/scripts/ensure-cinder-generated.ts",
@@ -631,7 +678,7 @@
     "@lostgradient/interborough#dev": {
       "persistent": true,
       "cache": false,
-      "dependsOn": ["^metadata"],
+      "dependsOn": ["transit", "@lostgradient/tokens#metadata"],
       "passThroughEnv": [
         "INTERBOROUGH_HOME",
         "INTERBOROUGH_PORT",

@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Table with controls';
   export const description =
-    'A table whose cells hold a checkbox and a select. It never scrolls: below 640px of its own width each row becomes a card with the name and its risk on top (the identifier and description, passed as `detail`, are dropped) and the controls at 44px beneath. Asks is disabled while a tool is off.';
+    "A table whose cells hold a checkbox and a select. It never scrolls: below 640px of its own width each row becomes a card with the name and its risk on top (the identifier and description, passed as `detail`, are dropped) and the controls at 44px beneath. CSS chooses the card form by the table's own container, so a server-rendered page is already in it on a phone, with each column's label from its header cell. Asks is disabled while a tool is off.";
 </script>
 
 <script lang="ts">

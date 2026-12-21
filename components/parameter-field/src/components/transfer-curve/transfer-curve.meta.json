@@ -11,5 +11,6 @@
     }
   ],
   "related": ["input", "slider", "parameter-field"],
-  "rationale": "TransferCurve shows the direction and midpoint of a linear mapping. Use Slider for an editable range."
+  "rationale": "TransferCurve shows the direction and midpoint of a linear mapping. Use Slider for an editable range.",
+  "exampleOrder": ["forward", "reversed", "flat"]
 }

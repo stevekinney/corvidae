@@ -10,7 +10,7 @@
  *
  * The default mode is each package's `metadata` Turborepo task. It writes only the ignored
  * `.metadata/` directory (see `lib/metadata-files.ts`): each component's schema and variables, a
- * copy of its authored examples and constraints, the package's `components.json` and
+ * examples and authored constraints, the package's `components.json` and
  * `token-readers.json`, and Cinder's A2UI catalog and guidance, as
  * plain JSON with no Prettier pass. It never writes a committed file, so its outputs cannot
  * invalidate its own cache.
@@ -20,8 +20,8 @@
  * authored constraints and examples are valid, and, in cinder, the root registries are current
  * and Bureau's copy of the A2UI catalog matches byte for byte.
  *
- * `--fix` rewrites what `--check` compares: the README regions, each `*.examples.json` entry's
- * `code` (generated from its example file) and, in cinder, the root registries. It generates in memory, so it needs no `metadata` run first.
+ * `--fix` rewrites the README regions, private-package example code and, in Cinder, the root registries.
+ * It generates in memory, so it needs no `metadata` run first.
  */
 
 import {
@@ -29,15 +29,31 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 import type { ComponentMetadataResult } from './generate-component-metadata-parallel.ts';
 import { componentPackage, type ComponentPackage } from './lib/component-package.ts';
+import {
+  componentProducerInputs,
+  metadataOutputs,
+  producerReceiptPath,
+  repositoryRoot,
+} from './lib/producer-inputs.ts';
+import {
+  captureProducerFiles,
+  captureStagedProducerFiles,
+  createProducerSnapshot,
+  invalidateProducerReceipt,
+  producerReceiptFresh,
+  publishProducerReceipt,
+} from './lib/producer-receipt.ts';
 
 type CheckStage = { issues: string[] };
 
@@ -67,16 +83,55 @@ function writeJson(path: string, value: unknown): void {
  * (`ensure-cinder-generated.ts`) then starts one process rather than one per family. Turborepo
  * runs each family's task itself (core's `metadata` depends on `^metadata`), so it never passes it.
  */
-async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Promise<void> {
+export function staleFamilyRoots(root: string, families: string[]): string[] {
+  const snapshot = createProducerSnapshot();
+  return families.filter(
+    (family) =>
+      !producerReceiptFresh(
+        root,
+        producerReceiptPath(family),
+        componentProducerInputs(root, family, false, undefined, snapshot),
+        metadataOutputs(family, snapshot),
+        snapshot,
+      ),
+  );
+}
+
+async function runMetadataMode(
+  pkg: ComponentPackage,
+  withFamilies = false,
+  staleOnly = false,
+): Promise<void> {
   const { declaredComponentDirectories } = await import('./lib/component-meta.ts');
   const { generateComponentMetadataInWorkers } =
     await import('./generate-component-metadata-parallel.ts');
   const { familyPackageRoots } = await import('./lib/component-families.ts');
+  const familyRoots = withFamilies && pkg.isCinder ? familyPackageRoots(pkg.root) : [];
   const packages =
     withFamilies && pkg.isCinder
-      ? [...familyPackageRoots(pkg.root).map((root) => componentPackage(root)), pkg]
+      ? [
+          ...(staleOnly
+            ? staleFamilyRoots(repositoryRoot(pkg.root), familyRoots)
+            : familyRoots
+          ).map((root) => componentPackage(root)),
+          pkg,
+        ]
       : [pkg];
   const discovered = packages.map((entry) => declaredComponentDirectories(entry.root));
+  const root = repositoryRoot(pkg.root);
+  const initialSnapshot = createProducerSnapshot();
+  const familyInputs = new Map(
+    packages
+      .filter((entry) => !entry.isCinder && entry.publicImport === '@lostgradient/cinder')
+      .map((entry) => [
+        entry.root,
+        captureProducerFiles(
+          root,
+          componentProducerInputs(root, entry.root, false, undefined, initialSnapshot),
+          initialSnapshot,
+        ),
+      ]),
+  );
   // Core is the aggregator and holds no component: its `.metadata/` is its families' copied in.
   for (const [index, entry] of packages.entries()) {
     if (!entry.isCinder && discovered[index]!.length === 0)
@@ -89,14 +144,77 @@ async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Pro
       ? []
       : await generateComponentMetadataInWorkers(discovered.flat());
   let offset = 0;
+  const completed: Array<{
+    entry: ComponentPackage;
+    initial: ReturnType<typeof captureProducerFiles>;
+    outputs: ReturnType<typeof captureProducerFiles>;
+  }> = [];
   for (const [index, entry] of packages.entries()) {
     const components = discovered[index]!;
-    await writePackageMetadata(
-      entry,
-      components,
-      results.slice(offset, offset + components.length),
-    );
+    const inputs = () => componentProducerInputs(root, entry.root, entry.isCinder);
+    const tracked = entry.isCinder || entry.publicImport === '@lostgradient/cinder';
+    const initial = tracked
+      ? (familyInputs.get(entry.root) ?? captureProducerFiles(root, inputs()))
+      : undefined;
+    const cache = join(entry.root, '.cache');
+    mkdirSync(cache, { recursive: true });
+    const stage = mkdtempSync(join(cache, 'metadata-stage-'));
+    const stagedMetadata = join(stage, '.metadata');
+    const liveMetadata = join(entry.root, '.metadata');
+    try {
+      await writePackageMetadata(
+        entry,
+        components,
+        results.slice(offset, offset + components.length),
+        stagedMetadata,
+      );
+      const { reuseUnchangedMetadata } = await import('./lib/metadata-files.ts');
+      reuseUnchangedMetadata(stagedMetadata, liveMetadata);
+      const outputs = captureStagedProducerFiles(
+        root,
+        stagedMetadata,
+        liveMetadata,
+        metadataOutputs(stage),
+      );
+      if (tracked) invalidateProducerReceipt(producerReceiptPath(entry.root));
+      const backup = join(stage, 'previous');
+      try {
+        if (existsSync(liveMetadata)) renameSync(liveMetadata, backup);
+        renameSync(stagedMetadata, liveMetadata);
+      } catch (error) {
+        if (!existsSync(liveMetadata) && existsSync(backup)) renameSync(backup, liveMetadata);
+        throw error;
+      }
+      if (initial !== undefined) completed.push({ entry, initial, outputs });
+    } finally {
+      rmSync(stage, { recursive: true, force: true });
+    }
     offset += components.length;
+  }
+  // Snapshot the completed batch once. Shared sources are read once per snapshot, not once per family.
+  const outputSnapshot = createProducerSnapshot();
+  const candidates = completed.map(({ entry, initial, outputs }) => {
+    const inputs = captureProducerFiles(
+      root,
+      componentProducerInputs(root, entry.root, entry.isCinder, undefined, outputSnapshot),
+      outputSnapshot,
+    );
+    if (JSON.stringify(inputs) !== JSON.stringify(initial))
+      throw new Error('Producer inputs changed during generation');
+    return { entry, inputs, outputs };
+  });
+  const finalSnapshot = createProducerSnapshot();
+  for (const { entry, inputs } of candidates) {
+    const final = captureProducerFiles(
+      root,
+      componentProducerInputs(root, entry.root, entry.isCinder, undefined, finalSnapshot),
+      finalSnapshot,
+    );
+    if (JSON.stringify(final) !== JSON.stringify(inputs))
+      throw new Error('Producer inputs changed during generation');
+  }
+  for (const { entry, inputs, outputs } of candidates) {
+    publishProducerReceipt(producerReceiptPath(entry.root), { version: 1, inputs, outputs });
   }
 }
 
@@ -105,29 +223,31 @@ async function writePackageMetadata(
   pkg: ComponentPackage,
   components: readonly { directory: string; name: string }[],
   results: readonly ComponentMetadataResult[],
+  target: string,
 ): Promise<void> {
   const { componentMetadataPath, enhancementMetadataPath, metadataRoot, relocatedJsonDocument } =
     await import('./lib/metadata-files.ts');
-  rmSync(metadataRoot(pkg.root), { recursive: true, force: true });
+  const staged = (live: string) => join(target, relative(metadataRoot(pkg.root), live));
+  mkdirSync(target, { recursive: true });
   for (const [index, { directory, name }] of components.entries()) {
     const result = results[index]!;
-    writeJson(componentMetadataPath(pkg.root, name, 'schema'), result.schema);
-    writeJson(componentMetadataPath(pkg.root, name, 'variables'), result.variables);
+    writeJson(staged(componentMetadataPath(pkg.root, name, 'schema')), result.schema);
+    writeJson(staged(componentMetadataPath(pkg.root, name, 'variables')), result.variables);
     for (const kind of ['examples', 'constraints'] as const) {
       const authored = join(directory, `${name}.${kind}.json`);
       if (!existsSync(authored)) continue;
       const target = componentMetadataPath(pkg.root, name, kind);
-      mkdirSync(dirname(target), { recursive: true });
+      mkdirSync(dirname(staged(target)), { recursive: true });
       // The authored `$schema` is relative to the component directory; the copy re-points it.
       writeFileSync(
-        target,
+        staged(target),
         relocatedJsonDocument(readFileSync(authored, 'utf8'), authored, target),
       );
     }
   }
   if (!pkg.isCinder) {
     writeJson(
-      join(metadataRoot(pkg.root), 'component-facts.json'),
+      join(target, 'component-facts.json'),
       Object.fromEntries(
         results
           .filter((result) => result.facts !== null)
@@ -135,32 +255,54 @@ async function writePackageMetadata(
       ),
     );
   }
-  if (pkg.isCinder) await copyFamilyMetadata(pkg.root);
+  if (pkg.isCinder) {
+    await copyFamilyMetadata(pkg.root, target);
+    const { declaredComponents } = await import('./lib/component-meta.ts');
+    const { familyPackageRoots } = await import('./lib/component-families.ts');
+    const { readExecutableExamples } = await import('./lib/component-example-code.ts');
+    for (const component of familyPackageRoots(pkg.root).flatMap(declaredComponents)) {
+      const target = componentMetadataPath(pkg.root, component.id, 'examples');
+      const schema = '../../../../packages/component-tooling/src/schemas/examples.schema.json';
+      const examples = readExecutableExamples(
+        component.directory,
+        component.id,
+        pkg.publicImport,
+        schema,
+      );
+      if (examples !== undefined) writeJson(staged(target), examples);
+    }
+  }
   for (const { directory, name } of components) {
     // A runtime enhancement module is copied beside the component's data, so the manifest names it
     // inside this package's `.metadata/` and never in a family workspace's `src`.
     const enhancement = join(directory, `${name}-enhancement.ts`);
     if (!existsSync(enhancement)) continue;
     const target = enhancementMetadataPath(pkg.root, name);
-    mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(enhancement, target);
+    mkdirSync(dirname(staged(target)), { recursive: true });
+    copyFileSync(enhancement, staged(target));
   }
-  const { writeManifest } = await import('./generate-manifest.ts');
-  await writeManifest(pkg.root);
+  const { renderManifest } = await import('./generate-manifest.ts');
+  writeFileSync(
+    join(target, 'components.json'),
+    await renderManifest(pkg.root, {
+      metadataDirectory: target,
+      joinFamilyManifests: pkg.isCinder,
+    }),
+  );
   const { buildCinderTokenReaders, buildTokenReaders } = await import('./lib/token-readers.ts');
   const { tokenReadersMetadataPath } = await import('./lib/metadata-files.ts');
   // Cinder answers for every component, wherever it lives.
   writeJson(
-    tokenReadersMetadataPath(pkg.root),
+    staged(tokenReadersMetadataPath(pkg.root)),
     pkg.isCinder ? await buildCinderTokenReaders(pkg.root) : await buildTokenReaders(pkg.root),
   );
   if (pkg.isCinder) {
     const { writeA2uiCatalogMetadata } = await import('./generate-a2ui-catalog.ts');
-    await writeA2uiCatalogMetadata();
+    await writeA2uiCatalogMetadata(target);
     const { writeGuidanceMetadata } = await import('./generate-guidance.ts');
-    await writeGuidanceMetadata(pkg.root);
+    await writeGuidanceMetadata(pkg.root, join(target, 'guidance.json'));
     const { writeDecisionsMetadata } = await import('./generate-decisions.ts');
-    await writeDecisionsMetadata(pkg.root);
+    await writeDecisionsMetadata(pkg.root, join(target, 'decisions.json'));
   }
   process.stdout.write(`metadata — ${pkg.name}: ${components.length} component(s)\n`);
 }
@@ -170,10 +312,9 @@ async function writePackageMetadata(
  * component lives, so the core's `metadata` task (which runs after each family's, `^metadata`)
  * copies each family's per-component directories in. A family whose metadata is missing stops it.
  */
-async function copyFamilyMetadata(coreRoot: string): Promise<void> {
+async function copyFamilyMetadata(coreRoot: string, target: string): Promise<void> {
   const { familyPackageRoots } = await import('./lib/component-families.ts');
   const { metadataRoot } = await import('./lib/metadata-files.ts');
-  const target = metadataRoot(coreRoot);
   for (const root of familyPackageRoots(coreRoot)) {
     const source = metadataRoot(root);
     if (!existsSync(join(source, 'components.json'))) {
@@ -260,7 +401,10 @@ async function runFixMode(pkg: ComponentPackage, targetName: string | undefined)
   }
   const { syncExampleCode } = await import('./lib/component-example-code.ts');
   for (const component of filtered) {
-    const { drifted } = syncExampleCode(component.directory, component.name, true);
+    const { drifted } =
+      pkg.publicImport === '@lostgradient/cinder'
+        ? { drifted: [] }
+        : syncExampleCode(component.directory, component.name, true);
     if (drifted.length > 0) {
       process.stdout.write(
         `rewrote ${component.name}.examples.json code for ${drifted.join(', ')}\n`,
@@ -295,7 +439,7 @@ async function main(): Promise<void> {
     );
     return runFixMode(pkg, names[0]);
   }
-  return runMetadataMode(pkg, args.includes('--families'));
+  return runMetadataMode(pkg, args.includes('--families'), args.includes('--stale-families'));
 }
 
 if (import.meta.main) await main();

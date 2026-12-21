@@ -15,7 +15,9 @@
     {
       "reason": "A single search field or one select is sufficient — compose SearchField or Select directly."
     },
-    { "reason": "Filtering navigates to a new page — the bar owns no routing or persistence." }
+    {
+      "reason": "Filtering navigates to a new page — the bar owns no routing or persistence."
+    }
   ],
   "related": ["search-field", "segmented-control", "select", "popover"],
   "rules": [
@@ -25,5 +27,13 @@
       "note": "At 200% text the folded Status select keeps its value: it is never narrower than its content, and its prefix drops away before the value is cut. The facet selects in the row are not claimed.",
       "test": "components/filter-bar/browser/tests/filter-bar-fit.playwright.ts"
     }
+  ],
+  "exampleOrder": [
+    "basic",
+    "workflow-list",
+    "schedules",
+    "selects",
+    "identifier-options",
+    "disabled"
   ]
 }

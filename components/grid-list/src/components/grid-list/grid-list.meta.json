@@ -9,9 +9,16 @@
     "Constraining tile minimum widths per breakpoint via the minColumnWidth prop."
   ],
   "avoidWhen": [
-    { "reason": "Comparing rows of structured data — use table instead." },
-    { "reason": "Stacking dense list rows vertically — use stacked-list-item instead." }
+    {
+      "reason": "Comparing rows of structured data — use table instead."
+    },
+    {
+      "reason": "Stacking dense list rows vertically — use stacked-list-item instead."
+    }
   ],
   "related": ["grid-list-item", "table"],
-  "compound": { "parts": ["grid-list-item"] }
+  "compound": {
+    "parts": ["grid-list-item"]
+  },
+  "exampleOrder": ["basic", "selectable", "highlighted", "media-bleed", "subtitle-lines"]
 }
