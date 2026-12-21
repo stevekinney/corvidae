@@ -286,6 +286,7 @@ type Status = {
   available: boolean;
   reason?: string;
   denied?: string;
+  pending: boolean;
   signedIn: boolean;
   planUse?: string;
   email?: string;
