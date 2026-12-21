@@ -15,7 +15,7 @@ import type { ComponentManifest } from './types.ts';
 
 /** Resolved manifest array — cached after first analysis. */
 export let manifestCache: ComponentManifest[] | null = null;
-/** In-flight analyzeAll() promise — prevents duplicate concurrent analyses. */
+/** In-flight manifest load — prevents duplicate concurrent reads. */
 export let manifestPromise: Promise<ComponentManifest[]> | null = null;
 export const componentManifestCache = new Map<string, ComponentManifest>();
 

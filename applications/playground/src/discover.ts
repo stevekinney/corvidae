@@ -41,8 +41,7 @@ export type DiscoveredComponent = {
  *  - directories whose `<name>/<name>.svelte` file does not exist.
  *
  * This is the single source of truth shared by {@link discoverComponents}
- * (which derives kebab names) and the playground analyzer's `analyzeAll`
- * (which reads the files). Returned paths are deduplicated but unsorted.
+ * (which derives kebab names) and prepared-manifest loading. Returned paths are deduplicated but unsorted.
  */
 export async function discoverComponentFilePaths(root: string): Promise<string[]> {
   const filePaths = new Set<string>();

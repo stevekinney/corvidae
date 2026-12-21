@@ -2,7 +2,7 @@
  * Cinder component playground dev server.
  *
  * Velveteen serves the document routes, APIs and assets. This host owns the
- * watcher, source analysis, preview fixture compilation and Bun HTTP lifecycle.
+ * watcher, prepared metadata, preview fixture compilation and Bun HTTP lifecycle.
  */
 
 import { type FSWatcher } from 'node:fs';
@@ -114,15 +114,10 @@ const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 const NO_STORE_CACHE_CONTROL = 'no-store';
 const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /**
  * Return the full manifest array, using the module-level cache in
  * `manifest-cache.ts`. Cleared by `file-watcher.ts`'s
- * `invalidateCachesForChange` (which resets the manifest caches and the
- * shared ts-morph project) on every invalidation tier.
+ * `invalidateCachesForChange` on every invalidation tier.
  */
 async function getManifests(): Promise<ComponentManifest[]> {
   if (manifestCache !== null) return manifestCache;
@@ -133,7 +128,7 @@ async function getManifests(): Promise<ComponentManifest[]> {
   // same package sources. Discovery has already rejected duplicate route slugs.
   let inFlight = manifestPromise;
   if (inFlight === null) {
-    inFlight = discoverComponentDefinitions().then(analyzeComponentDefinitions);
+    inFlight = discoverComponentDefinitions().then(readComponentDefinitions);
     setManifestPromise(inFlight);
   }
   try {
@@ -157,77 +152,10 @@ async function getManifests(): Promise<ComponentManifest[]> {
   }
 }
 
-type GeneratedComponentSchema = {
-  properties?: Record<string, { default?: unknown }>;
-  metadata?: {
-    unsupportedProps?: Array<{ name: string; required?: boolean; reason?: string }>;
-  };
-};
-
-export async function readGeneratedComponentSchema(
-  generatedSchemaFile: Pick<Bun.BunFile, 'exists' | 'json'>,
-): Promise<GeneratedComponentSchema | null> {
-  try {
-    if (!(await generatedSchemaFile.exists())) return null;
-    const schema: unknown = await generatedSchemaFile.json();
-    return isGeneratedComponentSchema(schema) ? schema : null;
-  } catch {
-    return null;
-  }
-}
-
-function isGeneratedComponentSchema(value: unknown): value is GeneratedComponentSchema {
-  if (!isRecord(value)) return false;
-
-  if ('properties' in value && value['properties'] !== undefined) {
-    const properties = value['properties'];
-    if (!isRecord(properties)) return false;
-    if (Object.values(properties).some((property) => !isRecord(property))) return false;
-  }
-
-  if ('metadata' in value && value['metadata'] !== undefined) {
-    const metadata = value['metadata'];
-    if (!isRecord(metadata)) return false;
-    const unsupportedProps = metadata['unsupportedProps'];
-    if (unsupportedProps === undefined) return true;
-    if (!Array.isArray(unsupportedProps)) return false;
-    return unsupportedProps.every(
-      (prop) =>
-        isRecord(prop) &&
-        typeof prop['name'] === 'string' &&
-        (prop['required'] === undefined || typeof prop['required'] === 'boolean') &&
-        (prop['reason'] === undefined || typeof prop['reason'] === 'string'),
-    );
-  }
-
-  return true;
-}
-
-export function mergeGeneratedSchemaMetadata(
-  analyzedManifest: ComponentManifest,
-  schema: GeneratedComponentSchema,
-): ComponentManifest {
-  return {
-    ...analyzedManifest,
-    props: analyzedManifest.props.map((prop) => {
-      const defaultValue = schema.properties?.[prop.name]?.default;
-      return defaultValue === undefined ? prop : { ...prop, defaultValue };
-    }),
-    ...(schema.metadata?.unsupportedProps?.some(
-      (prop) => prop.required === true && prop.reason === 'function-or-snippet',
-    )
-      ? { isCompound: true }
-      : {}),
-  };
-}
-
 /**
- * Analyze one component and merge the defaults and compound marker its generated
- * schema records. The analyzer reads only the Svelte source, so without the merge a
- * manifest misses every default the source does not spell out and every
- * `isCompound` the schema carries.
+ * Read the prepared projection for one component.
  */
-async function analyzeComponentDefinition(
+async function readComponentDefinition(
   definition: DiscoveredComponent,
 ): Promise<ComponentManifest> {
   const [manifest] = await readPreparedComponentFacts([definition]);
@@ -236,12 +164,12 @@ async function analyzeComponentDefinition(
 }
 
 /**
- * Analyze every definition for the bulk manifest. This is the path a started server
+ * Read every definition for the bulk manifest. This is the path a started server
  * warms and every `/api/manifest` route reads, and `getManifests` publishes what it
  * returns into the caches that single-component reads (documentation, pages) hit
  * first, so it must produce the same merged manifests `getComponentManifest` does.
  */
-export async function analyzeComponentDefinitions(
+export async function readComponentDefinitions(
   definitions: readonly DiscoveredComponent[],
 ): Promise<ComponentManifest[]> {
   const manifests = await readPreparedComponentFacts(definitions);
@@ -258,7 +186,7 @@ async function getComponentManifest(componentName: string): Promise<ComponentMan
   const definition = await discoverComponentDefinition(componentName);
   if (definition === undefined) return null;
   const generationAtStart = getRebuildGeneration();
-  const manifest = await analyzeComponentDefinition(definition);
+  const manifest = await readComponentDefinition(definition);
   if (generationAtStart === getRebuildGeneration()) {
     componentManifestCache.set(componentName, manifest);
   }

@@ -150,7 +150,6 @@
         "@shikijs/themes": "catalog:",
         "culori": "catalog:",
         "svelte": "catalog:",
-        "ts-morph": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {

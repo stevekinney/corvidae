@@ -47,7 +47,7 @@ describe('playground test process isolation', () => {
   });
 
   it('keeps tests without mounts or builds in the shared process', () => {
-    expect(requiresFreshProcess(testFile('src/analyze.test.ts'))).toBeFalse();
+    expect(requiresFreshProcess(testFile('src/prepared-component-facts.test.ts'))).toBeFalse();
   });
 
   it('ignores build syntax inside strings and comments', () => {
@@ -72,7 +72,7 @@ describe('playground test process isolation', () => {
           'src/playground-server.test.ts',
           "import { handleRequest } from './playground-server.ts';",
         ),
-        testFile('src/analyze.test.ts'),
+        testFile('src/prepared-component-facts.test.ts'),
         testFile(
           'scripts/static-export.test.ts',
           "import { runStaticExport } from './static-export.ts';",
@@ -80,7 +80,7 @@ describe('playground test process isolation', () => {
         testFile('src/discover.test.ts'),
       ]),
     ).toEqual([
-      ['src/analyze.test.ts', 'src/discover.test.ts'],
+      ['src/prepared-component-facts.test.ts', 'src/discover.test.ts'],
       ['scripts/static-export.test.ts'],
       ['src/playground-server.test.ts'],
     ]);
@@ -141,21 +141,21 @@ describe('playground test process isolation', () => {
 
 describe('playground test lanes', () => {
   const files = [
-    testFile('src/analyze.test.ts'),
-    testFile('src/analyze.slow.test.ts'),
+    testFile('src/prepared-component-facts.test.ts'),
+    testFile('src/discover-real-sources.slow.test.ts'),
     testFile('scripts/run-tests.test.ts'),
   ];
 
   it('keeps slow files out of the fast lane', () => {
     expect(selectLaneFiles(files, 'fast').map(({ path }) => path)).toEqual([
-      'src/analyze.test.ts',
+      'src/prepared-component-facts.test.ts',
       'scripts/run-tests.test.ts',
     ]);
   });
 
   it('runs only slow files in the slow lane', () => {
     expect(selectLaneFiles(files, 'slow').map(({ path }) => path)).toEqual([
-      'src/analyze.slow.test.ts',
+      'src/discover-real-sources.slow.test.ts',
     ]);
   });
   it('puts integration files in the slow lane and keeps them out of the fast lane', () => {
@@ -164,7 +164,7 @@ describe('playground test lanes', () => {
       'src/server.integration.test.ts',
     );
     expect(selectLaneFiles(withIntegration, 'slow').map(({ path }) => path)).toEqual([
-      'src/analyze.slow.test.ts',
+      'src/discover-real-sources.slow.test.ts',
       'src/server.integration.test.ts',
     ]);
   });

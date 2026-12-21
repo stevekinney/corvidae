@@ -2,7 +2,7 @@
  * Shared type definitions for the cinder playground analyzer and server.
  *
  * Single source of truth — import from here everywhere. Do not re-declare
- * these types in analyze.ts or component-page.svelte.
+ * these types in component-page.svelte.
  */
 
 /**

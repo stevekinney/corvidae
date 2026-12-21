@@ -99,8 +99,6 @@ export const REAL_ASSET_TEST_FILES = {
   // Integration and slow cases that read the real packages' source or serve their stylesheets.
   'src/playground-server.slow.test.ts':
     'the real Chat stylesheet route (/package-components/chat/chat/chat.css) served by the booted server',
-  'src/analyze.slow.test.ts':
-    'the shared ts-morph projects over the real Cinder, Chat and Editor sources',
   'scripts/static-export.integration.test.ts':
     'a static export built from the real Cinder source (CINDER_COMPONENT_SOURCE)',
   'scripts/static-export.slow.test.ts': 'runStaticExport over the real packages',
@@ -115,7 +113,6 @@ export const REAL_ASSET_TEST_FILES = {
   'src/shell-app/theme-export.test.ts':
     'the real base theme (CINDER_BASE) from the Cinder tokens runtime',
   // Unit cases that read the real component tree.
-  'src/analyze.test.ts': 'analysis of real component files, with real repository-relative paths',
   'src/cinder-dependencies.test.ts': 'the real core package.json dependencies',
   'src/component-documentation.test.ts': 'the documentation payload of real Cinder and Chat',
   'src/declared-examples.test.ts': 'the generated Cinder examples and Terminal sidecar',

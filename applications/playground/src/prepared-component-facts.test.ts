@@ -52,3 +52,27 @@ test('rejects missing and malformed prepared entries', async () => {
     'missing prepared',
   );
 });
+
+test.each([
+  null,
+  42,
+  [],
+  { ...manifest('alpha'), props: null },
+  {
+    ...manifest('alpha'),
+    props: [{ name: 'value', bindable: 'yes', optional: true, control: { kind: 'text' } }],
+  },
+  {
+    ...manifest('alpha'),
+    props: [
+      { name: 'value', bindable: true, optional: true, control: { kind: 'select', options: [42] } },
+    ],
+  },
+  { ...manifest('alpha'), isCompound: 'yes' },
+])('rejects malformed prepared manifest: %p', async (value) => {
+  await writeFile(
+    join(root, '.metadata/component-facts.json'),
+    JSON.stringify({ alpha: { playground: value } }),
+  );
+  await expect(readPreparedComponentFacts([definition('alpha')])).rejects.toThrow();
+});

@@ -1,22 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { Project } from 'ts-morph';
+import { analyzeComponent as extractComponent } from './component-analysis.ts';
+import { cinderComponentFile } from './component-families.ts';
 
-import { analyzeAll, analyzeComponent, resetProject } from './analyze.ts';
-import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
-
-/** Every Cinder component's manifest, from core's components root and each family workspace's. */
-async function analyzeCinder() {
-  const perRoot = await Promise.all(
-    CINDER_COMPONENT_SOURCE.componentRoots().map((root) => analyzeAll(root)),
-  );
-  return perRoot.flat();
+const repositoryRoot = resolve(import.meta.dir, '../../../..');
+const scratch = join(repositoryRoot, 'tmp/chef/cinder-f');
+mkdirSync(scratch, { recursive: true });
+function tmpdir(): string {
+  return scratch;
 }
-
-/** A component's Svelte source, in core or the family workspace that holds it. */
 function componentPath(name: string): string {
-  return join(CINDER_COMPONENT_SOURCE.componentDirectory(name), `${name}.svelte`);
+  return cinderComponentFile(`${name}/${name}.svelte`);
+}
+async function analyzeComponent(filePath: string, options: { importPath?: string } = {}) {
+  return extractComponent(filePath, {
+    project: new Project({ skipAddingFilesFromTsConfig: true, compilerOptions: { types: [] } }),
+    repositoryRoot,
+    importPath: options.importPath ?? '@lostgradient/cinder',
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -94,7 +97,7 @@ describe('analyzeComponent — paths in published types', () => {
   it('names a type from another module by its repository-relative path', async () => {
     // ts-morph prints a type it cannot name locally as `import("<absolute path>").Name`, and the
     // manifest is published, so an absolute path would make the export depend on the checkout.
-    const repositoryRoot = join(import.meta.dirname, '..', '..', '..');
+    const repositoryRoot = join(import.meta.dirname, '..', '..', '..', '..');
     const manifest = await analyzeComponent(
       join(
         repositoryRoot,
@@ -323,128 +326,6 @@ describe('analyzeComponent — accordion.svelte', () => {
     expect(multiple).toBeDefined();
     expect(multiple?.control.kind).toBe('boolean');
     expect(multiple?.defaultValue).toBe(false);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// analyzeAll
-// ---------------------------------------------------------------------------
-
-describe('analyzeAll', () => {
-  it('returns at least 21 entries', async () => {
-    const manifests = await analyzeCinder();
-    expect(manifests.length).toBeGreaterThanOrEqual(21);
-  });
-
-  it('all entries have a non-empty file path', async () => {
-    const manifests = await analyzeCinder();
-    for (const manifest of manifests) {
-      expect(typeof manifest.file).toBe('string');
-      expect(manifest.file.length).toBeGreaterThan(0);
-    }
-  });
-
-  it('all entries have a props array', async () => {
-    const manifests = await analyzeCinder();
-    for (const manifest of manifests) {
-      expect(Array.isArray(manifest.props)).toBe(true);
-    }
-  });
-
-  it('results are sorted by kebabName', async () => {
-    for (const root of CINDER_COMPONENT_SOURCE.componentRoots()) {
-      const manifests = await analyzeAll(root);
-      const names = manifests.map((m) => m.kebabName);
-      const sorted = [...names].toSorted((a, b) => a.localeCompare(b));
-      expect(names).toEqual(sorted);
-    }
-  });
-
-  it('button appears in the results', async () => {
-    const manifests = await analyzeCinder();
-    const button = manifests.find((m) => m.kebabName === 'button');
-    expect(button).toBeDefined();
-    expect(button?.name).toBe('Button');
-  });
-
-  it('date-picker appears in the results', async () => {
-    const manifests = await analyzeCinder();
-    expect(manifests.map((manifest) => manifest.kebabName)).toContain('date-picker');
-  });
-
-  it('excludes files from _internal/', async () => {
-    const manifests = await analyzeCinder();
-    for (const manifest of manifests) {
-      expect(manifest.file).not.toContain('_internal');
-    }
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Shared ts-morph Project — project sharing + resetProject()
-// ---------------------------------------------------------------------------
-
-describe('shared ts-morph project', () => {
-  let lightweightComponentsDir: string;
-
-  beforeAll(async () => {
-    lightweightComponentsDir = mkdtempSync(join(tmpdir(), 'cinder-analyze-all-'));
-    await Bun.write(
-      join(lightweightComponentsDir, 'alpha', 'alpha.svelte'),
-      `<script lang="ts" module>
-  export type AlphaProps = {
-    tone?: 'neutral' | 'accent';
-  };
-</script>
-
-<script lang="ts">
-  let { tone = 'neutral' }: AlphaProps = $props();
-</script>
-
-<p>{tone}</p>`,
-    );
-    await Bun.write(
-      join(lightweightComponentsDir, 'beta', 'beta.svelte'),
-      `<script lang="ts" module>
-  export type BetaProps = {
-    disabled?: boolean;
-  };
-</script>
-
-<script lang="ts">
-  let { disabled = false }: BetaProps = $props();
-</script>
-
-<p>{disabled}</p>`,
-    );
-  });
-
-  afterAll(() => {
-    rmSync(lightweightComponentsDir, { recursive: true, force: true });
-  });
-
-  it('exposes a callable resetProject()', () => {
-    expect(() => resetProject()).not.toThrow();
-  });
-
-  it('produces identical manifests across two runs with a reset between them', async () => {
-    const first = await analyzeAll(lightweightComponentsDir);
-    expect(first.map((manifest) => manifest.kebabName)).toEqual(['alpha', 'beta']);
-    resetProject();
-    const second = await analyzeAll(lightweightComponentsDir);
-    // A reset between runs must not change the output: no stale source files
-    // accumulate on the shared project, so the second run reproduces the first.
-    expect(second).toEqual(first);
-  });
-
-  it('returns identical cached manifests across two runs without a reset', async () => {
-    const first = await analyzeAll(lightweightComponentsDir);
-    const second = await analyzeAll(lightweightComponentsDir);
-    // Repeated reads without invalidation use the completed generation cache.
-    // The full-inventory project-sharing path is covered above; keeping this
-    // cache assertion on the lightweight fixture avoids repeating that costly
-    // analysis under Bun's default per-test deadline.
-    expect(second).toEqual(first);
   });
 });
 
@@ -718,7 +599,6 @@ export type FixtureCardProps = PadUnion<
     });
 
     await Bun.write(typeFilePath, `export type FixtureTone = 'gamma' | 'delta';\n`);
-    resetProject();
 
     const second = await analyzeComponent(componentFilePath);
     expect(second.props.find((p) => p.name === 'tone')?.control).toEqual({
@@ -885,7 +765,7 @@ describe('analyzeComponent — parseDefaultExpression additional branches', () =
     });
   });
 
-  it('falls back to source text for an object default with a non-literal property', async () => {
+  it('does not expose a non-literal object default as a value', async () => {
     const source = `<script lang="ts">
   const DEFAULT_SIZE = 4;
 
@@ -899,9 +779,7 @@ describe('analyzeComponent — parseDefaultExpression additional branches', () =
 <span>{size.mode}</span>`;
 
     const manifest = await analyzeComponent(await writeFixture('crate', source));
-    expect(manifest.props.find((p) => p.name === 'size')?.defaultValue).toBe(
-      "{ mode: 'auto', size: DEFAULT_SIZE }",
-    );
+    expect(manifest.props.find((p) => p.name === 'size')?.defaultValue).toBeUndefined();
   });
 
   it('still resolves undefined for a bare identifier-reference default', async () => {

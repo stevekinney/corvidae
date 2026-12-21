@@ -8,10 +8,7 @@
  * bindable column and the validation paths deterministically.
  */
 import { describe, expect, it } from 'bun:test';
-import { join } from 'node:path';
-
-import { analyzeComponent } from './analyze.ts';
-import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
+import { discoverComponentDefinitions } from './discover.ts';
 import {
   describeControlType,
   describeDefaultValue,
@@ -21,6 +18,7 @@ import {
   toPropReferenceRow,
   toPropReferenceRows,
 } from './manifest-reference.ts';
+import { readPreparedComponentFacts } from './prepared-component-facts.ts';
 import type { ComponentManifest, PropManifest } from './types.ts';
 
 function buttonManifest(): Promise<ComponentManifest> {
@@ -28,10 +26,14 @@ function buttonManifest(): Promise<ComponentManifest> {
 }
 
 /** Analyze any component by its kebab id, from the real component source. */
-function manifestFor(kebabName: string): Promise<ComponentManifest> {
-  return analyzeComponent(
-    join(CINDER_COMPONENT_SOURCE.componentDirectory(kebabName), `${kebabName}.svelte`),
+async function manifestFor(kebabName: string): Promise<ComponentManifest> {
+  const definition = (await discoverComponentDefinitions()).find(
+    (entry) => entry.name === kebabName,
   );
+  if (!definition) throw new Error(`Missing component ${kebabName}`);
+  const [manifest] = await readPreparedComponentFacts([definition]);
+  if (!manifest) throw new Error(`Missing facts for ${kebabName}`);
+  return manifest;
 }
 
 describe('describeControlType', () => {
@@ -319,12 +321,11 @@ describe('isComponentManifest — every real manifest survives the round trip', 
     // down every component with an array or object prop — MegaMenu, DataTable,
     // ApprovalCard, Breadcrumbs — while every unit test stayed green, because
     // nothing exercised a real manifest against the real guard.
-    const { analyzeAll } = await import('./analyze.ts');
-    // Core's components and each family workspace's.
-    const perRoot = await Promise.all(
-      CINDER_COMPONENT_SOURCE.componentRoots().map((root) => analyzeAll(root)),
+    const manifests = await readPreparedComponentFacts(
+      (await discoverComponentDefinitions()).filter(
+        (definition) => definition.source.id === 'cinder',
+      ),
     );
-    const manifests = perRoot.flat();
     expect(manifests.length).toBeGreaterThan(100);
 
     // Round-trip through JSON: the payload reaches the page as a data island, so

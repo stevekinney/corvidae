@@ -1,7 +1,6 @@
 import { existsSync, watch, type FSWatcher } from 'node:fs';
 import { basename, dirname, join, posix, relative } from 'node:path';
 
-import { resetProject } from './analyze.ts';
 import { fixtureBuildPromiseByKey } from './build-artifacts-shared.ts';
 import { componentSources, resetComponentExportNames } from './component-sources.ts';
 import { invalidateDiscoveryCache } from './discover.ts';
@@ -133,10 +132,6 @@ export function invalidateCachesForChange(scope: ChangeScope): void {
   // `components.json` may have added a component or renamed an export.
   resetComponentExportNames();
   resetPlaygroundStylesheetBuilds();
-  // Dispose the shared ts-morph project so the next analyzeAll() rebuilds
-  // from fresh compiler state rather than reusing sources from before this
-  // change.
-  resetProject();
 
   // Fixture builds are lazy (per-fixture) and were never part of the eager
   // sweep. Clear them unconditionally on every invalidation tier — rebuilding
@@ -201,7 +196,7 @@ export function classifyPackageSourceChange(
 /**
  * Classify a raw `fs.watch` filename reported for the playground `src` tree
  * (component-page.svelte, render-shell.ts, the shell-app/ directory,
- * analyze.ts, etc.) into a {@link ChangeScope}, or `null` when the change
+ * prepared-component-facts.ts, etc.) into a {@link ChangeScope}, or `null` when the change
  * should be ignored entirely.
  *
  * Excludes `.tmp-`-prefixed and dotfile paths (editor swap/lock files), `.test.ts`
@@ -211,7 +206,7 @@ export function classifyPackageSourceChange(
  * Shell-source changes (paths under `shell-app/` or to `render-shell.ts`)
  * use the 'shell' scope so the SSE event is `shell-reload` instead of
  * `reload`. Everything else under playground src (component-page.svelte, and
- * genuine server-logic files like discover.ts/analyze.ts) uses the
+ * genuine server-logic files like discover.ts) uses the
  * 'components' scope: for component-page.svelte that's the correct
  * footprint (it's embedded in every page bundle's generated entry, same as a
  * components-package change); for server-logic files it's redundant with

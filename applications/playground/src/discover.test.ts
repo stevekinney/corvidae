@@ -12,7 +12,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
-import { analyzeComponent } from './analyze.ts';
 import { examplePath } from './component-sources.ts';
 import {
   assertUniqueComponentSlugs,
@@ -24,6 +23,7 @@ import {
   discoverSidebarComponents,
   invalidateDiscoveryCache,
 } from './discover.ts';
+import { readPreparedComponentFacts } from './prepared-component-facts.ts';
 import {
   SYNTHETIC_COMPONENT_NAMES,
   SYNTHETIC_COMPONENTS,
@@ -177,8 +177,7 @@ describe('discoverSidebarComponents', () => {
 // Shared file-path scan
 //
 // `discoverComponentFilePaths` is the single source of truth backing both
-// `discoverComponents` (kebab names) and `analyzeAll` (file reads). These
-// tests pin that the three views agree, so the two callers cannot drift apart.
+// discovery and the prepared component view. These tests keep the views aligned.
 // ---------------------------------------------------------------------------
 
 describe('discoverComponentFilePaths', () => {
@@ -228,11 +227,7 @@ describe('discoverComponentFilePaths', () => {
 
   it('matches the component set the analyzer resolves across packages', async () => {
     const definitions = await discoverComponentDefinitions();
-    const manifests = await Promise.all(
-      definitions.map((definition) =>
-        analyzeComponent(definition.filePath, { importPath: definition.importPath }),
-      ),
-    );
+    const manifests = await readPreparedComponentFacts(definitions);
     const fromAnalyze = manifests.map((m) => m.kebabName).toSorted();
     const fromDiscover = await discoverComponents();
     expect(fromAnalyze).toEqual(fromDiscover);
