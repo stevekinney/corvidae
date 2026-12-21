@@ -118,4 +118,6 @@ test('direct freshness verifies producer inputs and every generated sidecar by c
   expect(cinderGeneratedStaleness(core)).toBeUndefined();
   rmSync(producerReceiptPath(core));
   expect(cinderGeneratedStaleness(core)).toContain('Cinder');
+  rmSync(join(tokens, 'package.json'));
+  expect(cinderGeneratedStaleness(core)).toContain('missing or unreadable');
 });

@@ -193,6 +193,14 @@ export async function ensureTokensGenerated(options: EnsureOptions = {}): Promis
 
 /** Why the generated files need regenerating, or `undefined` when they are present and fresh. */
 export function cinderGeneratedStaleness(cinder: string): string | undefined {
+  try {
+    return checkedCinderGeneratedStaleness(cinder);
+  } catch {
+    return 'producer inputs or outputs are missing or unreadable';
+  }
+}
+
+function checkedCinderGeneratedStaleness(cinder: string): string | undefined {
   const root = resolve(cinder, '..', '..');
   const tokens = findTokensDirectory(root);
   const families = findFamilyDirectories(root, cinder);
