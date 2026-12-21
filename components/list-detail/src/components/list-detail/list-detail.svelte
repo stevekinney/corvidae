@@ -369,8 +369,17 @@
   function handleKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Enter') {
-      const rowKey = rowKeyOf(event.target);
-      if (rowKey !== null && isRowPrimaryAction(event.target)) void open(rowKey);
+      const button = event.target;
+      if (
+        button instanceof HTMLButtonElement &&
+        isRowPrimaryAction(button) &&
+        rowKeyOf(button) !== null
+      ) {
+        // Activate before a parent moves focus into the detail. Cancel the later browser click
+        // so it cannot hit Back or a decision button there. Links keep native navigation.
+        event.preventDefault();
+        button.click();
+      }
       return;
     }
     const step =
