@@ -6,6 +6,7 @@
  */
 import type { CodexConnectRequest } from '@lostgradient/codex-app-server';
 import { exampleAdmissionSnapshot } from '@lostgradient/model-connections/testing';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
@@ -117,7 +118,7 @@ describe('AC1: a call starts under the selected account and mode', () => {
     await waitUntil(() => host.daemon.connects.length === 1, { message: 'the connect to park' });
     host.replace();
     host.daemon.gates.connect.resolve();
-    await expect(running).rejects.toMatchObject({ reason: 'stale-revision' });
+    expect(await rejectionOf(running)).toMatchObject({ reason: 'stale-revision' });
     expect(host.daemon.counters.startTurns).toBe(0);
     expectReleasedOnce();
   });
@@ -135,9 +136,9 @@ describe('AC1: a call starts under the selected account and mode', () => {
     host.daemon.identity = { ...host.daemon.identity, account: 'account-2' };
     expectRefused(await turn(host.session()), 'identity-changed');
     host.daemon.identity = { ...host.daemon.identity, account: 'account-1', billing: 'api-key' };
-    await expect(host.delegation().call({ task: 'x', directory: 'app' })).rejects.toMatchObject({
-      reason: 'identity-changed',
-    });
+    expect(
+      await rejectionOf(host.delegation().call({ task: 'x', directory: 'app' })),
+    ).toMatchObject({ reason: 'identity-changed' });
     expect(host.daemon.connects).toEqual([]);
     expect(host.daemon.clients).toEqual([]);
   });
