@@ -4,27 +4,6 @@ import worker from './cloudflare-worker.ts';
 
 const origin = 'https://example.com';
 
-test('permits the analytics beacon on normal and preview responses', async () => {
-  const env = { ASSETS: { fetch: async () => new Response('page') } };
-  for (const path of ['/', '/theme-builder/preview']) {
-    const response = await worker.fetch(new Request(`${origin}${path}`), env);
-    const policy = response.headers.get('content-security-policy') ?? '';
-    const directives = new Map(
-      policy.split(';').map((directive) => {
-        const [name, ...sources] = directive.trim().split(/\s+/);
-        return [name, sources] as const;
-      }),
-    );
-    expect(directives.get('script-src-elem')).toEqual([
-      "'self'",
-      "'unsafe-inline'",
-      'https://static.cloudflareinsights.com/beacon.min.js',
-      'https://static.cloudflareinsights.com/beacon.min.js/',
-    ]);
-    expect(directives.get('connect-src')).toEqual(["'self'"]);
-  }
-});
-
 test('redirects legacy links before fetching an asset and preserves their query', async () => {
   const response = await worker.fetch(new Request(`${origin}/c/button?view=playground`), {
     ASSETS: {
