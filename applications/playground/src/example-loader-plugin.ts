@@ -9,20 +9,21 @@ import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 
 export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
   const definitions = await discoverComponentDefinitions();
-  // Only the titles travel with the picker. The examples themselves stay lazy.
-  const chat = definitions.find(({ name }) => name === 'chat');
-  const chatStates =
-    chat === undefined
-      ? []
-      : await Promise.all(
-          (await discoverExamples(chat.name)).map(async (scenario) => ({
-            scenario,
-            title: (await readExampleMetadata(examplePath(chat.source, chat.name, scenario))).title,
-          })),
-        );
   const entries = await Promise.all(
     definitions.map(async ({ name: kebabName, source, importPath }) => {
       const scenarios = await discoverExamples(kebabName);
+      // Only the titles travel with the picker. The examples themselves stay lazy.
+      const chatStates =
+        kebabName === 'chat'
+          ? await Promise.all(
+              scenarios.map(async (scenario) => {
+                const { title } = await readExampleMetadata(
+                  examplePath(source, kebabName, scenario),
+                );
+                return { scenario, title };
+              }),
+            )
+          : undefined;
       // The grid the theme builder draws above a component's examples (UX audit B13).
       const schema = Bun.file(join(dirname(source.manifestPath), kebabName, 'schema.json'));
       const matrix = (await schema.exists())
@@ -30,6 +31,7 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
         : null;
       return {
         kebabName,
+        chatStates,
         matrix: JSON.stringify(matrix),
         component: `export { ${componentExportNameFor(source, kebabName)} } from ${JSON.stringify(importPath)};`,
         scenarios: scenarios.map(
@@ -39,6 +41,7 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
       };
     }),
   );
+  const chatStates = entries.find(({ kebabName }) => kebabName === 'chat')?.chatStates ?? [];
   const byName = new Map(entries.map((entry) => [entry.kebabName, entry.component]));
   return {
     name: 'cinder-playground-examples',

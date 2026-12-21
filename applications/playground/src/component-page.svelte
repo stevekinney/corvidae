@@ -2428,30 +2428,24 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex: 1 0 10rem;
+      flex: 1 0 12.5rem;
       max-inline-size: 100%;
       container-type: inline-size;
     }
 
+    /* Give each shortcut its own touch target, even when text doubles. Expanding
+       hit areas outside the icons made adjacent targets overlap on narrow phones. */
     .dx-nav__action {
       flex: none;
       justify-content: center;
-      padding: var(--cinder-space-2);
+      padding: 0 var(--cinder-space-1);
       border-block-start: 0;
+      min-inline-size: var(--cinder-touch-target-min);
+      min-block-size: var(--cinder-touch-target-min);
     }
-
-    /* The bar is for thumbs: each icon control is drawn at 2rem and reaches a 44px target
-       through an overlay that takes no layout space. */
-    .dx-nav__action,
     .dx-nav .dx-iconbtn {
-      position: relative;
-    }
-
-    .dx-nav__action::after,
-    .dx-nav .dx-iconbtn::after {
-      content: '';
-      position: absolute;
-      inset: -0.375rem;
+      width: var(--cinder-touch-target-min);
+      height: var(--cinder-touch-target-min);
     }
 
     .dx-nav__action-label {
@@ -2474,7 +2468,7 @@
     }
 
     .dx-nav__footer {
-      gap: var(--cinder-space-3);
+      gap: var(--cinder-space-2);
       padding: 0;
       border-block-start: 0;
     }
@@ -3212,6 +3206,7 @@
   }
   /* Inline code in prose wraps rather than widening the page: an API name such as
    * `exportAggregateReviewJson()` in a README list item is wider than a phone column. */
+  .readme-content :global(a),
   .readme-content :global(:not(pre) > code) {
     overflow-wrap: anywhere;
   }

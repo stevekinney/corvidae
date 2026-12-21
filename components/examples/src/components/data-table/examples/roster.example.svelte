@@ -43,4 +43,4 @@
   });
 </script>
 
-<DataTable caption="Spring semester roster" {columns} rows={sortedStudents} bind:sort />
+<DataTable caption="Spring semester roster" {columns} rows={sortedStudents} bind:sort fit />

@@ -101,11 +101,17 @@ test.describe('a first visit', () => {
       await page.goto('/theme-builder/preview');
       const everything = page.getByTestId('everything');
       await expect(everything.locator('[data-example="data-table/roster"]')).toBeVisible();
+      const grade = everything
+        .locator('[data-example="data-table/roster"]')
+        .getByText('98', { exact: true });
+      await expect(grade).toBeVisible();
       // Cinder controls reach a focus ring's width past their box (Breadcrumbs,
       // SegmentedControl); the example wrapper and the page keep that reach inside their padding,
       // so neither an example nor the stage is wider than its own box.
       const wide = await page
-        .locator('main.stage, [data-testid="everything"], [data-example]')
+        .locator(
+          'main.stage, [data-testid="everything"], [data-example], [data-example="data-table/roster"] .cinder-table-scroll',
+        )
         .evaluateAll((nodes) =>
           nodes
             .filter((node) => node.scrollWidth > node.clientWidth + 1)

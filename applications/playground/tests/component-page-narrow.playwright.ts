@@ -84,7 +84,10 @@ test('at twice the text size the bar wraps instead of squeezing the search label
     const fontSize = parseFloat(
       getComputedStyle(button.querySelector('.cinder-button__label')!).fontSize,
     );
+    const dock = document.querySelector('.dx-nav__dock')!;
     return {
+      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      dockOverflow: dock.scrollWidth - dock.clientWidth,
       navigationHeight: navigation.height,
       labelWidthInEms: label.width / fontSize,
       reserved: parseFloat(getComputedStyle(document.querySelector('.dx')!).paddingBottom),
@@ -92,6 +95,8 @@ test('at twice the text size the bar wraps instead of squeezing the search label
   });
   // The longer word, "components", is about five ems wide; squeezed, the label was a column of
   // single letters.
+  expect(metrics.pageOverflow).toBeLessThanOrEqual(0);
+  expect(metrics.dockOverflow).toBeLessThanOrEqual(0);
   expect(metrics.labelWidthInEms).toBeGreaterThanOrEqual(4);
   expect(metrics.reserved).toBeGreaterThanOrEqual(metrics.navigationHeight);
 });
