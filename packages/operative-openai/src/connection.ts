@@ -22,8 +22,13 @@ import type {
   StreamingGenerateFunction,
   StreamingHandle,
 } from '@lostgradient/operative/provider-kit';
-import { ProviderError } from '@lostgradient/operative/provider-kit';
+import {
+  ProviderError,
+  ProviderStopError,
+  ToolCallParseError,
+} from '@lostgradient/operative/provider-kit';
 
+import { isOpenAIOutputLimitError } from './openai-errors.ts';
 import type { OpenAIPlanErrorKind } from './openai-plan.ts';
 import { isOpenAIPlanError, listOpenAIPlanModels, OPENAI_PLAN_BASE_URL } from './openai-plan.ts';
 import type {
@@ -166,8 +171,46 @@ export interface OpenAIConnectionFailureDetail {
   readonly requestId?: string;
   /** What the vendor says to remove or fix, for an unsupported parameter. */
   readonly param?: string;
+  /** Why a response that did arrive was not usable, from a fixed vocabulary. */
+  readonly stop?: OpenAIConnectionStop;
+  /** How many tool calls the unusable response carried, when the stop says. */
+  readonly toolCallCount?: number;
+  /** The identifier of the response the failure follows. */
+  readonly responseId?: string;
   /** The billed usage the failure follows, when the response was seen. */
   readonly usage?: GenerateResponse['usage'];
+}
+
+/**
+ * Why a response that arrived was not returned. The first four are the model's own ending and
+ * leave the host's selection alone; the rest say the provider's answer could not be trusted.
+ */
+export type OpenAIConnectionStop =
+  | 'output-limit'
+  | 'content-filter'
+  | 'refusal'
+  | 'unparseable-tool-arguments'
+  | 'paused'
+  | 'provider-error'
+  | 'no-terminal-signal'
+  | 'unrecognized';
+
+const MODEL_SIDE_STOPS: ReadonlySet<OpenAIConnectionStop> = new Set([
+  'output-limit',
+  'content-filter',
+  'refusal',
+  'unparseable-tool-arguments',
+]);
+
+function stopOf(
+  error: unknown,
+): { readonly stop: OpenAIConnectionStop; readonly toolCallCount?: number } | undefined {
+  if (isOpenAIOutputLimitError(error)) return { stop: 'output-limit' };
+  if (error instanceof ProviderStopError) {
+    return { stop: error.stop, toolCallCount: error.toolCallCount };
+  }
+  if (error instanceof ToolCallParseError) return { stop: 'unparseable-tool-arguments' };
+  return undefined;
 }
 
 /**
@@ -178,7 +221,8 @@ export interface OpenAIConnectionFailureDetail {
 export class OpenAIConnectionError extends ProviderError {
   /**
    * The host admission's reason when it refused the call, `provider-failure` when the call ran and
-   * failed, or `cancelled`.
+   * failed, `model-stop` when a response arrived and ended on the model's own terms (no failure is
+   * recorded), or `cancelled`.
    */
   readonly reason: OpenAIConnectionErrorReason;
   /** The code the failure was recorded under, when the call ran and failed. */
@@ -326,8 +370,14 @@ function describeFailure(
   const requestId = plainText(record['requestId'], secrets);
   const param = plainText(record['param'], secrets);
   const usage = safeUsage(record['usage']);
+  const stopped = stopOf(error);
+  const toolCallCount = wholeNumber(stopped?.toolCallCount);
+  const responseId = plainText(record['responseId'], secrets);
   return {
     ...(kind === undefined ? {} : { kind }),
+    ...(stopped === undefined ? {} : { stop: stopped.stop }),
+    ...(toolCallCount === undefined ? {} : { toolCallCount }),
+    ...(responseId === undefined ? {} : { responseId }),
     ...(statusCode === undefined ? {} : { statusCode }),
     ...(vendorCode === undefined ? {} : { vendorCode }),
     ...(requestId === undefined ? {} : { requestId }),
@@ -384,13 +434,19 @@ export interface OpenAIResponsesConnection<Connection extends BoundConnection> {
   discoveryProvider(): ConnectionDiscoveryProvider<Connection>;
 }
 
+/** What the connection owns: a model call that names one is mixing credentials or endpoints. */
+const OWNED_OPTIONS = ['apiKey', 'token', 'client', 'baseURL'] as const;
+
 function snapshotModelOptions(options: OpenAIConnectionModelOptions): OpenAIConnectionModelOptions {
   // Own enumerable properties only, read now: the provider is built after the admission's awaits.
   const copy: Record<string, unknown> = { ...options };
-  // A `token` would switch the provider to plan mode and an `apiKey` beside one is a `TypeError`.
-  // The connection owns both; the injected client and endpoint are set after this copy.
-  delete copy['token'];
-  delete copy['apiKey'];
+  for (const name of OWNED_OPTIONS) {
+    if (copy[name] !== undefined) {
+      throw new TypeError(
+        `A model call on a connection cannot set \`${name}\`: the connection owns its credential and endpoint.`,
+      );
+    }
+  }
   if (options.requestMetadata !== undefined)
     copy['requestMetadata'] = { ...options.requestMetadata };
   const { toolChoice } = options;
@@ -491,8 +547,9 @@ export function createOpenAIResponsesConnection<
   ) => Promise<GenerateResponse>;
 
   type Outcome =
-    | { readonly cancelled: false; readonly response: GenerateResponse }
-    | { readonly cancelled: true };
+    | { readonly kind: 'response'; readonly response: GenerateResponse }
+    | { readonly kind: 'cancelled' }
+    | { readonly kind: 'model-stop'; readonly detail: OpenAIConnectionFailureDetail };
 
   async function turn(context: GenerateContext, invoke: Invocation): Promise<GenerateResponse> {
     const { signal } = context;
@@ -504,12 +561,19 @@ export function createOpenAIResponsesConnection<
       const token = handle.reveal() ?? '';
       try {
         const client = await createClient(requests.fetch);
-        return { cancelled: false, response: await invoke(client, token) };
+        return { kind: 'response', response: await invoke(client, token) };
       } catch (error) {
         // A cancellation is the caller's choice: it is returned, not recorded as a failure.
-        if (signal?.aborted === true) return { cancelled: true };
+        if (signal?.aborted === true) return { kind: 'cancelled' };
         const secrets = [token, requests.state.token];
         captured = describeFailure(error, secrets);
+        // A response that arrived and ended on the model's own terms (a limit, a filter, a refusal,
+        // arguments that do not parse) was served by the selected payer: nothing is uncertain and
+        // no selection is spent. It is returned, not recorded, and a retry is admitted afresh.
+        const stopped = stopOf(error);
+        if (stopped !== undefined && MODEL_SIDE_STOPS.has(stopped.stop)) {
+          return { kind: 'model-stop', detail: captured };
+        }
         throw new RecordedFailure(
           requests.state.denial === undefined
             ? codeForFailure(error)
@@ -524,8 +588,12 @@ export function createOpenAIResponsesConnection<
         detail: captured,
       });
     }
-    if (outcome.value.cancelled) throw new OpenAIConnectionError({ reason: 'cancelled' });
-    return outcome.value.response;
+    const { value } = outcome;
+    if (value.kind === 'cancelled') throw new OpenAIConnectionError({ reason: 'cancelled' });
+    if (value.kind === 'model-stop') {
+      throw new OpenAIConnectionError({ reason: 'model-stop', detail: value.detail });
+    }
+    return value.response;
   }
 
   function generate(modelOptions: OpenAIConnectionModelOptions): GenerateFunction {

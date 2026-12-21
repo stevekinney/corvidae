@@ -24,12 +24,14 @@ import {
 import { createFakeClock } from '@lostgradient/model-connections/testing';
 import type { GenerateResponse } from '@lostgradient/operative/provider-kit';
 import { shouldRetryProviderError } from '@lostgradient/operative/provider-kit';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 
 import {
   createOpenAIResponsesConnection,
   OpenAIConnectionError,
   type ConnectionAdmission,
   type ConnectionFailureCode,
+  type OpenAIConnectionFailureDetail,
 } from '@lostgradient/operative-openai/connection';
 import type { OpenAIPlanErrorKind } from '../src/openai-plan.ts';
 
@@ -45,7 +47,7 @@ import {
   type Host,
   type World,
 } from './connection-host.ts';
-import { failureResponse } from './responses-fake.ts';
+import { failureResponse, type ResponsesScript } from './responses-fake.ts';
 
 const USAGE = { prompt: 11, completion: 7, total: 18 };
 const CALL = { id: 'call_1', name: 'lookup', arguments: '{"query":"corvid","limit":3}' };
@@ -139,6 +141,29 @@ describe('AC1: the selected payer takes its own endpoint with a fresh token', ()
     ]);
     expect(world.count(KEY_BASE_URL)).toBe(0);
   });
+
+  for (const mode of ['plan', 'api-key'] as const) {
+    it(`sends the token the host holds at the send, not the one read when the call was admitted, ${mode}`, async () => {
+      const world = createWorld();
+      const base = mode === 'plan' ? PLAN_BASE_URL : KEY_BASE_URL;
+      world.serve(base, [{ text: 'ok' }]);
+      const host = createHost({ mode });
+      const toolbox = createToolbox([]);
+      const original = toolbox.toOpenAIResponsesTools.bind(toolbox);
+      // The credential rotates after the call was admitted and before the request is built.
+      toolbox.toOpenAIResponsesTools = async () => {
+        host.state.token = 'rotated-SECRET-0c4d';
+        return original();
+      };
+
+      await open(host, world).generate({ model: 'gpt-5' })(context({ toolbox }));
+
+      expect(world.sent.map((request) => request.authorization)).toEqual([
+        'Bearer rotated-SECRET-0c4d',
+      ]);
+      expect(host.reads).toHaveLength(2);
+    });
+  }
 
   it('sends an API-key connection to its own endpoint with its key, whole and streamed', async () => {
     const world = createWorld();
@@ -493,49 +518,45 @@ describe('AC1: the selected payer takes its own endpoint with a fresh token', ()
     expect(world.count(KEY_BASE_URL)).toBe(1);
   });
 
-  it("reads a model call's own options once, when it is made, and ignores a credential, endpoint or client the caller names", async () => {
+  it("reads a model call's own options once, when it is made", async () => {
     const world = createWorld();
     world.serve(KEY_BASE_URL, [{ text: 'ok' }]);
     const host = createHost({ mode: 'api-key' });
     const requestMetadata = { run: 'a' };
-    const options: Record<string, unknown> = {
-      model: 'gpt-4o',
-      temperature: 0.2,
-      requestMetadata,
-      apiKey: 'sk-caller-key',
-      token: () => 'caller-token',
-      baseURL: 'https://caller.example.test/v1',
-      client: { responses: { create: () => Promise.reject(new Error('caller client used')) } },
-    };
-    const generate = open(host, world).generate(options as never);
-    options['temperature'] = 0.9;
+    const options = { model: 'gpt-4o', temperature: 0.2, requestMetadata };
+    const generate = open(host, world).generate(options);
+    options.temperature = 0.9;
     requestMetadata.run = 'changed';
 
     await generate(context());
 
-    expect(world.sent.map((request) => [request.base, request.authorization])).toEqual([
-      [KEY_BASE_URL, `Bearer ${KEY_TOKEN}`],
-    ]);
     const body = world.requestsAt(KEY_BASE_URL)[0]?.body;
     expect(body?.['temperature']).toBe(0.2);
     expect(body?.['metadata']).toEqual({ run: 'a' });
-    // A caller's `token` would have made this a plan call, which always streams.
-    expect(body?.['stream']).toBeUndefined();
   });
 
-  it('ignores an API key a caller names for a plan connection, rather than failing it', async () => {
-    const world = createWorld();
-    world.serve(PLAN_BASE_URL, [{ text: 'ok' }]);
-    const host = createHost({ mode: 'plan' });
+  for (const mode of ['plan', 'api-key'] as const) {
+    for (const [name, value] of [
+      ['apiKey', 'sk-caller-key'],
+      ['token', () => 'caller-token'],
+      ['baseURL', 'https://caller.example.test/v1'],
+      ['client', { responses: { create: () => Promise.reject(new Error('caller client')) } }],
+    ] as const) {
+      it(`refuses a model call that names ${name}, whole and streamed, ${mode}: nothing is read or sent`, () => {
+        const world = createWorld();
+        world.serve(PLAN_BASE_URL, [{ text: 'never' }]);
+        world.serve(KEY_BASE_URL, [{ text: 'never' }]);
+        const host = createHost({ mode });
+        const connection = open(host, world);
+        const options = { model: 'gpt-5', [name]: value } as never;
 
-    const response = await open(host, world).generate({
-      model: 'gpt-5',
-      apiKey: 'sk-caller-key',
-    } as never)(context());
-
-    expect(response.content).toBe('ok');
-    expect(world.sent.map((request) => request.authorization)).toEqual([`Bearer ${PLAN_TOKEN}`]);
-  });
+        expect(() => connection.generate(options)).toThrow(TypeError);
+        expect(() => connection.stream(options)).toThrow(TypeError);
+        expect(world.sent).toEqual([]);
+        expect(host.reads).toEqual([]);
+      });
+    }
+  }
 
   it('reads a tool choice object once, when the model call is made', async () => {
     const world = createWorld();
@@ -671,6 +692,87 @@ describe('AC2: results survive, and a failure never reaches another payer', () =
     expect(response.metadata?.['droppedParameters']).toEqual(['stopSequences']);
   });
 
+  const modelStops: ReadonlyArray<
+    readonly [
+      name: string,
+      script: ResponsesScript,
+      stop: string,
+      detail: Partial<OpenAIConnectionFailureDetail>,
+    ]
+  > = [
+    [
+      'an output limit',
+      { status: 'incomplete', incompleteReason: 'max_output_tokens', text: 'cut', usage: USAGE },
+      'output-limit',
+      { responseId: 'resp_test' },
+    ],
+    [
+      'a content filter that cut a tool call',
+      { status: 'incomplete', incompleteReason: 'content_filter', calls: [CALL], usage: USAGE },
+      'content-filter',
+      { toolCallCount: 1 },
+    ],
+    [
+      'a refusal with no answer',
+      { refusal: 'refusal-text-from-the-model', usage: USAGE },
+      'refusal',
+      { toolCallCount: 0 },
+    ],
+    [
+      'tool arguments that are not JSON',
+      { calls: [{ id: 'call_1', name: 'lookup', arguments: '{"query": oops-from-the-model}' }] },
+      'unparseable-tool-arguments',
+      {},
+    ],
+  ];
+  for (const [name, script, stop, detail] of modelStops) {
+    for (const mode of ['plan', 'api-key'] as const) {
+      for (const shape of ['whole', 'streamed'] as const) {
+        it(`reports ${name} as the model's own ending, not a payer failure, so the selection stands, ${mode} ${shape}`, async () => {
+          const world = createWorld();
+          const base = mode === 'plan' ? PLAN_BASE_URL : KEY_BASE_URL;
+          world.serve(base, [script, { text: 'next' }]);
+          const host = createHost({ mode });
+          const connection = open(host, world);
+          const call = () =>
+            shape === 'whole'
+              ? connection.generate({ model: 'gpt-5' })(context())
+              : connection.stream({ model: 'gpt-5' })(streamingContext());
+
+          const result = failed(await outcome(call()));
+          const next = await call();
+
+          expect(result.reason).toBe('model-stop');
+          expect(result.failure).toBeUndefined();
+          expect(result.detail.stop).toBe(stop);
+          expect(result.detail).toMatchObject(detail);
+          expect(result.detail.usage).toEqual(script.usage);
+          expect(host.failures.reports).toEqual([]);
+          expect(next.content).toBe('next');
+          expect(world.count(base)).toBe(2);
+          expect(world.count(mode === 'plan' ? KEY_BASE_URL : PLAN_BASE_URL)).toBe(0);
+          // What the model said is not the host's to read in an error.
+          expect(serialize(result)).not.toMatch(/from-the-model/);
+        });
+      }
+    }
+  }
+
+  it('records a response the provider could not trust as an uncertain completion and spends the selection', async () => {
+    const world = createWorld();
+    world.serve(PLAN_BASE_URL, [{ status: 'cancelled' }, { text: 'never' }]);
+    const host = createHost({ mode: 'plan' });
+    const connection = open(host, world);
+
+    const result = failed(await outcome(connection.generate({ model: 'gpt-5' })(context())));
+    const next = failed(await outcome(connection.generate({ model: 'gpt-5' })(context())));
+
+    expect(result.failure).toBe('uncertain-completion');
+    expect(result.detail.stop).toBe('unrecognized');
+    expect(next.reason).toBe('selection-blocked');
+    expect(world.count(PLAN_BASE_URL)).toBe(1);
+  });
+
   it('answers a plan usage limit with one request, a recorded quota failure and no other endpoint', async () => {
     const world = createWorld();
     world.serve(PLAN_BASE_URL, [
@@ -684,7 +786,6 @@ describe('AC2: results survive, and a failure never reaches another payer', () =
     ]);
     world.serve(KEY_BASE_URL, [{ text: 'never' }]);
     const plan = createHost({ mode: 'plan' });
-    const key = createHost({ mode: 'api-key', principal: 'user-1' });
 
     const result = failed(await outcome(open(plan, world).generate({ model: 'gpt-5' })(context())));
 
@@ -708,7 +809,6 @@ describe('AC2: results survive, and a failure never reaches another payer', () =
     expect(plan.reads).toEqual([]);
     expect(world.count(PLAN_BASE_URL)).toBe(1);
     expect(world.count(KEY_BASE_URL)).toBe(0);
-    expect(key.reads).toEqual([]);
   });
 
   it('answers an API-key rate limit once: the SDK never resends it', async () => {
@@ -1201,21 +1301,29 @@ describe('model discovery bound to the connection', () => {
     ['a truncated body', '{"data": [{"id": "gpt-'],
   ];
   for (const [name, body] of malformed) {
-    it(`rejects ${name} as a malformed answer and publishes no model`, async () => {
-      const world = createWorld();
-      world.serve(KEY_BASE_URL, [
-        (): Response => (typeof body === 'string' ? new Response(body) : Response.json(body)),
-      ]);
-      const host = createHost({ mode: 'api-key' });
+    // An API key's list is parsed here, so a bad one is malformed. A plan's list is parsed by
+    // `listOpenAIPlanModels`, which throws for it, and a throw that names no cause is unreachable.
+    for (const [mode, base, failure] of [
+      ['api-key', KEY_BASE_URL, 'malformed-response'],
+      ['plan', PLAN_BASE_URL, 'unreachable'],
+    ] as const) {
+      it(`rejects ${name} and publishes no model, ${mode}`, async () => {
+        const world = createWorld();
+        world.serve(base, [
+          (): Response => (typeof body === 'string' ? new Response(body) : Response.json(body)),
+        ]);
+        const host = createHost({ mode });
 
-      const result = await discoveryFor(host, open(host, world).discoveryProvider()).read(
-        host.connection,
-        resolution(host),
-      );
+        const result = await discoveryFor(host, open(host, world).discoveryProvider()).read(
+          host.connection,
+          resolution(host),
+        );
 
-      expect(result.ok).toBe(false);
-      expect(!result.ok && result.failure).toBe('malformed-response');
-    });
+        expect(result.ok).toBe(false);
+        expect(!result.ok && result.failure).toBe(failure);
+        expect(world.count(base)).toBe(1);
+      });
+    }
   }
 
   it('refuses a read for another revision, billing or scope, sending nothing', async () => {
@@ -1239,7 +1347,7 @@ describe('model discovery bound to the connection', () => {
       asked({}, { workspace: 'workspace-9' }),
       asked({}, { deployment: 'elsewhere' }),
     ]) {
-      await expect(provider.discover(request)).rejects.toMatchObject({ code: 'reauthorize' });
+      expect(await rejectionOf(provider.discover(request))).toMatchObject({ code: 'reauthorize' });
     }
     expect(world.sent).toEqual([]);
     expect(host.reads).toEqual([]);
@@ -1259,16 +1367,18 @@ describe('model discovery bound to the connection', () => {
     } satisfies DiscoveryProviderRequest;
 
     host.state.known = false;
-    await expect(provider.discover(request)).rejects.toMatchObject({ code: 'signed-out' });
+    expect(await rejectionOf(provider.discover(request))).toMatchObject({ code: 'signed-out' });
     host.state.known = true;
     host.state.member = false;
-    await expect(provider.discover(request)).rejects.toMatchObject({
+    expect(await rejectionOf(provider.discover(request))).toMatchObject({
       code: 'deployment-unavailable',
     });
     expect(world.sent).toEqual([]);
 
     host.state.member = true;
-    await expect(provider.discover(request)).rejects.toMatchObject({ code: 'quota-exhausted' });
+    expect(await rejectionOf(provider.discover(request))).toMatchObject({
+      code: 'quota-exhausted',
+    });
     expect(world.count(PLAN_BASE_URL)).toBe(1);
   });
 
