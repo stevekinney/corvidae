@@ -8,7 +8,7 @@ import {
   StreamableHTTPClientTransport,
   type ClientOptions,
 } from '@modelcontextprotocol/client';
-import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
+import { DefaultJsonSchemaValidator } from '@modelcontextprotocol/server/_shims';
 import { fromMcpClientTools } from 'armorer';
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { z } from 'zod';
@@ -361,7 +361,7 @@ async function connect(
 
 describe.each(eras)('catalog operations as MCP tools ($era era)', ({ mode, version }) => {
   it('reuses schema preparation across requests while validating each call', async () => {
-    const preparations = spyOn(AjvJsonSchemaValidator.prototype, 'getValidator');
+    const preparations = spyOn(DefaultJsonSchemaValidator.prototype, 'getValidator');
     try {
       const { client } = await connect(mode);
       const initial = preparations.mock.calls.length;
