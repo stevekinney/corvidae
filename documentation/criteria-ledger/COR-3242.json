@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3242",
+  "branch": "steve/cor-3242-chatgpt-account-lifecycle",
+  "checkedAt": "81ae6f119e4c5fe3b96da1a4dcba4451e8ac67f9",
+  "briefVersion": "74cd192615a6",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "account.test.ts: AC1 describe (sign-in with sanitized transitions, restart reuse, renew once under contention with an issuer barrier, sign-out, fresh sign-in after revocation never reuses the verifier) plus characterization of old-format record and pointer fixtures"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "account.test.ts: AC2 describe (replay, expired state, wrong owner and installation, epoch move, stale issuer, denial, cancellation, late refresh and late catalog replies after sign-out, deterministic barriers); guards mutation-checked"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "account.test.ts: AC3 describe (ineligible remote home starts no listener, writes nothing, contacts no issuer; preexisting pointer works through the sign-in package; two sequential sessions over createExampleHost)"
+    }
+  ]
+}

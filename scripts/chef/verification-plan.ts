@@ -1471,6 +1471,11 @@ function fixtureComponentNames(changed: readonly string[]): Set<string> {
   return names;
 }
 
+/** Whether a visual diff can select a fixture, including one available only at its base. */
+export function needsFixtureInventory(changed: readonly string[]): boolean {
+  return fixtureComponentNames(changed).size > 0 || changed.some((path) => TOKEN_PATH.test(path));
+}
+
 /** Fixture slugs selected directly by changed paths, including in a mixed wildcard plan. */
 export function concreteFixtureSlugs(
   changed: readonly string[],
@@ -1514,22 +1519,26 @@ export function comparedFixtureSlugs(
 export function computeEvidencePlan(
   changed: readonly string[],
   context: EvidenceContext,
+  visual: { paths: readonly string[]; slugs: ReadonlySet<string> } = {
+    paths: changed,
+    slugs: context.knownSlugs,
+  },
 ): EvidencePlan {
   const names = fixtureComponentNames(changed);
   const fixtureSpecs = new Set(fixtureSpecsFor(names, context));
   for (const path of changed) if (FIXTURE_SPEC_PATH.test(path)) fixtureSpecs.add(path);
   const matches = [...oneWayDoorMatches(changed), ...wholeSuiteMatches(changed)];
-  const visual = computeVisualEvidencePlan(changed, context);
+  const visualEvidence = computeVisualEvidencePlan(changed, context);
   return {
     changed: [...changed],
     unit_tests: unitTestsFor(changed, context),
     isolated_tests: isolatedTestsFor(changed, context),
     root_checks: ['lint:root', 'typecheck:root'],
-    fixture_slugs: plannedFixtureSlugs(changed, context.knownSlugs),
+    fixture_slugs: plannedFixtureSlugs(visual.paths, visual.slugs),
     fixture_specs: [...fixtureSpecs].toSorted(),
     e2e_specs: e2eSpecsFor(changed, context),
-    visual_comparisons: visual.comparisons,
-    missing_visual_captures: visual.missing_captures,
+    visual_comparisons: visualEvidence.comparisons,
+    missing_visual_captures: visualEvidence.missing_captures,
     requires_full_run: matches.length > 0,
     full_run_rules: matches,
   };

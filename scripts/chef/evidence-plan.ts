@@ -8,7 +8,8 @@
 //   bun scripts/chef/evidence-plan.ts [--base origin/main] [--changed-from <file>] [--json]
 //
 // The changed files are `git diff --name-only --diff-filter=d <base>...HEAD`, or the lines of
-// `--changed-from` (a replay of an earlier landing). The plan lists unit tests, `lint:root` and
+// `--changed-from` (a replay of an earlier landing). Ordinary fixture planning also reads deleted
+// paths at the merge base, leaving exact moves out. The plan lists unit tests, `lint:root` and
 // `typecheck:root`, fixture slugs and specs, and Interborough end-to-end specs, and sets
 // `requires_full_run` for a one-way-door path, naming the rule each one matched. Exit codes: 0 plan
 // printed, 2 invalid input.
@@ -16,18 +17,21 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { fixtureSlugsAtRevision } from '../../components/examples/browser/fixture-support/scripts/visual-diff-selection.ts';
 import { loadManifest } from '../../testing/testing/src/helpers/manifest.ts';
 import { selectTests } from '../affected-tests-selection.ts';
 import { discoverWorkspaces, listTree } from '../affected-tests.ts';
+import { identicalMoves } from './identical-moves.ts';
 import {
   defaultRunner,
   emitResult,
   parseOptions,
-  type Runner,
   UsageError,
+  type Runner,
 } from './process-runner.ts';
 import {
   computeEvidencePlan,
+  needsFixtureInventory,
   type EvidenceContext,
   type EvidencePlan,
   type UnitSelection,
@@ -68,13 +72,17 @@ export function preparedSlugs(runner: Runner, readSlugs = manifestSlugs): Readon
 }
 
 /** The repository's files and unit-test selection, read from `root`. */
-export function repositoryContext(root: string, knownSlugs: ReadonlySet<string>): EvidenceContext {
+export function repositoryContext(
+  root: string,
+  knownSlugs: ReadonlySet<string>,
+  comparisonBase = 'origin/main',
+): EvidenceContext {
   const workspaces = discoverWorkspaces(root);
   const tree = listTree(root);
   let base: string | undefined;
   return {
     readPrevious(path) {
-      base ??= defaultRunner(['git', 'merge-base', 'origin/main', 'HEAD'], {
+      base ??= defaultRunner(['git', 'merge-base', comparisonBase, 'HEAD'], {
         cwd: root,
       }).stdout.trim();
       if (base === '') return undefined;
@@ -101,6 +109,28 @@ export function changedFiles(runner: Runner, base: string): string[] {
   if (result.code !== 0)
     throw new UsageError(`git diff failed: ${result.stderr.trim().split('\n')[0] ?? ''}`);
   return result.stdout.split('\n').filter(Boolean);
+}
+
+/** The deletion-inclusive comparison scope at the actual merge base, with exact moves removed. */
+export function visualDiff(
+  runner: Runner,
+  cwd: string,
+  base: string,
+): { base: string; paths: string[] } {
+  const mergeBase = runner(['git', 'merge-base', base, 'HEAD'], { cwd });
+  if (mergeBase.code !== 0 || mergeBase.stdout.trim() === '')
+    throw new UsageError('git merge-base failed');
+  const revision = mergeBase.stdout.trim();
+  const moves = identicalMoves(runner, cwd, revision, 'HEAD');
+  if (typeof moves === 'string') throw new UsageError(moves);
+  const diff = runner(['git', 'diff', '--name-only', '-z', '--no-renames', revision, 'HEAD'], {
+    cwd,
+  });
+  if (diff.code !== 0) throw new UsageError('git diff for visual planning failed');
+  return {
+    base: revision,
+    paths: diff.stdout.split('\0').filter((path) => path !== '' && !moves.has(path)),
+  };
 }
 
 /** The plan as lines: what to run, then the full-run rules. */
@@ -130,8 +160,9 @@ export function formatPlan(plan: EvidencePlan): string {
 
 export interface EvidencePlanDependencies {
   runner: Runner;
-  context: (knownSlugs: ReadonlySet<string>) => EvidenceContext;
+  context: (knownSlugs: ReadonlySet<string>, base?: string) => EvidenceContext;
   knownSlugs: () => ReadonlySet<string>;
+  previousSlugs: (base: string) => ReadonlySet<string>;
   readLines: (path: string) => string[];
 }
 
@@ -139,8 +170,9 @@ export function run(
   argv: string[],
   dependencies: EvidencePlanDependencies = {
     runner: defaultRunner,
-    context: (known) => repositoryContext(REPOSITORY_ROOT, known),
+    context: (known, base) => repositoryContext(REPOSITORY_ROOT, known, base),
     knownSlugs: () => preparedSlugs(defaultRunner),
+    previousSlugs: (base) => fixtureSlugsAtRevision(defaultRunner, base, REPOSITORY_ROOT),
     readLines: (path) =>
       readFileSync(path, 'utf8')
         .split('\n')
@@ -155,7 +187,20 @@ export function run(
     from === undefined
       ? changedFiles(dependencies.runner, parsed.values['base'] ?? 'origin/main')
       : dependencies.readLines(from);
-  const plan = computeEvidencePlan(changed, dependencies.context(dependencies.knownSlugs()));
+  const slugs = dependencies.knownSlugs();
+  let visualPaths = changed;
+  let visualSlugs = slugs;
+  const base = parsed.values['base'] ?? 'origin/main';
+  if (from === undefined) {
+    const diff = visualDiff(dependencies.runner, REPOSITORY_ROOT, base);
+    visualPaths = diff.paths;
+    if (needsFixtureInventory(visualPaths))
+      visualSlugs = new Set([...slugs, ...dependencies.previousSlugs(diff.base)]);
+  }
+  const plan = computeEvidencePlan(changed, dependencies.context(slugs, base), {
+    paths: visualPaths,
+    slugs: visualSlugs,
+  });
   return {
     code: 0,
     output: parsed.flags.has('json') ? JSON.stringify(plan) : formatPlan(plan),
