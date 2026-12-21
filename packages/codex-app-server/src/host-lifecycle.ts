@@ -1,4 +1,5 @@
 import { realpathSync } from 'node:fs';
+import { resolve as resolvePath } from 'node:path';
 
 import type { ApprovalContext, CodexApprovalHandlers } from './approvals.ts';
 import { CodexHostUnavailableError } from './errors.ts';
