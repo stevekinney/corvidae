@@ -15,6 +15,7 @@
     "test": "bun ../../scripts/bun-test-junit.ts"
   },
   "devDependencies": {
+    "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@types/bun": "catalog:",
     "oxlint": "catalog:",

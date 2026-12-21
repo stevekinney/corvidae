@@ -108,6 +108,7 @@ interface InFlightStart {
 
 const applied: ScheduleCommandOutcome = { status: 'applied', changed: false };
 
+/** Runs the Temporal controller for a repeating Bureau schedule. */
 export async function bureauScheduleController(start: ScheduleControllerStart): Promise<void> {
   const { identity } = start;
   let record = start.record;

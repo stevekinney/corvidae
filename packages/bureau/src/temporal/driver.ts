@@ -83,6 +83,7 @@ import {
   unstartableScheduledRunWorkflowName,
 } from './contract';
 
+/** Host dependencies for constructing a Temporal-backed Bureau execution driver. */
 export interface TemporalBureauExecutionOptions {
   /** The caller owns the Temporal connection and restricts namespace access to trusted hosts. */
   readonly client: Pick<Client, 'workflow' | 'schedule'>;
@@ -485,6 +486,7 @@ function runResult(
  */
 const MAXIMUM_REVIEW_LIST_TIMEOUT_MILLISECONDS = 3_600_000;
 
+/** Creates a scope-bound Temporal execution driver for a Bureau. */
 export function createTemporalBureauExecution({
   client,
   taskQueue,

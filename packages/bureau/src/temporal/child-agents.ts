@@ -40,6 +40,7 @@ export type TemporalDelegationLedger = Pick<ConditionalTextValueStore, 'get' | '
 export interface TemporalDelegationLimits {
   /** Levels below a root Run: a Run at the last level may dispatch no child (`depth-exhausted`). */
   readonly levels: number;
+  /** Limits concurrent children and total descendants across the delegation tree. */
   readonly budget?: {
     /** Children of one Run that may hold a slot at once (`budget-exhausted` beyond it). */
     readonly concurrentChildren?: number | undefined;
@@ -54,10 +55,15 @@ export interface TemporalDelegationLimits {
  * and the key a trail writes it once under.
  */
 export interface TemporalChildAuditEntry {
+  /** The child's Run identifier. */
   readonly runId: string;
+  /** The child lifecycle event type. */
   readonly type: string;
+  /** Event-specific audit detail. */
   readonly detail: unknown;
+  /** The principal associated with the event, when named. */
   readonly principal?: string;
+  /** The key used to record a retried event once. */
   readonly dedupeKey: string;
 }
 

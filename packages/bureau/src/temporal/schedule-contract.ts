@@ -278,12 +278,15 @@ export type ScheduleOccurrenceNotice =
 
 /** What `bureauRecordScheduleOccurrence` hands the Bureau: the schedule and what happened to it. */
 export interface ScheduleOccurrenceRecord {
+  /** The Bureau scope that owns the schedule. */
   readonly scope: string;
   /** The schedule's owner of record. */
   readonly principal: string;
+  /** The repeating schedule's identifier. */
   readonly scheduleId: string;
   /** The schedule's description, which its ticks name it by, or `null`. */
   readonly description: string | null;
+  /** The occurrence notice to record. */
   readonly notice: ScheduleOccurrenceNotice;
 }
 

@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3192",
+  "branch": "codex/cor-3192-temporal-release",
+  "checkedAt": "bc18ce4b049f30a63351e4dfa98bd1bfcc192f03",
+  "briefVersion": "fa373a286908",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "GitHub prerelease and tag publication pending coordinator verification."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "Published source archive frozen install and session smoke test pending publication."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Published archive replay of 0.1.0 history pending publication."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Compared all 17 capability keys and conditional goalAttempt against driver.ts and reviewed the 0.1.0 upgrade checklist. Focused checks passed."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Reviewed original-engine continuation, aggregate budgets, tool-published assets and model-generated media statements against the guide and implementation. Focused checks passed."
+    }
+  ]
+}
