@@ -88,9 +88,9 @@ export interface CodexDelegationResult {
 export type InterruptTimer = (milliseconds: number, signal: AbortSignal) => Promise<void>;
 
 /** How long a cancel waits for Codex to answer `turn/interrupt` before it closes the client. */
-const DEFAULT_INTERRUPT_WAIT_MILLISECONDS = 5000;
+export const DEFAULT_INTERRUPT_WAIT_MILLISECONDS = 5000;
 
-const realInterruptTimer: InterruptTimer = (milliseconds, signal) =>
+export const realInterruptTimer: InterruptTimer = (milliseconds, signal) =>
   new Promise<void>((resolve) => {
     if (signal.aborted) return resolve();
     const timer = setTimeout(resolve, milliseconds);

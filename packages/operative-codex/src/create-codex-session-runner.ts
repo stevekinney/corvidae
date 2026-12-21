@@ -51,9 +51,12 @@ export interface CodexSessionRunnerOptions {
   /** When supplied, regular turns attach to a host-owned daemon. Forks still use a fresh client. */
   readonly connectTurn?: (options: CodexAppServerOptions) => Promise<SessionConnection>;
   /** Opens an existing daemon connection for a saved, still-active turn. */
-  readonly reconnectTurn?: (
-    options: CodexAppServerOptions,
-  ) => Promise<Pick<CodexAppServerClient, 'resumeActiveTurn' | 'close'>>;
+  readonly reconnectTurn?: (options: CodexAppServerOptions) => Promise<{
+    resumeActiveTurn(
+      ...arguments_: Parameters<CodexAppServerClient['resumeActiveTurn']>
+    ): Promise<TurnPort | undefined>;
+    close(): Promise<void>;
+  }>;
 }
 
 function threadIdOf(state: JSONValue | undefined): string | undefined {
