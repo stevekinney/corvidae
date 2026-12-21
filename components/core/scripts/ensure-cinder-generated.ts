@@ -190,6 +190,9 @@ export function cinderGeneratedStaleness(cinder: string): string | undefined {
     newestInput(join(tooling, 'scripts'), absolute),
     newestInput(join(tooling, 'src'), absolute),
     ...families.map((family) => newestInput(join(family, 'src'), absolute)),
+    ...[join(dirname(cinder), 'examples', 'src', 'components')]
+      .filter((path) => existsSync(path))
+      .map((path) => newestInput(path, absolute)),
     // The guidance `.metadata/guidance.json` carries is read from these too.
     ...[join(cinder, 'documentation'), join(cinder, 'README.md')]
       .filter((path) => existsSync(path))

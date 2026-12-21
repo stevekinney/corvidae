@@ -124,7 +124,23 @@ async function writePackageMetadata(
       );
     }
   }
-  if (pkg.isCinder) await copyFamilyMetadata(pkg.root);
+  if (pkg.isCinder) {
+    await copyFamilyMetadata(pkg.root);
+    const { declaredComponents } = await import('./lib/component-meta.ts');
+    const { familyPackageRoots } = await import('./lib/component-families.ts');
+    const { readExecutableExamples } = await import('./lib/component-example-code.ts');
+    for (const component of familyPackageRoots(pkg.root).flatMap(declaredComponents)) {
+      const target = componentMetadataPath(pkg.root, component.id, 'examples');
+      const schema = '../../../../packages/component-tooling/src/schemas/examples.schema.json';
+      const examples = readExecutableExamples(
+        component.directory,
+        component.id,
+        pkg.publicImport,
+        schema,
+      );
+      if (examples !== undefined) writeJson(target, examples);
+    }
+  }
   for (const { directory, name } of components) {
     // A runtime enhancement module is copied beside the component's data, so the manifest names it
     // inside this package's `.metadata/` and never in a family workspace's `src`.
@@ -249,7 +265,10 @@ async function runFixMode(pkg: ComponentPackage, targetName: string | undefined)
   }
   const { syncExampleCode } = await import('./lib/component-example-code.ts');
   for (const component of filtered) {
-    const { drifted } = syncExampleCode(component.directory, component.name, true);
+    const { drifted } =
+      pkg.publicImport === '@lostgradient/cinder'
+        ? { drifted: [] }
+        : syncExampleCode(component.directory, component.name, true);
     if (drifted.length > 0) {
       process.stdout.write(
         `rewrote ${component.name}.examples.json code for ${drifted.join(', ')}\n`,

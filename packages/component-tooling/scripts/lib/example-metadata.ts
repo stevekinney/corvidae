@@ -59,6 +59,36 @@ export function extractExampleMetadataFromSource(source: string): ExampleMetadat
   return meta;
 }
 
+/** Validate the static module metadata used by the public example artifact. */
+export function requireExampleMetadata(
+  source: string,
+  scenario: string,
+): ExampleMetadata & { description: string } {
+  const modules = [...source.matchAll(/<script\b[^>]*\bmodule\b[^>]*>([\s\S]*?)<\/script>/g)];
+  if (modules.length !== 1) throw new Error(`${scenario}: expected one module script`);
+  const module = modules[0]![1]!;
+  for (const field of ['title', 'description', 'featured']) {
+    const declarations = [...module.matchAll(new RegExp(`export\\s+const\\s+${field}\\b`, 'g'))];
+    if (declarations.length > 1) throw new Error(`${scenario}: duplicate ${field}`);
+    if (field !== 'featured' && declarations.length !== 1)
+      throw new Error(`${scenario}: missing ${field}`);
+  }
+  const metadata = extractExampleMetadataFromSource(module);
+  if (
+    metadata.title === 'Untitled' ||
+    !metadata.title ||
+    !metadata.description ||
+    metadata.title.includes('${') ||
+    metadata.description.includes('${')
+  ) {
+    throw new Error(`${scenario}: title and description must be nonempty static strings`);
+  }
+  if (/export\s+const\s+featured\b/.test(module) && !FEATURED_PATTERN.test(module)) {
+    throw new Error(`${scenario}: featured must be true or absent`);
+  }
+  return { ...metadata, description: metadata.description };
+}
+
 /**
  * Read an example file and extract its title/description metadata. Thin I/O
  * wrapper around {@link extractExampleMetadataFromSource}.

@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { validateExamplePairing } from '../check-component-examples.ts';
-import { exampleCodeFromSource, syncExampleCode } from './component-example-code.ts';
+import {
+  exampleCodeFromSource,
+  readExecutableExamples,
+  syncExampleCode,
+} from './component-example-code.ts';
 
 const MODULE_BLOCK = `<script lang="ts" module>
   export const title = 'Basic';
@@ -45,6 +49,37 @@ describe('exampleCodeFromSource', () => {
   });
 });
 
+describe('readExecutableExamples', () => {
+  it('tracks additions, renames and removal of the last scenario and validates order', () => {
+    const directory = component({ basic: MODULE_BLOCK + BODY }, []);
+    const metadataPath = join(directory, 'badge.meta.json');
+    const metadata = JSON.parse(
+      readFileSync(
+        `${import.meta.dir}/../../../../components/badge/src/components/badge/badge.meta.json`,
+        'utf8',
+      ),
+    );
+    writeFileSync(metadataPath, JSON.stringify(metadata));
+    const read = () => readExecutableExamples(directory, 'badge', '@lostgradient/cinder', 'schema');
+    expect(read()?.examples.map((entry) => entry.id)).toEqual(['basic']);
+    writeFileSync(join(directory, 'examples', 'basic.example.svelte'), BODY);
+    expect(read).toThrow('module script');
+    writeFileSync(join(directory, 'examples', 'basic.example.svelte'), MODULE_BLOCK + BODY);
+    writeFileSync(join(directory, 'examples', 'new.example.svelte'), MODULE_BLOCK + BODY);
+    expect(read()?.examples.map((entry) => entry.id)).toEqual(['basic', 'new']);
+    metadata.exampleOrder = ['new', 'basic'];
+    writeFileSync(metadataPath, JSON.stringify(metadata));
+    expect(read()?.examples.map((entry) => entry.id)).toEqual(['new', 'basic']);
+    rmSync(join(directory, 'examples', 'basic.example.svelte'));
+    expect(read).toThrow('exampleOrder');
+    delete metadata.exampleOrder;
+    writeFileSync(metadataPath, JSON.stringify(metadata));
+    expect(read()?.examples.map((entry) => entry.id)).toEqual(['new']);
+    rmSync(join(directory, 'examples', 'new.example.svelte'));
+    expect(read()).toBeUndefined();
+  });
+});
+
 describe('syncExampleCode', () => {
   it('reports drifted code and rewrites it only when asked, keeping hand-authored fields', () => {
     const directory = component({ basic: MODULE_BLOCK + BODY }, [
@@ -65,6 +100,17 @@ describe('syncExampleCode', () => {
 });
 
 describe('validateExamplePairing', () => {
+  it('reports a title-only mismatch', () => {
+    const directory = component({ basic: MODULE_BLOCK + BODY }, [
+      { id: 'basic', title: 'Old title', description: 'A basic example.', code: BODY },
+    ]);
+    expect(
+      validateExamplePairing('badge', directory, 'badge', ['basic']).some((issue) =>
+        issue.includes('title'),
+      ),
+    ).toBe(true);
+  });
+
   it('fails an entry with no file, a file with no entry, and drifted code', () => {
     const directory = component({ basic: BODY, extra: BODY }, [
       { id: 'basic', title: 'Basic', description: 'Basic.', code: 'stale' },

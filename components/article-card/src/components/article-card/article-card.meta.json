@@ -33,5 +33,6 @@
     "link",
     "grid"
   ],
-  "rationale": "Nearest alternative: Card — a generic surface whose interactive mode wraps the whole card in an overlay action, with no horizontal layout and no byline footer; ArticleCard is a post summary whose title is the one link, with its own image, category, date and author."
+  "rationale": "Nearest alternative: Card — a generic surface whose interactive mode wraps the whole card in an overlay action, with no horizontal layout and no byline footer; ArticleCard is a post summary whose title is the one link, with its own image, category, date and author.",
+  "exampleOrder": ["stacked-grid", "featured-with-list", "text-only"]
 }

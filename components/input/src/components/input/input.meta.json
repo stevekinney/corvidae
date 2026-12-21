@@ -9,8 +9,22 @@
     "Composing inside a form-field with leading or trailing adornments while keeping the input at least 44px tall on touch."
   ],
   "avoidWhen": [
-    { "reason": "Collecting multi-line prose — use textarea instead." },
-    { "reason": "Collecting a numeric value with stepping controls — use number-input instead." }
+    {
+      "reason": "Collecting multi-line prose — use textarea instead."
+    },
+    {
+      "reason": "Collecting a numeric value with stepping controls — use number-input instead."
+    }
   ],
-  "related": ["textarea", "number-input", "search-field", "form-field"]
+  "related": ["textarea", "number-input", "search-field", "form-field"],
+  "exampleOrder": [
+    "basic",
+    "code-variant",
+    "compact-hidden-label",
+    "newsletter-signup",
+    "sign-in",
+    "types",
+    "with-error",
+    "editable-title"
+  ]
 }

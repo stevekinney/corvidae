@@ -364,7 +364,9 @@ export async function buildManifest(
     metadata.map(async (meta: ComponentMetadata): Promise<ManifestComponent> => {
       const exportName = kebabToPascal(meta.id);
       const location = locationById.get(meta.id)!;
-      const hasExamplesFlag = hasExamplesArtifact(location.directory, meta.id);
+      const hasExamplesFlag = pkg.isCinder
+        ? existsSync(componentMetadataPath(pkg.root, meta.id, 'examples'))
+        : hasExamplesArtifact(location.directory, meta.id);
       const hasConstraintsFlag = hasConstraintsArtifact(location.directory, meta.id);
 
       const artifacts: ManifestComponent['artifacts'] = {

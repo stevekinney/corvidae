@@ -8,8 +8,11 @@
 
 import { describe, expect, it } from 'bun:test';
 
+import {
+  extractExampleMetadataFromSource,
+  unescapeStringLiteral,
+} from '@lostgradient/component-tooling/scripts/lib/example-metadata.ts';
 import { listExampleFiles } from './example-files.test-support.ts';
-import { extractExampleMetadataFromSource, unescapeStringLiteral } from './example-metadata.ts';
 
 describe('extractExampleMetadataFromSource — title', () => {
   it('extracts a single-quoted title', () => {

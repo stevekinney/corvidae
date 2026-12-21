@@ -12,7 +12,10 @@
     {
       "reason": "Introducing a page section with an eyebrow, description, or actions — use section-heading instead."
     },
-    { "reason": "Rendering Markdown content — compose the Markdown renderer instead." }
+    {
+      "reason": "Rendering Markdown content — compose the Markdown renderer instead."
+    }
   ],
-  "related": ["section-heading", "label"]
+  "related": ["section-heading", "label"],
+  "exampleOrder": ["variants", "as-element", "inherited-color", "clamp", "truncate-middle"]
 }

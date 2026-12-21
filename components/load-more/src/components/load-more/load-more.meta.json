@@ -12,5 +12,6 @@
       "reason": "The dataset is bounded and benefits from discrete jumps — use `Pagination` instead."
     }
   ],
-  "related": ["pagination", "virtual-list"]
+  "related": ["pagination", "virtual-list"],
+  "exampleOrder": ["basic", "retry", "footer-count"]
 }

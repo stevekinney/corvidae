@@ -14,7 +14,9 @@
     {
       "reason": "You need nested components in header cells or column spanning — use the compositional Table family directly."
     },
-    { "reason": "You need fully custom cell or row composition — use Table directly." }
+    {
+      "reason": "You need fully custom cell or row composition — use Table directly."
+    }
   ],
   "related": [
     "table",
@@ -24,5 +26,6 @@
     "table-row",
     "table-cell",
     "table-header-cell"
-  ]
+  ],
+  "exampleOrder": ["roster", "sortable", "virtualized", "audit-log", "fit-layout"]
 }
