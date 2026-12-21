@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3227",
+  "branch": "steve/cor-3227-model-discovery",
+  "checkedAt": "c2b6baa455e4ff53c419ea281c7261e21737276a",
+  "briefVersion": "a3de5838e6b7",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/model-connections/src/discovery.test.ts 'quota readings (AC1)' and src/discovery-parser.test.ts; model-connections test exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "discovery.test.ts AC2 group: the host authorization epoch is part of the cache key and of each entry; two-instance barrier regressions sharing one cache (pre-sign-out answer completing after sign-in; another instance's invalidate during a disconnect) plus replace, revoke, sign-out, deployment loss and a parked completion lookup; each fails when the epoch is removed from the key"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "discovery.test.ts AC3 group: one provider call for simultaneous readers; account, revision, runtime version, billing source, owner kind, owner identity, connection ID, principal and workspace each isolated; malformed and truncated answers typed"
+    }
+  ]
+}

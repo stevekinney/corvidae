@@ -38,6 +38,37 @@ export {
   type ParseModelConnectionResult,
 } from './descriptor.ts';
 export {
+  parseDiscoveryResponse,
+  type DiscoveredModel,
+  type DiscoveryIssue,
+  type DiscoveryIssueCode,
+  type DiscoveryResponse,
+  type HealthStatus,
+  type ParseDiscoveryResult,
+  type QuotaMeasurement,
+} from './discovery-parser.ts';
+export {
+  DiscoveryFailure,
+  classifyDiscoveryFailure,
+  createMemoryDiscoveryCache,
+  createModelDiscovery,
+  type DiscoveryAuthority,
+  type DiscoveryCache,
+  type DiscoveryCacheEntry,
+  type DiscoveryClock,
+  type DiscoveryFailureCode,
+  type DiscoveryProviderFailureCode,
+  type DiscoveryProviderRequest,
+  type DiscoveryResult,
+  type DiscoveryScope,
+  type DiscoverySnapshot,
+  type ModelCatalog,
+  type ModelDiscovery,
+  type ModelDiscoveryOptions,
+  type ModelDiscoveryProvider,
+  type QuotaReading,
+} from './discovery.ts';
+export {
   ProviderFailure,
   classifyProviderFailure,
   isProviderFailureCode,
