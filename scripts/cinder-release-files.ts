@@ -8,7 +8,7 @@ export function isExampleDirectory(relativePath: string): boolean {
   return relativePath.split(/[\\/]/).includes('examples');
 }
 
-const testFilename = /(?:[-.]fixtures?|\.(?:test|spec|test-support))(?:\..+)?$/;
+const testFilename = /(?:[-.](?:fixtures?|test-helpers?|test-support)|\.(?:test|spec))(?:\..+)?$/;
 
 /** The recursive copy visits directories, while the vendored glob may only see their files. */
 export function isTestArtifact(path: string): boolean {

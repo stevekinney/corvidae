@@ -217,6 +217,9 @@ describe('the sources a packed release leaves out', () => {
       'src/components/_tree-test-harness.svelte',
       'src/lib/__fixtures__/editor.svelte',
       'src/lib/editor.test-support.ts',
+      'src/lib/example-test-helper.ts',
+      '.types/src/lib/diff-controller-test-helpers.svelte.d.ts',
+      'src/lib/session/persistence-test-support.ts',
     ]) {
       expect(isTestArtifact(path), path).toBe(true);
     }
