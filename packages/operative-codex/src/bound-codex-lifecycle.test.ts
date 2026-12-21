@@ -220,6 +220,24 @@ describe('AC2: a pending approval and its turn survive a lost client', () => {
     expect(host.daemon.counters.resumes).toBe(0);
   });
 
+  it('rejoins nothing when the connection was replaced while the reattaching client connected', async () => {
+    fresh();
+    const runner = host.session(host.starts());
+    const first = turn(runner);
+    await started();
+    const live = host.daemon.latest!;
+    host.daemon.clients[0]?.drop();
+    await first;
+    host.daemon.gates.connect = gate();
+    const second = resume(runner, recovery(live));
+    await waitUntil(() => host.daemon.connects.length === 2, { message: 'the reattach to park' });
+    host.replace();
+    host.daemon.gates.connect.resolve();
+    expectRefused(await second, 'stale-revision');
+    expect(host.daemon.counters.resumes).toBe(0);
+    expectReleased();
+  });
+
   it('stops a rejoined turn when the connection was replaced while it was being rejoined', async () => {
     fresh();
     const runner = host.session(host.starts());

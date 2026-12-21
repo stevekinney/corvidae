@@ -96,7 +96,6 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
     approvals: CodexApprovalHandlers | undefined,
   ): BoundCodexClient {
     const { client } = lease;
-    let closing: Promise<void> | undefined;
     let closed = false;
     let ended = false;
     /** The client was lost with a turn still running: its approvals stay answerable for a rejoin. */
@@ -270,33 +269,31 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
       assertOpen();
     }
 
-    function release(): Promise<void> {
-      closing ??= (async () => {
-        closed = true;
-        // A client that ended by itself with its turn still running leaves the turn to be rejoined:
-        // the host's registry holds it as lost, and its pending approvals stay answerable. Closing
-        // a client this call still held ends the call's own turns and its routes.
-        parked =
-          ended && refusal === undefined && [...live.keys()].some((turn) => !finished.has(turn));
-        for (const route of routes.values()) {
-          if (parked) route.park();
-          else route.release();
-        }
-        if (!ended) for (const turn of tracked) turn.end();
-        try {
-          if (creating !== undefined) {
-            const waiting = new AbortController();
-            try {
-              await Promise.race([creating, timer(wait, waiting.signal)]);
-            } finally {
-              waiting.abort();
-            }
+    /** Releases the client. Safe to call again: the lease closes the client once. */
+    async function release(): Promise<void> {
+      closed = true;
+      // A client that ended by itself with its turn still running leaves the turn to be rejoined:
+      // the host's registry holds it as lost, and its pending approvals stay answerable. Closing a
+      // client this call still held ends the call's own turns and its routes.
+      parked =
+        ended && refusal === undefined && [...live.keys()].some((turn) => !finished.has(turn));
+      for (const route of routes.values()) {
+        if (parked) route.park();
+        else route.release();
+      }
+      if (!ended) for (const turn of tracked) turn.end();
+      try {
+        if (creating !== undefined) {
+          const waiting = new AbortController();
+          try {
+            await Promise.race([creating, timer(wait, waiting.signal)]);
+          } finally {
+            waiting.abort();
           }
-        } finally {
-          await lease.release();
         }
-      })();
-      return closing;
+      } finally {
+        await lease.release();
+      }
     }
 
     return {

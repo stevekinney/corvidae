@@ -5,4 +5,5 @@
 /**
  * Server-resolved Daybreak availability for this caller and model.
  */
-export type DaybreakAvailability = "available" | "enrollmentRequired" | "unavailableForModel" | "default";
+export type DaybreakAvailability =
+  'available' | 'enrollmentRequired' | 'unavailableForModel' | 'default';

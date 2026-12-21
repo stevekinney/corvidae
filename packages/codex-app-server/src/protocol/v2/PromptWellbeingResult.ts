@@ -5,4 +5,8 @@
 /**
  * Wellbeing results for a single scored input item.
  */
-export type PromptWellbeingResult = { inputItemId: string, scores: Record<string, number>, labels: Array<string>, };
+export type PromptWellbeingResult = {
+  inputItemId: string;
+  scores: Record<string, number>;
+  labels: Array<string>;
+};

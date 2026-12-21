@@ -203,6 +203,25 @@ describe('AC1: a call starts under the selected account and mode', () => {
   });
 });
 
+describe('a leased client', () => {
+  it('is closed once however often it is released, and not at all when it ended by itself', async () => {
+    fresh();
+    const binding = createCodexConnectionBinding(host.bindingOptions());
+    const first = await binding.lease();
+    if (!first.ok) throw new Error('the first lease was refused');
+    await Promise.all([first.lease.release(), first.lease.release()]);
+    await first.lease.release();
+    expect(host.daemon.counters.closes).toBe(1);
+    const second = await binding.lease();
+    if (!second.ok) throw new Error('the second lease was refused');
+    host.daemon.clients[1]?.drop();
+    await second.lease.client.closed;
+    await second.lease.release();
+    expect(host.daemon.counters.closes).toBe(1);
+    expect(second.lease.released).toBe(true);
+  });
+});
+
 describe('the host epoch the binding was authorized under', () => {
   it('refuses the second send when the epoch changed between two sends', async () => {
     fresh();

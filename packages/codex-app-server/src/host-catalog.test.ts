@@ -164,7 +164,7 @@ test('a public model descriptor carries no daemon detail: no executable path, ho
   };
   const entry = { ...model('gpt-alpha'), ...daemonDetails };
   const source: CodexModelSource = {
-    listModels: async () => ({ data: [entry], nextCursor: null }) as never,
+    listModels: async () => ({ data: [entry], nextCursor: null }),
     close: async () => undefined,
   };
   const catalog = createCodexModelCatalog({

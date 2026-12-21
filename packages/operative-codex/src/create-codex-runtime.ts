@@ -51,7 +51,7 @@ export interface CodexHostRuntime<Client extends BoundCodexClient> extends Codex
  * Wires the pieces a standalone host owns, in the one way that keeps approvals bound to their
  * turns: a lifecycle that owns the Codex home, a turn registry, and an approval router whose
  * handlers pass through the registry so a request asked again after a reattach shares its first
- * answer. Pass the result to `createBoundCodexSession` or `createBoundCodexChildRun` as `runtime`.
+ * answer. Pass the result to `createCodexConnectionBinding` as `runtime`.
  */
 export function createCodexRuntime<Client extends BoundCodexClient>(
   options: CodexRuntimeOptions<Client>,
