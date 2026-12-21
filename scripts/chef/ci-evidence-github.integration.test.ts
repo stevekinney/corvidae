@@ -57,6 +57,7 @@ function fixture(
     skippedRequired?: boolean;
     visualNightly?: 'success' | 'skipped' | 'failure';
     heavySuites?: 'success' | 'skipped' | 'failure';
+    missingVisualJob?: boolean;
     pullRequestMetadata?: 'missing' | 'stale';
     oversized?: boolean;
     expands?: boolean;
@@ -279,7 +280,7 @@ function fixture(
               1 +
               (options.pullRequest ? 3 : 0) +
               (options.skippedRequired ? 1 : 0) +
-              (options.visualNightly ? 1 : 0) +
+              (options.visualNightly && !options.missingVisualJob ? 1 : 0) +
               (options.heavySuites ? 2 : 0),
             jobs: [
               {
@@ -310,7 +311,7 @@ function fixture(
                     },
                   ]
                 : []),
-              ...(options.visualNightly
+              ...(options.visualNightly && !options.missingVisualJob
                 ? [
                     {
                       id: 15,
@@ -802,37 +803,29 @@ scenarios.scenario(
     const other = request({ workflowPath: '.github/workflows/other.yml' });
     const { provider } = fixture(other, { visualNightly: 'skipped' });
     expect(await throwingRejectionOf(provider.findRuns(other))).toThrow('required job');
+    const missing = fixture(input, { visualNightly: 'skipped', missingVisualJob: true });
+    expect(await throwingRejectionOf(missing.provider.findRuns(input))).toThrow(
+      'missing a receipt-declared skipped job',
+    );
   },
 );
 
-scenarios.scenario(
-  'accepts a delivery run that skipped the nightly-only suites, and nothing else',
-  async () => {
-    const input = request();
-    for (const options of [
-      { heavySuites: 'skipped' },
-      { heavySuites: 'skipped', visualNightly: 'skipped' },
-    ] as const) {
-      const { provider } = fixture(input, options);
-      const runs = await provider.findRuns(input);
-      expect(runs).toHaveLength(1);
-      expect(runs[0]).toMatchObject({
-        receiptJobs: { 'tests-slow': 'not-applicable', browser: 'not-applicable' },
-      });
-    }
-    for (const options of [
-      { heavySuites: 'failure' },
-      { heavySuites: 'success' },
-      { heavySuites: 'skipped', skippedRequired: true },
-    ] as const) {
-      const { provider } = fixture(input, options);
-      expect(await throwingRejectionOf(provider.findRuns(input))).toThrow('required job');
-    }
-    const other = request({ workflowPath: '.github/workflows/other.yml' });
-    const { provider } = fixture(other, { heavySuites: 'skipped' });
-    expect(await throwingRejectionOf(provider.findRuns(other))).toThrow('required job');
-  },
-);
+scenarios.scenario('refuses a skipped slow lane even when the receipt authorizes it', async () => {
+  const input = request();
+  for (const options of [
+    { heavySuites: 'skipped' },
+    { heavySuites: 'skipped', visualNightly: 'skipped' },
+    { heavySuites: 'failure' },
+    { heavySuites: 'success' },
+    { heavySuites: 'skipped', skippedRequired: true },
+  ] as const) {
+    const { provider } = fixture(input, options);
+    expect(await throwingRejectionOf(provider.findRuns(input))).toThrow('required job');
+  }
+  const other = request({ workflowPath: '.github/workflows/other.yml' });
+  const { provider } = fixture(other, { heavySuites: 'skipped' });
+  expect(await throwingRejectionOf(provider.findRuns(other))).toThrow('required job');
+});
 
 scenarios.scenario(
   'refuses a green aggregate when a required provider job was skipped',

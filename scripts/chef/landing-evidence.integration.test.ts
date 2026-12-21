@@ -100,10 +100,12 @@ afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
 const fullReceiptJobs = {
   root: 'success',
+  'root-browser-fixtures': 'success',
   workspaces: 'success',
   tests: 'success',
   'tests-slow': 'success',
   browser: 'success',
+  'visual-fixture-nightly': 'success',
   'test-durations': 'success',
 } as const;
 
@@ -254,21 +256,34 @@ test('reuses a complete manual full receipt only for an unpinned pending pull-re
 });
 
 // spawn-free: an in-process Runner and CI provider supply all Git and GitHub observations.
-test('a delivery run that skipped the nightly-only suites still carries a complete receipt', async () => {
+test('a delivery receipt accounts for every required and optional job', async () => {
   const pending = { id: 4243, status: 'in_progress', conclusion: '' };
   const skipped = {
     ...fullReceiptJobs,
-    'tests-slow': 'not-applicable',
     browser: 'not-applicable',
+    'visual-fixture-nightly': 'not-applicable',
   } as const;
   expect(await evidence(['a.ts'], pending, skipped)).toBeUndefined();
-  expect(await evidence(['a.ts'], pending, { ...skipped, tests: 'not-applicable' })).toContain(
-    'does not have a complete full receipt',
-  );
-  const { browser: _browser, ...withoutBrowser } = skipped;
-  expect(await evidence(['a.ts'], pending, withoutBrowser)).toContain(
-    'does not have a complete full receipt',
-  );
+  expect(await evidence(['a.ts'], pending, { ...skipped, browser: 'success' })).toBeUndefined();
+  for (const key of [
+    'root',
+    'root-browser-fixtures',
+    'workspaces',
+    'tests',
+    'tests-slow',
+    'test-durations',
+  ] as const) {
+    expect(await evidence(['a.ts'], pending, { ...skipped, [key]: 'not-applicable' })).toContain(
+      'does not have a complete full receipt',
+    );
+  }
+  for (const key of Object.keys(skipped)) {
+    const incomplete: Record<string, 'success' | 'not-applicable'> = { ...skipped };
+    delete incomplete[key];
+    expect(await evidence(['a.ts'], pending, incomplete)).toContain(
+      'does not have a complete full receipt',
+    );
+  }
 });
 
 // spawn-free: an in-process Runner and CI provider supply all Git and GitHub observations.

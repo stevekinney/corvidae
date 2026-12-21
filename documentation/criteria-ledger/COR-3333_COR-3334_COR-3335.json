@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3333_COR-3334_COR-3335",
+  "branch": "steve/infrastructure-week-delivery-0935",
+  "checkedAt": "ab0cc617ac4a6e418fac3f7c1ff6b68d0f5e511f",
+  "briefVersion": "e86d2644e019",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3333 AC1",
+      "status": "met-on-branch",
+      "evidence": "Candidate checks and independent review passed; coordinator retained Sprite evidence."
+    },
+    {
+      "id": "COR-3333 AC2",
+      "status": "met-on-branch",
+      "evidence": "Candidate checks and independent review passed; coordinator retained Sprite evidence."
+    },
+    {
+      "id": "COR-3333 AC3",
+      "status": "met-on-branch",
+      "evidence": "Candidate checks and independent review passed; coordinator retained Sprite evidence."
+    },
+    {
+      "id": "COR-3334 AC1",
+      "status": "met-on-branch",
+      "evidence": "Candidate checks and independent review passed; coordinator retained Sprite evidence."
+    },
+    {
+      "id": "COR-3334 AC2",
+      "status": "met-on-branch",
+      "evidence": "Candidate checks and independent review passed; coordinator retained Sprite evidence."
+    },
+    {
+      "id": "COR-3334 AC3",
+      "status": "met-on-branch",
+      "evidence": "Candidate checks and independent review passed; coordinator retained Sprite evidence."
+    },
+    {
+      "id": "COR-3335 AC1",
+      "status": "met-on-branch",
+      "evidence": "Candidate checks and independent review passed; coordinator retained Sprite evidence."
+    },
+    {
+      "id": "COR-3335 AC2",
+      "status": "met-on-branch",
+      "evidence": "Candidate checks and independent review passed; coordinator retained Sprite evidence."
+    },
+    {
+      "id": "COR-3335 AC3",
+      "status": "met-on-branch",
+      "evidence": "Candidate checks and independent review passed; coordinator retained Sprite evidence."
+    }
+  ]
+}

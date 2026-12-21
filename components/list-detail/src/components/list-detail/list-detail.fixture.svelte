@@ -3,7 +3,7 @@
   import ListDetail from './list-detail.svelte';
   import type { ListDetailProps } from './list-detail.types.ts';
 
-  type Chat = { id: string; title: string };
+  type Chat = { id: string; title: string; href?: string };
 
   type FixtureProps = Partial<
     Omit<ListDetailProps<Chat>, 'items' | 'key' | 'list' | 'detail' | 'listFooter'>
@@ -13,6 +13,8 @@
     withFooter?: boolean;
     /** Passes the detail's own `empty` content in place of the default message. */
     customEmpty?: boolean;
+    /** Exposes selection changes for native browser activation assertions. */
+    withSelectionCount?: boolean;
   };
 
   const defaultItems: Chat[] = [
@@ -26,8 +28,12 @@
     selectedKey = $bindable(null),
     withFooter = false,
     customEmpty = false,
+    withSelectionCount = false,
+    onSelectedKeyChange,
     ...rest
   }: FixtureProps = $props();
+
+  let selectionChanges = $state(0);
 </script>
 
 {#snippet archivedLink()}<a href="#archived">Archived chats</a>{/snippet}
@@ -38,6 +44,10 @@
   key={(chat) => chat.id}
   label="Chats"
   bind:selectedKey
+  onSelectedKeyChange={(next, change) => {
+    selectionChanges += 1;
+    onSelectedKeyChange?.(next, change);
+  }}
   {...withFooter ? { listFooter: archivedLink } : {}}
   {...customEmpty ? { empty: customEmptyDetail } : {}}
   {...rest}
@@ -49,18 +59,31 @@
     <input type="search" aria-label="Search chats" />
   {/snippet}
   {#snippet list(chat, row)}
-    <SelectableRow selected={row.selected} selectedState="current" onclick={row.open}>
-      {#snippet title()}{chat.title}{/snippet}
-      {#snippet trailingActions()}
-        <button type="button" aria-label={`More actions for ${chat.title}`}>⋯</button>
-      {/snippet}
-    </SelectableRow>
+    {#snippet title()}{chat.title}{/snippet}
+    {#snippet trailingActions()}
+      <button type="button" aria-label={`More actions for ${chat.title}`}>⋯</button>
+    {/snippet}
+    {#if chat.href !== undefined}
+      <SelectableRow selected={row.selected} href={chat.href} {title} {trailingActions} />
+    {:else}
+      <SelectableRow
+        selected={row.selected}
+        selectedState="current"
+        onclick={row.open}
+        {title}
+        {trailingActions}
+      />
+    {/if}
   {/snippet}
   {#snippet listEmpty()}No chats yet{/snippet}
   {#snippet detail(chat)}
     <h3>{chat.title} detail</h3>
   {/snippet}
 </ListDetail>
+
+{#if withSelectionCount}
+  <output aria-label="Selection changes">{selectionChanges}</output>
+{/if}
 
 <style>
   .list-detail-fixture-title-row {

@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { compile, compileModule, preprocess } from 'svelte/compiler';
 import ts from 'typescript';
+import { exportSourceTarget } from './workspace-exports.ts';
 
 /** An entry of a published `exports` map: one file, or conditions that each resolve to one file. */
 export type ExportTarget =
@@ -303,6 +304,21 @@ export async function emitLibrary(sourceDirectory: string, libraryRoot: string):
       await Bun.write(destination, Bun.file(path));
     }
   }
+}
+
+/**
+ * The staged source and declaration trees share the same relative imports. Map workspace
+ * conditions to source paths in both trees and leave each private root barrel behind.
+ */
+export function vendoredSourceExports(
+  exports: Readonly<Record<string, unknown>>,
+): Record<string, string> {
+  const paths: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(exports)) {
+    const source = exportSourceTarget(entry);
+    if (key !== '.' && source?.startsWith('./src/')) paths[key] = source;
+  }
+  return paths;
 }
 
 /**

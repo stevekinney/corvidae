@@ -438,6 +438,17 @@ async function saveRecord(
   const image = environment['CI_REPLAY_IMAGE'] ?? '';
   const checked = environment['GITHUB_SHA'] ?? '';
   const imageVersion = environment['ImageVersion'] ?? '';
+  let node: string | null = null;
+  try {
+    const version = execFileSync('node', ['--version'], {
+      env: replayEnvironment(environment, environment['CI_REPLAY_NO_CREDENTIALS'] === 'true'),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (/^v\d+\.\d+\.\d+$/.test(version)) node = version;
+  } catch {
+    // An unavailable or failing Node probe does not prevent recording the original failure.
+  }
   const id = await jobId(repository, run, attempt, environment);
   const fixtureImage = /^mcr\.microsoft\.com\/playwright:v\d+\.\d+\.\d+-[a-z0-9]+$/.test(image)
     ? image
@@ -462,7 +473,7 @@ async function saveRecord(
     parameters,
     toolchain: {
       ...record.toolchain,
-      node: /^v\d+\.\d+\.\d+$/.test(process.version) ? process.version : null,
+      node,
       platform: ['linux', 'darwin', 'win32'].includes(process.platform) ? process.platform : null,
       architecture: ['x64', 'arm64'].includes(process.arch) ? process.arch : null,
       runnerImageVersion: /^[A-Za-z0-9_.-]{1,80}$/.test(imageVersion) ? imageVersion : null,

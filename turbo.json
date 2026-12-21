@@ -214,6 +214,10 @@
       "dependsOn": ["transit", "^types", "fixtures:compile"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/typecheck-contracts.ts"]
     },
+    "@lostgradient/tokens#types": {
+      "outputs": [".types/**"],
+      "dependsOn": ["transit", "^types", "metadata"]
+    },
     "@lostgradient/tokens#typecheck": {
       "outputs": [],
       "dependsOn": ["transit", "^types", "metadata"],

@@ -101,6 +101,9 @@ test('type tasks reach Cinder metadata through the types of their dependencies',
   // `^types` reaches Cinder's `types`, which itself waits for `metadata`.
   expect(effective(CINDER, 'types')).toContain('metadata');
   expect(effective(CINDER, 'typecheck')).toContain('metadata');
+  // Tokens must emit the registry declaration before Cinder can reexport it. Waiting
+  // for both tasks in Cinder still lets the emit race the registry generator.
+  expect(effective('@lostgradient/tokens', 'types')).toContain('metadata');
 });
 
 // `check-light-shadows.ts` read `resolved/light.json` directly and failed `lint:root` on every
