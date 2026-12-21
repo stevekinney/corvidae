@@ -9,7 +9,8 @@
     "./generator": "./src/generator.ts",
     "./internals": "./src/internals.ts",
     "./testing": "./src/testing.ts",
-    "./semantic-events": "./src/semantic-events.ts"
+    "./semantic-events": "./src/semantic-events.ts",
+    "./worker-contracts": "./src/worker-contracts.ts"
   },
   "scripts": {
     "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json --report-unused-disable-directives-severity=error && bun ../../scripts/check-inherited-key-reads.ts",
