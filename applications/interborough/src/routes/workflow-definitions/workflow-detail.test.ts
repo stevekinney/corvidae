@@ -5,6 +5,7 @@
  * reload, and a file that changed on disk shows the "changed outside Interborough" state and
  * changes nothing. The send-signal form is its own case.
  */
+import type { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
@@ -13,6 +14,7 @@ import { SHOWCASE_RELEASE_NOTES_FILE } from '~/fixtures/showcase-content.ts';
 import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { STUB_REMOTE_WORKFLOW_DIRECTORY, StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
@@ -54,7 +56,11 @@ const REVISION: RevisionFixture = {
   document: { name: 'digest', trigger: { kind: 'schedule', spec: '0 6 * * *' }, steps: [] },
 };
 
-function open(path: string, overrides: Partial<World> = {}) {
+function open(
+  path: string,
+  overrides: Partial<World> = {},
+  onQueryClient?: (client: QueryClient) => void,
+) {
   stub = installWorkflowWorld(
     emptyWorld({
       definitions: [
@@ -80,7 +86,7 @@ function open(path: string, overrides: Partial<World> = {}) {
   );
   router.navigate(path, { replace: true });
   return render(RouteOutletHarness, {
-    props: { client: stub.client, scopes: AUTHORIZATION_SCOPES },
+    props: { client: stub.client, scopes: AUTHORIZATION_SCOPES, onQueryClient },
   } as never);
 }
 
@@ -1261,7 +1267,11 @@ describe('a type with little to show', () => {
 
 describe('a part of the page that fails', () => {
   test('says the schedules could not be loaded, and shows the rest', async () => {
-    const { container } = open('/workflows/order-processing', { failSchedules: true });
+    const { container } = open('/workflows/order-processing', { failSchedules: true }, (client) => {
+      client.setQueryDefaults(queryKeys.workflowCatalog.schedules('order-processing'), {
+        retryDelay: 0,
+      });
+    });
     const root = await ready(container);
     await waitFor(() =>
       expect(root.querySelector('[role="alert"]')?.textContent).toContain(
@@ -1269,6 +1279,7 @@ describe('a part of the page that fails', () => {
       ),
     );
     expect(testId(root, 'workflow-definition')).not.toBeNull();
+    expect(stub?.callsTo('weft.schedules.list')).toHaveLength(4);
   });
 
   test('says the revision history could not be loaded, and shows the rest', async () => {

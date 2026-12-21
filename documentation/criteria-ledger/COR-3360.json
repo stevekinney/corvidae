@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3360",
+  "branch": "codex/cor-3360-cinder-recovery",
+  "checkedAt": "0ccf8750b77dfdd3c40c522623d37a4e8ecb32c2",
+  "briefVersion": "4f1925537b3d",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "A stage-instrumented baseline on matched four-CPU affinity completed checkout and exhausted the guard during bun scripts/build.ts. Cleanup had not started. A separate successful stage profile measured Cinder generation 57.5s and UI bundle 42.1s."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Disposable Linux eight-CPU, four-load-worker run passed both tests in 117.90s. A paired four-CPU run reproduced baseline failure and passed the candidate in 189.71s."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The original assertions and 120-second guard remain. Existing hang-guard integration tests exercise progress and silence."
+    }
+  ]
+}

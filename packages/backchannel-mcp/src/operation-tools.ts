@@ -226,6 +226,35 @@ export function operationServerFactory(
   const toolNameOf = (operationName: string) =>
     Object.hasOwn(toolNames, operationName) ? toolNames[operationName]! : operationName;
   const { operationFilter, scopeChallenge } = options;
+  const inputSchemas = new WeakMap<object, Map<boolean, ReturnType<typeof fromJsonSchema>>>();
+  const outputSchemas = new WeakMap<
+    object,
+    { json: Record<string, unknown>; validator?: ReturnType<typeof fromJsonSchema> } | null
+  >();
+  const inputSchemaOf = (operation: OperationHandlerMountOperation) => {
+    let policies = inputSchemas.get(operation.inputSchema);
+    if (policies === undefined) {
+      policies = new Map();
+      inputSchemas.set(operation.inputSchema, policies);
+    }
+    const reject = operation.unknownKeyPolicy.jsonRpc === 'reject';
+    let schema = policies.get(reject);
+    if (schema === undefined) {
+      schema = fromJsonSchema(toolInputSchema(operation) as JsonSchemaType);
+      policies.set(reject, schema);
+    }
+    return schema;
+  };
+  const outputSchemaOf = (operation: OperationHandlerMountOperation) => {
+    if (operation.kind === 'subscription') return undefined;
+    let schema = outputSchemas.get(operation.outputSchema);
+    if (schema === undefined) {
+      const output = objectOutputSchema(zodToJsonSchema(operation.outputSchema, 'output'));
+      schema = output === undefined ? null : { json: output };
+      outputSchemas.set(operation.outputSchema, schema);
+    }
+    return schema;
+  };
   const toolMeta = options.toolMeta ?? {};
   const metaOf = (operationName: string) =>
     toolMetaOf(toolMeta, options.defaultToolMeta, operationName);
@@ -241,6 +270,8 @@ export function operationServerFactory(
       operationFilter,
       instructions,
       toolNameOf,
+      inputSchemaOf,
+      outputSchemaOf,
     );
 }
 
@@ -355,6 +386,13 @@ function buildServer(
   operationFilter: OperationMcpMountOptions['operationFilter'],
   instructions: string | undefined,
   toolNameOf: (operationName: string) => string,
+  inputSchemaOf: (operation: OperationHandlerMountOperation) => ReturnType<typeof fromJsonSchema>,
+  outputSchemaOf: (
+    operation: OperationHandlerMountOperation,
+  ) =>
+    | { json: Record<string, unknown>; validator?: ReturnType<typeof fromJsonSchema> }
+    | null
+    | undefined,
 ): McpServer {
   const server = new McpServer(serverInfo, {
     capabilities: resources.length === 0 ? { tools: {} } : { tools: {}, resources: {} },
@@ -362,29 +400,25 @@ function buildServer(
   });
   registerResources(server, context, resources);
   for (const operation of context.operations) {
+    if (!operation.mcpExposable || operation.mcpTool !== undefined || operation.kind === 'stream')
+      continue;
+    const outputSchema = outputSchemaOf(operation);
     if (
-      !isMcpTool(operation) ||
+      outputSchema === null ||
       (operationFilter !== undefined && !operationFilter(operation, context))
     )
       continue;
-    const outputSchema =
-      operation.kind === 'subscription'
-        ? undefined
-        : objectOutputSchema(zodToJsonSchema(operation.outputSchema, 'output'));
-    if (
-      operation.kind === 'stream' ||
-      (operation.kind !== 'subscription' && outputSchema === undefined)
-    )
-      continue;
+    const inputSchema = inputSchemaOf(operation);
+    if (outputSchema !== undefined && outputSchema.validator === undefined) {
+      outputSchema.validator = fromJsonSchema(outputSchema.json as JsonSchemaType);
+    }
     server.registerTool(
       toolNameOf(operation.name),
       {
         title: operation.summary,
         description: operation.description ?? operation.summary,
-        inputSchema: fromJsonSchema(toolInputSchema(operation) as JsonSchemaType),
-        ...(outputSchema === undefined
-          ? {}
-          : { outputSchema: fromJsonSchema(outputSchema as JsonSchemaType) }),
+        inputSchema,
+        ...(outputSchema === undefined ? {} : { outputSchema: outputSchema.validator! }),
         annotations: {
           readOnlyHint:
             !operation.destructive &&

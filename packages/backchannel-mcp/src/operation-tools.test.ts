@@ -8,11 +8,17 @@ import {
   StreamableHTTPClientTransport,
   type ClientOptions,
 } from '@modelcontextprotocol/client';
+import { DefaultJsonSchemaValidator } from '@modelcontextprotocol/server/_shims';
 import { fromMcpClientTools } from 'armorer';
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { z } from 'zod';
 
-import { createOperationHandler, defineOperation } from '@lostgradient/backchannel';
+import {
+  createOperationHandler,
+  defineOperation,
+  principalFromApiKey,
+  type OperationHandlerMountContext,
+} from '@lostgradient/backchannel';
 import type { AuthContext } from '@lostgradient/backchannel/internals';
 import {
   createTestHost,
@@ -354,6 +360,97 @@ async function connect(
 }
 
 describe.each(eras)('catalog operations as MCP tools ($era era)', ({ mode, version }) => {
+  it('reuses schema preparation across requests while validating each call', async () => {
+    const preparations = spyOn(DefaultJsonSchemaValidator.prototype, 'getValidator');
+    try {
+      const { client } = await connect(mode);
+      const initial = preparations.mock.calls.length;
+      expect(initial).toBeGreaterThan(0);
+      await client.listTools();
+      const valid = await client.callTool({ name: 'probe.echo', arguments: { message: 'hello' } });
+      const invalid = await client.callTool({ name: 'probe.echo', arguments: { message: 42 } });
+      expect(valid.structuredContent).toEqual({ message: 'hello' });
+      expect(invalid.isError).toBe(true);
+      expect(preparations.mock.calls.length).toBe(initial);
+    } finally {
+      preparations.mockRestore();
+    }
+  });
+
+  it('keeps callers and changed schemas and unknown-key policies isolated', async () => {
+    const mount = createOperationMcpMount({ serverInfo });
+    const revisedInput = z.object({ message: z.string().min(4) });
+    const revisedOutput = z.object({ message: z.string().min(4) });
+    const open = async (
+      operation: OperationHandlerMountContext['operations'][number],
+      subject: string,
+      result: unknown,
+    ) => {
+      const calls: unknown[] = [];
+      const context: OperationHandlerMountContext = {
+        principal: principalFromApiKey({ subject, scopes: ['events:read'] }),
+        operations: [operation],
+        dispatch: async (_name, input) => {
+          calls.push(input);
+          return { ok: true, value: result };
+        },
+        subscribe: async () => {
+          throw new Error('unexpected subscription');
+        },
+      };
+      const transport = new StreamableHTTPClientTransport(new URL('http://catalog.test/mcp'), {
+        fetch: (url, init) => mount.fetch(new Request(url, init), context),
+      });
+      const client = new Client(
+        { name: subject, version: '1.0.0' },
+        { versionNegotiation: { mode } },
+      );
+      await client.connect(transport);
+      clients.push(client);
+      return { client, calls };
+    };
+    const first = await open(echo, 'first', { message: 'first' });
+    const strict = await open(
+      { ...echo, inputSchema: revisedInput, outputSchema: revisedOutput },
+      'strict',
+      { message: 'bad' },
+    );
+    const permissive = await open(
+      { ...echo, unknownKeyPolicy: { ...echo.unknownKeyPolicy, jsonRpc: 'strip' } },
+      'permissive',
+      { message: 'second' },
+    );
+    const firstResult = await first.client.callTool({
+      name: echo.name,
+      arguments: { message: 'ok' },
+    });
+    expect(firstResult.structuredContent).toEqual({ message: 'first' });
+    const invalidInput = await strict.client.callTool({
+      name: echo.name,
+      arguments: { message: 'x' },
+    });
+    expect(invalidInput.isError).toBe(true);
+    expect(strict.calls).toHaveLength(0);
+    const invalidOutput = await strict.client.callTool({
+      name: echo.name,
+      arguments: { message: 'valid' },
+    });
+    expect(invalidOutput.isError).toBe(true);
+    expect(strict.calls).toHaveLength(1);
+    const rejectedExtra = await first.client.callTool({
+      name: echo.name,
+      arguments: { message: 'ok', extra: true },
+    });
+    expect(rejectedExtra.isError).toBe(true);
+    const acceptedExtra = await permissive.client.callTool({
+      name: echo.name,
+      arguments: { message: 'ok', extra: true },
+    });
+    expect(acceptedExtra.structuredContent).toEqual({ message: 'second' });
+    expect(first.calls).toEqual([{ message: 'ok' }]);
+    expect(permissive.calls).toEqual([{ message: 'ok', extra: true }]);
+  });
+
   it('lists exactly the mcpExposable operations, with their input schemas', async () => {
     const { client } = await connect(mode, readerContext, { oauth: true });
     expect(client.getNegotiatedProtocolVersion()).toBe(version);

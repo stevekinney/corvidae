@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3356_COR-3357_COR-3358",
+  "branch": "steve/iw-test-lanes-0935",
+  "checkedAt": "c815610a954df44402efeec9be58538d6fafd63a",
+  "briefVersion": "f6f3e7697418",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3356 AC1",
+      "status": "met-on-branch",
+      "evidence": "The complete unavailable-schedule route test kept the four observed attempts and rendered alert. The fixture uses its query client without the backoff wait. JUnit recorded 854 ms."
+    },
+    {
+      "id": "COR-3356 AC2",
+      "status": "met-on-branch",
+      "evidence": "The comparison matched all 261 READMEs, 23 analyzed sources, 11 targets and 11 anchors, plus all 52 Weft event classes. The two full checks passed in 686 and 741 ms."
+    },
+    {
+      "id": "COR-3356 AC3",
+      "status": "met-on-branch",
+      "evidence": "Removed only the confirmed missing environment-policy entry. The replacement guard passed and all 59 policy cases ran."
+    },
+    {
+      "id": "COR-3357 AC1",
+      "status": "met-on-branch",
+      "evidence": "The isolated selector exercised the original host restart, deep checkpoint, full scan, bounded read and oversized traversal cases. Their assertions and workload sizes are preserved."
+    },
+    {
+      "id": "COR-3357 AC2",
+      "status": "met-on-branch",
+      "evidence": "The real API key browser build and installed-page check passed in Chromium, as did the PGlite case. Both ran in the existing isolated suite."
+    },
+    {
+      "id": "COR-3357 AC3",
+      "status": "met-on-branch",
+      "evidence": "The inventory preserved 143 original bodies. All seven non-UI cases ran exactly once through the selector. Frozen preflight and eight fresh affected isolated suites passed."
+    },
+    {
+      "id": "COR-3358 AC1",
+      "status": "met-on-branch",
+      "evidence": "Both oversized storage preview interactions and the 2,001-point chart case passed with the original assertions and real component mounts."
+    },
+    {
+      "id": "COR-3358 AC2",
+      "status": "met-on-branch",
+      "evidence": "The two interface checks share one source collection and retain distinct titles. The three Interborough files passed under their browser conditions, as did the Chart isolated task."
+    },
+    {
+      "id": "COR-3358 AC3",
+      "status": "met-on-branch",
+      "evidence": "The selector executed each of five moved UI and source checks once. All six interface titles were retained, the policy checks passed and all eight fresh affected isolated suites passed."
+    }
+  ]
+}
