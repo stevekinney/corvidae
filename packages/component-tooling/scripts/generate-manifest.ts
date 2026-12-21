@@ -322,6 +322,7 @@ export type BuildManifestOptions = {
   metadataDirectory?: string;
   /** Assemble core from completed family manifests during metadata generation. */
   joinFamilyManifests?: boolean;
+  stagedFamilies?: ReadonlyMap<string, string>;
   /**
    * List the components of the package's family dependencies beside its own. Defaults to true for
    * core and false for every other package, whose dependencies on core are not its components.
@@ -360,6 +361,7 @@ async function joinFamilyManifestComponents(
   pkg: ComponentPackage,
   located: ResolvedComponent[],
   metadataDirectory: string | undefined,
+  stagedFamilies: ReadonlyMap<string, string>,
 ): Promise<ManifestComponent[]> {
   if (!pkg.isCinder) throw new Error('Family manifest assembly requires Cinder core');
   const roots = familyPackageRoots(pkg.root);
@@ -368,7 +370,13 @@ async function joinFamilyManifestComponents(
   const families = await Promise.all(
     roots.map(async (root) => ({
       ids: located.filter((component) => component.packageRoot === root).map(({ id }) => id),
-      components: (await readJsonFile<Manifest>(manifestMetadataPath(root))).components,
+      components: (
+        await readJsonFile<Manifest>(
+          stagedFamilies.has(root)
+            ? join(stagedFamilies.get(root)!, 'components.json')
+            : manifestMetadataPath(root),
+        )
+      ).components,
     })),
   );
   const locations = new Map(located.map((component) => [component.id, component]));
@@ -379,12 +387,16 @@ async function joinFamilyManifestComponents(
         ? componentMetadataPath(pkg.root, component.id, 'examples')
         : join(metadataDirectory, component.id, 'examples.json'),
     );
-    const artifacts = { ...component.artifacts };
-    if (hasExamples) artifacts.examples = artifactPath(component.id, 'examples', pkg);
-    else delete artifacts.examples;
     const enhancement = enhancementArtifactPath(component.id, dirname(location.directory));
-    if (enhancement !== undefined) artifacts.enhancement = enhancement;
-    else delete artifacts.enhancement;
+    const artifacts: ManifestComponent['artifacts'] = {
+      schema: component.artifacts.schema,
+      variables: component.artifacts.variables,
+      ...(hasExamples ? { examples: artifactPath(component.id, 'examples', pkg) } : {}),
+      ...(component.artifacts.constraints === undefined
+        ? {}
+        : { constraints: component.artifacts.constraints }),
+      ...(enhancement === undefined ? {} : { enhancement }),
+    };
     return { ...component, hasExamples, artifacts };
   });
 }
@@ -427,7 +439,12 @@ export async function buildManifest(
 
   // 3. Build per-component entries in parallel.
   const componentEntries = options.joinFamilyManifests
-    ? await joinFamilyManifestComponents(pkg, located, options.metadataDirectory)
+    ? await joinFamilyManifestComponents(
+        pkg,
+        located,
+        options.metadataDirectory,
+        options.stagedFamilies ?? new Map(),
+      )
     : await Promise.all(
         metadata.map(async (meta: ComponentMetadata): Promise<ManifestComponent> => {
           const exportName = kebabToPascal(meta.id);

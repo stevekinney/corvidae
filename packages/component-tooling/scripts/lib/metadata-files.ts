@@ -33,6 +33,42 @@ import { existsSync, linkSync, readFileSync, readdirSync, renameSync, rmSync } f
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import type { ComponentSchema } from '../../src/schema-types.ts';
+import {
+  invalidateProducerReceipt,
+  publishProducerReceipt,
+  type FileEvidence,
+} from './producer-receipt.ts';
+
+type StagedPublication = {
+  stage: string;
+  stagedMetadata: string;
+  liveMetadata: string;
+  receiptPath?: string;
+  inputs?: FileEvidence[];
+  outputs: FileEvidence[];
+};
+
+/** Validate the entire batch before replacing any live directory. */
+export function publishStagedMetadata(
+  publications: readonly StagedPublication[],
+  validate: () => void,
+): void {
+  validate();
+  for (const publication of publications) {
+    const { stage, stagedMetadata, liveMetadata, receiptPath, inputs, outputs } = publication;
+    if (receiptPath !== undefined) invalidateProducerReceipt(receiptPath);
+    const backup = join(stage, 'previous');
+    try {
+      if (existsSync(liveMetadata)) renameSync(liveMetadata, backup);
+      renameSync(stagedMetadata, liveMetadata);
+    } catch (error) {
+      if (!existsSync(liveMetadata) && existsSync(backup)) renameSync(backup, liveMetadata);
+      throw error;
+    }
+    if (receiptPath !== undefined && inputs !== undefined)
+      publishProducerReceipt(receiptPath, { version: 1, inputs, outputs });
+  }
+}
 
 /**
  * The text of a JSON document copied from `fromPath` to `toPath`, with a relative `$schema`

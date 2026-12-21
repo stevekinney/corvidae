@@ -13,11 +13,45 @@ import { dirname, join, resolve } from 'node:path';
 
 import {
   componentMetadataPath,
+  publishStagedMetadata,
   relocatedJsonDocument,
   reuseUnchangedMetadata,
 } from './metadata-files.ts';
+import { captureProducerFiles } from './producer-receipt.ts';
 
 const repositoryRoot = resolve(import.meta.dir, '../../../..');
+
+test('failed input validation leaves the complete live generation untouched', () => {
+  const scratch = join(repositoryRoot, 'tmp/chef/cinder-d');
+  mkdirSync(scratch, { recursive: true });
+  const root = mkdtempSync(join(scratch, 'publication-failure-'));
+  try {
+    const live = join(root, 'live');
+    const stage = join(root, 'stage');
+    const staged = join(stage, '.metadata');
+    mkdirSync(live, { recursive: true });
+    mkdirSync(staged, { recursive: true });
+    writeFileSync(join(live, 'result.json'), 'previous');
+    writeFileSync(join(staged, 'result.json'), 'candidate');
+    const input = join(root, 'input');
+    writeFileSync(input, 'original');
+    const initial = captureProducerFiles(root, [input]);
+    writeFileSync(input, 'changed');
+    expect(() =>
+      publishStagedMetadata(
+        [{ stage, stagedMetadata: staged, liveMetadata: live, outputs: [] }],
+        () => {
+          if (JSON.stringify(captureProducerFiles(root, [input])) !== JSON.stringify(initial))
+            throw new Error('Producer inputs changed during generation');
+        },
+      ),
+    ).toThrow('Producer inputs changed');
+    expect(readFileSync(join(live, 'result.json'), 'utf8')).toBe('previous');
+    expect(readFileSync(join(staged, 'result.json'), 'utf8')).toBe('candidate');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('publication preserves unchanged files while replacing changed and obsolete files', () => {
   const scratch = join(repositoryRoot, 'tmp/chef/cinder-d');

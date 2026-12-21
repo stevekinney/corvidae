@@ -32,11 +32,10 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import type { ComponentMetadataResult } from './generate-component-metadata-parallel.ts';
 import { componentPackage, type ComponentPackage } from './lib/component-package.ts';
@@ -50,9 +49,7 @@ import {
   captureProducerFiles,
   captureStagedProducerFiles,
   createProducerSnapshot,
-  invalidateProducerReceipt,
   producerReceiptFresh,
-  publishProducerReceipt,
 } from './lib/producer-receipt.ts';
 
 type CheckStage = { issues: string[] };
@@ -120,16 +117,23 @@ async function runMetadataMode(
   const discovered = packages.map((entry) => declaredComponentDirectories(entry.root));
   const root = repositoryRoot(pkg.root);
   const initialSnapshot = createProducerSnapshot();
-  const familyInputs = new Map(
+  const rebuiltFamilies = packages.filter(
+    (entry) => !entry.isCinder && entry.publicImport === '@lostgradient/cinder',
+  );
+  const inputPaths = (entry: ComponentPackage, snapshot = createProducerSnapshot()) =>
+    componentProducerInputs(root, entry.root, entry.isCinder, undefined, snapshot).filter(
+      (path) =>
+        !entry.isCinder ||
+        !rebuiltFamilies.some((family) =>
+          path.startsWith(`${join(family.root, '.metadata')}${sep}`),
+        ),
+    );
+  const initialInputs = new Map(
     packages
-      .filter((entry) => !entry.isCinder && entry.publicImport === '@lostgradient/cinder')
+      .filter((entry) => entry.isCinder || entry.publicImport === '@lostgradient/cinder')
       .map((entry) => [
         entry.root,
-        captureProducerFiles(
-          root,
-          componentProducerInputs(root, entry.root, false, undefined, initialSnapshot),
-          initialSnapshot,
-        ),
+        captureProducerFiles(root, inputPaths(entry, initialSnapshot), initialSnapshot),
       ]),
   );
   // Core is the aggregator and holds no component: its `.metadata/` is its families' copied in.
@@ -146,75 +150,84 @@ async function runMetadataMode(
   let offset = 0;
   const completed: Array<{
     entry: ComponentPackage;
-    initial: ReturnType<typeof captureProducerFiles>;
+    stage: string;
+    stagedMetadata: string;
+    liveMetadata: string;
     outputs: ReturnType<typeof captureProducerFiles>;
   }> = [];
-  for (const [index, entry] of packages.entries()) {
-    const components = discovered[index]!;
-    const inputs = () => componentProducerInputs(root, entry.root, entry.isCinder);
-    const tracked = entry.isCinder || entry.publicImport === '@lostgradient/cinder';
-    const initial = tracked
-      ? (familyInputs.get(entry.root) ?? captureProducerFiles(root, inputs()))
-      : undefined;
-    const cache = join(entry.root, '.cache');
-    mkdirSync(cache, { recursive: true });
-    const stage = mkdtempSync(join(cache, 'metadata-stage-'));
-    const stagedMetadata = join(stage, '.metadata');
-    const liveMetadata = join(entry.root, '.metadata');
-    try {
+  const stagedFamilies = new Map<string, string>();
+  try {
+    for (const [index, entry] of packages.entries()) {
+      const components = discovered[index]!;
+      const cache = join(entry.root, '.cache');
+      mkdirSync(cache, { recursive: true });
+      const stage = mkdtempSync(join(cache, 'metadata-stage-'));
+      const stagedMetadata = join(stage, '.metadata');
+      const liveMetadata = join(entry.root, '.metadata');
+      completed.push({ entry, stage, stagedMetadata, liveMetadata, outputs: [] });
       await writePackageMetadata(
         entry,
         components,
         results.slice(offset, offset + components.length),
         stagedMetadata,
+        stagedFamilies,
       );
       const { reuseUnchangedMetadata } = await import('./lib/metadata-files.ts');
       reuseUnchangedMetadata(stagedMetadata, liveMetadata);
-      const outputs = captureStagedProducerFiles(
+      completed.at(-1)!.outputs = captureStagedProducerFiles(
         root,
         stagedMetadata,
         liveMetadata,
         metadataOutputs(stage),
       );
-      if (tracked) invalidateProducerReceipt(producerReceiptPath(entry.root));
-      const backup = join(stage, 'previous');
-      try {
-        if (existsSync(liveMetadata)) renameSync(liveMetadata, backup);
-        renameSync(stagedMetadata, liveMetadata);
-      } catch (error) {
-        if (!existsSync(liveMetadata) && existsSync(backup)) renameSync(backup, liveMetadata);
-        throw error;
-      }
-      if (initial !== undefined) completed.push({ entry, initial, outputs });
-    } finally {
-      rmSync(stage, { recursive: true, force: true });
+      if (!entry.isCinder && entry.publicImport === '@lostgradient/cinder')
+        stagedFamilies.set(entry.root, stagedMetadata);
+      offset += components.length;
     }
-    offset += components.length;
-  }
-  // Snapshot the completed batch once. Shared sources are read once per snapshot, not once per family.
-  const outputSnapshot = createProducerSnapshot();
-  const candidates = completed.map(({ entry, initial, outputs }) => {
-    const inputs = captureProducerFiles(
-      root,
-      componentProducerInputs(root, entry.root, entry.isCinder, undefined, outputSnapshot),
-      outputSnapshot,
+    // Snapshot the completed batch once. Shared sources are read once per snapshot, not once per family.
+    const outputSnapshot = createProducerSnapshot();
+    const candidates = completed.map(({ entry, outputs, stage, stagedMetadata, liveMetadata }) => {
+      const initial = initialInputs.get(entry.root);
+      if (initial === undefined)
+        return { entry, outputs, stage, stagedMetadata, liveMetadata, inputs: undefined };
+      const inputs = captureProducerFiles(root, inputPaths(entry, outputSnapshot), outputSnapshot);
+      if (JSON.stringify(inputs) !== JSON.stringify(initial))
+        throw new Error('Producer inputs changed during generation');
+      return { entry, inputs, outputs, stage, stagedMetadata, liveMetadata };
+    });
+    const { publishStagedMetadata } = await import('./lib/metadata-files.ts');
+    publishStagedMetadata(
+      candidates.map(({ entry, inputs, outputs, stage, stagedMetadata, liveMetadata }) => ({
+        stage,
+        stagedMetadata,
+        liveMetadata,
+        outputs,
+        ...(inputs === undefined
+          ? {}
+          : {
+              receiptPath: producerReceiptPath(entry.root),
+              inputs: entry.isCinder
+                ? [
+                    ...inputs,
+                    ...candidates
+                      .filter((candidate) => stagedFamilies.has(candidate.entry.root))
+                      .flatMap((candidate) => candidate.outputs),
+                  ].toSorted((a, b) => a.path.localeCompare(b.path))
+                : inputs,
+            }),
+      })),
+      () => {
+        const finalSnapshot = createProducerSnapshot();
+        for (const { entry, inputs } of candidates) {
+          if (inputs === undefined) continue;
+          const final = captureProducerFiles(root, inputPaths(entry, finalSnapshot), finalSnapshot);
+          if (JSON.stringify(final) !== JSON.stringify(inputs))
+            throw new Error('Producer inputs changed during generation');
+        }
+      },
     );
-    if (JSON.stringify(inputs) !== JSON.stringify(initial))
-      throw new Error('Producer inputs changed during generation');
-    return { entry, inputs, outputs };
-  });
-  const finalSnapshot = createProducerSnapshot();
-  for (const { entry, inputs } of candidates) {
-    const final = captureProducerFiles(
-      root,
-      componentProducerInputs(root, entry.root, entry.isCinder, undefined, finalSnapshot),
-      finalSnapshot,
-    );
-    if (JSON.stringify(final) !== JSON.stringify(inputs))
-      throw new Error('Producer inputs changed during generation');
-  }
-  for (const { entry, inputs, outputs } of candidates) {
-    publishProducerReceipt(producerReceiptPath(entry.root), { version: 1, inputs, outputs });
+  } finally {
+    for (const { stage } of completed) rmSync(stage, { recursive: true, force: true });
   }
 }
 
@@ -224,6 +237,7 @@ async function writePackageMetadata(
   components: readonly { directory: string; name: string }[],
   results: readonly ComponentMetadataResult[],
   target: string,
+  stagedFamilies: ReadonlyMap<string, string> = new Map(),
 ): Promise<void> {
   const { componentMetadataPath, enhancementMetadataPath, metadataRoot, relocatedJsonDocument } =
     await import('./lib/metadata-files.ts');
@@ -256,7 +270,7 @@ async function writePackageMetadata(
     );
   }
   if (pkg.isCinder) {
-    await copyFamilyMetadata(pkg.root, target);
+    await copyFamilyMetadata(pkg.root, target, stagedFamilies);
     const { declaredComponents } = await import('./lib/component-meta.ts');
     const { familyPackageRoots } = await import('./lib/component-families.ts');
     const { readExecutableExamples } = await import('./lib/component-example-code.ts');
@@ -287,6 +301,7 @@ async function writePackageMetadata(
     await renderManifest(pkg.root, {
       metadataDirectory: target,
       joinFamilyManifests: pkg.isCinder,
+      stagedFamilies,
     }),
   );
   const { buildCinderTokenReaders, buildTokenReaders } = await import('./lib/token-readers.ts');
@@ -294,7 +309,9 @@ async function writePackageMetadata(
   // Cinder answers for every component, wherever it lives.
   writeJson(
     staged(tokenReadersMetadataPath(pkg.root)),
-    pkg.isCinder ? await buildCinderTokenReaders(pkg.root) : await buildTokenReaders(pkg.root),
+    pkg.isCinder
+      ? await buildCinderTokenReaders(pkg.root, stagedFamilies)
+      : await buildTokenReaders(pkg.root),
   );
   if (pkg.isCinder) {
     const { writeA2uiCatalogMetadata } = await import('./generate-a2ui-catalog.ts');
@@ -312,11 +329,15 @@ async function writePackageMetadata(
  * component lives, so the core's `metadata` task (which runs after each family's, `^metadata`)
  * copies each family's per-component directories in. A family whose metadata is missing stops it.
  */
-async function copyFamilyMetadata(coreRoot: string, target: string): Promise<void> {
+async function copyFamilyMetadata(
+  coreRoot: string,
+  target: string,
+  stagedFamilies: ReadonlyMap<string, string>,
+): Promise<void> {
   const { familyPackageRoots } = await import('./lib/component-families.ts');
   const { metadataRoot } = await import('./lib/metadata-files.ts');
   for (const root of familyPackageRoots(coreRoot)) {
-    const source = metadataRoot(root);
+    const source = stagedFamilies.get(root) ?? metadataRoot(root);
     if (!existsSync(join(source, 'components.json'))) {
       throw new Error(`${root} has no .metadata; run its metadata task before core's.`);
     }
