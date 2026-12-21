@@ -711,16 +711,19 @@ export class OAuthStore {
     return grant ? { ...grant, scopes: credential.scopes } : null;
   }
 
-  async revokeToken(token: string, issuer: string, client: string): Promise<void> {
+  async revokeToken(token: string, issuer: string, client: string): Promise<string | null> {
     for (const kind of ['access', 'refresh']) {
       const bytes = await this.storage.get(key(kind, token));
       if (!bytes) continue;
       const credential = JSON.parse(decoder.decode(bytes)) as Credential;
       const grant = await this.getGrant(credential.grantId);
-      if (grant?.issuer === issuer && grant.client === client)
+      if (grant?.issuer === issuer && grant.client === client) {
         await this.revokeGrant(credential.grantId);
-      return;
+        return credential.grantId;
+      }
+      return null;
     }
+    return null;
   }
 
   async revokeGrant(id: string): Promise<boolean> {
