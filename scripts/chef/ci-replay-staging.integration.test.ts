@@ -1,5 +1,6 @@
 import { expect } from 'bun:test';
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -162,6 +163,63 @@ scenarios.scenario(
       expect(record.selectionBase).toBe(selectionBase);
       expect(record.selectionBaseUnavailable).toBeNull();
       expect(await git('rev-parse', 'origin/main')).toBe(eventBase);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);
+scenarios.scenario(
+  'records the executable Node version without changing the failing status',
+  async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'ci-replay-node-'));
+    const bin = join(directory, 'bin');
+    mkdirSync(bin);
+    for (const executable of ['git', 'bash'])
+      symlinkSync(Bun.which(executable)!, join(bin, executable));
+    const environment = {
+      ...rootScriptEnvironment(),
+      PATH: bin,
+      RUNNER_TEMP: directory,
+      GITHUB_WORKSPACE: process.cwd(),
+      GITHUB_RUN_ID: '1',
+      GITHUB_RUN_ATTEMPT: '1',
+      GITHUB_JOB: 'static',
+      GITHUB_SHA: 'a'.repeat(40),
+      CI_REPLAY_BASE: 'b'.repeat(40),
+    };
+    const replay = resolve(import.meta.dir, 'ci-replay.ts');
+    try {
+      for (const [script, expected] of [
+        [null, null],
+        ['echo v24.22.1', 'v24.22.1'],
+        ['echo secret-invalid; exit 0', null],
+        ['echo v24.22.1; exit 9', null],
+      ] as const) {
+        const node = join(bin, 'node');
+        if (script !== null) {
+          writeFileSync(node, `#!/bin/sh\n${script}\n`);
+          chmodSync(node, 0o755);
+        }
+        const result = await runWithHangGuard(
+          [process.execPath, replay, 'run', '--', process.execPath, '-e', 'process.exit(9)'],
+          { env: environment },
+        );
+        expect(result.exitCode).toBe(9);
+        const file = join(directory, 'ci-replay-record.json');
+        const text = readFileSync(file, 'utf8');
+        const record = JSON.parse(text);
+        expect(record.toolchain.node).toBe(expected);
+        expect(record.toolchain.bun).toBe(Bun.version);
+        expect(text).not.toContain('secret-invalid');
+        expect(text).not.toContain(directory);
+        const finalized = await runWithHangGuard([process.execPath, replay, 'finalize'], {
+          env: environment,
+        });
+        expect(finalized.exitCode).toBe(0);
+        expect(readFileSync(file, 'utf8')).toBe(text);
+        rmSync(file);
+        if (script !== null) rmSync(node);
+      }
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

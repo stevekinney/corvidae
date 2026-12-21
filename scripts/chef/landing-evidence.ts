@@ -72,13 +72,15 @@ export interface LandingRoute {
 const FULL_WORKFLOW = '.github/workflows/main.yml';
 const PULL_REQUEST_WORKFLOW = '.github/workflows/pull-request.yml';
 const TARGETED_WORKFLOW = '.github/workflows/targeted-checks.yml';
-const FULL_RECEIPT_JOBS = ['root', 'workspaces', 'tests', 'test-durations'] as const;
-/**
- * The nightly-only suites (owner decision, 2026-12-01): a delivery dispatch skips them unless it sets
- * `heavy_suites`, and `main.yml` then records them as not applicable. Either answer completes a
- * receipt; a failure never reaches one, because the evidence job refuses to write it.
- */
-const NIGHTLY_ONLY_RECEIPT_JOBS = ['tests-slow', 'browser'] as const;
+const FULL_RECEIPT_JOBS = [
+  'root',
+  'root-browser-fixtures',
+  'workspaces',
+  'tests',
+  'tests-slow',
+  'test-durations',
+] as const;
+const OPTIONAL_RECEIPT_JOBS = ['browser', 'visual-fixture-nightly'] as const;
 
 /** The workflows whose runs on a head are judged. */
 export const landingWorkflows: ReadonlySet<string> = new Set([
@@ -194,7 +196,7 @@ function hasCompleteFullReceipt(
 ): boolean {
   return (
     FULL_RECEIPT_JOBS.every((name) => receiptJobs[name] === 'success') &&
-    NIGHTLY_ONLY_RECEIPT_JOBS.every((name) => receiptJobs[name] !== undefined)
+    OPTIONAL_RECEIPT_JOBS.every((name) => receiptJobs[name] !== undefined)
   );
 }
 
