@@ -403,6 +403,38 @@ describe('the frame applier', () => {
     expect(leftover).toEqual([]);
   });
 
+  it('updates changed values without rewriting unchanged values and removes stale portal values', () => {
+    const portal = document.createElement('div');
+    portal.setAttribute('data-theme-preview-portal', '');
+    document.body.append(portal);
+    const applier = new ThemePreviewApplier(document);
+    applier.apply(LIGHT, [
+      { name: '--cinder-space-0', value: '1px' },
+      { name: '--cinder-space-1', value: '2px' },
+    ]);
+    portal.style.setProperty('--cinder-radius-sm', '99px');
+    portal.style.setProperty('--cinder-space-0', '1px', 'important');
+    const rootStyle = document.documentElement.style;
+    const previousColor = rootStyle.getPropertyValue('color');
+    rootStyle.setProperty('color', 'red');
+    try {
+      applier.apply(LIGHT, [
+        { name: '--cinder-space-0', value: '1px' },
+        { name: '--cinder-space-1', value: '3px' },
+      ]);
+      const order = [...Array(rootStyle.length).keys()].map((index) => rootStyle.item(index));
+      expect(order.indexOf('--cinder-space-0')).toBeLessThan(order.indexOf('color'));
+      expect(portal.style.getPropertyValue('--cinder-radius-sm')).toBe('');
+      expect(portal.style.getPropertyValue('--cinder-space-1')).toBe('3px');
+      expect(portal.style.getPropertyPriority('--cinder-space-0')).toBe('');
+    } finally {
+      if (previousColor) rootStyle.setProperty('color', previousColor);
+      else rootStyle.removeProperty('color');
+      applier.reset(LIGHT);
+      portal.remove();
+    }
+  });
+
   it('expresses every context as attributes on the preview root', () => {
     const applier = new ThemePreviewApplier(document);
     for (const context of THEME_PREVIEW_CONTEXTS) {
