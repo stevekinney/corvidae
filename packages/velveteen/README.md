@@ -8,6 +8,12 @@ Production builds write `velveteen-manifest.js` and `velveteen-registry.js` alon
 
 A production build can run on Node through any Fetch host, including `@lostgradient/node-host`. The build, compiler, and development server remain Bun tools.
 
+## Sharing global stylesheets
+
+A layout and its pages can import the same component styles through different modules. Pass `sharedStylesheets` to `buildProduction` to serve those global files once. For example, `sharedStylesheets: ["./src/theme.css", "./src/controls.css"]` bundles both files in that order. A route that uses either file links the whole group before its layout and page CSS. Other routes skip the group. The browser can reuse its hashed URL on navigation.
+
+Choose only unconditional global files that can safely load together before all local styles. Use project-relative paths or package exports that resolve directly to plain CSS. Keep scoped styles, CSS Modules, plugin transforms and imports qualified by media, supports or layer local. Only the listed files move. If a dependency is also imported independently, list it explicitly to share it. Development and hot updates keep the original imports.
+
 ## Document template
 
 `createApplication` and prerendering accept a `template` string for the HTML document. The first `%sveltekit.head%` in it becomes the rendered head and stylesheet links, and the first `%sveltekit.body%` becomes the application element and its scripts. Keep both. Without a `template`, the document sets `lang="en"`, a UTF-8 `charset` and a `width=device-width, initial-scale=1` viewport, so supply your own for another language.

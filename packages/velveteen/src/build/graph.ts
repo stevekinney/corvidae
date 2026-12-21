@@ -1,6 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import {
+  buildSharedStylesheets,
+  entryStylesheets,
+  routeStylesheets,
+} from "./stylesheets.ts";
 import { createBrowserBoundary } from "./browser-boundary.ts";
 import { createServerAssetPlugin } from "./server-assets.ts";
 import { createSveltePlugin } from "../compiler/index.ts";
@@ -71,14 +76,7 @@ function entryMap(
       )
         .split("\\")
         .join("/"),
-      css: metadata.cssBundle
-        ? relative(
-            staging,
-            join(outputDirectory, metadata.cssBundle.replace(/^\.\//, "")),
-          )
-            .split("\\")
-            .join("/")
-        : undefined,
+      css: metadata.cssBundle,
     });
   }
   for (const key of wrappers.keys())
@@ -222,18 +220,26 @@ export async function buildProductionGraph(
     options.manifest.matcherModule,
     options.transportModule,
   );
+  const shared = await buildSharedStylesheets(
+    options,
+    wrappers,
+    browserDirectory,
+    basePath,
+  );
   const browserBuild = await Bun.build({
     entrypoints: [
       browserRegistry,
       ...[...browserMap.values()].map((file) => join(wrappers, file)),
     ],
     outdir: browserDirectory,
-    ...(options.optimizeImports ? { optimizeImports: options.optimizeImports } : {}),
+    ...(options.optimizeImports
+      ? { optimizeImports: options.optimizeImports }
+      : {}),
     target: "browser",
     ...(options.browserModulePreload === undefined
       ? {}
       : { modulePreload: options.browserModulePreload }),
-    files: { ...files },
+    files: { ...files, ...shared?.files },
     splitting: true,
     minify: options.mode !== "development",
     naming: {
@@ -263,7 +269,9 @@ export async function buildProductionGraph(
       }),
       createSveltePlugin({
         ...(options.componentCss ? { css: options.componentCss } : {}),
-        ...(options.componentFilename ? { filename: options.componentFilename } : {}),
+        ...(options.componentFilename
+          ? { filename: options.componentFilename }
+          : {}),
         development: options.mode === "development",
         cache: options.hotUpdates?.compileCache,
       }),
@@ -281,7 +289,9 @@ export async function buildProductionGraph(
       ...[...serverMap.values()].map((file) => join(wrappers, file)),
     ],
     outdir: serverDirectory,
-    ...(options.optimizeImports ? { optimizeImports: options.optimizeImports } : {}),
+    ...(options.optimizeImports
+      ? { optimizeImports: options.optimizeImports }
+      : {}),
     // A Workers build resolves `workerd` and `worker`. Bun's own target always adds `bun`, which a
     // package listing it before `workerd` would then win, so Workers builds target Node, as
     // Wrangler does, with the Workers conditions named.
@@ -331,7 +341,9 @@ export async function buildProductionGraph(
       createSveltePlugin({
         target: "server",
         ...(options.componentCss ? { css: options.componentCss } : {}),
-        ...(options.componentFilename ? { filename: options.componentFilename } : {}),
+        ...(options.componentFilename
+          ? { filename: options.componentFilename }
+          : {}),
         development: options.mode === "development",
         // A hot-updating browser compile renders other block anchors, so the server must match it.
         hmr: options.hotUpdates ? true : options.mode === "development",
@@ -366,14 +378,12 @@ export async function buildProductionGraph(
             basePath,
             "_assets/" + entry.file.replace(/^browser\//, ""),
           ),
-          stylesheets: entry.css
-            ? [
-                publicAssetUrl(
-                  basePath,
-                  "_assets/" + entry.css.replace(/^browser\//, ""),
-                ),
-              ]
-            : [],
+          stylesheets: entryStylesheets(
+            browserBuild.metafile!,
+            entry.css,
+            basePath,
+            shared,
+          ),
         };
     }
     for (const role of serverRoles) {
@@ -415,6 +425,16 @@ export async function buildProductionGraph(
     ),
     browserOutputs = await buildOutputs(browserBuild, staging, "browser"),
     serverOutputs = await buildOutputs(serverBuild, staging, "server");
+  if (shared) {
+    const emitted = new Set(browserOutputs.map((output) => output.file));
+    for (const output of await buildOutputs(shared.build, staging, "browser"))
+      if (!emitted.has(output.file)) browserOutputs.push(output);
+    Object.assign(browserBuild.metafile!.inputs, shared.build.metafile!.inputs);
+    Object.assign(
+      browserBuild.metafile!.outputs,
+      shared.build.metafile!.outputs,
+    );
+  }
   const outputs = [...browserOutputs, ...serverOutputs, ...staticFiles.outputs];
   const assets = [
     ...browserOutputs
@@ -432,27 +452,7 @@ export async function buildProductionGraph(
       })),
     ...staticFiles.assets,
   ];
-  const styles = (index: number, role: "page" | "layout") => {
-    // The hot-updating browser bundle owns every stylesheet; a built one would outlive an edit.
-    if (options.hotUpdates) return [];
-    const node = browserNodes[String(index)];
-    return node?.[role]?.stylesheets ?? [];
-  };
-  const routes = Object.fromEntries(
-    options.manifest.routes.map((route) => [
-      route.id,
-      {
-        stylesheets: [
-          ...new Set([
-            ...route.layouts.flatMap((index) =>
-              index === null ? [] : styles(index, "layout"),
-            ),
-            ...(route.leaf === undefined ? [] : styles(route.leaf, "page")),
-          ]),
-        ],
-      },
-    ]),
-  );
+  const routes = routeStylesheets(options, browserNodes, shared);
   const clientFile = `browser/${browserRegistryOutput.replace(/^\.\//, "")}`,
     serverFile = `server/${serverRegistryOutput.replace(/^\.\//, "")}`;
   const manifest: ProductionManifest = {
@@ -485,19 +485,13 @@ export async function buildProductionGraph(
     join(staging, "velveteen-registry.js"),
     `import * as registry from ${JSON.stringify(`./${serverFile}`)};\nexport { registry };\n`,
   );
+  const metadata = {
+    browser: browserBuild.metafile!,
+    server: serverBuild.metafile!,
+  };
   await Bun.write(
     join(staging, "build-metadata.json"),
-    JSON.stringify(
-      { browser: browserBuild.metafile, server: serverBuild.metafile },
-      null,
-      2,
-    ) + "\n",
+    JSON.stringify(metadata, null, 2) + "\n",
   );
-  return {
-    manifest,
-    metadata: {
-      browser: browserBuild.metafile!,
-      server: serverBuild.metafile!,
-    },
-  };
+  return { manifest, metadata };
 }
