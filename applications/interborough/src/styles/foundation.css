@@ -171,6 +171,15 @@
   padding: 0;
 }
 
+/* The conversation is a column with a definite height that scrolls its own transcript, so the outlet
+ * has nothing of its own to scroll. It still overflowed by the spacer after the page, and a
+ * `scrollIntoView` on the last row (the stopped notice at the end of a Codex chat) scrolled the
+ * whole page by that much, half-hiding the title and the list's header under the top bar
+ * (COR-3318). `clip` cuts the same overflow and has no scroll offset to take. */
+.weft-shell-outlet[data-width='panes']:not(:has([data-chat-first-use])):has(.weft-chat-route) {
+  overflow: clip;
+}
+
 .weft-shell-outlet__skeleton {
   display: flex;
   flex-direction: column;
