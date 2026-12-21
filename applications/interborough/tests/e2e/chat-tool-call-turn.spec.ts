@@ -499,13 +499,11 @@ async function expectStoppedNoticeLayout(
   expect(header.y).toBeGreaterThanOrEqual(topbar.y + topbar.height - 0.5);
   const viewport = page.viewportSize();
   if (viewport !== null && viewport.width < 500) {
-    const lineHeight = await retainedChanges.evaluate(
-      (element) => {
-        const style = getComputedStyle(element);
-        // `line-height: normal` reads as no number: the roomiest ordinary line is 1.5 times the size.
-        return Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.5;
-      },
-    );
+    const lineHeight = await retainedChanges.evaluate((element) => {
+      const style = getComputedStyle(element);
+      // `line-height: normal` reads as no number: the roomiest ordinary line is 1.5 times the size.
+      return Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.5;
+    });
     expect(lineHeight).toBeGreaterThan(0);
     expect(sentence.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
     expect(sentence.y + sentence.height).toBeLessThanOrEqual(viewport.height);
