@@ -1,14 +1,14 @@
 {
   "issue": "COR-3225",
   "branch": "steve/cor-3225-bungalow-credential-store",
-  "checkedAt": "2343d8ee9fd8865c82aa3a07117dcd2cdb517dfb",
+  "checkedAt": "8a774475425dcdb668a170924c257819611949fc",
   "briefVersion": "a0491dd9b9e7",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "credential-store.test.ts 'the legacy fallback' and credential-store-bungalow.test.ts 'a real home through close and reopen': old fixture opens with no write and unchanged files, bound and unbound; renewal survives reopen; sign-out survives restart and a stale renewal; mismatched workspace refuses; wrong key and damaged ciphertext read unreadable. Characterization: applications/interborough/src/host/chatgpt-credential-store-fixture.test.ts. Also an old fixture through createOutboundCredentials with translate: fresh token used with zero writes; expired token renews once, old secret untouched, renewal survives reopen. Legacy lookups are limited to the one owner, provider and connection; envelope and record key checks each tested alone."
+      "evidence": "credential-store.test.ts 'the legacy fallback' and credential-store-bungalow.test.ts 'a real home through close and reopen': old fixture opens with no write and unchanged files, bound and unbound; renewal survives reopen; sign-out survives restart and a stale renewal; mismatched workspace refuses; wrong key and damaged ciphertext read unreadable. Characterization: applications/interborough/src/host/chatgpt-credential-store-fixture.test.ts. Also an old fixture through createOutboundCredentials with translate: fresh token used with zero writes; expired token renews once, old secret untouched, renewal survives reopen. Legacy lookups are limited to the one owner, provider and connection; envelope and record key checks each tested alone. Second correction: the old fixture now holds the real CredentialRecord (nested tokens, expiresAt), typed with satisfies CredentialRecord in the Interborough fixture test; translateChatgptSignInRecord maps nested tokens and keeps expiresAt, tokens null reads not found; outbound tests renew an expired real-shaped record and replace a signed-out one with a new sign-in."
     },
     {
       "id": "AC2",
