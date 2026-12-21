@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import type { DiscoveredComponent } from './discover.ts';
 import { readPreparedComponentFacts } from './prepared-component-facts.ts';
 
-const scratch = resolve(import.meta.dir, '../../../tmp/chef/cinder-f');
+const scratch = resolve(import.meta.dir, '../../../tmp/chef/cinder-g');
 await mkdir(scratch, { recursive: true });
 const root = await mkdtemp(join(scratch, 'facts-'));
 afterAll(() => rm(root, { recursive: true, force: true }));
@@ -69,7 +69,7 @@ test.each([
     ],
   },
   { ...manifest('alpha'), isCompound: 'yes' },
-])('rejects malformed prepared manifest: %p', async (value) => {
+].map((value) => [value]))('rejects malformed prepared manifest: %p', async (value) => {
   await writeFile(
     join(root, '.metadata/component-facts.json'),
     JSON.stringify({ alpha: { playground: value } }),
