@@ -137,8 +137,6 @@ export function computeImpact(
   let unchanged = 0;
 
   for (const context of THEME_CONTEXT_IDS) {
-    const oldValues = new Map<string, string>();
-    const newValues = new Map<string, string>();
     const reads = new Set(
       (tokenEvaluationOf(before, context, target)?.dependents ?? []).map((item) => item.path),
     );
@@ -147,8 +145,6 @@ export function computeImpact(
     for (const [property, path] of pathByProperty) {
       const old = expandVariables(beforeMaps[context] ?? {}, beforeMaps[context]?.[property] ?? '');
       const next = expandVariables(afterMaps[context] ?? {}, afterMaps[context]?.[property] ?? '');
-      oldValues.set(property, old);
-      newValues.set(property, next);
       if (old !== next) paths.add(path);
     }
     for (const path of paths) {
@@ -156,19 +152,15 @@ export function computeImpact(
       const sourceOnly = property === undefined;
       const oldValue = sourceOnly
         ? sourceText(resolvedValueOf(draft.envelope, contextOf(context), path))
-        : (oldValues.get(property) ?? '');
+        : expandVariables(beforeMaps[context] ?? {}, beforeMaps[context]?.[property] ?? '');
       const newValue = sourceOnly
         ? sourceText(resolvedValueOf(candidate.envelope, contextOf(context), path))
-        : (newValues.get(property) ?? '');
+        : expandVariables(afterMaps[context] ?? {}, afterMaps[context]?.[property] ?? '');
       const role = path === target ? 'target' : reads.has(path) ? 'dependent' : 'other';
-      const authoredBefore =
-        role === 'target'
-          ? sourceText(authoredValueOf(draft.envelope, contextOf(context), path))
-          : '';
-      const authoredAfter =
-        role === 'target'
-          ? sourceText(authoredValueOf(candidate.envelope, contextOf(context), path))
-          : '';
+      const authoredBefore = sourceText(authoredValueOf(draft.envelope, contextOf(context), path));
+      const authoredAfter = sourceText(
+        authoredValueOf(candidate.envelope, contextOf(context), path),
+      );
       const representation = role === 'target' && authoredBefore !== authoredAfter;
       if (oldValue === newValue && !representation) {
         if (role === 'dependent') unchanged += 1;

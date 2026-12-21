@@ -33,6 +33,7 @@ import {
   warmedTests,
   withOverride,
 } from './theme-remediation-test-support.ts';
+import { createRuntimeEvaluator } from './theme-runtime-evaluator.ts';
 
 // Runtime work happens once, at module scope; the evaluator remembers it by content.
 const restoreSearch = rememberForegroundSearch();
@@ -251,6 +252,26 @@ group('detach and repair', () => {
 });
 
 group('restore fallbacks', () => {
+  scenario('evaluates a restore only when contrast cannot be offered', async () => {
+    for (const [envelope, record, shouldRestore] of [
+      [dimmedText, dimmedRecord, false],
+      [grayCanvas, grayRecord, true],
+    ] as const) {
+      const { controller } = await openController(envelope);
+      const runtime = createRuntimeEvaluator();
+      const evaluated: string[] = [];
+      const evaluator = {
+        async evaluate(...args: Parameters<typeof runtime.evaluate>) {
+          evaluated.push(JSON.stringify(args[0].overrides.light));
+          return runtime.evaluate(...args);
+        },
+      };
+      const result = await proposeForFinding({ ...requestFor(controller, record), evaluator });
+      expect(result.ok).toBe(!shouldRestore);
+      if (!result.ok) expect(result.restore?.action).toBe('restore-overrides');
+      expect(evaluated.includes('{}')).toBe(shouldRestore);
+    }
+  });
   scenario(
     'no candidate: the blocking constraints are explained and a passing restore is offered',
     async () => {
