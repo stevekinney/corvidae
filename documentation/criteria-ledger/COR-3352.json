@@ -1,7 +1,7 @@
 {
   "issue": "COR-3352",
   "branch": "steve/iw-visual-0935",
-  "checkedAt": "9dbf64e929f53e9383a88cc189acfa3f72c3f669",
+  "checkedAt": "8938b7e0373377a9bde497d3ce22cdf72fa16a04",
   "briefVersion": "f23e8cf18700",
   "status": "READY",
   "criteria": [
@@ -13,12 +13,12 @@
     {
       "id": "COR-3352 AC2",
       "status": "met-on-branch",
-      "evidence": "The Linux run passed 425 tests plus four dispatch integration cases. The actual history probe retained six surviving files and eight browser specs without executing deleted paths."
+      "evidence": "The Linux run passed 432 selected tests and all 3,172 root fast tests. The history probe retained six surviving files and eight browser specs without executing deleted paths."
     },
     {
       "id": "COR-3352 AC3",
       "status": "met-on-branch",
-      "evidence": "The planner and dispatch tests cover deletion-only diffs, surviving tests, base-only fixtures and exact moves."
+      "evidence": "Planner and dispatch tests cover deletion-only diffs, surviving tests, base-only fixtures and exact moves. The real Git planner produced a targeted plan and refused dispatch without approval."
     }
   ]
 }
