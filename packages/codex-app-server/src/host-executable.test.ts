@@ -29,6 +29,7 @@ function fixture(versions: Record<string, string | undefined>) {
   };
 }
 
+// spawn-free: the probe and the executable check are injected fakes.
 test('the first candidate at the pinned release is ready, and later ones are never probed', async () => {
   const host = fixture({
     '/first/codex': PINNED_CODEX_VERSION,
@@ -46,6 +47,7 @@ test('the first candidate at the pinned release is ready, and later ones are nev
   expect(host.probed).toEqual(['/first/codex']);
 });
 
+// spawn-free: the probe and the executable check are injected fakes.
 test('a pinned binary after an incompatible one wins; with none pinned the first incompatible is reported', async () => {
   const mixed = fixture({ '/old/codex': '0.1.0', '/pinned/codex': PINNED_CODEX_VERSION });
   expect(
@@ -58,6 +60,7 @@ test('a pinned binary after an incompatible one wins; with none pinned the first
   ).toEqual({ status: 'incompatible', executable: '/old/codex', version: '0.1.0' });
 });
 
+// spawn-free: the probe and the executable check are injected fakes.
 test('a binary that reports no readable version is incompatible, not missing', async () => {
   const host = fixture({ '/garbled/codex': undefined });
   expect(await locateCodexExecutable({ candidates: ['/garbled/codex'], ...host })).toEqual({
@@ -67,6 +70,7 @@ test('a binary that reports no readable version is incompatible, not missing', a
   });
 });
 
+// spawn-free: the probe and the executable check are injected fakes.
 test('a path that is not an executable is missing and is never probed', async () => {
   const host = fixture({});
   expect(
@@ -75,6 +79,7 @@ test('a path that is not an executable is missing and is never probed', async ()
   expect(host.probed).toEqual([]);
 });
 
+// spawn-free: the probe and the executable check are injected fakes.
 test('a relative candidate is a TypeError before anything is probed', async () => {
   const host = fixture({ '/pinned/codex': PINNED_CODEX_VERSION });
   const failure = await locateCodexExecutable({
@@ -85,6 +90,7 @@ test('a relative candidate is a TypeError before anything is probed', async () =
   expect(host.probed).toEqual([]);
 });
 
+// spawn-free: the probe and the executable check are injected fakes.
 test('the release to require is the one the caller names', async () => {
   const host = fixture({ '/old/codex': '0.1.0' });
   expect(

@@ -47,7 +47,7 @@ export async function withEnvironmentVariable(
   value: string,
   body: () => Promise<void>,
 ): Promise<void> {
-  const original = process.env[name];
+  const original = Object.hasOwn(process.env, name) ? process.env[name] : undefined;
   process.env[name] = value;
   try {
     await body();
