@@ -703,6 +703,12 @@ for (const width of [375, 1280]) {
       expect(Math.abs(action.y + action.height / 2 - badge.y - badge.height / 2)).toBeLessThan(1);
     }
     await expectStoppedNoticeLayout(page, retainedChanges, continueTurn);
+    if (width === 375) {
+      // The narrowest phone: a capture reaches it only when one is being made.
+      await resizeAndSettle(page, { width: 320, height: 900 });
+      await expectStoppedNoticeLayout(page, retainedChanges, continueTurn);
+      await resizeAndSettle(page, { width, height: 900 });
+    }
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex stopped',

@@ -48,12 +48,17 @@ describe('the end-to-end host clocks (COR-3148)', () => {
 });
 
 describe('the Chat host in a capture (COR-3319)', () => {
-  test('two boots stamp the same first instant, and a held clock does not run on', () => {
-    const first = captureHostRuntime(true);
-    const second = captureHostRuntime(true);
-    expect(first?.clock.now()).toBe(SAMPLE_NOW_MILLISECONDS);
-    expect(second?.clock.now()).toBe(first?.clock.now());
-    expect(second?.clock.nowISO()).toBe(first?.clock.nowISO());
+  test('two boots on different days stamp the same first instant, and the clock runs on', () => {
+    let real = 1_000_000_000_000;
+    const first = captureHostRuntime(true, () => real);
+    real += 987_654_321;
+    const second = captureHostRuntime(true, () => real);
+    const start = SAMPLE_NOW_MILLISECONDS - 2 * 60_000;
+    expect(first?.clock.now()).toBe(start + 987_654_321);
+    expect(second?.clock.now()).toBe(start);
+    expect(second?.clock.nowISO()).toBe(new Date(start).toISOString());
+    real += 5_000;
+    expect(second?.clock.now()).toBe(start + 5_000);
     expect(captureHostRuntime(false)).toBeUndefined();
   });
 

@@ -38,18 +38,23 @@ export function fixtureEngineClock(
 
 /**
  * The runtime a Chat host stamps its messages, approvals, expiry times and step durations with: in a
- * capture, a clock held at the sample world's "now", so a message says the same minute and a step
- * the same duration in every capture of one revision (COR-3319); otherwise `undefined`, which leaves
- * the host on the real clock the specifications read what it stamps against. The held clock is the
- * browser's own pinned instant (`capture-clock.ts`), so what the host stamped is "now" to the page.
+ * capture, a clock that starts at the sample world's "now" less a lead and runs on in real time, so
+ * a boot on any day stamps the same date and clock time (COR-3319); otherwise `undefined`, which
+ * leaves the host on the real clock the specifications read what it stamps against.
+ *
+ * The clock runs; it is never held. A host's leases (the process lease, the approval-restore lease,
+ * the outbox claim) and deadlines compare stamps against this clock, so a held clock would never
+ * let a dead process's lease lapse, and the restart and reopen cases would wait for ever. What a
+ * running clock leaves is the real time a spec takes between two frames.
  */
 export function captureHostRuntime(
   capturing: boolean = captureClock() !== undefined,
+  realNow: () => number = Date.now,
 ): OffsetRuntime | undefined {
   if (!capturing) return undefined;
-  const runtime = createOffsetRuntime(SAMPLE_NOW_MILLISECONDS);
-  runtime.hold(SAMPLE_NOW_MILLISECONDS);
-  return runtime;
+  return createOffsetRuntime(SAMPLE_NOW_MILLISECONDS - FIXTURE_ENGINE_LEAD_MILLISECONDS, {
+    realNow,
+  });
 }
 
 /** The name the direct Codex host's home folder has in a capture, per kind of host. */
