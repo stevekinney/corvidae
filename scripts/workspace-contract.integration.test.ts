@@ -152,6 +152,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/chatgpt-sign-in',
   '@lostgradient/evaluation',
   '@lostgradient/lifecycle',
+  '@lostgradient/model-connections',
   '@lostgradient/bungalow',
   '@lostgradient/bureau',
   '@lostgradient/bureau-sdk',

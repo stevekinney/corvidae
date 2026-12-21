@@ -5574,6 +5574,15 @@
         "typescript": "catalog:",
       },
     },
+    "packages/model-connections": {
+      "name": "@lostgradient/model-connections",
+      "devDependencies": {
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/node-host": {
       "name": "@lostgradient/node-host",
       "dependencies": {
@@ -7073,6 +7082,8 @@
     "@lostgradient/modal": ["@lostgradient/modal@workspace:components/modal"],
 
     "@lostgradient/modal-region": ["@lostgradient/modal-region@workspace:components/modal-region"],
+
+    "@lostgradient/model-connections": ["@lostgradient/model-connections@workspace:packages/model-connections"],
 
     "@lostgradient/multi-select": ["@lostgradient/multi-select@workspace:components/multi-select"],
 
