@@ -252,11 +252,11 @@ group('detach and repair', () => {
 });
 
 group('restore fallbacks', () => {
-  scenario('evaluates a restore only when contrast cannot be offered', async () => {
-    for (const [envelope, record, shouldRestore] of [
-      [dimmedText, dimmedRecord, false],
-      [grayCanvas, grayRecord, true],
-    ] as const) {
+  for (const [title, envelope, record, shouldRestore] of [
+    ['does not evaluate a restore when contrast succeeds', dimmedText, dimmedRecord, false],
+    ['evaluates a restore when contrast fails', grayCanvas, grayRecord, true],
+  ] as const) {
+    scenario(title, async () => {
       const { controller } = await openController(envelope);
       const runtime = createRuntimeEvaluator();
       const evaluated: string[] = [];
@@ -270,8 +270,8 @@ group('restore fallbacks', () => {
       expect(result.ok).toBe(!shouldRestore);
       if (!result.ok) expect(result.restore?.action).toBe('restore-overrides');
       expect(evaluated.includes('{}')).toBe(shouldRestore);
-    }
-  });
+    });
+  }
   scenario(
     'no candidate: the blocking constraints are explained and a passing restore is offered',
     async () => {
