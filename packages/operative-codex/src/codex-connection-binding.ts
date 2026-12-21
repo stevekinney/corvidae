@@ -92,7 +92,7 @@ export interface CodexConnectionBindingOptions {
   readonly readEpoch?: () => Promise<string | number>;
 }
 
-export type CodexAuthorization =
+type CodexAuthorization =
   | { readonly ok: true; readonly epoch: string | number | undefined }
   | { readonly ok: false; readonly reason: CodexRefusalReason };
 
@@ -107,11 +107,11 @@ export interface CodexLease {
   readonly released: boolean;
 }
 
-export type CodexLeaseResult =
+type CodexLeaseResult =
   | { readonly ok: true; readonly lease: CodexLease }
   | { readonly ok: false; readonly reason: CodexRefusalReason };
 
-export type CodexDispatchResult<Value> =
+type CodexDispatchResult<Value> =
   | { readonly ok: true; readonly value: Value }
   | {
       readonly ok: false;

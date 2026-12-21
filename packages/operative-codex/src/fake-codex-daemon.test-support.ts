@@ -70,7 +70,7 @@ class EventQueue implements AsyncIterable<CodexTurnEvent> {
 }
 
 /** The turn as the daemon holds it: it outlives any one client's view of it. */
-export class DaemonTurn {
+class DaemonTurn {
   readonly views = new Set<TurnView>();
   finished: TurnStatus | undefined;
   constructor(
@@ -154,7 +154,7 @@ class TurnView implements BoundCodexTurn {
   }
 }
 
-export class FakeClient implements BoundCodexClient {
+class FakeClient implements BoundCodexClient {
   readonly closed: Promise<void>;
   readonly #finish: () => void;
   readonly views = new Set<TurnView>();

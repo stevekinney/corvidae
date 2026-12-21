@@ -13,7 +13,10 @@ import { KEY_SENTINEL, SENTINEL, hostFixture } from './bound-codex.test-support.
 import type { BoundCodexClient } from './codex-connection-binding.ts';
 import { codexQuotaOf } from './codex-quota.ts';
 import { fakeItems } from './fake-codex-daemon.test-support.ts';
-import { runDelegatedChildExample, runDirectSessionExample } from './standalone-examples.ts';
+import {
+  runDelegatedChildExample,
+  runDirectSessionExample,
+} from './standalone-examples.test-support.ts';
 
 // The real client must fit the port the runs use; the compiler checks this line.
 export const realClientFits = (client: CodexAppServerClient): BoundCodexClient => client;
@@ -76,7 +79,7 @@ describe('AC3: a standalone host runs both examples', () => {
     const transpiler = new Bun.Transpiler({ loader: 'ts' });
     const seen = new Set<string>();
     const externals = new Set<string>();
-    const queue = ['./standalone-examples.ts', './index.ts'];
+    const queue = ['./standalone-examples.test-support.ts', './index.ts'];
     for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
       if (seen.has(file)) continue;
       seen.add(file);

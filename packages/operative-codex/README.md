@@ -32,7 +32,7 @@ With a run and an operation key, the call records its Codex thread in the journa
 
 ## Sessions and children bound to one connection revision
 
-`createBoundCodexSession` (a direct session) and `createBoundCodexChildRun` (delegated children) run Codex under one connection the host authorized, with no Bureau, Interborough or plugin in the way. They take a connection from `@lostgradient/model-connections`, a `ProviderAdmission` built from the host's own records, and a Codex runtime from `@lostgradient/codex-app-server`. Both examples below run in `src/standalone-examples.ts` against a fake daemon, and a test fails if that file or the entry point reaches an application or a plugin.
+`createBoundCodexSession` (a direct session) and `createBoundCodexChildRun` (delegated children) run Codex under one connection the host authorized, with no Bureau, Interborough or plugin in the way. They take a connection from `@lostgradient/model-connections`, a `ProviderAdmission` built from the host's own records, and a Codex runtime from `@lostgradient/codex-app-server`. Both examples below run in `src/standalone-examples.test-support.ts` against a fake daemon, and a test fails if that file or the entry point reaches an application or a plugin.
 
 ```ts
 import { connectManagedCodex } from '@lostgradient/codex-app-server';
