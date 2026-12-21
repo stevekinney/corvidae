@@ -680,7 +680,7 @@ export function createOpenAIResponsesConnection<
 
   function generate(modelOptions: OpenAIConnectionModelOptions): GenerateFunction {
     const snapshot = snapshotModelOptions(modelOptions);
-    const generate: GenerateFunction = (context) =>
+    const whole: GenerateFunction = (context) =>
       turn(context, (client, token) =>
         mode === 'plan'
           ? createOpenAIResponsesProvider({
@@ -693,7 +693,7 @@ export function createOpenAIResponsesConnection<
               client,
             } as OpenAIResponsesProviderOptions)(context),
       );
-    return withBackendDescriptors(generate, descriptorsOf(snapshot.model));
+    return withBackendDescriptors(whole, descriptorsOf(snapshot.model));
   }
 
   function stream(modelOptions: OpenAIConnectionModelOptions): StreamingGenerateFunction {
