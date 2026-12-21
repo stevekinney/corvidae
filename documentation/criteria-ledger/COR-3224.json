@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3224",
+  "branch": "steve/cor-3224-provider-admission",
+  "checkedAt": "88a4ecacd5ed71c6f72fea6ded649a4813c5871c",
+  "briefVersion": "c48798340bc7",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "admission.test.ts denial table and 'the workload is host-confirmed': every denial asserts reads []; workload judged and recorded from the host snapshot."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "admission.test.ts 'a failed call never reaches another billing source': the host bounds a failure by its own generation when it records it; a key selection recorded while the plan call ran (generation 2) is refused with key reads and calls 0, a selection recorded after the failure (generation 3) is admitted; same-object and new-object bypass, throwing recorder and boundary tests hold. The report provenance test uses distinct generations (selection 1, observed 2, host 3); 6 mutations killed."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "admission.test.ts 'authority changing during an asynchronous gap fails the final check': barriers for read, first lookup, pre-read gate, final lookup, workload change and blockedThroughGeneration moves; record compared with the selected connection; no secret in JSON."
+    }
+  ]
+}
