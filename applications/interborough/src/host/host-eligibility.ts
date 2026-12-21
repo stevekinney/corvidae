@@ -450,10 +450,20 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
     };
   }
 
-  function denial(
-    reason: AdmissionReason | 'deployment',
-  ): Extract<HostDispatch<never>, { ok: false }> {
-    return { ok: false, explanation: explain(reason), reason };
+  /** The reason of a refusal and the class of cause it belongs to. */
+  function refusal(reason: AdmissionReason | 'deployment'): {
+    readonly explanation: SafeExplanation;
+    readonly reason: AdmissionReason | 'deployment';
+  } {
+    return { explanation: explain(reason), reason };
+  }
+
+  /** The reason a denied admission names: an admitted or failed record is no denial. */
+  function denialReason(record: AdmissionRecord): AdmissionReason {
+    const { reason } = record;
+    return reason === 'admitted' || reason === 'provider-failure'
+      ? 'authority-unavailable'
+      : reason;
   }
 
   const eligibility: HostEligibility = {
@@ -476,26 +486,22 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
     },
     async decide(connectionId, workload, claims) {
       const built = await requestFor(connectionId, workload, claims);
-      if ('denied' in built) return { eligible: false, ...denial(built.denied) };
+      if ('denied' in built) return { eligible: false, ...refusal(built.denied) };
       const result = await visibility.admit(built.connection, built.request);
       return result.ok
         ? { eligible: true, record: result.record }
-        : {
-            eligible: false,
-            explanation: explain(result.record.reason as AdmissionReason),
-            reason: result.record.reason as AdmissionReason,
-            record: result.record,
-          };
+        : { eligible: false, ...refusal(denialReason(result.record)), record: result.record };
     },
     async admit(connectionId, workload, claims) {
       const built = await requestFor(connectionId, workload, claims);
-      if ('denied' in built) return denial(built.denied);
+      if ('denied' in built) return { ok: false, ...refusal(built.denied) };
       const box: { error: unknown } = { error: undefined };
       const result = await executionFor(box).admit(built.connection, built.request);
       if (result.ok) return { ok: true, handle: result.handle };
-      const reason = result.record.reason as AdmissionReason;
+      const reason = denialReason(result.record);
       return {
-        ...denial(reason),
+        ok: false,
+        ...refusal(reason),
         ...(reason === 'credential-unavailable' && box.error !== undefined
           ? { credentialError: box.error }
           : {}),
@@ -503,7 +509,7 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
     },
     async dispatch(connectionId, workload, run, claims) {
       const built = await requestFor(connectionId, workload, claims);
-      if ('denied' in built) return denial(built.denied);
+      if ('denied' in built) return { ok: false, ...refusal(built.denied) };
       let thrown: unknown;
       let threw = false;
       const box: { error: unknown } = { error: undefined };
@@ -529,9 +535,10 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
           ...(threw ? { thrown } : {}),
         };
       }
-      const reason = result.record.reason as AdmissionReason;
+      const reason = denialReason(result.record);
       return {
-        ...denial(reason),
+        ok: false,
+        ...refusal(reason),
         ...(reason === 'credential-unavailable' && box.error !== undefined
           ? { credentialError: box.error }
           : {}),
@@ -539,7 +546,8 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
     },
     async select(connectionId) {
       const record = await connectionOf(connectionId);
-      if (record === undefined || record.accountId === undefined) {
+      const accountId = record?.accountId;
+      if (record === undefined || accountId === undefined) {
         throw new Error('The host holds no account for this connection.');
       }
       let selection: BillingSelection | undefined;
@@ -550,7 +558,7 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
           connectionId,
           mode: record.connection.auth,
           billing: record.connection.billing,
-          accountId: record.accountId as string,
+          accountId,
           generation,
         };
         const selections = new Map(current.selections);
@@ -568,11 +576,11 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
 export const CHATGPT_PLAN_CAPABILITY: ProviderCapability = Object.freeze({
   provider: 'chatgpt',
   provenance: 'Sign in with ChatGPT from Interborough model settings (COR-3128), local-only plan',
-  deployments: Object.freeze(['user-installation'] as const) as readonly ExecutionEnvironment[],
-  workloads: Object.freeze(['interactive', 'unattended'] as const) as readonly WorkloadKind[],
-  grants: Object.freeze([]) as readonly string[],
-  billing: Object.freeze(['plan'] as const) as ProviderCapability['billing'],
-  modes: Object.freeze(['plan'] as const) as ProviderCapability['modes'],
+  deployments: Object.freeze(['user-installation']),
+  workloads: Object.freeze(['interactive', 'unattended']),
+  grants: Object.freeze([]),
+  billing: Object.freeze(['plan']),
+  modes: Object.freeze(['plan']),
 });
 
 /** What the host confirms about itself when it builds the plan's policy. */

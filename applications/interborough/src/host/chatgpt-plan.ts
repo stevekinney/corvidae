@@ -640,24 +640,25 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     run: (token: () => Promise<string>) => Promise<Result>,
   ): Promise<Result> {
     if (policy === undefined) return run(accessToken);
-    // The caller's signal is read once, here: it may change while the policy decides.
-    let abandoned: { readonly error: unknown } | undefined;
+    type Ran = { readonly ran: Result } | { readonly abandoned: unknown };
     const outcome = await policy.dispatch(
       CHATGPT_CONNECTION_ID,
       workload(),
-      async (handle): Promise<Result | undefined> => {
+      async (handle): Promise<Ran> => {
         const token = handle.reveal();
         try {
-          return await run(async () => token ?? '');
+          return { ran: await run(async () => token ?? '') };
         } catch (error) {
+          // An abort is the person's, not the plan's: the policy is told the call did not fail.
           if (signal?.aborted !== true) throw error;
-          abandoned = { error };
-          return undefined;
+          return { abandoned: error };
         }
       },
     );
-    if (abandoned !== undefined) throw abandoned.error;
-    if (outcome.ok) return outcome.value as Result;
+    if (outcome.ok) {
+      if ('abandoned' in outcome.value) throw outcome.value.abandoned;
+      return outcome.value.ran;
+    }
     await refreshEligibility();
     void queueChange();
     if ('thrown' in outcome) throw outcome.thrown;

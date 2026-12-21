@@ -356,8 +356,7 @@ describe('the evaluated matrix', () => {
       if (!result.gate.ok) expect(result.gate.explanation).toBe(cell.expected as SafeExplanation);
     });
   }
-  test('prints the table', () => {
-    if (process.env['PRINT_ELIGIBILITY_MATRIX'] === '1') console.log(rows.join('\n'));
+  test('every cell was evaluated', () => {
     expect(rows.length).toBe(matrix.length);
   });
 });
