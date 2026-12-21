@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3225",
+  "branch": "steve/cor-3225-bungalow-credential-store",
+  "checkedAt": "8a774475425dcdb668a170924c257819611949fc",
+  "briefVersion": "a0491dd9b9e7",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "credential-store.test.ts 'the legacy fallback' and credential-store-bungalow.test.ts 'a real home through close and reopen': old fixture opens with no write and unchanged files, bound and unbound; renewal survives reopen; sign-out survives restart and a stale renewal; mismatched workspace refuses; wrong key and damaged ciphertext read unreadable. Characterization: applications/interborough/src/host/chatgpt-credential-store-fixture.test.ts. Also an old fixture through createOutboundCredentials with translate: fresh token used with zero writes; expired token renews once, old secret untouched, renewal survives reopen. Legacy lookups are limited to the one owner, provider and connection; envelope and record key checks each tested alone. Second correction: the old fixture now holds the real CredentialRecord (nested tokens, expiresAt), typed with satisfies CredentialRecord in the Interborough fixture test; translateChatgptSignInRecord maps nested tokens and keeps expiresAt, tokens null reads not found; outbound tests renew an expired real-shaped record and replace a signed-out one with a new sign-in."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "runCredentialStoreConformance against versioned, read-only and unversioned fakes and a real local home; barrier tests for two writers on one revision (store level, and adapter level across two wrapper objects sharing one host serializer); a home without a serializer is not versioned and refuses before mutation; outbound revoke during refresh wins; read-only and unversioned refuse before any read or write; a stale write never replaces a newer record. Fourteen guards mutation-checked. Correction round: legacy-writer-active refusal without writerQuiesced (barrier regression changes the old text after the check); versioned requires local, personalMachine, not sharedBetweenInstances, a serializer and an exclusiveHomeLock attestation; serializer survives a failed piece; revocation during refresh on a real home."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "credential-store-bungalow.test.ts 'what reaches disk and diagnostics' scans every file and path of a throwaway home for sentinel token, refresh token and verifier; owner substitution tests in the format, store and conformance suites; portable-entry.test.ts asserts Bungalow depends on neither this package nor a provider SDK and the new entries import only cryptography."
+    }
+  ]
+}
