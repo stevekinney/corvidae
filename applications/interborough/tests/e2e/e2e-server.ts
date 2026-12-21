@@ -83,7 +83,11 @@ import {
   isBindCollision,
 } from './e2e-constants.ts';
 
-import { fixtureEngineClock, sampleWorldSeedClock } from './capture-host-clock.ts';
+import {
+  captureHostRuntime,
+  fixtureEngineClock,
+  sampleWorldSeedClock,
+} from './capture-host-clock.ts';
 import { withDeterministicRunIds } from './deterministic-run-ids.ts';
 import { createEchoAgents } from './echo-agent.ts';
 import {
@@ -446,7 +450,11 @@ const showcaseStartup = trackStartupPromise(
     return started;
   }),
 );
+// In a capture the Chat specifications' messages, approvals, expiry times and step durations are
+// stamped on the capture clock, so two captures of one revision read the same (COR-3319).
+const captureRuntime = captureHostRuntime();
 const host = await startHost({
+  ...(captureRuntime === undefined ? {} : { runtime: captureRuntime }),
   extraTools: { [REVIEW_REMEMBER_TOOL]: reviewRememberTool },
   extraAgents: {
     agents: {

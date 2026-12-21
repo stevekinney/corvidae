@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { SAMPLE_NOW_MILLISECONDS } from '~/fixtures/sample-now.ts';
 import {
+  captureHostRuntime,
+  createCodexHostHome,
   createThawableClock,
   fixtureEngineClock,
   sampleWorldSeedClock,
@@ -38,5 +44,33 @@ describe('the end-to-end host clocks (COR-3148)', () => {
     clock.thaw();
     real += 10;
     expect(clock.now()).toBe(5_050);
+  });
+});
+
+describe('the Chat host in a capture (COR-3319)', () => {
+  test('two boots stamp the same first instant, and a held clock does not run on', () => {
+    const first = captureHostRuntime(true);
+    const second = captureHostRuntime(true);
+    expect(first?.clock.now()).toBe(SAMPLE_NOW_MILLISECONDS);
+    expect(second?.clock.now()).toBe(first?.clock.now());
+    expect(second?.clock.nowISO()).toBe(first?.clock.nowISO());
+    expect(captureHostRuntime(false)).toBeUndefined();
+  });
+
+  test('two boots of the Codex host name their folder the same, and an ordinary run does not', async () => {
+    const parent = await mkdtemp(join(tmpdir(), 'capture-host-clock-'));
+    try {
+      const first = await createCodexHostHome(parent, false, true);
+      await writeFile(join(first, 'left-behind'), 'a previous boot');
+      const second = await createCodexHostHome(parent, false, true);
+      expect(second).toBe(first);
+      expect(await readdir(second)).toEqual([]);
+      expect(await createCodexHostHome(parent, true, true)).not.toBe(first);
+      const ordinary = await createCodexHostHome(parent, false, false);
+      expect(ordinary).not.toBe(first);
+      expect(await createCodexHostHome(parent, false, false)).not.toBe(ordinary);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
   });
 });

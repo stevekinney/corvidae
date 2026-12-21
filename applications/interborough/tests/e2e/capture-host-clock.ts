@@ -9,7 +9,11 @@
  *
  * @module capture-host-clock
  */
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { SAMPLE_NOW_MILLISECONDS } from '~/fixtures/sample-now.ts';
+import { createOffsetRuntime, type OffsetRuntime } from '~/src/host/offset-runtime.ts';
 
 import { captureClock } from './capture-clock.ts';
 
@@ -30,6 +34,50 @@ export function fixtureEngineClock(
   if (!capturing) return realNow;
   const offset = SAMPLE_NOW_MILLISECONDS - FIXTURE_ENGINE_LEAD_MILLISECONDS - realNow();
   return () => realNow() + offset;
+}
+
+/**
+ * The runtime a Chat host stamps its messages, approvals, expiry times and step durations with: in a
+ * capture, a clock held at the sample world's "now", so a message says the same minute and a step
+ * the same duration in every capture of one revision (COR-3319); otherwise `undefined`, which leaves
+ * the host on the real clock the specifications read what it stamps against. The held clock is the
+ * browser's own pinned instant (`capture-clock.ts`), so what the host stamped is "now" to the page.
+ */
+export function captureHostRuntime(
+  capturing: boolean = captureClock() !== undefined,
+): OffsetRuntime | undefined {
+  if (!capturing) return undefined;
+  const runtime = createOffsetRuntime(SAMPLE_NOW_MILLISECONDS);
+  runtime.hold(SAMPLE_NOW_MILLISECONDS);
+  return runtime;
+}
+
+/** The name the direct Codex host's home folder has in a capture, per kind of host. */
+const CAPTURE_CODEX_HOME_NAMES = {
+  fixed: 'codex-e2e-capture',
+  restartable: 'codex-e2e-capture-restartable',
+} as const;
+
+/**
+ * The folder a direct Codex chat host keeps its home, executable and working folder in. A fresh
+ * `mkdtemp` folder names the working folder differently each boot, and the chat shows it, so in a
+ * capture the folder has a fixed name (made empty afresh, as `mkdtemp`'s is) and every capture of
+ * one revision reads the same path. Outside a capture it is the unique temporary folder it was.
+ * A capture runs the end-to-end host once on a machine, so the fixed name is not shared.
+ */
+export async function createCodexHostHome(
+  parent: string,
+  restartable: boolean,
+  capturing: boolean = captureClock() !== undefined,
+): Promise<string> {
+  if (!capturing) return mkdtemp(join(parent, 'codex-e2e-'));
+  const home = join(
+    parent,
+    restartable ? CAPTURE_CODEX_HOME_NAMES.restartable : CAPTURE_CODEX_HOME_NAMES.fixed,
+  );
+  await rm(home, { recursive: true, force: true });
+  await mkdir(home, { recursive: true });
+  return home;
 }
 
 /** A real clock a seed can hold still, and let go from where it stands. */
