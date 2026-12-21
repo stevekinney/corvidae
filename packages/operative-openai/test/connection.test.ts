@@ -32,6 +32,7 @@ import {
   type ConnectionAdmission,
   type ConnectionFailureCode,
   type OpenAIConnectionFailureDetail,
+  type OpenAIConnectionStop,
 } from '@lostgradient/operative-openai/connection';
 import type { OpenAIPlanErrorKind } from '../src/openai-plan.ts';
 
@@ -101,7 +102,6 @@ function serialize(error: unknown): string {
 
 let output: string[] = [];
 const spies: Array<{ mockRestore(): void }> = [];
-const savedEnvironment = { ...process.env };
 
 beforeEach(() => {
   output = [];
@@ -116,10 +116,6 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const spy of spies.splice(0)) spy.mockRestore();
-  for (const name of Object.keys(process.env)) {
-    if (!Object.hasOwn(savedEnvironment, name)) delete process.env[name];
-  }
-  Object.assign(process.env, savedEnvironment);
 });
 
 describe('AC1: the selected payer takes its own endpoint with a fresh token', () => {
@@ -183,6 +179,10 @@ describe('AC1: the selected payer takes its own endpoint with a fresh token', ()
   });
 
   it('reads no key, endpoint, organization or project from the environment', async () => {
+    const savedApiKey = process.env['OPENAI_API_KEY'];
+    const savedBaseUrl = process.env['OPENAI_BASE_URL'];
+    const savedOrganization = process.env['OPENAI_ORG_ID'];
+    const savedProject = process.env['OPENAI_PROJECT_ID'];
     process.env['OPENAI_API_KEY'] = 'sk-environment-sentinel';
     process.env['OPENAI_BASE_URL'] = 'https://environment.example.test/v1';
     process.env['OPENAI_ORG_ID'] = 'org-environment-sentinel';
@@ -191,7 +191,18 @@ describe('AC1: the selected payer takes its own endpoint with a fresh token', ()
     world.serve(KEY_BASE_URL, [{ text: 'ok' }]);
     const host = createHost({ mode: 'api-key' });
 
-    await open(host, world).generate({ model: 'gpt-4o' })(context());
+    try {
+      await open(host, world).generate({ model: 'gpt-4o' })(context());
+    } finally {
+      if (savedApiKey === undefined) delete process.env['OPENAI_API_KEY'];
+      else process.env['OPENAI_API_KEY'] = savedApiKey;
+      if (savedBaseUrl === undefined) delete process.env['OPENAI_BASE_URL'];
+      else process.env['OPENAI_BASE_URL'] = savedBaseUrl;
+      if (savedOrganization === undefined) delete process.env['OPENAI_ORG_ID'];
+      else process.env['OPENAI_ORG_ID'] = savedOrganization;
+      if (savedProject === undefined) delete process.env['OPENAI_PROJECT_ID'];
+      else process.env['OPENAI_PROJECT_ID'] = savedProject;
+    }
 
     expect(world.sent).toEqual([
       {
@@ -696,7 +707,7 @@ describe('AC2: results survive, and a failure never reaches another payer', () =
     readonly [
       name: string,
       script: ResponsesScript,
-      stop: string,
+      stop: OpenAIConnectionStop,
       detail: Partial<OpenAIConnectionFailureDetail>,
     ]
   > = [
