@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Controlled visibility';
   export const description =
-    'The open state can be bound and driven externally, letting another control show or hide the card without waiting on hover or focus delays. The arrow shows which link owns the card when it is shifted off its trigger on a narrow screen.';
+    'The open state can be bound and driven externally, letting another control show or hide the card without waiting on hover or focus delays. The arrow shows which trigger owns the card when it is shifted on a narrow screen.';
 </script>
 
 <script lang="ts">

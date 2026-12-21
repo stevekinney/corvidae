@@ -184,10 +184,11 @@
       ]
     },
     "@lostgradient/cinder#metadata": {
+      "dependsOn": ["^transit", "^metadata"],
+      "outputs": [".metadata/**"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.test.ts",
-        "!**/*.example.svelte",
         "$TURBO_ROOT$/components/examples/src/components/**/*.example.svelte",
         "$TURBO_ROOT$/components/core/scripts/**",
         "!$TURBO_ROOT$/components/core/scripts/**/*.test.ts",

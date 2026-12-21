@@ -3,11 +3,13 @@
  *
  * Every page title and description shown in the playground is sourced from the
  * `export const title = '…'` / `export const description = '…'` declarations in
- * an example file's module script. This module owns the regex-based extraction
+ * an example file's module script. This module owns the static extraction
  * so `server.ts` has a single, testable source of truth — the pure string
  * parser is separated from the file read so it can be unit-tested without
  * touching the filesystem.
  */
+
+import ts from 'typescript';
 
 /** Parsed metadata for a single example file. */
 export type ExampleMetadata = {
@@ -19,23 +21,48 @@ export type ExampleMetadata = {
   featured?: boolean;
 };
 
-// Named group `quote` = the surrounding quote (one of `'`, `"`, `` ` ``);
-// named group `body` = the string body. The body matches anything that's not a
-// backslash-escape, and `\\.` consumes any escaped character so the matching
-// close-quote isn't confused by an escaped quote inside the literal. The
-// backreference `\k<quote>` enforces a same-quote close.
-const STRING_PATTERN = /(?<quote>['"`])(?<body>(?:[^\\]|\\.)*?)\k<quote>/.source;
+function metadataDeclarations(source: string): Map<string, ts.Expression[]> {
+  const module = source.match(/<script\b[^>]*\bmodule\b[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? source;
+  const file = ts.createSourceFile(
+    'example.ts',
+    module,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const fields = new Map<string, ts.Expression[]>();
+  for (const statement of file.statements) {
+    if (
+      !ts.isVariableStatement(statement) ||
+      !(statement.declarationList.flags & ts.NodeFlags.Const) ||
+      !statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+    )
+      continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (
+        !ts.isIdentifier(declaration.name) ||
+        !['title', 'description', 'featured'].includes(declaration.name.text) ||
+        declaration.initializer === undefined
+      )
+        continue;
+      const name = declaration.name.text;
+      fields.set(name, [...(fields.get(name) ?? []), declaration.initializer]);
+    }
+  }
+  return fields;
+}
 
-const TITLE_PATTERN = new RegExp(`export\\s+const\\s+title\\s*=\\s*${STRING_PATTERN}`);
-const DESCRIPTION_PATTERN = new RegExp(`export\\s+const\\s+description\\s*=\\s*${STRING_PATTERN}`);
-const FEATURED_PATTERN = /export\s+const\s+featured\s*=\s*true\s*;?/;
+function literal(value: ts.Expression | undefined): string | undefined {
+  return value && (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value))
+    ? value.text
+    : undefined;
+}
 
 /**
- * Extract title/description from example source text via regex. Pure — no I/O.
+ * Extract title/description from example source text. Pure — no I/O.
  *
  * Supports single-quoted, double-quoted, and template-literal (backtick)
- * strings. The matched body is run through {@link unescapeStringLiteral} so
- * escape sequences like `\n`, `\'`, and `\\` render correctly. Template
+ * strings, including escaped characters. Template
  * literals with `${...}` interpolations are intentionally not supported —
  * example metadata is a static label, not a computed expression.
  *
@@ -44,48 +71,43 @@ const FEATURED_PATTERN = /export\s+const\s+featured\s*=\s*true\s*;?/;
  * to an empty string).
  */
 export function extractExampleMetadataFromSource(source: string): ExampleMetadata {
-  const titleMatch = source.match(TITLE_PATTERN);
-  const descriptionMatch = source.match(DESCRIPTION_PATTERN);
+  const fields = metadataDeclarations(source);
   const meta: ExampleMetadata = {
-    title: titleMatch ? unescapeStringLiteral(titleMatch.groups?.['body'] ?? '') : 'Untitled',
+    title: literal(fields.get('title')?.[0]) ?? 'Untitled',
   };
-  const descriptionBody = descriptionMatch?.groups?.['body'];
+  const descriptionBody = literal(fields.get('description')?.[0]);
   if (descriptionBody !== undefined) {
-    meta.description = unescapeStringLiteral(descriptionBody);
+    meta.description = descriptionBody;
   }
-  if (FEATURED_PATTERN.test(source)) {
+  if (fields.get('featured')?.[0]?.kind === ts.SyntaxKind.TrueKeyword) {
     meta.featured = true;
   }
   return meta;
 }
 
-/** Validate the static module metadata used by the public example artifact. */
+/** Require a single module with static, nonempty public metadata. */
 export function requireExampleMetadata(
   source: string,
   scenario: string,
 ): ExampleMetadata & { description: string } {
-  const modules = [...source.matchAll(/<script\b[^>]*\bmodule\b[^>]*>([\s\S]*?)<\/script>/g)];
-  if (modules.length !== 1) throw new Error(`${scenario}: expected one module script`);
-  const module = modules[0]![1]!;
-  for (const field of ['title', 'description', 'featured']) {
-    const declarations = [...module.matchAll(new RegExp(`export\\s+const\\s+${field}\\b`, 'g'))];
-    if (declarations.length > 1) throw new Error(`${scenario}: duplicate ${field}`);
-    if (field !== 'featured' && declarations.length !== 1)
-      throw new Error(`${scenario}: missing ${field}`);
+  if ([...source.matchAll(/<script\b[^>]*\bmodule\b[^>]*>([\s\S]*?)<\/script>/g)].length !== 1)
+    throw new Error(`${scenario}: expected one module script`);
+  const fields = metadataDeclarations(source);
+  for (const name of ['title', 'description', 'featured']) {
+    if ((fields.get(name)?.length ?? 0) > 1) throw new Error(`${scenario}: duplicate ${name}`);
   }
-  const metadata = extractExampleMetadataFromSource(module);
-  if (
-    metadata.title === 'Untitled' ||
-    !metadata.title ||
-    !metadata.description ||
-    metadata.title.includes('${') ||
-    metadata.description.includes('${')
-  ) {
-    throw new Error(`${scenario}: title and description must be nonempty static strings`);
-  }
-  if (/export\s+const\s+featured\b/.test(module) && !FEATURED_PATTERN.test(module)) {
+  const title = literal(fields.get('title')?.[0]);
+  const description = literal(fields.get('description')?.[0]);
+  const featured = fields.get('featured')?.[0]?.kind === ts.SyntaxKind.TrueKeyword;
+  const metadata = {
+    title: title ?? 'Untitled',
+    description,
+    ...(featured ? { featured: true } : {}),
+  };
+  if (!metadata.title || metadata.title === 'Untitled' || !metadata.description)
+    throw new Error(`${scenario}: title and description must be nonempty static string literals`);
+  if (fields.has('featured') && !metadata.featured)
     throw new Error(`${scenario}: featured must be true or absent`);
-  }
   return { ...metadata, description: metadata.description };
 }
 

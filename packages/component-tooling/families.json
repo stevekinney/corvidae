@@ -844,6 +844,7 @@
         "relative-time",
         "resizable-panels",
         "restart-state",
+        "routing-diagram",
         "run-step-timeline",
         "schedule-builder",
         "schema-form",

@@ -83,6 +83,14 @@ describe('extractExampleMetadataFromSource — missing title', () => {
     const source = `const title = 'Local only';`;
     expect(extractExampleMetadataFromSource(source).title).toBe('Untitled');
   });
+
+  it('ignores commented-out metadata', () => {
+    expect(
+      extractExampleMetadataFromSource(
+        "// export const title = 'Old';\nexport const title = 'Current';",
+      ).title,
+    ).toBe('Current');
+  });
 });
 
 describe('the examples on disk', () => {

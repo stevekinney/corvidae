@@ -21,7 +21,6 @@ import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
 
 import type { Manifest } from './generate-manifest.ts';
 import {
-  exampleDirectory,
   exampleFileIds,
   readExecutableExamples,
   syncExampleCode,
@@ -33,7 +32,6 @@ import {
   packageRelative,
   type ComponentPackage,
 } from './lib/component-package.ts';
-import { extractExampleMetadataFromSource } from './lib/example-metadata.ts';
 import { componentMetadataPath, manifestMetadataPath } from './lib/metadata-files.ts';
 import { readJsonFile } from './lib/read-json-file.ts';
 
@@ -69,6 +67,17 @@ export type ComponentLocation = {
   directory: string;
   id: string;
 };
+
+/** Compare a generated artifact with the current executable sources, including its presence. */
+export function validateGeneratedExamples(
+  actual: unknown,
+  expected: unknown,
+  path: string,
+): string[] {
+  return JSON.stringify(actual) === JSON.stringify(expected)
+    ? []
+    : [`${path}: generated examples differ from executable scenarios`];
+}
 
 function formatSchemaErrors(errors: ErrorObject[] | null | undefined): string {
   return (errors ?? [])
@@ -241,21 +250,6 @@ export function validateExamplePairing(
 ): string[] {
   const issues: string[] = [];
   const listed = listedExampleIds(directory, componentId);
-  const sidecar = join(directory, `${componentId}.examples.json`);
-  if (existsSync(sidecar)) {
-    const document = JSON.parse(readFileSync(sidecar, 'utf8')) as {
-      examples: Array<{ id: string; title: string }>;
-    };
-    for (const entry of document.examples) {
-      if (!files.includes(entry.id)) continue;
-      const source = readFileSync(
-        join(exampleDirectory(directory, componentId), `${entry.id}.example.svelte`),
-        'utf8',
-      );
-      if (entry.title !== extractExampleMetadataFromSource(source).title)
-        issues.push(`${where}: example "${entry.id}" title differs from its file`);
-    }
-  }
   for (const id of listed) {
     if (!files.includes(id)) {
       issues.push(`${where}: example "${id}" has no examples/${id}.example.svelte`);
@@ -355,12 +349,20 @@ export async function checkCommittedExamples(packageRoot?: string): Promise<stri
     for (const component of components) {
       const location = { directory: component.directory, id: component.id };
       try {
+        const target = componentMetadataPath(PACKAGE_ROOT, component.id, 'examples');
         const artifact = readExecutableExamples(
           component.directory,
           component.id,
           PUBLIC_ROOT_IMPORT,
-          'schema',
+          relative(dirname(target), SCHEMA_PATH).split('\\').join('/'),
         );
+        const actual = existsSync(target) ? JSON.parse(readFileSync(target, 'utf8')) : undefined;
+        issues.push(...validateGeneratedExamples(actual, artifact, artifactPath(location)));
+        if (artifact === undefined && manifestById.get(component.id)?.hasExamples) {
+          issues.push(
+            `components.json ${component.id}: advertises examples without executable scenarios`,
+          );
+        }
         if (artifact === undefined) continue;
         const path = artifactPath(location);
         issues.push(
