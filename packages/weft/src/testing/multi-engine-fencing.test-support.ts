@@ -14,7 +14,7 @@
  * interval far longer than any scenario, and the test drives each renewal through the lease
  * manager instead.
  *
- * The process opens its store through the module `WEFT_STORAGE_MODULE` names, which exports
+ * The process opens its store through the module the fixture supplies, which exports
  * {@link OpenFencingStorage} as `openFencingStorage`. Each backend's fixture supplies its own, so
  * Weft names no adapter it does not use at runtime: the Postgres fixture lives in the
  * `testing/weft-postgres` workspace (COR-1780 keeps each adapter's dependency edge to itself).
@@ -119,8 +119,6 @@ export type FencingProcessEnvironment = {
   WEFT_BACKEND: FencingBackend;
   WEFT_OWNERSHIP: FencingMode;
   WEFT_START_NOW: string;
-  /** The URL of the module that exports `openFencingStorage` for this backend. */
-  WEFT_STORAGE_MODULE: string;
   WEFT_STORAGE_SCOPE: string;
   /** The step whose activity waits for the test to open its gate in this process; unset for none. */
   WEFT_GATE_STEP?: string;
@@ -141,10 +139,11 @@ export type WriteLine = {
 export type ReportLine = { name: string; message: string; workflowId: string | null };
 
 /** The source of the fixture's entrypoint module. */
-export function fencingEntrypointSource(): string {
+export function fencingEntrypointSource(storageModule: string): string {
   return `
 import { Engine, activity, workflow } from ${JSON.stringify(indexModuleUrl)};
 import { getInternals } from ${JSON.stringify(internalsModuleUrl)};
+import { openFencingStorage } from ${JSON.stringify(storageModule)};
 import { appendFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -189,7 +188,6 @@ function runIdsOf(operations) {
   return [...ids];
 }
 
-const { openFencingStorage } = await import(Bun.env.WEFT_STORAGE_MODULE);
 const realStorage = await openFencingStorage(location, Bun.env.WEFT_STORAGE_SCOPE ?? '');
 
 // A lost connection: while partitioned, every storage call fails before it reaches the store.

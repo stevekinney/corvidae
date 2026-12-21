@@ -201,14 +201,14 @@ class Fixture {
     options: { now: number; gateStep?: number; boot?: boolean },
   ): Promise<FencingProcess> {
     await this.store();
-    if (!existsSync(this.#entrypoint)) await Bun.write(this.#entrypoint, fencingEntrypointSource());
+    if (!existsSync(this.#entrypoint))
+      await Bun.write(this.#entrypoint, fencingEntrypointSource(this.#harness.storageModule));
     const environment: FencingProcessEnvironment = {
       WEFT_FIXTURE_DIRECTORY: this.directory,
       WEFT_PROCESS_NAME: name,
       WEFT_BACKEND: this.#harness.backend,
       WEFT_OWNERSHIP: this.mode,
       WEFT_START_NOW: String(options.now),
-      WEFT_STORAGE_MODULE: this.#harness.storageModule,
       WEFT_STORAGE_SCOPE: this.#scope,
       ...(options.gateStep === undefined ? {} : { WEFT_GATE_STEP: String(options.gateStep) }),
     };

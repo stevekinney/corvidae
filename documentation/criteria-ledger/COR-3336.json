@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3336",
+  "branch": "steve/iw-selection-0935",
+  "checkedAt": "0cfe720c9c9d6afac17e49b21d333b21e2a24c85",
+  "briefVersion": "c401050e166c",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3336 AC1",
+      "status": "met-on-branch",
+      "evidence": "The new selector test failed on the original generator and passed at 0cfe720c. Both PostgreSQL and SQLite executed all 16 cases with a conflicting inherited storage URL. The child imports the selected opener module directly."
+    },
+    {
+      "id": "COR-3336 AC2",
+      "status": "met-on-branch",
+      "evidence": "The test-only storage edit selects 472 files instead of 2,031. All 1,559 dropped selections came from the generator fallback. The shared encoder retained 3,580 files. Both adapter and opener sets and the engine and internals sets were identical. Root and empty changes selected 6,824 and zero. Cold and warm outputs matched."
+    },
+    {
+      "id": "COR-3336 AC3",
+      "status": "met-on-branch",
+      "evidence": "All 93 selector and exhaustive corpus tests passed. The first base quick run was interrupted. With Chromium installed, the candidate passed in 29 seconds warm and in 301 seconds alongside the browser run with 475 successful tasks. The three browser cases passed alone, alongside selection and in reversed spec order. The interrupted control does not establish a speedup."
+    }
+  ]
+}

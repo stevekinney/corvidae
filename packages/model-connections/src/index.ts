@@ -1,0 +1,27 @@
+export {
+  modelConnectionFields,
+  parseModelConnection,
+  serializeModelConnection,
+  type ConnectionAuth,
+  type ConnectionBilling,
+  type ConnectionOwner,
+  type ConnectionPurpose,
+  type ConnectionRuntime,
+  type ModelConnection,
+  type ModelConnectionField,
+  type ModelConnectionIssue,
+  type ModelConnectionIssueCode,
+  type ParseModelConnectionResult,
+} from './descriptor.ts';
+export {
+  createModelConnectionResolver,
+  type AuthoritySnapshot,
+  type ConnectionAuthority,
+  type CredentialReader,
+  type ModelConnectionHandle,
+  type ModelConnectionResolver,
+  type ModelConnectionResolverOptions,
+  type RefusalReason,
+  type ResolutionRequest,
+  type ResolutionResult,
+} from './resolver.ts';
