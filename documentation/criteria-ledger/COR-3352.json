@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3352",
+  "branch": "steve/iw-visual-0935",
+  "checkedAt": "8938b7e0373377a9bde497d3ce22cdf72fa16a04",
+  "briefVersion": "f23e8cf18700",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3352 AC1",
+      "status": "met-on-branch",
+      "evidence": "Replaying pull request 1813 through the planner recovered all four fixture slugs, including Click Away Listener, and eight fixture specs. The targeting and landing regressions passed."
+    },
+    {
+      "id": "COR-3352 AC2",
+      "status": "met-on-branch",
+      "evidence": "The Linux run passed 432 selected tests and all 3,172 root fast tests. The history probe retained six surviving files and eight browser specs without executing deleted paths."
+    },
+    {
+      "id": "COR-3352 AC3",
+      "status": "met-on-branch",
+      "evidence": "Planner and dispatch tests cover deletion-only diffs, surviving tests, base-only fixtures and exact moves. The real Git planner produced a targeted plan and refused dispatch without approval."
+    }
+  ]
+}
