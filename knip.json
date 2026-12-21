@@ -602,6 +602,7 @@
         "!src/authentication/credential-stores.test-d.ts!",
         "!src/worker-contracts.test-d.ts!",
         "!src/worker-contracts.test-support.ts!",
+        "!src/worker-eligibility.test-support.ts!",
         "!src/client/__fixtures__/remote-client-entry.ts!",
         "!src/__fixtures__/probe-client/{fetch,portable}-operation-client.generated.ts!",
         "!src/{scope-vocabulary,transport-conformance-framed,transport-conformance-http}.test-support.ts!"
