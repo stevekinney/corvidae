@@ -396,6 +396,7 @@ export interface AgentListing {
   /** A code agent's map key, or a file agent's filename without `.md`. */
   readonly id: string;
   readonly source: 'code' | 'file';
+  /** Explicit runtime for a Codex-backed agent. */
   readonly runtime?: 'codex';
   /**
    * `ready` runs; `invalid` is a file that cannot be used (see `problem`); `unavailable` is a code

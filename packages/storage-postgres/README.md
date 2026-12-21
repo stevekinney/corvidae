@@ -60,6 +60,9 @@ The package runs the shared contract from `@lostgradient/storage/testing` agains
 Bind the primary PostgreSQL endpoint through Hyperdrive and pass its Worker-provided connection string to `PostgresStorage`:
 
 ```ts
+import { PostgresStorage } from '@lostgradient/storage-postgres';
+
+declare const env: { HYPERDRIVE: { connectionString: string } };
 await using storage = new PostgresStorage({ url: env.HYPERDRIVE.connectionString });
 ```
 

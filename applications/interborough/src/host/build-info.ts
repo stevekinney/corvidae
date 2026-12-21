@@ -13,6 +13,7 @@ import { join } from 'node:path';
 
 /** The file, in the build directory, that records the source the build was made from. */
 export const BUILD_INFO_FILE = 'build-info.json';
+/** Directory containing published browser generations. */
 export const BROWSER_BUILD_GENERATIONS = 'generations';
 
 /** The commit a build records when the checkout has no readable Git history. */

@@ -363,6 +363,7 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
   delete: AgentFileWriter['delete'];
   /** Publish and retire the two conditional source steps of a saved-ID change. */
   publishRenameTarget: AgentFileWriter['publishRenameTarget'];
+  /** Retire the old source after its renamed references have cut over. */
   retireRenameSource: AgentFileWriter['retireRenameSource'];
   /** Whether this host owns the local admission recovery required to rename saved IDs. */
   readonly supportsSavedAgentRename: boolean;
@@ -468,6 +469,7 @@ export interface CreateAgentCatalogOptions {
   readonly selectorAvailable?: boolean;
   /** The agents loaded from `BureauOptions.agentSource` (COR-1524). */
   readonly files?: AgentFileCatalog | undefined;
+  /** Whether the host owns the recovery required to rename saved agent identifiers. */
   readonly supportsSavedAgentRename?: boolean | undefined;
   /** The Bureau-owned coordinator for a saved file-agent identifier change. */
   readonly rename?:

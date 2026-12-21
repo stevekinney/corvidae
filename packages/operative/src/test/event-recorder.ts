@@ -25,21 +25,33 @@ export type { FiredFault };
  * populates cross-resource ownership.
  */
 export interface CausalTraceEntry {
+  /** Resource that emitted the event. */
   readonly resource: string;
+  /** Owner of the resource, when known. */
   readonly owner?: string | undefined;
+  /** Revision assigned to this trace entry. */
   readonly revision: number;
+  /** Event recorded for the resource. */
   readonly event: string;
+  /** Command associated with the event, when known. */
   readonly command?: string | undefined;
+  /** Result associated with the event, when known. */
   readonly result?: unknown;
+  /** Effect associated with the event, when known. */
   readonly effect?: string | undefined;
+  /** Cleanup acknowledgment associated with the event. */
   readonly cleanup?: CleanupAcknowledgement | undefined;
+  /** Fault that fired at this event, when applicable. */
   readonly faultEvidence?: FiredFault | undefined;
+  /** Identifiers of events that caused this entry. */
   readonly causedBy?: readonly string[] | undefined;
 }
 
 /** Identifies the resource an attached source represents — `resource = \`${kind}:${id}\`` on every entry it produces. */
 export interface EventRecorderOwnerIdentity {
+  /** Kind of the resource. */
   readonly kind: string;
+  /** Identifier within the resource kind. */
   readonly id: string;
 }
 
@@ -58,6 +70,7 @@ export interface EventRecorderOwnerIdentity {
  * stay valid for indexed access on an unconstrained type parameter.
  */
 export interface EventListenerSource<TEventMap> {
+  /** Subscribes a listener to one event type. */
   addEventListener<K extends keyof TEventMap>(
     type: K,
     listener: (event: TEventMap[K]) => void,

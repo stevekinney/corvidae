@@ -13,12 +13,16 @@ import { z } from 'zod';
 
 /** The host supplies current merchant authority on every request, including retries. */
 export interface RefundAccess {
+  /** Resolve merchant and owner authority to request a refund. */
   request(
     principal: Principal,
     orderId: string,
   ): Promise<{ merchant: string; owner: string } | undefined>;
+  /** Decide whether the principal can read this refund. */
   read(principal: Principal, refund: Refund): Promise<boolean>;
+  /** Decide whether the principal requested this refund. */
   isRequester(principal: Principal, refund: Refund): Promise<boolean>;
+  /** Decide whether the principal may decide this refund. */
   decide(principal: Principal, refund: Refund): Promise<boolean>;
 }
 type RefundWorkerHost = {
@@ -426,6 +430,7 @@ export function reviewedRefundContribution(options: {
   };
 }
 
+/** Bind refund ledger operations to current merchant access checks. */
 export function refundOperations(
   ledger: ReturnType<typeof createRefundLedger>,
   access: RefundAccess,

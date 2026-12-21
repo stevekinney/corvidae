@@ -2173,6 +2173,7 @@ export class Engine<
     };
   }
 
+  /** Prepare a registered workflow with its typed input before starting it. */
   async prepare<TName extends KnownWorkflowNames<TWorkflows>>(
     type: TName,
     input: WorkflowInput<TWorkflows, TName>,
