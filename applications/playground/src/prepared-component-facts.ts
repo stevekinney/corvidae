@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import type { DiscoveredComponent } from './discover.ts';
 import type { ComponentManifest, ObjectShape, ValueShape } from './types.ts';
@@ -41,6 +41,84 @@ const manifestSchema: z.ZodType<ComponentManifest> = z.object({
   isCompound: z.boolean().optional(),
 });
 const factsSchema = z.record(z.string(), z.object({ playground: manifestSchema }));
+const dependenciesSchema = z.record(z.string(), z.object({ dependencies: z.array(z.string()) }));
+
+export type ComponentChange = {
+  owners: Set<string>;
+  examples: Map<string, Set<string>>;
+  other: Set<string>;
+  unknown: boolean;
+};
+
+/** Build the reverse mapping from the private facts of the packages that own these definitions. */
+export async function componentDependencyIndex(
+  definitions: readonly DiscoveredComponent[],
+  repositoryRoot: string,
+): Promise<Map<string, Set<string>>> {
+  const files = new Map<string, Promise<z.infer<typeof dependenciesSchema>>>();
+  const index = new Map<string, Set<string>>();
+  for (const definition of definitions) {
+    const path = join(ownerDirectory(definition.filePath), '.metadata', 'component-facts.json');
+    let pending = files.get(path);
+    if (!pending) {
+      pending = Bun.file(path)
+        .json()
+        .then((value: unknown) => dependenciesSchema.parse(value));
+      files.set(path, pending);
+    }
+    const facts = await pending;
+    const dependencies = Object.hasOwn(facts, definition.name)
+      ? facts[definition.name]?.dependencies
+      : undefined;
+    if (!dependencies) throw new Error(`Missing dependencies for ${definition.name} in ${path}`);
+    for (const dependency of dependencies) {
+      const source = resolve(repositoryRoot, dependency);
+      const owners = index.get(source) ?? new Set<string>();
+      owners.add(definition.name);
+      index.set(source, owners);
+    }
+  }
+  return index;
+}
+
+/** Classify a batch without losing examples when a source edit arrives in the same window. */
+export function classifyComponentChanges(
+  paths: ReadonlySet<string>,
+  unknown: boolean,
+  index: ReadonlyMap<string, ReadonlySet<string>>,
+  exampleRoots: readonly string[],
+): ComponentChange {
+  const result: ComponentChange = {
+    owners: new Set(),
+    examples: new Map(),
+    other: new Set(),
+    unknown,
+  };
+  for (const path of paths) {
+    let example = false;
+    for (const root of exampleRoots) {
+      const parts = relative(root, path).split(sep);
+      if (
+        parts.length === 3 &&
+        parts[0] !== '..' &&
+        parts[1] === 'examples' &&
+        parts[2]?.endsWith('.example.svelte')
+      ) {
+        const scenarios = result.examples.get(parts[0]!) ?? new Set<string>();
+        scenarios.add(parts[2].slice(0, -'.example.svelte'.length));
+        result.examples.set(parts[0]!, scenarios);
+        example = true;
+        break;
+      }
+    }
+    if (example) continue;
+    const owners = index.get(path);
+    if (owners) for (const owner of owners) result.owners.add(owner);
+    else if (/\.(?:css|md|json)$/.test(path)) result.other.add(path);
+    else result.unknown = true;
+  }
+  return result;
+}
 
 function ownerDirectory(filePath: string): string {
   let directory = dirname(resolve(filePath));

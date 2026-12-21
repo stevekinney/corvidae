@@ -2,7 +2,11 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { DiscoveredComponent } from './discover.ts';
-import { readPreparedComponentFacts } from './prepared-component-facts.ts';
+import {
+  classifyComponentChanges,
+  componentDependencyIndex,
+  readPreparedComponentFacts,
+} from './prepared-component-facts.ts';
 
 const scratch = resolve(import.meta.dir, '../../../tmp/chef/cinder-g');
 await mkdir(scratch, { recursive: true });
@@ -24,6 +28,44 @@ const manifest = (name: string) => ({
   props: [
     { name: 'value', bindable: true, optional: true, control: { kind: 'text' }, defaultValue: '' },
   ],
+});
+
+test('maps shared types and direct edits to their owners while keeping scenario edits distinct', async () => {
+  await writeFile(
+    join(root, '.metadata/component-facts.json'),
+    JSON.stringify({
+      button: { dependencies: ['src/button/button.svelte', 'src/button/button.types.ts'] },
+      'line-chart': {
+        dependencies: ['src/line-chart/line-chart.svelte', 'src/shared/chart.types.ts'],
+      },
+      'bar-chart': {
+        dependencies: ['src/bar-chart/bar-chart.svelte', 'src/shared/chart.types.ts'],
+      },
+    }),
+  );
+  const index = await componentDependencyIndex(
+    [definition('button'), definition('line-chart'), definition('bar-chart')],
+    root,
+  );
+  const examples = join(root, 'examples');
+  const result = classifyComponentChanges(
+    new Set([
+      join(root, 'src/shared/chart.types.ts'),
+      join(root, 'src/button/button.types.ts'),
+      join(examples, 'button/examples/primary.example.svelte'),
+      join(root, 'src/button/button.css'),
+    ]),
+    false,
+    index,
+    [examples],
+  );
+  expect(result.owners).toEqual(new Set(['line-chart', 'bar-chart', 'button']));
+  expect(result.examples).toEqual(new Map([['button', new Set(['primary'])]]));
+  expect(result.other).toEqual(new Set([join(root, 'src/button/button.css')]));
+  expect(result.unknown).toBe(false);
+  expect(
+    classifyComponentChanges(new Set([join(root, 'src/new.ts')]), false, index, [examples]).unknown,
+  ).toBe(true);
 });
 
 test('reads multiple prepared components and preserves bindability and compound state', async () => {
@@ -53,23 +95,30 @@ test('rejects missing and malformed prepared entries', async () => {
   );
 });
 
-test.each([
-  null,
-  42,
-  [],
-  { ...manifest('alpha'), props: null },
-  {
-    ...manifest('alpha'),
-    props: [{ name: 'value', bindable: 'yes', optional: true, control: { kind: 'text' } }],
-  },
-  {
-    ...manifest('alpha'),
-    props: [
-      { name: 'value', bindable: true, optional: true, control: { kind: 'select', options: [42] } },
-    ],
-  },
-  { ...manifest('alpha'), isCompound: 'yes' },
-].map((value) => [value]))('rejects malformed prepared manifest: %p', async (value) => {
+test.each(
+  [
+    null,
+    42,
+    [],
+    { ...manifest('alpha'), props: null },
+    {
+      ...manifest('alpha'),
+      props: [{ name: 'value', bindable: 'yes', optional: true, control: { kind: 'text' } }],
+    },
+    {
+      ...manifest('alpha'),
+      props: [
+        {
+          name: 'value',
+          bindable: true,
+          optional: true,
+          control: { kind: 'select', options: [42] },
+        },
+      ],
+    },
+    { ...manifest('alpha'), isCompound: 'yes' },
+  ].map((value) => [value]),
+)('rejects malformed prepared manifest: %p', async (value) => {
   await writeFile(
     join(root, '.metadata/component-facts.json'),
     JSON.stringify({ alpha: { playground: value } }),
