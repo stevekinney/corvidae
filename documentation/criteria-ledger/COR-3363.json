@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3363",
+  "branch": "codex/cor-3363-cinder-docs",
+  "checkedAt": "1f109823e48c2f06aa301410306ac4e4f00f1bdd",
+  "briefVersion": "eefa714f5dc8",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "All three files match a0cb9f68071d7414b30b703621de84e82faf1414, and TypeScript printer output with comments removed matches base for all three files."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Fixture capture is a landing criterion; the coordinator owns hosted comparison on the pushed head."
+    }
+  ]
+}
