@@ -239,9 +239,7 @@ function verifySquash(input: {
   });
   if ('problem' in predicted) return predicted;
   if (input.method === 'rebase') {
-    const expected = mergeHeadOnto(git, base, input.head);
-    if (!('tree' in expected) || expected.tree !== tree || tree !== input.predicted.tree)
-      return invalid;
+    if (tree !== input.predicted.tree) return invalid;
     return { base: input.predicted.base, tree };
   }
   const actual = acceptMovedBase({

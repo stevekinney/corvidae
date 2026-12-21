@@ -1507,13 +1507,30 @@ scenarios.describe('a base that moved after the evidence', () => {
     },
   );
 
-  scenarios.scenario('preserves configured rebase confirmation', async () => {
-    const configuration = JSON.parse(readFileSync(options.configPath, 'utf8'));
-    writeFileSync(options.configPath, JSON.stringify({ ...configuration, mergeMethod: 'rebase' }));
-    const world = fake();
-    const result = await mergeGateImplementation(options, { runner: world.runner, verification });
-    expect(result).toMatchObject({ failedStep: null, merged: true });
-  });
+  scenarios.scenario(
+    'confirms and recovers a multi-commit rebase without merging the old head onto its rewritten parent',
+    async () => {
+      const configuration = JSON.parse(readFileSync(options.configPath, 'utf8'));
+      writeFileSync(
+        options.configPath,
+        JSON.stringify({ ...configuration, mergeMethod: 'rebase' }),
+      );
+      const world = fake();
+      const parent = '4'.repeat(40);
+      const runner: Runner = (command, runnerOptions) => {
+        if (command[0] === 'git' && command[1] === 'rev-list' && command[2] === '--parents')
+          return { code: 0, stdout: `${MERGE} ${parent}\n`, stderr: '' };
+        if (command[0] === 'git' && command[1] === 'merge-tree' && command.at(-2) === parent)
+          return { code: 1, stdout: 'conflict\0subject\0', stderr: '' };
+        return world.runner(command, runnerOptions);
+      };
+      const result = await mergeGateImplementation(options, { runner, verification });
+      expect(result).toMatchObject({ failedStep: null, merged: true });
+      const recovered = await mergeGateImplementation(options, { runner, verification });
+      expect(recovered).toMatchObject({ failedStep: null, merged: true });
+      expect(world.calls.filter((call) => call[0] === 'gh' && call[2] === 'merge')).toHaveLength(1);
+    },
+  );
 
   scenarios.scenario('refuses a merge commit with a different second parent', async () => {
     const configuration = JSON.parse(readFileSync(options.configPath, 'utf8'));
