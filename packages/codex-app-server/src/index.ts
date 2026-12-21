@@ -8,7 +8,7 @@ export type {
 } from './approvals.ts';
 export { CodexAppServerClient } from './client.ts';
 export type { CodexAppServerOptions, CodexClientInfo, CodexServerIdentity } from './client.ts';
-export type { RequestOptions } from './connection.ts';
+export type { CodexTimers, RequestOptions } from './connection.ts';
 export { isCredentialRejected } from './credential.ts';
 export type { CodexCredential } from './credential.ts';
 export type { CodexDiagnostic, CodexDiagnosticHook } from './diagnostics.ts';
@@ -17,6 +17,7 @@ export {
   CodexBinaryNotFoundError,
   CodexClientClosedError,
   CodexCredentialError,
+  CodexHostUnavailableError,
   CodexLineLimitError,
   CodexProcessExitedError,
   CodexRequestError,
@@ -25,6 +26,31 @@ export {
   CodexStartError,
   CodexVersionError,
 } from './errors.ts';
+export { readCodexAccount, readCodexRateLimits } from './host-account.ts';
+export type { CodexReading } from './host-account.ts';
+export type { CodexBilling, CodexCatalogIdentity, CodexModelChoice } from './host-catalog-store.ts';
+export { createCodexModelCatalog } from './host-catalog.ts';
+export type {
+  CodexCatalogResult,
+  CodexModelCatalog,
+  CodexModelCatalogOptions,
+  CodexModelSource,
+} from './host-catalog.ts';
+export { locateCodexExecutable, requirePinnedCodex } from './host-executable.ts';
+export type { CodexExecutableResolution, LocateCodexExecutableOptions } from './host-executable.ts';
+export { createCodexActiveTurns, createCodexHostLifecycle } from './host-lifecycle.ts';
+export type {
+  CodexActiveTurns,
+  CodexConnectMode,
+  CodexConnectRequest,
+  CodexHostLifecycle,
+  CodexHostLifecycleOptions,
+  CodexLifecycleClient,
+  CodexPendingApproval,
+  CodexTrackableTurn,
+  CodexTrackedTurn,
+  CodexTurnOutcome,
+} from './host-lifecycle.ts';
 export {
   connectManagedCodex,
   stopManagedCodex,

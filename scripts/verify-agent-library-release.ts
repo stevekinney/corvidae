@@ -1562,10 +1562,30 @@ try {
       import {
         CodexAppServerClient,
         CodexBinaryNotFoundError,
+        CodexHostUnavailableError,
         PINNED_CODEX_VERSION,
+        createCodexActiveTurns,
+        createCodexHostLifecycle,
+        createCodexModelCatalog,
+        locateCodexExecutable,
+        readCodexRateLimits,
+        requirePinnedCodex,
       } from '@lostgradient/codex-app-server';
 
       strictEqual(PINNED_CODEX_VERSION, '0.174.0');
+      // The host helpers load from the installed package alone and refuse a missing binary
+      // without running anything.
+      const located = await locateCodexExecutable({
+        candidates: [join(import.meta.dirname, 'no-such-codex')],
+      });
+      deepStrictEqual(located, { status: 'missing' });
+      await rejects(async () => requirePinnedCodex(located), CodexHostUnavailableError);
+      deepStrictEqual(
+        [createCodexActiveTurns, createCodexHostLifecycle, createCodexModelCatalog, readCodexRateLimits].map(
+          (helper) => typeof helper,
+        ),
+        ['function', 'function', 'function', 'function'],
+      );
       await rejects(
         CodexAppServerClient.start({ executable: join(import.meta.dirname, 'no-such-codex') }),
         CodexBinaryNotFoundError,
