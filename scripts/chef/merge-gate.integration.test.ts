@@ -1470,6 +1470,13 @@ scenarios.describe('a base that moved after the evidence', () => {
       false,
     );
   });
+
+  scenarios.scenario('confirms a clean advance during the provider merge', async () => {
+    const landedTree = '7'.repeat(40);
+    const world = fake({ confirmedExpectedTree: landedTree, mergedTree: landedTree });
+    const report = await mergeGate(options, { runner: world.runner });
+    expect(report).toMatchObject({ failedStep: null, merged: true, treesMatch: true });
+  });
 });
 
 await scenarios.settled();
