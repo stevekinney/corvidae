@@ -1,5 +1,95 @@
+import type { AdmissionAuthority, AdmissionRequest, AdmissionSnapshot } from './admission.ts';
+import type { BillingSelection, ProviderCapability } from './capability.ts';
 import type { ModelConnection } from './descriptor.ts';
 import type { AuthoritySnapshot, ConnectionAuthority, CredentialReader } from './resolver.ts';
+
+/** A throwaway declaration for a provider that supports an interactive, API-key call everywhere. */
+export function exampleCapability(overrides: Partial<ProviderCapability> = {}): ProviderCapability {
+  return {
+    provider: 'example-provider',
+    provenance: 'Example provider terms, throwaway fixture',
+    deployments: ['user-installation', 'customer-worker', 'saas'],
+    workloads: ['interactive', 'unattended'],
+    grants: [],
+    billing: ['api-key', 'plan', 'platform', 'none'],
+    modes: ['api-key', 'plan', 'workload-identity', 'none'],
+    ...overrides,
+  };
+}
+
+/** The explicit selection of a connection, mode and billing source, on one account. */
+export function exampleSelection(
+  connection: ModelConnection,
+  overrides: Partial<BillingSelection> = {},
+): BillingSelection {
+  return {
+    selectionId: `selection-${connection.id}`,
+    connectionId: connection.id,
+    mode: connection.auth,
+    billing: connection.billing,
+    accountId: 'account-1',
+    ...overrides,
+  };
+}
+
+/** A complete host snapshot that admits the connection from a user's installation. */
+export function exampleAdmissionSnapshot(
+  connection: ModelConnection,
+  overrides: Partial<AdmissionSnapshot> = {},
+): AdmissionSnapshot {
+  return {
+    capability: exampleCapability(),
+    environment: 'user-installation',
+    grants: [],
+    principalRestriction: {},
+    installationRestriction: {},
+    selection: exampleSelection(connection),
+    accountId: 'account-1',
+    ...overrides,
+  };
+}
+
+/** A request that matches `exampleAdmissionSnapshot` for the connection. */
+export function exampleAdmissionRequest(
+  connection: ModelConnection,
+  overrides: Partial<AdmissionRequest> = {},
+): AdmissionRequest {
+  return {
+    principal: 'user-1',
+    workspace: connection.workspace,
+    operation: 'model.invoke',
+    deployment: connection.audience,
+    workload: 'interactive',
+    environment: 'user-installation',
+    mode: connection.auth,
+    billing: connection.billing,
+    selectionId: `selection-${connection.id}`,
+    ...overrides,
+  };
+}
+
+/** An in-memory admission authority whose snapshots a test can change between calls. */
+export function createFakeAdmissionAuthority(
+  initial: Readonly<Record<string, AdmissionSnapshot | null>>,
+): {
+  readonly port: AdmissionAuthority;
+  set(connectionId: string, snapshot: AdmissionSnapshot | null): void;
+  /** The number of lookups made. */
+  readonly lookups: () => number;
+} {
+  const snapshots = new Map<string, AdmissionSnapshot | null>(Object.entries(initial));
+  let count = 0;
+  return {
+    set: (connectionId, snapshot) => void snapshots.set(connectionId, snapshot),
+    lookups: () => count,
+    port: {
+      lookup: async (_request, connectionId) => {
+        count += 1;
+        return snapshots.get(connectionId) ?? null;
+      },
+    },
+  };
+}
 
 /**
  * A valid throwaway descriptor for tests. Pass `reference: undefined` to omit the reference. The

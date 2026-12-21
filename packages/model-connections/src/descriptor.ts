@@ -98,7 +98,7 @@ const knownFields: ReadonlySet<string> = new Set(modelConnectionFields);
 const rawSecretPattern = /^\s*(sk-|bearer\s)/i;
 
 /** Whether text looks like a raw credential instead of an identifier. */
-function looksLikeSecret(value: unknown): boolean {
+export function looksLikeSecret(value: unknown): boolean {
   return typeof value === 'string' && rawSecretPattern.test(value);
 }
 

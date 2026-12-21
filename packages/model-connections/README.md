@@ -46,6 +46,18 @@ The resolver refuses without reading a credential when the canonical workspace o
 
 `handle.reveal()` is the only way to the credential. The handle serializes without it.
 
+## Admission
+
+`createProviderAdmission({ authority, admission, readCredential })` composes the resolver with provider eligibility and an explicit billing choice. `admit(connection, request)` returns one auditable `AdmissionRecord` (outcome, reason, connection, mode, billing, workload, environment, selection) and, on success, the resolver's handle. The record's mode and billing come from the canonical descriptor, never from the request, and no record or error carries a credential or a provider's message.
+
+The host supplies an `AdmissionAuthority` whose snapshot holds the provider's `ProviderCapability` (a declaration with provenance, allowed deployments, interactive or unattended workloads, required grants, billing sources and modes), the environment the host itself confirms, the principal's grants, a principal restriction and an installation restriction, the current `BillingSelection` and the connection's current account. The request's workload, environment, mode, billing and selection are claims, each checked against that snapshot.
+
+Admission refuses, with a reason and before any credential read, a missing declaration or one without provenance, a missing or mismatched selection, a claimed mode or billing that differs from the descriptor, a replaced account, a claimed environment the host does not confirm (a Worker claiming SaaS), a wildcard or empty grant, a missing required grant, an unsupported deployment, workload, billing source or mode, a restriction a principal or installation holds, and a restriction that names a value outside the provider's own declaration (a widening is refused, not clipped). It judges again immediately before the credential read and a last time after the resolver returns, with no await between that judgement and the returned handle, so revoking authority or replacing an account during a lookup or the read discards the credential.
+
+`dispatch(connection, request, run)` admits, runs one call with the handle and maps anything it throws to a stable `ProviderFailureCode` (`reauthorize`, `runtime-unavailable`, `account-changed`, `operation-denied`, `quota-exhausted`, `transient` or `uncertain-completion`); anything unrecognized is an uncertain completion and its message is never read. Every failure blocks the selection it ran under for the life of the admission object, so a retry needs a new `BillingSelection` with a new `selectionId`, and no other connection is ever tried: a plan token that is rejected, signed out, over quota, no longer permitted or of uncertain outcome leaves the API key unused until a person selects it. The package persists nothing; a host that must survive a restart records the returned failure against its own selection.
+
+`parseBillingSelection` and `parseProviderCapability` parse stored records and never echo a rejected value. Hosts such as the Codex host in Interborough and `@lostgradient/operative-openai`, which already refuses a key and a plan token together, keep their own checks until they adopt this entry point.
+
 ## Testing
 
-`@lostgradient/model-connections/testing` exports `exampleConnection`, `createFakeAuthority` and `createCountingCredentialReader`, whose `reads` list lets a test assert that a refusal read nothing.
+`@lostgradient/model-connections/testing` exports `exampleConnection`, `createFakeAuthority` and `createCountingCredentialReader`, whose `reads` list lets a test assert that a refusal read nothing. For admission it adds `exampleCapability`, `exampleSelection`, `exampleAdmissionSnapshot`, `exampleAdmissionRequest` and `createFakeAdmissionAuthority`.
