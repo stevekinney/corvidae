@@ -7,6 +7,7 @@ import ts from 'typescript';
 
 import { TOKENS_GENERATED_OUTPUTS } from '../components/tokens/scripts/tokens/generated-outputs.ts';
 import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+import { isTestFile } from './affected-tests-graph.ts';
 import { type PluginManifest, pluginDependencyViolations } from './plugin-dependency-rules.ts';
 import {
   directoryGlob,
@@ -58,11 +59,21 @@ function isIsolatedOnlyTestingWorkspace(
 ): boolean {
   if (!directory.startsWith('testing/')) return false;
   const isolatedSuffixes = ['.slow.test.ts', '.integration.test.ts'];
+  const testFiles = paths.filter(isTestFile);
+  // This runner passes each positional suffix to Bun. Reject other arguments rather than
+  // mistaking an ignore pattern or a flag value for a positive selection.
+  if (
+    !/^(?:[A-Z_][A-Z_0-9]*=\S+\s+)*bun\s+\S*\/bun-test-selected\.ts(?:\s+\.(?:slow|integration)\.test\.ts)+\s*$/.test(
+      slowScript,
+    )
+  )
+    return false;
+  const selections = slowScript.trim().split(/\s+/);
   return (
-    paths.length > 0 &&
-    paths.every((path) => isolatedSuffixes.some((suffix) => path.endsWith(suffix))) &&
+    testFiles.length > 0 &&
+    testFiles.every((path) => isolatedSuffixes.some((suffix) => path.endsWith(suffix))) &&
     isolatedSuffixes.every(
-      (suffix) => !paths.some((path) => path.endsWith(suffix)) || slowScript.includes(suffix),
+      (suffix) => !testFiles.some((path) => path.endsWith(suffix)) || selections.includes(suffix),
     )
   );
 }
@@ -84,7 +95,7 @@ function testingWorkspaceTestFiles(directory: string): string[] {
       const child = join(path, entry.name);
       if (entry.isDirectory() && !entry.name.startsWith('.') && !skipped.has(entry.name)) {
         visit(child);
-      } else if (entry.isFile() && /[._](?:test|spec)\.[jt]sx?$/.test(entry.name)) {
+      } else if (entry.isFile()) {
         files.push(child);
       }
     }
@@ -99,6 +110,23 @@ test('only testing workspaces with exclusively wired isolated tests omit the fas
   expect(isIsolatedOnlyTestingWorkspace('testing/example', isolated, lane)).toBe(true);
   expect(
     isIsolatedOnlyTestingWorkspace('testing/example', [...isolated, 'src/fast.spec.ts'], lane),
+  ).toBe(false);
+  expect(
+    isIsolatedOnlyTestingWorkspace('testing/example', [...isolated, 'src/fast.test.mts'], lane),
+  ).toBe(false);
+  expect(
+    isIsolatedOnlyTestingWorkspace(
+      'testing/example',
+      isolated,
+      `${lane} --path-ignore-patterns=**/*.integration.test.ts`,
+    ),
+  ).toBe(false);
+  expect(
+    isIsolatedOnlyTestingWorkspace(
+      'testing/example',
+      isolated,
+      'bun ../../scripts/bun-test-selected.ts --test-name-pattern .integration.test.ts',
+    ),
   ).toBe(false);
   expect(isIsolatedOnlyTestingWorkspace('testing/example', isolated, '')).toBe(false);
   expect(isIsolatedOnlyTestingWorkspace('testing/example', [], lane)).toBe(false);
