@@ -152,6 +152,89 @@ const generate = instrumentGenerate(rawGenerate, {
 });
 ```
 
+## Dispatching through a selected connection
+
+`@lostgradient/operative-openai/connection` is an optional entry for a host that has authorized a model connection (`@lostgradient/model-connections`). It binds the Responses provider to that one connection and never changes its payer: a ChatGPT plan connection talks to the plan endpoint with the plan's token, an API-key connection talks to its own endpoint with its key, and no failure sends a request to the other. The root entry does not import it.
+
+The host supplies three things and nothing is a singleton: an admission (its own authority, its own credential operation and its own failure record, as `createProviderAdmission` builds one), the descriptor and admission request of the selection, and a `fetch`. The entry's ports are structural, so it depends on no application, engine or `@lostgradient/model-connections` module.
+
+```typescript
+import { createAgent } from '@lostgradient/operative';
+import {
+  createMemoryDiscoveryCache,
+  createModelDiscovery,
+  createProviderAdmission,
+  type AdmissionAuthority,
+  type AdmissionRequest,
+  type ConnectionAuthority,
+  type CredentialReader,
+  type DiscoveryAuthority,
+  type FailureRecorder,
+  type ModelConnection,
+} from '@lostgradient/model-connections';
+import {
+  createOpenAIResponsesConnection,
+  OpenAIConnectionError,
+} from '@lostgradient/operative-openai/connection';
+
+// The host's own records, credential operation and `fetch`: nothing here is a singleton.
+declare const authority: ConnectionAuthority;
+declare const policy: AdmissionAuthority;
+declare const failures: FailureRecorder;
+declare const readCredential: CredentialReader;
+declare const hostFetch: (input: string, init?: RequestInit) => Promise<Response>;
+declare const selected: ModelConnection;
+declare const request: AdmissionRequest;
+
+const admission = createProviderAdmission({
+  authority,
+  admission: policy,
+  failures,
+  readCredential,
+});
+const connection = createOpenAIResponsesConnection({
+  admission,
+  connection: selected,
+  request,
+  fetch: hostFetch,
+});
+
+// An agent over the connection: every model call is admitted again, and none changes the payer.
+const agent = createAgent({ generate: connection.generate({ model: 'gpt-5' }) });
+const result = await agent.run('Say hello.').result();
+if (result.finishReason === 'error') {
+  const cause = (result.error as { cause?: unknown }).cause;
+  if (cause instanceof OpenAIConnectionError) {
+    // `reason` says who refused, `failure` the code the host recorded, `detail` the sanitized facts.
+    console.error(cause.reason, cause.failure, cause.detail);
+  }
+}
+
+// The same connection lists its own models through the host's discovery.
+declare const discoveryAuthority: DiscoveryAuthority;
+const discovery = createModelDiscovery({
+  authority: discoveryAuthority,
+  provider: connection.discoveryProvider(),
+  cache: createMemoryDiscoveryCache(),
+  clock: { now: () => Date.now() },
+  freshForMilliseconds: 60_000,
+  quotaStaleAfterMilliseconds: 60_000,
+});
+const catalog = await discovery.read(selected, {
+  principal: request.principal,
+  workspace: request.workspace,
+  operation: 'models.list',
+  deployment: request.deployment,
+});
+```
+
+`createOpenAIResponsesConnection({ admission, connection, request, fetch, planBaseURL?, apiKeyBaseURL? })` copies its inputs at once and throws a `TypeError`, with nothing sent, for a connection that is not a plan billed to the plan or an API key billed to the key, or not for model inference. It returns `{ mode, generate(model), stream(model), discoveryProvider() }`.
+
+- Every call is admitted, and every HTTP request of the call is admitted again just before it is sent, with the credential that second admission read. Whatever the host's state was when the request was built, it is read again after the last `await`, so a withdrawn deployment, a changed account, a cancelled call or a credential the operation could not return sends nothing. The SDK client holds a placeholder key, reads no key, endpoint, organization or project from the environment, and never resends a request.
+- A call that fails is recorded under one of the stable `ProviderFailureCode`s, through the host's own failure record, and throws an `OpenAIConnectionError`: a fixed message, no `cause`, a `reason` (the admission's refusal, `provider-failure` or `cancelled`), a `failure` code, and a `detail` of allowlisted facts (the plan error `kind`, status, vendor code, request identifier, the offending `param`, the `stop`, billed usage). Each string in the detail is plain text that does not hold the token, and none is the model's or the vendor's own wording. A usage limit, a cut stream and a lost acknowledgment each cost the one request they sent: the host's record then refuses every selection that existed, so a retry or another payer needs a new explicit selection. A response that arrived and ended on the model's own terms (an output limit, a content filter, a refusal, tool arguments that do not parse) was served by the selected payer, so no failure is recorded and the selection stands. It is rethrown as the provider's own error (a `ProviderContractError` or `ToolCallParseError`), so an agent loop's retry guards still recognize it and send one request, not one per attempt; when that error itself held a credential, the same class is rebuilt without its text, so it is still one the loop never retries. The returned functions carry the selected model's backend descriptors, so an agent's media admission needs no custom estimator, and a response format is deep-copied when the model call is made. A call its caller cancels is not recorded either. `createOpenAIResponsesConnection` throws a `TypeError` for an `admission` without `admit` and `dispatch`.
+- `generate(model)` and `stream(model)` take the Responses provider's options minus `client`, `token`, `apiKey` and `baseURL` (naming one is a `TypeError` and nothing is sent, because the connection owns its credential and endpoint), read once when the function is made, and return what the provider returns: tool calls with their arguments, usage, and `metadata.droppedParameters` for each setting a plan endpoint does not take.
+- `discoveryProvider()` is the provider side of `createModelDiscovery`. It lists a plan's offered models or an API key's models through the same per-request admission, refuses a read for another connection, revision, billing source or scope before any request, and reports no quota, which discovery reads as `unknown`. A list the endpoint answered with a success but that cannot be read (no list, not an array, truncated, the other payer's shape, entries that name no model) is `malformed-response` for both a plan and an API key; a request with no answer, or a failure status, is `unreachable`.
+
 ## Testing
 
 `@lostgradient/operative-openai/testing` exports the doubles this package's own tests use. A mock client records every request and returns queued responses, so a test drives the factory without the SDK or a network:
