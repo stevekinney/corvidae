@@ -50,6 +50,7 @@ import {
   captureStagedProducerFiles,
   createProducerSnapshot,
   invalidateProducerReceipt,
+  producerReceiptFresh,
   publishProducerReceipt,
 } from './lib/producer-receipt.ts';
 
@@ -81,14 +82,38 @@ function writeJson(path: string, value: unknown): void {
  * (`ensure-cinder-generated.ts`) then starts one process rather than one per family. Turborepo
  * runs each family's task itself (core's `metadata` depends on `^metadata`), so it never passes it.
  */
-async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Promise<void> {
+export function staleFamilyRoots(root: string, families: string[]): string[] {
+  const snapshot = createProducerSnapshot();
+  return families.filter(
+    (family) =>
+      !producerReceiptFresh(
+        root,
+        producerReceiptPath(family),
+        componentProducerInputs(root, family, false, undefined, snapshot),
+        metadataOutputs(family, snapshot),
+        snapshot,
+      ),
+  );
+}
+
+async function runMetadataMode(
+  pkg: ComponentPackage,
+  withFamilies = false,
+  staleOnly = false,
+): Promise<void> {
   const { declaredComponentDirectories } = await import('./lib/component-meta.ts');
   const { generateComponentMetadataInWorkers } =
     await import('./generate-component-metadata-parallel.ts');
   const { familyPackageRoots } = await import('./lib/component-families.ts');
+  const familyRoots = withFamilies && pkg.isCinder ? familyPackageRoots(pkg.root) : [];
   const packages =
     withFamilies && pkg.isCinder
-      ? [...familyPackageRoots(pkg.root).map((root) => componentPackage(root)), pkg]
+      ? [
+          ...(staleOnly ? staleFamilyRoots(repositoryRoot(pkg.root), familyRoots) : familyRoots).map(
+            (root) => componentPackage(root),
+          ),
+          pkg,
+        ]
       : [pkg];
   const discovered = packages.map((entry) => declaredComponentDirectories(entry.root));
   const root = repositoryRoot(pkg.root);
@@ -375,7 +400,7 @@ async function main(): Promise<void> {
     );
     return runFixMode(pkg, names[0]);
   }
-  return runMetadataMode(pkg, args.includes('--families'));
+  return runMetadataMode(pkg, args.includes('--families'), args.includes('--stale-families'));
 }
 
 if (import.meta.main) await main();

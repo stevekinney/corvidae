@@ -267,7 +267,7 @@ export async function ensureCinderGenerated(options: EnsureOptions = {}): Promis
       );
       const commands: Array<readonly [string, readonly string[]]> = [
         ...(tokenFresh ? [] : [[tokens, ['run', 'metadata']] as const]),
-        [cinder, ['run', 'metadata', '--families']],
+        [cinder, ['run', 'metadata', '--families', '--stale-families']],
       ];
       for (const [directory, command] of commands) {
         code = await runOwnedProcessGroup({

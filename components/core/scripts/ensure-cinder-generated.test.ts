@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { staleFamilyRoots } from '../../../packages/component-tooling/scripts/generate-component-artifacts.ts';
 import {
   componentProducerInputs,
   metadataOutputs,
@@ -77,6 +78,7 @@ test('direct freshness verifies producer inputs and every generated sidecar by c
   );
   receipt(core, () => componentProducerInputs(root, core, true, tokens), metadataOutputs(core));
   expect(cinderGeneratedStaleness(core)).toBeUndefined();
+  expect(staleFamilyRoots(root, [family])).toEqual([]);
   utimesSync(input, 1, 1);
   expect(cinderGeneratedStaleness(core)).toBeUndefined();
   writeFileSync(input, 'two');
@@ -96,6 +98,7 @@ test('direct freshness verifies producer inputs and every generated sidecar by c
   expect(cinderGeneratedStaleness(core)).toBeUndefined();
   rmSync(schema);
   expect(cinderGeneratedStaleness(core)).toContain('button');
+  expect(staleFamilyRoots(root, [family])).toEqual([family]);
   writeFileSync(schema, 'schema');
   expect(cinderGeneratedStaleness(core)).toBeUndefined();
   renameSync(example, join(dirname(example), 'renamed.example.svelte'));
@@ -103,6 +106,7 @@ test('direct freshness verifies producer inputs and every generated sidecar by c
   renameSync(join(dirname(example), 'renamed.example.svelte'), example);
   rmSync(example);
   expect(cinderGeneratedStaleness(core)).toContain('Cinder');
+  expect(staleFamilyRoots(root, [family])).toEqual([]);
   writeFileSync(example, 'example');
   expect(cinderGeneratedStaleness(core)).toBeUndefined();
   const addedExample = file(
