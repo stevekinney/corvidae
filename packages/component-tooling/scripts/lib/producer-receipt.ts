@@ -7,11 +7,17 @@ export type ProducerSnapshot = {
   files: Map<string, string[]>;
   hashes: Map<string, string>;
   evidence: Map<string, FileEvidence>;
+  directories: Map<string, string[]>;
+  optionalPaths: Map<string, boolean>;
+  roots: Map<string, string[]>;
 };
 export const createProducerSnapshot = (): ProducerSnapshot => ({
   files: new Map(),
   hashes: new Map(),
   evidence: new Map(),
+  directories: new Map(),
+  optionalPaths: new Map(),
+  roots: new Map(),
 });
 type Receipt = {
   version: 1;
