@@ -1,6 +1,6 @@
 import { PostgresStorage } from '@lostgradient/storage-postgres';
 import { createPostgresTestServer } from '@lostgradient/testing/postgres-server';
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, expect, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { createProtectedHttpHandler } from './http.ts';
 import { OAuthStore } from './oauth-store.ts';
@@ -583,4 +583,152 @@ test('separate live issuers enforce grant and current authority across restart',
     }),
   });
   expect(deniedRefresh.status).toBe(400);
+});
+
+test('bounded PostgreSQL cleanup removes 1,000 expired records per OAuth family and preserves live controls', async () => {
+  const expiredRows = 1_000;
+  const liveRows = 200;
+  const totalRows = expiredRows + liveRows;
+  const seedBatchSize = 10;
+  const cleanupPageSize = 100;
+  const expiredAt = 2_000;
+  const liveUntil = 4_000;
+  await using storage = new PostgresStorage({ url: database.url, table: 'oauth_cleanup_scale' });
+  const store = new OAuthStore(storage);
+  const clock = spyOn(Date, 'now').mockReturnValue(1_000);
+  const verifier = 'a'.repeat(43);
+  const binding = {
+    issuer: 'https://cleanup-issuer.test',
+    client: 'cleanup-client',
+    csrf: 'cleanup-csrf',
+    binding: 'cleanup-session',
+    subject: 'cleanup-subject',
+  };
+  const consent = {
+    ...binding,
+    tenant: 'cleanup-tenant',
+    resource: 'https://cleanup-resource.test',
+    scopes: ['read'],
+    state: '',
+    redirect: 'https://cleanup-client.test/callback',
+    challenge: createHash('sha256').update(verifier).digest('base64url'),
+  };
+  async function approve(identifier: string, expiresAt: number) {
+    expect(await store.createConsent(identifier, { ...consent, expiresAt })).toBe(true);
+    expect(
+      await store.approveConsent(identifier, binding, {
+        grantId: identifier,
+        code: identifier,
+        tenant: consent.tenant,
+        subject: consent.subject,
+        resource: consent.resource,
+        scopes: consent.scopes,
+      }),
+    ).toBe(true);
+  }
+  async function seed(index: number) {
+    const expiresAt = index < expiredRows ? expiredAt : liveUntil;
+    // Pending consent, unredeemed code, and exchanged credentials are separate
+    // flows: approval consumes its consent and exchange consumes its code.
+    expect(await store.createConsent(`pending-${index}`, { ...consent, expiresAt })).toBe(true);
+    await approve(`code-${index}`, expiresAt);
+    await approve(`token-${index}`, expiresAt);
+    expect(
+      await store.exchange({
+        issuer: binding.issuer,
+        code: `token-${index}`,
+        client: binding.client,
+        redirect: consent.redirect,
+        verifier,
+        resource: consent.resource,
+        access: `access-${index}`,
+        refresh: `refresh-${index}`,
+        accessExpiresAt: expiresAt,
+        refreshExpiresAt: expiresAt,
+      }),
+    ).toBe(true);
+  }
+  async function settleBatch(operations: Promise<void>[]) {
+    // Do not restore the clock or close storage while sibling writes/reads are
+    // still running when one assertion or database operation rejects.
+    const results = await Promise.allSettled(operations);
+    for (const result of results) {
+      if (result.status === 'rejected') throw result.reason;
+    }
+  }
+  async function sweep() {
+    let cursor: string | undefined;
+    let scanned = 0;
+    let deleted = 0;
+    const cursors = new Set<string>();
+    // Every family must advance past every primary record, plus a final empty
+    // page when the last populated page ends exactly at its bound.
+    const maximumPages = Math.ceil((totalRows * 4) / cleanupPageSize) + 1;
+    for (let page = 0; page < maximumPages; page++) {
+      const result = await store.purgeExpired({
+        maximumEntries: cleanupPageSize,
+        ...(cursor ? { cursor } : {}),
+      });
+      expect(result.scanned).toBeLessThanOrEqual(cleanupPageSize);
+      scanned += result.scanned;
+      deleted += result.deleted;
+      if (!result.cursor) return { scanned, deleted };
+      expect(result.scanned).toBeGreaterThan(0);
+      expect(cursors.has(result.cursor)).toBe(false);
+      cursors.add(result.cursor);
+      cursor = result.cursor;
+    }
+    throw new Error('OAuth cleanup did not complete its bounded traversal');
+  }
+  try {
+    expect(
+      await store.registerClient({
+        issuer: binding.issuer,
+        clientId: binding.client,
+        name: 'Cleanup scale client',
+        redirectUris: [consent.redirect],
+        grantTypes: ['authorization_code', 'refresh_token'],
+        authentication: 'none',
+        secretHash: null,
+        secretExpiresAt: null,
+      }),
+    ).toBe(true);
+    for (let start = 0; start < totalRows; start += seedBatchSize) {
+      await settleBatch(
+        Array.from({ length: Math.min(seedBatchSize, totalRows - start) }, (_, offset) =>
+          seed(start + offset),
+        ),
+      );
+    }
+    for (const family of ['consent', 'code', 'access', 'refresh']) {
+      expect(await storage.count(`oauth:${family}:`)).toBe(totalRows);
+    }
+    clock.mockReturnValue(3_000);
+    expect(await sweep()).toEqual({ scanned: totalRows * 4, deleted: expiredRows * 4 });
+    for (const family of ['consent', 'code', 'access', 'refresh']) {
+      expect(await storage.count(`oauth:${family}:`)).toBe(liveRows);
+    }
+    for (let start = expiredRows; start < totalRows; start += seedBatchSize) {
+      await settleBatch(
+        Array.from({ length: Math.min(seedBatchSize, totalRows - start) }, async (_, offset) => {
+          const index = start + offset;
+          expect(await store.getConsent(`pending-${index}`, binding)).toMatchObject({
+            expiresAt: liveUntil,
+          });
+          expect(await store.getCode(`code-${index}`)).toMatchObject({ expiresAt: liveUntil });
+          expect(await store.getAccess(`access-${index}`)).toMatchObject({
+            active: true,
+            expiresAt: liveUntil,
+          });
+          expect(await store.getRefreshGrant(`refresh-${index}`)).toMatchObject({
+            active: true,
+            grantId: `token-${index}`,
+          });
+        }),
+      );
+    }
+    expect(await sweep()).toEqual({ scanned: liveRows * 4, deleted: 0 });
+  } finally {
+    clock.mockRestore();
+  }
 });

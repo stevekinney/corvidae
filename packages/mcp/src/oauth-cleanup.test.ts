@@ -1,4 +1,5 @@
 import { MemoryStorage } from '@lostgradient/storage';
+import { throwingRejectionOf } from '@lostgradient/testing';
 import { expect, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { OAuthStore } from './oauth-store.ts';
@@ -277,12 +278,14 @@ test('cleanup validates page size and cursor and propagates storage failure', as
   using storage = new MemoryStorage();
   const store = new OAuthStore(storage);
   for (const maximumEntries of [0, -1, 1.5, NaN, Infinity])
-    await expect(store.purgeExpired({ maximumEntries })).rejects.toThrow();
+    expect(await throwingRejectionOf(store.purgeExpired({ maximumEntries }))).toThrow();
   for (const cursor of ['', '[]', '[0,"other-key"]', '[9,"oauth:access:abc"]'])
-    await expect(store.purgeExpired({ maximumEntries: 1, cursor })).rejects.toThrow();
+    expect(await throwingRejectionOf(store.purgeExpired({ maximumEntries: 1, cursor }))).toThrow();
   await store.createConsent('expired', { ...consent, expiresAt: Date.now() - 1 });
   spyOn(storage, 'conditionalBatch').mockImplementation(async () => {
     throw new Error('store unavailable');
   });
-  await expect(store.purgeExpired({ maximumEntries: 1 })).rejects.toThrow('store unavailable');
+  expect(await throwingRejectionOf(store.purgeExpired({ maximumEntries: 1 }))).toThrow(
+    'store unavailable',
+  );
 });
