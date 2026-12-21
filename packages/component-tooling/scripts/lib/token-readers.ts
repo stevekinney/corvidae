@@ -264,7 +264,10 @@ export function joinTokenReaders(
   };
 }
 
-export async function buildCinderTokenReaders(coreRoot: string): Promise<TokenReaders> {
+export async function buildCinderTokenReaders(
+  coreRoot: string,
+  stagedFamilies: ReadonlyMap<string, string> = new Map(),
+): Promise<TokenReaders> {
   const { familyPackageRoots } = await import('./component-families.ts');
   const coreIds = declaredComponentDirectories(coreRoot).map(({ name }) => name);
   const core = coreIds.length === 0 ? { components: {} } : await buildTokenReaders(coreRoot);
@@ -272,7 +275,14 @@ export async function buildCinderTokenReaders(coreRoot: string): Promise<TokenRe
     { ids: coreIds, readers: core },
     ...familyPackageRoots(coreRoot).map((root) => ({
       ids: declaredComponentDirectories(root).map(({ name }) => name),
-      readers: JSON.parse(readFileSync(tokenReadersMetadataPath(root), 'utf8')) as TokenReaders,
+      readers: JSON.parse(
+        readFileSync(
+          stagedFamilies.has(root)
+            ? join(stagedFamilies.get(root)!, 'token-readers.json')
+            : tokenReadersMetadataPath(root),
+          'utf8',
+        ),
+      ) as TokenReaders,
     })),
   ]);
 }
