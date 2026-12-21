@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { Project } from 'ts-morph';
 import { analyzeComponent } from './component-analysis.ts';
+import { analyzeSharedComponent } from './shared-component-analysis.ts';
 
 const repositoryRoot = resolve(import.meta.dir, '../../../..');
 const scratch = join(repositoryRoot, 'tmp/chef/cinder-e');
@@ -59,4 +60,35 @@ test('analyzes bindings, imported types, documentation and source dependencies',
   expect(result.dependencies).toContain(join(dirname(result.file), 'shared.ts'));
   expect(result.dependencies).toContain(result.file);
   expect(result.dependencies.every((path) => !path.startsWith('/'))).toBe(true);
+});
+
+test('produces schema and playground projections with private default provenance', async () => {
+  const file = join(directory, 'example.svelte');
+  await writeFile(file, `<script lang="ts">let { size = 1, onSelect } = $props();</script>`);
+  await writeFile(
+    join(directory, 'example.types.ts'),
+    `export type ExampleProps = {
+    /** @default 2 */
+    size?: number;
+    onSelect: () => void;
+  };`,
+  );
+  const result = await analyzeSharedComponent({
+    filePath: file,
+    repositoryRoot,
+    importPath: '@example',
+  });
+  expect(result.schema.properties.size?.default).toBe(2);
+  expect(result.playground.props.find((prop) => prop.name === 'size')?.defaultValue).toBe(2);
+  expect(result.facts.rawPlayground.props.find((prop) => prop.name === 'size')?.defaultValue).toBe(
+    1,
+  );
+  expect(result.facts.bindings.find((prop) => prop.name === 'size')?.defaultProvenance).toBe(
+    'static',
+  );
+  expect(
+    result.schema.metadata?.unsupportedProps?.find((prop) => prop.name === 'onSelect')?.reason,
+  ).toBe('function-or-snippet');
+  expect(result.playground.isCompound).toBe(true);
+  expect(JSON.parse(JSON.stringify(result.facts))).toBeDefined();
 });

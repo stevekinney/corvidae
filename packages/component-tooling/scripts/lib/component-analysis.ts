@@ -3,7 +3,7 @@ import type { Project } from 'ts-morph';
 import type { PropManifest } from './component-analysis-types.ts';
 import { resetControlAnalysis, sourceDependencies } from './component-control-analysis.ts';
 import { extractTypeInfo } from './component-type-analysis.ts';
-import { extractPropsFromSvelteAst } from './svelte-props.ts';
+import { extractPropsFromSvelteAst, type RawPropEntry } from './svelte-props.ts';
 
 export type ComponentAnalysis = {
   name: string;
@@ -13,6 +13,7 @@ export type ComponentAnalysis = {
   props: PropManifest[];
   isCompound?: boolean;
   dependencies: string[];
+  bindings: RawPropEntry[];
 };
 
 /** Analyze one component with a project reserved for that component. */
@@ -121,6 +122,7 @@ export async function analyzeComponent(
       props: normalizedProps,
       ...(isCompound ? { isCompound: true } : {}),
       dependencies,
+      bindings: normalize(rawProps) as RawPropEntry[],
     };
   } finally {
     project.removeSourceFile(synthetic);
