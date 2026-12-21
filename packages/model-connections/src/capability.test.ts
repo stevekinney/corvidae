@@ -113,6 +113,49 @@ describe('parseProviderCapability', () => {
     expect(parsed.ok && parsed.value.grants).toEqual([]);
   });
 
+  it('ignores an inherited grants, whatever it holds', () => {
+    for (const inherited of ['not-a-list', 7, { length: 1 }, [secret]]) {
+      const input = Object.create({ grants: inherited }) as Record<string, unknown>;
+      for (const [key, value] of Object.entries(exampleCapability())) {
+        if (key !== 'grants') input[key] = value;
+      }
+      const parsed = parseProviderCapability(input);
+      expect(parsed.ok && parsed.value.grants).toEqual([]);
+    }
+  });
+
+  it('treats an inherited value on a required field as missing', () => {
+    for (const field of [
+      'provider',
+      'provenance',
+      'deployments',
+      'workloads',
+      'billing',
+      'modes',
+    ]) {
+      const input = Object.create({ [field]: exampleCapability()[field as 'provider'] }) as Record<
+        string,
+        unknown
+      >;
+      for (const [key, value] of Object.entries(exampleCapability())) {
+        if (key !== field) input[key] = value;
+      }
+      expect(issuesOf(parseProviderCapability(input))).toContain(
+        `"missing-field","path":"${field}"`,
+      );
+    }
+    for (const field of Object.keys(selection)) {
+      const input = Object.create({ [field]: selection[field as 'mode'] }) as Record<
+        string,
+        unknown
+      >;
+      for (const [key, value] of Object.entries(selection)) {
+        if (key !== field) input[key] = value;
+      }
+      expect(issuesOf(parseBillingSelection(input))).toContain(`"missing-field","path":"${field}"`);
+    }
+  });
+
   it('treats an own undefined required field as missing', () => {
     for (const field of [
       'provider',

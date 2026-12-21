@@ -455,6 +455,21 @@ describe('supported combinations of environment, workload and provider (AC1)', (
     expect(result.record).toMatchObject({ outcome: 'admitted', reason: 'admitted' });
   });
 
+  it('returns a record for a parsed capability whose grants is only inherited', async () => {
+    const input = Object.create({ grants: 'not-a-list' }) as Record<string, unknown>;
+    for (const [key, value] of Object.entries(exampleCapability())) {
+      if (key !== 'grants') input[key] = value;
+    }
+    const parsed = parseProviderCapability(input);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const { admission } = setup([keyConnection], {
+      snapshots: { key: { capability: parsed.value } },
+    });
+    const result = await admission.admit(keyConnection, exampleAdmissionRequest(keyConnection));
+    expect(result.record).toMatchObject({ outcome: 'admitted', reason: 'admitted' });
+  });
+
   it('admits a local-only plan connection on a user installation', async () => {
     const { admission } = setup([planConnection], {
       snapshots: { plan: { capability: localOnly } },

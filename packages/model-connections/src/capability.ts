@@ -1,5 +1,7 @@
 import {
+  isRecord,
   looksLikeSecret,
+  ownProperties,
   type ConnectionAuth,
   type ConnectionBilling,
   type ModelConnectionIssue,
@@ -64,10 +66,6 @@ const environments: readonly string[] = ['user-installation', 'customer-worker',
 const workloads: readonly string[] = ['interactive', 'unattended'];
 const billings: readonly string[] = ['api-key', 'plan', 'platform', 'none'];
 const modes: readonly string[] = ['api-key', 'plan', 'workload-identity', 'none'];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function unknownFields(
   record: Record<string, unknown>,
@@ -160,8 +158,9 @@ function contradicts(mode: unknown, billing: unknown): boolean {
  * Parse an untrusted explicit selection. Never throws and never echoes a supplied value. A mode
  * and billing source that contradict each other are rejected as a combination.
  */
-export function parseBillingSelection(input: unknown): ParseCapabilityResult<BillingSelection> {
-  if (!isRecord(input)) return { ok: false, issues: [{ code: 'not-an-object', path: '*' }] };
+export function parseBillingSelection(raw: unknown): ParseCapabilityResult<BillingSelection> {
+  if (!isRecord(raw)) return { ok: false, issues: [{ code: 'not-an-object', path: '*' }] };
+  const input = ownProperties(raw);
   const issues: ModelConnectionIssue[] = [];
   unknownFields(
     input,
@@ -199,8 +198,9 @@ export function parseBillingSelection(input: unknown): ParseCapabilityResult<Bil
  * Parse an untrusted provider declaration. Never throws and never echoes a supplied value. A
  * declaration that offers plan billing without the plan mode contradicts itself.
  */
-export function parseProviderCapability(input: unknown): ParseCapabilityResult<ProviderCapability> {
-  if (!isRecord(input)) return { ok: false, issues: [{ code: 'not-an-object', path: '*' }] };
+export function parseProviderCapability(raw: unknown): ParseCapabilityResult<ProviderCapability> {
+  if (!isRecord(raw)) return { ok: false, issues: [{ code: 'not-an-object', path: '*' }] };
+  const input = ownProperties(raw);
   const issues: ModelConnectionIssue[] = [];
   unknownFields(
     input,
