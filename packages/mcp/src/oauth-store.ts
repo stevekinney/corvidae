@@ -9,6 +9,11 @@ import {
   type ConditionalBatchCondition,
   type Storage,
 } from '@lostgradient/storage';
+import {
+  purgeExpiredOAuthRecords,
+  type OAuthCleanupOptions,
+  type OAuthCleanupResult,
+} from './oauth-cleanup.ts';
 
 type Consent = {
   issuer: string;
@@ -182,6 +187,11 @@ export class OAuthStore {
     ) {
       throw new Error('OAuth storage requires linearizable reads and conditional batches');
     }
+  }
+
+  /** Delete one bounded page of expired transient records; active refresh-family replay evidence is retained. */
+  async purgeExpired(options: OAuthCleanupOptions): Promise<OAuthCleanupResult> {
+    return purgeExpiredOAuthRecords(this.storage, options);
   }
 
   usesStorage(storage: Storage): boolean {

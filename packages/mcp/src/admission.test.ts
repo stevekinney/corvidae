@@ -1,10 +1,27 @@
-import { describe, expect, test } from 'bun:test';
+import {
+  advanceTimersByTime,
+  flushMicrotasks,
+  restoreRealTimers,
+  useFakeTimers,
+} from '@lostgradient/testing/fake-timers';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import {
   createMemoryAdmissionStore,
   createProtectedHttpHandler,
   createRequestAdmission,
   type AdmissionStore,
 } from './http.ts';
+
+let performanceClock: ReturnType<typeof spyOn<typeof performance, 'now'>> | undefined;
+afterEach(() => {
+  performanceClock?.mockRestore();
+  performanceClock = undefined;
+  restoreRealTimers();
+});
+function useAdmissionClock() {
+  useFakeTimers(0);
+  performanceClock = spyOn(performance, 'now').mockImplementation(() => Date.now());
+}
 
 const grant = {
   issuer: 'https://example.com',
@@ -120,6 +137,7 @@ describe('shared request admission', () => {
     expect(await success.text()).toBe('ok');
   });
   test('a failed renewal aborts an idle subscription and frees its slot', async () => {
+    useAdmissionClock();
     let cancelled = false;
     const value = fixture(createMemoryAdmissionStore(), { renew: async () => false });
     const response = await value.handler(
@@ -132,11 +150,13 @@ describe('shared request admission', () => {
           }),
         ),
     )(value.request());
-    await new Promise((resolve) => setTimeout(resolve, 45));
+    await advanceTimersByTime(30);
+    await flushMicrotasks();
     expect(cancelled).toBe(true);
     expect(await response.text()).toBe('');
   });
   test('renews an idle subscription beyond its original lease', async () => {
+    useAdmissionClock();
     let renewals = 0;
     let cancelled = false;
     const store = createMemoryAdmissionStore();
@@ -156,13 +176,21 @@ describe('shared request admission', () => {
           }),
         ),
     )(value.request());
-    await new Promise((resolve) => setTimeout(resolve, 125));
+    await advanceTimersByTime(30);
+    await flushMicrotasks();
+    await advanceTimersByTime(30);
+    await flushMicrotasks();
+    await advanceTimersByTime(30);
+    await flushMicrotasks();
+    await advanceTimersByTime(30);
+    await flushMicrotasks();
     expect(renewals).toBeGreaterThanOrEqual(3);
     expect(cancelled).toBe(false);
     await response.body!.cancel();
     expect(cancelled).toBe(true);
   });
   test('a hung renewal cannot keep an expired subscription alive', async () => {
+    useAdmissionClock();
     let cancelled = false;
     const value = fixture(createMemoryAdmissionStore(), { renew: () => new Promise(() => {}) });
     const response = await value.handler(
@@ -175,7 +203,8 @@ describe('shared request admission', () => {
           }),
         ),
     )(value.request());
-    await new Promise((resolve) => setTimeout(resolve, 125));
+    await advanceTimersByTime(90);
+    await flushMicrotasks();
     expect(cancelled).toBe(true);
     expect(await response.text()).toBe('');
   });
@@ -187,11 +216,12 @@ describe('shared request admission', () => {
     expect(await second.text()).toBe('ok');
   });
   test('does not dispatch a slot whose acquisition reply arrives after its lease', async () => {
+    useAdmissionClock();
     const store = createMemoryAdmissionStore();
     const value = fixture(store, {
       acquire: async (...arguments_) => {
         const identifier = await store.acquire(...arguments_);
-        await Bun.sleep(100);
+        await advanceTimersByTime(100);
         return identifier;
       },
     });

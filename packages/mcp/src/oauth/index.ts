@@ -23,3 +23,5 @@ export {
   type OAuthAdmissionCategory,
   type OAuthAdmissionOptions,
 } from './admission.ts';
+
+export type { OAuthCleanupOptions, OAuthCleanupResult } from '../oauth-cleanup.ts';

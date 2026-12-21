@@ -170,8 +170,9 @@ export function createProtectedHttpHandler<T extends Principal>(
     const refusal = await admit?.(grant);
     if (refusal) return refusal;
     const maximum = options.maximumRequestBytes ?? 1024 * 1024;
-    if (Number(request.headers.get('content-length')) > maximum)
-      return new Response(null, { status: 413 });
+    const declared = request.headers.get('content-length');
+    if (declared !== null && (!/^[0-9]+$/.test(declared) || Number(declared) > maximum))
+      return Response.json({ error: 'payload_too_large' }, { status: 413 });
     if (request.body) {
       const reader = request.body.getReader();
       const chunks: Uint8Array<ArrayBuffer>[] = [];
@@ -182,7 +183,7 @@ export function createProtectedHttpHandler<T extends Principal>(
         length += result.value.byteLength;
         if (length > maximum) {
           await reader.cancel();
-          return new Response(null, { status: 413 });
+          return Response.json({ error: 'payload_too_large' }, { status: 413 });
         }
         chunks.push(new Uint8Array(result.value));
       }

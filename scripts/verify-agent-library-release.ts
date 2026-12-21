@@ -1188,6 +1188,18 @@ try {
 
       const store = new OAuthStore(new MemoryStorage());
       strictEqual(store instanceof OAuthStore, true);
+      strictEqual((await store.purgeExpired({ maximumEntries: 1 })).scanned, 0);
+      await store.createConsent('expired-cleanup-probe', {
+        issuer: 'https://equipment.example.com', client: 'probe-client', redirect: 'https://client.example.com/callback',
+        csrf: 'probe-csrf', binding: 'probe-binding', subject: 'probe-owner', challenge: 'a'.repeat(43),
+        expiresAt: Date.now()-1, tenant: 'probe-tenant', resource: 'https://equipment.example.com/bounded', scopes: [], state: '',
+      });
+      const purged = await store.purgeExpired({ maximumEntries: 1 });
+      strictEqual(purged.scanned, 1);
+      strictEqual(purged.deleted, 1);
+      strictEqual(typeof purged.cursor, 'string');
+      strictEqual((await store.purgeExpired({ maximumEntries: 1, cursor: purged.cursor })).scanned, 0);
+
       const authority = { issuer: 'https://login.example.com', verifyAccessToken: async () => null, resolvePrincipal: async () => null };
       strictEqual(externalOAuth(authority), authority);
       const handler = createProtectedHttpHandler({

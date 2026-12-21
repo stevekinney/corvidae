@@ -1,3 +1,4 @@
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { $, RedisClient } from 'bun';
 import { afterAll, expect, test } from 'bun:test';
 import { createRedisAdmissionStore, type AdmissionRedisClient } from './http.ts';
@@ -34,20 +35,20 @@ try {
     if (!match) throw new Error('Disposable Redis port was not published');
     address = `redis://127.0.0.1:${match[1]}`;
   }
-  const deadline = Date.now() + 10_000;
-  while (true) {
-    const probe = new RedisClient(address, { autoReconnect: false, connectionTimeout: 500 });
-    try {
-      await probe.connect();
-      if ((await probe.send('PING', [])) === 'PONG') break;
-    } catch {
-      // Startup may refuse connections; the common deadline also bounds non-PONG replies.
-    } finally {
-      probe.close();
-    }
-    if (Date.now() >= deadline) throw new Error('Disposable Redis did not become ready');
-    await Bun.sleep(50);
-  }
+  await waitUntil(
+    async () => {
+      const probe = new RedisClient(address, { autoReconnect: false, connectionTimeout: 500 });
+      try {
+        await probe.connect();
+        return (await probe.send('PING', [])) === 'PONG';
+      } catch {
+        return false;
+      } finally {
+        probe.close();
+      }
+    },
+    { message: 'disposable Redis readiness' },
+  );
 } catch (error) {
   await cleanup();
   throw error;
@@ -99,8 +100,7 @@ test('independent Redis clients share atomic windows, failed-auth counts and exp
     await firstClient.send('ZADD', [slotKey, '0', identifiers[1]!]);
     expect(await first.renew(slotKey, identifiers[1]!, 1000)).toBe(false);
     expect(await first.acquire(slotKey, 2, 1000)).not.toBeNull();
-    await firstClient.send('PEXPIRE', [slotKey, '1']);
-    await Bun.sleep(5);
+    await firstClient.send('PEXPIREAT', [slotKey, '1']);
     expect(await second.renew(slotKey, identifiers[1]!, 1000)).toBe(false);
     expect(await second.acquire(slotKey, 2, 1000)).not.toBeNull();
   } finally {
