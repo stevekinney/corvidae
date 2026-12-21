@@ -11,7 +11,9 @@ import {
 import type { ControlKind, ObjectShape, ValueShape } from './component-analysis-types.ts';
 
 export function isSnippetType(type: Type): boolean {
-  return type.getAliasSymbol()?.getName() === 'Snippet' || type.getSymbol()?.getName() === 'Snippet';
+  return (
+    type.getAliasSymbol()?.getName() === 'Snippet' || type.getSymbol()?.getName() === 'Snippet'
+  );
 }
 
 export const sourceDependencies = new Set<string>();

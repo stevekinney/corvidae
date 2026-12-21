@@ -1,3 +1,4 @@
+import { throwingRejectionOf } from '@lostgradient/testing';
 import { afterAll, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -142,9 +143,9 @@ test('rejects missing and malformed prepared entries', async () => {
       alpha: { playground: { ...manifest('alpha'), props: [{ name: 'bad' }] } },
     }),
   );
-  await expect(readPreparedComponentFacts([definition('alpha')])).rejects.toThrow();
+  expect(await throwingRejectionOf(readPreparedComponentFacts([definition('alpha')]))).toThrow();
   await writeFile(join(root, '.metadata/component-facts.json'), '{}');
-  await expect(readPreparedComponentFacts([definition('alpha')])).rejects.toThrow(
+  expect(await throwingRejectionOf(readPreparedComponentFacts([definition('alpha')]))).toThrow(
     'missing prepared',
   );
 });
@@ -177,5 +178,5 @@ test.each(
     join(root, '.metadata/component-facts.json'),
     JSON.stringify({ alpha: { playground: value } }),
   );
-  await expect(readPreparedComponentFacts([definition('alpha')])).rejects.toThrow();
+  expect(await throwingRejectionOf(readPreparedComponentFacts([definition('alpha')]))).toThrow();
 });

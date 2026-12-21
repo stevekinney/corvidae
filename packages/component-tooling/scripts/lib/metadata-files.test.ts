@@ -38,8 +38,20 @@ test('a later publication failure restores earlier metadata and receipts', () =>
     expect(() =>
       publishStagedMetadata(
         [
-          { stage, stagedMetadata: staged, liveMetadata: live, receiptPath: receipt, inputs: [], outputs: [] },
-          { stage: root, stagedMetadata: join(root, 'missing'), liveMetadata: join(root, 'other'), outputs: [] },
+          {
+            stage,
+            stagedMetadata: staged,
+            liveMetadata: live,
+            receiptPath: receipt,
+            inputs: [],
+            outputs: [],
+          },
+          {
+            stage: root,
+            stagedMetadata: join(root, 'missing'),
+            liveMetadata: join(root, 'other'),
+            outputs: [],
+          },
         ],
         () => {},
       ),
@@ -52,8 +64,20 @@ test('a later publication failure restores earlier metadata and receipts', () =>
     expect(() =>
       publishStagedMetadata(
         [
-          { stage, stagedMetadata: staged, liveMetadata: live, receiptPath: receipt, inputs: [], outputs: [] },
-          { stage: root, stagedMetadata: join(root, 'missing'), liveMetadata: join(root, 'other'), outputs: [] },
+          {
+            stage,
+            stagedMetadata: staged,
+            liveMetadata: live,
+            receiptPath: receipt,
+            inputs: [],
+            outputs: [],
+          },
+          {
+            stage: root,
+            stagedMetadata: join(root, 'missing'),
+            liveMetadata: join(root, 'other'),
+            outputs: [],
+          },
         ],
         () => {},
       ),

@@ -33,10 +33,7 @@ import { existsSync, linkSync, readFileSync, readdirSync, renameSync, rmSync } f
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import type { ComponentSchema } from '../../src/schema-types.ts';
-import {
-  publishProducerReceipt,
-  type FileEvidence,
-} from './producer-receipt.ts';
+import { publishProducerReceipt, type FileEvidence } from './producer-receipt.ts';
 
 type StagedPublication = {
   stage: string;
@@ -89,7 +86,7 @@ export function publishStagedMetadata(
     }
   } catch (error) {
     const failures: unknown[] = [];
-    for (const state of completed.reverse()) {
+    for (const state of completed.toReversed()) {
       try {
         const { stage, liveMetadata, receiptPath } = state.publication;
         if (state.installed) rmSync(liveMetadata, { recursive: true, force: true });

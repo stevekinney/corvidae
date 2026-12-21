@@ -1,3 +1,4 @@
+import { throwingRejectionOf } from '@lostgradient/testing';
 import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,7 +8,7 @@ import {
   readWorkerResult,
 } from './generate-component-metadata-parallel.ts';
 
-const scratch = join(import.meta.dir, '../../../tmp/chef/cinder-e');
+const scratch = join(import.meta.dir, '../../../tmp/chef/cinder-g');
 mkdirSync(scratch, { recursive: true });
 test('partitions components into two disjoint ordered batches', () => {
   expect(partitionComponents([])).toEqual([]);
@@ -69,7 +70,7 @@ test('rejects a worker result with invalid default provenance', async () => {
         },
       ]),
     );
-    await expect(readWorkerResult(path, 0)).rejects.toThrow('unreadable result');
+    expect(await throwingRejectionOf(readWorkerResult(path, 0))).toThrow('unreadable result');
     writeFileSync(
       path,
       JSON.stringify([
@@ -87,7 +88,7 @@ test('rejects a worker result with invalid default provenance', async () => {
         },
       ]),
     );
-    await expect(readWorkerResult(path, 0)).rejects.toThrow('unreadable result');
+    expect(await throwingRejectionOf(readWorkerResult(path, 0))).toThrow('unreadable result');
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

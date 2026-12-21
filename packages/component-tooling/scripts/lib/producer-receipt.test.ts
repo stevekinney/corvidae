@@ -9,8 +9,8 @@ import {
   invalidateProducerReceipt,
   producerReceiptFresh,
   publishProducerReceipt,
-  writeProducerReceipt,
   writeCollectionProof,
+  writeProducerReceipt,
 } from './producer-receipt.ts';
 
 const scratch = join(import.meta.dir, '../../../../tmp/chef/cinder-b');
