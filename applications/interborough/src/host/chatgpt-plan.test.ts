@@ -921,7 +921,7 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
   function streamOf(h: Awaited<ReturnType<typeof createHarness>>) {
     const definition = h.plan.hostProviders()[0]?.definition;
     if (definition?.stream === undefined) throw new Error('the plan declares no stream');
-    const stream = definition.stream({ model: 'gpt-5' });
+    const stream = definition.stream({ model: 'gpt-5' }, undefined);
     return (extra: Partial<GenerateContext> = {}) =>
       stream({
         ...context(extra),
