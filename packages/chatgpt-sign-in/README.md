@@ -56,6 +56,45 @@ The credential record is a persisted format. A record with another `version` is 
 
 Errors are `ChatgptSignInError` values with a fixed `code`. Their messages never hold a token, a code or a response body; an issuer error code appears only when it is a plain lower-case word.
 
+## Account workflow
+
+`createChatgptAccount` runs the whole lifecycle of one connection for a host that is not Interborough: begin, completion, the active account, renewal, a catalog refresh and disconnect. It reuses `createChatgptSignIn` for registration, PKCE, token exchange, validation and renewal, and adds no OAuth client. It starts no server: the host injects `listen` (the `./loopback-listener` entry fits it), so the runtime-specific part stays outside the root entry.
+
+```ts
+import { createChatgptAccount } from '@lostgradient/chatgpt-sign-in';
+import { startLoopbackListener } from '@lostgradient/chatgpt-sign-in/loopback-listener';
+
+const account = createChatgptAccount<ModelCatalog>({
+  scope: { owner: 'owner-1', installation: 'installation-1' },
+  store, // the host's durable CredentialStore
+  fetch, // the issuer transport
+  applicationName: 'My Host',
+  authority: async () => ({ owner, installation, epoch, revoked, eligible }),
+  listen: ({ signal }) => startLoopbackListener({ signal }),
+  notify: (transition) => console.log(transition.kind),
+  fetchCatalog: (token, signal) => listModels(token, signal),
+});
+
+const { authorizationUrl, completion } = await account.begin(); // never log the URL
+const outcome = await completion; // { status: 'completed' } or { status: 'refused', reason }
+```
+
+The workflow keeps no authorization state. `authority` returns the host's current `{ owner, installation, epoch, revoked, eligible }` and is read at the start of every operation and again after every await; a malformed answer, a throw, another owner or installation, a revoked connection or an ineligible deployment (`eligible: false`, a remote home) refuses with a fixed reason, before a listener starts and before anything is written. The host advances `epoch` on every sign-out, sign-in, revocation, replacement and disconnect; a sign-in or a renewal that straddles a change is refused, and a credential the exchange had already saved is revoked and cleared, with no pointer written.
+
+- `begin()`: starts one sign-in and returns `{ attemptId, authorizationUrl, completion }`. `completion` never rejects. A second `begin` cancels the first and discards its verifier from the store, so a later sign-in never meets an old pending state. The attempt is bound to the epoch it started under.
+- `cancel(attemptId)`: closes the listener (the `listen` signal aborts), discards the verifier and settles `completion` as refused `cancelled`. A sign-in already completing is left to finish.
+- `active()`: `{ state, email?, reason?, pending }` with `state` one of `signed-in`, `signed-out`, `reauthorize`, `plan-not-granted`, `none` or `unavailable`. It reads storage and the authority only and holds no token.
+- `accessToken()`: a token, renewed first inside the window; callers share one request. The reply is returned only if the authority and the pointer still name the same account, so a renewal that lands after a sign-out or an epoch change throws and returns nothing.
+- `refreshCatalog()`: calls `fetchCatalog(token, signal)` and returns `{ ok: true, catalog }`, or `{ ok: false, reason }` when the account changed meanwhile. The workflow caches neither the token nor the catalog; the host invalidates its own cache on a transition.
+- `signOut()`: marks the pointer signed out first (a durable fence), then revokes and clears through the sign-in package. It works for a revoked connection and refuses on an ineligible one. The result is the package's `SignOutResult`.
+- `idle()` and `close()`: settle every started sign-in; `close()` cancels a waiting one.
+
+`notify` receives only `{ kind: 'signed-in' | 'signed-out' | 'reauthorize' | 'cancelled' }` and `{ kind: 'refused', reason }` with an `epoch`: never a token, an authorization URL or an error. Errors are `ChatgptAccountError` with a fixed `reason` and no `cause`.
+
+The account pointer is the host's `chatgpt-account` record (`pointerKey` changes it): `{ version: 1, clientId, signedOut? }`. `parseAccountPointer` reads it from own properties only and refuses a non-object, another version (`unsupported_version`), an empty or non-text `clientId` and a `signedOut` that is not a boolean. A `catalog` field an earlier host saved is read past and dropped on the next write. `parseAccountAuthority` is the same kind of parser for the authority's answer.
+
+`createExampleHost` from `./testing` is a complete independent host in memory: a fake issuer, a disposable store that records its writes, a mutable authority, synthetic redirects (`redirect`, `listeners[n].deliver`) and a listener that opens no port. `account.test.ts` uses it for two sequential sessions over one store, the headless cancellation path and an ineligible remote home.
+
 ## Out of scope
 
 Calling the Responses API, listing models, a device-code flow (OpenAI describes none), and any host screen.

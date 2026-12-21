@@ -19,3 +19,26 @@ export type {
   StoredTokens,
   StoredValue,
 } from './types.ts';
+export {
+  ChatgptAccountError,
+  createChatgptAccount,
+  parseAccountAuthority,
+  parseAccountPointer,
+} from './account.ts';
+export type {
+  AccountAuthorityResult,
+  AccountAuthoritySnapshot,
+  AccountCallbackListener,
+  AccountPointer,
+  AccountRefusalReason,
+  AccountScope,
+  AccountSignInOutcome,
+  AccountState,
+  AccountTransition,
+  AccountView,
+  BegunAccountSignIn,
+  CatalogResult,
+  ChatgptAccount,
+  ChatgptAccountOptions,
+  ParsedAccountPointer,
+} from './account.ts';
