@@ -1,7 +1,7 @@
 {
   "issue": "COR-3242",
   "branch": "steve/cor-3242-chatgpt-account-lifecycle",
-  "checkedAt": "42d9004757162609ffcbac350a3fc092cd2ac2b7",
+  "checkedAt": "cda62fba2c91201f589546a64c2be8d0dc92168e",
   "briefVersion": "74cd192615a6",
   "status": "READY",
   "criteria": [
