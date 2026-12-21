@@ -1,14 +1,14 @@
 {
   "issue": "COR-3362",
   "branch": "steve/iw-weft-xml-0935",
-  "checkedAt": "6489802caea8bbe34350d2c020a27da10d457d2d",
+  "checkedAt": "91640f11022b85eabba86f1c22dcfe5058610bcb",
   "briefVersion": "89a6d4972f39",
   "status": "READY",
   "criteria": [
     {
       "id": "COR-3362 AC1",
       "status": "met-on-branch",
-      "evidence": "Removed the empty fast script and stale open-run README command. All other scripts, the workerd selector and integration source are unchanged."
+      "evidence": "Removed the empty fast script and stale open-run README command. All other scripts, the workerd selector and integration source are unchanged. The workspace contract now recognizes isolated-only testing packages through Bun test discovery and a positive selection by the repository runner. All 269 architecture cases passed, and the contract rejected six deliberate wiring faults."
     },
     {
       "id": "COR-3362 AC2",
