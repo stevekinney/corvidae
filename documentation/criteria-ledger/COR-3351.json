@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3351",
+  "branch": "steve/iw-parent-0935",
+  "checkedAt": "ae406d05659efac8343fe3a2caa19121b42f1674",
+  "briefVersion": "fb7aa41e0105",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3351 AC1",
+      "status": "met-on-branch",
+      "evidence": "Linux passed all 78 merge and moved-base tests, including normal confirmation and recovery when the parent advances."
+    },
+    {
+      "id": "COR-3351 AC2",
+      "status": "met-on-branch",
+      "evidence": "The refusal and idempotence cases passed in the same four-file run. Pending provider success did not trigger another merge."
+    },
+    {
+      "id": "COR-3351 AC3",
+      "status": "met-on-branch",
+      "evidence": "The original implementation failed the new interleaving regression. All 78 tests and all five focused steps passed on the corrected revision."
+    }
+  ]
+}
