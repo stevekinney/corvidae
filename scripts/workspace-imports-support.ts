@@ -82,8 +82,8 @@ export function isFormerPackageName(name: string): boolean {
 function externalPackageName(specifier: string): string | undefined {
   if (/^(?:[./$#]|bun(?::|$)|virtual:|file:|cloudflare:)/.test(specifier) || isBuiltin(specifier))
     return undefined;
-  const root = packageRootOf(specifier);
-  return internalWorkspaceNames.has(root) ? undefined : root;
+  const packageRoot = packageRootOf(specifier);
+  return internalWorkspaceNames.has(packageRoot) ? undefined : packageRoot;
 }
 
 export function assertExternalDeclaration(
