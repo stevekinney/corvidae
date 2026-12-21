@@ -61,6 +61,26 @@ async function rejectionOf(promise: Promise<unknown>): Promise<ChatgptAccountErr
   throw new Error('expected a ChatgptAccountError');
 }
 
+async function stateOf(account: Account) {
+  const view = await account.active();
+  return view.state;
+}
+
+async function reasonOfRefusal(promise: Promise<unknown>) {
+  const refusal = await rejectionOf(promise);
+  return refusal.reason;
+}
+
+async function tokensOf(host: ExampleHost, clientId = 'issued-client-1') {
+  const record = await recordOf(host, clientId);
+  return record.tokens;
+}
+
+async function statusOf(host: ExampleHost, account: Account) {
+  const { outcome } = await signInThrough(host, account);
+  return outcome.status;
+}
+
 /** A record in the persisted format, built from the real type: tokens nested, nullable. */
 function recordFixture(
   clientId: string,
@@ -113,8 +133,8 @@ describe('characterization: the formats an earlier host saved', () => {
       clientId: 'saved-client',
     });
     const account = host.startSession();
-    expect((await account.active()).state).toBe('reauthorize');
-    expect((await rejectionOf(account.accessToken())).reason).toBe('reauthorize');
+    expect(await stateOf(account)).toBe('reauthorize');
+    expect(await reasonOfRefusal(account.accessToken())).toBe('reauthorize');
     expect(host.transitions).toEqual([{ kind: 'reauthorize', epoch: 1 }]);
   });
 
@@ -125,7 +145,7 @@ describe('characterization: the formats an earlier host saved', () => {
       clientId: 'saved-client',
       signedOut: true,
     });
-    expect((await signedOut.startSession().active()).state).toBe('signed-out');
+    expect(await stateOf(signedOut.startSession())).toBe('signed-out');
 
     const cached = await createExampleHost();
     await seed(cached, recordFixture('saved-client'), {
@@ -133,7 +153,7 @@ describe('characterization: the formats an earlier host saved', () => {
       clientId: 'saved-client',
       catalog: { subject: 'subject-saved-client', freshness: 'x', models: [{ slug: 'a' }] },
     });
-    expect((await cached.startSession().active()).state).toBe('signed-in');
+    expect(await stateOf(cached.startSession())).toBe('signed-in');
   });
 
   test('a sign-in with a saved pointer reauthorizes that account: its client identifier, a hint, no registration', async () => {
@@ -189,10 +209,14 @@ describe('the public parsers refuse malformed, truncated and contradictory input
     const host = await createExampleHost();
     await host.store.write('chatgpt-account', { version: 1 }, undefined);
     const account = host.startSession();
-    expect((await account.active()).state).toBe('none');
+    expect(await stateOf(account)).toBe('none');
     const { outcome } = await signInThrough(host, account);
     expect(outcome).toEqual({ status: 'completed' });
-    expect((await pointerOf(host))?.ok).toBe(true);
+    expect(await pointerOf(host)).toEqual({
+      ok: true,
+      clientId: 'issued-client-1',
+      signedOut: false,
+    });
   });
 
   const authority = { owner: 'o', installation: 'i', epoch: 1, revoked: false, eligible: true };
@@ -214,7 +238,7 @@ describe('the public parsers refuse malformed, truncated and contradictory input
   test('a malformed or failing authority refuses the call before any listener starts', async () => {
     const host = await createExampleHost();
     const malformed = host.startSession({ authority: () => Promise.resolve({ owner: 'x' }) });
-    expect((await rejectionOf(malformed.begin())).reason).toBe('authority_malformed');
+    expect(await reasonOfRefusal(malformed.begin())).toBe('authority_malformed');
     const failing = host.startSession({ authority: () => Promise.reject(new Error('down')) });
     const failure = await rejectionOf(failing.begin());
     expect(failure.reason).toBe('authority_unavailable');
@@ -247,7 +271,7 @@ describe('AC1: sign in, restart, renew once, sign out', () => {
     await signInThrough(host, first);
     await first.close();
     const second = host.startSession();
-    expect((await second.active()).state).toBe('signed-in');
+    expect(await stateOf(second)).toBe('signed-in');
     const { outcome } = await signInThrough(host, second);
     expect(outcome).toEqual({ status: 'completed' });
     expect(await pointerOf(host)).toEqual({
@@ -291,14 +315,14 @@ describe('AC1: sign in, restart, renew once, sign out', () => {
     const result = await account.signOut();
     expect(result).toEqual({ revocation: 'confirmed', clearedLocally: true });
     expect(host.issuer.revokedTokens).toContain(before.tokens?.refreshToken ?? '');
-    expect((await recordOf(host, 'issued-client-1')).tokens).toBeNull();
-    expect((await account.active()).state).toBe('signed-out');
+    expect(await tokensOf(host)).toBeNull();
+    expect(await stateOf(account)).toBe('signed-out');
     const refusal = await rejectionOf(account.accessToken());
     expect(refusal.reason).toBe('signed_out');
     expect(host.transitions.at(-1)).toEqual({ kind: 'signed-out', epoch: 1 });
     expectNoToken(host, refusal.message, refusal.reason);
     // A restart still sees the account signed out: the pointer is durable.
-    expect((await host.startSession().active()).state).toBe('signed-out');
+    expect(await stateOf(host.startSession())).toBe('signed-out');
   });
 
   test('a fresh sign-in after revocation never reuses the pending verifier', async () => {
@@ -338,7 +362,7 @@ describe('AC2: refusals write no active credential', () => {
   ) {
     expect(await pointerOf(host)).toBeUndefined();
     expect(host.writes.filter((key) => key !== 'chatgpt-sign-in-host')).toEqual([]);
-    expect((await account.active()).state).toBe(state);
+    expect(await stateOf(account)).toBe(state);
     expect(host.listeners.at(-1)?.closed).toBe(true);
   }
 
@@ -348,13 +372,13 @@ describe('AC2: refusals write no active credential', () => {
     const first = await account.begin();
     const query = host.redirect(first.authorizationUrl);
     host.listeners.at(-1)?.deliver(query);
-    expect((await first.completion).status).toBe('completed');
+    expect(await first.completion).toEqual({ status: 'completed' });
     const writesBefore = host.writes.length;
     const second = await account.begin();
     host.listeners.at(-1)?.deliver(query);
     expect(await second.completion).toEqual({ status: 'refused', reason: 'state_unknown' });
     expect(host.writes).toHaveLength(writesBefore);
-    expect((await account.active()).state).toBe('signed-in');
+    expect(await stateOf(account)).toBe('signed-in');
   });
 
   test('an expired state is refused', async () => {
@@ -433,6 +457,23 @@ describe('AC2: refusals write no active credential', () => {
     await expectNothingActive(host, account);
   });
 
+  test('an epoch that moves while a sign-in begins discards its verifier and closes its listener', async () => {
+    const host = await createExampleHost();
+    let reads = 0;
+    const account = host.startSession({
+      authority: () => {
+        reads += 1;
+        return Promise.resolve({ ...host.authority, epoch: reads === 1 ? 1 : 2 });
+      },
+    });
+    expect(await reasonOfRefusal(account.begin())).toBe('epoch_changed');
+    expect(host.pending.size).toBe(0);
+    expect(host.listeners.at(-1)?.closed).toBe(true);
+    expect(host.transitions).toEqual([
+      { kind: 'refused', reason: 'epoch_changed', epoch: undefined },
+    ]);
+  });
+
   test('a callback that belongs to another attempt is refused and does not consume that attempt', async () => {
     const host = await createExampleHost();
     const first = host.startSession();
@@ -462,7 +503,7 @@ describe('AC2: refusals write no active credential', () => {
     expect(host.transitions).toEqual([{ kind: 'cancelled', epoch: 1 }]);
     await expectNothingActive(host, account);
     // A later sign-in is unaffected.
-    expect((await signInThrough(host, account)).outcome).toEqual({ status: 'completed' });
+    expect(await statusOf(host, account)).toBe('completed');
   });
 
   test('a second start cancels the first and discards its verifier', async () => {
@@ -474,7 +515,7 @@ describe('AC2: refusals write no active credential', () => {
     expect(await first.completion).toEqual({ status: 'refused', reason: 'cancelled' });
     expect(host.pending.has(firstState)).toBe(false);
     host.listeners.at(-1)?.deliver(host.redirect(second.authorizationUrl));
-    expect((await second.completion).status).toBe('completed');
+    expect(await second.completion).toEqual({ status: 'completed' });
   });
 
   test('a revocation during the code exchange takes the new credential back and saves no pointer', async () => {
@@ -506,7 +547,7 @@ describe('AC2: refusals write no active credential', () => {
     const { outcome } = await signInThrough(host, account);
     expect(outcome).toEqual({ status: 'refused', reason: 'epoch_changed' });
     expect(await pointerOf(host)).toBeUndefined();
-    expect((await recordOf(host, 'issued-client-1')).tokens).toBeNull();
+    expect(await tokensOf(host)).toBeNull();
   });
 
   test('an epoch that moves while the pointer is saved leaves the account signed out', async () => {
@@ -529,7 +570,7 @@ describe('AC2: refusals write no active credential', () => {
       clientId: 'issued-client-1',
       signedOut: true,
     });
-    expect((await recordOf(host, 'issued-client-1')).tokens).toBeNull();
+    expect(await tokensOf(host)).toBeNull();
     expect(host.transitions).toEqual([{ kind: 'refused', reason: 'epoch_changed', epoch: 2 }]);
   });
 
@@ -556,9 +597,9 @@ describe('AC2: refusals write no active credential', () => {
     release.resolve();
     const refusal = await renewal;
     expect(refusal.reason).toBe('signed_out');
-    expect((await signOut).clearedLocally).toBe(true);
-    expect((await account.active()).state).toBe('signed-out');
-    expect((await recordOf(host, 'issued-client-1')).tokens).toBeNull();
+    expect(await signOut).toEqual({ revocation: 'confirmed', clearedLocally: true });
+    expect(await stateOf(account)).toBe('signed-out');
+    expect(await tokensOf(host)).toBeNull();
     expectNoToken(host, refusal.message);
   });
 
@@ -601,7 +642,7 @@ describe('AC2: refusals write no active credential', () => {
     await account.signOut();
     reply.resolve('models');
     expect(await refresh).toEqual({ ok: false, reason: 'signed_out' });
-    expect((await account.active()).state).toBe('signed-out');
+    expect(await stateOf(account)).toBe('signed-out');
   });
 
   test('a late catalog reply after the epoch moved is dropped, and a timely one is returned', async () => {
@@ -642,7 +683,7 @@ describe('AC2: refusals write no active credential', () => {
     const account = host.startSession();
     await signInThrough(host, account);
     host.authority.revoked = true;
-    expect((await rejectionOf(account.accessToken())).reason).toBe('revoked');
+    expect(await reasonOfRefusal(account.accessToken())).toBe('revoked');
     expect(await account.refreshCatalog()).toEqual({ ok: false, reason: 'revoked' });
     expect(await account.active()).toEqual({
       state: 'unavailable',
@@ -650,7 +691,7 @@ describe('AC2: refusals write no active credential', () => {
       pending: false,
     });
     // Sign-out still works for a revoked connection: the issuer is told.
-    expect((await account.signOut()).clearedLocally).toBe(true);
+    expect(await account.signOut()).toEqual({ revocation: 'confirmed', clearedLocally: true });
   });
 
   test('a closed workflow refuses new work and leaves nothing pending', async () => {
@@ -659,7 +700,7 @@ describe('AC2: refusals write no active credential', () => {
     const begun = await account.begin();
     await account.close();
     expect(await begun.completion).toEqual({ status: 'refused', reason: 'cancelled' });
-    expect((await rejectionOf(account.begin())).reason).toBe('closed');
+    expect(await reasonOfRefusal(account.begin())).toBe('closed');
     expect(host.pending.size).toBe(0);
   });
 });
@@ -671,9 +712,9 @@ describe('AC3: ineligible homes and authorized local homes', () => {
       fetchCatalog: () => Promise.resolve('models'),
     });
     const account = host.startSession();
-    expect((await rejectionOf(account.begin())).reason).toBe('ineligible');
-    expect((await rejectionOf(account.signOut())).reason).toBe('ineligible');
-    expect((await rejectionOf(account.accessToken())).reason).toBe('ineligible');
+    expect(await reasonOfRefusal(account.begin())).toBe('ineligible');
+    expect(await reasonOfRefusal(account.signOut())).toBe('ineligible');
+    expect(await reasonOfRefusal(account.accessToken())).toBe('ineligible');
     expect(await account.active()).toEqual({
       state: 'unavailable',
       reason: 'ineligible',
@@ -691,7 +732,7 @@ describe('AC3: ineligible homes and authorized local homes', () => {
     const host = await createExampleHost();
     host.authority.owner = 'someone-else';
     const account = host.startSession();
-    expect((await rejectionOf(account.begin())).reason).toBe('owner_mismatch');
+    expect(await reasonOfRefusal(account.begin())).toBe('owner_mismatch');
     expect(host.listeners).toHaveLength(0);
     expect(host.writes).toEqual([]);
   });
@@ -699,15 +740,15 @@ describe('AC3: ineligible homes and authorized local homes', () => {
   test('two sequential sessions share one account: sign in, restart, sign out, sign in again', async () => {
     const host = await createExampleHost();
     const first = host.startSession();
-    expect((await signInThrough(host, first)).outcome.status).toBe('completed');
+    expect(await statusOf(host, first)).toBe('completed');
     await first.close();
     const second = host.startSession();
-    expect((await second.active()).state).toBe('signed-in');
-    expect((await second.signOut()).revocation).toBe('confirmed');
+    expect(await stateOf(second)).toBe('signed-in');
+    expect(await second.signOut()).toEqual({ revocation: 'confirmed', clearedLocally: true });
     await second.close();
     const third = host.startSession();
-    expect((await third.active()).state).toBe('signed-out');
-    expect((await signInThrough(host, third)).outcome.status).toBe('completed');
+    expect(await stateOf(third)).toBe('signed-out');
+    expect(await statusOf(host, third)).toBe('completed');
     expect(await pointerOf(host)).toEqual({
       ok: true,
       clientId: 'issued-client-1',

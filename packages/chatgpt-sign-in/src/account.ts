@@ -414,7 +414,8 @@ export function createChatgptAccount<Catalog = never>(
       }
       let clientId: string;
       try {
-        clientId = (await signIn.complete(parameters)).clientId;
+        const session = await signIn.complete(parameters);
+        clientId = session.clientId;
       } catch (error) {
         return refuse(reasonOf(error));
       }
@@ -482,13 +483,16 @@ export function createChatgptAccount<Catalog = never>(
           throw error;
         begun = await open(undefined);
       }
-      const after = await admitted().catch(async (error: unknown) => {
+      let after: AccountAuthoritySnapshot | undefined;
+      let failure: unknown;
+      try {
+        after = await admitted();
+      } catch (error) {
+        failure = error;
+      }
+      if (after === undefined || after.epoch !== before.epoch) {
         await store.takePending(begun.attempt.state).catch(() => undefined);
-        throw error;
-      });
-      if (after.epoch !== before.epoch) {
-        await store.takePending(begun.attempt.state).catch(() => undefined);
-        throw new ChatgptAccountError('epoch_changed');
+        throw failure ?? new ChatgptAccountError('epoch_changed');
       }
       listener.expectState(begun.attempt.state);
       const created: Attempt = {
@@ -591,7 +595,8 @@ export function createChatgptAccount<Catalog = never>(
       return { state: 'signed-in', ...email, pending };
     },
     async accessToken() {
-      return (await renew()).token;
+      const renewed = await renew();
+      return renewed.token;
     },
     async refreshCatalog() {
       if (fetchCatalog === undefined) return { ok: false, reason: 'catalog_failed' };
