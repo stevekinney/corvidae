@@ -177,16 +177,28 @@ export function createProtectedHttpHandler<T extends Principal>(
       const reader = request.body.getReader();
       const chunks: Uint8Array<ArrayBuffer>[] = [];
       let length = 0;
-      while (true) {
-        const result = await reader.read();
-        if (result.done) break;
-        length += result.value.byteLength;
-        if (length > maximum) {
-          await reader.cancel();
-          return Response.json({ error: 'payload_too_large' }, { status: 413 });
+      const signal = request.signal;
+      const cancelUpload = () => {
+        void reader.cancel(signal.reason).catch(() => {});
+      };
+      signal.addEventListener('abort', cancelUpload, { once: true });
+      try {
+        if (signal.aborted) cancelUpload();
+        while (!signal.aborted) {
+          const result = await reader.read();
+          if (result.done) break;
+          length += result.value.byteLength;
+          if (length > maximum) {
+            await reader.cancel();
+            return Response.json({ error: 'payload_too_large' }, { status: 413 });
+          }
+          chunks.push(new Uint8Array(result.value));
         }
-        chunks.push(new Uint8Array(result.value));
+      } finally {
+        signal.removeEventListener('abort', cancelUpload);
+        reader.releaseLock();
       }
+      if (signal.aborted) return new Response(null, { status: 499 });
       request = new Request(request, { method: request.method, body: new Blob(chunks) });
     }
     if (request.signal.aborted) return new Response(null, { status: 499 });

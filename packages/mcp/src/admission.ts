@@ -131,7 +131,10 @@ export function createRequestAdmission(configuration: RequestAdmissionOptions): 
           await settle();
           return throttled(options.failedAuthentication.windowMilliseconds);
         }
-        const request = new Request(original, { signal: controller.signal });
+        // An implicit body copy can tee the stream in Bun. Keep one reader so
+        // cancelling the admitted request also cancels the original upload.
+        const init = { signal: controller.signal, body: original.body, duplex: 'half' as const };
+        const request = new Request(original, init);
         let admitted = false;
         const response = await dispatch(request, async (grant) => {
           if (admitted) throw new Error('Request was already admitted');

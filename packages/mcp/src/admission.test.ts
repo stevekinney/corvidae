@@ -136,6 +136,33 @@ describe('shared request admission', () => {
     const success = await value.handler()(value.request());
     expect(await success.text()).toBe('ok');
   });
+  test('lease loss cancels an unfinished upload and frees the slot without dispatch', async () => {
+    useAdmissionClock();
+    let cancelled = false;
+    const reading = Promise.withResolvers<void>();
+    const value = fixture(createMemoryAdmissionStore(), { renew: async () => false });
+    const upload = new ReadableStream<Uint8Array>(
+      {
+        pull() {
+          reading.resolve();
+        },
+        cancel() {
+          cancelled = true;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const pending = value.handler()(new Request(value.request(), { method: 'POST', body: upload }));
+    await reading.promise;
+    await advanceTimersByTime(30);
+    await flushMicrotasks();
+    expect(cancelled).toBe(true);
+    const refused = await pending;
+    expect(refused.status).toBe(503);
+    expect(value.dispatched()).toBe(0);
+    const next = await value.handler()(value.request());
+    expect(await next.text()).toBe('ok');
+  });
   test('a failed renewal aborts an idle subscription and frees its slot', async () => {
     useAdmissionClock();
     let cancelled = false;
