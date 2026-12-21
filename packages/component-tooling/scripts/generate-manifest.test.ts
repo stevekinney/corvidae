@@ -56,6 +56,7 @@ describe('joining family manifests', () => {
       metadataDirectory: join(core, '.metadata'),
     });
     expect(joined).toEqual(direct);
+    expect(JSON.stringify(joined)).toBe(JSON.stringify(direct));
   });
 });
 describe('kebab-to-PascalCase derivation', () => {

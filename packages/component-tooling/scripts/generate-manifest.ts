@@ -379,12 +379,16 @@ async function joinFamilyManifestComponents(
         ? componentMetadataPath(pkg.root, component.id, 'examples')
         : join(metadataDirectory, component.id, 'examples.json'),
     );
-    const artifacts = { ...component.artifacts };
-    if (hasExamples) artifacts.examples = artifactPath(component.id, 'examples', pkg);
-    else delete artifacts.examples;
     const enhancement = enhancementArtifactPath(component.id, dirname(location.directory));
-    if (enhancement !== undefined) artifacts.enhancement = enhancement;
-    else delete artifacts.enhancement;
+    const artifacts: ManifestComponent['artifacts'] = {
+      schema: component.artifacts.schema,
+      variables: component.artifacts.variables,
+      ...(hasExamples ? { examples: artifactPath(component.id, 'examples', pkg) } : {}),
+      ...(component.artifacts.constraints === undefined
+        ? {}
+        : { constraints: component.artifacts.constraints }),
+      ...(enhancement === undefined ? {} : { enhancement }),
+    };
     return { ...component, hasExamples, artifacts };
   });
 }
