@@ -5,7 +5,22 @@ import { dirname, join } from 'node:path';
 
 import { rejectionOf } from '@lostgradient/testing';
 
-import { buildCinderTokenReaders, buildTokenReaders } from './token-readers.ts';
+import { buildCinderTokenReaders, buildTokenReaders, joinTokenReaders } from './token-readers.ts';
+
+describe('joining family token readers', () => {
+  test('orders the declared results and rejects missing, duplicate and undeclared IDs', () => {
+    const first = { ids: ['z'], readers: { components: { z: ['--cinder-color'] } } };
+    const second = { ids: ['a'], readers: { components: { a: [] } } };
+    expect(joinTokenReaders([first, second]).components).toEqual({ a: [], z: ['--cinder-color'] });
+    expect(() => joinTokenReaders([first, first])).toThrow('Duplicate component id: z');
+    expect(() => joinTokenReaders([{ ids: ['a'], readers: { components: {} } }])).toThrow(
+      'Missing token readers: a',
+    );
+    expect(() => joinTokenReaders([{ ids: [], readers: { components: { a: [] } } }])).toThrow(
+      'Undeclared token readers: a',
+    );
+  });
+});
 
 const CINDER_ROOT = join(import.meta.dir, '../../../../components/core');
 const roots: string[] = [];
