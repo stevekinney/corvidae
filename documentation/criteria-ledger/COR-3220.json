@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3220",
+  "branch": "steve/cor-3220-operative-call-identity",
+  "checkedAt": "791d1479388b790ee6166151a1a2f4691b88f47c",
+  "briefVersion": "0335f6eaba3b",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "test 'keeps provider, model and call key from start to success and failure'"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "tests 'keeps every phase redacted when labels are disabled' and 'adopts the response model only when the start did not know one, and ignores malformed metadata'"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "tests 'does not let a failed generation or a duplicate terminal event leak into the next' and 'leaves an unfinished generation visible...'"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "test 'does not dispatch another generation when the exporter fails, backs up or closes'"
+    }
+  ]
+}
