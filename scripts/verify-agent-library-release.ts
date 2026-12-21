@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { catalog } from '../package.json';
 import { verifyInstalledBureauSdk } from '../packages/bureau-sdk/scripts/verify-installed.ts';
+import { verifyInstalledAnthropic } from '../packages/operative-anthropic/scripts/verify-installed.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import { withWorker } from '../testing/workerd/src/index.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
@@ -29,6 +30,7 @@ const library = z
     'hoard',
     'mcp',
     'operative',
+    'operative-anthropic',
     'operative-openai',
     'operative-openrouter',
     'storage',
@@ -535,6 +537,7 @@ try {
   // copy has its own error classes and its own loop, and a scenario would test the wrong one.
   if (
     library === 'operative' ||
+    library === 'operative-anthropic' ||
     library === 'operative-openai' ||
     library === 'operative-openrouter'
   ) {
@@ -1228,6 +1231,8 @@ try {
       await rm(peerConsumer, { recursive: true, force: true });
     }
     await reportRemovedEntryPoints(consumer, packageName, installed.exports);
+  } else if (library === 'operative-anthropic') {
+    await verifyInstalledAnthropic(consumer);
   } else if (library === 'operative') {
     const bunTestingEntries = new Set([
       '@lostgradient/operative/decision-testing',
