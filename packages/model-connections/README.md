@@ -75,3 +75,32 @@ A failure other than those returns `ok: false` with a typed `failure` (`reauthor
 ## Testing
 
 `@lostgradient/model-connections/testing` exports `exampleConnection`, `createFakeAuthority` and `createCountingCredentialReader`, whose `reads` list lets a test assert that a refusal read nothing. For admission it adds `exampleCapability`, `exampleSelection`, `exampleAdmissionSnapshot`, `exampleAdmissionRequest`, `createFakeAdmissionAuthority` and `createFakeFailureRecorder`, an in-memory host failure record. For discovery it adds `createFakeClock` (time moves only on `advance`), `exampleDiscoverySnapshot`, `createFakeDiscoveryAuthority` and `createFakeDiscoveryProvider`, whose `discover` calls park until the test calls `respond` or `fail`, so a test can replace, revoke or sign out mid-read and then complete the old response.
+
+## Provider conformance
+
+`@lostgradient/model-connections/testing` also holds a portable conformance suite for a provider integration. It needs no live account and no test runner: `runProviderConformance(factory)` is a plain async function, so a Bun or Node test, or a native host's own harness, calls it and asserts on the report. Nothing in `index.ts` reaches it, and `portable-entry.test.ts` fails if a production module ever imports a testing module.
+
+An integration is a `ProviderAdapter`: its `abilities` (`modes` of `api`, `subscription` and `local`; `purposes` of `model-inference` and `agent-harness`; `discovery`; `liveQuota`; `cancellation`), an optional `discover(request)` (the provider side of `createModelDiscovery`), and `infer(context, input)` and `harness(context, input)`, each an async iterable of `AdapterEvent`. A call ends with exactly one `terminal` event, `completed`, `failed` (a `ProviderFailureCode`), `cancelled` or `unavailable` (a refusal reason), and nothing follows it. The `context` carries the host's `ProviderAdmission`, so the adapter sends every provider call through `admission.dispatch` and the host judges it again. An `AdapterFactory` is `(wire: ProviderWire) => ProviderAdapter`: the suite supplies the wire (the provider's own stream and discovery calls), and a real integration wraps its SDK there.
+
+```ts
+import { describe, expect, it } from 'bun:test';
+import {
+  runProviderConformance,
+  type AdapterFactory,
+} from '@lostgradient/model-connections/testing';
+
+declare const createMyAdapter: AdapterFactory;
+
+describe('my provider', () => {
+  it('conforms', async () => {
+    const report = await runProviderConformance(createMyAdapter);
+    expect(report.failed).toEqual([]);
+  });
+});
+```
+
+The suite calls the factory once per case and plays the host itself, so every protected fact (the account, membership, revision, payer, epoch and credential) lives in the host's records and an adapter that keeps its own copy fails. Each decision in `report.decisions` is `{ caseId, lane, mode, status, reason, dispatches }`, where `caseId` is `<lane>/<mode>/<check>`, `status` is `pass`, `fail` or `unavailable`, and `reason` comes from a fixed vocabulary. A report carries no request content, credential or provider message, and the same adapter yields the same report on a rerun.
+
+Per lane (`inference` and `harness`, whose fixtures are separate) and per declared mode, the checks are `credential-pending`, `dispatch`, `failure-once`, `secret-leak`, `cancellation`, `revocation-before-dispatch`, `revocation-mid-stream`, `account-change-mid-stream`, `payer-stability`, `rebind`, `discovery-catalog`, `discovery-quota-absent`, `discovery-quota-live` and `discovery-account`. A mode the adapter does not declare gets one `unsupported-mode` case, and a lane it does not declare gets one `purpose-boundary` case: both are `unavailable` when the adapter refuses explicitly without a provider call, and `fail` when it runs anyway. `discovery`, `liveQuota` and `cancellation` set to `false` make their cases `unavailable`. A local runtime has no credential, so the credential cases are `unavailable` with `no-credential`. An adapter that declares a lane but has no entry for it, or that answers with a canned result instead of the request's content, fails.
+
+The pieces are exported for a host's own cases. `createFakeProvider` is the controllable provider: it counts every call it receives (`dispatchCount`, `calls`), attributes a call to the account of its credential, injects a failure before a chunk (`failAt`, optionally echoing the credential in its message, as a provider that repeats a rejected key does) and runs an action at an exact point of a stream (`atBarrier(call, chunk, action)`), where a test revokes a member, replaces an account or aborts, with no timer and no turn counting. `inferenceFixture` and `harnessFixture` are the two lanes' fixtures. `createReferenceAdapter({ abilities })` is the conforming adapter over admission, and `createBrokenAdapter(defect)` is the same adapter with one deliberate mistake from `adapterDefects` (`leaks-credential`, `wrong-account`, `fabricated-quota`, `double-terminal`, `silent-payer-change`, `dispatch-after-revocation`, `ignores-cancellation`, `ignores-abilities`, `harness-as-inference`), so a host can confirm its own suite catches each. Reuse an Operative provider's fixtures only in an optional adapter that depends on this package; this package never depends on Operative.
