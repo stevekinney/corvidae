@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3364",
+  "branch": "steve/iw-theme-budget-0935",
+  "checkedAt": "bbad8122539775397a55e505c0b2b2167eb0dace",
+  "briefVersion": "1d944012e118",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3364 AC1",
+      "status": "met-on-branch",
+      "evidence": "The 15 Cinder token-reader cases retained their names and 29 assertions. Eleven fast fixtures passed with 12 assertions. The four full-tree cases shared one real scan, passed with 17 assertions and ran by name in the complete isolated suite of 33 tests with 115 assertions. Both revisions verified 258 browser specs and 233 fixtures using the pinned historical inventory."
+    },
+    {
+      "id": "COR-3364 AC2",
+      "status": "met-on-branch",
+      "evidence": "Production at b9432d1291 is byte-identical to this revision. Two alternating base and candidate pairs in fresh Linux processes ran eight panel cases and 72 assertions each. Apply and Undo fell from 1.795 to 1.506 and from 1.926 to 1.465 seconds. Total process time fell from 84.719 to 71.205 seconds. At bbad812253 all 56 related tests passed with 298 assertions. Ordinary registered tests verified successful contrast bypasses restore work and failure still offers a restore. The hosted three-file selection executed all 44 cases."
+    },
+    {
+      "id": "COR-3364 AC3",
+      "status": "met-on-branch",
+      "evidence": "The two dev browser cases passed on exact 0c30292c9f and b9432d1291, including displayed values, keyboard focus, Apply and Undo. The Playground export freshly rendered 4,835 files for 245 components with 217 build tasks passing, 216 cached. Only regression registration changed afterward. The exact delivery head is subject to the production browser gate, pull request checks and authenticated Main before merge."
+    }
+  ]
+}
