@@ -1,4 +1,10 @@
+import {
+  ARCHETYPES_DIRECTORY,
+  GUIDANCE_DOCUMENT_PATHS,
+} from '@lostgradient/component-tooling/scripts/generate-guidance.ts';
 import { describe, expect, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 import { ComponentKnowledge } from './component-knowledge.ts';
 import { componentKnowledge } from './component-packages.ts';
@@ -9,7 +15,31 @@ import {
   type GuidanceDocuments,
   type TopicDefinition,
 } from './guidance-projection.ts';
-import { readArchetypeSources } from './write-knowledge-assets.ts';
+import { readArchetypeSources, readGuidanceDocuments } from './write-knowledge-assets.ts';
+
+test('a fresh guidance consumer reads saved documents and archetypes without metadata generation', async () => {
+  const scratch = join(import.meta.dir, '../../../../tmp/chef/cinder-g');
+  mkdirSync(scratch, { recursive: true });
+  const root = mkdtempSync(join(scratch, 'guidance-'));
+  try {
+    for (const path of Object.values(GUIDANCE_DOCUMENT_PATHS)) {
+      const file = join(root, path);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, 'Before');
+    }
+    const page = join(root, ARCHETYPES_DIRECTORY, 'browse.html');
+    mkdirSync(dirname(page), { recursive: true });
+    writeFileSync(page, '<p>Before</p>');
+    const first = await readGuidanceDocuments(root);
+    writeFileSync(join(root, GUIDANCE_DOCUMENT_PATHS['brand-book']), 'After');
+    writeFileSync(page, '<p>After</p>');
+    expect(first['brand-book']).toBe('Before');
+    expect((await readGuidanceDocuments(root))['brand-book']).toBe('After');
+    expect((await readArchetypeSources(root))['browse.html']).toBe('<p>After</p>');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 const component = (id: string, exportName: string) => ({
   id,
@@ -232,9 +262,8 @@ describe('projectTopic', () => {
 });
 
 describe('the shipped documents', () => {
-  // The topics point at sections of the real documents, which the build reads by package export.
+  // The topics point at sections of the real authored documents.
   test('every topic projects, and the text of each is the documents’ own', async () => {
-    const { readGuidanceDocuments } = await import('./write-knowledge-assets.ts');
     const real = await readGuidanceDocuments();
     const pages = await readArchetypeSources();
     const { index, topics } = projectGuidance(real, componentKnowledge(), pages);
