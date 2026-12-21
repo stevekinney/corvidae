@@ -7,6 +7,11 @@
  * of the audit log). Outside a capture both clocks are the real one, because the specifications
  * read what the host stamps against the real time.
  *
+ * Each clock is handed to what stamps with it, and the global `Date` is never moved: a host compares
+ * `Date` with the times of files, and one set back before its panels' sources were written stores no
+ * built panel, so every host in the process builds all of them again (`panel-build-cache.ts`,
+ * COR-3319).
+ *
  * @module capture-host-clock
  */
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -20,7 +25,7 @@ import { captureClock } from './capture-clock.ts';
  * How long before the sample world's "now" the fixture engine's clock starts, so the runs the
  * fixtures start at boot read as minutes old, and a seed that takes seconds stays inside one minute.
  */
-export const FIXTURE_ENGINE_LEAD_MILLISECONDS = 2 * 60_000;
+const FIXTURE_ENGINE_LEAD_MILLISECONDS = 2 * 60_000;
 
 /**
  * The fixture engine's clock: in a capture, the sample world's "now" less a lead, running forward in

@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
 import { SAMPLE_NOW_MILLISECONDS } from '~/fixtures/sample-now.ts';
-import { installCaptureDate, offsetDate } from './e2e/capture-date.ts';
 import {
   createCodexHostHome,
   createThawableClock,
@@ -48,28 +47,6 @@ describe('the end-to-end host clocks (COR-3148)', () => {
 });
 
 describe('the Chat host in a capture (COR-3319)', () => {
-  test('the capture Date moves every no-argument reading, whichever clock default reads it', () => {
-    const offset = 86_400_000;
-    const moved = offsetDate(Date, offset);
-    const before = Date.now();
-    expect(moved.now() - before).toBeGreaterThanOrEqual(offset);
-    expect(new moved().getTime() - before).toBeGreaterThanOrEqual(offset);
-    expect(new moved().toISOString().slice(0, 4)).toBe(
-      new Date(Date.now() + offset).toISOString().slice(0, 4),
-    );
-    expect(typeof moved()).toBe('string');
-    expect(new moved(5).getTime()).toBe(5);
-    expect(new moved('2026-11-02T10:46:00-06:00').getTime()).toBe(SAMPLE_NOW_MILLISECONDS);
-    expect(new moved() instanceof Date).toBe(true);
-    expect(moved.parse('2026-11-02T10:46:00-06:00')).toBe(SAMPLE_NOW_MILLISECONDS);
-  });
-
-  test('an ordinary run leaves the global Date alone', () => {
-    const original = globalThis.Date;
-    installCaptureDate(false);
-    expect(globalThis.Date).toBe(original);
-  });
-
   test('the Codex host folder is as long as the temporary one it replaces', async () => {
     const parent = await mkdtemp(join(tmpdir(), 'capture-host-clock-'));
     try {

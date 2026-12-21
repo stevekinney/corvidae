@@ -83,7 +83,6 @@ import {
   isBindCollision,
 } from './e2e-constants.ts';
 
-import { installCaptureDate } from './capture-date.ts';
 import { fixtureEngineClock, sampleWorldSeedClock } from './capture-host-clock.ts';
 import { withDeterministicRunIds } from './deterministic-run-ids.ts';
 import { createEchoAgents } from './echo-agent.ts';
@@ -112,10 +111,6 @@ import { seedVersionedRuns } from './versioned-run-seed.ts';
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
-
-// In a capture every clock the hosts stamp with reads the capture clock, so one transcript never
-// mixes "Today 10:44 AM" with a wall-clock date (COR-3319). Before anything starts a host.
-installCaptureDate();
 
 const source = readSourceInfo(PACKAGE_DIRECTORY);
 const startup = browserStartupDiagnostics(
