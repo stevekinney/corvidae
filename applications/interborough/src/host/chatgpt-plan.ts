@@ -48,18 +48,24 @@ import {
   type LoopbackListener,
   type LoopbackListenerOptions,
 } from '@lostgradient/chatgpt-sign-in/loopback-listener';
-import { parseModelConnection, type ModelConnection } from '@lostgradient/model-connections';
+import {
+  createMemoryDiscoveryCache,
+  createModelDiscovery,
+  DiscoveryFailure,
+  parseModelConnection,
+  type ModelConnection,
+} from '@lostgradient/model-connections';
 import {
   createChatgptAccountBridge,
   createMemoryAccountEpoch,
 } from '@lostgradient/model-connections/chatgpt-account';
 import {
-  OPENAI_REASONING_MODELS,
-  OpenAIPlanError,
   createOpenAIResponsesProvider,
   createOpenAIResponsesProviderStream,
   isOpenAIPlanError,
   listOpenAIPlanModels,
+  OPENAI_REASONING_MODELS,
+  OpenAIPlanError,
   openAIResponsesRows,
   resolveOpenAIEffort,
   type OpenAIPlanModel,
@@ -470,9 +476,12 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     epoch: createMemoryAccountEpoch(),
     facts: async () => ({ revoked: false, deploymentAvailable: await mayConnect() }),
     connection: () => Promise.resolve(describeConnection(connectionRevision + 1)),
-    // The list is not cached by discovery: the workflow's own check voids a list in flight.
-    invalidate: () => undefined,
-    discoveryScope: { workspace: scope.installation, principal: scope.owner, connectionId },
+    invalidate: (voided) => discovery.invalidate(voided),
+    discoveryScope: {
+      workspace: describeConnection(1).workspace,
+      principal: scope.owner,
+      connectionId,
+    },
   });
 
   /** Makes the host serve what changed, without making the caller wait for it. */
@@ -534,6 +543,46 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       });
     },
   });
+  /** The names the plan gave its models, which the shared catalog does not carry. */
+  const displayNames = new Map<string, string>();
+
+  // The shared discovery owns what is published: it asks the host's authority before the list and
+  // again when it arrives, and serves nothing fetched under an earlier epoch. The list itself is
+  // read through the account workflow, which renews the token and reads the pointer again.
+  const discovery = createModelDiscovery({
+    authority: bridge.discoveryAuthority(account),
+    provider: {
+      async discover() {
+        const listed = await account.refreshCatalog();
+        if (!listed.ok) throw new DiscoveryFailure('unreachable');
+        for (const model of listed.catalog) displayNames.set(model.slug, model.displayName);
+        return {
+          models: [...new Set(listed.catalog.map((model) => model.slug))].map((id) => ({
+            id,
+            capabilities: ['responses'],
+          })),
+          health: 'healthy',
+        };
+      },
+    },
+    cache: createMemoryDiscoveryCache(),
+    clock: { now },
+    // Every refresh asks the plan again: a person's refresh is never answered from memory.
+    freshForMilliseconds: 0,
+    quotaStaleAfterMilliseconds: 0,
+  });
+
+  /** One read of the plan's list under the host's current authority. */
+  function discover(): ReturnType<typeof discovery.read> {
+    const connection = describeConnection(connectionRevision + 1);
+    return discovery.read(connection, {
+      principal: scope.owner,
+      workspace: connection.workspace,
+      deployment: connection.audience,
+      operation: 'model.discover',
+    });
+  }
+
   /**
    * The list of models kept beside the credential, so the rows of the account that stopped working
    * come back after a restart. It is the host's record of its own, never read as authority.
@@ -623,13 +672,14 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
         ]);
         if (!decision.eligible) return;
       }
-      const result = await Promise.race([account.refreshCatalog(), aborted.promise]);
-      // The workflow reads the authority and the pointer again after the list arrives, so a list
-      // that straddled a sign-out, a reauthorization or another account is `ok: false`. Nothing is
-      // awaited between that answer and the assignment below.
+      const result = await Promise.race([discover(), aborted.promise]);
+      // A list that straddled a sign-out, a reauthorization or another account is `ok: false`.
+      // Nothing is awaited between that answer and the assignment below.
       if (!result.ok) return;
-      const seen = new Set<string>();
-      models = result.catalog.filter((model) => !seen.has(model.slug) && seen.add(model.slug));
+      models = result.catalog.models.map(({ id }) => ({
+        slug: id,
+        displayName: displayNames.get(id) ?? id,
+      }));
       freshness = new Date(now()).toISOString();
       if (subject !== undefined) await saveCatalog(subject, models, freshness);
     } catch {
