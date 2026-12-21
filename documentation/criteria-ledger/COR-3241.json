@@ -1,19 +1,19 @@
 {
   "issue": "COR-3241",
   "branch": "steve/cor-3241-codex-host-lifecycle",
-  "checkedAt": "4441e90cecd86daa805be74f3c1be6093cfd6002",
+  "checkedAt": "9d9d3968147dbc471c260d9574cb81b93f7b6e47",
   "briefVersion": "e318f2287620",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "host-executable.test.ts and host.integration.test.ts (fake binary logs only --version; missing or non-executable runs nothing; credential-free probe env with sentinel in process env; probe timeout on injected clock); host-catalog.test.ts (account, revision, release and billing mismatch each select nothing; stale refresh saves nothing; cap; snapshot)"
+      "evidence": "host-executable.test.ts and host.integration.test.ts (fake binary logs only --version; credential-free probe env; probe timeout on injected clock); host-catalog.test.ts (account, revision, release and billing mismatch each select nothing; stale refresh saves nothing)"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "host-lifecycle.test.ts (rotation refused under active turns, one lifecycle per home, settled-turn approval release by thread and turn, turn and item required); host-catalog.test.ts (abort during identify, abort during post-list identify, cancellation, shared flight); host-resume.test.ts; host.integration.test.ts (child exit, cancel, disconnect leave no child or home)"
+      "evidence": "host-lifecycle.test.ts (rotation refused under active turns, one lifecycle per home including an uncreated home beneath a symlinked parent, connections during a pending disconnect refused at admission, settled-turn approval release); host-catalog.test.ts (abort interleavings); host-resume.test.ts; host.integration.test.ts (child exit, cancel, disconnect leave no child or home)"
     },
     {
       "id": "AC3",
