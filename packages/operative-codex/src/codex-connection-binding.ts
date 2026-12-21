@@ -23,7 +23,7 @@ import {
 import type { CodexApprovalRouter } from './codex-approval-router.ts';
 
 /** What a request to the daemon may carry: the caller's way to stop waiting. */
-export type BoundCodexRequestOptions = RequestOptions;
+type BoundCodexRequestOptions = RequestOptions;
 
 /** A turn the runtime can follow, steer and stop: the part of `CodexTurn` a run reads. */
 export type BoundCodexTurn = Pick<
