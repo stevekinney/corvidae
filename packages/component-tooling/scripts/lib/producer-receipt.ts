@@ -105,10 +105,7 @@ export function producerReceiptFresh(
       inputs: captureProducerFiles(root, inputPaths, snapshot),
       outputs: captureProducerFiles(root, outputPaths, snapshot),
     };
-    return (
-      recorded === readFileSync(path, 'utf8') &&
-      JSON.stringify(JSON.parse(recorded)) === JSON.stringify(expected)
-    );
+    return recorded === readFileSync(path, 'utf8') && recorded === JSON.stringify(expected);
   } catch {
     return false;
   }

@@ -43,6 +43,7 @@ test('direct freshness verifies producer inputs and every generated sidecar by c
     }),
   );
   file('components/tokens/package.json', JSON.stringify({ name: '@lostgradient/tokens' }));
+  file('components/examples/package.json', JSON.stringify({ name: '@lostgradient/examples' }));
   file(
     'components/button/package.json',
     JSON.stringify({
@@ -51,6 +52,10 @@ test('direct freshness verifies producer inputs and every generated sidecar by c
     }),
   );
   const input = file('components/button/src/components/button/button.svelte', 'one');
+  const example = file(
+    'components/examples/src/components/button/examples/basic.example.svelte',
+    'example',
+  );
   const schema = file('components/button/.metadata/button/schema.json', 'schema');
   file('components/button/.metadata/components.json', '{}');
   file('components/core/.metadata/button/schema.json', 'schema');
@@ -85,9 +90,27 @@ test('direct freshness verifies producer inputs and every generated sidecar by c
   renameSync(input, `${input}.renamed`);
   expect(cinderGeneratedStaleness(core)).toContain('button');
   renameSync(`${input}.renamed`, input);
+  rmSync(input);
+  expect(cinderGeneratedStaleness(core)).toContain('button');
+  writeFileSync(input, 'one');
+  expect(cinderGeneratedStaleness(core)).toBeUndefined();
   rmSync(schema);
   expect(cinderGeneratedStaleness(core)).toContain('button');
   writeFileSync(schema, 'schema');
+  expect(cinderGeneratedStaleness(core)).toBeUndefined();
+  renameSync(example, join(dirname(example), 'renamed.example.svelte'));
+  expect(cinderGeneratedStaleness(core)).toContain('Cinder');
+  renameSync(join(dirname(example), 'renamed.example.svelte'), example);
+  rmSync(example);
+  expect(cinderGeneratedStaleness(core)).toContain('Cinder');
+  writeFileSync(example, 'example');
+  expect(cinderGeneratedStaleness(core)).toBeUndefined();
+  const addedExample = file(
+    'components/examples/src/components/button/examples/extra.example.svelte',
+    'new',
+  );
+  expect(cinderGeneratedStaleness(core)).toContain('Cinder');
+  rmSync(addedExample);
   expect(cinderGeneratedStaleness(core)).toBeUndefined();
   rmSync(producerReceiptPath(core));
   expect(cinderGeneratedStaleness(core)).toContain('Cinder');
