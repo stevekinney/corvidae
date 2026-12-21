@@ -305,40 +305,27 @@ type HostDecision =
       readonly record?: AdmissionRecord;
     };
 
-type HostDispatch<Value> =
-  | { readonly ok: true; readonly value: Value }
-  | {
-      readonly ok: false;
-      readonly explanation: SafeExplanation;
-      readonly reason: AdmissionReason | 'deployment' | 'provider-failure';
-      /** The error `run` threw, when the failure came from the call itself. Never sent to a browser. */
-      readonly thrown?: unknown;
-      /** The error the credential reader threw, when a denial was `credential-unavailable`. */
-      readonly credentialError?: unknown;
-    };
+/** A call refused before it ran. */
+type HostRefusal = {
+  readonly ok: false;
+  readonly explanation: SafeExplanation;
+  readonly reason: AdmissionReason | 'deployment';
+  /** The error the credential reader threw, when a denial was `credential-unavailable`. */
+  readonly credentialError?: unknown;
+};
 
 /** The adapter. See the module comment. */
 export type HostEligibility = {
   /** Whether the host can offer a person the sign-in of `connectionId` here (no selection yet). */
   canConnect(connectionId: string): Promise<boolean>;
-  /** The decision for status and catalog: the same judgement as {@link dispatch}, reading no credential. */
+  /** The decision for status and catalog: the same judgement as {@link bind}'s, reading no credential. */
   decide(connectionId: string, workload: HostWorkload, claims?: HostClaims): Promise<HostDecision>;
   /** Judge, read the credential and hand back its handle. Records nothing on a later failure. */
   admit(
     connectionId: string,
     workload: HostWorkload,
     claims?: HostClaims,
-  ): Promise<
-    | { readonly ok: true; readonly handle: ModelConnectionHandle }
-    | Extract<HostDispatch<never>, { ok: false }>
-  >;
-  /** Admit, run one call with the handle and record a failure durably. Never retries or switches. */
-  dispatch<Value>(
-    connectionId: string,
-    workload: HostWorkload,
-    run: (handle: ModelConnectionHandle) => Promise<Value>,
-    claims?: HostClaims,
-  ): Promise<HostDispatch<Value>>;
+  ): Promise<{ readonly ok: true; readonly handle: ModelConnectionHandle } | HostRefusal>;
   /**
    * The admission one call of the connection is dispatched through, with the descriptor and the
    * request it is judged under. It is for one call: the descriptor is the one the host holds now,
@@ -359,7 +346,7 @@ export type HostEligibility = {
         /** Why a request of this call was refused, unsent, for a cause that passes. */
         readonly passing: () => Passing | undefined;
       }
-    | Extract<HostDispatch<never>, { ok: false }>
+    | HostRefusal
   >;
   /** Records the person's explicit selection of the connection as it is now, numbered by the host. */
   select(connectionId: string): Promise<BillingSelection>;
@@ -656,43 +643,6 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
       const box = newCall();
       const result = await executionFor(box).admit(built.connection, built.request);
       if (result.ok) return { ok: true, handle: result.handle };
-      const reason = denialReason(result.record);
-      return {
-        ok: false,
-        ...refusal(reason),
-        ...(reason === 'credential-unavailable' && box.error !== undefined
-          ? { credentialError: box.error }
-          : {}),
-      };
-    },
-    async dispatch(connectionId, workload, run, claims) {
-      const built = await requestFor(connectionId, workload, claims);
-      if ('denied' in built) return { ok: false, ...refusal(built.denied) };
-      let thrown: unknown;
-      let threw = false;
-      const box = newCall();
-      const result = await executionFor(box).dispatch(
-        built.connection,
-        built.request,
-        async (handle) => {
-          try {
-            return await run(handle);
-          } catch (error) {
-            threw = true;
-            thrown = error;
-            throw error;
-          }
-        },
-      );
-      if (result.ok) return { ok: true, value: result.value };
-      if (result.record.outcome === 'failed') {
-        return {
-          ok: false,
-          explanation: 'unavailable',
-          reason: 'provider-failure',
-          ...(threw ? { thrown } : {}),
-        };
-      }
       const reason = denialReason(result.record);
       return {
         ok: false,

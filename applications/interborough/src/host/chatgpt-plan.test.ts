@@ -29,6 +29,7 @@ import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import { CHATGPT_CONNECTION_ID, createChatgptPlan } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
 import { homeCredentialsOver, TEST_OWNER } from './home-credentials.test-support.ts';
+import { callBound } from './host-eligibility.test-support.ts';
 import { createCredentialEligibilityStore, type HostWorkload } from './host-eligibility.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
@@ -1236,7 +1237,7 @@ async function spendElsewhere(h: Awaited<ReturnType<typeof createHarness>>): Pro
     { account: () => accountId, revision: () => 0, readCredential: async () => 'unused' },
     CHATGPT_CONNECTION_ID,
   );
-  await other.dispatch(CHATGPT_CONNECTION_ID, 'direct', async () => {
+  await callBound(other, CHATGPT_CONNECTION_ID, 'direct', async () => {
     throw new Error('the other process failed');
   });
 }
