@@ -73,7 +73,9 @@ export async function analyzeComponent(
         control: info?.control ?? { kind: 'unknown', rawType: '?' },
         bindable: prop.bindable,
         optional: info?.optional ?? false,
-        ...(prop.defaultValue !== undefined ? { defaultValue: prop.defaultValue } : {}),
+        ...(prop.defaultProvenance === 'static' && prop.defaultValue !== undefined
+          ? { defaultValue: prop.defaultValue }
+          : {}),
         ...(info?.description !== undefined ? { description: info.description } : {}),
       };
     });

@@ -24,6 +24,7 @@ const resultSchema = z.object({
             'bindable-empty',
           ]),
           defaultValue: z.unknown().optional(),
+          defaultExpression: z.string().optional(),
         }),
       ),
       dependencies: z.array(

@@ -15,6 +15,7 @@ export type RawPropEntry = {
    */
   localName: string | undefined;
   defaultValue?: unknown;
+  defaultExpression?: string;
   bindable: boolean;
 };
 
@@ -241,11 +242,20 @@ export function extractPropsFromSvelteAst(source: string): RawPropEntry[] {
 
         if (value.type === 'AssignmentPattern') {
           const parsed = parseDefaultExpression(value.right, source);
+          const provenance = defaultProvenance(value.right, parsed);
+          const { start, end } = value.right as Expression & { start: number; end: number };
           entries.push({
             name: rawName,
             localName,
-            ...parsed,
-            defaultProvenance: defaultProvenance(value.right, parsed),
+            bindable: parsed.bindable,
+            defaultValue:
+              provenance === 'static' || provenance === 'bindable-empty'
+                ? parsed.defaultValue
+                : undefined,
+            ...(provenance === 'raw-expression' || provenance === 'contextual'
+              ? { defaultExpression: source.slice(start, end) }
+              : {}),
+            defaultProvenance: provenance,
           });
         } else {
           // No default value

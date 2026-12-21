@@ -60,7 +60,8 @@ describe('Svelte prop bindings', () => {
         name: 'complex',
         defaultProvenance: 'raw-expression',
         localName: 'complex',
-        defaultValue: '{ x: variable }',
+        defaultValue: undefined,
+        defaultExpression: '{ x: variable }',
         bindable: false,
       },
       {
@@ -68,6 +69,7 @@ describe('Svelte prop bindings', () => {
         defaultProvenance: 'contextual',
         localName: 'unresolved',
         defaultValue: undefined,
+        defaultExpression: 'variable',
         bindable: false,
       },
     ]);

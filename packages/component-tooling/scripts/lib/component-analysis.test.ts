@@ -64,7 +64,10 @@ test('analyzes bindings, imported types, documentation and source dependencies',
 
 test('produces schema and playground projections with private default provenance', async () => {
   const file = join(directory, 'example.svelte');
-  await writeFile(file, `<script lang="ts">let { size = 1, onSelect, callbacks } = $props();</script>`);
+  await writeFile(
+    file,
+    `<script lang="ts">let { size = 1, onSelect, callbacks } = $props();</script>`,
+  );
   await writeFile(
     join(directory, 'example.types.ts'),
     `export type ExampleProps = {
@@ -97,4 +100,42 @@ test('produces schema and playground projections with private default provenance
     rawType: 'Array<() => void>',
   });
   expect(JSON.parse(JSON.stringify(result.facts))).toBeDefined();
+});
+
+test('does not project dynamic expressions as literal defaults', async () => {
+  const file = join(directory, 'dynamic.svelte');
+  await writeFile(
+    file,
+    `<script>let { value = $bindable([initial]), options = { key: initial }, nested = { list: [initial] }, staticList = ['a', 'b'], bound = $bindable([1, 2]) } = $props();</script>`,
+  );
+  await writeFile(
+    join(directory, 'dynamic.types.ts'),
+    `export type DynamicProps = {
+    value?: string[]; options?: object; nested?: object; staticList?: string[]; bound?: number[];
+  };`,
+  );
+  const result = await analyzeSharedComponent({
+    filePath: file,
+    repositoryRoot,
+    importPath: '@example',
+  });
+  for (const name of ['value', 'options', 'nested']) {
+    expect(result.playground.props.find((prop) => prop.name === name)).not.toHaveProperty(
+      'defaultValue',
+    );
+    expect(result.facts.bindings.find((prop) => prop.name === name)?.defaultProvenance).toBe(
+      'raw-expression',
+    );
+  }
+  expect(result.facts.bindings.find((prop) => prop.name === 'value')?.defaultExpression).toBe(
+    '$bindable([initial])',
+  );
+  expect(result.facts.bindings.find((prop) => prop.name === 'value')?.defaultValue).toBeUndefined();
+  expect(result.playground.props.find((prop) => prop.name === 'staticList')?.defaultValue).toEqual([
+    'a',
+    'b',
+  ]);
+  expect(result.playground.props.find((prop) => prop.name === 'bound')?.defaultValue).toEqual([
+    1, 2,
+  ]);
 });
