@@ -1,6 +1,6 @@
 import { $ } from 'bun';
 import { join, resolve } from 'node:path';
-import { devDependencies } from '../package.json';
+import { peerDependencies } from '../package.json';
 
 /** Verify the injected-client path without the optional SDK, then install it for the default client. */
 export async function verifyInstalledAnthropic(consumer: string): Promise<void> {
@@ -51,7 +51,7 @@ export async function verifyInstalledAnthropic(consumer: string): Promise<void> 
     throw new Error(bundle.logs.map((log) => log.message).join('\n'));
   }
 
-  const sdk = '@anthropic-ai/sdk@' + devDependencies['@anthropic-ai/sdk'];
+  const sdk = '@anthropic-ai/sdk@' + peerDependencies['@anthropic-ai/sdk'];
   await $`npm install --ignore-scripts --no-audit --no-fund ${sdk}`.cwd(consumer);
   const defaultClient = join(consumer, 'default-client.mjs');
   await Bun.write(
