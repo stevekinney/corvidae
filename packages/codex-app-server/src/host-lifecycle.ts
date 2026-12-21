@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs';
-import { resolve as resolvePath } from 'node:path';
+import { basename, dirname, resolve as resolvePath } from 'node:path';
 
 import type { ApprovalContext, CodexApprovalHandlers } from './approvals.ts';
 import { CodexHostUnavailableError } from './errors.ts';
@@ -74,12 +74,24 @@ export interface CodexHostLifecycle<Client extends CodexLifecycleClient> {
 /** The homes with a live lifecycle in this process. */
 const claimedHomes = new Set<string>();
 
+/**
+ * The real path of `home`, which may not exist yet: the nearest existing ancestor is resolved
+ * through its symlinks and the missing components are appended, so every spelling of one home
+ * gives one answer.
+ */
 function realHome(home: string): string {
   const absolute = resolvePath(home);
-  try {
-    return realpathSync(absolute);
-  } catch {
-    return absolute;
+  const missing: string[] = [];
+  let ancestor = absolute;
+  for (;;) {
+    try {
+      return resolvePath(realpathSync(ancestor), ...missing);
+    } catch {
+      const parent = dirname(ancestor);
+      if (parent === ancestor) return absolute;
+      missing.unshift(basename(ancestor));
+      ancestor = parent;
+    }
   }
 }
 
@@ -120,6 +132,13 @@ export function createCodexHostLifecycle<Client extends CodexLifecycleClient>(
     },
     connect(request = {}) {
       const { billedTo, account, reattach = false } = request;
+      // Refused at admission, so a request made during a disconnect never queues behind it and
+      // outlives it. The check below still covers work that was queued before the disconnect began.
+      if (disposed || disconnecting > 0) {
+        return Promise.reject(
+          new CodexHostUnavailableError('disconnecting', 'Codex is disconnecting.'),
+        );
+      }
       return enqueue(async () => {
         if (disposed || disconnecting > 0) {
           throw new CodexHostUnavailableError('disconnecting', 'Codex is disconnecting.');

@@ -197,6 +197,18 @@ test('disconnect waits for a connection under way, and a failed stop still ends 
   await lifecycle.connect();
 });
 
+test('connections requested while a disconnect is pending are all refused, and none starts a client', async () => {
+  const { lifecycle, calls } = lifecycleFixture();
+  const stopping = lifecycle.disconnect(async () => undefined);
+  const first = rejectionOf(lifecycle.connect());
+  const second = rejectionOf(lifecycle.connect());
+  expect(((await first) as CodexHostUnavailableError).reason).toBe('disconnecting');
+  expect(((await second) as CodexHostUnavailableError).reason).toBe('disconnecting');
+  await stopping;
+  expect(calls).toHaveLength(0);
+  expect(lifecycle.liveConnections).toBe(0);
+});
+
 function turnOf(threadId: string, id: string) {
   const result = Promise.withResolvers<unknown>();
   const turn: CodexTrackableTurn & { finish(value: unknown): void; lose(): void } = {
@@ -485,6 +497,30 @@ test('rotating under a tracked turn never restarts the daemon: it is refused unt
   expect(calls.map((call) => call.mode)).toEqual(['start', 'reattach']);
   turns.abandon();
   expect(await tracked.settled).toEqual({ kind: 'ended', reason: 'abandoned' });
+});
+
+test('an uncreated home beneath a symlinked directory has one identity under every spelling', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'codex-home-parent-'));
+  const alias = `${root}-alias`;
+  try {
+    await symlink(root, alias);
+    const first = lifecycleFixture(undefined, join(root, 'new-home', 'nested'));
+    const refused = (() => {
+      try {
+        lifecycleFixture(undefined, join(alias, 'new-home', 'nested'));
+      } catch (error) {
+        return error;
+      }
+      throw new Error('Expected the second lifecycle to be refused.');
+    })();
+    expect((refused as CodexHostUnavailableError).reason).toBe('home-in-use');
+    await first.lifecycle.connect();
+    expect(first.calls[0]?.home).toBe(join(await realpath(root), 'new-home', 'nested'));
+    first.lifecycle.dispose();
+  } finally {
+    await rm(alias, { force: true });
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test('a second live lifecycle on the same home is refused until the first is disposed', async () => {
