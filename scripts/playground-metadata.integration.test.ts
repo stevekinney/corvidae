@@ -9,15 +9,16 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { preparePlaygroundMetadata } from '../testing/testing/src/browser/playground-metadata.ts';
 import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
 
-async function checkIsolatedRepository(remoteUrl: string): Promise<void> {
-  const root = mkdtempSync(join(tmpdir(), 'playground-metadata-'));
+async function checkIsolatedRepository(remoteUrl: string, commands: string[]): Promise<void> {
+  const scratch = resolve(import.meta.dirname, '../tmp/chef/cinder-g');
+  mkdirSync(scratch, { recursive: true });
+  const root = mkdtempSync(join(scratch, 'playground-metadata-'));
   try {
     const terminal = join(root, 'packages/terminal');
     const playground = join(root, 'packages/playground');
@@ -62,6 +63,13 @@ async function checkIsolatedRepository(remoteUrl: string): Promise<void> {
       join(terminal, 'generate.ts'),
       "import { mkdirSync, appendFileSync, writeFileSync } from 'node:fs'; mkdirSync('.metadata', { recursive: true }); writeFileSync('.metadata/components.json', '{}'); appendFileSync('../../runs', 'run\\n');\n",
     );
+    mkdirSync(join(playground, 'src'), { recursive: true });
+    mkdirSync(join(playground, 'scripts'), { recursive: true });
+    const verifyMetadata =
+      "import { existsSync } from 'node:fs'; if (!existsSync('../terminal/.metadata/components.json')) throw new Error('metadata missing'); console.log('metadata ready');\n";
+    writeFileSync(join(playground, 'src/playground-server.ts'), verifyMetadata);
+    writeFileSync(join(playground, 'scripts/static-export.ts'), verifyMetadata);
+    writeFileSync(join(playground, 'scripts/serve-static-export.ts'), verifyMetadata);
     const installed = await runWithHangGuard(['bun', 'install', '--offline'], { cwd: root });
     expect(installed.exitCode, installed.stderr.toString()).toBe(0);
     // Reuse this checkout's installed Turbo, including its platform binary, without a network install.
@@ -81,6 +89,18 @@ async function checkIsolatedRepository(remoteUrl: string): Promise<void> {
       TURBO_CACHE_DIR: join(root, '.turbo/cache'),
     };
     expect(existsSync(manifest)).toBe(false);
+    for (const command of commands) {
+      rmSync(join(terminal, '.metadata'), { recursive: true });
+      const launched = await runWithHangGuard(['sh', '-c', command], {
+        cwd: playground,
+        env: environment,
+        outputIsProgress: true,
+      });
+      expect(launched.exitCode, launched.stderr.toString()).toBe(0);
+      expect(launched.stdout.toString()).toContain('metadata ready');
+      expect(existsSync(manifest)).toBe(true);
+    }
+    rmSync(join(terminal, '.metadata'), { recursive: true });
     await preparePlaygroundMetadata(root, environment);
     expect(existsSync(manifest)).toBe(true);
     rmSync(join(terminal, '.metadata'), { recursive: true });
@@ -93,6 +113,25 @@ async function checkIsolatedRepository(remoteUrl: string): Promise<void> {
 }
 
 const coldAndRepeated = await outcomeOf(async () => {
+  const configuration = await runWithHangGuard(
+    [
+      process.execPath,
+      '-e',
+      "const { default: config } = await import('./playwright.config.ts'); console.log(JSON.stringify(config.webServer))",
+    ],
+    {
+      cwd: resolve(import.meta.dirname, '../applications/playground'),
+      env: { ...process.env, PLAYGROUND_BROWSER_STATIC: '1', PLAYGROUND_BROWSER_REUSE: '1' },
+    },
+  );
+  expect(configuration.exitCode, configuration.stderr.toString()).toBe(0);
+  const servers = JSON.parse(configuration.stdout.toString()) as {
+    command: string;
+    reuseExistingServer: boolean;
+  }[];
+  expect(servers).toHaveLength(2);
+  expect(servers.every((server) => server.reuseExistingServer)).toBe(true);
+  const commands = servers.map((server) => server.command);
   const remoteRequests: string[] = [];
   const remote = Bun.serve({
     port: 0,
@@ -103,8 +142,8 @@ const coldAndRepeated = await outcomeOf(async () => {
     },
   });
   try {
-    await checkIsolatedRepository(remote.url.origin);
-    await checkIsolatedRepository(remote.url.origin);
+    await checkIsolatedRepository(remote.url.origin, commands);
+    await checkIsolatedRepository(remote.url.origin, commands);
     expect(remoteRequests).toEqual([]);
   } finally {
     await remote.stop(true);
