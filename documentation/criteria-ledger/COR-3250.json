@@ -1,24 +1,24 @@
 {
   "issue": "COR-3250",
   "branch": "steve/cor-3250-responses-connection",
-  "checkedAt": "3d32143d47f0685b5c943544274e6a5521a9ab8c",
+  "checkedAt": "fc19952488066c61723c72e9c72b2e9ced9c3948",
   "briefVersion": "cdda11612fa0",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/operative-openai/test/connection.test.ts AC1 block"
+      "evidence": "connection.test.ts AC1 blocks, incl. revision, billing and read-2 refresh between admission and send"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "connection.test.ts AC2 block"
+      "evidence": "connection.test.ts AC2 blocks, incl. cross-payer scenarios, stop boundary table and agent retry regression"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "connection.test.ts AC3 block"
+      "evidence": "connection.test.ts AC3 blocks, incl. rotated-token redaction"
     }
   ]
 }
