@@ -38,6 +38,10 @@ const exports = Object.fromEntries<PublishedExport>(
 );
 const dependencyVersions = new Map(Object.entries(repositoryManifest.catalog));
 const bundledMathPlugins = ['remark-math', 'rehype-katex'] as const;
+// These imports remain external in the release and must resolve from the
+// Markdown workspace before we publish a package that depends on them.
+import.meta.resolve('katex');
+import.meta.resolve('hast-util-from-html-isomorphic');
 // remarkjs/remark-math, LICENSE: remark-math@6.0.0 commit
 // d5d0660b150810a535bbb07eac6cc96a4510aa24 and rehype-katex@7.0.1 commit
 // 88a9497e1ede93b958237c85edbf5651faeca7af contain this identical license.
