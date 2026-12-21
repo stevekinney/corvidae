@@ -45,7 +45,7 @@
        make every crumb a 19.5px box whose centre sits on a half pixel beside the selector. */
     line-height: 1.25rem;
     color: var(--cinder-text-muted);
-    /* A long trail never wraps to a second row: earlier ancestors fold into the "…" menu
+    /* By default the trail stays on one row: earlier ancestors fold into the "…" menu
      (`maxVisible`), and what is left clips with an ellipsis. */
     overflow: hidden;
     white-space: nowrap;
@@ -197,6 +197,48 @@
     white-space: nowrap;
   }
 
+  .cinder-breadcrumbs[data-cinder-overflow='wrap'] {
+    min-inline-size: 0;
+  }
+
+  .cinder-breadcrumbs[data-cinder-overflow='wrap'] .cinder-breadcrumbs__list {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  /* Keep the separator with its crumb. A label wider than a line can break within the item. */
+  .cinder-breadcrumbs[data-cinder-overflow='wrap'] .cinder-breadcrumbs__item {
+    flex: 0 0 auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .cinder-breadcrumbs[data-cinder-overflow='wrap']
+    :is(
+      .cinder-breadcrumbs__link,
+      .cinder-breadcrumbs__current,
+      .cinder-breadcrumbs__trigger-label
+    ) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+
+  .cinder-breadcrumbs[data-cinder-overflow='wrap'] .cinder-breadcrumbs__trigger {
+    max-inline-size: 100%;
+    padding-block: var(--cinder-space-1-5);
+  }
+
+  .cinder-breadcrumbs[data-cinder-overflow='wrap'] .cinder-breadcrumbs__trigger-label {
+    display: block;
+    -webkit-line-clamp: none;
+    line-clamp: none;
+    text-box: normal;
+    padding-block: 0;
+    margin-block: 0;
+    text-align: start;
+  }
+
   /* The label is centred as a line box, and a line box is not centred on its capitals: Chromium
    * rounds a font's ascent and descent to whole pixels and floors the half-leading of a line whose
    * height is not a whole number of pixels (here 1.15 of 14px, 16.1px), so the capitals stood
@@ -250,6 +292,11 @@
      truncates itself), and the list gains room inside its clip with padding that a matching
      negative margin gives back, so the trail's layout does not move. */
   @media (any-pointer: coarse) {
+    .cinder-breadcrumbs[data-cinder-overflow='wrap'] .cinder-breadcrumbs__list {
+      /* Neighboring rows leave room for the extended hit areas of both links. */
+      row-gap: max(var(--cinder-space-2), calc(2 * var(--_cinder-breadcrumbs-hit-overhang, 0px)));
+    }
+
     .cinder-breadcrumbs__trigger {
       position: relative;
       overflow: visible;
