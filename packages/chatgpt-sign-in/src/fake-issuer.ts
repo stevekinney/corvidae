@@ -3,7 +3,7 @@ import { encodeBase64Url } from './encoding.ts';
 const issuer = 'https://auth.openai.com';
 const encoder = new TextEncoder();
 
-interface RecordedRequest {
+export interface RecordedRequest {
   url: string;
   form: URLSearchParams;
 }

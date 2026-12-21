@@ -5582,6 +5582,7 @@
       },
       "devDependencies": {
         "@lostgradient/bungalow": "workspace:*",
+        "@lostgradient/chatgpt-sign-in": "workspace:*",
         "@lostgradient/credentials": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
