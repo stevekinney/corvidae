@@ -120,6 +120,44 @@ describe('conformance over a real local home (AC2)', () => {
     expect(report.passed).toContain('write-refused-before-mutation');
   });
 
+  test('two stores over one handle, each past its read of one revision, cannot both commit', async () => {
+    const home = await homes.open(homes.root());
+    const name = 'sealed-credential-adapter-race';
+    await home.deploymentSecrets.write(name, 'seed');
+    const gate = (() => {
+      let release!: () => void;
+      const promise = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return { promise, release };
+    })();
+    // Every read parks after it has looked, until both writers have been started.
+    const parked: BungalowCredentialHome = {
+      ...home,
+      deploymentSecrets: {
+        writable: home.deploymentSecrets.writable,
+        write: (key, value) => home.deploymentSecrets.write(key, value),
+        read: async (key) => {
+          const text = await home.deploymentSecrets.read(key);
+          await gate.promise;
+          return text;
+        },
+      },
+    };
+    const first = createBungalowRecordStore(parked);
+    const second = createBungalowRecordStore(parked);
+    const revision = (await createBungalowRecordStore(home).read(name))?.revision ?? '';
+
+    const attempts = [first.write(name, 'left', revision), second.write(name, 'right', revision)];
+    gate.release();
+    const outcomes = await Promise.all(attempts);
+
+    expect(outcomes.filter((outcome) => outcome.outcome === 'committed')).toHaveLength(1);
+    expect(outcomes.filter((outcome) => outcome.outcome === 'conflict')).toHaveLength(1);
+    const stored = await home.deploymentSecrets.read(name);
+    expect(stored).toBe(outcomes[0]?.outcome === 'committed' ? 'left' : 'right');
+  });
+
   test('a local home on a shared machine, or with unwritable secrets, is not versioned', async () => {
     const home = await homes.open(homes.root());
     const shared = {
