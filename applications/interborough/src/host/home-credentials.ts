@@ -36,12 +36,24 @@ import {
   createConnectionRegistry,
   createSignInCredentialStore,
   type ConnectionRegistry,
+  type ConnectionSource,
+  type RegisteredConnection,
 } from '@lostgradient/model-connections/sign-in-store';
 
 import { createWorkspaceSecrets, type SecretHome } from './workspace-secrets.ts';
 
 /** The raw keys an older record of this home can be under, beside the signed-in client's. */
 const ACCOUNT_POINTER_KEY = 'chatgpt-account';
+
+/** The ChatGPT plan as a source of the connection registry. */
+export const PLAN_CONNECTION_SOURCE = {
+  provider: 'chatgpt',
+  kind: 'plan',
+  reference: ACCOUNT_POINTER_KEY,
+} as const satisfies ConnectionSource;
+
+/** A provider that may hold a key of the home, as the provider catalog names it. */
+type KeyedProvider = { readonly name: string; readonly secretKey: string | undefined };
 const OLDER_RECORD_KEYS = [ACCOUNT_POINTER_KEY, 'chatgpt-sign-in-host', 'eligibility-state'];
 
 /** How many times a removal that lost the configuration to another write is tried. */
@@ -72,6 +84,15 @@ export type HomeCredentials = {
    * a removal that was interrupted, and rejects when an older record is still readable.
    */
   removeSupersededRecords(): Promise<void>;
+  /**
+   * Makes the registry name what the home holds now: the plan once an account has signed in, and
+   * each provider key that is stored. A source the home does not hold loses its entry. It answers
+   * the connections held, and the providers whose entry could not be read or written.
+   */
+  reconcileConnections(providers: readonly KeyedProvider[]): Promise<{
+    readonly connections: readonly RegisteredConnection[];
+    readonly failed: readonly string[];
+  }>;
 };
 
 /** Empties one older secret the way the older store removed it, and confirms it reads as gone. */
@@ -115,8 +136,51 @@ export function createHomeCredentials(options: HomeCredentialsOptions): HomeCred
     },
     ...now,
   });
+  const registry = createConnectionRegistry({
+    store: createSealedCredentialStore({ records, keys, workspaceId, ...now }),
+    workspaceId,
+    ownerId,
+    audience,
+  });
+  const secrets = createWorkspaceSecrets(bungalow);
   return {
     signInStore,
+    registry,
+    async reconcileConnections(providers) {
+      const sources = [
+        {
+          source: PLAN_CONNECTION_SOURCE,
+          held: async () => (await signInStore.read(ACCOUNT_POINTER_KEY)) !== undefined,
+        },
+        ...providers.flatMap(({ name, secretKey }) =>
+          secretKey === undefined
+            ? []
+            : [
+                {
+                  source: { provider: name, kind: 'api-key', reference: secretKey } as const,
+                  // An empty secret is how a key is removed.
+                  held: async () => ((await secrets.read(secretKey)) ?? '') !== '',
+                },
+              ],
+        ),
+      ];
+      const connections: RegisteredConnection[] = [];
+      const failed: string[] = [];
+      for (const { source, held } of sources) {
+        let holds = false;
+        try {
+          holds = await held();
+          if (holds) connections.push((await registry.ensure(source)).connection);
+          else await registry.remove(source);
+        } catch {
+          // The error may name a secret's value: only the provider is reported.
+          failed.push(source.provider);
+          // The identifier is derived, so a held source has it whether or not it was written.
+          if (holds) connections.push({ ...source, id: registry.idOf(source) });
+        }
+      }
+      return { connections, failed };
+    },
     async removeSupersededRecords() {
       const pointer = (await signInStore.read(ACCOUNT_POINTER_KEY))?.value;
       const client: unknown =
@@ -130,11 +194,5 @@ export function createHomeCredentials(options: HomeCredentialsOptions): HomeCred
           : OLDER_RECORD_KEYS;
       for (const key of keysToRemove) await signInStore.removeSupersededLegacy(key);
     },
-    registry: createConnectionRegistry({
-      store: createSealedCredentialStore({ records, keys, workspaceId, ...now }),
-      workspaceId,
-      ownerId,
-      audience,
-    }),
   };
 }

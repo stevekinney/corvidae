@@ -24,7 +24,8 @@
  * holds nothing the sources cannot give again, so it is replaced by the next write; a record of a
  * newer version is never replaced.
  *
- * One conditional write adds an entry. A home that cannot write (remote, shared, read-only) still
+ * One conditional write adds an entry, and one removes the entry of a source the home no longer
+ * holds. A home that cannot write (remote, shared, read-only) still
  * has every identifier, unpersisted.
  *
  * @module connection-registry
@@ -198,6 +199,12 @@ export type ConnectionRegistry = {
    * calling again adds the entry once.
    */
   ensure(source: ConnectionSource): Promise<EnsuredConnection>;
+  /**
+   * Removes the entry of a source the home no longer holds, with one conditional write. It does
+   * nothing when the record lacks it, and leaves a record of a newer version and a home that cannot
+   * write as they are. Registering the source again gives the same identifier.
+   */
+  remove(source: ConnectionSource): Promise<void>;
   /** The descriptor of a connection at the revision the host holds now. */
   describe(connection: RegisteredConnection, revision: number): ModelConnection;
 };
@@ -224,6 +231,28 @@ export function createConnectionRegistry(options: ConnectionRegistryOptions): Co
 
   const idOf = (source: ConnectionSource) => connectionIdOf(workspaceId, ownerId, source);
 
+  /** Writes `entries` over `revision`: `false` for a lost race, `undefined` when it cannot write. */
+  async function replace(
+    entries: readonly RegisteredConnection[],
+    revision: string | undefined,
+  ): Promise<boolean | undefined> {
+    try {
+      const written = await store.write(
+        key,
+        { version: CONNECTION_REGISTRY_VERSION, entries },
+        revision,
+      );
+      return written.ok;
+    } catch (error) {
+      if (
+        error instanceof CredentialStoreError &&
+        (error.code === 'read-only' || error.code === 'unversioned')
+      )
+        return undefined;
+      throw error;
+    }
+  }
+
   return {
     idOf,
     async list() {
@@ -247,21 +276,18 @@ export function createConnectionRegistry(options: ConnectionRegistryOptions): Co
         const entries = [...current.entries, wanted].toSorted((left, right) =>
           left.id < right.id ? -1 : 1,
         );
-        try {
-          const written = await store.write(
-            key,
-            { version: CONNECTION_REGISTRY_VERSION, entries },
-            current.revision,
-          );
-          if (written.ok) return { connection: wanted, persisted: true };
-        } catch (error) {
-          if (
-            error instanceof CredentialStoreError &&
-            (error.code === 'read-only' || error.code === 'unversioned')
-          )
-            return { connection: wanted, persisted: false };
-          throw error;
-        }
+        const written = await replace(entries, current.revision);
+        if (written !== false) return { connection: wanted, persisted: written === true };
+      }
+      throw new CredentialStoreError('unversioned');
+    },
+    async remove(source) {
+      const id = idOf(source);
+      for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt += 1) {
+        const current = await load();
+        const entries = current.entries.filter((entry) => entry.id !== id);
+        if (entries.length === current.entries.length) return;
+        if ((await replace(entries, current.revision)) !== false) return;
       }
       throw new CredentialStoreError('unversioned');
     },

@@ -23,21 +23,24 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createToolbox } from 'armorer';
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 
 import { startLoopbackListener } from '@lostgradient/chatgpt-sign-in/loopback-listener';
 
 import { answerEncryptionKeys } from './answer-encryption.ts';
+import { CHATGPT_CONNECTION_ID } from './chatgpt-plan.ts';
 import { createHomeCredentials } from './home-credentials.ts';
 import { startHost, type Host } from './host.ts';
 import {
   ACCOUNT,
   checkSeededHome,
   HOME_IDENTITY,
+  HOME_KEY,
   SAVED_MODEL,
   savedAgentFile,
+  sealedText,
   secretNameOf,
   SENTINELS,
   STORE_KEYS,
@@ -443,7 +446,7 @@ const REGISTRY_NAME = credentialSecretName({
   connectionId: 'registry',
 });
 
-/** The connections the home's registry names, read with the home's own keys. */
+/** The connections the registry of a closed home names, read with the home's own keys. */
 async function registeredConnections(directory: string) {
   const bungalow = await openBungalow({
     name: 'interborough',
@@ -458,6 +461,22 @@ async function registeredConnections(directory: string) {
   const connections = await registry.list();
   bungalow.close();
   return connections;
+}
+
+/** Connects or disconnects the openai key through the host's own route. */
+async function changeKey(host: Host, method: 'PUT' | 'DELETE', body: object = {}): Promise<void> {
+  const snapshot = await (await fetch(new URL('/host/providers', host.url))).json();
+  const answer = await fetch(new URL('/host/providers/openai', host.url), {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      ...body,
+      operationId: `key-${method}-${Bun.randomUUIDv7()}`,
+      expectedRevision: (snapshot as { configurationRevision: string | null })
+        .configurationRevision,
+    }),
+  });
+  expect(answer.status).toBe(200);
 }
 
 /** The files added to the home since `before`, after asserting that none of those changed. */
@@ -497,11 +516,13 @@ const NO_ONE: Pick<Capture, 'signedIn' | 'denied' | 'planUse' | 'account'> = {
 };
 
 describe('a home with a granted plan and an API key', () => {
-  test('opens, and opens again after a restart, with its identities, its session and its model, and contacts no provider', async () => {
+  test('opens, and opens again after two restarts, with its identities, its session and its model, and contacts no provider', async () => {
     const world = await createWorld('plan-and-key');
     const before = await snapshot(world.directory);
+    const resolved: unknown[] = [];
     const first = await startAt(world);
     const one = await capture(world, first, 'first');
+    resolved.push(await first.connectionForChoice(SAVED_MODEL['plan-and-key']));
     await closeHost(world, first);
     const registryAfterFirst = await readFile(
       join(world.directory, 'secrets', REGISTRY_NAME),
@@ -509,8 +530,15 @@ describe('a home with a granted plan and an API key', () => {
     );
     const second = await startAt(world);
     const two = await capture(world, second, 'restart');
+    resolved.push(await second.connectionForChoice(SAVED_MODEL['plan-and-key']));
+    await closeHost(world, second);
+    const third = await startAt(world);
+    const three = await capture(world, third, 'second restart');
+    resolved.push(await third.connectionForChoice(SAVED_MODEL['plan-and-key']));
 
-    for (const seen of [one, two]) {
+    expect(resolved[0]).toMatchObject({ provider: 'chatgpt', kind: 'plan' });
+    expect(resolved).toEqual(Array.from({ length: 3 }, () => resolved[0]));
+    for (const seen of [one, two, three]) {
       expect(seen).toMatchObject({
         workspaceId: HOME_IDENTITY.workspaceId,
         deploymentId: HOME_IDENTITY.deploymentId,
@@ -543,14 +571,63 @@ describe('a home with a granted plan and an API key', () => {
       tableOf([
         ['plan and key', one],
         ['plan and key', two],
+        ['plan and key', three],
       ]),
     ).toBe(
       [
         '| home | start | signed in | denied | plan rows | key rows | issuer | plan | key |',
         '| plan and key | first | false | selection | 0 | available | 0 | 0 | 0 |',
         '| plan and key | restart | false | selection | 0 | available | 0 | 0 | 0 |',
+        '| plan and key | second restart | false | selection | 0 | available | 0 | 0 | 0 |',
       ].join('\n'),
     );
+  });
+
+  test('keeps a saved plan selection across the upgrade and two restarts, on the connection the registry names', async () => {
+    const world = await createWorld('plan-and-key');
+    // What the older host recorded when the person chose the plan, under its fixed identifier.
+    const selection = {
+      selectionId: `${CHATGPT_CONNECTION_ID}:1`,
+      connectionId: CHATGPT_CONNECTION_ID,
+      mode: 'plan',
+      billing: 'plan',
+      accountId: ACCOUNT.subject,
+      generation: 1,
+    };
+    await writeFile(
+      join(world.directory, 'secrets', secretNameOf('eligibility-state')),
+      await sealedText(
+        'eligibility-state',
+        {
+          version: 1,
+          generation: 1,
+          blocked: {},
+          selections: { [CHATGPT_CONNECTION_ID]: selection },
+        },
+        HOME_KEY,
+      ),
+      { mode: 0o600 },
+    );
+    const resolved: unknown[] = [];
+    const captures: Capture[] = [];
+
+    for (const start of ['first', 'restart', 'second restart']) {
+      const host = await startAt(world);
+      await waitUntil(() => rowsOf(host, 'chatgpt').some((row) => row.endsWith(':available')));
+      captures.push(await capture(world, host, start));
+      resolved.push(await host.connectionForChoice(SAVED_MODEL['plan-and-key']));
+      const reply = await call(host, { provider: 'chatgpt', model: 'gpt-5' });
+      expect(JSON.stringify(reply)).toContain('Hello from the plan');
+      await closeHost(world, host);
+    }
+
+    for (const seen of captures)
+      expect(seen).toMatchObject({ signedIn: true, denied: '-', issuerRequests: 0, session: true });
+    expect(resolved).toEqual(Array.from({ length: 3 }, () => resolved[0]));
+    expect((resolved[0] as { id: string }).id).toStartWith('connection-');
+    for (const request of world.plan.requests)
+      expect(request.authorization).toBe(`Bearer ${SENTINELS.accessToken}`);
+    expect(world.key.requests).toEqual([]);
   });
 
   test('uses the plan ahead of the saved key once the person has chosen it again, on the same account', async () => {
@@ -616,7 +693,7 @@ describe('a home with a granted plan and an API key', () => {
     expect(await sealedNames(world.directory)).not.toContain(REGISTRY_NAME);
     await closeHost(world, interrupted);
     const said = logged.slice(warnings).join('\n');
-    expect(said).toContain('The connection of the "openai" key could not be recorded');
+    expect(said).toContain('The connection of "openai" could not be recorded');
     for (const secret of [SENTINELS.apiKey, SENTINELS.accessToken, SENTINELS.refreshToken])
       expect(said).not.toContain(secret);
 
@@ -741,15 +818,18 @@ describe('a home whose plan credential cannot be opened', () => {
 });
 
 describe('a home with an API key alone', () => {
-  test('keeps using its key on both starts, and never asks the plan or the issuer', async () => {
+  test('keeps using its key across two restarts, and never asks the plan or the issuer', async () => {
     const world = await createWorld('key-only');
     const captures: Capture[] = [];
     const registries: string[] = [];
-    for (const start of ['first', 'restart']) {
+    const resolved: unknown[] = [];
+    for (const start of ['first', 'restart', 'second restart']) {
       const host = await startAt(world);
       const reply = await call(host, { provider: 'openai', model: 'gpt-4.1' });
       captures.push(await capture(world, host, start));
       expect(JSON.stringify(reply)).toContain('Hello from the key');
+      resolved.push(await host.connectionForChoice(SAVED_MODEL['key-only']));
+      expect(await host.connectionForChoice(SAVED_MODEL['plan-and-key'])).toBeUndefined();
       await closeHost(world, host);
       registries.push(await readFile(join(world.directory, 'secrets', REGISTRY_NAME), 'utf8'));
     }
@@ -767,28 +847,52 @@ describe('a home with an API key alone', () => {
         keyRequests: 1,
       });
     }
-    expect(world.key.requests.map((request) => request.authorization)).toEqual([
-      `Bearer ${SENTINELS.apiKey}`,
-      `Bearer ${SENTINELS.apiKey}`,
-    ]);
+    expect(world.key.requests.map((request) => request.authorization)).toEqual(
+      Array.from({ length: 3 }, () => `Bearer ${SENTINELS.apiKey}`),
+    );
     expect(world.plan.requests).toEqual([]);
     expect(await recordNames(world.directory)).toEqual([]);
     // The key keeps its own secret. The only record the host adds is the registry, whose bytes a
     // restart leaves alone: the same connections, none twice.
-    expect(registries[1]).toBe(registries[0]);
+    expect(registries).toEqual(Array.from({ length: 3 }, () => registries[0]));
     expect(await sealedNames(world.directory)).toEqual([REGISTRY_NAME]);
     const connections = await registeredConnections(world.directory);
-    expect(connectionForChoice(connections, SAVED_MODEL['key-only'])).toMatchObject({
+    // A home that never signed in holds no plan connection.
+    expect(connections).toHaveLength(1);
+    expect(connections[0]).toMatchObject({
       provider: 'openai',
       kind: 'api-key',
       reference: 'openai-api-key',
     });
+    expect(resolved).toEqual(Array.from({ length: 3 }, () => connections[0]));
     expect(blocked).toEqual([]);
+  });
+
+  test('loses its connection with its key, stays without one across a restart, and has it again at once', async () => {
+    const world = await createWorld('key-only');
+    const first = await startAt(world);
+    const connected = await first.connectionForChoice(SAVED_MODEL['key-only']);
+    expect(connected?.id).toStartWith('connection-');
+
+    await changeKey(first, 'DELETE');
+    await closeHost(world, first);
+    expect(await registeredConnections(world.directory)).toEqual([]);
+
+    const second = await startAt(world);
+    expect(await second.connectionForChoice(SAVED_MODEL['key-only'])).toBeUndefined();
+    await closeHost(world, second);
+    expect(await registeredConnections(world.directory)).toEqual([]);
+
+    // No restart and no question asked of the host: connecting the key registers it by itself.
+    const third = await startAt(world);
+    await changeKey(third, 'PUT', { apiKey: SENTINELS.apiKey });
+    await closeHost(world, third);
+    expect(await registeredConnections(world.directory)).toEqual([connected!]);
   });
 });
 
 describe('a home with no provider', () => {
-  test('stays usable on both starts: its session survives, a sign-in can start, and nothing is requested', async () => {
+  test('stays usable across two restarts: its session survives, a sign-in can start, and nothing is requested', async () => {
     const world = await createWorld('empty');
     const first = await startAt(world);
     const one = await capture(world, first, 'first');
@@ -796,9 +900,13 @@ describe('a home with no provider', () => {
     await closeHost(world, first);
     const second = await startAt(world);
     const two = await capture(world, second, 'restart');
-    const started = await fetch(new URL('/host/chatgpt/sign-in', second.url), { method: 'POST' });
+    await closeHost(world, second);
+    const third = await startAt(world);
+    const three = await capture(world, third, 'second restart');
+    expect(await third.connectionForChoice(SAVED_MODEL.empty)).toBeUndefined();
+    const started = await fetch(new URL('/host/chatgpt/sign-in', third.url), { method: 'POST' });
 
-    for (const seen of [one, two]) {
+    for (const seen of [one, two, three]) {
       expect(seen).toMatchObject({
         workspaceId: HOME_IDENTITY.workspaceId,
         session: true,
@@ -816,6 +924,9 @@ describe('a home with no provider', () => {
     expect(world.plan.requests).toEqual([]);
     expect(world.key.requests).toEqual([]);
     expect(blocked).toEqual([]);
+    // A home that never signed in and holds no key has no connection at all.
+    await closeHost(world, third);
+    expect(await registeredConnections(world.directory)).toEqual([]);
   });
 });
 

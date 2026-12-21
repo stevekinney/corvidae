@@ -208,6 +208,37 @@ describe('the registry record', () => {
     expect(ensured.connection.id).toBe(connectionIdOf(WORKSPACE, OWNER, PLAN));
   });
 
+  test('removes the entry of a source the home no longer holds, and gives it the same identifier again', async () => {
+    const fake = createFakeRecordStore('versioned');
+    const { registry } = await registryOver(fake.records);
+    await registry.ensure(PLAN);
+    await registry.ensure(KEY);
+
+    await registry.remove(KEY);
+
+    expect((await registry.list()).map((entry) => entry.id)).toEqual([registry.idOf(PLAN)]);
+    const writes = fake.writeCalls();
+    await registry.remove(KEY);
+    expect(fake.writeCalls()).toBe(writes);
+    expect((await registry.ensure(KEY)).connection.id).toBe(registry.idOf(KEY));
+  });
+
+  for (const step of ['before', 'after'] as const) {
+    test(`a removal interrupted ${step} its write keeps every other entry, and completes on retry`, async () => {
+      const fake = createFakeRecordStore('versioned');
+      const interrupted = interruptible(fake);
+      const { registry } = await registryOver(interrupted.records);
+      await registry.ensure(PLAN);
+      await registry.ensure(KEY);
+      interrupted.plan.step = step;
+
+      await rejectionOf(registry.remove(KEY));
+      await registry.remove(KEY);
+
+      expect((await registry.list()).map((entry) => entry.id)).toEqual([registry.idOf(PLAN)]);
+    });
+  }
+
   test('keeps the registry under its own name, apart from every sign-in record', () => {
     expect(
       credentialSecretName({

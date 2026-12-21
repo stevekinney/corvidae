@@ -171,6 +171,10 @@ import {
 import { createEgressPolicy, type A2APeerUpdate, type EgressPolicy } from '@lostgradient/weft/a2a';
 import { bunServerHost } from '@lostgradient/weft/bun';
 
+import {
+  connectionForChoice,
+  type RegisteredConnection,
+} from '@lostgradient/model-connections/sign-in-store';
 import { HOST_PATHS_ROUTE } from '~/src/lib/host-paths.ts';
 import { HOST_STORAGE_ROUTE, HOST_STORAGE_SUMMARY_ROUTE } from '~/src/lib/host-storage.ts';
 import { A2A_API_KEY_SECRET_KEY, resolveA2aExposure } from './a2a-authentication.ts';
@@ -222,7 +226,7 @@ import {
   PLUGIN_FOLDER_NAME,
   PLUGIN_RUNTIME_DIRECTORY_VARIABLE,
 } from './folder-plugins.ts';
-import { createHomeCredentials } from './home-credentials.ts';
+import { createHomeCredentials, PLAN_CONNECTION_SOURCE } from './home-credentials.ts';
 import { hookOptionsFor } from './hook-options.ts';
 import { buildDiagnostics, providerDiagnostics, type HostDiagnostics } from './host-diagnostics.ts';
 import {
@@ -735,6 +739,11 @@ export type Host = {
    * not hold.
    */
   generateFor(selection: ModelSelection): GenerateFunction;
+  /**
+   * The connection a saved model choice (`provider/model`) names: the same identifier on every
+   * start. `undefined` when the home holds no plan or key for the provider.
+   */
+  connectionForChoice(choice: string): Promise<RegisteredConnection | undefined>;
   /**
    * Change the model providers without a restart: connect one with its key, edit the catalog, or
    * read the configuration again. A remote host refuses a change with
@@ -1281,17 +1290,11 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     });
     const chatgptStore = credentials.signInStore;
     const localCredentialStorage = canStoreLocalCredential(bungalow, databaseKinds);
-    const planSource = {
-      provider: 'chatgpt',
-      kind: 'plan',
-      reference: 'chatgpt-account',
-    } as const;
-    // A registry that cannot be written (an interruption, a home that cannot commit) never keeps
-    // the host from starting: the identifier is derived, and the next start writes it again.
-    const planConnection = await credentials.registry
-      .ensure(planSource)
-      .then((ensured) => ensured.connection)
-      .catch(() => ({ ...planSource, id: credentials.registry.idOf(planSource) }));
+    // Derived, so it is the same on every start whether or not the registry names it yet.
+    const planConnection = {
+      ...PLAN_CONNECTION_SOURCE,
+      id: credentials.registry.idOf(PLAN_CONNECTION_SOURCE),
+    };
     const chatgptPlan = createChatgptPlan({
       available: localCredentialStorage,
       store: chatgptStore,
@@ -1327,6 +1330,21 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ...options.chatgptPlan,
     });
     held.chatgptPlan = chatgptPlan;
+    /**
+     * The home's connections (COR-3248), as the registry names them now. A key stays where it is:
+     * the connection's reference names the secret, and nothing is copied. A registry that cannot be
+     * written is tried again at the next change, and the identifiers are derived either way.
+     */
+    const connectionsOfHome = async (): Promise<readonly RegisteredConnection[]> => {
+      const { connections, failed } = await credentials.reconcileConnections(
+        providers.current().providers,
+      );
+      for (const name of failed)
+        (options.warn ?? ((message) => console.warn(message)))(
+          `The connection of "${name}" could not be recorded; it is tried again.`,
+        );
+      return connections;
+    };
     const codex = createCodexHost({
       home: localDatabaseHome(bungalow.database, databaseKinds),
       plan: chatgptPlan,
@@ -1462,36 +1480,15 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         options.resolveProviderGenerateFor?.(agentOfRun) ??
         options.resolveProviderGenerate ??
         resolveProviderGenerate,
+      // A key connected or removed while the host runs, and a completed sign-in, reach the
+      // registry at once.
+      onApplied: () => connectionsOfHome(),
       // The Bureau is built after the providers, so the trail is read through `held`.
       audit: async (entry) => {
         await held.bureau?.internals.auditTrail?.record(entry);
       },
     });
     held.providers = providers;
-    /**
-     * Each provider key the home holds is a connection with an identifier of its own, the same on
-     * every start (COR-3248). The key stays where it is: the connection's reference names the
-     * secret, and nothing is copied. A registry that cannot be written is tried again at the next
-     * adoption, and the identifier is derived either way.
-     */
-    const registerKeyConnections = async (): Promise<void> => {
-      for (const { name, secretKey } of providers.current().providers) {
-        if (secretKey === undefined) continue;
-        try {
-          if ((await workspaceSecrets.read(secretKey)) === undefined) continue;
-          await credentials.registry.ensure({
-            provider: name,
-            kind: 'api-key',
-            reference: secretKey,
-          });
-        } catch {
-          // The error may name the secret's value: only the provider is named.
-          (options.warn ?? ((message) => console.warn(message)))(
-            `The connection of the "${name}" key could not be recorded; it is tried again.`,
-          );
-        }
-      }
-    };
     // A change to the sign-in (completed, signed out, no longer usable) reaches the catalog.
     chatgptPlan.attach(() => providers.reload());
     // An older record a newer one superseded is removed, finishing a removal that was interrupted.
@@ -1688,7 +1685,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       models: {
         catalog: async (contributions) => {
           const adopted = await providers.adopt(contributedProviders(contributions));
-          await registerKeyConnections();
+          await connectionsOfHome();
           return adopted;
         },
         // A stored allowlist the provider's rows do not match skips its plugin and starts the host.
@@ -2449,6 +2446,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       database,
       stateDescription,
       generateFor,
+      connectionForChoice: async (choice) => connectionForChoice(await connectionsOfHome(), choice),
       configurationQueue,
       toolSources: {
         probe: (request, mutation) => toolSources.probe(request, mutation),
