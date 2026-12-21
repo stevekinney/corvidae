@@ -188,7 +188,12 @@ import {
 import { apiRoutes, localApiPrincipal, type ApiPrincipal } from './api-routes.ts';
 import { publishedBrowserBuildDirectory } from './build-info.ts';
 import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
-import { createChatgptPlan, type ChatgptPlan, type ChatgptPlanOptions } from './chatgpt-plan.ts';
+import {
+  CHATGPT_CONNECTION_ID,
+  createChatgptPlan,
+  type ChatgptPlan,
+  type ChatgptPlanOptions,
+} from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
 import { createCodexHost } from './codex-host.ts';
 import { codexRoutes } from './codex-routes.ts';
@@ -219,6 +224,7 @@ import {
 } from './folder-plugins.ts';
 import { hookOptionsFor } from './hook-options.ts';
 import { buildDiagnostics, providerDiagnostics, type HostDiagnostics } from './host-diagnostics.ts';
+import { chatgptEligibility, createCredentialEligibilityStore } from './host-eligibility.ts';
 import { createHostEvents } from './host-events.ts';
 import { HOST_STATUS_ROUTE, type HostStatus } from './host-status.ts';
 import { hostStorageReport, hostStorageSummary } from './host-storage.ts';
@@ -1274,7 +1280,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         chatgptEligibility(
           {
             localCredentialStorage,
-            principal: 'host-owner',
+            principal: ANONYMOUS_LOCAL_OWNER,
             workspace: bungalow.deploymentId,
             deployment: bungalow.deploymentId,
             state: createCredentialEligibilityStore(chatgptStore),

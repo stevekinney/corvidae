@@ -17,6 +17,7 @@ import {
   type OpenAIResponsesStreamingClient,
 } from '@lostgradient/operative-openai';
 import type { GenerateContext } from '@lostgradient/operative/provider-kit';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createToolbox } from 'armorer';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
@@ -156,17 +157,17 @@ async function createHarness(options: HarnessOptions = {}) {
   const lifetime = Promise.withResolvers<void>();
   const listeners: Array<Awaited<ReturnType<typeof startLoopbackListener>>> = [];
   const listenerClosures: string[] = [];
-  const makePlan = (planStore = store) =>
+  const makePlan = (planStore = store, policy = options.policy) =>
     createChatgptPlan({
       available: true,
       store: planStore,
-      ...(options.policy === undefined
+      ...(policy === undefined
         ? {}
         : {
             eligibility: (binding) =>
               chatgptEligibility(
                 {
-                  localCredentialStorage: options.policy?.localCredentialStorage ?? true,
+                  localCredentialStorage: policy.localCredentialStorage ?? true,
                   principal: 'host-owner',
                   workspace: 'deployment-1',
                   deployment: 'deployment-1',
@@ -986,8 +987,106 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
     const h = await createHarness({ policy: { localCredentialStorage: false } });
 
     expect(await h.plan.status()).toMatchObject({ available: false, reason: 'deployment' });
-    await expect(h.plan.startSignIn()).rejects.toMatchObject({ reason: 'deployment' });
+    expect(await rejectionOf(h.plan.startSignIn())).toMatchObject({ reason: 'deployment' });
     expect(h.listeners).toHaveLength(0);
     expect(h.chatgptRows()).toEqual([]);
+  });
+
+  test('a home signed in before the policy has no selection: denied until the person signs in again, and no list is fetched meanwhile', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    const listsBefore = h.modelRequests.length;
+
+    const adopted = h.makePlan(h.store, {});
+    await adopted.refresh();
+    const status = await adopted.status();
+    await adopted.refresh();
+
+    expect(status).toMatchObject({ signedIn: false, planUse: 'granted', denied: 'selection' });
+    expect(adopted.hostProviders()[0]?.signedIn).toBe(false);
+    // Denied, the plan reads no token for the list and sends nothing to the vendor.
+    expect(h.modelRequests).toHaveLength(listsBefore);
+    expect(h.client.calls).toHaveLength(0);
+    expect(h.apiKeyRequests).toEqual([]);
+    await adopted.close();
+  });
+
+  test('a selection that cannot be recorded leaves nothing signed in: the credential is revoked and cleared', async () => {
+    const h = await createHarness({
+      policy: {},
+      wrapStore: (inner) => ({
+        ...inner,
+        write: async (key, value, expectedRevision) => {
+          if (value !== null && typeof value === 'object' && 'selections' in value) {
+            throw new Error('the eligibility record cannot be written');
+          }
+          return inner.write(key, value, expectedRevision);
+        },
+      }),
+    });
+
+    await h.signInThroughBrowser();
+
+    expect(await h.signedIn()).toBe(false);
+    expect(await h.plan.status()).toMatchObject({ attempt: { outcome: 'failed' } });
+    // Revoked and marked signed out, not left holding a credential nothing can select.
+    expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).toMatchObject({ signedOut: true });
+    const status = await h.plan.status();
+    expect(status.planUse === undefined || status.planUse === 'granted').toBe(true);
+    expect(h.chatgptRows().every((row) => row.availability === 'unavailable')).toBe(true);
+    expect(h.client.calls).toHaveLength(0);
+    expect(h.apiKeyRequests).toEqual([]);
+  });
+
+  test('a selection spent between discovery and dispatch stops the call before any request, with no key tried', async () => {
+    let hold: Promise<void> | undefined;
+    let held = 0;
+    const h = await createHarness({
+      policy: {},
+      wrapStore: (inner) => ({
+        ...inner,
+        read: async (key) => {
+          if (key === CHATGPT_ACCOUNT_KEY && hold !== undefined && held === 0) {
+            held += 1;
+            await hold;
+          }
+          return inner.read(key);
+        },
+      }),
+    });
+    await h.signInThroughBrowser();
+    const generate = h.generate();
+    const release = Promise.withResolvers<void>();
+    hold = release.promise;
+
+    // The call is discovered eligible and waits at the token read.
+    const inFlight = h.failure(generate(context()));
+    await waitUntil(() => held === 1, { message: 'the token read to start' });
+    // Another host process over the same store records a failure for this scope.
+    const state = (await h.valueOf('eligibility-state')) as {
+      selections: Record<string, { accountId: string }>;
+    };
+    const accountId = state.selections[CHATGPT_CONNECTION_ID]?.accountId ?? '';
+    const other = chatgptEligibility(
+      {
+        localCredentialStorage: true,
+        principal: 'host-owner',
+        workspace: 'deployment-1',
+        deployment: 'deployment-1',
+        state: createCredentialEligibilityStore(h.store),
+      },
+      { account: () => accountId, revision: () => 0, readCredential: async () => 'unused' },
+      CHATGPT_CONNECTION_ID,
+    );
+    await other.dispatch(CHATGPT_CONNECTION_ID, 'direct', async () => {
+      throw new Error('the other process failed');
+    });
+    release.resolve();
+    const error = await inFlight;
+
+    expect(error).toBeInstanceOf(ChatgptEligibilityError);
+    expect(error).toMatchObject({ explanation: 'selection' });
+    expect(h.client.calls).toHaveLength(0);
+    expect(h.apiKeyRequests).toEqual([]);
   });
 });

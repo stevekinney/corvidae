@@ -12,6 +12,7 @@ import type {
   ProviderRestriction,
 } from '@lostgradient/model-connections';
 import { exampleCapability, exampleConnection } from '@lostgradient/model-connections/testing';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, test } from 'bun:test';
 
@@ -102,6 +103,8 @@ type Cell = {
   readonly workload?: HostWorkload;
   readonly restriction?: ProviderRestriction;
   readonly expected: SafeExplanation | 'eligible';
+  /** The exact reason of a denial: two guards that share an explanation must not hide each other. */
+  readonly reason?: string;
 };
 
 const INSTALLED = { environment: 'user-installation', localCredentialStorage: true } as const;
@@ -126,6 +129,7 @@ const matrix: readonly Cell[] = [
   },
   {
     name: 'private remote storage refuses the plan',
+    reason: 'deployment',
     ...PRIVATE_REMOTE,
     connection: planConnection,
     capability: planCapability,
@@ -133,6 +137,7 @@ const matrix: readonly Cell[] = [
   },
   {
     name: 'multi-tenant hosting refuses the plan',
+    reason: 'deployment',
     ...MULTI_TENANT,
     connection: planConnection,
     capability: planCapability,
@@ -140,6 +145,7 @@ const matrix: readonly Cell[] = [
   },
   {
     name: 'a host that confirms no environment refuses the plan',
+    reason: 'deployment',
     environment: undefined,
     localCredentialStorage: true,
     connection: planConnection,
@@ -148,6 +154,7 @@ const matrix: readonly Cell[] = [
   },
   {
     name: 'a permissive declaration cannot widen the plan past a home that cannot store it',
+    reason: 'deployment',
     ...PRIVATE_REMOTE,
     connection: planConnection,
     capability: exampleCapability({
@@ -175,6 +182,7 @@ const matrix: readonly Cell[] = [
   },
   {
     name: 'customer Worker without the flag',
+    reason: 'missing-grant',
     ...PRIVATE_REMOTE,
     connection: keyConnection,
     capability: keyCapability,
@@ -183,6 +191,7 @@ const matrix: readonly Cell[] = [
   },
   {
     name: 'customer Worker, unsupported scheduled workload',
+    reason: 'workload-not-allowed',
     ...PRIVATE_REMOTE,
     connection: keyConnection,
     capability: keyCapability,
@@ -192,6 +201,7 @@ const matrix: readonly Cell[] = [
   },
   {
     name: 'multi-tenant hosting is outside the key declaration',
+    reason: 'deployment-not-supported',
     ...MULTI_TENANT,
     connection: keyConnection,
     capability: keyCapability,
@@ -200,6 +210,7 @@ const matrix: readonly Cell[] = [
   },
   {
     name: 'a disabled provider has no declaration',
+    reason: 'missing-evidence',
     ...INSTALLED,
     connection: keyConnection,
     capability: null,
@@ -208,6 +219,7 @@ const matrix: readonly Cell[] = [
   },
   {
     name: 'a declaration without provenance is no evidence',
+    reason: 'missing-evidence',
     ...INSTALLED,
     connection: keyConnection,
     capability: { ...keyCapability, provenance: '' },
@@ -216,6 +228,7 @@ const matrix: readonly Cell[] = [
   },
   {
     name: 'an unsupported subscription: plan billing not offered',
+    reason: 'billing-not-supported',
     ...INSTALLED,
     connection: planConnection,
     capability: exampleCapability({
@@ -228,12 +241,32 @@ const matrix: readonly Cell[] = [
   },
   {
     name: 'the installation restricts the key to unattended work',
+    reason: 'restricted-by-installation',
     ...INSTALLED,
     connection: keyConnection,
     capability: { ...keyCapability, workloads: ['interactive', 'unattended'] },
     grants: ['worker-key'],
     restriction: { workloads: ['unattended'] },
     expected: 'permission',
+  },
+  {
+    name: 'customer Worker, a harness a person started is interactive',
+    ...PRIVATE_REMOTE,
+    connection: keyConnection,
+    capability: keyCapability,
+    grants: ['worker-key'],
+    workload: 'harness',
+    expected: 'eligible',
+  },
+  {
+    name: 'customer Worker, delegated work is unattended',
+    reason: 'workload-not-allowed',
+    ...PRIVATE_REMOTE,
+    connection: keyConnection,
+    capability: keyCapability,
+    grants: ['worker-key'],
+    workload: 'delegated',
+    expected: 'workload',
   },
 ];
 
@@ -312,6 +345,8 @@ describe('the evaluated matrix', () => {
         `${cell.name} | ${cell.environment ?? 'unconfirmed'} | ${cell.workload ?? 'direct'} | ${verdict} | gate ${result.gate.ok ? 'ran' : 'denied'} | provider calls ${result.providerCalls}`,
       );
       expect(verdict).toBe(cell.expected);
+      if (!result.decision.eligible) expect(result.decision.reason).toBe(cell.reason as string);
+      if (!result.gate.ok) expect(result.gate.reason).toBe(cell.reason as string);
       // The list and the gate agree, and a refusal made no provider call.
       expect(result.gate.ok).toBe(result.decision.eligible);
       expect(result.providerCalls).toBe(result.decision.eligible ? 1 : 0);
@@ -435,7 +470,7 @@ describe('what the host confirms', () => {
       store,
     );
 
-    await expect(eligibility.decide('plan', 'direct')).rejects.toThrow();
+    expect(await rejectionOf(eligibility.decide('plan', 'direct'))).toBeInstanceOf(Error);
     expect(host.reads).toEqual([]);
   });
 });
@@ -499,19 +534,54 @@ describe('the durable record', () => {
     expect(Math.max(a.generation, b.generation)).toBe(2);
   });
 
-  test('a selection made while a call runs is not spent by that call failing before it exists', async () => {
+  test('a selection made while a call runs is spent by that call failing, and only a later one is admitted', async () => {
     const store = memoryStore();
     const { eligibility } = harness(installedPlan, store);
     await eligibility.select('plan');
+    const running = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
 
-    const failed = await eligibility.dispatch('plan', 'direct', async () => {
+    const pending = eligibility.dispatch('plan', 'direct', async () => {
+      running.resolve();
+      await release.promise;
       throw new Error('failed');
     });
-    const fresh = await eligibility.select('plan');
+    await running.promise;
+    const during = await eligibility.select('plan');
+    release.resolve();
+    const failed = await pending;
 
-    expect(failed.ok).toBe(false);
+    expect(failed).toMatchObject({ ok: false, reason: 'provider-failure' });
+    expect(during.generation).toBe(2);
+    // The failure spent the selection made while the call ran, not only the one it ran under.
+    expect(await eligibility.decide('plan', 'direct')).toMatchObject({
+      eligible: false,
+      reason: 'selection-blocked',
+    });
+    const after = await eligibility.select('plan');
+    expect(after.generation).toBe(3);
     expect(await eligibility.decide('plan', 'direct')).toMatchObject({ eligible: true });
-    expect(fresh.generation).toBe(2);
+  });
+
+  test('a failure that cannot be recorded changes nothing and leaves the host to decide again', async () => {
+    const store = memoryStore();
+    const { eligibility } = harness(installedPlan, store);
+    await eligibility.select('plan');
+    const unwritable: CredentialStore = {
+      ...store,
+      write: async () => {
+        throw new Error('the store is read-only');
+      },
+    };
+    const failing = harness(installedPlan, unwritable);
+
+    const failed = await failing.eligibility.dispatch('plan', 'direct', async () => {
+      throw new Error('failed');
+    });
+
+    expect(failed).toMatchObject({ ok: false, reason: 'provider-failure' });
+    // Nothing was recorded, and nothing was invented in its place.
+    expect(await eligibility.decide('plan', 'direct')).toMatchObject({ eligible: true });
   });
 });
 

@@ -64,6 +64,7 @@ import type { GenerateResponse } from '@lostgradient/operative';
 
 import { CHATGPT_RUN_FAILURE } from '~/src/lib/chatgpt-run-failure.ts';
 
+import type { HostEligibility, HostWorkload, SafeExplanation } from './host-eligibility.ts';
 import type { HostContributedProvider } from './provider-manager.ts';
 
 /** The provider's name, which a catalog row's `provider` and an agent file's `model` prefix use. */
@@ -507,6 +508,17 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     }
   }
 
+  /**
+   * The token the model list is fetched with. Under a policy the list is a call like any other:
+   * a denied plan reads no token and sends no request, and the previous list stands.
+   */
+  async function listingToken(): Promise<string> {
+    if (policy === undefined) return accessToken();
+    const granted = await policy.admit(CHATGPT_CONNECTION_ID, workload());
+    if (!granted.ok) throw new ChatgptEligibilityError(granted.explanation);
+    return granted.handle.reveal() ?? '';
+  }
+
   async function fetchModels(): Promise<void> {
     const signal = options.modelListSignal?.() ?? AbortSignal.timeout(LIST_TIMEOUT_MILLISECONDS);
     const aborted = Promise.withResolvers<never>();
@@ -518,7 +530,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       const pointer = await Promise.race([readPointer(), aborted.promise]);
       if (subject === undefined || pointer === undefined || pointer.signedOut) return;
       const revision = connectionRevision;
-      const token = await Promise.race([accessToken(), aborted.promise]);
+      const token = await Promise.race([listingToken(), aborted.promise]);
       const listed = await Promise.race([
         listOpenAIPlanModels({
           token,
@@ -719,7 +731,17 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       // Signing in is the person's explicit choice of the plan: the host numbers it, and a
       // failure that spent an earlier choice stays spent until this one.
       if (policy !== undefined) {
-        await policy.select(CHATGPT_CONNECTION_ID);
+        try {
+          await policy.select(CHATGPT_CONNECTION_ID);
+        } catch (error) {
+          // No selection was recorded, so the credential just saved could never be used: revoke
+          // and clear it, as a pointer that failed to save is.
+          await signIn.signOut(completed.clientId).catch(() => undefined);
+          await savePointer(completed.clientId, true).catch(() => undefined);
+          connectionRevision += 1;
+          await loadSession();
+          throw error;
+        }
         await refreshEligibility();
       }
       await fetchModels();

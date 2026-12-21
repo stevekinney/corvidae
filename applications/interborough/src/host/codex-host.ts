@@ -61,10 +61,7 @@ export function createCodexHost(options: CodexHostOptions) {
     const plan = await options.plan.status();
     const key = await options.readOpenAIKey();
     const hasApiKey = key !== undefined && key.length > 0;
-    // A plan the person signed in to but the host's policy refuses (COR-3221) never becomes an API
-    // key: only a person with no plan at all gets the key.
-    const planNeedsAttention =
-      !plan.signedIn && (plan.planUse !== undefined || plan.denied !== undefined);
+    const planNeedsAttention = !plan.signedIn && plan.planUse !== undefined;
     const credential: CodexCredential | undefined = plan.signedIn
       ? { kind: 'plan-token', token: options.plan.accessToken }
       : hasApiKey && !planNeedsAttention

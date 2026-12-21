@@ -314,10 +314,14 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
   } = options;
   const scope = JSON.stringify([principal, workspace]);
 
-  /** The static facts that deny before any read: no confirmed environment, or no local credential. */
-  function staticDenial(record: HostConnectionRecord | undefined): boolean {
-    if (environment === undefined) return true;
-    return record?.connection.runtime === 'local' && !localCredentialStorage;
+  /**
+   * The environment this host confirms for `record`, or `undefined` when it confirms none: the
+   * host named no environment, or the connection keeps a local credential the home cannot hold.
+   * Every judgement below starts here, so there is one place the static facts deny.
+   */
+  function confirmedEnvironment(record: HostConnectionRecord): ExecutionEnvironment | undefined {
+    if (record.connection.runtime === 'local' && !localCredentialStorage) return undefined;
+    return environment;
   }
 
   async function snapshotFor(
@@ -330,12 +334,13 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
       grants(),
       restrictions?.() ?? { principal: {}, installation: {} },
     ]);
-    if (record === undefined || staticDenial(record) || environment === undefined) return null;
+    const confirmed = record === undefined ? undefined : confirmedEnvironment(record);
+    if (record === undefined || confirmed === undefined) return null;
     if (request.principal !== principal || request.workspace !== workspace) return null;
     if (record.accountId === undefined) return null;
     return {
       capability: record.capability,
-      environment,
+      environment: confirmed,
       grants: held,
       principalRestriction: narrowed.principal,
       installationRestriction: narrowed.installation,
@@ -426,7 +431,8 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
       state.read(),
     ]);
     if (record === undefined) return { denied: 'missing-evidence' };
-    if (staticDenial(record) || environment === undefined) return { denied: 'deployment' };
+    const confirmed = confirmedEnvironment(record);
+    if (confirmed === undefined) return { denied: 'deployment' };
     const selection = current.selections.get(connectionId);
     return {
       connection: record.connection,
@@ -436,7 +442,7 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
         operation: `${operationPrefix}${workload}`,
         deployment,
         workload: claimed.workload ?? WORKLOAD_KINDS[workload],
-        environment: claimed.environment ?? environment,
+        environment: claimed.environment ?? confirmed,
         mode: claimed.mode ?? record.connection.auth,
         billing: claimed.billing ?? record.connection.billing,
         selectionId: selection?.selectionId ?? '',
@@ -456,13 +462,14 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
         connectionOf(connectionId),
         restrictions?.() ?? { principal: {}, installation: {} },
       ]);
-      if (record === undefined || staticDenial(record) || environment === undefined) return false;
+      const confirmed = record === undefined ? undefined : confirmedEnvironment(record);
+      if (record === undefined || confirmed === undefined) return false;
       const capability = record.capability;
       if (capability === null || capability.provenance.length === 0) return false;
       const allowed = (restriction: ProviderRestriction): boolean =>
-        restriction.deployments === undefined || restriction.deployments.includes(environment);
+        restriction.deployments === undefined || restriction.deployments.includes(confirmed);
       return (
-        capability.deployments.includes(environment) &&
+        capability.deployments.includes(confirmed) &&
         allowed(narrowed.principal) &&
         allowed(narrowed.installation)
       );

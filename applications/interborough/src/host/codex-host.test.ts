@@ -82,7 +82,12 @@ test('a plan the host policy refuses never becomes an API key (COR-3221)', async
         bureau: () => undefined,
       });
 
-    const refused = await host({ signedIn: false, denied: 'selection' }).status();
+    // What the real plan answers when its policy refuses a signed-in plan: a session, no use.
+    const refused = await host({
+      signedIn: false,
+      planUse: 'granted',
+      denied: 'selection',
+    }).status();
     const noPlan = await host({ signedIn: false }).status();
 
     expect(refused).toMatchObject({ planNeedsAttention: true, billing: undefined });
