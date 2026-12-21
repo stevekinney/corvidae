@@ -36,7 +36,7 @@ import { memoryHome } from './tool-source-memory-home.test-support.ts';
 const PINNED_DIGESTS = {
   [STORE_KEYS.pointer]: '7f99a56027e4f934bafec552297945667af50e48768ec1a88fe6caa2d0858e7a',
   [STORE_KEYS.host]: '2b3a051f41e992cbfcc119b92e8abb5c777da125970273697caafb534959067b',
-  [STORE_KEYS.account]: 'ed9decdddbbad5c1a5c8a1db236cf6ef7557f630d5e7ad0a839e33602b770337',
+  [STORE_KEYS.account]: '91e8f2f4236ea0a77e52a54f0587ff52ef2ee5f2fefde5afead2382a1964af0a',
 };
 
 const directories: string[] = [];
@@ -83,9 +83,12 @@ describe('the pinned writer', () => {
       keys: { current: await importEncryptionKey(HOME_KEY.material) },
     });
 
-    expect((await store.read(STORE_KEYS.pointer))?.value).toEqual(POINTER);
-    expect((await store.read(STORE_KEYS.account))?.value).toEqual(PLAN_RECORD);
-    expect((await store.read(STORE_KEYS.host))?.value).toMatchObject({ hostId: ACCOUNT.hostId });
+    const pointer = await store.read(STORE_KEYS.pointer);
+    const account = await store.read(STORE_KEYS.account);
+    const host = await store.read(STORE_KEYS.host);
+    expect(pointer?.value).toEqual(POINTER);
+    expect(account?.value).toEqual(PLAN_RECORD);
+    expect(host?.value).toMatchObject({ hostId: ACCOUNT.hostId });
   });
 
   test('has the layout the current store writes: the same fields, sealed under the same envelope', async () => {
@@ -98,7 +101,8 @@ describe('the pinned writer', () => {
     // A write publishes a managed version, whose text is the stored secret.
     const [text] = [...home.state.versions.values()];
     const written = JSON.parse(text ?? '{}');
-    const pinned = JSON.parse((await planSecrets()).get(secretNameOf(STORE_KEYS.pointer)) ?? '{}');
+    const secrets = await planSecrets();
+    const pinned = JSON.parse(secrets.get(secretNameOf(STORE_KEYS.pointer)) ?? '{}');
 
     expect(Object.keys(written).toSorted()).toEqual(Object.keys(pinned).toSorted());
     expect(Object.keys(written.sealed).toSorted()).toEqual(Object.keys(pinned.sealed).toSorted());

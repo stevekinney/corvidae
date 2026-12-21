@@ -117,7 +117,7 @@ export const PLAN_RECORD = {
 } as const satisfies CredentialRecord;
 
 /** The host record every registration shares. */
-export const HOST_RECORD = {
+const HOST_RECORD = {
   version: 1,
   hostId: ACCOUNT.hostId,
 } as const satisfies HostRecord;
@@ -194,7 +194,8 @@ export async function sealedText(
 
 /** The key id of `material`, from the cryptography package. */
 export async function keyIdOf(material: string): Promise<string> {
-  return (await importEncryptionKey(material)).keyId;
+  const key = await importEncryptionKey(material);
+  return key.keyId;
 }
 
 /** What phase one of a seed needs to know about the world around the home. */
@@ -310,7 +311,8 @@ export async function checkSeededHome(directory: string): Promise<readonly SeedP
     (field) => field !== 'version' && field !== 'clientId' && field !== 'signedOut',
   );
   if (value['version'] !== 1) problems.push('the pointer is not version 1');
-  if (extra.length > 0) problems.push(`the pointer has fields the old format did not: ${extra}`);
+  if (extra.length > 0)
+    problems.push(`the pointer has fields the old format did not: ${extra.join(', ')}`);
   if (value['signedOut'] !== undefined && value['signedOut'] !== true)
     problems.push('the pointer signedOut is not true');
   const clientId = value['clientId'];

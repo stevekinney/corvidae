@@ -42,7 +42,7 @@ const SHARED_HOME = { sharedBetweenInstances: true, personalMachine: false } as 
 
 type Request = { readonly path: string; readonly authorization: string | null };
 
-type Cleanup = () => Promise<unknown> | unknown;
+type Cleanup = () => unknown;
 const cleanups: Cleanup[] = [];
 const logged: string[] = [];
 const blocked: string[] = [];
@@ -278,7 +278,8 @@ async function sessionKept(host: Host): Promise<boolean> {
       params: { agentId: 'writer' },
     }),
   });
-  return (await response.text()).includes(THREAD);
+  const text = await response.text();
+  return text.includes(THREAD);
 }
 
 type Status = {
@@ -292,7 +293,8 @@ type Status = {
 };
 
 async function statusOf(host: Host): Promise<Status> {
-  return (await (await fetch(new URL('/host/chatgpt', host.url))).json()) as Status;
+  const response = await fetch(new URL('/host/chatgpt', host.url));
+  return (await response.json()) as Status;
 }
 
 function rowsOf(host: Host, provider: string): string[] {
@@ -401,8 +403,12 @@ async function signInAgain(host: Host, world: World): Promise<void> {
   expect(url.searchParams.get('client_id')).toBe(ACCOUNT.clientId);
   const query = world.issuer.authorize(url, { subject: ACCOUNT.subject });
   const redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
-  expect((await fetch(`${redirect.origin}${redirect.pathname}?${query}`)).status).toBe(200);
-  await waitUntil(async () => !(await statusOf(host)).pending);
+  const callback = await fetch(`${redirect.origin}${redirect.pathname}?${query}`);
+  expect(callback.status).toBe(200);
+  await waitUntil(async () => {
+    const status = await statusOf(host);
+    return !status.pending;
+  });
   await waitUntil(() => rowsOf(host, 'chatgpt').some((row) => row.endsWith(':available')));
 }
 
@@ -514,7 +520,8 @@ describe('a home with a granted plan and an API key', () => {
     expect(second).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'selection' });
     expect(world.plan.requests.length - requestsBefore).toBe(1);
     expect(world.key.requests).toEqual([]);
-    expect((await statusOf(host)).signedIn).toBe(false);
+    const status = await statusOf(host);
+    expect(status.signedIn).toBe(false);
   });
 
   test('signs out the saved credential: the issuer revokes it, nothing is sent to the plan or the key, and a restart stays signed out', async () => {
@@ -565,7 +572,8 @@ describe('a home with a granted plan and an API key', () => {
       for (const [path, text] of files) expect(`${path}\n${text}`).not.toContain(secret);
     }
     // The key's own file is the key in the plain, by the format of a saved key.
-    expect((await snapshot(world.directory)).get('secrets/openai-api-key')).toBe(SENTINELS.apiKey);
+    const onDisk = await snapshot(world.directory);
+    expect(onDisk.get('secrets/openai-api-key')).toBe(SENTINELS.apiKey);
   });
 });
 
