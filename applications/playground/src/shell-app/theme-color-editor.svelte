@@ -64,7 +64,9 @@
   let textError = $state<string | null>(null);
   let notice = $state<string | null>(null);
   /** A brand color being drawn into its palette and fitted to the checks, which takes a moment. */
-  let drawing = $state(false);
+  let drawingText = $state<string | null>(null);
+  let drawingSequence = 0;
+  const drawing = $derived(drawingText !== null);
 
   const idBase = $derived(`theme-builder-color-${row.path.replaceAll('.', '-')}`);
   const draft = $derived(controller.draft);
@@ -242,19 +244,20 @@
 
   /** The brand color drawn into its family, fitted to the checks, kept as one undo step. */
   async function applyPalette(color: DtcgColor): Promise<void> {
-    if (drawing) return;
+    if (drawingText === text) return;
     // Busy until the palette is kept, and an earlier note about where a color went is cleared,
     // so nothing on screen describes the last color while the next one is drawn.
-    drawing = true;
+    const sequence = ++drawingSequence;
+    drawingText = text;
     notice = null;
     try {
-      await drawPalette(color);
+      await drawPalette(color, sequence);
     } finally {
-      drawing = false;
+      if (sequence === drawingSequence) drawingText = null;
     }
   }
 
-  async function drawPalette(color: DtcgColor): Promise<void> {
+  async function drawPalette(color: DtcgColor, sequence: number): Promise<void> {
     if (envelope === null || family === undefined || draft === null) return;
     // The fit takes a moment. An undo, another edit or a switch of theme meanwhile makes the
     // state it was drawn from stale, and committing it would overwrite that change.
@@ -264,6 +267,7 @@
     const { revision } = draft;
     const typedText = text;
     const isCurrent = (): boolean =>
+      sequence === drawingSequence &&
       controller.draft?.envelope.id === id &&
       controller.draft.revision === revision &&
       text === typedText;
@@ -294,8 +298,11 @@
       label: `Set the ${family} color`,
       edit: { kind: 'replace', state: fitted.state },
       inputKey: key,
+      isCurrent,
     });
+    if (sequence !== drawingSequence) return;
     if (!outcome.ok) {
+      if (!isCurrent()) return;
       const message = `${outcome.path ?? row.path}: ${outcome.message}`;
       controller.setInputBuffer(key, { text, error: message });
       controller.announcement = message;
@@ -564,7 +571,7 @@
       <Button
         label="Apply"
         variant="primary"
-        disabled={!dirty || textError !== null || drawing}
+        disabled={!dirty || textError !== null || drawingText === text}
         onclick={(event) => {
           const button = event.currentTarget;
           void apply().then(() => keepFocusAfterApply(button, event));

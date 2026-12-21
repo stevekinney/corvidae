@@ -312,6 +312,7 @@ export async function fitPaletteToContrast(input: {
   const modes = { ...proposal.modes };
   for (const mode of PALETTE_COLOR_MODES) {
     const evaluation = await input.evaluator.evaluate(applied, input.revision, `${mode}/default`);
+    if (!isCurrent()) throw new PaletteFitCancelled('A newer palette proposal replaced this one.');
     if (!evaluation.ok) continue;
     const anchorRole = proposal.modes[mode].find((role) => role.anchor);
     if (anchorRole === undefined) continue;

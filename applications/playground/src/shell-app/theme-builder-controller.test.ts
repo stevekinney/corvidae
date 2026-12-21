@@ -130,6 +130,42 @@ describe('a record from a newer version', () => {
 });
 
 describe('committing', () => {
+  test('a superseded in-flight commit preserves newer input and does not change history', async () => {
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let holding = false;
+    const workbench = new ThemeWorkbenchState();
+    const controller = new ThemeBuilderController({
+      workbench,
+      persistence: null,
+      evaluator: {
+        async evaluate(source, revision, context) {
+          if (holding && source.overrides.shared['radius']) {
+            started.resolve();
+            await release.promise;
+          }
+          return evaluator.evaluate(source, revision, context);
+        },
+      },
+    });
+    await controller.start();
+    const inputKey = 'radius.medium@source';
+    controller.setInputBuffer(inputKey, { text: '9px', error: null });
+    holding = true;
+    const committing = controller.commit({
+      ...setRadius(9),
+      inputKey,
+      isCurrent: () => controller.draft?.inputBuffer[inputKey]?.text === '9px',
+    });
+    await started.promise;
+    controller.setInputBuffer(inputKey, { text: '10px', error: null });
+    release.resolve();
+    expect(await committing).toMatchObject({ ok: false });
+    expect(controller.draft!.inputBuffer[inputKey]?.text).toBe('10px');
+    expect(controller.draft!.envelope.overrides.shared).toEqual({});
+    expect(controller.history!.entries).toHaveLength(0);
+  });
+
   test('an earlier autosave cannot report a pending Apply as saved', async () => {
     const store = memoryThemeStore();
     const { workbench, persistence } = tab(store);
