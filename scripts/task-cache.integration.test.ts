@@ -49,13 +49,25 @@ const scenario2 = await outcomeOf(async () => {
   const directory = await mkdtemp(join(tmpdir(), 'corvidae-host-environment-'));
   try {
     await createWorkspace(directory);
+    await Bun.write(
+      join(directory, 'components/tokens/package.json'),
+      JSON.stringify({
+        name: '@lostgradient/tokens',
+        private: true,
+        scripts: { metadata: 'bun generate.ts' },
+      }),
+    );
+    await Bun.write(
+      join(directory, 'components/tokens/generate.ts'),
+      "await Bun.write('src/tokens/index.json', '{}');\n",
+    );
     const cases = [
       { name: 'interborough', task: 'dev', variable: 'INTERBOROUGH_PORT' },
       { name: 'weft', task: 'test', variable: 'WEFT_EVENT_DISPATCH_ARCHITECTURE_BENCHMARK' },
       { name: 'cinder', task: 'test', variable: 'CINDER_SVG_DATA_URI_ROOTS' },
     ];
     for (const { name, task, variable } of cases) {
-      const script = `if (process.env[${JSON.stringify(variable)}] !== 'configuration-test' || process.env.CORVIDAE_UNRELATED_TEST !== undefined) process.exit(1); console.log('configuration received');`;
+      const script = `if (process.env[${JSON.stringify(variable)}] !== 'configuration-test' || process.env.CORVIDAE_UNRELATED_TEST !== undefined) process.exit(1); ${name === 'interborough' ? "if (!(await Bun.file('../../components/tokens/src/tokens/index.json').exists())) process.exit(1);" : ''} console.log('configuration received');`;
       await Bun.write(join(directory, 'packages', name, 'check.ts'), script);
       await Bun.write(
         join(directory, 'packages', name, 'package.json'),
@@ -444,6 +456,52 @@ const tokenFamilyInputs = await outcomeOf(async () => {
 });
 test('token tests hash family CSS without hashing unrelated component markup', () =>
   rethrow(tokenFamilyInputs));
+
+const tokenMetadataInputs = await outcomeOf(async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'corvidae-token-metadata-inputs-'));
+  try {
+    await createWorkspace(directory);
+    await Bun.write(
+      join(directory, 'components/tokens/package.json'),
+      JSON.stringify({
+        name: '@lostgradient/tokens',
+        private: true,
+        scripts: { metadata: 'bun --eval "void 0"' },
+      }),
+    );
+    const corpus = join(directory, 'components/tokens/src/tokens/corpus.json');
+    const producer = join(
+      directory,
+      'packages/component-tooling/scripts/lib/component-families.ts',
+    );
+    const documentation = join(directory, 'components/tokens/README.md');
+    const example = join(directory, 'components/examples/src/example.example.svelte');
+    for (const file of [corpus, producer, documentation, example]) await Bun.write(file, 'before');
+    await run(directory, [process.execPath, 'install']);
+    const command = [
+      join(root, 'node_modules/.bin/turbo'),
+      'run',
+      'metadata',
+      '--filter=@lostgradient/tokens',
+      '--dry=json',
+    ];
+    const key = async () =>
+      taskHash(await run(directory, command), '@lostgradient/tokens#metadata');
+    const before = await key();
+    await Bun.write(documentation, 'after');
+    await Bun.write(example, 'after');
+    expect(await key()).toBe(before);
+    await Bun.write(corpus, 'after');
+    const corpusKey = await key();
+    expect(corpusKey).not.toBe(before);
+    await Bun.write(producer, 'after');
+    expect(await key()).not.toBe(corpusKey);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+test('token metadata hashes its producer inputs but not documentation or examples', () =>
+  rethrow(tokenMetadataInputs));
 
 const scenario8 = await outcomeOf(async () => {
   // The root browser-fixtures task once hashed every tracked file of the repository (about 14,700
@@ -1094,7 +1152,7 @@ test('a package task keys on every root script it runs and every root script tho
   expect(unreachable.toSorted()).toEqual(knownOverDeclarations);
 });
 
-type TaskInputs = Record<string, { inputs?: string[] }>;
+type TaskInputs = Record<string, { inputs?: string[]; outputs?: string[] }>;
 
 /**
  * Every `<workspace>#<task>` override of `turbo.json` with the inputs the generic `<task>` declares
@@ -1105,7 +1163,29 @@ function droppedGenericInputs(tasks: TaskInputs): Record<string, string[]> {
   const dropped: Record<string, string[]> = {};
   for (const [key, override] of Object.entries(tasks)) {
     const task = /^[^/#][^#]*#(.+)$/.exec(key)?.[1];
-    const generic = task === undefined ? undefined : tasks[task]?.inputs;
+    const genericTask = task === undefined ? undefined : tasks[task];
+    const distinctTokenProducer =
+      task === 'metadata' &&
+      override.outputs?.includes('src/tokens/index.json') &&
+      !override.outputs?.includes('.metadata/**');
+    const generic = distinctTokenProducer
+      ? [
+          'package.json',
+          'src/tokens/**',
+          'scripts/tokens/**',
+          '$TURBO_ROOT$/packages/component-tooling/scripts/lib/prettier-resolution.ts',
+          '$TURBO_ROOT$/packages/component-tooling/scripts/lib/component-families.ts',
+          '$TURBO_ROOT$/packages/component-tooling/scripts/lib/component-meta.ts',
+          '$TURBO_ROOT$/packages/component-tooling/scripts/lib/decisions-ledger.ts',
+          '$TURBO_ROOT$/packages/component-tooling/scripts/lib/rule-claims.ts',
+          '$TURBO_ROOT$/packages/component-tooling/scripts/lib/settable-variables.ts',
+          '$TURBO_ROOT$/packages/component-tooling/src/manifest.meta.ts',
+          '$TURBO_ROOT$/packages/component-tooling/src/loupe-rules.index.json',
+          '$TURBO_ROOT$/packages/component-tooling/scripts/lib/producer-inputs.ts',
+          '$TURBO_ROOT$/packages/component-tooling/scripts/lib/producer-receipt.ts',
+          '$TURBO_ROOT$/package.json',
+        ]
+      : genericTask?.inputs;
     if (generic === undefined) continue;
     const kept = new Set(override.inputs ?? []);
     const missing = generic.filter((input) => !kept.has(input));
@@ -1124,6 +1204,13 @@ test('a workspace override of a task keeps every input the generic task declares
       '//#build': { inputs: [] },
     }),
   ).toEqual({ '@x/y#test': ['$TURBO_ROOT$/scripts/example.ts'] });
+
+  expect(
+    droppedGenericInputs({
+      metadata: { inputs: ['component-input'], outputs: ['.metadata/**'] },
+      '@x/tokens#metadata': { inputs: [], outputs: ['src/tokens/index.json'] },
+    })['@x/tokens#metadata'],
+  ).toContain('src/tokens/**');
 
   const configuration = await Bun.file(join(root, 'turbo.json')).json();
   const staleSlowInputs = [
