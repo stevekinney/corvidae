@@ -111,14 +111,20 @@
     });
   });
 
-  function reset(): void {
-    edited = false;
-    valueFromEditor = undefined;
-    requiredMessage = '';
-    value = initialValue;
-    // Also when `value` never moved: an edit can still be inside the editor's debounce.
-    editor?.setMarkdown(initialValue);
-    submitAs(initialValue);
+  function prepareReset(): () => void {
+    const valueAtReset = value;
+    return () => {
+      requiredMessage = '';
+      // A value set from outside since the event wins, as it would in a `textarea`. The editor
+      // reporting an edit that was already made does not count.
+      if (value !== valueAtReset && value !== valueFromEditor) return;
+      edited = false;
+      valueFromEditor = undefined;
+      value = initialValue;
+      // Also when `value` never moved: an edit can still be inside the editor's debounce.
+      editor?.setMarkdown(initialValue);
+      submitAs(initialValue);
+    };
   }
 
   function refuse(message: string): void {
@@ -229,7 +235,7 @@
       disabled={field.disabled}
       required={field.required && !readonly}
       oninvalid={refuse}
-      onreset={reset}
+      onreset={prepareReset}
     />
   </div>
 {/snippet}

@@ -29,8 +29,11 @@
     required?: boolean | undefined;
     /** The form refused an empty value. The browser's own bubble is suppressed. */
     oninvalid?: ((message: string) => void) | undefined;
-    /** The form was reset. The owner writes its initial value back. */
-    onreset?: (() => void) | undefined;
+    /**
+     * The form is being reset. Called as the event fires, so the owner can note what it holds; the
+     * returned function writes its initial value back, unless the reset is prevented.
+     */
+    onreset?: (() => () => void) | undefined;
   } = $props();
 
   let current = $state(untrack(() => initialValue));
@@ -49,8 +52,10 @@
     const owner = input?.form;
     if (!owner) return;
     const reset = (event: Event): void => {
+      const apply = onreset?.();
+      // Deferred, because a later listener may still prevent the reset.
       setTimeout(() => {
-        if (!event.defaultPrevented) onreset?.();
+        if (!event.defaultPrevented) apply?.();
       }, 0);
     };
     owner.addEventListener('reset', reset);

@@ -282,6 +282,37 @@ describe('MarkdownField with a native form', () => {
   }
 });
 
+describe('MarkdownField around a form reset', () => {
+  async function settledAs(field: Awaited<ReturnType<typeof mount>>, expected: string) {
+    await quietFor(SETTLED_MILLISECONDS);
+    expect(field.component.getValue()).toBe(expected);
+    expect(field.submitted()).toEqual([expected]);
+    expect(field.surface().textContent).toBe(expected);
+  }
+
+  test('a value set after the reset, in the same task, is kept', async () => {
+    const field = await mount({ initialValue: 'first' });
+    field.form.reset();
+    field.component.setValue('next record');
+    await settledAs(field, 'next record');
+  });
+
+  test('a value set before the reset, in the same task, gives way to the initial value', async () => {
+    const field = await mount({ initialValue: 'first' });
+    field.component.setValue('next record');
+    field.form.reset();
+    await settledAs(field, 'first');
+  });
+
+  test('a prevented reset changes nothing', async () => {
+    const field = await mount({ initialValue: 'first' });
+    field.component.setValue('next record');
+    field.form.addEventListener('reset', (event) => event.preventDefault());
+    field.form.reset();
+    await settledAs(field, 'next record');
+  });
+});
+
 describe('MarkdownField when required', () => {
   const EMPTY = ['', '\n'];
 
