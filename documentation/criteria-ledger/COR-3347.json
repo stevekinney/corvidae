@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3347",
+  "branch": "codex/cor-3347-approval-journal",
+  "checkedAt": "f695167e82",
+  "briefVersion": "b29d2aadeb85",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The journal regression passed before and during focused-checks; its partial-record assertion failed against the original helper."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The journal regression released two worker threads together and checked all 100 approval and effect events and each writer's order."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "The four approval integration cases require the coordinator's hosted Bureau slow shard. The journal publishes newline-delimited records and does not retry parsing."
+    }
+  ]
+}
