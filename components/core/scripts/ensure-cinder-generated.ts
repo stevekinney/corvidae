@@ -160,6 +160,57 @@ function newestInput(directory: string, outputs: ReadonlySet<string>): number {
   return newest;
 }
 
+/** Prepare the token artifacts needed by consumers that do not read the component catalog. */
+export async function ensureTokensGenerated(options: EnsureOptions = {}): Promise<boolean> {
+  const root = options.root ?? REPOSITORY_ROOT;
+  const cinder = findCinderDirectory(root);
+  const tokens = findTokensDirectory(root);
+  const outputs = TOKENS_GENERATED_OUTPUTS.map((path) => join(tokens, path));
+  const stale = () => {
+    const times = outputs.map((path) => statSync(path, { throwIfNoEntry: false })?.mtimeMs);
+    if (times.some((time) => time === undefined)) return true;
+    const excluded = new Set(outputs);
+    return (
+      Math.max(
+        newestInput(join(tokens, 'src'), excluded),
+        newestInput(join(tokens, 'scripts'), excluded),
+      ) > Math.min(...times.map((time) => time ?? Infinity))
+    );
+  };
+  if (!stale()) return false;
+  const lease = await acquireOwnedProcessLease(
+    join(cinder, '.generate-lock'),
+    root,
+    'Cinder metadata',
+    options.beforeLeasePublication,
+  );
+  let safeToRelease = true;
+  try {
+    if (!stale()) return false;
+    const code =
+      options.generate === undefined
+        ? await runOwnedProcessGroup({
+            command: [process.execPath, 'run', 'metadata'],
+            cwd: tokens,
+            environment: { ...rootScriptEnvironment() },
+            token: lease.token,
+            stdout: options.stdout ?? 'inherit',
+            register: async (pid) => {
+              await options.beforeRegistration?.(pid);
+              await lease.recordProcessGroup(pid);
+            },
+          })
+        : await options.generate(tokens);
+    if (code !== 0) throw new Error('Token metadata generation failed.');
+    return true;
+  } catch (error) {
+    if (error instanceof OwnedProcessGroupUnverifiedError) safeToRelease = false;
+    throw error;
+  } finally {
+    if (safeToRelease) await lease.release();
+  }
+}
+
 /** Why the generated files need regenerating, or `undefined` when they are present and fresh. */
 export function cinderGeneratedStaleness(cinder: string): string | undefined {
   const root = resolve(cinder, '..', '..');

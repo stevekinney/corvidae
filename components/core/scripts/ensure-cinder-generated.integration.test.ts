@@ -10,12 +10,30 @@ import {
   TOKENS_PACKAGE_NAME,
   cinderGeneratedStaleness,
   ensureCinderGenerated,
+  ensureTokensGenerated,
 } from './ensure-cinder-generated.ts';
 
 const directories: string[] = [];
 afterEach(() => {
   for (const directory of directories.splice(0))
     rmSync(directory, { recursive: true, force: true });
+});
+
+test('token preparation repairs tokens without generating the component catalog', async () => {
+  const { root, cinder, tokens } = fixture();
+  rmSync(join(tokens, TOKENS_GENERATED_OUTPUTS[0]!));
+  rmSync(join(cinder, CINDER_GENERATED_OUTPUTS[0]!));
+  const generated = await ensureTokensGenerated({
+    root,
+    generate: (directory) => {
+      expect(directory).toBe(tokens);
+      writeFileSync(join(tokens, TOKENS_GENERATED_OUTPUTS[0]!), '');
+      return 0;
+    },
+  });
+  expect(generated).toBe(true);
+  expect(existsSync(join(cinder, CINDER_GENERATED_OUTPUTS[0]!))).toBe(false);
+  expect(await ensureTokensGenerated({ root, generate: () => 1 })).toBe(false);
 });
 
 /**
