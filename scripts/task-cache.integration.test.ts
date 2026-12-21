@@ -379,6 +379,74 @@ for (const output of ${JSON.stringify(outputs)}) await Bun.write(output, 'genera
 test('root browser test caches restore their generated catalogs and follow provider source', () =>
   rethrow(scenario6));
 
+const declarationRestoration = await outcomeOf(async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'corvidae-declaration-cache-'));
+  try {
+    await createWorkspace(directory);
+    await Bun.write(join(directory, '.gitignore'), 'node_modules/\n.turbo/\n.types/\ndist/\n');
+    for (const name of ['terminal', 'workerd']) {
+      const actual = join(root, 'testing', name);
+      const fixture = join(directory, 'packages', name);
+      const manifest = (await Bun.file(join(actual, 'package.json')).json()) as {
+        name: string;
+        scripts: { types: string };
+      };
+      await Bun.write(
+        join(fixture, 'package.json'),
+        JSON.stringify({
+          name: manifest.name,
+          private: true,
+          scripts: { types: manifest.scripts.types },
+        }),
+      );
+      await Bun.write(
+        join(fixture, 'tsconfig.source.json'),
+        Bun.file(join(actual, 'tsconfig.source.json')),
+      );
+      await Bun.write(
+        join(fixture, 'tsconfig.json'),
+        JSON.stringify({ compilerOptions: { types: [] }, include: ['src/**/*'] }),
+      );
+      await Bun.write(join(fixture, 'src/index.ts'), "export { value } from './value';\n");
+      await Bun.write(join(fixture, 'src/value.ts'), 'export const value = 1;\n');
+    }
+    await run(directory, [process.execPath, 'install']);
+    const command = [
+      join(root, 'node_modules/.bin/turbo'),
+      'run',
+      'types',
+      '--filter=@lostgradient/terminal-testing',
+      '--filter=@lostgradient/workerd-testing',
+    ];
+    const environment = {
+      ...process.env,
+      PATH: `${join(root, 'node_modules/.bin')}:${process.env.PATH ?? ''}`,
+    };
+    await run(directory, command, environment);
+    const outputs = new Map<string, string>();
+    for (const name of ['terminal', 'workerd']) {
+      const fixture = join(directory, 'packages', name);
+      const emitted = Array.from(
+        new Bun.Glob('**/*').scanSync({ cwd: fixture, dot: true, onlyFiles: true }),
+      ).filter((path) => path.endsWith('.d.ts') || path.endsWith('.tsbuildinfo'));
+      expect(emitted.some((path) => path.endsWith('.d.ts'))).toBe(true);
+      for (const path of emitted) {
+        expect(path.startsWith('.types/')).toBe(true);
+        outputs.set(join(fixture, path), await Bun.file(join(fixture, path)).text());
+      }
+      await rm(join(fixture, '.types'), { recursive: true });
+    }
+    const restored = await run(directory, command, environment);
+    for (const name of ['terminal', 'workerd'])
+      expect(restored).toContain(`@lostgradient/${name}-testing:types: cache hit`);
+    for (const [path, contents] of outputs) expect(await Bun.file(path).text()).toBe(contents);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+test('types cache restores the declaration outputs of the testing workspaces', () =>
+  rethrow(declarationRestoration));
+
 function taskHash(output: string, taskId: string): string {
   const summary = JSON.parse(output) as { tasks: Array<{ taskId: string; hash: string }> };
   const task = summary.tasks.find((candidate) => candidate.taskId === taskId);
