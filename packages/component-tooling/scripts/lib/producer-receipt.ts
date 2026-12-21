@@ -26,6 +26,20 @@ function receiptHash(receipt: Receipt): string {
     .digest('hex');
 }
 
+function validReceiptShape(receipt: Receipt, text: string): boolean {
+  return (
+    receipt.version === 1 &&
+    Array.isArray(receipt.inputs) &&
+    Array.isArray(receipt.outputs) &&
+    text === JSON.stringify(receipt) &&
+    Object.keys(receipt).every((key) => ['version', 'inputs', 'outputs', 'proof'].includes(key)) &&
+    (receipt.proof === undefined ||
+      (typeof receipt.proof.receiptHash === 'string' &&
+        Array.isArray(receipt.proof.files) &&
+        Object.keys(receipt.proof).every((key) => ['receiptHash', 'files'].includes(key))))
+  );
+}
+
 /** Bind an already verified collection to the core's success record. */
 export function writeCollectionProof(
   root: string,
@@ -48,6 +62,7 @@ export function collectionProofFresh(root: string, path: string, paths: readonly
     const text = readFileSync(path, 'utf8');
     const receipt = JSON.parse(text) as Receipt;
     return (
+      validReceiptShape(receipt, text) &&
       receipt.proof?.receiptHash === receiptHash(receipt) &&
       JSON.stringify(receipt.proof.files) === JSON.stringify(captureProducerFiles(root, paths)) &&
       text === readFileSync(path, 'utf8')
@@ -163,6 +178,7 @@ export function producerReceiptFresh(
     const parsed = JSON.parse(recorded) as Receipt;
     return (
       recorded === readFileSync(path, 'utf8') &&
+      validReceiptShape(parsed, recorded) &&
       JSON.stringify({ version: parsed.version, inputs: parsed.inputs, outputs: parsed.outputs }) ===
         JSON.stringify(expected)
     );
