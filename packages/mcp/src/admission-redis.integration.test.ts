@@ -1,5 +1,6 @@
+import { runWithHangGuard, spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { $, RedisClient } from 'bun';
+import { RedisClient } from 'bun';
 import { afterAll, expect, test } from 'bun:test';
 import { createRedisAdmissionStore, type AdmissionRedisClient } from './http.ts';
 
@@ -9,13 +10,20 @@ let cleanup: () => Promise<void> = async () => {};
 afterAll(async () => {
   await cleanup();
 });
+async function docker(...parameters: string[]) {
+  const result = await runWithHangGuard(['docker', ...parameters]);
+  if (!result.success)
+    throw new Error(`Redis container command failed: ${result.stderr.toString()}`);
+  return result.stdout.toString();
+}
+
 let address: string;
 try {
   if (native) {
     const reservation = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data() {} } });
     const port = reservation.port;
     reservation.stop(true);
-    const server = Bun.spawn(
+    const server = spawnWithHangGuard(
       [native, '--bind', '127.0.0.1', '--port', String(port), '--save', '', '--appendonly', 'no'],
       { stdout: 'ignore', stderr: 'ignore' },
     );
@@ -26,11 +34,20 @@ try {
     address = `redis://127.0.0.1:${port}`;
   } else {
     const container = `mcp-redis-${crypto.randomUUID()}`;
-    await $`docker run --detach --rm --name ${container} --publish 127.0.0.1::6379 redis:7.4-alpine`.quiet();
+    await docker(
+      'run',
+      '--detach',
+      '--rm',
+      '--name',
+      container,
+      '--publish',
+      '127.0.0.1::6379',
+      'redis:7.4-alpine',
+    );
     cleanup = async () => {
-      await $`docker rm --force ${container}`.quiet();
+      await docker('rm', '--force', container);
     };
-    const mapping = await $`docker port ${container} 6379/tcp`.text();
+    const mapping = await docker('port', container, '6379/tcp');
     const match = /^127\.0\.0\.1:(\d+)\s*$/.exec(mapping);
     if (!match) throw new Error('Disposable Redis port was not published');
     address = `redis://127.0.0.1:${match[1]}`;
