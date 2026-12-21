@@ -23,7 +23,10 @@ import {
   tokenProducerInputs,
   tokenProducerOutputs,
 } from '../../../packages/component-tooling/scripts/lib/producer-inputs.ts';
-import { producerReceiptFresh } from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';
+import {
+  createProducerSnapshot,
+  producerReceiptFresh,
+} from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';
 import {
   acquireOwnedProcessLease,
   OwnedProcessGroupUnverifiedError,
@@ -193,13 +196,15 @@ export function cinderGeneratedStaleness(cinder: string): string | undefined {
   const root = resolve(cinder, '..', '..');
   const tokens = findTokensDirectory(root);
   const families = findFamilyDirectories(root, cinder);
-  const tokenInputs = tokenProducerInputs(root, tokens);
+  const snapshot = createProducerSnapshot();
+  const tokenInputs = tokenProducerInputs(root, tokens, snapshot);
   if (
     !producerReceiptFresh(
       root,
       producerReceiptPath(tokens),
       tokenInputs,
       tokenProducerOutputs(tokens),
+      snapshot,
     )
   ) {
     return 'token producer evidence is missing or stale';
@@ -209,8 +214,9 @@ export function cinderGeneratedStaleness(cinder: string): string | undefined {
       !producerReceiptFresh(
         root,
         producerReceiptPath(family),
-        componentProducerInputs(root, family, false, tokens),
-        metadataOutputs(family),
+        componentProducerInputs(root, family, false, tokens, snapshot),
+        metadataOutputs(family, snapshot),
+        snapshot,
       )
     ) {
       return `${relative(root, family)} producer evidence is missing or stale`;
@@ -220,8 +226,9 @@ export function cinderGeneratedStaleness(cinder: string): string | undefined {
     !producerReceiptFresh(
       root,
       producerReceiptPath(cinder),
-      componentProducerInputs(root, cinder, true, tokens),
-      metadataOutputs(cinder),
+      componentProducerInputs(root, cinder, true, tokens, snapshot),
+      metadataOutputs(cinder, snapshot),
+      snapshot,
     )
   ) {
     return 'Cinder producer evidence is missing or stale';

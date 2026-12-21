@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { join } from 'node:path';
 import {
   captureProducerFiles,
+  createProducerSnapshot,
   invalidateProducerReceipt,
   producerReceiptFresh,
   writeProducerReceipt,
@@ -81,4 +82,13 @@ test('receipts are portable across checkout paths and detect output changes', ()
   writeFileSync(join(second.root, 'output'), 'partial');
   expect(second.fresh()).toBe(false);
   expect(second.fresh(second.inputs(), [])).toBe(false);
+});
+
+test('a snapshot shares reads only within that snapshot', () => {
+  const { root } = fixture();
+  const snapshot = createProducerSnapshot();
+  const first = captureProducerFiles(root, ['input'], snapshot);
+  writeFileSync(join(root, 'input'), 'changed');
+  expect(captureProducerFiles(root, ['input'], snapshot)).toEqual(first);
+  expect(captureProducerFiles(root, ['input'], createProducerSnapshot())).not.toEqual(first);
 });

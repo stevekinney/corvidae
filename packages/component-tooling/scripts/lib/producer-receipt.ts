@@ -2,20 +2,34 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
-type FileEvidence = { path: string; hash: string };
+export type FileEvidence = { path: string; hash: string };
+export type ProducerSnapshot = { files: Map<string, string[]>; hashes: Map<string, string> };
+export const createProducerSnapshot = (): ProducerSnapshot => ({
+  files: new Map(),
+  hashes: new Map(),
+});
 type Receipt = { version: 1; inputs: FileEvidence[]; outputs: FileEvidence[] };
 
 /** Hash paths relative to the repository so evidence is portable between checkouts. */
-export function captureProducerFiles(root: string, paths: readonly string[]): FileEvidence[] {
+export function captureProducerFiles(
+  root: string,
+  paths: readonly string[],
+  snapshot = createProducerSnapshot(),
+): FileEvidence[] {
   const entries = paths.map((path) => {
     const absolute = resolve(root, path);
     const name = relative(root, absolute);
     if (!name || name === '..' || name.startsWith(`..${sep}`) || isAbsolute(name)) {
       throw new Error(`Producer path is outside the repository: ${path}`);
     }
+    let hash = snapshot.hashes.get(absolute);
+    if (hash === undefined) {
+      hash = createHash('sha256').update(readFileSync(absolute)).digest('hex');
+      snapshot.hashes.set(absolute, hash);
+    }
     return {
       path: name.split(sep).join('/'),
-      hash: createHash('sha256').update(readFileSync(absolute)).digest('hex'),
+      hash,
     };
   });
   entries.sort((left, right) => left.path.localeCompare(right.path));
@@ -46,6 +60,11 @@ export function writeProducerReceipt(
   if (JSON.stringify(captureProducerFiles(root, inputPaths())) !== JSON.stringify(initialInputs)) {
     throw new Error('Producer inputs changed during generation');
   }
+  publishProducerReceipt(path, receipt);
+}
+
+/** Publish a batch's completed snapshot after every input has been checked again. */
+export function publishProducerReceipt(path: string, receipt: Receipt): void {
   mkdirSync(dirname(path), { recursive: true });
   const temporary = `${path}.${randomUUID()}.tmp`;
   try {
@@ -62,12 +81,13 @@ export function producerReceiptFresh(
   path: string,
   inputPaths: readonly string[],
   outputPaths: readonly string[],
+  snapshot = createProducerSnapshot(),
 ): boolean {
   try {
     const expected: Receipt = {
       version: 1,
-      inputs: captureProducerFiles(root, inputPaths),
-      outputs: captureProducerFiles(root, outputPaths),
+      inputs: captureProducerFiles(root, inputPaths, snapshot),
+      outputs: captureProducerFiles(root, outputPaths, snapshot),
     };
     return JSON.stringify(JSON.parse(readFileSync(path, 'utf8'))) === JSON.stringify(expected);
   } catch {

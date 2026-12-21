@@ -45,8 +45,9 @@ import {
 } from './lib/producer-inputs.ts';
 import {
   captureProducerFiles,
+  createProducerSnapshot,
   invalidateProducerReceipt,
-  writeProducerReceipt,
+  publishProducerReceipt,
 } from './lib/producer-receipt.ts';
 
 type CheckStage = { issues: string[] };
@@ -88,12 +89,17 @@ async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Pro
       : [pkg];
   const discovered = packages.map((entry) => declaredComponentDirectories(entry.root));
   const root = repositoryRoot(pkg.root);
+  const initialSnapshot = createProducerSnapshot();
   const familyInputs = new Map(
     packages
       .filter((entry) => !entry.isCinder && entry.publicImport === '@lostgradient/cinder')
       .map((entry) => [
         entry.root,
-        captureProducerFiles(root, componentProducerInputs(root, entry.root, false)),
+        captureProducerFiles(
+          root,
+          componentProducerInputs(root, entry.root, false, undefined, initialSnapshot),
+          initialSnapshot,
+        ),
       ]),
   );
   // Core is the aggregator and holds no component: its `.metadata/` is its families' copied in.
@@ -108,6 +114,10 @@ async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Pro
       ? []
       : await generateComponentMetadataInWorkers(discovered.flat());
   let offset = 0;
+  const completed: Array<{
+    entry: ComponentPackage;
+    initial: ReturnType<typeof captureProducerFiles>;
+  }> = [];
   for (const [index, entry] of packages.entries()) {
     const components = discovered[index]!;
     const inputs = () => componentProducerInputs(root, entry.root, entry.isCinder);
@@ -122,9 +132,38 @@ async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Pro
       components,
       results.slice(offset, offset + components.length),
     );
-    if (initial !== undefined)
-      writeProducerReceipt(root, receipt, initial, inputs, metadataOutputs(entry.root));
+    if (initial !== undefined) completed.push({ entry, initial });
     offset += components.length;
+  }
+  // Snapshot the completed batch once. Shared sources are read once per snapshot, not once per family.
+  const outputSnapshot = createProducerSnapshot();
+  const candidates = completed.map(({ entry, initial }) => {
+    const inputs = captureProducerFiles(
+      root,
+      componentProducerInputs(root, entry.root, entry.isCinder, undefined, outputSnapshot),
+      outputSnapshot,
+    );
+    const outputs = captureProducerFiles(
+      root,
+      metadataOutputs(entry.root, outputSnapshot),
+      outputSnapshot,
+    );
+    if (JSON.stringify(inputs) !== JSON.stringify(initial))
+      throw new Error('Producer inputs changed during generation');
+    return { entry, inputs, outputs };
+  });
+  const finalSnapshot = createProducerSnapshot();
+  for (const { entry, inputs } of candidates) {
+    const final = captureProducerFiles(
+      root,
+      componentProducerInputs(root, entry.root, entry.isCinder, undefined, finalSnapshot),
+      finalSnapshot,
+    );
+    if (JSON.stringify(final) !== JSON.stringify(inputs))
+      throw new Error('Producer inputs changed during generation');
+  }
+  for (const { entry, inputs, outputs } of candidates) {
+    publishProducerReceipt(producerReceiptPath(entry.root), { version: 1, inputs, outputs });
   }
 }
 

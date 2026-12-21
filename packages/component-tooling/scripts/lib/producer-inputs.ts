@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { TOKENS_GENERATED_OUTPUTS } from '../../../../components/tokens/scripts/tokens/generated-outputs.ts';
 import { cinderExampleRoots, familyPackageRoots } from './component-families.ts';
+import { createProducerSnapshot } from './producer-receipt.ts';
 
 const ignoredDirectories = new Set([
   'node_modules',
@@ -12,14 +13,27 @@ const ignoredDirectories = new Set([
   'coverage',
 ]);
 
-function files(path: string, include: (path: string) => boolean = () => true): string[] {
-  if (!existsSync(path)) return [];
-  if (!statSync(path).isDirectory()) return include(path) ? [path] : [];
-  return readdirSync(path, { withFileTypes: true }).flatMap((entry) => {
-    if (entry.isDirectory())
-      return ignoredDirectories.has(entry.name) ? [] : files(join(path, entry.name), include);
-    return entry.isFile() && include(join(path, entry.name)) ? [join(path, entry.name)] : [];
-  });
+function files(
+  path: string,
+  include: (path: string) => boolean = () => true,
+  snapshot = createProducerSnapshot(),
+): string[] {
+  const scan = (directory: string): string[] => {
+    const cached = snapshot.files.get(directory);
+    if (cached !== undefined) return cached;
+    const found = !existsSync(directory)
+      ? []
+      : !statSync(directory).isDirectory()
+        ? [directory]
+        : readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+            if (entry.isDirectory())
+              return ignoredDirectories.has(entry.name) ? [] : scan(join(directory, entry.name));
+            return entry.isFile() ? [join(directory, entry.name)] : [];
+          });
+    snapshot.files.set(directory, found);
+    return found;
+  };
+  return scan(path).filter(include);
 }
 
 const source = (path: string) =>
@@ -52,11 +66,15 @@ export function producerReceiptPath(packageRoot: string): string {
   return join(packageRoot, '.cache', 'metadata-receipt.json');
 }
 
-export function tokenProducerInputs(root: string, tokens: string): string[] {
+export function tokenProducerInputs(
+  root: string,
+  tokens: string,
+  snapshot = createProducerSnapshot(),
+): string[] {
   const outputs = new Set(TOKENS_GENERATED_OUTPUTS.map((path) => join(tokens, path)));
   return [
-    ...files(join(tokens, 'src/tokens'), (path) => source(path) && !outputs.has(path)),
-    ...files(join(tokens, 'scripts/tokens'), source),
+    ...files(join(tokens, 'src/tokens'), (path) => source(path) && !outputs.has(path), snapshot),
+    ...files(join(tokens, 'scripts/tokens'), source, snapshot),
     ...existing([
       join(tokens, 'package.json'),
       join(root, 'package.json'),
@@ -75,6 +93,7 @@ export function componentProducerInputs(
   packageRoot: string,
   core: boolean,
   tokens = join(root, 'components/tokens'),
+  snapshot = createProducerSnapshot(),
 ): string[] {
   const familyRoots = core ? familyPackageRoots(packageRoot) : [];
   const dependencies = core
@@ -83,27 +102,27 @@ export function componentProducerInputs(
         (dependency) => dependency !== tokens && dependency !== join(root, 'components/foundation'),
       );
   return [
-    ...files(join(packageRoot, 'src'), source),
+    ...files(join(packageRoot, 'src'), source, snapshot),
     ...dependencies.flatMap((dependency) => [
-      ...files(join(dependency, 'src'), source),
+      ...files(join(dependency, 'src'), source, snapshot),
       join(dependency, 'package.json'),
     ]),
-    ...files(join(root, 'packages/component-tooling/scripts'), source),
-    ...files(join(root, 'packages/component-tooling/src'), source),
-    ...files(join(root, 'components/foundation/src'), source),
+    ...files(join(root, 'packages/component-tooling/scripts'), source, snapshot),
+    ...files(join(root, 'packages/component-tooling/src'), source, snapshot),
+    ...files(join(root, 'components/foundation/src'), source, snapshot),
     ...familyRoots.flatMap((family) => [
-      ...files(join(family, 'src'), source),
-      ...metadataOutputs(family),
+      ...files(join(family, 'src'), source, snapshot),
+      ...metadataOutputs(family, snapshot),
       ...existing([join(family, 'package.json'), join(family, 'rules.meta.json')]),
     ]),
     ...(core
       ? cinderExampleRoots(packageRoot).flatMap((directory) =>
-          files(directory, (path) => path.endsWith('.example.svelte')),
+          files(directory, (path) => path.endsWith('.example.svelte'), snapshot),
         )
       : []),
     ...(core
       ? [
-          ...files(join(packageRoot, 'documentation')),
+          ...files(join(packageRoot, 'documentation'), undefined, snapshot),
           ...existing([join(packageRoot, 'README.md'), join(root, 'components/ui.decisions.json')]),
         ]
       : []),
@@ -124,12 +143,15 @@ export function componentProducerInputs(
   ];
 }
 
-export function metadataOutputs(packageRoot: string): string[] {
+export function metadataOutputs(
+  packageRoot: string,
+  snapshot = createProducerSnapshot(),
+): string[] {
   // Traverse the output itself, including every component sidecar, but not the receipt.
   const metadata = join(packageRoot, '.metadata');
   if (!existsSync(metadata)) return [];
   return readdirSync(metadata, { withFileTypes: true }).flatMap((entry) =>
-    files(join(metadata, entry.name)),
+    files(join(metadata, entry.name), undefined, snapshot),
   );
 }
 
