@@ -2,7 +2,7 @@ import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { expect, test } from 'bun:test';
 
-import type { CodexApprovalHandlers } from './approvals.ts';
+import type { CodexApprovalHandlers, CommandExecutionRequestApprovalParams } from './approvals.ts';
 import { CodexHostUnavailableError } from './errors.ts';
 import type { CodexCatalogIdentity } from './host-catalog.ts';
 import {
@@ -94,7 +94,11 @@ test('connections run one at a time, in call order', async () => {
 
 test('a wrong release, no credential, or a changed account or billing mode spawns nothing', async () => {
   const { lifecycle, calls, state } = lifecycleFixture();
-  const refusals: [CodexCatalogIdentity, Parameters<typeof lifecycle.connect>[0], string][] = [
+  const refusals: [
+    CodexCatalogIdentity,
+    Parameters<typeof lifecycle.connect>[0],
+    CodexHostUnavailableError['reason'],
+  ][] = [
     [{ ...ready, executableVersion: undefined }, {}, 'executable-missing'],
     [{ ...ready, executableVersion: '0.1.0' }, {}, 'version-mismatch'],
     [{ ...ready, billing: undefined }, {}, 'unavailable'],
@@ -309,8 +313,13 @@ test('abandoning while a resume is under way ends the turn once and ignores the 
   expect(turns.active()).toEqual([]);
 });
 
-function approvalParams(threadId: unknown, marker: string) {
-  return { threadId, turnId: `turn-${marker}`, itemId: `item-${marker}`, command: marker } as never;
+function approvalParams(threadId: unknown, marker: string): CommandExecutionRequestApprovalParams {
+  return {
+    threadId,
+    turnId: `turn-${marker}`,
+    itemId: `item-${marker}`,
+    command: marker,
+  } as unknown as CommandExecutionRequestApprovalParams;
 }
 
 test('an approval is held under the thread it names, and a request asked again shares one answer', async () => {
@@ -319,7 +328,7 @@ test('an approval is held under the thread it names, and a request asked again s
   const decision = Promise.withResolvers<'accept'>();
   const handlers: CodexApprovalHandlers = {
     commandExecution: (params) => {
-      answers.push(String((params as { command: string }).command));
+      answers.push(String(params.command));
       return decision.promise;
     },
   };
@@ -346,6 +355,42 @@ test('an approval is held under the thread it names, and a request asked again s
   expect(turns.pendingApprovals('thread-1')).toEqual([]);
 });
 
+test('a new child that reuses a request id for another command is asked again, never given the old answer', async () => {
+  const turns = createCodexActiveTurns();
+  const asked: string[] = [];
+  const handlers: CodexApprovalHandlers = {
+    commandExecution: (params) => {
+      asked.push(String(params.command));
+      return asked.length === 1 ? 'accept' : 'decline';
+    },
+  };
+  const before = turns.approvals(handlers);
+  const after = turns.approvals(handlers);
+  // The same thread and request id, but another turn, another item, or another approval.
+  const firstAnswer = await before.commandExecution?.(approvalParams('thread-1', 'rm-files'), {
+    requestId: 1,
+  });
+  const otherTurn = await after.commandExecution?.(
+    { ...approvalParams('thread-1', 'rm-files'), turnId: 'turn-other' },
+    { requestId: 1 },
+  );
+  const otherItem = await after.commandExecution?.(
+    { ...approvalParams('thread-1', 'rm-files'), itemId: 'item-other' },
+    { requestId: 1 },
+  );
+  const otherApproval = await after.commandExecution?.(
+    { ...approvalParams('thread-1', 'rm-files'), approvalId: 'approval-2' },
+    { requestId: 1 },
+  );
+  expect([firstAnswer, otherTurn, otherItem, otherApproval]).toEqual([
+    'accept',
+    'decline',
+    'decline',
+    'decline',
+  ]);
+  expect(asked).toHaveLength(4);
+});
+
 test('an approval that names no thread is declined and never held; a handler that throws is not kept', async () => {
   const turns = createCodexActiveTurns();
   const failure = new Error('the handler failed');
@@ -362,9 +407,7 @@ test('an approval that names no thread is declined and never held; a handler tha
   }
   expect(
     await rejectionOf(
-      Promise.resolve(
-        wrapped.fileChange?.(approvalParams('thread-1', 'y') as never, { requestId: 2 }),
-      ),
+      Promise.resolve(wrapped.fileChange?.(approvalParams('thread-1', 'y'), { requestId: 2 })),
     ),
   ).toBe(failure);
   await waitUntil(() => turns.pendingApprovals('thread-1').length === 0, {

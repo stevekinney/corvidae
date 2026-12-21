@@ -3,6 +3,7 @@
  * argument it receives, and the scripted fake App Server. Each scenario waits on conditions, never
  * on time, and uses no installed Codex and no account.
  */
+import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { expect } from 'bun:test';
@@ -61,7 +62,8 @@ async function writeFakeBinary(
 
 async function logOf(log: string): Promise<string[]> {
   try {
-    return (await readFile(log, 'utf8')).trim().split('\n');
+    const text = await readFile(log, 'utf8');
+    return text.trim().split('\n');
   } catch {
     return [];
   }
@@ -80,7 +82,8 @@ await scenario(
     expect(found).toEqual({ status: 'ready', executable: pinned, version: PINNED_CODEX_VERSION });
     expect(requirePinnedCodex(found).executable).toBe(pinned);
     expect(await logOf(log)).toEqual(['--version']);
-    expect((await readdir(scratch)).sort()).toEqual(['calls.log', 'old-codex', 'pinned-codex']);
+    const files = await readdir(scratch);
+    expect(files.toSorted()).toEqual(['calls.log', 'old-codex', 'pinned-codex']);
 
     const incompatible = await locateCodexExecutable({ candidates: [old] });
     expect(incompatible).toEqual({ status: 'incompatible', executable: old, version: '0.1.0' });
@@ -126,7 +129,8 @@ await scenario(
       billing: 'plan-token',
       models: [{ model: 'gpt-5', displayName: 'GPT-5' }],
     });
-    expect((await catalog.select('gpt-5'))?.displayName).toBe('GPT-5');
+    const selected = await catalog.select('gpt-5');
+    expect(selected?.displayName).toBe('GPT-5');
     expect(await readdir(join(scratch, 'codex'))).toEqual(['models.json']);
 
     // A second client on the same credential shows what a child is given.
@@ -172,8 +176,8 @@ await scenario(
       expect(error).toBeInstanceOf(CodexProcessExitedError);
       expect(everythingShown(error)).not.toContain(SENTINEL);
       await waitUntil(() => !isAlive(pid), { message: 'the child to be gone' });
-      expect((await readdir(scratch)).filter((name) => name !== 'keep')).toEqual([]);
-      expect(await readdir(scratch)).not.toContain('keep');
+      // Neither a home nor a catalog file is left.
+      expect(await readdir(scratch)).toEqual([]);
     });
   },
 );
@@ -202,19 +206,27 @@ await scenario(
       });
       const controller = new AbortController();
       const refreshing = rejectionOf(catalog.refresh({ signal: controller.signal }));
-      await waitUntil(async () => (await logOf(log)).includes('model/list'), {
-        message: 'the model list request to reach the child',
-      });
-      controller.abort();
-      expect(((await refreshing) as Error).name).toBe('AbortError');
-      await waitUntil(() => !isAlive(pid), { message: 'the child to be gone' });
       await waitUntil(
-        async () => (await readdir(scratch)).every((name) => name === 'received.log'),
+        async () => {
+          const received = await logOf(log);
+          return received.includes('model/list');
+        },
         {
-          message: 'the temporary home to be removed',
+          message: 'the model list request to reach the child',
         },
       );
-      await expect(readFile(cache)).rejects.toThrow();
+      controller.abort();
+      const cancelled = await refreshing;
+      expect((cancelled as Error).name).toBe('AbortError');
+      await waitUntil(() => !isAlive(pid), { message: 'the child to be gone' });
+      await waitUntil(
+        async () => {
+          const remaining = await readdir(scratch);
+          return remaining.every((name) => name === 'received.log');
+        },
+        { message: 'the temporary home to be removed' },
+      );
+      expect(await readFile(cache).catch(() => 'absent')).toBe('absent');
     });
   },
 );
@@ -259,19 +271,22 @@ await scenario(
     await mkdir(home);
     const log = join(scratch, 'received.log');
     const turns = createCodexActiveTurns();
-    const first = (await startFakeClient({ codexHome: home, credential, logPath: log })).client;
+    const { client: first } = await startFakeClient({ codexHome: home, credential, logPath: log });
     const thread = await first.startThread();
     const turn = await thread.startTurn('hold');
     const tracked = turns.track(turn);
     const pid = first.processId;
-    // Another thread's turn on the same client; only the exited child's turns are asked about.
     expect(await rejectionOf(first.request('fake/exit'))).toBeInstanceOf(CodexProcessExitedError);
     await waitUntil(() => !isAlive(pid), { message: 'the first child to be gone' });
     await waitUntil(() => turns.active(thread.id).length === 1, {
       message: 'the turn to be listed',
     });
 
-    const second = (await startFakeClient({ codexHome: home, credential, logPath: log })).client;
+    const { client: second } = await startFakeClient({
+      codexHome: home,
+      credential,
+      logPath: log,
+    });
     try {
       await turns.recover(second);
       expect(await tracked.settled).toMatchObject({ kind: 'ended', reason: 'not-resumable' });
@@ -281,7 +296,38 @@ await scenario(
       await second.close();
       await first.close();
     }
-    expect((await readdir(home)).sort()).toEqual(['rollouts', 'threads']);
+    const kept = await readdir(home);
+    expect(kept.toSorted()).toEqual(['rollouts', 'threads']);
+  },
+);
+
+await scenario(
+  'a clean host imports the helpers: they use only this package and node built-ins',
+  async ({ scratch }) => {
+    const names = await readdir(import.meta.dirname);
+    const sources = names.filter(
+      (name) => name.startsWith('host-') && name.endsWith('.ts') && !name.endsWith('.test.ts'),
+    );
+    expect(sources.length).toBeGreaterThan(0);
+    for (const name of sources) {
+      const text = await readFile(join(import.meta.dirname, name), 'utf8');
+      const specifiers = [...text.matchAll(/(?:from|import\()\s*'([^']+)'/gu)].map(
+        (match) => match[1] ?? '',
+      );
+      for (const specifier of specifiers) {
+        expect(specifier.startsWith('./') || specifier.startsWith('node:')).toBe(true);
+      }
+    }
+    // A fresh process in an empty directory loads the entry and runs a helper that spawns nothing.
+    const entry = join(import.meta.dirname, 'index.ts');
+    const probe = [
+      `const host = await import(${JSON.stringify(entry)});`,
+      `const located = await host.locateCodexExecutable({ candidates: [${JSON.stringify(join(scratch, 'absent-codex'))}] });`,
+      'process.stdout.write(JSON.stringify([located.status, typeof host.createCodexHostLifecycle]));',
+    ].join('\n');
+    const child = await runWithHangGuard([process.execPath, '-e', probe], { cwd: scratch });
+    expect(child.exitCode).toBe(0);
+    expect(child.stdout.toString()).toBe('["missing","function"]');
   },
 );
 

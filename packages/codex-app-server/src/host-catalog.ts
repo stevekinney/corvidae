@@ -75,7 +75,7 @@ export function parseCodexModelCatalog(text: string):
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
   const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
+  const keys = Object.keys(record).toSorted();
   if (keys.join() !== 'account,billing,models,release') return undefined;
   const { account, billing, models, release } = record;
   if (
@@ -247,9 +247,13 @@ interface Flight {
   settled: boolean;
 }
 
-function abortion(signal: AbortSignal): Promise<never> {
-  return new Promise((_, reject) => {
-    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+/** `promise`, or a rejection with the signal's reason as soon as it aborts. The listener never outlives the wait. */
+function until<Value>(promise: Promise<Value>, signal: AbortSignal | undefined): Promise<Value> {
+  if (signal === undefined) return promise;
+  return new Promise<Value>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    void promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
   });
 }
 
@@ -313,7 +317,8 @@ export function createCodexModelCatalog<Client extends CodexModelSource>(
     async select(model) {
       const identity = known(await currentIdentity(), release);
       if (identity === undefined) return undefined;
-      return (await store.read(identity))?.find((choice) => choice.model === model);
+      const models = await store.read(identity);
+      return models?.find((choice) => choice.model === model);
     },
     async refresh({ signal } = {}) {
       signal?.throwIfAborted();
@@ -325,26 +330,24 @@ export function createCodexModelCatalog<Client extends CodexModelSource>(
       if (flight === undefined) {
         const controller = new AbortController();
         const promise = run(identity, controller.signal);
-        promise.catch(() => undefined);
         const created: Flight = { promise, controller, waiters: 0, settled: false };
         flight = created;
         flights.set(key, created);
-        void promise
-          .then(
-            () => undefined,
-            () => undefined,
-          )
-          .then(() => {
-            created.settled = true;
-            if (flights.get(key) === created) flights.delete(key);
-          });
+        // The flight's own outcome belongs to its callers; this only records that it is over.
+        void (async () => {
+          try {
+            await promise;
+          } catch {
+            // Reported to each caller through `promise`.
+          }
+          created.settled = true;
+          if (flights.get(key) === created) flights.delete(key);
+        })();
       }
       const joined = flight;
       joined.waiters += 1;
       try {
-        return await (signal === undefined
-          ? joined.promise
-          : Promise.race([joined.promise, abortion(signal)]));
+        return await until(joined.promise, signal);
       } finally {
         joined.waiters -= 1;
         if (joined.waiters === 0 && !joined.settled) {

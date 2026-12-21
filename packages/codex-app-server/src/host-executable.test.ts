@@ -8,6 +8,15 @@ import {
 } from './host-executable.ts';
 import { PINNED_CODEX_VERSION } from './version.ts';
 
+function thrownBy(body: () => unknown): unknown {
+  try {
+    body();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('Expected the call to throw.');
+}
+
 function fixture(versions: Record<string, string | undefined>) {
   const probed: string[] = [];
   return {
@@ -87,22 +96,12 @@ test('requirePinnedCodex refuses anything but a ready binary with a typed reason
   expect(
     requirePinnedCodex({ status: 'ready', executable: '/pinned/codex', version: '0.174.0' }),
   ).toEqual({ executable: '/pinned/codex', version: '0.174.0' });
-  const missing = (() => {
-    try {
-      requirePinnedCodex({ status: 'missing' });
-    } catch (error) {
-      return error;
-    }
-  })();
+  const missing = thrownBy(() => requirePinnedCodex({ status: 'missing' }));
   expect(missing).toBeInstanceOf(CodexHostUnavailableError);
   expect((missing as CodexHostUnavailableError).reason).toBe('executable-missing');
-  const wrong = (() => {
-    try {
-      requirePinnedCodex({ status: 'incompatible', executable: '/old/codex', version: '0.1.0' });
-    } catch (error) {
-      return error;
-    }
-  })();
+  const wrong = thrownBy(() =>
+    requirePinnedCodex({ status: 'incompatible', executable: '/old/codex', version: '0.1.0' }),
+  );
   expect((wrong as CodexHostUnavailableError).reason).toBe('version-mismatch');
 });
 

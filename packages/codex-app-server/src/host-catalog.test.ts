@@ -206,8 +206,10 @@ test('a refresh saves the catalog, reports the release and billing, and closes i
     billing: 'plan-token',
   });
   expect(fixture.clients.map((client) => client.closes)).toEqual([1]);
-  expect((await catalog.select('gpt-alpha'))?.displayName).toBe('GPT-ALPHA');
-  expect((await catalog.restore()).status).toBe('cached');
+  const selected = await catalog.select('gpt-alpha');
+  expect(selected?.displayName).toBe('GPT-ALPHA');
+  const restored = await catalog.restore();
+  expect(restored.status).toBe('cached');
 });
 
 test('a refresh for an unknown or incompatible identity connects nothing', async () => {
@@ -230,11 +232,13 @@ test('models saved for another account, billing mode or release never select, ev
   await catalog.refresh();
   fixture.current = { ...identity, account: 'account-beta' };
   expect(await catalog.select('gpt-alpha')).toBeUndefined();
-  expect((await catalog.restore()).status).toBe('unavailable');
+  const restored = await catalog.restore();
+  expect(restored.status).toBe('unavailable');
   fixture.current = { ...identity, billing: 'api-key' };
   expect(await catalog.select('gpt-alpha')).toBeUndefined();
   fixture.current = identity;
-  expect((await catalog.select('gpt-alpha'))?.model).toBe('gpt-alpha');
+  const reselected = await catalog.select('gpt-alpha');
+  expect(reselected?.model).toBe('gpt-alpha');
   // A new catalog object on the same file agrees with the file, not with the first object.
   const other = createCodexModelCatalog({
     file,
@@ -268,19 +272,21 @@ test('a refresh whose billing mode changes while it lists saves nothing', async 
   await waitUntil(() => fixture.clients.length === 1, { message: 'the refresh to connect' });
   fixture.current = { ...identity, billing: 'api-key' };
   fixture.gate.resolve();
-  expect((await refreshing).status).toBe('stale');
+  const outcome = await refreshing;
+  expect(outcome.status).toBe('stale');
   expect(await readdir(directory)).toEqual([]);
 });
 
-test('concurrent refreshes for one identity share one client; another identity gets its own', async () => {
+test('concurrent refreshes for one identity share one client', async () => {
   const { fixture, catalog } = catalogFixture();
   fixture.gate = Promise.withResolvers<void>();
   const first = catalog.refresh();
   const second = catalog.refresh();
   await waitUntil(() => fixture.clients.length >= 1, { message: 'the refresh to connect' });
   fixture.gate.resolve();
-  expect((await first).status).toBe('fresh');
-  expect((await second).status).toBe('fresh');
+  const [firstResult, secondResult] = await Promise.all([first, second]);
+  expect(firstResult.status).toBe('fresh');
+  expect(secondResult.status).toBe('fresh');
   expect(fixture.connected).toHaveLength(1);
 });
 
@@ -298,7 +304,8 @@ test('cancelling the only caller closes the client and saves nothing', async () 
   expect(await readdir(directory)).toEqual([]);
   // A new refresh starts a new client rather than joining the cancelled one.
   fixture.gate = undefined;
-  expect((await catalog.refresh()).status).toBe('fresh');
+  const renewed = await catalog.refresh();
+  expect(renewed.status).toBe('fresh');
   expect(fixture.clients).toHaveLength(2);
 });
 
@@ -313,8 +320,36 @@ test('cancelling one of two callers leaves the other running to completion', asy
   expect((await cancelled) as Error).toBeInstanceOf(Error);
   expect(fixture.clients[0]?.closes).toBe(0);
   fixture.gate.resolve();
-  expect((await staying).status).toBe('fresh');
+  const stayed = await staying;
+  expect(stayed.status).toBe('fresh');
   expect(fixture.connected).toHaveLength(1);
+});
+
+test('cancelling while the client is still connecting closes it once it arrives and saves nothing', async () => {
+  const fixture: Fixture = { clients: [], connected: [], current: identity, gate: undefined };
+  const arrival = Promise.withResolvers<void>();
+  const catalog = createCodexModelCatalog({
+    file,
+    identify: async () => identity,
+    connect: async () => {
+      fixture.connected.push(identity);
+      await arrival.promise;
+      const source = new FakeSource(fixture, ['gpt-alpha']);
+      fixture.clients.push(source);
+      return source;
+    },
+  });
+  const controller = new AbortController();
+  const refreshing = rejectionOf(catalog.refresh({ signal: controller.signal }));
+  await waitUntil(() => fixture.connected.length === 1, { message: 'the connection to begin' });
+  controller.abort();
+  const error = await refreshing;
+  expect((error as Error).name).toBe('AbortError');
+  arrival.resolve();
+  await waitUntil(() => fixture.clients.length === 1 && fixture.clients[0]?.closes === 1, {
+    message: 'the late client to be closed once',
+  });
+  expect(await readdir(directory)).toEqual([]);
 });
 
 test('a refresh cancelled before it starts connects nothing', async () => {

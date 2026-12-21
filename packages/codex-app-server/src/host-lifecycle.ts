@@ -75,11 +75,6 @@ export function createCodexHostLifecycle<Client extends CodexLifecycleClient>(
     },
     connect(request = {}) {
       const { billedTo, account, reattach = false } = request;
-      if (disconnecting > 0) {
-        return Promise.reject(
-          new CodexHostUnavailableError('disconnecting', 'Codex is disconnecting.'),
-        );
-      }
       return enqueue(async () => {
         if (disconnecting > 0) {
           throw new CodexHostUnavailableError('disconnecting', 'Codex is disconnecting.');
@@ -195,38 +190,47 @@ interface TurnRecord {
 
 interface ApprovalEntry {
   readonly threadId: string;
+  readonly turnId: string;
   readonly requestId: ApprovalContext['requestId'];
   scope: symbol;
   readonly decision: Promise<unknown>;
+}
+
+/** The fields of an approval request that say which thread, turn and item it is about. */
+interface ApprovalSubject {
+  readonly threadId: string;
+  readonly turnId: string;
+  readonly itemId: string;
+  readonly approvalId?: string | null;
 }
 
 export function createCodexActiveTurns(): CodexActiveTurns {
   const records = new Set<TurnRecord>();
   const approvals = new Map<string, ApprovalEntry>();
 
-  function follow(record: TurnRecord, turn: TrackableTurn): void {
-    turn.result.then(
-      (result) => {
-        if (record.state === 'settled') return;
-        record.state = 'settled';
-        records.delete(record);
-        record.settle({ kind: 'finished', result });
-      },
-      () => {
-        // The client went away. Only a recovery, or abandoning, ends the turn.
-        if (record.state === 'running') record.state = 'lost';
-      },
-    );
-  }
-
-  function end(record: TurnRecord, outcome: CodexTurnOutcome): void {
+  /** Settles `record` once; every later call is ignored. Its turn's held approvals go with it. */
+  function settle(record: TurnRecord, outcome: CodexTurnOutcome): void {
     if (record.state === 'settled') return;
     record.state = 'settled';
     records.delete(record);
     for (const [key, entry] of approvals) {
-      if (entry.threadId === record.threadId) approvals.delete(key);
+      if (entry.threadId === record.threadId && entry.turnId === record.turnId) {
+        approvals.delete(key);
+      }
     }
     record.settle(outcome);
+  }
+
+  async function follow(record: TurnRecord, turn: TrackableTurn): Promise<void> {
+    let result: unknown;
+    try {
+      result = await turn.result;
+    } catch {
+      // The client went away. Only a recovery, or abandoning, ends the turn.
+      if (record.state === 'running') record.state = 'lost';
+      return;
+    }
+    settle(record, { kind: 'finished', result });
   }
 
   return {
@@ -236,7 +240,7 @@ export function createCodexActiveTurns(): CodexActiveTurns {
       const { promise, resolve } = Promise.withResolvers<CodexTurnOutcome>();
       const record: TurnRecord = { threadId, turnId, state: 'running', settle: resolve };
       records.add(record);
-      follow(record, turn);
+      void follow(record, turn);
       return { threadId, turnId, settled: promise };
     },
     active(threadId) {
@@ -262,7 +266,7 @@ export function createCodexActiveTurns(): CodexActiveTurns {
             resumed.threadId !== record.threadId ||
             resumed.id !== record.turnId
           ) {
-            end(record, {
+            settle(record, {
               kind: 'ended',
               reason: 'not-resumable',
               ...(failure === undefined ? {} : { cause: failure }),
@@ -270,40 +274,61 @@ export function createCodexActiveTurns(): CodexActiveTurns {
             return;
           }
           record.state = 'running';
-          follow(record, resumed);
+          void follow(record, resumed);
         }),
       );
     },
     abandon(reason = 'abandoned') {
-      for (const record of [...records]) end(record, { kind: 'ended', reason });
+      for (const record of records) settle(record, { kind: 'ended', reason });
       approvals.clear();
     },
     approvals(handlers) {
       const scope = Symbol('codex-connection');
-      const hold = (
-        handler: ((params: never, context: ApprovalContext) => unknown) | undefined,
-      ): ((params: never, context: ApprovalContext) => Promise<unknown>) | undefined => {
+      // A request is the same request only on the same thread, turn and item (and approval) with the
+      // same id: a new child counts its ids from the start, so an id alone would reuse an old answer.
+      const hold = <Params extends ApprovalSubject, Decision extends string | object>(
+        method: string,
+        handler:
+          ((params: Params, context: ApprovalContext) => Decision | Promise<Decision>) | undefined,
+      ): ((params: Params, context: ApprovalContext) => Promise<Decision>) | undefined => {
         if (handler === undefined) return undefined;
         return async (params, context) => {
-          const threadId = (params as { threadId?: unknown }).threadId;
-          if (typeof threadId !== 'string' || threadId === '') return 'decline';
-          const key = JSON.stringify([threadId, context.requestId]);
+          const { threadId, turnId, itemId, approvalId } = params;
+          if (
+            typeof threadId !== 'string' ||
+            threadId === '' ||
+            typeof turnId !== 'string' ||
+            typeof itemId !== 'string'
+          ) {
+            return 'decline' as Decision;
+          }
+          const key = JSON.stringify([
+            method,
+            threadId,
+            turnId,
+            itemId,
+            approvalId ?? null,
+            context.requestId,
+          ]);
           const existing = approvals.get(key);
           if (existing !== undefined) {
             existing.scope = scope;
-            return existing.decision;
+            return existing.decision as Promise<Decision>;
           }
           const entry: ApprovalEntry = {
             threadId,
+            turnId,
             requestId: context.requestId,
             scope,
-            decision: new Promise((resolve) => resolve(handler(params, context))),
+            decision: new Promise<Decision>((resolve) => {
+              resolve(handler(params, context));
+            }),
           };
           approvals.set(key, entry);
           entry.decision.catch(() => {
             if (approvals.get(key) === entry) approvals.delete(key);
           });
-          return entry.decision;
+          return entry.decision as Promise<Decision>;
         };
       };
       const wrapped: {
@@ -316,16 +341,10 @@ export function createCodexActiveTurns(): CodexActiveTurns {
           handlers.resolved?.(requestId);
         },
       };
-      const commandExecution = hold(handlers.commandExecution as never);
-      const fileChange = hold(handlers.fileChange as never);
-      if (commandExecution !== undefined) {
-        wrapped.commandExecution = commandExecution as NonNullable<
-          CodexApprovalHandlers['commandExecution']
-        >;
-      }
-      if (fileChange !== undefined) {
-        wrapped.fileChange = fileChange as NonNullable<CodexApprovalHandlers['fileChange']>;
-      }
+      const commandExecution = hold('commandExecution', handlers.commandExecution);
+      const fileChange = hold('fileChange', handlers.fileChange);
+      if (commandExecution !== undefined) wrapped.commandExecution = commandExecution;
+      if (fileChange !== undefined) wrapped.fileChange = fileChange;
       return wrapped;
     },
     pendingApprovals(threadId) {
