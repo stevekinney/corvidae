@@ -109,6 +109,44 @@ describe('createWorkerEvaluator', () => {
     await throwingRejectionOf(waiting);
     await evaluator.evaluate({ ...envelope }, 6, 'light/default');
     expect(FakeWorker.created[1]!.requests[0]!.base).toBeDefined();
+    expect(Object.keys(FakeWorker.created[1]!.requests[0]!.overrides)).toHaveLength(5);
+  });
+
+  it('preserves unchanged override documents across edits and validates each candidate', async () => {
+    FakeWorker.created = [];
+    const evaluator = createWorkerEvaluator(() => new FakeWorker());
+    const light = {
+      ...envelope,
+      overrides: {
+        ...envelope.overrides,
+        light: { radius: { medium: { $type: 'dimension', $value: { value: 7, unit: 'px' } } } },
+      },
+    };
+    const dark = {
+      ...light,
+      overrides: {
+        ...light.overrides,
+        dark: { radius: { medium: { $type: 'dimension', $value: { value: 9, unit: 'px' } } } },
+      },
+    };
+    const invalid = {
+      ...dark,
+      overrides: { ...dark.overrides, light: { radius: { medium: { $value: false } } } },
+    };
+    const directEvaluator = createRuntimeEvaluator();
+    for (const [index, candidate] of [envelope, light, dark, invalid].entries()) {
+      const actual = await evaluator.evaluate(candidate, index, 'light/default');
+      const expected = await directEvaluator.evaluate(candidate, index, 'light/default');
+      expect(actual).toEqual(expected);
+    }
+    expect(
+      FakeWorker.created[0]!.requests.map((request) => Object.keys(request.overrides)),
+    ).toEqual([
+      ['shared', 'light', 'dark', 'reduced', 'forcedReduced'],
+      ['light'],
+      ['dark'],
+      ['light'],
+    ]);
   });
 
   it('terminates its worker and cannot restart after disposal', async () => {
