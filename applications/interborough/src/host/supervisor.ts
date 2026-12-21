@@ -73,6 +73,7 @@ const HOST_DIRECTORY = import.meta.dir;
 
 const PACKAGE_DIRECTORY = join(HOST_DIRECTORY, '..', '..');
 
+/** Derive the supervisor lease identity for this environment, mode, and worktree. */
 export function supervisorLeaseIdentity(
   environment: Readonly<Record<string, string | undefined>>,
   showcase: boolean,
@@ -143,6 +144,7 @@ export type SuperviseOptions = {
   readonly error?: (message: string) => void;
   /** Where SIGINT and SIGTERM are heard. Defaults to the process. */
   readonly signals?: SupervisorSignals;
+  /** Lease held on behalf of the supervised host. */
   readonly owned?: HeldHostLock;
 };
 

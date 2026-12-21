@@ -50,6 +50,7 @@ type Options = { readonly signal?: AbortSignal };
 export type ChatAccessRequest =
   BureauOutput<'bureau.contexts.share.requests.list'>['requests'][number];
 
+/** List pending chat access requests. */
 export async function listChatAccessRequests(
   options?: Options,
 ): Promise<readonly ChatAccessRequest[]> {
@@ -57,6 +58,7 @@ export async function listChatAccessRequests(
   return result.requests;
 }
 
+/** Grant or deny a chat access request. */
 export async function resolveChatAccessRequest(
   request: ChatAccessRequest,
   decision: 'grant' | 'deny',

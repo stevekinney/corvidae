@@ -62,10 +62,15 @@ type SelectorOperation = 'webhook-delivery' | 'audit-write' | 'asset-work';
 
 /** Mirrors operative's `FaultPlanEntry` with the widened {@link BureauFaultOperation}. */
 export interface BureauFaultPlanEntry {
+  /** Unique identifier for the planned fault. */
   readonly id: string;
+  /** Boundary at which the fault fires. */
   readonly boundary: FaultBoundary;
+  /** Operation selected for the fault. */
   readonly operation: BureauFaultOperation;
+  /** Matching occurrence at which the fault fires. */
   readonly occurrence: FaultOccurrence;
+  /** Effect supplied to the fault executor. */
   readonly effect: unknown;
 }
 
@@ -74,7 +79,9 @@ export type BureauFaultPlan = readonly BureauFaultPlanEntry[];
 
 /** Raised by a selector when a target identifier resolves to zero or more than one candidate. */
 export class BureauFaultSelectorResolutionError extends Error {
+  /** Operation whose selector failed. */
   readonly operation: SelectorOperation;
+  /** Number of matching resources. */
   readonly matchCount: number;
 
   constructor(operation: SelectorOperation, targetDescription: string, matchCount: number) {

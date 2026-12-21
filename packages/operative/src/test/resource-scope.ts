@@ -70,24 +70,35 @@ export type LeakedResourceDiscoveredVia =
 
 /** One resource `close()`/`assertQuiescent()` found still live. */
 export interface LeakedResource {
+  /** Kind of unsettled resource. */
   readonly kind: LeakedResourceKind;
+  /** Identifier of the resource. */
   readonly identifier: string;
+  /** Owner of the resource, when known. */
   readonly owner?: string | undefined;
+  /** Parent resource identifier, when known. */
   readonly parentId?: string | undefined;
+  /** Discovery path that found the resource. */
   readonly discoveredVia: LeakedResourceDiscoveredVia;
 }
 
 /** A resource this scope was told about but does not expect to clean up itself. */
 export interface DetachedResource {
+  /** Kind of detached resource. */
   readonly kind: string;
+  /** Identifier of the resource. */
   readonly id: string;
 }
 
 /** The result of asking a `ResourceScope` whether everything it owns has settled. */
 export interface QuiescenceReport {
+  /** Scope whose resources were checked. */
   readonly scope: string;
+  /** Whether all owned resources settled. */
   readonly quiescent: boolean;
+  /** Resources still live after cleanup. */
   readonly leaked: readonly LeakedResource[];
+  /** Resources deliberately detached from this scope. */
   readonly detached: readonly DetachedResource[];
 }
 
@@ -96,7 +107,9 @@ export interface QuiescenceReport {
  * by `ActiveRun`, `AgentRun`, and `DiagnosticAgentRun` alike (AB-204).
  */
 export interface ClosableRun {
+  /** Requests cancellation of the run. */
   abort(reason?: string): void;
+  /** Waits for cleanup and returns its acknowledgment. */
   closed(options?: ClosedOptions): Promise<CleanupAcknowledgement>;
 }
 
@@ -162,6 +175,7 @@ export type RegisterableResource =
 
 /** A non-quiescent `close()` rejects with this — `report` carries the full structured detail. */
 export class QuiescenceError extends Error {
+  /** Structured report of resources that did not settle. */
   readonly report: QuiescenceReport;
 
   constructor(report: QuiescenceReport) {

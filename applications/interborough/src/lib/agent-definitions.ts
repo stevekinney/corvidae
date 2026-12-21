@@ -502,6 +502,7 @@ export type AgentWriteResult = BureauOutput<'bureau.agents.definitions.create'>;
  * `undefined`.
  */
 export type AgentDefinitionInput = {
+  /** Codex-specific configuration for this agent. */
   readonly codex?: CodexDefinition;
   readonly name?: string;
   readonly description: string | null;

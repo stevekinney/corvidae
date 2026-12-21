@@ -116,23 +116,33 @@ export const OPENAI_RESPONSES_REASONING_METADATA_KEY = 'openaiResponsesReasoning
 
 /** A Responses `input_text` part. */
 export interface OpenAIResponsesInputTextPart {
+  /** Identifies a text input part. */
   type: 'input_text';
+  /** Text sent to the model. */
   text: string;
 }
 
 /** A Responses `input_image` part. */
 export interface OpenAIResponsesInputImagePart {
+  /** Identifies an image input part. */
   type: 'input_image';
+  /** Image URL or data URL, when supplied. */
   image_url?: string;
+  /** Uploaded image file identifier, when supplied. */
   file_id?: string;
+  /** Image detail requested from the provider. */
   detail: 'auto' | 'low' | 'high';
 }
 
 /** A Responses `input_file` part. */
 export interface OpenAIResponsesInputFilePart {
+  /** Identifies a file input part. */
   type: 'input_file';
+  /** Encoded file data, when supplied. */
   file_data?: string;
+  /** Uploaded file identifier, when supplied. */
   file_id?: string;
+  /** File name supplied with inline data. */
   filename?: string;
 }
 
@@ -142,30 +152,43 @@ export type OpenAIResponsesInputPart =
 
 /** A user message item of a Responses request's `input`. */
 export interface OpenAIResponsesUserItem {
+  /** Identifies a message item. */
   type: 'message';
+  /** Identifies the user as the author. */
   role: 'user';
+  /** Ordered input content parts. */
   content: OpenAIResponsesInputPart[];
 }
 
 /** An assistant message item of a Responses request's `input`. */
 export interface OpenAIResponsesAssistantItem {
+  /** Identifies a message item. */
   type: 'message';
+  /** Identifies the assistant as the author. */
   role: 'assistant';
+  /** Assistant message text. */
   content: string;
 }
 
 /** A model-requested function call, keyed by `call_id`. */
 export interface OpenAIResponsesFunctionCallItem {
+  /** Identifies a function call. */
   type: 'function_call';
+  /** Identifier pairing this call with its output. */
   call_id: string;
+  /** Requested function name. */
   name: string;
+  /** Serialized function arguments. */
   arguments: string;
 }
 
 /** A function call's result, keyed by the `call_id` of its call. */
 export interface OpenAIResponsesFunctionCallOutputItem {
+  /** Identifies a function call result. */
   type: 'function_call_output';
+  /** Identifier of the corresponding call. */
   call_id: string;
+  /** Function result text or text parts. */
   output: string | OpenAIResponsesInputTextPart[];
 }
 
@@ -174,8 +197,11 @@ export interface OpenAIResponsesFunctionCallOutputItem {
  * content included, are the provider's and are sent back unchanged.
  */
 export interface OpenAIResponsesReasoningItem {
+  /** Identifies a reasoning item. */
   type: 'reasoning';
+  /** Provider-returned reasoning summary. */
   summary: unknown[];
+  /** Provider-returned encrypted reasoning content, if present. */
   encrypted_content?: string | null;
   [key: string]: unknown;
 }
@@ -190,7 +216,9 @@ export type OpenAIResponsesInputItem =
 
 /** System or developer content, returned apart from the input items. */
 export interface OpenAIResponsesInstruction {
+  /** System or developer instruction role. */
   role: 'system' | 'developer';
+  /** Instruction text. */
   content: string;
 }
 
@@ -199,8 +227,11 @@ export interface OpenAIResponsesInstruction {
  * the input items in order, and one lineage entry per media part delivered.
  */
 export interface OpenAIResponsesExport {
+  /** System and developer instructions in order. */
   instructions: OpenAIResponsesInstruction[];
+  /** Converted input items in order. */
   input: OpenAIResponsesInputItem[];
+  /** Lineage for each delivered media part. */
   lineage: readonly ContentPartLineage[];
 }
 
@@ -219,7 +250,10 @@ export type OpenAIResponsesOutputItem =
  * among them, and every item left out.
  */
 export interface OpenAIResponsesImport {
+  /** Converted messages in output order. */
   messages: MessageInput[];
+  /** Function calls found in the output. */
   toolCalls: ToolCall[];
+  /** Output items the adapter did not convert. */
   skipped: unknown[];
 }

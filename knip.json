@@ -587,6 +587,7 @@
         "src/workerd-fixture.test-support.ts",
         "src/workerd.workerd-suite.ts",
         "src/authentication/credential-stores.test-d.ts",
+        "src/worker-contracts.test-d.ts",
         "src/client/__fixtures__/remote-client-entry.ts",
         "src/__fixtures__/probe-client/{fetch,portable}-operation-client.generated.ts"
       ],
@@ -599,6 +600,8 @@
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
         "!src/authentication/credential-stores.test-d.ts!",
+        "!src/worker-contracts.test-d.ts!",
+        "!src/worker-contracts.test-support.ts!",
         "!src/client/__fixtures__/remote-client-entry.ts!",
         "!src/__fixtures__/probe-client/{fetch,portable}-operation-client.generated.ts!",
         "!src/{scope-vocabulary,transport-conformance-framed,transport-conformance-http}.test-support.ts!"

@@ -235,10 +235,13 @@ export interface BureauDiagnostics {
  * is part of its surface, and the project may reshape them without a deprecation period.
  */
 export interface BureauInternals {
+  /** Policy governing domain-specific review access and effects. */
   readonly reviewPolicy?: ReviewPolicy | undefined;
+  /** Resolve the provenance of a reviewed tool approval. */
   readonly reviewedProvenance: (
     review: import('./reviews').PendingToolApprovalReview,
   ) => Promise<import('../reviewed-provenance').ReviewedProvenanceState>;
+  /** Resolve the reviewed provenance of a run and optional session incarnation. */
   readonly reviewedRunState: (
     runId: string,
     sessionId?: string,
