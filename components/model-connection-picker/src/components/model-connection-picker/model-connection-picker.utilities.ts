@@ -71,7 +71,10 @@ export function modelRows(
     label: model.label,
     reason: model.unavailableReason,
   }));
-  if (selected?.connectionId === connection.id && !rows.some((row) => row.id === selected.modelId)) {
+  if (
+    selected?.connectionId === connection.id &&
+    !rows.some((row) => row.id === selected.modelId)
+  ) {
     rows.push({
       id: selected.modelId,
       label: selected.label ?? selected.modelId,

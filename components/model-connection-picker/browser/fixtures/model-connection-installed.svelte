@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Container } from '@lostgradient/cinder';
   import {
     ModelConnectionPicker,
     type ModelConnectionPresentation,
@@ -98,7 +99,7 @@
   let events = $state<string[]>([]);
 </script>
 
-<div class="consumer">
+<Container maxWidth="narrow" padded={false}>
   <ModelConnectionPicker
     label="Model connections"
     {connections}
@@ -111,16 +112,13 @@
       events = [...events, `action ${connectionId} ${actionId}`];
     }}
   />
-  <output data-testid="events">{events.join('; ')}</output>
-</div>
+  <output class="events" data-testid="events">{events.join('; ')}</output>
+</Container>
 
 <style>
-  .consumer {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--cinder-space-4);
-    max-inline-size: 44rem;
-    margin-inline: auto;
+  .events {
+    display: block;
+    margin-block-start: var(--cinder-space-4);
     overflow-wrap: anywhere;
   }
 </style>

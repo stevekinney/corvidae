@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Container } from '@lostgradient/cinder';
   import {
     ModelConnectionPicker,
     type ModelConnectionPresentation,
@@ -54,7 +55,7 @@
   ];
 </script>
 
-<div class="consumer">
+<Container maxWidth="narrow" padded={false}>
   <ModelConnectionPicker
     label="Deployment model connections"
     {connections}
@@ -64,11 +65,4 @@
       noModels: 'No models are deployed here.',
     }}
   />
-</div>
-
-<style>
-  .consumer {
-    max-inline-size: 44rem;
-    margin-inline: auto;
-  }
-</style>
+</Container>

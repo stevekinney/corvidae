@@ -159,9 +159,7 @@ describe('model connection picker', () => {
       onAction,
     });
 
-    await fireEvent.click(
-      getByRole('button', { name: 'Sign out, Provider, work@example.com' }),
-    );
+    await fireEvent.click(getByRole('button', { name: 'Sign out, Provider, work@example.com' }));
     expect(onAction.mock.calls).toEqual([['work', 'sign-out']]);
     expect(container.querySelectorAll('button')).toHaveLength(1);
     cleanup();
