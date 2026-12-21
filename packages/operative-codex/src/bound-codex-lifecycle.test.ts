@@ -5,6 +5,7 @@
  * the test opens, and counts what the daemon saw.
  */
 import type { ExternalTurnInput } from '@lostgradient/operative';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
@@ -631,6 +632,43 @@ describe('AC2: the rejoin paths the registry does not decide', () => {
     const route = host.daemon.runtime.approvals.register(live.threadId, {});
     expect(route).toBeDefined();
     route?.release();
+    await client.close();
+    expectReleased();
+  });
+
+  it('asks neither kind of approval of a runner once the host refused its call', async () => {
+    fresh();
+    host.daemon.interruptBehavior = 'hang';
+    const asked: string[] = [];
+    const client = await host.starts().start({
+      ...clientOptions,
+      approvals: {
+        commandExecution: async () => {
+          asked.push('command');
+          return 'accept' as const;
+        },
+        fileChange: async () => {
+          asked.push('file');
+          return 'accept' as const;
+        },
+      },
+    });
+    const thread = await client.startThread({});
+    const created = await thread.startTurn('go');
+    const live = host.daemon.latest!;
+    host.epoch.current = 2;
+    expect(await ask(live, 7)).toBe('decline');
+    // The host going back changes nothing: the call stays refused and nobody is asked.
+    host.epoch.current = 1;
+    expect(await ask(live, 8)).toBe('decline');
+    expect(await host.daemon.askFileChange({ threadId: live.threadId, turnId: live.id }, 9)).toBe(
+      'decline',
+    );
+    expect(asked).toEqual(['command']);
+    live.complete('completed');
+    expect(((await rejectionOf(created.result)) as CodexConnectionRefusedError).reason).toBe(
+      'epoch-changed',
+    );
     await client.close();
     expectReleased();
   });

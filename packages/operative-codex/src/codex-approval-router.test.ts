@@ -41,11 +41,19 @@ describe('the approval router', () => {
   it('declines the answer to a request whose route ended while it waited', async () => {
     const router = createCodexApprovalRouter();
     const pending = Promise.withResolvers<'accept'>();
-    const route = router.register('thread-1', { commandExecution: () => pending.promise });
+    const asked = Promise.withResolvers<void>();
+    const route = router.register('thread-1', {
+      commandExecution: () => {
+        asked.resolve();
+        return pending.promise;
+      },
+    });
     route?.bindTurn('turn-1');
     const answer = router.handlers.commandExecution?.(command('thread-1', 'turn-1'), {
       requestId: 1,
     });
+    // The route ends after its handler was asked, so only the answer's own check can decline it.
+    await asked.promise;
     route?.release();
     pending.resolve('accept');
     expect(await answer).toBe('decline');
@@ -54,9 +62,16 @@ describe('the approval router', () => {
   it('declines the answer to a file change whose route ended while it waited', async () => {
     const router = createCodexApprovalRouter();
     const pending = Promise.withResolvers<'accept'>();
-    const route = router.register('thread-1', { fileChange: () => pending.promise });
+    const asked = Promise.withResolvers<void>();
+    const route = router.register('thread-1', {
+      fileChange: () => {
+        asked.resolve();
+        return pending.promise;
+      },
+    });
     route?.bindTurn('turn-1');
     const answer = router.handlers.fileChange?.(command('thread-1', 'turn-1'), { requestId: 1 });
+    await asked.promise;
     route?.release();
     pending.resolve('accept');
     expect(await answer).toBe('decline');
