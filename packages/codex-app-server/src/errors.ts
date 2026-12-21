@@ -78,6 +78,28 @@ export class CodexRequestError extends CodexAppServerError {
   }
 }
 
+/**
+ * A host helper refused to start work before it spawned anything: the executable is missing or
+ * not the pinned release, the account or billing mode changed, or the host is disconnecting.
+ * The message never carries a credential.
+ */
+export class CodexHostUnavailableError extends CodexAppServerError {
+  override name = 'CodexHostUnavailableError';
+  constructor(
+    readonly reason:
+      | 'executable-missing'
+      | 'version-mismatch'
+      | 'identity-changed'
+      | 'unavailable'
+      | 'disconnecting'
+      | 'turns-active'
+      | 'home-in-use',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /** The client could not complete its start-up handshake. */
 export class CodexStartError extends CodexAppServerError {
   override name = 'CodexStartError';

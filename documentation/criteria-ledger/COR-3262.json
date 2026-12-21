@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3262",
+  "branch": "steve/cor-3262-provider-conformance-fixtures",
+  "checkedAt": "022a0baa43dcd3ba8ac59702d4a66f6102a3af7d",
+  "briefVersion": "2ca895218a96",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "conformance.test.ts: reference passes all cases; each of 8 broken adapters fails an exact case set (leaks-credential, wrong-account, fabricated-quota, double-terminal, silent-payer-change, dispatch-after-revocation, ignores-cancellation); ignores-abilities fails under reduced abilities"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "conformance.test.ts: harness-only adapter unavailable for inference, harness-as-inference and missing-entry adapters fail, unsupported mode/live quota/discovery/cancellation give explicit unavailable, report omits request content and secrets"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "portable-entry.test.ts: import graph from index.ts reaches no testing module (shown failing once), package specifier import clean; conformance.test.ts determinism rerun deep-equal"
+    }
+  ]
+}

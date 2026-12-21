@@ -99,6 +99,7 @@ export const childSessionWorkflowName = 'bureauChildAgentSession';
  */
 export const unstartableScheduledRunWorkflowName = 'bureauUnstartableScheduledRun';
 
+/** The pinned agent revision and session limits selected for a Temporal Run. */
 export interface TemporalAgentDefinition {
   /** The exact Worker definition revision selected for the entire run. */
   readonly revision: string;

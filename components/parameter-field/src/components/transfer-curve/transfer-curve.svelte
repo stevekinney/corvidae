@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { TransferCurveProps } from './transfer-curve.types.ts';
   let {
     start,
@@ -37,7 +38,7 @@
 
 <figure
   {...rest}
-  class={`cinder-transfer-curve ${className}`}
+  class={classNames('cinder-transfer-curve', className)}
   aria-labelledby={`${identifier}-title`}
 >
   <figcaption id={`${identifier}-title`}>{label}</figcaption>

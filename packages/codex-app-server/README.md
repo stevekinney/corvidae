@@ -38,6 +38,46 @@ try {
 
 Pass an app-owned Codex home, the pinned executable, and a credential to `connectManagedCodex`. Serialize changes to the home and wait for its active turns before rotating the credential. Closing the returned client detaches it from the daemon. Reconnect with `reattach` to resume a waiting approval with the same credential. `stopManagedCodex` stops the daemon when the app is done with that home. The managed client uses `smol-toml` for its configuration and `ws` for the Unix socket transport.
 
+## Standalone host helpers
+
+A host that is not Interborough (an installed Worker, a script) can find the executable, keep a model catalog and manage connections with helpers from the same entry point. None of them imports Interborough or Bureau, and none installs Codex: the host installs the pinned release and names the path.
+
+```ts
+const found = await locateCodexExecutable({ candidates: [installedPath, pathLookupResult] });
+const { executable, version } = requirePinnedCodex(found); // throws CodexHostUnavailableError
+
+// Asked for again on every connection and refresh: the account, billing mode and binary right now.
+const identify = async () => ({
+  account: accountLabel,
+  revision: credentialRevision, // changes whenever the credential does; never the token
+  billing: 'plan-token' as const,
+  executableVersion: version,
+});
+const turns = createCodexActiveTurns();
+const lifecycle = createCodexHostLifecycle({
+  home: codexHome,
+  identify,
+  turns,
+  connect: (mode) =>
+    connectManagedCodex(
+      { executable, codexHome, credential, client: { approvals: turns.approvals(handlers) } },
+      mode,
+    ),
+});
+const catalog = createCodexModelCatalog({
+  file: join(codexHome, 'models.json'),
+  identify,
+  connect: () => lifecycle.connect(),
+});
+```
+
+- Executable. `locateCodexExecutable` takes absolute candidate paths (a relative one is a `TypeError`) and returns a `CodexExecutableResolution`: `ready`, `incompatible` or `missing` (`LocateCodexExecutableOptions` names its options). A path that is not an executable file runs nothing; one that is runs only `--version`, with no credential in its environment, for `probeTimeoutMilliseconds` (3000 by default) on the `timers` clock (a `CodexTimers`). `requirePinnedCodex` turns anything but `ready` into `CodexHostUnavailableError` before an App Server or daemon starts.
+- Identity. `CodexCatalogIdentity` is the account (an opaque, non-secret label such as an email address; never a token), the credential `revision` (an opaque label that changes when the credential does), the billing mode (`CodexBilling`) and the executable version. An absent part makes the identity unknown, and an unknown identity reads, selects and saves nothing.
+- Catalog. `createCodexModelCatalog` takes a `CodexModelCatalogOptions` (the file, `identify`, and a `connect` that returns a `CodexModelSource`) and returns a `CodexModelCatalog` with `restore`, `select` and `refresh`; models are `CodexModelChoice` and results are a `CodexCatalogResult`. The file is the only owner of the cache, and its layout is not a published contract. It holds the release, the billing mode and digests of the account and the revision, and every `restore`, `select` and `refresh` compares the file with the identity at that moment, so another object, account, revision, release or billing mode never selects a saved model. Identity and models are copied before the first await of a save. `refresh` shares one client among callers with the same identity; aborting a caller rejects that caller, and the client is closed once none is left. If the identity changed while it listed, the result is `stale` and nothing is saved. A file that is malformed, truncated, has extra keys or lists a model twice is ignored.
+- Connections. `createCodexHostLifecycle` takes the Codex `home` it owns (resolved to a real path, and passed to `connect`) and a `CodexHostLifecycleOptions`; it returns a `CodexHostLifecycle`. A second live lifecycle on the same home in one process throws `CodexHostUnavailableError` (`home-in-use`) until `dispose()` frees it. `connect(request)` takes a `CodexConnectRequest` and runs one connection at a time: the first starts the daemon (a `CodexConnectMode` of `start`), later ones overlapping it `reuse` it, and `reattach` rejoins. A missing or wrong executable, no credential, or an account or billing mode that differs from the caller's `billedTo` and `account` is refused before `connect` runs. Rotation never restarts the daemon under a turn: with nothing connected and a tracked turn still open, a connection that is not a `reattach` is refused with `turns-active` until the turn is recovered or abandoned. `disconnect(stop)` refuses new and queued connections, closes every live client (a `CodexLifecycleClient`), runs `stop`, and ends every tracked turn that is still open as `disconnected`.
+- Turns. `createCodexActiveTurns` returns a `CodexActiveTurns` that follows each `CodexTrackableTurn` (a `CodexTurn` fits) as a `CodexTrackedTurn`. Each `settled` promise settles once with a `CodexTurnOutcome`: `finished` with the result, or `ended`. A turn whose client went away stays open until `recover(client)` calls `resumeActiveTurn` on its original thread (a turn the server no longer has, or one that answers as another thread, ends as `not-resumable`) or `abandon()` ends it. `approvals(handlers)` holds each approval under the thread, turn, item, approval id and request id it names (`pendingApprovals` lists the `CodexPendingApproval` entries for a thread); a request asked again after a reattach shares the first answer, a finished turn releases its approvals, and a request that names no thread, turn or item is declined.
+- Unknown values. `readCodexAccount` returns `unknown` for a `null` account, and `readCodexRateLimits` returns `unknown` for the refused read (-32600) instead of an error or a default; both return a `CodexReading`.
+
 ## Credentials, renewal and time limits
 
 ```ts

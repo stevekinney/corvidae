@@ -12,7 +12,7 @@
   let {
     label,
     min = 0,
-    value = $bindable(min),
+    value = $bindable(),
     max = 100,
     step = 1,
     pageStep,
@@ -36,7 +36,7 @@
   }: KnobProps = $props();
   const field = getFormFieldContext();
   const disabled = $derived(disabledProp || (field?.disabled ?? false));
-  const current = $derived(bounded(value, min, max));
+  const current = $derived(bounded(value ?? min, min, max));
   const fraction = $derived(position(current, min, max));
   let gesture = $state.raw<{
     pointer?: number;

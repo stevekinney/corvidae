@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3344",
+  "branch": "steve/iw-audio-0935",
+  "checkedAt": "57d70308d2417edf98a9b032e1f84a1cf06d7e92",
+  "briefVersion": "c838b4652055",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3344 AC1",
+      "status": "met-on-branch",
+      "evidence": "The unchanged convention suite reported all four violations on main and passed both tests on the candidate. The two binding declarations derive unset values from current bounds. Both mapping controls use classNames."
+    },
+    {
+      "id": "COR-3344 AC2",
+      "status": "met-on-branch",
+      "evidence": "All 33 Slider and 15 Parameter Field tests passed, covering negative and changing minima, explicit zero, binding updates through a parent, gesture and editing behavior, and caller classes."
+    },
+    {
+      "id": "COR-3344 AC3",
+      "status": "met-on-branch",
+      "evidence": "Each package ran 12 Chromium cases across two schemes and three widths for knob, xy-pad, mapping-range and transfer-curve. All 24 passed. Exact-head hosted comparison and independent fixture verdict are separate pre-merge requirements recorded on the pull request."
+    }
+  ]
+}
