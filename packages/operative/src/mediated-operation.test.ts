@@ -611,7 +611,7 @@ test('persisted rows, receipts and outcomes hold no parameters, token or prompt'
   expect(rejected).toBeInstanceOf(Error);
   diagnostics.push(
     String(rejected),
-    JSON.stringify(rejected, Object.getOwnPropertyNames(rejected as Error)),
+    JSON.stringify(rejected, Object.getOwnPropertyNames(rejected)),
   );
   expect(diagnostics.length).toBeGreaterThanOrEqual(12);
   const everything = [...stored, ...diagnostics].join('\n') + JSON.stringify([outcomes, held]);
