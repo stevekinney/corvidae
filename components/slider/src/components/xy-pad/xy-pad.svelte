@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import {
     getFormFieldContext,
@@ -17,7 +17,7 @@
     label,
     x,
     y,
-    value = $bindable({ x: x.min ?? 0, y: y.min ?? 0 }),
+    value = $bindable(),
     disabled: disabledProp = false,
     class: className,
     onValueChange,
@@ -60,9 +60,10 @@
   });
   const minimum = (axis: XyPadAxis) => axis.min ?? 0;
   const maximum = (axis: XyPadAxis) => axis.max ?? 100;
+  const initialValue = untrack(() => ({ x: minimum(x), y: minimum(y) }));
   const current = $derived({
-    x: bounded(value.x, minimum(x), maximum(x)),
-    y: bounded(value.y, minimum(y), maximum(y)),
+    x: bounded(value?.x ?? initialValue.x, minimum(x), maximum(x)),
+    y: bounded(value?.y ?? initialValue.y, minimum(y), maximum(y)),
   });
   let surface = $state<HTMLDivElement>();
   let gesture = $state.raw<{

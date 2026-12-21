@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import { listenToGesture } from '../slider/slider-gesture-events.ts';
@@ -12,7 +12,7 @@
   let {
     label,
     min = 0,
-    value = $bindable(min),
+    value = $bindable(),
     max = 100,
     step = 1,
     pageStep,
@@ -36,7 +36,8 @@
   }: KnobProps = $props();
   const field = getFormFieldContext();
   const disabled = $derived(disabledProp || (field?.disabled ?? false));
-  const current = $derived(bounded(value, min, max));
+  const initialValue = untrack(() => min);
+  const current = $derived(bounded(value ?? initialValue, min, max));
   const fraction = $derived(position(current, min, max));
   let gesture = $state.raw<{
     pointer?: number;

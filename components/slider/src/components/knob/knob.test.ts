@@ -2,6 +2,17 @@ import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, expect, mock, test } from 'bun:test';
 import Knob from './knob.svelte';
 afterEach(cleanup);
+test('omitted value starts at the minimum and an explicit zero is preserved', async () => {
+  const result = render(Knob, { label: 'Mix', min: -10, max: 10 });
+  const control = result.getByRole('slider');
+  expect(control.getAttribute('aria-valuenow')).toBe('-10');
+  await result.rerender({ min: -15 });
+  expect(control.getAttribute('aria-valuenow')).toBe('-10');
+  await result.rerender({ value: 0 });
+  expect(control.getAttribute('aria-valuenow')).toBe('0');
+  await fireEvent.keyDown(control, { key: 'ArrowUp' });
+  expect(control.getAttribute('aria-valuenow')).toBe('1');
+});
 function mount(step = 0) {
   const onValueChange = mock();
   const onValueCommit = mock();

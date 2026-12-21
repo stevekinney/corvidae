@@ -3,6 +3,24 @@ import { afterEach, expect, mock, test } from 'bun:test';
 import XyPad from './xy-pad.svelte';
 import type { XyPadValue } from './xy-pad.types.ts';
 afterEach(cleanup);
+test('omitted values start at independent minima and explicit zero is preserved', async () => {
+  const result = render(XyPad, {
+    label: 'Position',
+    x: { label: 'Horizontal', min: -10, max: 10 },
+    y: { label: 'Vertical', min: 5, max: 20 },
+  });
+  const horizontal = result.getByRole('slider', { name: 'Horizontal' });
+  const vertical = result.getByRole('slider', { name: 'Vertical' });
+  expect(horizontal.getAttribute('aria-valuenow')).toBe('-10');
+  expect(vertical.getAttribute('aria-valuenow')).toBe('5');
+  await result.rerender({ x: { label: 'Horizontal', min: -15, max: 10 } });
+  expect(horizontal.getAttribute('aria-valuenow')).toBe('-10');
+  await result.rerender({ value: { x: 0, y: 8 } });
+  expect(horizontal.getAttribute('aria-valuenow')).toBe('0');
+  await fireEvent.keyDown(horizontal, { key: 'ArrowRight' });
+  expect(horizontal.getAttribute('aria-valuenow')).toBe('1');
+  expect(vertical.getAttribute('aria-valuenow')).toBe('8');
+});
 function mount(value: XyPadValue = { x: 0, y: 150 }) {
   const onValueChange = mock();
   const onValueCommit = mock();
