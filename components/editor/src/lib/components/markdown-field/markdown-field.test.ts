@@ -7,7 +7,7 @@ import { tick } from 'svelte';
 setupHappyDom();
 
 const [{ default: Harness }, { cleanup, fireEvent, render }] = await Promise.all([
-  import('./markdown-field-harness.svelte'),
+  import('./markdown-field-harness.fixture.svelte'),
   import('@testing-library/svelte'),
 ]);
 
@@ -61,7 +61,10 @@ async function mount(props: Props = {}) {
       await fireEvent.click(result.getByRole('button', { name: /^Bold/ }));
     },
     submitted: () => new FormData(form).getAll('notes'),
-    native: () => result.container.querySelector<HTMLInputElement>('input[name="notes"][type="hidden"]:not([value="other"])')?.value,
+    native: () =>
+      result.container.querySelector<HTMLInputElement>(
+        'input[name="notes"][type="hidden"]:not([value="other"])',
+      )?.value,
   };
 }
 
@@ -316,9 +319,11 @@ describe('MarkdownField when required', () => {
   test('a surface emptied by the person blocks again', async () => {
     const field = await mount({ initialValue: 'word', required: true });
     await field.selectAll();
-    field.surface().dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }),
-    );
+    field
+      .surface()
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }),
+      );
     await tick();
     expect(field.submitted()).toEqual(['']);
     expect(field.form.checkValidity()).toBe(false);

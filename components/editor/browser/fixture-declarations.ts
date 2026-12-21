@@ -10,6 +10,7 @@ export const editorAppFixtureDeclarations = {
   // caret's inline end; the host reads the name from `?fixture=` (`markdown-editor-caret.svelte`).
   'markdown-editor-caret': ['assertion', 'completion-open', 'completion-open-inline-end'],
   'markdown-editor-template-placeholders': ['assertion'],
+  'markdown-field': ['assertion'],
   'review-editor': ['assertion'],
   'review-editor-accessibility': ['assertion'],
   'review-editor-comments': ['assertion'],
