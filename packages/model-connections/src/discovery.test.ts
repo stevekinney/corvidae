@@ -1,3 +1,4 @@
+import { waitUntil } from '@lostgradient/testing';
 import { describe, expect, it } from 'bun:test';
 import {
   classifyDiscoveryFailure,
@@ -29,9 +30,23 @@ const request = {
   deployment: 'hosted-eu',
 };
 
-/** Let every queued microtask run. No timer is involved, so the fake clock stays in charge. */
+/** What the running test's fakes have done so far: provider calls, authority lookups and cache entries. */
+let activity: () => number = () => 0;
+
+/**
+ * Wait until the fakes go quiet: two checks, an event-loop turn apart, see the same activity. An
+ * event-loop turn drains every queued microtask, so a read that is parked at the provider has
+ * reached it and every other read has advanced as far as it can. No timer is involved, so the fake
+ * clock stays in charge, and the only deadline is the awake-time hang guard.
+ */
 async function settle(): Promise<void> {
-  for (let turn = 0; turn < 40; turn += 1) await Promise.resolve();
+  let previous = -1;
+  await waitUntil(() => {
+    const current = activity();
+    const quiet = current === previous;
+    previous = current;
+    return quiet;
+  });
 }
 
 function answer(
@@ -65,12 +80,26 @@ function setup(
     quotaStaleAfterMilliseconds: quotaStaleAfter,
   });
   const cached = (): number => cache.entries().length;
+  activity = () => fake.calls.length + authority.lookups() + cached();
   return { connection, authority, clock, fake, cache, discovery, cached };
 }
 
 function catalogOf(result: DiscoveryResult) {
   if (!result.ok) throw new Error(`expected a catalog, got ${result.failure}`);
   return result.catalog;
+}
+
+/** A host disconnect: it advances the scope's epoch, then an instance purges its cache. */
+function disconnect(context: ReturnType<typeof setup>): void {
+  context.authority.set(
+    context.connection.id,
+    exampleDiscoverySnapshot(context.connection, { epoch: 'epoch-2' }),
+  );
+  context.discovery.invalidate({
+    workspace: request.workspace,
+    principal: request.principal,
+    connectionId: context.connection.id,
+  });
 }
 
 async function readOnce(
@@ -348,19 +377,25 @@ describe('a failed refresh is never authorization (AC2)', () => {
     const context = setup();
     const old = context.discovery.read(context.connection, request);
     await settle();
-    const signedOut = exampleDiscoverySnapshot(context.connection, { signedIn: false });
+    const signedOut = exampleDiscoverySnapshot(context.connection, {
+      signedIn: false,
+      epoch: 'epoch-2',
+    });
     context.authority.set(context.connection.id, signedOut);
     expect(await context.discovery.read(context.connection, request)).toEqual({
       ok: false,
       failure: 'signed-out',
     });
-    context.authority.set(context.connection.id, exampleDiscoverySnapshot(context.connection));
+    context.authority.set(
+      context.connection.id,
+      exampleDiscoverySnapshot(context.connection, { epoch: 'epoch-3' }),
+    );
     const later = context.discovery.read(context.connection, request);
     await settle();
     expect(context.fake.calls).toHaveLength(2);
     context.fake.respond(answer(['before-sign-out']));
     context.fake.respond(answer(['after-sign-in']));
-    expect(await old).toEqual({ ok: false, failure: 'invalidated' });
+    expect(await old).toEqual({ ok: false, failure: 'scope-changed' });
     expect(catalogOf(await later).models.map((model) => model.id)).toEqual(['after-sign-in']);
   });
 
@@ -455,13 +490,9 @@ describe('a failed refresh is never authorization (AC2)', () => {
     context.fake.respond(answer(['disconnected-model']));
     await settle();
     expect(lookups).toBe(2);
-    discovery.invalidate({
-      workspace: request.workspace,
-      principal: request.principal,
-      connectionId: context.connection.id,
-    });
+    disconnect(context);
     release();
-    expect(await pending).toEqual({ ok: false, failure: 'invalidated' });
+    expect(await pending).toEqual({ ok: false, failure: 'scope-changed' });
     expect(context.cached()).toBe(0);
   });
 
@@ -469,14 +500,117 @@ describe('a failed refresh is never authorization (AC2)', () => {
     const context = setup();
     const pending = context.discovery.read(context.connection, request);
     await settle();
-    context.discovery.invalidate({
-      workspace: request.workspace,
-      principal: request.principal,
-      connectionId: context.connection.id,
-    });
+    disconnect(context);
     context.fake.respond(answer(['disconnected-model']));
-    expect(await pending).toEqual({ ok: false, failure: 'invalidated' });
+    expect(await pending).toEqual({ ok: false, failure: 'scope-changed' });
     expect(context.cached()).toBe(0);
+  });
+
+  it('does not depend on invalidate: a host epoch change alone voids an in-flight read', async () => {
+    const context = setup();
+    const pending = context.discovery.read(context.connection, request);
+    await settle();
+    context.authority.set(
+      context.connection.id,
+      exampleDiscoverySnapshot(context.connection, { epoch: 'epoch-2' }),
+    );
+    context.fake.respond(answer(['voided-model']));
+    expect(await pending).toEqual({ ok: false, failure: 'scope-changed' });
+    expect(context.cached()).toBe(0);
+  });
+
+  describe('two instances sharing one cache and one host', () => {
+    function pair() {
+      const context = setup();
+      const second = createModelDiscovery({
+        authority: context.authority.port,
+        provider: context.fake.provider,
+        cache: context.cache,
+        clock: context.clock,
+        freshForMilliseconds: freshFor,
+        quotaStaleAfterMilliseconds: quotaStaleAfter,
+      });
+      return { context, a: context.discovery, b: second };
+    }
+
+    it('does not publish a pre-sign-out answer that completes after sign-in', async () => {
+      const { context, a, b } = pair();
+      const pending = a.read(context.connection, request);
+      await settle();
+      context.authority.set(
+        context.connection.id,
+        exampleDiscoverySnapshot(context.connection, { signedIn: false, epoch: 'epoch-2' }),
+      );
+      expect(await b.read(context.connection, request)).toEqual({
+        ok: false,
+        failure: 'signed-out',
+      });
+      context.authority.set(
+        context.connection.id,
+        exampleDiscoverySnapshot(context.connection, { epoch: 'epoch-3' }),
+      );
+      context.fake.respond(answer(['before-sign-out']));
+      expect(await pending).toEqual({ ok: false, failure: 'scope-changed' });
+      expect(context.cached()).toBe(0);
+      const next = b.read(context.connection, request);
+      await settle();
+      expect(context.fake.calls).toHaveLength(2);
+      context.fake.respond(answer(['after-sign-in']));
+      expect(catalogOf(await next).models.map((model) => model.id)).toEqual(['after-sign-in']);
+    });
+
+    it('does not publish a pre-disconnect answer after another instance invalidates', async () => {
+      const { context, a, b } = pair();
+      const pending = a.read(context.connection, request);
+      await settle();
+      disconnect(context);
+      b.invalidate({
+        workspace: request.workspace,
+        principal: request.principal,
+        connectionId: context.connection.id,
+      });
+      context.fake.respond(answer(['pre-disconnect']));
+      expect(await pending).toEqual({ ok: false, failure: 'scope-changed' });
+      expect(context.cached()).toBe(0);
+    });
+  });
+
+  it('never serves an entry fetched under another epoch, even under the same key', async () => {
+    const context = setup();
+    catalogOf(await readOnce(context, answer(['old-epoch-model'])));
+    for (const [key, entry] of context.cache.entries()) {
+      context.cache.set(key, { ...entry, epoch: 'epoch-0' });
+    }
+    const next = context.discovery.read(context.connection, request);
+    await settle();
+    expect(context.fake.calls).toHaveLength(2);
+    context.fake.respond(answer(['current-epoch-model']));
+    expect(catalogOf(await next).models.map((model) => model.id)).toEqual(['current-epoch-model']);
+  });
+
+  it('does not return rows fetched under another epoch as stale rows', async () => {
+    const context = setup();
+    catalogOf(await readOnce(context, answer()));
+    for (const [key, entry] of context.cache.entries()) {
+      context.cache.set(key, { ...entry, epoch: 'epoch-0' });
+    }
+    context.clock.advance(freshFor);
+    const pending = context.discovery.read(context.connection, request);
+    await settle();
+    context.fake.fail(new DiscoveryFailure('unreachable'));
+    expect(await pending).toEqual({ ok: false, failure: 'unreachable' });
+  });
+
+  it('treats a snapshot without an epoch as unavailable authority', async () => {
+    const context = setup();
+    context.authority.set(
+      context.connection.id,
+      exampleDiscoverySnapshot(context.connection, { epoch: '' }),
+    );
+    expect(await context.discovery.read(context.connection, request)).toEqual({
+      ok: false,
+      failure: 'authority-unavailable',
+    });
   });
 
   it('drops cached rows on invalidate', async () => {
@@ -765,14 +899,30 @@ describe('coalescing and cache keys (AC3)', () => {
     const replacement = context.discovery.read(context.connection, request);
     await settle();
     expect(context.fake.calls).toHaveLength(2);
-    context.fake.respond(answer(['old-model']));
-    expect(await old).toEqual({ ok: false, failure: 'invalidated' });
+    context.fake.fail(new DiscoveryFailure('unreachable'));
+    expect(await old).toEqual({ ok: false, failure: 'unreachable' });
     const joiner = context.discovery.read(context.connection, request);
     await settle();
     expect(context.fake.calls).toHaveLength(2);
     context.fake.respond(answer(['new-model']));
     expect(catalogOf(await replacement).models.map((model) => model.id)).toEqual(['new-model']);
     expect(catalogOf(await joiner).models.map((model) => model.id)).toEqual(['new-model']);
+  });
+
+  it('never shares a request or an entry between two connections that differ only by ID', async () => {
+    const one = exampleConnection({ id: 'connection-1' });
+    const two = exampleConnection({ id: 'connection-2' });
+    const context = setup({ connection: one });
+    context.authority.set(two.id, exampleDiscoverySnapshot(two));
+    const first = context.discovery.read(one, request);
+    const second = context.discovery.read(two, request);
+    await settle();
+    expect(context.fake.calls).toHaveLength(2);
+    context.fake.respond(answer(['shared-name'], {}, ['one']));
+    context.fake.respond(answer(['shared-name'], {}, ['two']));
+    expect(catalogOf(await first).models[0]?.capabilities).toEqual(['one']);
+    expect(catalogOf(await second).models[0]?.capabilities).toEqual(['two']);
+    expect(context.cached()).toBe(2);
   });
 
   it('never shares a request between two workspaces that reuse one connection ID', async () => {

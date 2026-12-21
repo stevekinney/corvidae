@@ -45,6 +45,7 @@ export function exampleDiscoverySnapshot(
     connection,
     accountId: 'account-1',
     signedIn: true,
+    epoch: 'epoch-1',
     deploymentAvailable: true,
     ...overrides,
   };

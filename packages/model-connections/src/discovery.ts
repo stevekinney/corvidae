@@ -23,9 +23,9 @@ export interface DiscoveryClock {
  * Why a discovery did not produce fresh rows. Each code says what the host must do next:
  * `reauthorize` (the credential expired or was revoked), `signed-out`, `unreachable`,
  * `quota-exhausted`, `deployment-unavailable`, `malformed-response`, `scope-changed` (the account,
- * revision, runtime version or billing source changed mid-read), `invalidated` (the host
- * disconnected the scope mid-read), `authority-unavailable` and `refused` (the host's authority
- * denied the read; `reason` says which check).
+ * revision, runtime version, billing source or the host's authorization epoch changed mid-read),
+ * `authority-unavailable` and `refused` (the host's authority denied the read; `reason` says which
+ * check).
  */
 export type DiscoveryFailureCode =
   | 'reauthorize'
@@ -35,12 +35,11 @@ export type DiscoveryFailureCode =
   | 'deployment-unavailable'
   | 'malformed-response'
   | 'scope-changed'
-  | 'invalidated'
   | 'authority-unavailable'
   | 'refused';
 
 /**
- * The codes a provider may throw. The rest (`malformed-response`, `scope-changed`, `invalidated`,
+ * The codes a provider may throw. The rest (`malformed-response`, `scope-changed`,
  * `authority-unavailable`, `refused`) are decided here from the provider's answer and the host's
  * authority, so a provider cannot forge one.
  */
@@ -95,6 +94,13 @@ export interface DiscoverySnapshot extends AuthoritySnapshot {
   readonly accountId: string;
   /** Whether the account is signed in now. Only the host knows. */
   readonly signedIn: boolean;
+  /**
+   * The host's authorization epoch for this principal, workspace and connection. The host advances
+   * it on every sign-out, sign-in, revoke, replace and disconnect, so any change that must void
+   * an answer already requested changes it. Discovery compares it at the start and at the
+   * completion of a read and never serves or publishes rows fetched under another epoch.
+   */
+  readonly epoch: string;
   /** Whether the connection's deployment is reachable now. */
   readonly deploymentAvailable: boolean;
   /** The runtime version the models depend on, when one applies. */
@@ -129,6 +135,8 @@ export interface DiscoveryScope {
 /** What the cache stores: one parsed provider answer and when it arrived. Never a credential. */
 export interface DiscoveryCacheEntry {
   readonly scope: DiscoveryScope;
+  /** The host's authorization epoch the answer was fetched under. */
+  readonly epoch: string;
   readonly fetchedAt: number;
   readonly models: readonly DiscoveredModel[];
   readonly health: HealthStatus;
@@ -245,11 +253,7 @@ interface Flight {
 }
 
 /** Failures after which the account's access is gone: its cached rows are removed, not kept as stale. */
-const purgingFailures: ReadonlySet<DiscoveryFailureCode> = new Set([
-  'reauthorize',
-  'signed-out',
-  'scope-changed',
-]);
+const purgingFailures: ReadonlySet<DiscoveryFailureCode> = new Set(['reauthorize', 'signed-out']);
 
 /** Refusals that mean the host no longer lets the principal use the connection. */
 const withdrawnAccess: ReadonlySet<RefusalReason> = new Set([
@@ -279,6 +283,7 @@ function cacheKey(
     scope.workspace,
     scope.principal,
     scope.connectionId,
+    snapshot.epoch,
     connection.owner,
     connection.ownerId,
     snapshot.accountId,
@@ -329,21 +334,15 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
   const { authority, provider, cache, clock, freshForMilliseconds, quotaStaleAfterMilliseconds } =
     options;
   const flights = new Map<string, Flight>();
-  /**
-   * Per scope, a count of the times its access was voided (a disconnect or a purge after a
-   * refusal, a sign-out or a lost credential). A read compares it synchronously before it
-   * publishes, so a void that lands while its completion lookup is parked still wins. It fences
-   * this instance's cache only; the authority re-read is the durable protection.
-   */
-  const epochs = new Map<string, number>();
-  const epochOf = (scope: DiscoveryScope): number =>
-    epochs.get(JSON.stringify([scope.workspace, scope.principal, scope.connectionId])) ?? 0;
 
+  /**
+   * Remove the scope's cached rows (except `keep`), as hygiene for the shared cache. Correctness
+   * never depends on it: the host's authorization epoch is part of every key, so a read never
+   * serves or publishes rows fetched under another epoch, whichever instance purged.
+   */
   function purgeScope(scope: DiscoveryScope, keep?: string): void {
     if (keep === undefined) {
-      const scopeKey = JSON.stringify([scope.workspace, scope.principal, scope.connectionId]);
-      epochs.set(scopeKey, (epochs.get(scopeKey) ?? 0) + 1);
-      // A request already in flight began before this void: a later reader must not join it.
+      // A request already in flight began before this void: a later reader here need not join it.
       for (const [flightKey, flight] of flights.entries()) {
         if (sameScope(flight.scope, scope)) flights.delete(flightKey);
       }
@@ -392,7 +391,13 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
       if (withdrawnAccess.has(decision.refusal)) purgeScope(scope);
       return { ok: false, failure: 'refused', reason: decision.refusal };
     }
-    if (snapshot === null || typeof snapshot.accountId !== 'string' || snapshot.accountId === '') {
+    if (
+      snapshot === null ||
+      typeof snapshot.accountId !== 'string' ||
+      snapshot.accountId === '' ||
+      typeof snapshot.epoch !== 'string' ||
+      snapshot.epoch === ''
+    ) {
       return { ok: false, failure: 'authority-unavailable' };
     }
     if (!snapshot.signedIn) {
@@ -428,6 +433,7 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
           ok: true,
           entry: {
             scope: resolved.scope,
+            epoch: resolved.snapshot.epoch,
             fetchedAt,
             models,
             health,
@@ -444,6 +450,14 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
     return flight;
   }
 
+  /** An entry only counts when it was fetched under the host's current epoch. */
+  function sameEpoch(
+    entry: DiscoveryCacheEntry | undefined,
+    resolved: ResolvedScope,
+  ): DiscoveryCacheEntry | undefined {
+    return entry !== undefined && entry.epoch === resolved.snapshot.epoch ? entry : undefined;
+  }
+
   function failureResult(
     resolved: ResolvedScope,
     outcome: Extract<FlightOutcome, { ok: false }>,
@@ -452,7 +466,7 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
       purgeScope(resolved.scope);
       return { ok: false, failure: outcome.failure };
     }
-    const prior = cache.get(resolved.key);
+    const prior = sameEpoch(cache.get(resolved.key), resolved);
     return {
       ok: false,
       failure: outcome.failure,
@@ -471,19 +485,14 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
       // Snapshot both inputs before the first await: the caller may mutate them mid-read.
       const supplied: ModelConnection = Object.freeze({ ...connectionInput });
       const request: ResolutionRequest = Object.freeze({ ...requestInput });
-      const startEpoch = epochOf({
-        workspace: request.workspace,
-        principal: request.principal,
-        connectionId: supplied.id,
-      });
       const first = await resolveScope(supplied, request);
       if (!('resolved' in first)) return first;
-      const { key, snapshot, scope } = first.resolved;
+      const { key, snapshot } = first.resolved;
 
       if (!snapshot.deploymentAvailable) {
         return failureResult(first.resolved, { ok: false, failure: 'deployment-unavailable' });
       }
-      const cached = cache.get(key);
+      const cached = sameEpoch(cache.get(key), first.resolved);
       if (cached !== undefined && clock.now() - cached.fetchedAt < freshForMilliseconds) {
         return { ok: true, catalog: catalogOf(cached, false) };
       }
@@ -499,8 +508,7 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
         return failureResult(second.resolved, { ok: false, failure: 'deployment-unavailable' });
       }
       if (!outcome.ok) return failureResult(second.resolved, outcome);
-      // No await between this fence and the publish below.
-      if (epochOf(scope) !== startEpoch) return { ok: false, failure: 'invalidated' };
+      // The key carries the host's epoch, so reaching here means it is the epoch the read began under.
       cache.set(key, outcome.entry);
       return { ok: true, catalog: catalogOf(outcome.entry, false) };
     },
