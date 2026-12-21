@@ -508,7 +508,7 @@ describe('selectWorkerCandidate', () => {
       'an optional field set to undefined',
       () => ({ ...request, connection: undefined }) as unknown as WorkerActivityRequest,
     ],
-    ['a class instance', () => Object.assign(new (class Request {})(), request)],
+    ['a class instance', () => Object.assign(new Map(), request)],
   ];
 
   test.each(disguised)('refuses a request with %s on every path', async (name, build) => {
