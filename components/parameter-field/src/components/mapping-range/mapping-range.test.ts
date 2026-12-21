@@ -6,6 +6,13 @@ const { render, cleanup, fireEvent } = await import('@testing-library/svelte');
 afterEach(cleanup);
 const { default: MappingRange } = await import('./mapping-range.svelte');
 describe('MappingRange', () => {
+  test('retains base and caller classes', () => {
+    const { container } = render(MappingRange, { start: 0, end: 1, class: 'custom' });
+    expect(container.querySelector('fieldset')?.classList.contains('cinder-mapping-range')).toBe(
+      true,
+    );
+    expect(container.querySelector('fieldset')?.classList.contains('custom')).toBe(true);
+  });
   test('preserves reversed endpoints when editing source minimum', async () => {
     const changes: unknown[] = [];
     const { getByLabelText } = render(MappingRange, {

@@ -1,7 +1,39 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, expect, mock, test } from 'bun:test';
+import AudioBindings from './audio-bindings.test.svelte';
 import Knob from './knob.svelte';
 afterEach(cleanup);
+test('parent and audio controls update each other through bindings', async () => {
+  const { getByRole, getByTestId } = render(AudioBindings);
+  const knob = getByRole('slider', { name: 'Knob' });
+  const x = getByRole('slider', { name: 'X' });
+  const y = getByRole('slider', { name: 'Y' });
+  await fireEvent.keyDown(knob, { key: 'ArrowUp' });
+  await fireEvent.keyUp(knob, { key: 'ArrowUp' });
+  await fireEvent.keyDown(x, { key: 'ArrowRight' });
+  await fireEvent.keyUp(x, { key: 'ArrowRight' });
+  expect(getByTestId('values').textContent).toBe('1,1,5');
+  await fireEvent.click(getByRole('button', { name: 'Set values' }));
+  expect(knob.getAttribute('aria-valuenow')).toBe('-3');
+  expect(x.getAttribute('aria-valuenow')).toBe('-2');
+  expect(y.getAttribute('aria-valuenow')).toBe('7');
+});
+test('omitted value starts at the minimum and an explicit zero is preserved', async () => {
+  const onValueChange = mock();
+  const onValueCommit = mock();
+  const result = render(Knob, { label: 'Mix', min: -10, max: 10, onValueChange, onValueCommit });
+  const control = result.getByRole('slider');
+  expect(control.getAttribute('aria-valuenow')).toBe('-10');
+  await result.rerender({ min: -15 });
+  expect(control.getAttribute('aria-valuenow')).toBe('-15');
+  await result.rerender({ value: 0 });
+  expect(control.getAttribute('aria-valuenow')).toBe('0');
+  await fireEvent.keyDown(control, { key: 'ArrowUp' });
+  expect(control.getAttribute('aria-valuenow')).toBe('1');
+  await fireEvent.keyUp(control, { key: 'ArrowUp' });
+  expect(onValueChange).toHaveBeenCalledWith(1);
+  expect(onValueCommit).toHaveBeenCalledWith(1);
+});
 function mount(step = 0) {
   const onValueChange = mock();
   const onValueCommit = mock();
