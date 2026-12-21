@@ -163,6 +163,7 @@ describe('createWorkerEvaluator', () => {
       const actual = await evaluator.evaluate(candidate, index, 'light/default');
       const expected = await directEvaluator.evaluate(candidate, index, 'light/default');
       expect(actual).toEqual(expected);
+      if (index === 3) expect(actual.ok).toBe(false);
     }
     expect(
       FakeWorker.created[0]!.requests.map((request) => Object.keys(request.overrides)),
