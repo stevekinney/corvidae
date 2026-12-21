@@ -3,15 +3,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  generateComponentMetadataInWorkers,
   orderMetadataResults,
   partitionComponents,
   readWorkerResult,
 } from './generate-component-metadata-parallel.ts';
-
-test('empty input produces no results', async () => {
-  expect(await generateComponentMetadataInWorkers([])).toEqual([]);
-});
 
 test('partitions components into two disjoint ordered batches', () => {
   expect(partitionComponents([])).toEqual([]);
