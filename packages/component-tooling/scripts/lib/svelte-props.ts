@@ -3,6 +3,7 @@ import { type AST, parse } from 'svelte/compiler';
 
 export type RawPropEntry = {
   name: string;
+  defaultProvenance: 'absent' | 'static' | 'raw-expression' | 'contextual' | 'bindable-empty';
   /**
    * The identifier the prop is destructured INTO, which is not always the prop
    * name: `role: _role` binds `role` to a local called `_role`. The underscore
@@ -145,6 +146,32 @@ function parseDefaultExpression(
   return { defaultValue: undefined, bindable: false };
 }
 
+function defaultProvenance(
+  expression: Expression,
+  parsed: { defaultValue?: unknown; bindable: boolean },
+): RawPropEntry['defaultProvenance'] {
+  if (parsed.bindable && expression.type === 'CallExpression') {
+    const argument = expression.arguments[0];
+    if (!argument || (argument.type === 'ArrayExpression' && argument.elements.length === 0)) {
+      return 'bindable-empty';
+    }
+    if (argument.type === 'SpreadElement') return 'contextual';
+    if (argument.type === 'ArrayExpression') {
+      return argument.elements.every((element) => element !== null && element.type === 'Literal')
+        ? 'static'
+        : 'raw-expression';
+    }
+    return argument.type === 'Literal' ? 'static' : 'contextual';
+  }
+  if (expression.type === 'ObjectExpression' && typeof parsed.defaultValue === 'string') {
+    return 'raw-expression';
+  }
+  if (parsed.defaultValue !== undefined) return 'static';
+  return expression.type === 'Identifier' || expression.type === 'CallExpression'
+    ? 'contextual'
+    : 'raw-expression';
+}
+
 /**
  * Resolves the static name of an object-pattern property key. Returns
  * `undefined` for keys that don't have a usable static name (e.g. a numeric
@@ -213,11 +240,22 @@ export function extractPropsFromSvelteAst(source: string): RawPropEntry[] {
         const localName = localBindingName(value);
 
         if (value.type === 'AssignmentPattern') {
-          const { defaultValue, bindable } = parseDefaultExpression(value.right, source);
-          entries.push({ name: rawName, localName, defaultValue, bindable });
+          const parsed = parseDefaultExpression(value.right, source);
+          entries.push({
+            name: rawName,
+            localName,
+            ...parsed,
+            defaultProvenance: defaultProvenance(value.right, parsed),
+          });
         } else {
           // No default value
-          entries.push({ name: rawName, localName, defaultValue: undefined, bindable: false });
+          entries.push({
+            name: rawName,
+            localName,
+            defaultValue: undefined,
+            bindable: false,
+            defaultProvenance: 'absent',
+          });
         }
       }
 
