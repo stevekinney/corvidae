@@ -44,8 +44,11 @@ export type MediatedAction = z.infer<typeof action>;
 
 /** A current approval returned by the authenticated operation owner. */
 export type MediatedApproval = {
+  /** Identifier of the current approval. */
   approvalId: string;
+  /** Digest of the authorized action. */
   actionDigest: string;
+  /** Binding issued with the approval. */
   binding: ApprovalBindingPayload;
 };
 
@@ -56,7 +59,9 @@ export function digestMediatedAction(input: MediatedAction): string {
 
 /** Mediated dispatch depends on a current approval lookup and an atomic capacity reservation. */
 export type MediatedOperationOptions<Result> = {
+  /** Budget used to reserve capacity before dispatch. */
   budget: MediatedBudget;
+  /** Current time used to judge admission. */
   now: () => number;
   /** Read the decision from the authenticated operation owner. Caller-supplied approval data is not a decision. */
   resolveApproval: (action: MediatedAction) => Promise<MediatedApproval | null>;

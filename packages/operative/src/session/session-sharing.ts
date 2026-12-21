@@ -4,8 +4,10 @@ import type { JSONValue } from '../types';
 export const SESSION_READ_GRANTS_METADATA_KEY = 'sessionReadGrants';
 /** Append-only grant and revocation facts for audit and former-reader admission. */
 export const SESSION_READ_GRANT_HISTORY_METADATA_KEY = 'sessionReadGrantHistory';
+/** Metadata key containing requests for session read access. */
 export const SESSION_READ_REQUESTS_METADATA_KEY = 'sessionReadRequests';
 
+/** A request for session read access and its optional resolution. */
 export type SessionReadRequest = Readonly<{
   requestId: string;
   owner: string;
@@ -29,6 +31,7 @@ export type SessionReadGrant = Readonly<{
   revokedBy?: string | undefined;
 }>;
 
+/** An audited grant or revocation of session read access. */
 export type SessionReadGrantEvent = Readonly<{
   owner: string;
   workspaceId: string;
@@ -164,6 +167,7 @@ function requestOf(value: JSONValue): SessionReadRequest | undefined {
   };
 }
 
+/** Reads valid session read requests from metadata, returning none for malformed records. */
 export function sessionReadRequestsOf(
   metadata: Readonly<Record<string, JSONValue>>,
 ): readonly SessionReadRequest[] {

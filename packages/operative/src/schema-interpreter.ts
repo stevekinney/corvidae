@@ -1,14 +1,22 @@
 import { compileSchema, draft2020, extendDraft, type JsonSchema } from 'json-schema-library';
 
+/** A validation failure reported against an instance path. */
 export type SchemaError = {
+  /** JSON pointer to the invalid value. */
   readonly instancePath: string;
+  /** Schema keyword that failed validation. */
   readonly keyword: string;
+  /** Human-readable validation failure. */
   readonly message: string;
+  /** Keyword-specific details of the failure. */
   readonly params: Readonly<Record<string, unknown>>;
 };
 
+/** An interpreted schema validator and its most recent errors. */
 export type SchemaValidator = {
+  /** Errors from the most recent validation. */
   readonly errors: readonly SchemaError[];
+  /** Validates a value and updates the errors. */
   validate(value: unknown): boolean;
 };
 
@@ -215,6 +223,7 @@ function errorPath(error: SchemaError): string {
   return typeof named === 'string' ? `${error.instancePath}/${named}` : error.instancePath;
 }
 
+/** Compiles a JSON schema for interpreted validation. */
 export function compileInterpretedSchema(
   schema: Readonly<Record<string, unknown>>,
   options: {

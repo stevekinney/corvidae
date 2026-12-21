@@ -14,9 +14,13 @@ import { BarrierCoordinator } from './scripted-generate';
 
 /** One recorded settlement of a scripted tool or hook call. */
 export interface ScriptedSettlement {
+  /** Index of the call that settled. */
   readonly index: number;
+  /** Whether the call resolved or rejected. */
   readonly outcome: 'resolved' | 'rejected';
+  /** Resolved value, when applicable. */
   readonly value?: unknown;
+  /** Rejection, when applicable. */
   readonly error?: unknown;
 }
 
@@ -57,17 +61,25 @@ export type ScriptedToolStep =
 
 /** One recorded tool call. */
 export interface ScriptedToolCall {
+  /** Parameters passed to the tool. */
   readonly params: unknown;
+  /** Context passed to the tool. */
   readonly context: ToolContext;
 }
 
+/** A scripted tool double with recorded calls and synchronization helpers. */
 export interface ScriptedTool extends Tool {
+  /** Calls received in order. */
   readonly calls: readonly ScriptedToolCall[];
+  /** Number of calls received. */
   readonly callCount: number;
+  /** Waits until a scripted call reaches the named barrier. */
   reached(barrier: string): Promise<void>;
+  /** Releases calls waiting at the named barrier. */
   release(barrier: string): void;
   /** The `BarrierRegistry` (AB-266) this double's `block` steps arrive at and release through; see `ScriptedGenerate.barriers`. */
   readonly barriers: BarrierRegistry;
+  /** Waits for calls to settle and returns their outcomes. */
   settled(): Promise<readonly ScriptedSettlement[]>;
 }
 
@@ -191,20 +203,28 @@ export type ScriptedHookStep<P extends ScriptedHookPhase> =
 
 /** One recorded hook call. */
 export interface ScriptedHookCall<P extends ScriptedHookPhase> {
+  /** Context received for the hook phase. */
   readonly context: HookPhaseContext[P];
 }
 
+/** A scripted hook double for one hook phase. */
 export interface ScriptedHook<P extends ScriptedHookPhase> {
   (context: HookPhaseContext[P]): Promise<HookPhaseResult[P]>;
+  /** Phase in which the hook runs. */
   readonly phase: P;
   /** The `OperativeHookMap` key to register this double under: `hooks.on(hook.hookName, hook)`. */
   readonly hookName: HookPhaseName[P];
+  /** Calls received in order. */
   readonly calls: readonly ScriptedHookCall<P>[];
+  /** Number of calls received. */
   readonly callCount: number;
+  /** Waits until a scripted call reaches the named barrier. */
   reached(barrier: string): Promise<void>;
+  /** Releases calls waiting at the named barrier. */
   release(barrier: string): void;
   /** The `BarrierRegistry` (AB-266) this double's `block` steps arrive at and release through; see `ScriptedGenerate.barriers`. */
   readonly barriers: BarrierRegistry;
+  /** Waits for calls to settle and returns their outcomes. */
   settled(): Promise<readonly ScriptedSettlement[]>;
 }
 
@@ -277,3 +297,4 @@ export function createScriptedHook<P extends ScriptedHookPhase>(
 
   return scriptedHook;
 }
+/** Waits for calls to settle and returns their outcomes. */
