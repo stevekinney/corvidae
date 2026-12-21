@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3212",
+  "branch": "steve/cor-3212-worker-contracts",
+  "checkedAt": "04333e32041ccfbbf74951473de0734409e7fafb",
+  "briefVersion": "2697af281b7b",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-contracts.test.ts round trips, import-graph test, capability tests; browser typecheck"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-contracts.test.ts versions, strict shapes, bounds, secrets, own-properties; worker-contracts.test-d.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "documentation/worker-contracts.md; generation, sequence, freshness tests; documentation example test; sentinel scan"
+    }
+  ]
+}
