@@ -479,6 +479,37 @@ for (const width of [375, 1280]) {
 }
 
 /**
+ * Rests the transcript on its newest message and waits until it has stayed there: its end is where
+ * a frame of a finished turn is taken. A viewport resize or an opened output leaves the transcript
+ * wherever the layout put it, and where that is differs from one run to the next (a frame of one
+ * run rested 78px higher than the same frame of another, COR-3319); a transcript that rests on its
+ * end is the one place every run agrees on. It waits on the transcript settling, not on a time.
+ */
+async function restTranscriptAtLatest(page: Page): Promise<void> {
+  let previousHeight: number | undefined;
+  await expect
+    .poll(
+      async () => {
+        const reading = await page.evaluate(() => {
+          const transcript = document.querySelector<HTMLElement>('.chat-timeline');
+          if (!transcript) return undefined;
+          transcript.scrollTop = transcript.scrollHeight;
+          return {
+            height: transcript.scrollHeight,
+            gap: transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight,
+          };
+        });
+        const settled =
+          reading !== undefined && reading.gap < 1 && reading.height === previousHeight;
+        previousHeight = reading?.height;
+        return settled;
+      },
+      { message: 'the transcript rests on its newest message' },
+    )
+    .toBe(true);
+}
+
+/**
  * A Codex chat that ends at its stopped notice, scrolled to that notice (COR-3317, COR-3318). The
  * title row stays fully below the top bar, because only the transcript scrolls; and on a phone the
  * notice's sentence wraps across the column in at most two lines, with the whole sentence on screen.
@@ -652,6 +683,7 @@ for (const width of [375, 1280]) {
       route: '/chats/:chat',
       state: 'direct codex command completed',
       source: SOURCE,
+      ready: () => restTranscriptAtLatest(page),
     });
 
     await expect(stop).toBeHidden();
@@ -668,6 +700,7 @@ for (const width of [375, 1280]) {
       route: '/chats/:chat',
       state: 'direct codex command failed to start',
       source: SOURCE,
+      ready: () => restTranscriptAtLatest(page),
     });
 
     await expect(stop).toBeHidden();
@@ -681,6 +714,7 @@ for (const width of [375, 1280]) {
       route: '/chats/:chat',
       state: 'direct codex delivered follow-up',
       source: SOURCE,
+      ready: () => restTranscriptAtLatest(page),
     });
 
     await expect(stop).toBeHidden();

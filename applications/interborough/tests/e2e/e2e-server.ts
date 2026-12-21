@@ -17,6 +17,9 @@
  * The fixtures start workflows after the host is listening, so their lifecycle events land in the
  * fleet feed's replay buffer exactly as a workflow started after boot would.
  */
+// First, so that in a capture every module after it reads the capture clock (COR-3319).
+import './capture-date.ts';
+
 import { principalFromApiKey } from '@lostgradient/backchannel';
 import { openBungalow } from '@lostgradient/bungalow';
 import { BUREAU_SCOPES, type BureauOwnTools, type WorkspaceMembership } from '@lostgradient/bureau';
@@ -83,11 +86,7 @@ import {
   isBindCollision,
 } from './e2e-constants.ts';
 
-import {
-  captureHostRuntime,
-  fixtureEngineClock,
-  sampleWorldSeedClock,
-} from './capture-host-clock.ts';
+import { fixtureEngineClock, sampleWorldSeedClock } from './capture-host-clock.ts';
 import { withDeterministicRunIds } from './deterministic-run-ids.ts';
 import { createEchoAgents } from './echo-agent.ts';
 import {
@@ -450,11 +449,7 @@ const showcaseStartup = trackStartupPromise(
     return started;
   }),
 );
-// In a capture the Chat specifications' messages, approvals, expiry times and step durations are
-// stamped on the capture clock, so two captures of one revision read the same (COR-3319).
-const captureRuntime = captureHostRuntime();
 const host = await startHost({
-  ...(captureRuntime === undefined ? {} : { runtime: captureRuntime }),
   extraTools: { [REVIEW_REMEMBER_TOOL]: reviewRememberTool },
   extraAgents: {
     agents: {

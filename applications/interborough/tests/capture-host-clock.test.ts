@@ -2,11 +2,11 @@ import { describe, expect, test } from 'bun:test';
 
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { SAMPLE_NOW_MILLISECONDS } from '~/fixtures/sample-now.ts';
+import { installCaptureDate, offsetDate } from './e2e/capture-date.ts';
 import {
-  captureHostRuntime,
   createCodexHostHome,
   createThawableClock,
   fixtureEngineClock,
@@ -48,18 +48,39 @@ describe('the end-to-end host clocks (COR-3148)', () => {
 });
 
 describe('the Chat host in a capture (COR-3319)', () => {
-  test('two boots on different days stamp the same first instant, and the clock runs on', () => {
-    let real = 1_000_000_000_000;
-    const first = captureHostRuntime(true, () => real);
-    real += 987_654_321;
-    const second = captureHostRuntime(true, () => real);
-    const start = SAMPLE_NOW_MILLISECONDS - 2 * 60_000;
-    expect(first?.clock.now()).toBe(start + 987_654_321);
-    expect(second?.clock.now()).toBe(start);
-    expect(second?.clock.nowISO()).toBe(new Date(start).toISOString());
-    real += 5_000;
-    expect(second?.clock.now()).toBe(start + 5_000);
-    expect(captureHostRuntime(false)).toBeUndefined();
+  test('the capture Date moves every no-argument reading, whichever clock default reads it', () => {
+    const offset = 86_400_000;
+    const moved = offsetDate(Date, offset);
+    const before = Date.now();
+    expect(moved.now() - before).toBeGreaterThanOrEqual(offset);
+    expect(new moved().getTime() - before).toBeGreaterThanOrEqual(offset);
+    expect(new moved().toISOString().slice(0, 4)).toBe(
+      new Date(Date.now() + offset).toISOString().slice(0, 4),
+    );
+    expect(typeof moved()).toBe('string');
+    expect(new moved(5).getTime()).toBe(5);
+    expect(new moved('2026-11-02T10:46:00-06:00').getTime()).toBe(SAMPLE_NOW_MILLISECONDS);
+    expect(new moved() instanceof Date).toBe(true);
+    expect(moved.parse('2026-11-02T10:46:00-06:00')).toBe(SAMPLE_NOW_MILLISECONDS);
+  });
+
+  test('an ordinary run leaves the global Date alone', () => {
+    const original = globalThis.Date;
+    installCaptureDate(false);
+    expect(globalThis.Date).toBe(original);
+  });
+
+  test('the Codex host folder is as long as the temporary one it replaces', async () => {
+    const parent = await mkdtemp(join(tmpdir(), 'capture-host-clock-'));
+    try {
+      const fixed = await createCodexHostHome(parent, false, true);
+      const restartable = await createCodexHostHome(parent, true, true);
+      const ordinary = await createCodexHostHome(parent, false, false);
+      expect(basename(fixed)).toHaveLength(basename(ordinary).length);
+      expect(basename(restartable)).toHaveLength(basename(ordinary).length);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
   });
 
   test('two boots of the Codex host name their folder the same, and an ordinary run does not', async () => {

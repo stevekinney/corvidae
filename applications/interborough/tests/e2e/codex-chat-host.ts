@@ -8,7 +8,7 @@ import { FakeAppServer } from '../../../../packages/codex-app-server/src/fake-ap
 
 import { startHost } from '~/src/host/host.ts';
 
-import { captureHostRuntime, createCodexHostHome } from './capture-host-clock.ts';
+import { createCodexHostHome } from './capture-host-clock.ts';
 
 const APP_SERVER = new URL(
   '../../../../packages/codex-app-server/src/fake-app-server.test-support.ts',
@@ -25,9 +25,6 @@ export async function startCodexChatHost(buildDirectory: string, reconnectable =
     process.platform === 'darwin' ? '/tmp' : tmpdir(),
     reconnectable,
   );
-  // In a capture the host stamps on the capture clock, so a message, an approval and a step read the
-  // same in every capture of one revision (COR-3319).
-  const runtime = captureHostRuntime();
   const executable = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin', 'codex');
   const workspace = join(home, 'workspace');
   const openHost = (port: number) =>
@@ -35,7 +32,6 @@ export async function startCodexChatHost(buildDirectory: string, reconnectable =
       environment: { INTERBOROUGH_HOME: home },
       buildDirectory,
       port,
-      ...(runtime === undefined ? {} : { runtime }),
     });
   let host = await openHost(0).catch(async (error: unknown) => {
     await rm(home, { recursive: true, force: true });

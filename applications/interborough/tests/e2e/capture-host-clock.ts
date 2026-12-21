@@ -13,7 +13,6 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { SAMPLE_NOW_MILLISECONDS } from '~/fixtures/sample-now.ts';
-import { createOffsetRuntime, type OffsetRuntime } from '~/src/host/offset-runtime.ts';
 
 import { captureClock } from './capture-clock.ts';
 
@@ -21,7 +20,7 @@ import { captureClock } from './capture-clock.ts';
  * How long before the sample world's "now" the fixture engine's clock starts, so the runs the
  * fixtures start at boot read as minutes old, and a seed that takes seconds stays inside one minute.
  */
-const FIXTURE_ENGINE_LEAD_MILLISECONDS = 2 * 60_000;
+export const FIXTURE_ENGINE_LEAD_MILLISECONDS = 2 * 60_000;
 
 /**
  * The fixture engine's clock: in a capture, the sample world's "now" less a lead, running forward in
@@ -37,30 +36,13 @@ export function fixtureEngineClock(
 }
 
 /**
- * The runtime a Chat host stamps its messages, approvals, expiry times and step durations with: in a
- * capture, a clock that starts at the sample world's "now" less a lead and runs on in real time, so
- * a boot on any day stamps the same date and clock time (COR-3319); otherwise `undefined`, which
- * leaves the host on the real clock the specifications read what it stamps against.
- *
- * The clock runs; it is never held. A host's leases (the process lease, the approval-restore lease,
- * the outbox claim) and deadlines compare stamps against this clock, so a held clock would never
- * let a dead process's lease lapse, and the restart and reopen cases would wait for ever. What a
- * running clock leaves is the real time a spec takes between two frames.
+ * The name the direct Codex host's home folder has in a capture, per kind of host: six characters
+ * after `codex-e2e-`, as `mkdtemp`'s are, because the chat shows the path and a longer one wraps a
+ * Reviews input onto stacked fields.
  */
-export function captureHostRuntime(
-  capturing: boolean = captureClock() !== undefined,
-  realNow: () => number = Date.now,
-): OffsetRuntime | undefined {
-  if (!capturing) return undefined;
-  return createOffsetRuntime(SAMPLE_NOW_MILLISECONDS - FIXTURE_ENGINE_LEAD_MILLISECONDS, {
-    realNow,
-  });
-}
-
-/** The name the direct Codex host's home folder has in a capture, per kind of host. */
 const CAPTURE_CODEX_HOME_NAMES = {
-  fixed: 'codex-e2e-capture',
-  restartable: 'codex-e2e-capture-restartable',
+  fixed: 'codex-e2e-static',
+  restartable: 'codex-e2e-rstart',
 } as const;
 
 /**
