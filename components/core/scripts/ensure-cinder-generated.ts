@@ -14,8 +14,12 @@
 // pieces it uses (the process lease, the process group and the environment) stay at the repository
 // root. Each workspace is found by its package name, never by its directory.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import {
+  cinderExampleRoots,
+  familyPackageRoots,
+} from '../../../packages/component-tooling/scripts/lib/component-families.ts';
 import {
   componentProducerInputs,
   metadataOutputs,
@@ -24,8 +28,9 @@ import {
   tokenProducerOutputs,
 } from '../../../packages/component-tooling/scripts/lib/producer-inputs.ts';
 import {
-  createProducerSnapshot,
+  collectionProofFast,
   collectionProofFresh,
+  createProducerSnapshot,
   producerReceiptFresh,
 } from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';
 import {
@@ -265,6 +270,12 @@ function warmCinderGeneratedStaleness(cinder: string): string | undefined {
       ...componentProducerInputs(root, cinder, true, tokens, snapshot),
       ...metadataOutputs(cinder, snapshot),
     ]);
+    for (const path of [
+      join(root, 'turbo.json'),
+      join(cinder, 'scripts/ensure-cinder-generated.ts'),
+    ]) {
+      if (existsSync(path)) paths.add(path);
+    }
     if (collectionProofFresh(root, producerReceiptPath(cinder), [...paths])) return undefined;
     return checkedCinderGeneratedStaleness(cinder, snapshot);
   } catch {
@@ -278,6 +289,22 @@ export async function ensureCinderGenerated(options: EnsureOptions = {}): Promis
   const root = options.root ?? REPOSITORY_ROOT;
   const environment = { ...rootScriptEnvironment() };
   const cinder = findCinderDirectory(root);
+  try {
+    const tokens = findTokensDirectory(root);
+    const families = familyPackageRoots(cinder);
+    if (
+      JSON.stringify(families.toSorted()) === JSON.stringify(findFamilyDirectories(root, cinder)) &&
+      (await collectionProofFast(root, producerReceiptPath(cinder), {
+        core: [cinder],
+        tokens: [tokens],
+        families,
+        examples: cinderExampleRoots(cinder),
+      }))
+    )
+      return false;
+  } catch {
+    // The detailed check reports stale producer state.
+  }
   if (warmCinderGeneratedStaleness(cinder) === undefined) return false;
   const lease = await acquireOwnedProcessLease(
     join(cinder, '.generate-lock'),

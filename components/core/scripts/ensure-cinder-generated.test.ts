@@ -1,5 +1,13 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { staleFamilyRoots } from '../../../packages/component-tooling/scripts/generate-component-artifacts.ts';
 import {
@@ -11,6 +19,8 @@ import {
 } from '../../../packages/component-tooling/scripts/lib/producer-inputs.ts';
 import {
   captureProducerFiles,
+  collectionProofFast,
+  createProducerSnapshot,
   writeCollectionProof,
   writeProducerReceipt,
 } from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';
@@ -51,6 +61,7 @@ test('direct freshness verifies producer inputs and every generated sidecar by c
     JSON.stringify({
       name: '@lostgradient/button',
       scripts: { metadata: 'generate-component-artifacts' },
+      dependencies: { '@lostgradient/missing': 'workspace:*' },
     }),
   );
   const input = file('components/button/src/components/button/button.svelte', 'one');
@@ -78,18 +89,47 @@ test('direct freshness verifies producer inputs and every generated sidecar by c
     metadataOutputs(family),
   );
   receipt(core, () => componentProducerInputs(root, core, true, tokens), metadataOutputs(core));
-  writeCollectionProof(root, producerReceiptPath(core), [
-    ...new Set([
-      ...tokenProducerInputs(root, tokens),
-      ...tokenProducerOutputs(tokens),
-      producerReceiptPath(tokens),
-      ...componentProducerInputs(root, family, false, tokens),
-      ...metadataOutputs(family),
-      producerReceiptPath(family),
-      ...componentProducerInputs(root, core, true, tokens),
-      ...metadataOutputs(core),
-    ]),
-  ]);
+  const snapshot = createProducerSnapshot();
+  writeCollectionProof(
+    root,
+    producerReceiptPath(core),
+    [
+      ...new Set([
+        ...tokenProducerInputs(root, tokens, snapshot),
+        ...tokenProducerOutputs(tokens),
+        producerReceiptPath(tokens),
+        ...componentProducerInputs(root, family, false, tokens, snapshot),
+        ...metadataOutputs(family, snapshot),
+        producerReceiptPath(family),
+        ...componentProducerInputs(root, core, true, tokens, snapshot),
+        ...metadataOutputs(core, snapshot),
+      ]),
+    ],
+    snapshot,
+  );
+  const roots = {
+    core: [core],
+    tokens: [tokens],
+    families: [family],
+    examples: [join(root, 'components/examples/src/components')],
+  };
+  expect(await collectionProofFast(root, producerReceiptPath(core), roots)).toBe(true);
+  const missingManifest = file('components/missing/package.json', '{}');
+  expect(await collectionProofFast(root, producerReceiptPath(core), roots)).toBe(false);
+  rmSync(missingManifest);
+  const rule = file('components/button/rules.meta.json', '{}');
+  expect(await collectionProofFast(root, producerReceiptPath(core), roots)).toBe(false);
+  rmSync(rule);
+  const familyReceipt = producerReceiptPath(family);
+  const previousReceipt = readFileSync(familyReceipt, 'utf8');
+  writeFileSync(familyReceipt, '{}');
+  expect(await collectionProofFast(root, producerReceiptPath(core), roots)).toBe(false);
+  writeFileSync(familyReceipt, previousReceipt);
+  const coreReceipt = producerReceiptPath(core);
+  const previousCoreReceipt = readFileSync(coreReceipt, 'utf8');
+  writeFileSync(coreReceipt, '{');
+  expect(await collectionProofFast(root, coreReceipt, roots)).toBe(false);
+  writeFileSync(coreReceipt, previousCoreReceipt);
   expect(cinderGeneratedStaleness(core)).toBeUndefined();
   expect(
     await ensureCinderGenerated({
@@ -103,11 +143,13 @@ test('direct freshness verifies producer inputs and every generated sidecar by c
   utimesSync(input, 1, 1);
   expect(cinderGeneratedStaleness(core)).toBeUndefined();
   writeFileSync(input, 'two');
+  expect(await collectionProofFast(root, producerReceiptPath(core), roots)).toBe(false);
   utimesSync(input, 1, 1);
   expect(cinderGeneratedStaleness(core)).toContain('button');
   writeFileSync(input, 'one');
   expect(cinderGeneratedStaleness(core)).toBeUndefined();
   const added = file('components/button/src/components/button/new.ts', 'new');
+  expect(await collectionProofFast(root, producerReceiptPath(core), roots)).toBe(false);
   expect(cinderGeneratedStaleness(core)).toContain('button');
   expect(await ensureCinderGenerated({ root, generate: () => 0 })).toBe(true);
   rmSync(added);

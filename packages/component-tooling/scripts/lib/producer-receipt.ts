@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { discoveryPath, producerDiscovery, producerDiscoveryFresh } from './producer-inputs.ts';
 
 export type FileEvidence = { path: string; hash: string };
 export type ProducerSnapshot = {
@@ -23,12 +24,23 @@ type Receipt = {
   version: 1;
   inputs: FileEvidence[];
   outputs: FileEvidence[];
-  proof?: { receiptHash: string; files: FileEvidence[] };
+  proof?: {
+    receiptHash: string;
+    files: FileEvidence[];
+    discovery?: ReturnType<typeof producerDiscovery>;
+    proofHash?: string;
+  };
 };
 
 function receiptHash(receipt: Receipt): string {
   return createHash('sha256')
-    .update(JSON.stringify({ version: receipt.version, inputs: receipt.inputs, outputs: receipt.outputs }))
+    .update(
+      JSON.stringify({
+        version: receipt.version,
+        inputs: receipt.inputs,
+        outputs: receipt.outputs,
+      }),
+    )
     .digest('hex');
 }
 
@@ -42,7 +54,9 @@ function validReceiptShape(receipt: Receipt, text: string): boolean {
     (receipt.proof === undefined ||
       (typeof receipt.proof.receiptHash === 'string' &&
         Array.isArray(receipt.proof.files) &&
-        Object.keys(receipt.proof).every((key) => ['receiptHash', 'files'].includes(key))))
+        Object.keys(receipt.proof).every((key) =>
+          ['receiptHash', 'files', 'discovery', 'proofHash'].includes(key),
+        )))
   );
 }
 
@@ -58,12 +72,24 @@ export function writeCollectionProof(
   if (knownHash !== undefined && createHash('sha256').update(text).digest('hex') !== knownHash)
     throw new Error('Core receipt changed during proof generation');
   const receipt = JSON.parse(text) as Receipt;
-  receipt.proof = { receiptHash: receiptHash(receipt), files: captureProducerFiles(root, paths, snapshot) };
+  const content = {
+    receiptHash: receiptHash(receipt),
+    files: captureProducerFiles(root, paths, snapshot),
+    discovery: producerDiscovery(root, snapshot),
+  };
+  receipt.proof = {
+    ...content,
+    proofHash: createHash('sha256').update(JSON.stringify(content)).digest('hex'),
+  };
   publishProducerReceipt(path, receipt);
 }
 
 /** A missing or changed proof falls back to the individual producer checks. */
-export function collectionProofFresh(root: string, path: string, paths: readonly string[]): boolean {
+export function collectionProofFresh(
+  root: string,
+  path: string,
+  paths: readonly string[],
+): boolean {
   try {
     const text = readFileSync(path, 'utf8');
     const receipt = JSON.parse(text) as Receipt;
@@ -73,6 +99,61 @@ export function collectionProofFresh(root: string, path: string, paths: readonly
       JSON.stringify(receipt.proof.files) === JSON.stringify(captureProducerFiles(root, paths)) &&
       text === readFileSync(path, 'utf8')
     );
+  } catch {
+    return false;
+  }
+}
+
+export async function collectionProofFast(
+  root: string,
+  path: string,
+  roots: Record<string, string[]>,
+): Promise<boolean> {
+  try {
+    const text = readFileSync(path, 'utf8');
+    const receipt = JSON.parse(text) as Receipt;
+    const proof = receipt.proof;
+    if (
+      !validReceiptShape(receipt, text) ||
+      proof?.receiptHash !== receiptHash(receipt) ||
+      !proof.discovery ||
+      proof.files.length === 0
+    )
+      return false;
+    const content = {
+      receiptHash: proof.receiptHash,
+      files: proof.files,
+      discovery: proof.discovery,
+    };
+    if (proof.proofHash !== createHash('sha256').update(JSON.stringify(content)).digest('hex'))
+      return false;
+    const names = new Set<string>();
+    for (const entry of proof.files) {
+      if (
+        !entry ||
+        typeof entry.path !== 'string' ||
+        typeof entry.hash !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(entry.hash) ||
+        Object.keys(entry).length !== 2 ||
+        names.has(entry.path)
+      )
+        return false;
+      discoveryPath(root, entry.path);
+      names.add(entry.path);
+    }
+    let index = 0;
+    const readers = Array.from({ length: 8 }, async () => {
+      while (index < proof.files.length) {
+        const entry = proof.files[index++]!;
+        const bytes = await Bun.file(discoveryPath(root, entry.path)).bytes();
+        if (Bun.SHA256.hash(bytes, 'hex') !== entry.hash) throw new Error('Producer file changed');
+      }
+    });
+    const [membership] = await Promise.all([
+      producerDiscoveryFresh(root, proof.discovery, roots),
+      Promise.all(readers),
+    ]);
+    return membership && text === readFileSync(path, 'utf8');
   } catch {
     return false;
   }
@@ -174,7 +255,10 @@ export function producerReceiptFresh(
   try {
     const recorded = readFileSync(path, 'utf8');
     const recordedHash = snapshot.hashes.get(resolve(root, path));
-    if (recordedHash !== undefined && createHash('sha256').update(recorded).digest('hex') !== recordedHash)
+    if (
+      recordedHash !== undefined &&
+      createHash('sha256').update(recorded).digest('hex') !== recordedHash
+    )
       return false;
     const expected: Receipt = {
       version: 1,
@@ -185,8 +269,11 @@ export function producerReceiptFresh(
     return (
       recorded === readFileSync(path, 'utf8') &&
       validReceiptShape(parsed, recorded) &&
-      JSON.stringify({ version: parsed.version, inputs: parsed.inputs, outputs: parsed.outputs }) ===
-        JSON.stringify(expected)
+      JSON.stringify({
+        version: parsed.version,
+        inputs: parsed.inputs,
+        outputs: parsed.outputs,
+      }) === JSON.stringify(expected)
     );
   } catch {
     return false;

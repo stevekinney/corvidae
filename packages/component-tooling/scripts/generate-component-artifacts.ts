@@ -254,8 +254,20 @@ async function runMetadataMode(
           : undefined;
         if (
           initialReceipts !== undefined &&
-          producerReceiptFresh(root, producerReceiptPath(tokens), tokenInputs, tokenOutputs, snapshot) &&
-          producerReceiptFresh(root, producerReceiptPath(pkg.root), coreInputs, coreOutputs, snapshot) &&
+          producerReceiptFresh(
+            root,
+            producerReceiptPath(tokens),
+            tokenInputs,
+            tokenOutputs,
+            snapshot,
+          ) &&
+          producerReceiptFresh(
+            root,
+            producerReceiptPath(pkg.root),
+            coreInputs,
+            coreOutputs,
+            snapshot,
+          ) &&
           familyEvidence.every(({ family, inputs, outputs }) =>
             producerReceiptFresh(root, producerReceiptPath(family), inputs, outputs, snapshot),
           )
@@ -272,7 +284,16 @@ async function runMetadataMode(
               producerReceiptPath(family),
             ]),
           ]);
-          if (JSON.stringify(captureProducerFiles(root, receipts)) !== JSON.stringify(initialReceipts))
+          for (const path of [
+            join(root, 'turbo.json'),
+            join(pkg.root, 'scripts/ensure-cinder-generated.ts'),
+          ]) {
+            snapshot.optionalPaths.set(path, existsSync(path));
+            if (existsSync(path)) paths.add(path);
+          }
+          if (
+            JSON.stringify(captureProducerFiles(root, receipts)) !== JSON.stringify(initialReceipts)
+          )
             throw new Error('Producer receipts changed during proof generation');
           writeCollectionProof(root, producerReceiptPath(pkg.root), [...paths], snapshot);
         }
