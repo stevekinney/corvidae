@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3248",
+  "branch": "steve/cor-3248-shared-registry-adoption",
+  "checkedAt": "de412287b81b5b00bb6881182ad4c06fe1aeb090",
+  "briefVersion": "f234af5f2672",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "No code written; blocked before implementation."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "No code written."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "No code written."
+    }
+  ]
+}
