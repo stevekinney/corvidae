@@ -188,6 +188,24 @@ test("invalidation sends only the tracked load keys", async () => {
   expect(requests.at(-1) ?? "").toContain("0:page");
 });
 
+test("a new shared sheet precedes an existing layout and both are reused", async () => {
+  const result = await page.evaluate(async () => {
+    const { signal } = new AbortController();
+    const layout = "data:text/css,body{--order:layout}";
+    const shared = "data:text/css,body{--order:shared}";
+    await globalThis.ensureStylesheets([layout], signal);
+    await globalThis.ensureStylesheets([shared, layout], signal);
+    await globalThis.ensureStylesheets([layout], signal);
+    await globalThis.ensureStylesheets([shared, layout], signal);
+    return {
+      value: getComputedStyle(document.body).getPropertyValue("--order"),
+      count: document.querySelectorAll('link[href^="data:text/css,body"]')
+        .length,
+    };
+  });
+  expect(result).toEqual({ value: "layout", count: 2 });
+});
+
 test("failed stylesheets are removed so a subsequent retry can start cleanly", async () => {
   await page.evaluate(async () => {
     const controller = new AbortController();

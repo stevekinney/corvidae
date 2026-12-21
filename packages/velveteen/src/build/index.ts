@@ -43,6 +43,8 @@ export async function buildProduction(options: {
   staticDirectory?: string;
   basePath?: string;
   mode?: "development" | "production";
+  /** Global CSS inputs to load as a single group before all route-local styles in production. */
+  sharedStylesheets?: readonly string[];
   /** Trusted application build plugins, applied only to browser inputs. */
   browserPlugins?: readonly Bun.BunPlugin[];
   /** Trusted application plugins for server inputs. */
@@ -121,6 +123,7 @@ export async function buildProduction(options: {
       staticDirectory,
       basePath,
       transportModule,
+      sharedStylesheets: options.sharedStylesheets,
       browserPlugins: options.browserPlugins,
       serverPlugins: options.serverPlugins,
       optimizeImports: options.optimizeImports,
