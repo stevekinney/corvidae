@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3185",
+  "branch": "codex/cor-3185-temporal-schedules",
+  "checkedAt": "80682bb3149c0bc97d48fb222570d453ffac1c1e",
+  "briefVersion": "f832941e2ddd",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "session-schedules.integration.test.ts, focused checks"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "schedules.test.ts, focused checks"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "session-schedules.integration.test.ts, focused checks"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "session-schedules.integration.test.ts and schedules.test.ts, focused checks"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "schedules.test.ts owner isolation, focused checks"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "session.integration.test.ts, issue-evidence.log"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "schedules.test.ts operation comparison, focused checks"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "session.integration.test.ts, issue-evidence.log"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "evaluation README and agent-engine.integration.test.ts, issue-evidence.log"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/documentation/temporal-execution.md"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "session-schedules.integration.test.ts and schedules.test.ts, focused checks"
+    }
+  ]
+}

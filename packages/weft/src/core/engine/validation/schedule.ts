@@ -216,6 +216,7 @@ function validateScheduleFilterBound(
   }
 }
 
+/** Checks a schedule listing's filter as `listSchedules` does, throwing on a malformed field. */
 export function normalizeScheduleFilter(
   filter: ScheduleFilter | undefined,
 ): ScheduleFilter | undefined {

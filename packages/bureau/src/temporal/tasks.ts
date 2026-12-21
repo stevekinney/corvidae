@@ -18,6 +18,7 @@ import {
 import { BureauError } from '../bureau-errors';
 import { goalAttemptId } from '../goal-state';
 import { mapBounded } from '../map-bounded';
+import { SCHEDULER_ACTOR } from '../owner-of-record';
 import { publishableErrorCode } from '../published-error-names';
 import { taskFailureOfRunError } from '../run-outcome-details';
 import { serializeUnknownError } from '../serialization';
@@ -36,7 +37,7 @@ import type {
   AgentExecutionReference,
   AgentExecutionTasks,
 } from '../weft-execution-driver';
-import { sessionIdentityOf } from './contexts';
+import { runIdentityOf } from './contexts';
 import {
   childSessionWorkflowName,
   contextSessionWorkflowName,
@@ -49,6 +50,7 @@ import {
   sessionReviewUpdate,
   sessionStateQuery,
   sessionWorkflowName,
+  unstartableScheduledRunWorkflowName,
 } from './contract';
 import type { TemporalReviewRun } from './reviews';
 
@@ -105,6 +107,8 @@ const SESSION_TYPES = [
   contextSessionWorkflowName,
   goalAttemptWorkflowName,
   childSessionWorkflowName,
+  // An occurrence of a repeating schedule that could not start is a failed task (COR-3185).
+  unstartableScheduledRunWorkflowName,
 ]
   .map((name) => `'${name}'`)
   .join(', ');
@@ -222,8 +226,18 @@ function outcomeOf(
  * The origin of a goal's attempt, as Weft records one: the goal and the attempt, which the
  * attempt's command names (`goal/<goal>/<index>`). Any other Run records none.
  */
-function originOf(identity: SessionIdentity): TaskOrigin | null {
-  const { goalId, commandId, delegatedBy } = identity;
+function originOf(identity: SessionIdentity, runId: string): TaskOrigin | null {
+  const { goalId, commandId, delegatedBy, recurringScheduleId } = identity;
+  // An occurrence of a repeating schedule names its schedule and its fire, as Weft's fire task does
+  // (COR-3185): the fire is the Run.
+  if (recurringScheduleId !== undefined) {
+    return {
+      kind: 'schedule',
+      scheduleId: recurringScheduleId,
+      fireId: runId,
+      ...(identity.recurringManual === true ? { manual: true as const } : {}),
+    };
+  }
   // A child agent's Run names the Run that dispatched it, as Weft's child task does (COR-3187).
   if (delegatedBy !== undefined) {
     return {
@@ -270,14 +284,20 @@ function viewOf(
       : status === 'failed'
         ? failureViewOf(reading.failure)
         : null;
+  const id = `${info.workflowId}@${info.runId}`;
   return {
-    id: `${info.workflowId}@${info.runId}`,
+    id,
     contextId: sessionIdOf(identity, info.workflowId),
     agentName: identity.agentName ?? null,
     owner: identity.principal,
-    actor: null,
-    kind: identity.scheduleId === undefined ? 'chat' : 'schedule-fire',
-    origin: originOf(identity),
+    // A repeating schedule's occurrence is started by the scheduler, as Weft's fire is.
+    actor: identity.recurringScheduleId === undefined ? null : SCHEDULER_ACTOR,
+    // A Run a schedule started, a 0.1.0 one-time schedule or a repeating one (COR-3185).
+    kind:
+      (identity.scheduleId ?? identity.recurringScheduleId) === undefined
+        ? 'chat'
+        : 'schedule-fire',
+    origin: originOf(identity, id),
     status,
     finishReason,
     statusMessage,
@@ -288,7 +308,7 @@ function viewOf(
     wakeAt: null,
     workflow: {
       type: RUN_ENGINE_WORKFLOW_TYPE.agentRun,
-      scheduleId: identity.scheduleId ?? null,
+      scheduleId: identity.scheduleId ?? identity.recurringScheduleId ?? null,
       scheduleName: null,
       tick: null,
       steps: null,
@@ -450,7 +470,7 @@ export function createTemporalTasks(dependencies: TemporalTasksDependencies): Ag
       try {
         await withinDeadline(async () => {
           for await (const info of workflows.list({ query: sessionRunsQuery })) {
-            const identity = sessionIdentityOf(info);
+            const identity = runIdentityOf(info);
             if (identity?.scope !== scope || !mayMatch(identity, info.workflowId, filter)) continue;
             listed.push({ info, identity });
           }

@@ -69,6 +69,19 @@ describe('the saved-agent identifier rename fence', () => {
     expect(await store.finishScheduleWrite(write)).toBe(true);
   });
 
+  it('keeps an engine schedule locator after its admitted write finishes', async () => {
+    const storage = textValueStore(new MemoryStorage());
+    const first = createAgentIdRenameStore(storage);
+    const write = { agentName: 'old-id', scheduleId: 'engine:schedule' };
+    await first.beginScheduleWrite(write);
+    await first.addScheduleMember(write.agentName, write.scheduleId);
+    expect(await first.listScheduleMembers('old-id')).toEqual(['engine:schedule']);
+    expect(await first.finishScheduleWrite(write)).toBe(true);
+    const restarted = createAgentIdRenameStore(storage);
+    expect(await restarted.listScheduleMembers('old-id')).toEqual(['engine:schedule']);
+    expect(await restarted.listScheduleMembers('other')).toEqual([]);
+  });
+
   it('makes a schedule registration lose after a rename reserves its identifier', async () => {
     const store = createAgentIdRenameStore(textValueStore(new MemoryStorage()));
     await store.reserve({ from: 'old-id', to: 'new-id', sourceHash: HASH });

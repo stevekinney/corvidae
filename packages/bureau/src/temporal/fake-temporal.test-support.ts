@@ -38,8 +38,15 @@ export interface FakeExecution {
 export interface FakeTemporalOptions {
   /** Awaited inside `start`, before the execution exists, so a test can hold a start there. */
   readonly beforeStart?: (type: string, workflowId: string) => Promise<void> | void;
+  readonly afterStart?: (type: string, workflowId: string) => Promise<void> | void;
   /** Answers an Update to an execution. */
   readonly onUpdate?: (execution: FakeExecution, name: string, args: readonly unknown[]) => unknown;
+  readonly beforeUpdate?: (
+    execution: FakeExecution,
+    name: string,
+    args: readonly unknown[],
+  ) => Promise<void> | void;
+  readonly afterUpdate?: (execution: FakeExecution, name: string, args: readonly unknown[]) => void;
   /** Awaited before a visibility listing yields its first execution, so a test can hold it. */
   readonly beforeList?: () => Promise<void> | void;
   /** Awaited before `describe` answers, so a test can hold a description. */
@@ -71,6 +78,7 @@ function matches(execution: FakeExecution, query: string): boolean {
 
 export function createFakeTemporal(options: FakeTemporalOptions = {}) {
   const executions = new Map<string, FakeExecution>();
+  const updates = new Map<string, Map<string, unknown>>();
   const canceled: string[] = [];
   /** The deadline a call runs under, as the client's `withDeadline` scopes it. */
   const deadlines = new AsyncLocalStorage<number>();
@@ -151,6 +159,7 @@ export function createFakeTemporal(options: FakeTemporalOptions = {}) {
         queries: new Map(),
       };
       executions.set(start.workflowId, execution);
+      await options.afterStart?.(type, start.workflowId);
       return { workflowId: start.workflowId, firstExecutionRunId: execution.runId };
     },
     getHandle(workflowId: string, runId?: string) {
@@ -176,10 +185,41 @@ export function createFakeTemporal(options: FakeTemporalOptions = {}) {
           canceled.push(workflowId);
           if (execution.status.name === 'RUNNING') close(execution, 'CANCELLED');
         },
-        async executeUpdate(name: string, update: { readonly args?: readonly unknown[] }) {
+        async fetchHistory() {
+          const execution = found(workflowId, runId);
+          const outcomes = updates.get(execution.runId);
+          return {
+            events: [...(outcomes?.keys() ?? [])].map((updateId) => ({
+              workflowExecutionUpdateCompletedEventAttributes: { meta: { updateId } },
+            })),
+          };
+        },
+        getUpdateHandle(updateId: string) {
+          return {
+            async result() {
+              const execution = found(workflowId, runId);
+              const outcomes = updates.get(execution.runId);
+              if (!outcomes?.has(updateId)) throw new Error('Update not found');
+              return outcomes.get(updateId);
+            },
+          };
+        },
+        async executeUpdate(
+          name: string,
+          update: { readonly args?: readonly unknown[]; readonly updateId?: string },
+        ) {
           const execution = found(workflowId, runId);
           if (options.onUpdate === undefined) throw new Error(`No Update "${name}"`);
-          return options.onUpdate(execution, name, update.args ?? []);
+          const outcomes = updates.get(execution.runId) ?? new Map<string, unknown>();
+          updates.set(execution.runId, outcomes);
+          if (update.updateId !== undefined && outcomes.has(update.updateId))
+            return outcomes.get(update.updateId);
+          const args = update.args ?? [];
+          await options.beforeUpdate?.(execution, name, args);
+          const answer = await options.onUpdate(execution, name, args);
+          if (update.updateId !== undefined) outcomes.set(update.updateId, answer);
+          options.afterUpdate?.(execution, name, args);
+          return answer;
         },
       };
     },

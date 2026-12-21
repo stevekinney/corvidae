@@ -1381,6 +1381,25 @@ export async function bureauChildAgentSession(
  */
 export async function bureauContextRecord(): Promise<void> {}
 
+/** A repeating schedule's controller (COR-3185), a Workflow type of its own. */
+export { bureauScheduleController } from './schedule-controller';
+
+/** Retains an abandoned schedule ID so a delayed controller start cannot cross a cutover. */
+export async function bureauScheduleRefusal(): Promise<void> {
+  await condition(() => false);
+}
+
+/**
+ * An occurrence of a repeating schedule whose Run could not be started (COR-3185): its agent is
+ * gone or unusable, or the context it continues refuses it. It fails at once with the reason Weft's
+ * fire fails with, so the occurrence reads as the failed Run Weft records for it.
+ */
+export async function bureauUnstartableScheduledRun(start: {
+  readonly reason: string;
+}): Promise<never> {
+  throw ApplicationFailure.create({ message: start.reason, nonRetryable: true });
+}
+
 /**
  * Runs a session. `onValidatorFailure` is given a goal attempt's validator failure instead of the
  * session failing with it; only a goal's own attempt (COR-3186) passes one.

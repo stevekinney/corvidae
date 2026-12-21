@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, setSystemTime } from 'bun:test';
+import { createHash } from 'node:crypto';
 
 import { SESSION_ARCHIVED_AT_METADATA_KEY } from '@lostgradient/operative';
 import { Conversation } from 'conversationalist';
@@ -6,9 +7,14 @@ import { Conversation } from 'conversationalist';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 
 import { BureauLedgerConflictError } from '../command-ledger';
+import { canonicalJson } from '../canonical-json';
 import type { AgentExecutionReference, AgentExecutionStart } from '../weft-execution-driver';
-import { contextRecordWorkflowName, contextSessionWorkflowName } from './contract';
-import { createTemporalBureauExecution } from './driver';
+import {
+  contextRecordWorkflowName,
+  contextSessionWorkflowName,
+  unstartableScheduledRunWorkflowName,
+} from './contract';
+import { createTemporalBureauExecution, startScheduledRun } from './driver';
 import { createFakeTemporal } from './fake-temporal.test-support';
 
 const operations = {
@@ -27,7 +33,7 @@ const features = {
   guardrails: 'supported',
   toolApproval: 'supported',
   expiringWait: 'supported',
-  recurringSchedule: 'unsupported',
+  recurringSchedule: 'supported',
   childAgents: 'supported',
   tasks: 'supported',
   existingContext: 'supported',
@@ -122,7 +128,7 @@ function harness({ hold = false } = {}) {
     client: temporal.client,
     taskQueue: 'queue',
     resolveAgent: (name) =>
-      name === 'echo' ? { revision: 'echo-r1', maximumSteps: 2 } : undefined,
+      name === 'echo' || name === 'renamed' ? { revision: 'echo-r1', maximumSteps: 2 } : undefined,
   })('scope');
   const start = (commandId: string, contextId?: string) =>
     driver.start({
@@ -162,6 +168,80 @@ function harness({ hold = false } = {}) {
 
 describe('a start on a context racing an archive', () => {
   afterEach(() => setSystemTime());
+
+  it('starts a distinct failed occurrence after an archive overtakes its command reservation', async () => {
+    const { driver, temporal, context, holdNextRecord } = harness();
+    const contextId = await context('root');
+    const hold = holdNextRecord();
+    const request = {
+      scheduleId: 'schedule',
+      agentName: 'echo',
+      input: 'report',
+      principal,
+      commandId: 'fire',
+      contextId,
+      manual: false,
+    };
+    const pending = startScheduledRun(driver, request);
+    await hold.held;
+    expect(await driver.contexts!.archive(contextId)).toMatchObject({ changed: true });
+    hold.release.resolve();
+    const outcome = await pending;
+    expect(outcome.status).toBe('started');
+    if (outcome.status !== 'started') throw new Error('missing failed run');
+    expect(outcome.unstartable).toBe(true);
+    const id = outcome.runId.split('@')[0]!;
+    expect(temporal.executions.get(id)?.type).toBe(unstartableScheduledRunWorkflowName);
+    expect(await startScheduledRun(driver, request)).toEqual(outcome);
+  });
+
+  it('does not adopt an unrelated execution occupying a failed occurrence ID', async () => {
+    const { driver, temporal } = harness();
+    const commandId = 'collision';
+    const digest = createHash('sha256')
+      .update(canonicalJson(['unstartable-scheduled-run', 'scope', principal, commandId]))
+      .digest('hex');
+    await temporal.workflow.start(contextRecordWorkflowName, { workflowId: `bureau-${digest}` });
+    const outcome = await startScheduledRun(driver, {
+      scheduleId: 'schedule',
+      agentName: 'missing',
+      input: 'report',
+      principal,
+      commandId,
+      manual: false,
+    });
+    expect(outcome.status).toBe('unknown');
+  });
+
+  it('permits a saved-agent schedule to retain its historical context without widening public starts', async () => {
+    const { driver, context } = harness();
+    const contextId = await context('root');
+    const publicStart = await rejectionOf(
+      driver.start({
+        principal,
+        agentName: 'renamed',
+        commandId: 'public',
+        input: 'hi',
+        contextId,
+      }),
+    );
+    expect(publicStart).toMatchObject({ code: 'BAD_REQUEST' });
+    const scheduled = await startScheduledRun(driver, {
+      scheduleId: 'schedule',
+      agentName: 'renamed',
+      renamedSessionAgentName: 'echo',
+      input: 'hi',
+      principal,
+      commandId: 'retained',
+      contextId,
+      manual: false,
+    });
+    expect(scheduled).toMatchObject({
+      status: 'started',
+      unstartable: false,
+      sessionId: contextId,
+    });
+  });
 
   it('keeps an archive busy while any start that claimed the context has not started its Run', async () => {
     const { driver, start, finish, context, held, release } = harness({ hold: true });

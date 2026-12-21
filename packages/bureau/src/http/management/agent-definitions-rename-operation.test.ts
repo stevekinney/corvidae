@@ -4,7 +4,9 @@ import { join } from 'node:path';
 
 import { generateEncryptionKey } from '@lostgradient/cryptography';
 import { waitUntil } from '@lostgradient/testing/wait-until';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, describe, expect, it } from 'bun:test';
+import { WorkflowExecutionAlreadyStartedError } from '@temporalio/client';
 
 import { agentFileDirectory } from '../../sources/agent-file-directory.ts';
 import {
@@ -15,6 +17,16 @@ import { workflowFileDirectory } from '../../sources/workflow-file-directory.ts'
 import { createSqliteStorageFixture } from '../../test/storage-fixtures.ts';
 import { KNOWN_MODEL, lookupTool } from '../../testing/agent-file-fixtures.test-support.ts';
 import { workflowFileText } from '../../testing/workflow-file-fixtures.test-support.ts';
+import { createTemporalBureauExecution } from '../../temporal/driver.ts';
+import { createFakeTemporal } from '../../temporal/fake-temporal.test-support.ts';
+import {
+  type ScheduleCommand,
+  type ScheduleControllerStart,
+  type ScheduleRecord,
+  scheduleCommandUpdate,
+  scheduleRecordMemoKey,
+} from '../../temporal/schedule-contract.ts';
+import { advanceSchedule } from '../../temporal/schedule-record.ts';
 
 import {
   callAs,
@@ -27,6 +39,329 @@ import {
 afterEach(disposeServed);
 
 describe('bureau.agents.definitions.rename', () => {
+  it('fences a missing controller before completing a rename after restart', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'bureau-engine-missing-start-'));
+    const directory = join(root, 'agents');
+    await mkdir(directory, { recursive: true });
+    const storage = createSqliteStorageFixture({ path: join(root, 'bureau.sqlite') });
+    let scheduleId = '';
+    const temporal = createFakeTemporal({
+      beforeStart: (type, id) => {
+        if (type === 'bureauScheduleController' && scheduleId === '') {
+          scheduleId = id;
+          throw new Error('start response unavailable');
+        }
+      },
+    });
+    const execution = createTemporalBureauExecution({
+      client: temporal.client,
+      taskQueue: 'queue',
+      resolveAgent: () => ({ revision: 'r1', maximumSteps: 1 }),
+    });
+    const open = async (store: typeof storage.storage) =>
+      serveWithExclusiveRename({
+        directory,
+        overrides: { storage: store, durableOwnership: { ownership: 'none' }, execution },
+      });
+    try {
+      const first = await open(storage.storage);
+      await seed(first);
+      expect(
+        await rejectionOf(
+          first.bureau.schedules.create({
+            agentName: 'researcher',
+            input: 'Report',
+            spec: '1h',
+          }),
+        ),
+      ).toMatchObject({ message: 'start response unavailable' });
+      expect(temporal.executions.has(scheduleId)).toBe(false);
+      await first.dispose();
+      const second = await open(await storage.reopen());
+      const renamed = await callAs(second.local, 'bureau.agents.definitions.rename', {
+        id: 'researcher',
+        to: 'investigator',
+        expectedHash: second.hashOf('researcher'),
+      });
+      expect(renamed.error).toBeUndefined();
+      expect(temporal.executions.get(scheduleId)?.type).toBe('bureauScheduleRefusal');
+      expect(
+        await rejectionOf(
+          temporal.workflow.start('bureauScheduleController', {
+            workflowId: scheduleId,
+            args: [],
+          }),
+        ),
+      ).toBeInstanceOf(WorkflowExecutionAlreadyStartedError);
+    } finally {
+      await disposeServed();
+      await storage.dispose();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+  it('recovers an engine schedule whose successful start lost its answer', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'bureau-engine-start-recovery-'));
+    const directory = join(root, 'agents');
+    await mkdir(directory, { recursive: true });
+    const storage = createSqliteStorageFixture({ path: join(root, 'bureau.sqlite') });
+    let loseAnswer = true;
+    const temporal = createFakeTemporal({
+      afterStart: (type) => {
+        if (type === 'bureauScheduleController' && loseAnswer) {
+          loseAnswer = false;
+          throw new Error('start response unavailable');
+        }
+      },
+      beforeList: () => {
+        throw new Error('visibility unavailable');
+      },
+      onUpdate: (execution, name, args) => {
+        if (name !== scheduleCommandUpdate) throw new Error('unexpected update');
+        const { identity } = execution.args[0] as ScheduleControllerStart;
+        const record = execution.memo[scheduleRecordMemoKey] as ScheduleRecord;
+        const advanced = advanceSchedule({
+          identity,
+          record,
+          now: Date.now(),
+          step: { kind: 'command', command: args[0] as ScheduleCommand },
+        });
+        execution.memo[scheduleRecordMemoKey] = advanced.record;
+        return advanced.outcome;
+      },
+    });
+    const execution = createTemporalBureauExecution({
+      client: temporal.client,
+      taskQueue: 'queue',
+      resolveAgent: () => ({ revision: 'r1', maximumSteps: 1 }),
+    });
+    const open = async (store: typeof storage.storage) =>
+      serveWithExclusiveRename({
+        directory,
+        overrides: { storage: store, durableOwnership: { ownership: 'none' }, execution },
+      });
+    try {
+      const first = await open(storage.storage);
+      await seed(first);
+      const failure = await rejectionOf(
+        first.bureau.schedules.create({ agentName: 'researcher', input: 'Report', spec: '1h' }),
+      );
+      expect(failure).toMatchObject({ message: 'start response unavailable' });
+      const controller = [...temporal.executions.values()].find(
+        (item) => item.type === 'bureauScheduleController',
+      );
+      expect(controller).toBeDefined();
+      const blocked = await callAs(first.local, 'bureau.agents.definitions.rename', {
+        id: 'researcher',
+        to: 'investigator',
+        expectedHash: first.hashOf('researcher'),
+      });
+      expect(blocked.error).toBeDefined();
+      await first.dispose();
+      const second = await open(await storage.reopen());
+      const renamed = await callAs(second.local, 'bureau.agents.definitions.rename', {
+        id: 'researcher',
+        to: 'investigator',
+        expectedHash: second.hashOf('researcher'),
+      });
+      expect(renamed.error).toBeUndefined();
+      expect(await second.bureau.schedules.agentName(controller!.workflowId)).toBe('investigator');
+    } finally {
+      await disposeServed();
+      await storage.dispose();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+  it('keeps the schedule admission when a controller start has an uncertain outcome', async () => {
+    const temporal = createFakeTemporal({
+      beforeStart: (type) => {
+        if (type === 'bureauScheduleController') throw new Error('start response unavailable');
+      },
+    });
+    const execution = createTemporalBureauExecution({
+      client: temporal.client,
+      taskQueue: 'queue',
+      resolveAgent: () => ({ revision: 'r1', maximumSteps: 1 }),
+    });
+    const served = await serveWithExclusiveRename({ overrides: { execution } });
+    await seed(served);
+    const failure = await rejectionOf(
+      served.bureau.schedules.create({ agentName: 'researcher', input: 'Report', spec: '1h' }),
+    );
+    expect(failure).toMatchObject({ message: 'start response unavailable' });
+    const blocked = await callAs(served.local, 'bureau.agents.definitions.rename', {
+      id: 'researcher',
+      to: 'investigator',
+      expectedHash: served.hashOf('researcher'),
+    });
+    expect(blocked.error).toBeDefined();
+  });
+  it('does not scan past an admitted engine schedule still starting', async () => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const temporal = createFakeTemporal({
+      beforeStart: async (type) => {
+        if (type === 'bureauScheduleController') {
+          entered.resolve();
+          await release.promise;
+        }
+      },
+      onUpdate: (execution, name, args) => {
+        if (name !== scheduleCommandUpdate) throw new Error('unexpected update');
+        const { identity } = execution.args[0] as ScheduleControllerStart;
+        const record = execution.memo[scheduleRecordMemoKey] as ScheduleRecord;
+        const advanced = advanceSchedule({
+          identity,
+          record,
+          now: Date.now(),
+          step: { kind: 'command', command: args[0] as ScheduleCommand },
+        });
+        execution.memo[scheduleRecordMemoKey] = advanced.record;
+        return advanced.outcome;
+      },
+    });
+    const execution = createTemporalBureauExecution({
+      client: temporal.client,
+      taskQueue: 'queue',
+      resolveAgent: () => ({ revision: 'r1', maximumSteps: 1 }),
+    });
+    const served = await serveWithExclusiveRename({ overrides: { execution } });
+    await seed(served);
+    try {
+      const pending = served.bureau.schedules.create({
+        agentName: 'researcher',
+        input: 'Report',
+        spec: '1h',
+      });
+      await entered.promise;
+      const blocked = await callAs(served.local, 'bureau.agents.definitions.rename', {
+        id: 'researcher',
+        to: 'investigator',
+        expectedHash: served.hashOf('researcher'),
+      });
+      expect(blocked.error).toBeDefined();
+      release.resolve();
+      const schedule = await pending;
+      expect(schedule).toBeDefined();
+      const renamed = await callAs(served.local, 'bureau.agents.definitions.rename', {
+        id: 'researcher',
+        to: 'investigator',
+        expectedHash: served.hashOf('researcher'),
+      });
+      expect(renamed.error).toBeUndefined();
+      expect(await served.bureau.schedules.agentName(schedule!.id)).toBe('investigator');
+    } finally {
+      release.resolve();
+    }
+  });
+  it('refuses an old saved-agent schedule whose resolver finishes after cutover', async () => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const temporal = createFakeTemporal();
+    const execution = createTemporalBureauExecution({
+      client: temporal.client,
+      taskQueue: 'queue',
+      resolveAgent: async () => {
+        entered.resolve();
+        await release.promise;
+        return { revision: 'r1', maximumSteps: 1 };
+      },
+    });
+    const served = await serveWithExclusiveRename({ overrides: { execution } });
+    await seed(served);
+    const pending = rejectionOf(
+      served.bureau.schedules.create({ agentName: 'researcher', input: 'Report', spec: '1h' }),
+    );
+    await entered.promise;
+    const renamed = await callAs(served.local, 'bureau.agents.definitions.rename', {
+      id: 'researcher',
+      to: 'investigator',
+      expectedHash: served.hashOf('researcher'),
+    });
+    expect(renamed.error).toBeUndefined();
+    release.resolve();
+    expect(await pending).toMatchObject({ name: 'UnknownScheduleAgentError' });
+    expect(
+      [...temporal.executions.values()].filter((item) => item.type === 'bureauScheduleController'),
+    ).toEqual([]);
+  });
+  it('rewrites an engine schedule through its locator while visibility is unavailable', async () => {
+    const temporal = createFakeTemporal({
+      beforeList: () => {
+        throw new Error('visibility is unavailable');
+      },
+      onUpdate: (execution, name, args) => {
+        if (name !== scheduleCommandUpdate) throw new Error('unexpected update');
+        const { identity } = execution.args[0] as ScheduleControllerStart;
+        const record = execution.memo[scheduleRecordMemoKey] as ScheduleRecord;
+        const advanced = advanceSchedule({
+          identity,
+          record,
+          now: Date.now(),
+          step: { kind: 'command', command: args[0] as ScheduleCommand },
+        });
+        execution.memo[scheduleRecordMemoKey] = advanced.record;
+        return advanced.outcome;
+      },
+    });
+    const execution = createTemporalBureauExecution({
+      client: temporal.client,
+      taskQueue: 'queue',
+      resolveAgent: () => ({ revision: 'r1', maximumSteps: 1 }),
+    });
+    const served = await serveWithExclusiveRename({ overrides: { execution } });
+    await seed(served);
+    const schedule = await served.bureau.schedules.create({
+      agentName: 'researcher',
+      input: 'Report',
+      spec: '1h',
+      continueChat: true,
+    });
+    expect(schedule).toBeDefined();
+    const stale = await rejectionOf(
+      served.bureau.schedules.update(
+        schedule!.id,
+        { spec: '1h', agentName: 'investigator' },
+        { expectedRevision: 0 },
+      ),
+    );
+    expect(stale).toMatchObject({ name: 'ScheduleStaleRevisionError' });
+    const renamed = await callAs(served.local, 'bureau.agents.definitions.rename', {
+      id: 'researcher',
+      to: 'investigator',
+      expectedHash: served.hashOf('researcher'),
+    });
+    expect(renamed.error).toBeUndefined();
+    expect(await served.bureau.schedules.agentName(schedule!.id)).toBe('investigator');
+    const controller = temporal.executions.get(schedule!.id);
+    const record = controller?.memo[scheduleRecordMemoKey] as ScheduleRecord;
+    expect(record.schedule.input).toMatchObject({
+      agentName: 'investigator',
+      continueChat: true,
+      renamedSessionAgentName: 'researcher',
+    });
+    await served.bureau.schedules.update(schedule!.id, { spec: '1h', input: 'Revised' });
+    expect(
+      (controller!.memo[scheduleRecordMemoKey] as ScheduleRecord).schedule.input
+        .renamedSessionAgentName,
+    ).toBe('researcher');
+    const renamedAgain = await callAs(served.local, 'bureau.agents.definitions.rename', {
+      id: 'investigator',
+      to: 'analyst',
+      expectedHash: served.hashOf('investigator'),
+    });
+    expect(renamedAgain.error).toBeUndefined();
+    expect(
+      (controller!.memo[scheduleRecordMemoKey] as ScheduleRecord).schedule.input,
+    ).toMatchObject({
+      agentName: 'analyst',
+      renamedSessionAgentName: 'researcher',
+    });
+    await served.bureau.schedules.update(schedule!.id, { spec: '1h', continueChat: true });
+    expect(
+      (controller!.memo[scheduleRecordMemoKey] as ScheduleRecord).schedule.input
+        .renamedSessionAgentName,
+    ).toBeUndefined();
+  });
   it('previews the authorized dependent rewrites without changing the saved agent', async () => {
     const served = await serveWithExclusiveRename();
     await seed(served);

@@ -44,6 +44,8 @@ const actorSchema = z
   .strict();
 
 export interface PendingScheduleTransition {
+  /** Exact Temporal controller Run targeted by this intent, when it belongs to that engine. */
+  readonly engineRunId?: string;
   /** Redacted shared configuration audit, committed atomically with the new authority. */
   readonly reassignment?: z.infer<typeof reassignmentSchema>;
   /** Who asked, for the audit entry the transition owes; absent for a transition no caller asked for. */
@@ -89,6 +91,7 @@ export function scheduleTransitionOperation(
       committedAtMs: transition.committedAtMs,
       ...(transition.reassignment === undefined ? {} : { reassignment: transition.reassignment }),
       ...(transition.actor === undefined ? {} : { actor: transition.actor }),
+      ...(transition.engineRunId === undefined ? {} : { engineRunId: transition.engineRunId }),
     }),
   };
 }
@@ -122,11 +125,15 @@ export function decodeScheduleTransition(bytes: Uint8Array): PendingScheduleTran
   const actor = actorSchema.safeParse(actorValue);
   // An actor this build cannot read is a record it cannot write the audit entry of, so it stays pending.
   if (actorValue !== undefined && !actor.success) return undefined;
+  const engineRunId: unknown = Reflect.get(value, 'engineRunId');
+  if (engineRunId !== undefined && (typeof engineRunId !== 'string' || engineRunId.length === 0))
+    return undefined;
   return {
     kind: kind as ScheduleTransitionKind,
     scheduleId,
     committedAtMs,
     ...(reassignment.success ? { reassignment: reassignment.data } : {}),
     ...(actor.success ? { actor: actor.data } : {}),
+    ...(typeof engineRunId === 'string' ? { engineRunId } : {}),
   };
 }

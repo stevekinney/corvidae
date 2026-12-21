@@ -93,6 +93,11 @@ export const sessionMemoKey = 'bureauAgentSession';
  * would neither count the child's level nor give its delegation budget back when it ends.
  */
 export const childSessionWorkflowName = 'bureauChildAgentSession';
+/**
+ * An occurrence of a repeating schedule whose Run could not be started (COR-3185), which fails at
+ * once with the reason. It is a task, as Weft's failed fire is, and never a session of a context.
+ */
+export const unstartableScheduledRunWorkflowName = 'bureauUnstartableScheduledRun';
 
 export interface TemporalAgentDefinition {
   /** The exact Worker definition revision selected for the entire run. */
@@ -110,7 +115,16 @@ export interface SessionIdentity {
   readonly sessionId: string;
   readonly commandId: string;
   readonly digest: string;
+  /** The native one-time schedule of Bureau Temporal 0.1.0 that started the Run. */
   readonly scheduleId?: string | undefined;
+  /**
+   * The repeating schedule whose occurrence the Run is (COR-3185). A field of its own, so a Worker
+   * from before repeating schedules reads the Run's session as a Worker since does: the session it
+   * names, never its own Workflow ID as for `scheduleId`.
+   */
+  readonly recurringScheduleId?: string | undefined;
+  /** The occurrence is a run a person started now, as Weft's fire origin marks it `manual`. */
+  readonly recurringManual?: true | undefined;
   readonly goalId?: string | undefined;
   /** The agent the Run is, so a context can be read without its Workflow's input (COR-3189). */
   readonly agentName?: string | undefined;
