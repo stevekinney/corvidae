@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { TOKENS_GENERATED_OUTPUTS } from '../../../../components/tokens/scripts/tokens/generated-outputs.ts';
 import { cinderExampleRoots, familyPackageRoots } from './component-families.ts';
@@ -26,6 +26,28 @@ const source = (path: string) =>
   !/\.(?:test|slow|integration|bench)\.[cm]?[jt]s$/.test(path) && !path.endsWith('.example.svelte');
 const existing = (paths: string[]) => paths.filter(existsSync);
 
+function componentDependencies(root: string, packageRoot: string): string[] {
+  const visited = new Set([packageRoot]);
+  const dependencies: string[] = [];
+  const visit = (directory: string) => {
+    const manifest = join(directory, 'package.json');
+    if (!existsSync(manifest)) return;
+    const parsed = JSON.parse(readFileSync(manifest, 'utf8')) as {
+      dependencies?: Record<string, string>;
+    };
+    for (const [name, version] of Object.entries(parsed.dependencies ?? {})) {
+      if (!name.startsWith('@lostgradient/') || !version.startsWith('workspace:')) continue;
+      const dependency = join(root, 'components', name.slice('@lostgradient/'.length));
+      if (visited.has(dependency) || !existsSync(join(dependency, 'package.json'))) continue;
+      visited.add(dependency);
+      dependencies.push(dependency);
+      visit(dependency);
+    }
+  };
+  visit(packageRoot);
+  return dependencies;
+}
+
 export function producerReceiptPath(packageRoot: string): string {
   return join(packageRoot, '.cache', 'metadata-receipt.json');
 }
@@ -52,11 +74,20 @@ export function componentProducerInputs(
   root: string,
   packageRoot: string,
   core: boolean,
+  tokens = join(root, 'components/tokens'),
 ): string[] {
-  const tokens = join(root, 'components/tokens');
   const familyRoots = core ? familyPackageRoots(packageRoot) : [];
+  const dependencies = core
+    ? []
+    : componentDependencies(root, packageRoot).filter(
+        (dependency) => dependency !== tokens && dependency !== join(root, 'components/foundation'),
+      );
   return [
     ...files(join(packageRoot, 'src'), source),
+    ...dependencies.flatMap((dependency) => [
+      ...files(join(dependency, 'src'), source),
+      join(dependency, 'package.json'),
+    ]),
     ...files(join(root, 'packages/component-tooling/scripts'), source),
     ...files(join(root, 'packages/component-tooling/src'), source),
     ...files(join(root, 'components/foundation/src'), source),

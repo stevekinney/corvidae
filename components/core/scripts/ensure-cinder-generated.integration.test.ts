@@ -2,6 +2,17 @@ import { afterEach, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import {
+  componentProducerInputs,
+  metadataOutputs,
+  producerReceiptPath,
+  tokenProducerInputs,
+  tokenProducerOutputs,
+} from '../../../packages/component-tooling/scripts/lib/producer-inputs.ts';
+import {
+  captureProducerFiles,
+  writeProducerReceipt,
+} from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';
 
 import {
   CINDER_GENERATED_OUTPUTS,
@@ -28,6 +39,7 @@ test('token preparation repairs tokens without generating the component catalog'
     generate: (directory) => {
       expect(directory).toBe(tokens);
       writeFileSync(join(tokens, TOKENS_GENERATED_OUTPUTS[0]!), '');
+      recordTokens(root, tokens);
       return 0;
     },
   });
@@ -73,7 +85,31 @@ function fixture(directory = 'components/core'): {
   writeFileSync(join(cinder, 'package.json'), JSON.stringify({ name: CINDER_PACKAGE_NAME }));
   utimesSync(join(cinder, 'package.json'), 1_000, 1_000);
   for (const output of CINDER_GENERATED_OUTPUTS) touch(join(cinder, output), 2_000);
+  recordTokens(root, tokens);
+  recordCore(root, cinder, tokens);
   return { root, cinder, tokens };
+}
+
+function recordTokens(root: string, tokens: string) {
+  const inputs = () => tokenProducerInputs(root, tokens);
+  writeProducerReceipt(
+    root,
+    producerReceiptPath(tokens),
+    captureProducerFiles(root, inputs()),
+    inputs,
+    tokenProducerOutputs(tokens),
+  );
+}
+
+function recordCore(root: string, cinder: string, tokens: string) {
+  const inputs = () => componentProducerInputs(root, cinder, true, tokens);
+  writeProducerReceipt(
+    root,
+    producerReceiptPath(cinder),
+    captureProducerFiles(root, inputs()),
+    inputs,
+    metadataOutputs(cinder),
+  );
 }
 
 const freshScenario = await (async () => {
@@ -93,6 +129,8 @@ const generationScenario = await (async () => {
     generate: () => {
       runs += 1;
       writeFileSync(join(tokens, 'src/tokens/resolved/dark.json'), '');
+      recordTokens(root, tokens);
+      recordCore(root, cinder, tokens);
       return 0;
     },
   });
@@ -116,6 +154,8 @@ const renamedScenario = await (async () => {
     generate: (directory) => {
       generatedIn.push(directory);
       writeFileSync(join(tokens, 'src/tokens/resolved/dark.json'), '');
+      recordTokens(root, tokens);
+      recordCore(root, cinder, tokens);
       return 0;
     },
   });
@@ -164,7 +204,7 @@ test('fresh generated files are left alone: the generator is not run', () => {
 });
 
 test('a missing output runs the generator once, and a failing generator is an error', () => {
-  expect(generationScenario.reason).toContain('resolved/dark.json is missing');
+  expect(generationScenario.reason).toContain('token producer evidence');
   expect(generationScenario.generated).toBe(true);
   expect(generationScenario.runs).toBe(1);
   expect(generationScenario.second).toBe(false);
@@ -178,7 +218,7 @@ test('a missing output runs the generator once, and a failing generator is an er
 test.each([
   { workspace: 'core', directory: 'components/core' },
   { workspace: 'foundation', directory: 'components/foundation' },
-  { workspace: 'tokens', directory: 'components/tokens' },
+  { workspace: 'tokens', directory: 'components/token-source' },
 ])('a rule file in $workspace that changes or appears after generation is stale', (scenario) => {
   const { root, cinder } = fixture();
   const file = join(root, scenario.directory, 'rules.meta.json');
@@ -188,12 +228,12 @@ test.each([
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, '{}');
   utimesSync(file, 3_000, 3_000);
-  expect(cinderGeneratedStaleness(cinder)).toContain('newer than the oldest output');
-  // A file older than the outputs was already counted when they were generated.
+  expect(cinderGeneratedStaleness(cinder)).toContain('evidence');
+  // Restoring an old timestamp cannot hide a new input.
   utimesSync(file, 1_500, 1_500);
-  expect(cinderGeneratedStaleness(cinder)).toBeUndefined();
+  expect(cinderGeneratedStaleness(cinder)).toContain('evidence');
   // Editing it after generation makes the outputs stale again.
   writeFileSync(file, '{"rules":[]}');
   utimesSync(file, 4_000, 4_000);
-  expect(cinderGeneratedStaleness(cinder)).toContain('newer than the oldest output');
+  expect(cinderGeneratedStaleness(cinder)).toContain('evidence');
 });

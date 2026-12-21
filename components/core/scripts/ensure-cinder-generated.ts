@@ -4,7 +4,7 @@
 // bypasses Turbo (a Playwright web server, a design-review capture, a `bun test` run inside a
 // Cinder folder) has to make sure the files exist itself. They call `ensureCinderGenerated()`.
 //
-// It does nothing while every output exists and none is older than an input, and otherwise runs
+// It does nothing while producer receipts match the current input and output contents, and otherwise runs
 // the tokens workspace's `metadata` script (the token seed and the token generator) and then
 // Cinder's own with `--families` (each Cinder family workspace's component artifacts, found by
 // `findFamilyDirectories`, then Cinder's with the families' copied in, in one process) once, under
@@ -14,12 +14,16 @@
 // pieces it uses (the process lease, the process group and the environment) stay at the repository
 // root. Each workspace is found by its package name, never by its directory.
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import {
-  PACKAGE_RULES_FILE,
-  ruleClaimRoots,
-} from '../../../packages/component-tooling/scripts/lib/rule-claims.ts';
+  componentProducerInputs,
+  metadataOutputs,
+  producerReceiptPath,
+  tokenProducerInputs,
+  tokenProducerOutputs,
+} from '../../../packages/component-tooling/scripts/lib/producer-inputs.ts';
+import { producerReceiptFresh } from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';
 import {
   acquireOwnedProcessLease,
   OwnedProcessGroupUnverifiedError,
@@ -30,9 +34,6 @@ import { TOKENS_GENERATED_OUTPUTS } from '../../tokens/scripts/tokens/generated-
 
 /** A workspace sits two directories below the repository root, and this file sits in its `scripts`. */
 const REPOSITORY_ROOT = resolve(import.meta.dirname, '../../..');
-
-/** The settled-decisions ledger `.metadata/decisions.json` is written from, beside the workspaces. */
-const DECISIONS_LEDGER_FILE = 'ui.decisions.json';
 
 /** The name that identifies the Cinder workspace, whatever directory it lives in. */
 export const CINDER_PACKAGE_NAME = '@lostgradient/cinder';
@@ -126,11 +127,7 @@ export const CINDER_GENERATED_OUTPUTS = [
 ];
 
 /** The generated outputs of each family workspace: core's `metadata` task alone writes the guidance. */
-const FAMILY_GENERATED_OUTPUTS = ['.metadata/components.json'];
-
 export { TOKENS_GENERATED_OUTPUTS };
-
-const SKIPPED = new Set(['node_modules', '.metadata', '.types', '.turbo', 'coverage']);
 
 export interface EnsureOptions {
   /** The repository root; tests point it at a fixture. */
@@ -145,38 +142,18 @@ export interface EnsureOptions {
   beforeLeasePublication?: () => void | Promise<void>;
 }
 
-function newestInput(directory: string, outputs: ReadonlySet<string>): number {
-  let newest = 0;
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (SKIPPED.has(entry.name)) continue;
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) newest = Math.max(newest, newestInput(path, outputs));
-    else if (entry.isFile() && !outputs.has(path) && !/\.test\.[cm]?[jt]s$/.test(entry.name)) {
-      // A fixture can disappear between listing and reading its modification time.
-      const input = statSync(path, { throwIfNoEntry: false });
-      if (input !== undefined) newest = Math.max(newest, input.mtimeMs);
-    }
-  }
-  return newest;
-}
-
 /** Prepare the token artifacts needed by consumers that do not read the component catalog. */
 export async function ensureTokensGenerated(options: EnsureOptions = {}): Promise<boolean> {
   const root = options.root ?? REPOSITORY_ROOT;
   const cinder = findCinderDirectory(root);
   const tokens = findTokensDirectory(root);
-  const outputs = TOKENS_GENERATED_OUTPUTS.map((path) => join(tokens, path));
-  const stale = () => {
-    const times = outputs.map((path) => statSync(path, { throwIfNoEntry: false })?.mtimeMs);
-    if (times.some((time) => time === undefined)) return true;
-    const excluded = new Set(outputs);
-    return (
-      Math.max(
-        newestInput(join(tokens, 'src'), excluded),
-        newestInput(join(tokens, 'scripts'), excluded),
-      ) > Math.min(...times.map((time) => time ?? Infinity))
+  const stale = () =>
+    !producerReceiptFresh(
+      root,
+      producerReceiptPath(tokens),
+      tokenProducerInputs(root, tokens),
+      tokenProducerOutputs(tokens),
     );
-  };
   if (!stale()) return false;
   const lease = await acquireOwnedProcessLease(
     join(cinder, '.generate-lock'),
@@ -214,64 +191,42 @@ export async function ensureTokensGenerated(options: EnsureOptions = {}): Promis
 /** Why the generated files need regenerating, or `undefined` when they are present and fresh. */
 export function cinderGeneratedStaleness(cinder: string): string | undefined {
   const root = resolve(cinder, '..', '..');
-  const tooling = join(root, 'packages/component-tooling');
   const tokens = findTokensDirectory(root);
   const families = findFamilyDirectories(root, cinder);
-  const outputs = [
-    ...TOKENS_GENERATED_OUTPUTS.map((path) => join(tokens, path)),
-    ...families.flatMap((family) => FAMILY_GENERATED_OUTPUTS.map((path) => join(family, path))),
-    ...CINDER_GENERATED_OUTPUTS.map((path) => join(cinder, path)),
-  ];
-  // One read per output: a family's own `metadata` task deletes and rewrites its `.metadata/` while
-  // a test of a package that does not depend on that family starts, so an output that existed a
-  // moment ago can be gone by the time its modification time is read.
-  const modified = outputs.map((path) => ({
-    path,
-    time: statSync(path, { throwIfNoEntry: false })?.mtimeMs,
-  }));
-  const missing = modified.find((output) => output.time === undefined);
-  if (missing !== undefined) return `${relative(root, missing.path)} is missing`;
-  const oldest = Math.min(...modified.map((output) => output.time ?? Infinity));
-  const absolute = new Set(outputs);
-  const input = Math.max(
-    newestInput(join(tokens, 'src'), absolute),
-    newestInput(join(tokens, 'scripts'), absolute),
-    newestInput(join(cinder, 'src'), absolute),
-    newestInput(join(cinder, 'scripts'), absolute),
-    newestInput(join(tooling, 'scripts'), absolute),
-    newestInput(join(tooling, 'src'), absolute),
-    ...families.map((family) => newestInput(join(family, 'src'), absolute)),
-    // The guidance `.metadata/guidance.json` carries is read from these too.
-    ...[join(cinder, 'documentation'), join(cinder, 'README.md')]
-      .filter((path) => existsSync(path))
-      .map((path) =>
-        statSync(path).isDirectory() ? newestInput(path, absolute) : statSync(path).mtimeMs,
-      ),
-    // The tokens a component's stylesheets read (`.metadata/token-readers.json`) include those of
-    // the foundation partials its markup names, which sit beside core in the foundation workspace.
-    ...[join(dirname(cinder), 'foundation', 'src', 'styles')]
-      .filter((path) => existsSync(path))
-      .map((path) => newestInput(path, absolute)),
-    // `.metadata/decisions.json` is the settled-decisions ledger, which sits beside core's workspace.
-    ...[join(dirname(cinder), DECISIONS_LEDGER_FILE)]
-      .filter((path) => existsSync(path))
-      .map((path) => statSync(path).mtimeMs),
-    // The manifest's package-level rule claims come from `rules.meta.json` at the root of core and of
-    // each workspace it vendors. A workspace with none is normal, so only the ones that exist count.
-    ...ruleClaimRoots(cinder, true)
-      .map((directory) => join(directory, PACKAGE_RULES_FILE))
-      .filter((path) => existsSync(path))
-      .map((path) => statSync(path).mtimeMs),
-    ...[
-      join(tokens, 'package.json'),
-      join(cinder, 'package.json'),
-      ...families.map((family) => join(family, 'package.json')),
-      join(tooling, 'package.json'),
-      join(root, 'package.json'),
-      join(root, 'bun.lock'),
-    ].map((path) => statSync(path).mtimeMs),
-  );
-  return input > oldest ? 'an input is newer than the oldest output' : undefined;
+  const tokenInputs = tokenProducerInputs(root, tokens);
+  if (
+    !producerReceiptFresh(
+      root,
+      producerReceiptPath(tokens),
+      tokenInputs,
+      tokenProducerOutputs(tokens),
+    )
+  ) {
+    return 'token producer evidence is missing or stale';
+  }
+  for (const family of families) {
+    if (
+      !producerReceiptFresh(
+        root,
+        producerReceiptPath(family),
+        componentProducerInputs(root, family, false, tokens),
+        metadataOutputs(family),
+      )
+    ) {
+      return `${relative(root, family)} producer evidence is missing or stale`;
+    }
+  }
+  if (
+    !producerReceiptFresh(
+      root,
+      producerReceiptPath(cinder),
+      componentProducerInputs(root, cinder, true, tokens),
+      metadataOutputs(cinder),
+    )
+  ) {
+    return 'Cinder producer evidence is missing or stale';
+  }
+  return undefined;
 }
 
 /** Generate Cinder's ignored files when one is missing or stale. Returns whether it generated. */
@@ -296,10 +251,18 @@ export async function ensureCinderGenerated(options: EnsureOptions = {}): Promis
     let code = 0;
     if (generate === undefined) {
       // Cinder's run writes each family's metadata too (`--families`), in one process.
-      for (const [directory, command] of [
-        [findTokensDirectory(root), ['run', 'metadata']],
+      const tokens = findTokensDirectory(root);
+      const tokenFresh = producerReceiptFresh(
+        root,
+        producerReceiptPath(tokens),
+        tokenProducerInputs(root, tokens),
+        tokenProducerOutputs(tokens),
+      );
+      const commands: Array<readonly [string, readonly string[]]> = [
+        ...(tokenFresh ? [] : [[tokens, ['run', 'metadata']] as const]),
         [cinder, ['run', 'metadata', '--families']],
-      ] as const) {
+      ];
+      for (const [directory, command] of commands) {
         code = await runOwnedProcessGroup({
           command: [process.execPath, ...command],
           cwd: directory,
