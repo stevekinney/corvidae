@@ -106,12 +106,12 @@ test('does not project dynamic expressions as literal defaults', async () => {
   const file = join(directory, 'dynamic.svelte');
   await writeFile(
     file,
-    `<script>let { value = $bindable([initial]), options = { key: initial }, nested = { list: [initial] }, staticList = ['a', 'b'], bound = $bindable([1, 2]) } = $props();</script>`,
+    `<script>let { value = $bindable([initial]), options = { key: initial }, nested = { list: [initial] }, staticList = ['a', 'b'], bound = $bindable([1, 2]), empty = $bindable([]), absent = $bindable() } = $props();</script>`,
   );
   await writeFile(
     join(directory, 'dynamic.types.ts'),
     `export type DynamicProps = {
-    value?: string[]; options?: object; nested?: object; staticList?: string[]; bound?: number[];
+    value?: string[]; options?: object; nested?: object; staticList?: string[]; bound?: number[]; empty?: string[]; absent?: string[];
   };`,
   );
   const result = await analyzeSharedComponent({
@@ -138,4 +138,8 @@ test('does not project dynamic expressions as literal defaults', async () => {
   expect(result.playground.props.find((prop) => prop.name === 'bound')?.defaultValue).toEqual([
     1, 2,
   ]);
+  expect(result.playground.props.find((prop) => prop.name === 'empty')?.defaultValue).toEqual([]);
+  expect(result.playground.props.find((prop) => prop.name === 'absent')).not.toHaveProperty(
+    'defaultValue',
+  );
 });

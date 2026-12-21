@@ -31,7 +31,7 @@ describe('Svelte prop bindings', () => {
       },
       {
         name: 'selected',
-        defaultProvenance: 'bindable-empty',
+        defaultProvenance: 'static',
         localName: 'selected',
         defaultValue: [],
         bindable: true,

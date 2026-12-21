@@ -153,7 +153,7 @@ function defaultProvenance(
 ): RawPropEntry['defaultProvenance'] {
   if (parsed.bindable && expression.type === 'CallExpression') {
     const argument = expression.arguments[0];
-    if (!argument || (argument.type === 'ArrayExpression' && argument.elements.length === 0)) {
+    if (!argument) {
       return 'bindable-empty';
     }
     if (argument.type === 'SpreadElement') return 'contextual';
