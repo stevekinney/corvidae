@@ -3,10 +3,15 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
 export type FileEvidence = { path: string; hash: string };
-export type ProducerSnapshot = { files: Map<string, string[]>; hashes: Map<string, string> };
+export type ProducerSnapshot = {
+  files: Map<string, string[]>;
+  hashes: Map<string, string>;
+  evidence: Map<string, FileEvidence>;
+};
 export const createProducerSnapshot = (): ProducerSnapshot => ({
   files: new Map(),
   hashes: new Map(),
+  evidence: new Map(),
 });
 type Receipt = { version: 1; inputs: FileEvidence[]; outputs: FileEvidence[] };
 
@@ -17,6 +22,9 @@ export function captureProducerFiles(
   snapshot = createProducerSnapshot(),
 ): FileEvidence[] {
   const entries = paths.map((path) => {
+    const key = `${root}\0${path}`;
+    const cached = snapshot.evidence.get(key);
+    if (cached !== undefined) return cached;
     const absolute = resolve(root, path);
     const name = relative(root, absolute);
     if (!name || name === '..' || name.startsWith(`..${sep}`) || isAbsolute(name)) {
@@ -27,10 +35,12 @@ export function captureProducerFiles(
       hash = createHash('sha256').update(readFileSync(absolute)).digest('hex');
       snapshot.hashes.set(absolute, hash);
     }
-    return {
+    const entry = {
       path: name.split(sep).join('/'),
       hash,
     };
+    snapshot.evidence.set(key, entry);
+    return entry;
   });
   entries.sort((left, right) => left.path.localeCompare(right.path));
   if (entries.some((entry, index) => index > 0 && entries[index - 1]?.path === entry.path)) {
