@@ -144,7 +144,9 @@ export function observeSemanticExecution(
   };
   const subscription = new AbortController();
   let sequence = 0;
-  let modelObservationId: string | undefined;
+  let openGeneration:
+    | { readonly observationId: string; readonly provider: string; readonly model: string }
+    | undefined;
   let generation = 0;
 
   function label(value: unknown): string {
@@ -177,44 +179,56 @@ export function observeSemanticExecution(
 
   on('generate.started', ({ selection }) => {
     generation += 1;
-    modelObservationId = `model:${generation}`;
-    emit(modelObservationId, {
+    // One dispatch: the identity is captured and redacted here, once, and every later phase of
+    // this generation reads it back. A new start replaces an unfinished one, which stays visible
+    // as a started observation with no terminal phase.
+    openGeneration = {
+      observationId: `model:${generation}`,
+      provider: label(selection?.effective.provider),
+      model: label(selection?.effective.model),
+    };
+    emit(openGeneration.observationId, {
       kind: 'model',
       observation: {
-        provider: label(selection?.effective.provider),
-        model: label(selection?.effective.model),
+        provider: openGeneration.provider,
+        model: openGeneration.model,
         outcome: 'started',
       },
     });
   });
   on('generate.completed', ({ response }) => {
-    if (modelObservationId === undefined) return;
+    const current = openGeneration;
+    if (current === undefined) return;
+    openGeneration = undefined;
+    // The response can only fill a model the start did not know. It never replaces a known
+    // identity, and only an own string value is read, so a getter or inherited key is ignored.
     const metadata: unknown = response.metadata;
-    const model =
-      typeof metadata === 'object' && metadata !== null && Object.hasOwn(metadata, 'effectiveModel')
-        ? Reflect.get(metadata, 'effectiveModel')
+    const reported =
+      typeof metadata === 'object' && metadata !== null
+        ? Object.getOwnPropertyDescriptor(metadata, 'effectiveModel')?.value
         : undefined;
+    const model = current.model === 'unknown' ? label(reported) : current.model;
     const inputTokens = tokenCount(response.usage?.prompt);
     const outputTokens = tokenCount(response.usage?.completion);
-    emit(modelObservationId, {
+    emit(current.observationId, {
       kind: 'model',
       observation: {
-        provider: label(undefined),
-        model: label(model),
+        provider: current.provider,
+        model,
         outcome: 'succeeded',
         ...(inputTokens === undefined ? {} : { inputTokens }),
         ...(outputTokens === undefined ? {} : { outputTokens }),
       },
     });
-    modelObservationId = undefined;
   });
   on('generate.error', () => {
-    if (modelObservationId === undefined) return;
-    emit(modelObservationId, {
+    const current = openGeneration;
+    if (current === undefined) return;
+    openGeneration = undefined;
+    emit(current.observationId, {
       kind: 'model',
-      observation: { provider: label(undefined), model: label(undefined), outcome: 'failed' },
+      observation: { provider: current.provider, model: current.model, outcome: 'failed' },
     });
-    modelObservationId = undefined;
   });
   on('tool.started', ({ step, toolCallId, toolName }) => {
     emit(sha256HexSync(JSON.stringify([streamId, step, toolCallId])), {
