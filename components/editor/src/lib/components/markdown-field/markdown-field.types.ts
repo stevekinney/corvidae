@@ -11,6 +11,8 @@ export type MarkdownFieldProps = Omit<
   value?: string | undefined;
   /** Form field name. The Markdown submits with a native form under this name. */
   name?: string | undefined;
+  /** Id of the form the value submits with, when the field is not inside it. */
+  form?: string | undefined;
   /** Visible label. It is also the accessible name of the editable surface. */
   label?: string | undefined;
   /** Helper text displayed below the editor; wired via `aria-describedby`. */
@@ -19,13 +21,13 @@ export type MarkdownFieldProps = Omit<
   error?: string | undefined;
   /** Hint text shown while the field is empty. */
   placeholder?: string | undefined;
-  /** Marks the field as required: `aria-required` on the surface and a required marker on the label. */
+  /** Marks the field as required: an empty field blocks its form's submission, as a `textarea` does. */
   required?: boolean | undefined;
   /** Appends "Optional" to the visible label. Do not combine with `required`; required wins. */
   optional?: boolean | undefined;
   /** Makes the surface read-only. The formatting toolbar is hidden with it. */
   readonly?: boolean | undefined;
-  /** Disables the field: the surface is read-only and the value is not submitted. */
+  /** Disables the field: the surface is read-only, nothing is submitted and nothing is required. */
   disabled?: boolean | undefined;
   /** Whether the formatting toolbar shows. Bindable. Defaults to `true`. */
   toolbarVisible?: boolean | undefined;

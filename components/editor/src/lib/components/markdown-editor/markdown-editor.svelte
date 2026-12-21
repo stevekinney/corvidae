@@ -49,6 +49,7 @@
     createMarkdownEditorPreview,
     planPreviewFill,
   } from './markdown-editor-preview.svelte.ts';
+  import { getDocumentEditListener } from './document-edit-context.ts';
   import { buildToolbarContext } from './markdown-editor-toolbar-context.ts';
   import { resolveLinkPopoverAnchor } from './link-popover-anchor.ts';
   import { highlightMarkdownSource } from './source-highlighting.ts';
@@ -546,6 +547,8 @@
     redoCommand(editorContext);
   }
 
+  const documentEditListener = getDocumentEditListener();
+
   // Create the editor attachment
   const editorAttachment = createEditorAttachment({
     // Initialize Milkdown with canonical markdown for consistent parsing/serialization (DEP-35).
@@ -554,6 +557,7 @@
     getAriaLabel: () => accessibleEditorLabel,
     debounceMs: DEFAULT_DEBOUNCE_MS,
     getPlugins: () => plugins,
+    ...(documentEditListener === undefined ? {} : { ondocumentedit: documentEditListener }),
     getReferenceSchemes: () => referenceSchemes,
     // Read through the prop on every call, so a host can replace either callback.
     oncaretcontextchange: (context) => onCaretContextChange?.(context),

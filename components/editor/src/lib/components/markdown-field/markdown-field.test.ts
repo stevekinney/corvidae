@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { setupHappyDom } from '@lostgradient/testing';
-import { waitUntil } from '@lostgradient/testing/wait-until';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { tick } from 'svelte';
 
@@ -16,21 +16,59 @@ afterEach(() => cleanup());
 const SOURCE =
   '## Title\n\nSome **bold** and _italic_ with a [link](https://example.com).\n\n- first\n- second';
 
-async function mount(props: { initialValue?: string; description?: string; error?: string }) {
-  const result = render(Harness, { props });
+/** Longer than Milkdown's listener debounce and the editor's own, together. */
+const SETTLED_MILLISECONDS = 600;
+
+type Props = Record<string, unknown>;
+
+async function ready(container: HTMLElement): Promise<void> {
   await waitUntil(
     () =>
-      result.container.querySelector('.markdown-editor-wrapper')?.getAttribute('data-ready') ===
-      'true',
+      container.querySelector('.markdown-editor-wrapper')?.getAttribute('data-ready') === 'true',
     { message: 'the editor is ready' },
   );
-  return result;
+}
+
+async function mount(props: Props = {}) {
+  const result = render(Harness, { props });
+  await ready(result.container);
+  const form = result.getByTestId('form') as HTMLFormElement;
+  const surface = () => {
+    const element = result.container.querySelector<HTMLElement>('.ProseMirror');
+    if (!element) throw new Error('The surface is not ready.');
+    return element;
+  };
+  const press = async (key: string, modifiers: { shiftKey?: boolean } = {}) => {
+    const mac = /Mac|iP(hone|[oa]d)/.test(navigator.platform);
+    surface().dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+        ...(mac ? { metaKey: true } : { ctrlKey: true }),
+        ...modifiers,
+      }),
+    );
+    await tick();
+  };
+  return {
+    ...result,
+    form,
+    surface,
+    press,
+    selectAll: () => press('a'),
+    bold: async () => {
+      await fireEvent.click(result.getByRole('button', { name: /^Bold/ }));
+    },
+    submitted: () => new FormData(form).getAll('notes'),
+    native: () => result.container.querySelector<HTMLInputElement>('input[name="notes"][type="hidden"]:not([value="other"])')?.value,
+  };
 }
 
 describe('MarkdownField', () => {
   test('renders Markdown formatted and never draws its syntax', async () => {
-    const result = await mount({ initialValue: SOURCE });
-    const surface = result.getByRole('textbox', { name: 'Notes' });
+    const field = await mount({ initialValue: SOURCE });
+    const surface = field.getByRole('textbox', { name: 'Notes' });
     expect(surface.querySelector('h2')?.textContent).toBe('Title');
     expect(surface.querySelector('strong')?.textContent).toBe('bold');
     expect(surface.querySelector('em')?.textContent).toBe('italic');
@@ -41,95 +79,267 @@ describe('MarkdownField', () => {
   });
 
   test('round-trips bold, italic, a link, a bulleted list and a heading as Markdown', async () => {
-    const result = await mount({ initialValue: SOURCE });
+    const field = await mount({ initialValue: SOURCE });
+    // Quoting everything is an edit that leaves each construct as it was, one level in.
+    await field.selectAll();
+    await field.press('9', { shiftKey: true });
     // The serializer's own spelling of a bullet is `*`; everything else comes back as written.
-    expect(result.component.getLiveMarkdown().trim()).toBe(
-      SOURCE.replace('- first', '* first').replace('- second', '* second'),
+    expect(String(field.submitted()[0]).trim()).toBe(
+      SOURCE.replace('- first', '* first')
+        .replace('- second', '* second')
+        .replaceAll('\n', '\n> ')
+        .replace(/^/, '> ')
+        .replaceAll('> \n', '>\n'),
     );
   });
 
   test('an edit in the surface writes Markdown to the bound value', async () => {
-    const result = await mount({ initialValue: 'plain' });
-    const view = result.component.getView();
-    if (!view) throw new Error('The editor view is not ready.');
-    const bold = view.state.schema.marks['strong'];
-    if (!bold) throw new Error('The schema has no strong mark.');
-    view.dispatch(view.state.tr.insertText(' more', view.state.doc.content.size - 1));
-    view.dispatch(view.state.tr.addMark(1, view.state.doc.content.size - 1, bold.create()));
-    await waitUntil(() => result.component.getValue().includes('**'), {
+    const reported: string[] = [];
+    const field = await mount({
+      initialValue: 'plain',
+      onValueChange: (next: string) => reported.push(next),
+    });
+    await field.selectAll();
+    await field.bold();
+    await waitUntil(() => field.component.getValue().includes('**'), {
       message: 'the edit reaches the bound value',
     });
-    expect(result.component.getValue().trim()).toBe('**plain more**');
+    expect(field.component.getValue().trim()).toBe('**plain**');
+    expect(reported.at(-1)?.trim()).toBe('**plain**');
   });
 
-  test('setting value renders it formatted', async () => {
-    const result = await mount({ initialValue: '' });
-    result.component.setValue('Now **bold**');
-    await waitUntil(
-      () => result.getByRole('textbox', { name: 'Notes' }).querySelector('strong') !== null,
-      { message: 'the new value renders' },
-    );
-    expect(
-      result.getByRole('textbox', { name: 'Notes' }).querySelector('strong')?.textContent,
-    ).toBe('bold');
-  });
-
-  test('submits the Markdown under its name, and adds the live document when the form builds its data', async () => {
-    const result = await mount({ initialValue: 'saved **text**' });
-    const form = result.getByTestId('form') as HTMLFormElement;
-    const submittedBy = (data: FormData) => {
-      form.dispatchEvent(Object.assign(new Event('formdata'), { formData: data }));
-      const submitted = data.get('notes');
-      return typeof submitted === 'string' ? submitted.trim() : submitted;
-    };
-    // The browser fires `formdata` on the form whenever it builds the form's data.
-    expect(submittedBy(new FormData())).toBe('saved **text**');
-
-    // An edit the editor has not reported yet is in the live document only.
-    const view = result.component.getView();
-    if (!view) throw new Error('The editor view is not ready.');
-    view.dispatch(view.state.tr.insertText('!', view.state.doc.content.size - 1));
-    expect(result.component.getValue().trim()).toBe('saved **text**');
-    expect(submittedBy(new FormData())).toBe('saved **text!**');
+  test('setting value renders it formatted and keeps it as given', async () => {
+    const reported: string[] = [];
+    const field = await mount({
+      initialValue: '',
+      onValueChange: (next: string) => reported.push(next),
+    });
+    field.component.setValue('- a');
+    await waitUntil(() => field.surface().querySelector('li') !== null, {
+      message: 'the new value renders',
+    });
+    await quietFor(SETTLED_MILLISECONDS);
+    expect(field.component.getValue()).toBe('- a');
+    expect(field.submitted()).toEqual(['- a']);
+    expect(reported).toEqual([]);
   });
 
   test('has no Write or Preview control', async () => {
-    const result = await mount({ initialValue: '' });
-    expect(result.queryByRole('radio', { name: 'Write' })).toBeNull();
-    expect(result.queryByRole('radio', { name: 'Preview' })).toBeNull();
-    expect(result.queryByRole('radiogroup')).toBeNull();
+    const field = await mount();
+    expect(field.queryByRole('radio', { name: 'Write' })).toBeNull();
+    expect(field.queryByRole('radio', { name: 'Preview' })).toBeNull();
+    expect(field.queryByRole('radiogroup')).toBeNull();
   });
 
   test('names the surface with the label and exposes textbox semantics, description and error', async () => {
-    const result = await mount({
-      initialValue: '',
-      description: 'Markdown is supported.',
-      error: 'Too short.',
-    });
-    const surface = result.getByRole('textbox', { name: 'Notes' });
+    const field = await mount({ description: 'Markdown is supported.', error: 'Too short.' });
+    const surface = field.getByRole('textbox', { name: 'Notes' });
     expect(surface.getAttribute('aria-multiline')).toBe('true');
     expect(surface.getAttribute('aria-labelledby')).toBe('field-label');
     expect(surface.getAttribute('aria-invalid')).toBe('true');
     const describedBy = surface.getAttribute('aria-describedby') ?? '';
     expect(describedBy).toContain('field-description');
     expect(describedBy).toContain('field-error');
-    expect(result.container.querySelector('#field-label')?.textContent?.trim()).toBe('Notes');
+    expect(field.container.querySelector('#field-label')?.textContent?.trim()).toBe('Notes');
+  });
+
+  test('clicking the label focuses the surface', async () => {
+    const field = await mount();
+    const label = field.container.querySelector<HTMLElement>('#field-label');
+    if (!label) throw new Error('The label is missing.');
+    await fireEvent.click(label);
+    expect(document.activeElement).toBe(field.surface());
   });
 
   test('toggles the toolbar with aria-pressed and a label that names the next action', async () => {
-    const result = await mount({ initialValue: '' });
-    expect(result.getByRole('toolbar')).toBeTruthy();
-    const hide = result.getByRole('button', { name: 'Hide formatting' });
+    const field = await mount();
+    expect(field.getByRole('toolbar')).toBeTruthy();
+    const hide = field.getByRole('button', { name: 'Hide formatting' });
     expect(hide.getAttribute('aria-pressed')).toBe('true');
     await fireEvent.click(hide);
     await tick();
-    expect(result.component.getToolbarVisible()).toBe(false);
-    expect(result.queryByRole('toolbar')).toBeNull();
-    const show = result.getByRole('button', { name: 'Show formatting' });
+    expect(field.component.getToolbarVisible()).toBe(false);
+    expect(field.queryByRole('toolbar')).toBeNull();
+    const show = field.getByRole('button', { name: 'Show formatting' });
     expect(show.getAttribute('aria-pressed')).toBe('false');
     await fireEvent.click(show);
     await tick();
-    expect(result.getByRole('toolbar')).toBeTruthy();
+    expect(field.getByRole('toolbar')).toBeTruthy();
+  });
+
+  test('starts with the toolbar hidden when toolbarVisible is false', async () => {
+    const field = await mount({ initialToolbarVisible: false });
+    expect(field.queryByRole('toolbar')).toBeNull();
+    await fireEvent.click(field.getByRole('button', { name: 'Show formatting' }));
+    await tick();
+    expect(field.getByRole('toolbar')).toBeTruthy();
+  });
+
+  for (const state of ['disabled', 'readonly'] as const) {
+    test(`a ${state} field has a surface nobody can edit, no toolbar and no toggle`, async () => {
+      const field = await mount({ initialValue: 'kept', [state]: true });
+      expect(field.surface().getAttribute('contenteditable')).toBe('false');
+      expect(field.queryByRole('toolbar')).toBeNull();
+      expect(field.queryByRole('button', { name: /formatting/ })).toBeNull();
+      expect(field.surface().getAttribute('aria-disabled')).toBe(
+        state === 'disabled' ? 'true' : null,
+      );
+    });
+  }
+
+  test('a disabled fieldset makes the surface read-only', async () => {
+    const field = await mount({ initialValue: 'kept', fieldsetDisabled: true });
+    expect(field.surface().getAttribute('contenteditable')).toBe('false');
+    expect(field.queryByRole('toolbar')).toBeNull();
+  });
+});
+
+describe('MarkdownField formatting commands', () => {
+  const commands = [
+    { name: 'bold', button: /^Bold/, key: 'b', shiftKey: false, expected: '**word**' },
+    { name: 'italic', button: /^Italic/, key: 'i', shiftKey: false, expected: '*word*' },
+    { name: 'list', button: /^Bullet/, key: '8', shiftKey: true, expected: '* word' },
+  ];
+  for (const command of commands) {
+    test(`${command.name} applies from the toolbar`, async () => {
+      const field = await mount({ initialValue: 'word' });
+      await field.selectAll();
+      await fireEvent.click(field.getByRole('button', { name: command.button }));
+      expect(String(field.submitted()[0]).trim()).toBe(command.expected);
+    });
+
+    test(`${command.name} applies from its shortcut`, async () => {
+      const field = await mount({ initialValue: 'word' });
+      await field.selectAll();
+      await field.press(command.key, { shiftKey: command.shiftKey });
+      expect(String(field.submitted()[0]).trim()).toBe(command.expected);
+    });
+  }
+});
+
+describe('MarkdownField with a native form', () => {
+  test('an untouched field submits value byte for byte', async () => {
+    const field = await mount({ initialValue: SOURCE });
+    field.surface().focus();
+    await quietFor(SETTLED_MILLISECONDS);
+    expect(field.submitted()).toEqual([SOURCE]);
+    expect(field.component.getValue()).toBe(SOURCE);
+  });
+
+  test('an edit still inside the debounce is submitted', async () => {
+    const field = await mount({ initialValue: 'word' });
+    await field.selectAll();
+    await field.bold();
+    expect(field.component.getValue()).toBe('word');
+    expect(String(field.submitted()[0]).trim()).toBe('**word**');
+  });
+
+  test('a field tied to a form by the form attribute submits', async () => {
+    const field = await mount({ initialValue: 'word', outsideForm: true });
+    expect(field.submitted()).toEqual(['word']);
+  });
+
+  // A disabled fieldset omitting the field, and not requiring it, is the browser's own behaviour,
+  // which happy-dom does not have: `components/editor/browser/tests/markdown-field.playwright.ts`.
+
+  test('another entry with the same name is kept', async () => {
+    const field = await mount({ initialValue: 'word', duplicate: true });
+    expect(field.submitted()).toEqual(['other', 'word']);
+    await field.selectAll();
+    await field.bold();
+    expect(field.submitted().map((entry) => String(entry).trim())).toEqual(['other', '**word**']);
+  });
+
+  test('a disabled field is omitted', async () => {
+    const field = await mount({ initialValue: 'word', disabled: true });
+    expect(field.submitted()).toEqual([]);
+  });
+
+  test('a read-only field submits', async () => {
+    const field = await mount({ initialValue: 'word', readonly: true });
+    expect(field.submitted()).toEqual(['word']);
+  });
+
+  for (const when of ['inside the debounce', 'after the edit has settled']) {
+    test(`form reset ${when} returns the value and the surface to the initial value`, async () => {
+      const field = await mount({ initialValue: '- word' });
+      await field.selectAll();
+      await field.bold();
+      if (when === 'after the edit has settled') {
+        await waitUntil(() => field.component.getValue().includes('**'), {
+          message: 'the edit settles',
+        });
+      }
+      field.form.reset();
+      await quietFor(SETTLED_MILLISECONDS);
+      expect(field.component.getValue()).toBe('- word');
+      expect(field.submitted()).toEqual(['- word']);
+      expect(field.surface().querySelector('strong')).toBeNull();
+    });
+  }
+});
+
+describe('MarkdownField when required', () => {
+  const EMPTY = ['', '\n'];
+
+  for (const initialValue of EMPTY) {
+    test(`an untouched value of ${JSON.stringify(initialValue)} follows a textarea`, async () => {
+      const field = await mount({ initialValue, required: true });
+      // A textarea blocks on the empty string only.
+      expect(field.form.checkValidity()).toBe(initialValue !== '');
+    });
+  }
+
+  test('a refused submit shows a message and focuses the surface', async () => {
+    const field = await mount({ required: true });
+    expect(field.form.checkValidity()).toBe(false);
+    await tick();
+    expect(document.activeElement).toBe(field.surface());
+    expect(field.surface().getAttribute('aria-invalid')).toBe('true');
+    const message = field.container.querySelector('#field-required-error');
+    expect(message?.textContent?.trim()).not.toBe('');
+    expect(field.surface().getAttribute('aria-describedby')).toContain('field-required-error');
+  });
+
+  test('an edit inside the debounce satisfies it and clears the message', async () => {
+    const field = await mount({ required: true });
+    expect(field.form.checkValidity()).toBe(false);
+    field.component.setValue('word');
+    await waitUntil(() => field.surface().textContent === 'word', { message: 'value renders' });
+    await field.selectAll();
+    await field.bold();
+    expect(field.form.checkValidity()).toBe(true);
+    await tick();
+    expect(field.surface().getAttribute('aria-invalid')).toBeNull();
+  });
+
+  test('a surface emptied by the person blocks again', async () => {
+    const field = await mount({ initialValue: 'word', required: true });
+    await field.selectAll();
+    field.surface().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }),
+    );
+    await tick();
+    expect(field.submitted()).toEqual(['']);
+    expect(field.form.checkValidity()).toBe(false);
+  });
+
+  for (const state of ['disabled', 'readonly'] as const) {
+    test(`${state} does not block`, async () => {
+      const field = await mount({ required: true, [state]: true });
+      expect(field.form.checkValidity()).toBe(true);
+    });
+  }
+
+  test('reset clears the message', async () => {
+    const field = await mount({ required: true });
+    field.form.checkValidity();
+    await tick();
+    field.form.reset();
+    await waitUntil(
+      () => field.container.querySelector('#field-required-error')?.textContent?.trim() === '',
+      { message: 'the message clears' },
+    );
   });
 });
 
@@ -137,12 +347,7 @@ describe('MarkdownField inside a FormField', () => {
   test('takes its name, description and error from the surrounding field', async () => {
     const { default: InFormField } = await import('./markdown-field-in-form-field-harness.svelte');
     const result = render(InFormField);
-    await waitUntil(
-      () =>
-        result.container.querySelector('.markdown-editor-wrapper')?.getAttribute('data-ready') ===
-        'true',
-      { message: 'the editor is ready' },
-    );
+    await ready(result.container);
     await waitUntil(
       () => result.getByRole('textbox').getAttribute('aria-labelledby') === 'body-label',
       { message: 'the surface is named by the field label' },
@@ -153,5 +358,7 @@ describe('MarkdownField inside a FormField', () => {
     const describedBy = surface.getAttribute('aria-describedby') ?? '';
     expect(describedBy).toContain('body-description');
     expect(describedBy).toContain('body-error');
+    await fireEvent.click(result.container.querySelector('#body-label')!);
+    expect(document.activeElement === surface).toBe(true);
   });
 });

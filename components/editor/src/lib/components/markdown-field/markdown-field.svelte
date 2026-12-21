@@ -7,7 +7,10 @@
   import { resolveFieldControl } from '@lostgradient/foundation/_internal/field-control.ts';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
+  import FormValueInput from '@lostgradient/foundation/_internal/form-value-input.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { untrack } from 'svelte';
+  import { setDocumentEditListener } from '../markdown-editor/document-edit-context.ts';
   import MarkdownEditor from '../markdown-editor/markdown-editor.svelte';
   import type { MarkdownFieldProps } from './markdown-field.types.ts';
 
@@ -15,6 +18,7 @@
     id,
     value = $bindable(''),
     name,
+    form,
     label,
     description,
     error,
@@ -48,18 +52,123 @@
   let editor: MarkdownEditor | undefined = $state();
   let ready = $state(false);
   let container: HTMLDivElement | undefined = $state();
+  let formValue: FormValueInput | undefined = $state();
+  let fieldsetDisabled = $state(false);
+  let requiredMessage = $state('');
+
+  const initialValue = untrack(() => value) ?? '';
+  // Whether the person has changed the surface since `value` last came from outside. Until then the
+  // editor only holds its own spelling of `value`, which must not replace what was stored.
+  let edited = false;
+  let valueFromEditor: string | undefined;
+
+  const disabledHere = $derived(field.disabled || fieldsetDisabled);
+  const editable = $derived(!readonly && !disabledHere);
+  const requiredErrorId = $derived(`${field.id}-required-error`);
+  const shownError = $derived(error ?? (requiredMessage || undefined));
+  const describedBy = $derived(
+    error || !requiredMessage
+      ? field.describedBy
+      : [field.describedBy, requiredErrorId].filter(Boolean).join(' '),
+  );
+  // Inside a FormField that supplies everything, no second frame is drawn. A required field keeps
+  // one, because the refusal message needs somewhere to appear.
+  const framed = $derived(!context || !!(label || description || error || field.required));
+  // A contenteditable is not labelable, so a `<label for>` cannot name it: the surface is named by
+  // pointing `aria-labelledby` at the label the frame (or the surrounding FormField) draws.
+  const labelId = $derived(context?.labelId ?? (label ? `${field.id}-label` : undefined));
 
   // The editor's own props accept no explicit `undefined`, so each one is passed only when it is set.
   const optionalProps = $derived({
     ...(placeholder === undefined ? {} : { placeholder }),
-    ...(onValueChange === undefined ? {} : { onValueChange }),
-    ...(field.describedBy === undefined ? {} : { 'aria-describedby': field.describedBy }),
+    ...(describedBy === undefined ? {} : { 'aria-describedby': describedBy }),
   });
 
-  const editable = $derived(!readonly && !field.disabled);
-  // A contenteditable is not labelable, so a `<label for>` cannot name it: the surface is named by
-  // pointing `aria-labelledby` at the label the frame (or the surrounding FormField) draws.
-  const labelId = $derived(context?.labelId ?? (label ? `${field.id}-label` : undefined));
+  /** Puts `next` in the native control. */
+  function submitAs(next: string): void {
+    formValue?.write(next);
+    if (next !== '') requiredMessage = '';
+  }
+
+  setDocumentEditListener(() => {
+    if (!editor) return;
+    edited = true;
+    // A surface with nothing in it submits an empty string, as a cleared textarea does.
+    submitAs(editor.getMarkdown().replace(/^\n+$/, ''));
+  });
+
+  function acceptFromEditor(next: string): void {
+    if (!edited) return;
+    valueFromEditor = next;
+    value = next;
+  }
+
+  // A `value` the editor did not report came from outside: it submits exactly as it was given.
+  $effect(() => {
+    const next = value ?? '';
+    untrack(() => {
+      if (next === valueFromEditor) return;
+      edited = false;
+      valueFromEditor = undefined;
+      submitAs(next);
+    });
+  });
+
+  function reset(): void {
+    edited = false;
+    valueFromEditor = undefined;
+    requiredMessage = '';
+    value = initialValue;
+    // Also when `value` never moved: an edit can still be inside the editor's debounce.
+    editor?.setMarkdown(initialValue);
+    submitAs(initialValue);
+  }
+
+  function refuse(message: string): void {
+    requiredMessage = message;
+    editor?.focus();
+  }
+
+  // A disabled fieldset disables a native control by itself, but not a contenteditable.
+  $effect(() => {
+    const element = container;
+    if (!element) return;
+    const fieldsets: HTMLFieldSetElement[] = [];
+    for (
+      let fieldset = element.closest('fieldset');
+      fieldset;
+      fieldset = fieldset.parentElement?.closest('fieldset') ?? null
+    ) {
+      fieldsets.push(fieldset);
+    }
+    if (fieldsets.length === 0) return;
+    const read = () => {
+      fieldsetDisabled = fieldsets.some(
+        (fieldset) =>
+          fieldset.disabled && !fieldset.querySelector(':scope > legend')?.contains(element),
+      );
+    };
+    read();
+    const observer = new MutationObserver(read);
+    for (const fieldset of fieldsets) {
+      observer.observe(fieldset, { attributes: true, attributeFilter: ['disabled'] });
+    }
+    return () => observer.disconnect();
+  });
+
+  // Clicking the label focuses the field, as a `<label for>` would. The listener sits on the root
+  // and matches by id, because a surrounding FormField replaces its label element after mounting.
+  $effect(() => {
+    if (!container || !labelId) return;
+    const root = container.getRootNode();
+    const id = labelId;
+    const focusSurface = (event: Event) => {
+      const clickedLabel = event.composedPath().some((node) => (node as Element).id === id);
+      if (clickedLabel && !disabledHere) editor?.focus();
+    };
+    root.addEventListener('click', focusSurface);
+    return () => root.removeEventListener('click', focusSurface);
+  });
 
   // The rich editor applies the accessible name, description and validation state to its own
   // ProseMirror element, which exists only once it is ready.
@@ -72,40 +181,10 @@
       else surface.setAttribute(attribute, next);
     };
     set('aria-labelledby', labelId);
-    set('aria-invalid', field.ariaInvalid);
+    set('aria-invalid', field.ariaInvalid ?? (requiredMessage ? 'true' : undefined));
     set('aria-required', field.required ? 'true' : undefined);
-    set('aria-disabled', field.disabled ? 'true' : undefined);
+    set('aria-disabled', disabledHere ? 'true' : undefined);
   });
-
-  // The field submits with its form through the form's `formdata` event, which fires whenever the
-  // form builds its data (a submit, `new FormData(form)`). The data carries the live document, so an
-  // edit the editor has not reported yet (it reports after a short debounce) is never lost. No
-  // control is rendered for it: the surface is a contenteditable, which a form never reads.
-  $effect(() => {
-    const form = container?.closest('form');
-    if (!form || !name || field.disabled) return;
-    const fieldName = name;
-    const addLiveValue = (event: FormDataEvent) => {
-      event.formData.set(fieldName, editor ? editor.getMarkdown() : value);
-    };
-    form.addEventListener('formdata', addLiveValue);
-    return () => form.removeEventListener('formdata', addLiveValue);
-  });
-
-  /** Moves focus into the editing surface. */
-  export function focus(): void {
-    editor?.focus();
-  }
-
-  /** The ProseMirror view behind the surface, for a host that drives the document itself. */
-  export function getView() {
-    return editor?.getView();
-  }
-
-  /** The Markdown of the live document, including an edit that has not been reported yet. */
-  export function getMarkdown(): string {
-    return editor?.getMarkdown() ?? value;
-  }
 </script>
 
 {#snippet editorControl()}
@@ -113,7 +192,7 @@
     {...rest}
     bind:this={container}
     class={classNames('cinder-markdown-field', customClassName)}
-    data-cinder-disabled={field.disabled || undefined}
+    data-cinder-disabled={disabledHere || undefined}
   >
     {#if editable}
       <div class="cinder-markdown-field__bar">
@@ -130,25 +209,36 @@
     <MarkdownEditor
       bind:this={editor}
       {id}
-      bind:value
+      bind:value={() => value, acceptFromEditor}
+      onValueChange={(next: string) => {
+        if (edited) onValueChange?.(next);
+      }}
       label={label ?? 'Markdown editor'}
       readonly={!editable}
       toolbarEnabled={toolbarVisible && editable}
       onReady={() => (ready = true)}
       {...optionalProps}
     />
+    <FormValueInput
+      bind:this={formValue}
+      value={initialValue}
+      {name}
+      {form}
+      disabled={field.disabled}
+      required={field.required && !readonly}
+      oninvalid={refuse}
+      onreset={reset}
+    />
   </div>
 {/snippet}
 
-{#if context && !(label || description || error)}
-  {@render editorControl()}
-{:else}
+{#if framed}
   <FormFieldFrame
     id={field.id}
     label={context?.labelId ? undefined : label}
     labelAsCaption
     {description}
-    {error}
+    error={shownError}
     required={field.required}
     {optional}
     disabled={field.disabled}
@@ -157,9 +247,11 @@
     descriptionClass="cinder-markdown-field-description"
     errorClass="cinder-markdown-field-error"
     descriptionId={context ? field.ownDescriptionId : undefined}
-    errorId={context ? field.ownErrorId : undefined}
+    errorId={field.ownErrorId ?? requiredErrorId}
     control={editorControl}
   />
+{:else}
+  {@render editorControl()}
 {/if}
 
 <style>

@@ -88,6 +88,8 @@ export interface EditorConfig {
   changeDebounceMs?: number;
   /** Callback when content changes (debounced) */
   onchange?: (markdown: string) => void;
+  /** Called as each edit made in the editor lands, before the debounced `onchange` reports it */
+  ondocumentedit?: () => void;
   /** Callback when selection changes */
   onselectionchange?: (selection: EditorSelection | null) => void;
   /** Callback when link keyboard shortcut (Mod-k) is pressed */
@@ -277,6 +279,8 @@ export interface EditorAttachmentOptions {
   onready?: (state: EditorState) => void;
   /** Called when document changes (debounced) */
   onchange?: (markdown: string) => void;
+  /** Called as each edit made in the editor lands, before `onchange` reports it */
+  ondocumentedit?: () => void;
   /** Called when selection changes */
   onselectionchange?: (selection: EditorSelection | null) => void;
   /** Called when link keyboard shortcut (Mod-k) is pressed */

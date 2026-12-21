@@ -343,6 +343,7 @@ function configureView(
   ariaLabel: string | undefined,
   setPendingInternalChange: (pending: boolean) => void,
   noteTransaction: (transaction: Parameters<EditorState['view']['dispatch']>[0]) => void,
+  ondocumentedit: EditorConfig['ondocumentedit'],
 ): void {
   const dispatchTransaction = view.props.dispatchTransaction;
   view.setProps({
@@ -352,6 +353,8 @@ function configureView(
       noteTransaction(transaction);
       if (transaction.docChanged && !isDestroyed() && !isExternalUpdate()) {
         setPendingInternalChange(true);
+        // Heading-id upkeep changes the document outside history and is no one's edit.
+        if (transaction.getMeta('addToHistory') !== false) ondocumentedit?.();
       }
     },
   });
@@ -526,6 +529,7 @@ export async function createEditor(
       hasPendingInternalChange = pending;
     },
     (transaction) => versions.noteTransaction(transaction),
+    config.ondocumentedit,
   );
 
   function cancelPendingChange(): void {
