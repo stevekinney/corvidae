@@ -226,7 +226,8 @@ describe('the account workflow composed with discovery and admission', () => {
     await context.signIn();
     const { result: pending } = await context.parkedRead();
     context.provider.respond(catalogAnswer);
-    expect((await pending).ok).toBe(true);
+    const read = await pending;
+    expect(read.ok).toBe(true);
     expect(context.cache.entries()).toHaveLength(1);
     await context.account.signOut();
     await context.bridge.settled();
@@ -252,7 +253,8 @@ describe('the account workflow composed with discovery and admission', () => {
     const context = await setup();
     await context.signIn();
     const { admit, reads } = await admissionOver(context);
-    expect((await admit()).ok).toBe(true);
+    const first = await admit();
+    expect(first.ok).toBe(true);
     expect(reads).toHaveLength(1);
     context.facts.revoked = true;
     const refused = await admit();
@@ -312,7 +314,8 @@ describe('the account workflow composed with discovery and admission', () => {
     }).admit(connection, exampleAdmissionRequest(connection, { principal: 'someone-else' }));
     expect(other.ok).toBe(false);
     expect(reads).toEqual([]);
-    expect((await admit()).ok).toBe(true);
+    const own = await admit();
+    expect(own.ok).toBe(true);
   });
 
   it('answers null for a connection the host does not hold', async () => {

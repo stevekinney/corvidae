@@ -131,7 +131,7 @@ export function createChatgptAccountBridge(
     },
     withdraw: advance,
     async settled() {
-      while (advances.size > 0) await Promise.allSettled([...advances]);
+      while (advances.size > 0) await Promise.allSettled(advances);
     },
     discoveryAuthority(account) {
       return {
