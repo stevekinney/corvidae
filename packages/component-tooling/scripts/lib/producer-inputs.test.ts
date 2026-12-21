@@ -30,6 +30,18 @@ test('cached discovery rejects symlink ancestors and observes absent paths', () 
   expect(lookup('nested/missing/child').exists).toBe(false);
   expect(() => lookup('link/file')).toThrow();
   expect(() => lookup('../outside')).toThrow();
+  for (const invalid of [
+    'nested/../file',
+    'nested/./file',
+    'nested//file',
+    'nested/',
+    'nested\\file',
+    '/nested/file',
+    'C:outside',
+  ]) {
+    expect(() => lookup(invalid)).toThrow();
+  }
+  expect(() => lookup('nested/file/child')).toThrow();
 });
 
 test('discovery paths cannot escape through a symlink or traversal', () => {

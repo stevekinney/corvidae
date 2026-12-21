@@ -45,44 +45,48 @@ const ignoredDirectories = new Set([
 
 /** Resolve recorded paths using one directory listing per parent for this validation. */
 export function createDiscoveryResolver(root: string) {
+  const absoluteRoot = resolve(root);
   const directories = new Map<string, Map<string, Dirent>>();
   const resolved = new Map<string, { path: string; exists: boolean; entry: Dirent | undefined }>();
-  const list = (path: string) => {
-    let entries = directories.get(path);
+  const absolute = (name: string) => join(absoluteRoot, ...name.split('/'));
+  const list = (name: string) => {
+    let entries = directories.get(name);
     if (!entries) {
       entries = new Map(
-        readdirSync(path, { withFileTypes: true }).map((entry) => [entry.name, entry]),
+        readdirSync(name ? (resolved.get(name)?.path ?? absolute(name)) : absoluteRoot, {
+          withFileTypes: true,
+        }).map((entry) => [entry.name, entry]),
       );
-      directories.set(path, entries);
+      directories.set(name, entries);
     }
     return entries;
   };
   const lookup = (name: string): { path: string; exists: boolean; entry: Dirent | undefined } => {
-    if (typeof name !== 'string' || !name || isAbsolute(name))
+    if (
+      typeof name !== 'string' ||
+      !name ||
+      isAbsolute(name) ||
+      /^[a-z]:/i.test(name) ||
+      /\\|\0|(^|\/)\.{1,2}(\/|$)|(^\/|\/$|\/\/)/.test(name)
+    )
       throw new Error('Invalid discovery path');
-    const path = resolve(root, name);
-    const rel = relative(root, path);
-    if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || rel.split(sep).join('/') !== name)
-      throw new Error('Invalid discovery path');
-    let parent = root;
-    let present = true;
-    let entry: Dirent | undefined;
-    for (const part of rel.split(sep)) {
-      const current = join(parent, part);
-      let item = resolved.get(current);
-      if (!item) {
-        entry = present ? list(parent).get(part) : undefined;
-        if (entry?.isSymbolicLink()) throw new Error('Discovery path contains a symlink');
-        item = { path: current, exists: entry !== undefined, entry };
-        resolved.set(current, item);
-      }
-      if (parent !== root && present && !resolved.get(parent)?.entry?.isDirectory())
-        throw new Error('Invalid discovery parent');
-      present = item.exists;
-      entry = item.entry;
-      parent = current;
-    }
-    return { path, exists: present, entry };
+    const cached = resolved.get(name);
+    if (cached) return cached;
+    const separator = name.lastIndexOf('/');
+    const parentName = separator < 0 ? '' : name.slice(0, separator);
+    const parent = parentName ? lookup(parentName) : undefined;
+    if (parent?.exists && !parent.entry?.isDirectory()) throw new Error('Invalid discovery parent');
+    const entry =
+      !parent || parent.exists ? list(parentName).get(name.slice(separator + 1)) : undefined;
+    if (entry?.isSymbolicLink()) throw new Error('Discovery path contains a symlink');
+    const parentPath = parent?.path ?? absoluteRoot;
+    const item = {
+      path: `${parentPath}${parentPath.endsWith(sep) ? '' : sep}${name.slice(separator + 1)}`,
+      exists: entry !== undefined,
+      entry,
+    };
+    resolved.set(name, item);
+    return item;
   };
   return { lookup, list };
 }
@@ -105,38 +109,40 @@ export async function producerDiscoveryFresh(
       if (resolver.lookup(entry.path).exists !== entry.exists) return false;
     }
     const scanned = new Map<string, string[]>();
-    const scan = (path: string): string[] => {
-      const cached = scanned.get(path);
+    const scan = (name: string): string[] => {
+      const cached = scanned.get(name);
       if (cached) return cached;
       const found: string[] = [];
-      for (const entry of resolver.list(path).values()) {
-        const child = join(path, entry.name);
+      for (const entry of resolver.list(name).values()) {
+        if (entry.name.includes('\\')) throw new Error('Invalid discovery entry');
+        const child = `${name}/${entry.name}`;
         if (entry.isSymbolicLink()) throw new Error('Discovery directory contains a symlink');
         if (entry.isDirectory()) {
           if (!ignoredDirectories.has(entry.name)) found.push(...scan(child));
         } else if (entry.isFile()) found.push(child);
         else throw new Error('Unsupported discovery entry');
       }
-      scanned.set(path, found);
+      scanned.set(name, found);
       return found;
     };
     const matches = await Promise.all(
       discovery.directories.map(async ({ path: name, members }) => {
-        const { path, exists, entry } = resolver.lookup(name);
+        const { exists, entry } = resolver.lookup(name);
         let found: string[] = [];
         if (exists) {
           if (name.endsWith('/.metadata')) {
-            found = [...resolver.list(path).values()].map((child) => {
+            found = [...resolver.list(name).values()].map((child) => {
               if (child.isSymbolicLink()) throw new Error('Discovery directory contains a symlink');
-              return join(path, child.name);
+              if (child.name.includes('\\')) throw new Error('Invalid discovery entry');
+              return `${name}/${child.name}`;
             });
           } else if (!entry?.isDirectory()) {
-            found = [path];
+            found = [name];
           } else {
-            found = scan(path);
+            found = scan(name);
           }
         }
-        const actual = found.map((item) => relative(root, item).split(sep).join('/')).toSorted();
+        const actual = found.toSorted();
         return JSON.stringify(actual) === JSON.stringify(members);
       }),
     );
