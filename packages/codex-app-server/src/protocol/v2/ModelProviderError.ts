@@ -5,7 +5,4 @@
 /**
  * Structured JSON-RPC error data. Unknown errors must retain the client's normal fallback.
  */
-export type ModelProviderError =
-  | { type: 'modelProviderMismatch'; modelProvider: string; currentModelProvider: string }
-  | { type: 'modelProviderNotConfigured'; modelProvider: string }
-  | { type: 'modelProviderPolicyConflict'; modelProvider: string; requiredModelProvider: string };
+export type ModelProviderError = { "type": "modelProviderMismatch", modelProvider: string, currentModelProvider: string, } | { "type": "modelProviderNotConfigured", modelProvider: string, } | { "type": "modelProviderPolicyConflict", modelProvider: string, requiredModelProvider: string, };

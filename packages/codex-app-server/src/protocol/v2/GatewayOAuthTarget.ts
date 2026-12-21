@@ -5,4 +5,4 @@
 /**
  * An explicit service to authorize instead of the selected model provider.
  */
-export type GatewayOAuthTarget = { kind: 'configServer' };
+export type GatewayOAuthTarget = { "kind": "configServer" };

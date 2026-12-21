@@ -6,8 +6,7 @@
  * Read credential readiness for a configured provider without starting browser login.
  */
 export type GatewayOAuthReadParams = {
-  /**
-   * Defaults to the current provider when omitted.
-   */
-  modelProvider?: string | null;
-};
+/**
+ * Defaults to the current provider when omitted.
+ */
+modelProvider?: string | null, };
