@@ -23,12 +23,15 @@ import type {
   StreamingHandle,
 } from '@lostgradient/operative/provider-kit';
 import {
+  isProviderContractError,
   ProviderError,
   ProviderStopError,
   ToolCallParseError,
+  withBackendDescriptors,
 } from '@lostgradient/operative/provider-kit';
 
-import { isOpenAIOutputLimitError } from './openai-errors.ts';
+import { openAIResponsesRows } from './openai-catalog.ts';
+import { isOpenAIOutputLimitError, OpenAIOutputLimitError } from './openai-errors.ts';
 import type { OpenAIPlanErrorKind } from './openai-plan.ts';
 import { isOpenAIPlanError, listOpenAIPlanModels, OPENAI_PLAN_BASE_URL } from './openai-plan.ts';
 import type {
@@ -236,6 +239,42 @@ function stopOf(
 }
 
 /**
+ * The same class of model-side error, rebuilt from the sanitized detail alone: no vendor text, no
+ * raw arguments and no cause. It is what a model-side ending becomes when the original held a
+ * credential, and it is still the class the agent loop's retry guards recognize.
+ */
+function withoutText(error: unknown, detail: OpenAIConnectionFailureDetail): Error {
+  // The shared stop reports its count; an output limit says only whether a tool call was cut.
+  const toolCallCount =
+    detail.toolCallCount ??
+    (isProviderContractError(error) && error.blockType === 'tool_call' ? 1 : 0);
+  if (isOpenAIOutputLimitError(error)) {
+    return new OpenAIOutputLimitError({
+      usage: detail.usage,
+      responseId: detail.responseId,
+      toolCallCount,
+    });
+  }
+  if (error instanceof ProviderStopError) {
+    return new ProviderStopError({
+      provider: 'openai',
+      stop: error.stop,
+      rawStop: undefined,
+      usage: detail.usage,
+      toolCallCount,
+    });
+  }
+  return new ToolCallParseError({
+    provider: 'openai',
+    toolName: 'unknown',
+    toolCallId: undefined,
+    rawArguments: '',
+    cause: undefined,
+    usage: detail.usage,
+  });
+}
+
+/**
  * What a call to the connection throws. The message is fixed, and no field, cause or detail holds a
  * credential. It is never retryable: a retry is a new request, and the host decides whether a new
  * selection allows one.
@@ -243,10 +282,9 @@ function stopOf(
 export class OpenAIConnectionError extends ProviderError {
   /**
    * The host admission's reason when it refused the call, `provider-failure` when the call ran and
-   * failed, `cancelled`, or `model-stop`. A model's own ending (a limit, a filter, a refusal,
-   * arguments that do not parse) is rethrown as the provider's own error, so the agent loop's retry
-   * guards still recognize it; it is this error with reason `model-stop` only when that error
-   * itself held a credential. Nothing is recorded for it.
+   * failed, or `cancelled`. A model's own ending (a limit, a filter, a refusal, arguments that do
+   * not parse) is never this error: it is the provider's own error class, so the agent loop's
+   * retry guards still recognize it, rebuilt without its text when that held a credential.
    */
   readonly reason: OpenAIConnectionErrorReason;
   /** The code the failure was recorded under, when the call ran and failed. */
@@ -475,6 +513,10 @@ function snapshotModelOptions(options: OpenAIConnectionModelOptions): OpenAIConn
   }
   if (options.requestMetadata !== undefined)
     copy['requestMetadata'] = { ...options.requestMetadata };
+  // The format and its nested schema are the caller's: copy them deep, own data properties only.
+  if (options.responseFormat !== undefined) {
+    copy['responseFormat'] = structuredClone(options.responseFormat);
+  }
   const { toolChoice } = options;
   if (typeof toolChoice === 'object' && toolChoice !== null) copy['toolChoice'] = { ...toolChoice };
   return copy as unknown as OpenAIConnectionModelOptions;
@@ -582,9 +624,8 @@ export function createOpenAIResponsesConnection<
     | { readonly kind: 'cancelled' }
     | {
         readonly kind: 'model-stop';
-        /** The provider's own error, unless it held a credential. */
-        readonly error: unknown;
-        readonly detail: OpenAIConnectionFailureDetail;
+        /** The provider's own error, or its rebuilt twin when it held a credential. */
+        readonly error: Error;
       };
 
   async function turn(context: GenerateContext, invoke: Invocation): Promise<GenerateResponse> {
@@ -610,8 +651,7 @@ export function createOpenAIResponsesConnection<
         if (stopped !== undefined && MODEL_SIDE_STOPS.has(stopped.stop)) {
           return {
             kind: 'model-stop',
-            error: carriesSecret(error, secrets) ? undefined : error,
-            detail: captured,
+            error: carriesSecret(error, secrets) ? withoutText(error, captured) : (error as Error),
           };
         }
         throw new RecordedFailure(
@@ -632,18 +672,15 @@ export function createOpenAIResponsesConnection<
     if (value.kind === 'cancelled') throw new OpenAIConnectionError({ reason: 'cancelled' });
     if (value.kind === 'model-stop') {
       // The provider's own error class, so the loop's guards that a retry would reproduce it
-      // (`isProviderContractError`, `isToolCallParseError`) still hold. The wrapper only stands in
-      // for an error that held a credential.
-      throw (
-        value.error ?? new OpenAIConnectionError({ reason: 'model-stop', detail: value.detail })
-      );
+      // (`isProviderContractError`, `isToolCallParseError`) still hold.
+      throw value.error;
     }
     return value.response;
   }
 
   function generate(modelOptions: OpenAIConnectionModelOptions): GenerateFunction {
     const snapshot = snapshotModelOptions(modelOptions);
-    return (context) =>
+    const generate: GenerateFunction = (context) =>
       turn(context, (client, token) =>
         mode === 'plan'
           ? createOpenAIResponsesProvider({
@@ -656,11 +693,14 @@ export function createOpenAIResponsesConnection<
               client,
             } as OpenAIResponsesProviderOptions)(context),
       );
+    return withBackendDescriptors(generate, descriptorsOf(snapshot.model));
   }
 
   function stream(modelOptions: OpenAIConnectionModelOptions): StreamingGenerateFunction {
     const snapshot = snapshotModelOptions(modelOptions);
-    return (context: GenerateContext & { streaming: StreamingHandle }) =>
+    const streaming: StreamingGenerateFunction = (
+      context: GenerateContext & { streaming: StreamingHandle },
+    ) =>
       turn(context, (client, token) =>
         createOpenAIResponsesProviderStream({
           ...snapshot,
@@ -668,6 +708,18 @@ export function createOpenAIResponsesConnection<
           ...(mode === 'plan' ? { token: () => token } : {}),
         })(context),
       );
+    return withBackendDescriptors(streaming, descriptorsOf(snapshot.model));
+  }
+
+  /**
+   * The catalog rows of the selected model on this connection's endpoint, for media admission. An
+   * endpoint other than OpenAI's own marks the rows ambiguous, as it does for the bare provider.
+   */
+  function descriptorsOf(model: string) {
+    const custom = baseURL === OPENAI_API_KEY_BASE_URL ? undefined : baseURL;
+    return openAIResponsesRows({ baseURL: custom }).filter(
+      (descriptor) => descriptor.model === model,
+    );
   }
 
   function discoveryProvider(): ConnectionDiscoveryProvider<Connection> {

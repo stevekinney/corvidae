@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 
 import { createTool, createToolbox } from 'armorer';
+import { Conversation } from 'conversationalist';
 import { z } from 'zod';
 
 import {
@@ -30,6 +31,7 @@ import {
   isProviderContractError,
   isToolCallParseError,
   ProviderStopError,
+  readBackendDescriptors,
   shouldRetryProviderError,
   ToolCallParseError,
   type AbnormalProviderStop,
@@ -1535,7 +1537,14 @@ describe('AC2: where a model-side ending stops and a payer failure begins', () =
   }
 
   const holdingATokenOf = (host: Host) => host.state.token ?? '';
-  const secretCarriers: ReadonlyArray<readonly [string, (token: string) => Error]> = [
+  const secretCarriers: ReadonlyArray<
+    readonly [
+      name: string,
+      make: (token: string) => Error,
+      parses: boolean,
+      expected: Record<string, unknown>,
+    ]
+  > = [
     [
       'its message',
       (token) =>
@@ -1543,10 +1552,12 @@ describe('AC2: where a model-side ending stops and a payer failure begins', () =
           provider: 'openai',
           stop: 'refusal',
           rawStop: undefined,
-          usage: undefined,
-          toolCallCount: 0,
+          usage: USAGE,
+          toolCallCount: 2,
           detail: `The model said: ${token}`,
         }),
+      false,
+      { stop: 'refusal', toolCallCount: 2 },
     ],
     [
       'a field its message leaves out',
@@ -1557,26 +1568,44 @@ describe('AC2: where a model-side ending stops and a payer failure begins', () =
           toolCallId: 'call_1',
           rawArguments: `{"key": "${token}"`,
           cause: undefined,
+          usage: USAGE,
         }),
+      true,
+      {},
     ],
     [
       'its cause',
-      (token) => Object.assign(stopped('refusal'), { cause: new Error(`upstream said ${token}`) }),
+      (token) =>
+        Object.assign(
+          new OpenAIOutputLimitError({ usage: USAGE, responseId: 'resp_1', toolCallCount: 1 }),
+          { cause: new Error(`upstream said ${token}`) },
+        ),
+      false,
+      { blockType: 'tool_call', responseId: 'resp_1' },
+    ],
+    [
+      'its response identifier',
+      (token) => new OpenAIOutputLimitError({ usage: USAGE, responseId: token, toolCallCount: 0 }),
+      false,
+      { blockType: 'text', responseId: undefined },
     ],
   ];
-  for (const [name, make] of secretCarriers) {
-    it(`stands a fixed error in for a model-side ending that holds the token in ${name}`, async () => {
+  for (const [name, make, parses, expected] of secretCarriers) {
+    it(`rebuilds a model-side ending that holds the token in ${name} as its own class, without the text`, async () => {
       const world = createWorld();
       world.serve(PLAN_BASE_URL, [{ text: 'never' }]);
       const host = createHost({ mode: 'plan' });
-      const { toolbox } = throwOnce(() => make(holdingATokenOf(host)));
+      const { toolbox, thrown } = throwOnce(() => make(holdingATokenOf(host)));
 
-      const error = failed(
-        await outcome(open(host, world).generate({ model: 'gpt-5' })(context({ toolbox }))),
+      const error = await rejectionOf(
+        open(host, world).generate({ model: 'gpt-5' })(context({ toolbox })),
       );
 
-      expect(error.reason).toBe('model-stop');
-      expect(error.failure).toBeUndefined();
+      expect(error).not.toBe(thrown());
+      expect(error).not.toBeInstanceOf(OpenAIConnectionError);
+      // Still what the loop's retry guards recognize.
+      expect(parses ? isToolCallParseError(error) : isProviderContractError(error)).toBe(true);
+      expect(error).toMatchObject({ usage: USAGE, ...expected });
       expect(serialize(error)).not.toContain(PLAN_TOKEN);
       expect(serialize(error)).not.toContain('SECRET');
       expect(host.failures.reports).toEqual([]);
@@ -1711,6 +1740,140 @@ describe('AC2: an API key keeps its results, whole and streamed', () => {
         shape === 'streamed' ? true : undefined,
       );
     });
+  }
+});
+
+describe('AC2: the functions it returns carry what the loop reads from a provider', () => {
+  const image = {
+    type: 'image',
+    mimeType: 'image/png',
+    source: { kind: 'inline', data: 'QUJD', encoding: 'base64' },
+  } as const;
+
+  for (const mode of ['plan', 'api-key'] as const) {
+    for (const shape of ['whole', 'streamed'] as const) {
+      it(`runs an image through an agent with no custom estimator, ${mode} ${shape}`, async () => {
+        const world = createWorld();
+        const base = mode === 'plan' ? PLAN_BASE_URL : KEY_BASE_URL;
+        world.serve(base, [{ text: 'seen' }]);
+        const host = createHost({ mode });
+        const connection = open(host, world);
+        const model = { model: 'gpt-4o' };
+        const conversation = new Conversation();
+        conversation.appendUserMessage([image]);
+        const agent = createAgent({
+          generate:
+            shape === 'whole'
+              ? connection.generate(model)
+              : withStreaming(connection.stream(model)),
+        });
+
+        const result = await agent.run({ conversation: conversation.current }).result();
+
+        expect(result.error).toBeUndefined();
+        expect(result.content).toBe('seen');
+        expect(world.count(base)).toBe(1);
+      });
+    }
+
+    it(`describes the selected model on the connection's endpoint, whole and streamed, ${mode}`, () => {
+      const host = createHost({ mode });
+      const connection = open(host, createWorld());
+
+      for (const generate of [
+        connection.generate({ model: 'gpt-4o' }),
+        connection.stream({ model: 'gpt-4o' }),
+      ]) {
+        const descriptors = readBackendDescriptors(generate);
+        expect(descriptors.map((descriptor) => [descriptor.provider, descriptor.model])).toEqual([
+          ['openai-responses', 'gpt-4o'],
+        ]);
+        expect(descriptors[0]?.endpoint).toBe('responses');
+        expect(descriptors[0]?.endpointAmbiguous).toBe(true);
+      }
+    });
+
+    it(`does not call OpenAI's own endpoint ambiguous, ${mode}`, () => {
+      const host = createHost({ mode });
+      const connection = createOpenAIResponsesConnection({
+        admission: host.admission,
+        connection: host.connection,
+        request: host.request,
+        fetch: createWorld().fetch,
+      });
+
+      const descriptors = readBackendDescriptors(connection.generate({ model: 'gpt-4o' }));
+
+      expect(descriptors.map((descriptor) => descriptor.endpointAmbiguous)).toEqual([false]);
+    });
+  }
+});
+
+describe('AC2: a response format is read once, when the model call is made', () => {
+  for (const shape of ['whole', 'streamed'] as const) {
+    it(`sends the schema the caller gave, however it changes during admission, ${shape}`, async () => {
+      const world = createWorld();
+      world.serve(KEY_BASE_URL, [{ text: '{}' }]);
+      const host = createHost({ mode: 'api-key' });
+      const schema = { type: 'object', properties: { answer: { type: 'string' } } };
+      const responseFormat = { type: 'json_schema' as const, name: 'answer', schema };
+      const connection = open(host, world);
+      const options = { model: 'gpt-4o', responseFormat };
+      // The admission barrier: the caller edits the format and the nested schema there.
+      const toolbox = movingToolbox(() => {
+        responseFormat.name = 'changed';
+        schema.properties.answer = { type: 'number' };
+        (schema as Record<string, unknown>)['required'] = ['changed'];
+      });
+
+      await (shape === 'whole'
+        ? connection.generate(options)(context({ toolbox }))
+        : connection.stream(options)(streamingContext({ toolbox })));
+
+      const sent = world.requestsAt(KEY_BASE_URL)[0]?.body['text'];
+      expect(sent).toEqual({
+        format: {
+          type: 'json_schema',
+          name: 'answer',
+          schema: { type: 'object', properties: { answer: { type: 'string' } } },
+          strict: expect.anything(),
+        },
+      });
+    });
+  }
+});
+
+describe('AC2: a model-side ending that held a credential is still never retried', () => {
+  const holdingTheToken: ReadonlyArray<readonly [string, ResponsesScript]> = [
+    ['a refusal', { refusal: `I will not say ${PLAN_TOKEN}` }],
+    [
+      'tool arguments that do not parse',
+      { calls: [{ ...CALL, arguments: `{"key": ${PLAN_TOKEN}}` }] },
+    ],
+  ];
+  for (const [name, script] of holdingTheToken) {
+    for (const shape of ['whole', 'streamed'] as const) {
+      it(`sends one request for ${name} under two attempts, ${shape}`, async () => {
+        const world = createWorld();
+        world.serve(PLAN_BASE_URL, [script, script]);
+        const host = createHost({ mode: 'plan' });
+        const connection = open(host, world);
+        const agent = createAgent({
+          generate:
+            shape === 'whole'
+              ? connection.generate({ model: 'gpt-5' })
+              : withStreaming(connection.stream({ model: 'gpt-5' })),
+          retry: { attempts: 2 },
+        });
+
+        const result = await agent.run('Hi').result();
+
+        expect(result.finishReason).toBe('error');
+        expect(world.count(PLAN_BASE_URL)).toBe(1);
+        expect(host.failures.reports).toEqual([]);
+        expect(serialize(result.error)).not.toContain(PLAN_TOKEN);
+      });
+    }
   }
 });
 
