@@ -583,12 +583,17 @@ describe('a home with a granted plan and an API key', () => {
     expect(world.key.requests).toEqual([]);
     // The same account, not a second one: no new registration, one record per name, plus the
     // host's own record of the choice.
-    // The older records are byte for byte what they were: the new ones sit beside them.
+    // The older tokens are gone: each record a sealed one superseded is emptied, so an older build
+    // reads no account. The host record, which nothing superseded, is byte for byte what it was.
     expect(await recordNames(world.directory)).toEqual(PRE_UPGRADE_RECORDS);
-    for (const name of PRE_UPGRADE_RECORDS)
-      expect(await readFile(join(world.directory, 'secrets', name), 'utf8')).toBe(
-        exported.get(`secrets/${name}`) ?? '',
+    for (const storeKey of [STORE_KEYS.pointer, STORE_KEYS.account])
+      expect(await readFile(join(world.directory, 'secrets', secretNameOf(storeKey)), 'utf8')).toBe(
+        '',
       );
+    const hostName = secretNameOf(STORE_KEYS.host);
+    expect(await readFile(join(world.directory, 'secrets', hostName), 'utf8')).toBe(
+      exported.get(`secrets/${hostName}`) ?? '',
+    );
     expect(await sealedNames(world.directory)).toEqual(
       [
         REGISTRY_NAME,

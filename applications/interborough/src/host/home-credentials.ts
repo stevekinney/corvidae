@@ -14,6 +14,12 @@
  *   this build, so nothing in this process writes under `chatgpt-sign-in-*` again. Another build
  *   cannot write meanwhile, because it would need the lock this process holds.
  *
+ * An older record stays as it is until a sealed record supersedes it. Then it is removed, so an
+ * older build reads neither a retired refresh token nor a signed-out account. Removing means what
+ * the older store meant by it: the unbound secret file is emptied, and a bound secret is published
+ * empty. Bungalow has no way to delete a published version, so a bound home keeps the old sealed
+ * text in `.managed-secrets/versions/`, which no build reads.
+ *
  * @module home-credentials
  */
 
@@ -32,10 +38,19 @@ import {
   type ConnectionRegistry,
 } from '@lostgradient/model-connections/sign-in-store';
 
+import { createWorkspaceSecrets, type SecretHome } from './workspace-secrets.ts';
+
+/** The raw keys an older record of this home can be under, beside the signed-in client's. */
+const ACCOUNT_POINTER_KEY = 'chatgpt-account';
+const OLDER_RECORD_KEYS = [ACCOUNT_POINTER_KEY, 'chatgpt-sign-in-host', 'eligibility-state'];
+
+/** How many times a removal that lost the configuration to another write is tried. */
+const REMOVAL_ATTEMPTS = 3;
+
 /** What {@link createHomeCredentials} reads. */
 export type HomeCredentialsOptions = {
   /** The open home. */
-  readonly bungalow: BungalowCredentialHome & { readonly workspaceId: string };
+  readonly bungalow: BungalowCredentialHome & SecretHome;
   /** The installation's answer keys: the current one seals, a retired one only opens. */
   readonly keys: AnswerEncryptionKeys;
   /** The home's one owner: every record is bound to it. */
@@ -52,7 +67,30 @@ export type HomeCredentials = {
   readonly signInStore: SealedCredentialStore;
   /** The registry of the home's stable connection identifiers. */
   readonly registry: ConnectionRegistry;
+  /**
+   * Removes every older record a sealed one supersedes, the pointer's client included. It repairs
+   * a removal that was interrupted, and rejects when an older record is still readable.
+   */
+  removeSupersededRecords(): Promise<void>;
 };
+
+/** Empties one older secret the way the older store removed it, and confirms it reads as gone. */
+function olderRecordRemover(bungalow: HomeCredentialsOptions['bungalow']) {
+  const secrets = createWorkspaceSecrets(bungalow);
+  return async (name: string): Promise<void> => {
+    const file = await bungalow.deploymentSecrets.read(name);
+    if (file !== undefined && file !== '') await bungalow.deploymentSecrets.write(name, '');
+    for (let attempt = 1; (await secrets.read(name)) !== undefined; attempt += 1) {
+      if ((await secrets.read(name)) === '') return;
+      try {
+        await secrets.write(name, '');
+      } catch (error) {
+        // The configuration moved under the publication: read it again.
+        if (attempt >= REMOVAL_ATTEMPTS) throw error;
+      }
+    }
+  };
+}
 
 /** Binds the sealed credentials to an open home. */
 export function createHomeCredentials(options: HomeCredentialsOptions): HomeCredentials {
@@ -65,15 +103,33 @@ export function createHomeCredentials(options: HomeCredentialsOptions): HomeCred
     exclusiveHomeLock: bungalow.capabilities.personalMachine,
   });
   const now = options.now === undefined ? {} : { now: options.now };
+  const signInStore = createSignInCredentialStore({
+    records,
+    keys,
+    workspaceId,
+    ownerId,
+    legacy: {
+      read: createBungalowLegacyTextReader(bungalow),
+      writerQuiesced: true,
+      remove: olderRecordRemover(bungalow),
+    },
+    ...now,
+  });
   return {
-    signInStore: createSignInCredentialStore({
-      records,
-      keys,
-      workspaceId,
-      ownerId,
-      legacy: { read: createBungalowLegacyTextReader(bungalow), writerQuiesced: true },
-      ...now,
-    }),
+    signInStore,
+    async removeSupersededRecords() {
+      const pointer = (await signInStore.read(ACCOUNT_POINTER_KEY))?.value;
+      const client: unknown =
+        typeof pointer === 'object' && pointer !== null && Object.hasOwn(pointer, 'clientId')
+          ? Reflect.get(pointer, 'clientId')
+          : undefined;
+      // The tokens first: an interrupted run leaves the pointer to find them by again.
+      const keysToRemove =
+        typeof client === 'string' && client !== ''
+          ? [client, ...OLDER_RECORD_KEYS]
+          : OLDER_RECORD_KEYS;
+      for (const key of keysToRemove) await signInStore.removeSupersededLegacy(key);
+    },
     registry: createConnectionRegistry({
       store: createSealedCredentialStore({ records, keys, workspaceId, ...now }),
       workspaceId,

@@ -19,7 +19,7 @@
  *
  * Every slot has its own legacy source: the application's older record under the same raw key, which
  * is read while the slot has no record of its own and preserved, untouched, until a write the host
- * has attested is fenced (`writerQuiesced`). A slot never seen before (the client identifier the
+ * has attested is fenced (`writerQuiesced`); once that write is durable the older record is removed. A slot never seen before (the client identifier the
  * pointer names) gets its legacy lookup when it is first read, so nothing is read ahead of need.
  * Each slot is its own compare-and-set, so an interrupted run leaves every slot either on its old
  * record or on its new one, never half of either.
@@ -94,6 +94,8 @@ export type SignInCredentialStoreOptions = {
   readonly legacy?: {
     readonly read: (secretName: string) => Promise<string | undefined>;
     readonly writerQuiesced?: boolean;
+    /** Removes the older record a committed one superseded. See `LegacyCredentialAccess`. */
+    readonly remove?: (secretName: string) => Promise<void>;
   };
   readonly now?: () => number;
 };
@@ -110,6 +112,7 @@ export function createSignInCredentialStore(
   // Everything the caller passed is read once, here.
   const legacyRead = legacy?.read;
   const writerQuiesced = legacy?.writerQuiesced;
+  const legacyRemove = legacy?.remove;
   const slots = new Map<string, SealedCredentialStore>();
 
   function slotStore(rawKey: string): SealedCredentialStore {
@@ -130,6 +133,7 @@ export function createSignInCredentialStore(
                 connectionId,
                 legacyKey: rawKey,
                 ...(writerQuiesced === undefined ? {} : { writerQuiesced }),
+                ...(legacyRemove === undefined ? {} : { remove: legacyRemove }),
                 read: legacyRead,
               },
             }),
@@ -158,6 +162,8 @@ export function createSignInCredentialStore(
   return {
     read,
     write,
+    removeSupersededLegacy: (rawKey) =>
+      slotStore(rawKey).removeSupersededLegacy(signInStoreKeyOf(ownerId, workspaceId, rawKey)),
     // A pending sign-in is process memory in every slot store alike; one of them keeps them all.
     savePending: (state, value, expiresAt) =>
       slotStore('chatgpt-account').savePending(state, value, expiresAt),

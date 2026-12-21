@@ -110,7 +110,11 @@ function interruptible(fake: ReturnType<typeof createFakeRecordStore>) {
 
 async function storeOver(
   records: SealedRecordStore,
-  legacy?: { read(name: string): Promise<string | undefined>; writerQuiesced?: boolean },
+  legacy?: {
+    read(name: string): Promise<string | undefined>;
+    writerQuiesced?: boolean;
+    remove?: (name: string) => Promise<void>;
+  },
 ) {
   const keys = await oldFixtureKeys();
   return createSignInCredentialStore({
@@ -360,6 +364,107 @@ describe('older records, read from every slot', () => {
 
     expect(again).toEqual({ ok: false, reason: 'conflict' });
     expect(fake.texts()).toHaveLength(1);
+  });
+
+  /**
+   * A legacy source that can remove, emptying a text as the home does. A removal can be interrupted
+   * before or after it takes effect, once.
+   */
+  function removableSource(texts: Map<string, string>, sealed: () => number) {
+    const plan: { step: 'before' | 'after' | undefined } = { step: undefined };
+    const removals: Array<{ name: string; sealedRecords: number }> = [];
+    return {
+      ...legacySource(texts),
+      writerQuiesced: true,
+      plan,
+      removals,
+      async remove(name: string) {
+        const step = plan.step;
+        plan.step = undefined;
+        if (step === 'before') throw new Error('interrupted before the removal');
+        removals.push({ name, sealedRecords: sealed() });
+        texts.set(name, '');
+        if (step === 'after') throw new Error('interrupted after the removal');
+      },
+    };
+  }
+
+  test('removes the older record a write supersedes, only once the new one is durable', async () => {
+    const texts = await olderHome();
+    const before = new Map(texts);
+    const fake = createFakeRecordStore('versioned');
+    const source = removableSource(texts, () => fake.texts().length);
+    const store = await storeOver(fake.records, source);
+    const read = await store.read(ACCOUNT_RECORD.clientId);
+    const name = await legacyName(ACCOUNT_RECORD.clientId);
+
+    await store.write(ACCOUNT_RECORD.clientId, ACCOUNT_RECORD, read?.revision);
+
+    expect(source.removals).toEqual([{ name, sealedRecords: 1 }]);
+    // Only that record: the others have nothing that supersedes them.
+    expect(texts).toEqual(new Map(before).set(name, ''));
+    await store.removeSupersededLegacy('chatgpt-account');
+    expect(texts).toEqual(new Map(before).set(name, ''));
+  });
+
+  test('keeps the older record while the one that supersedes it cannot be opened', async () => {
+    const texts = await olderHome();
+    const before = new Map(texts);
+    const fake = createFakeRecordStore('versioned');
+    const source = removableSource(texts, () => fake.texts().length);
+    const store = await storeOver(fake.records, source);
+    await fake.records.write(
+      credentialSecretName(signInBindingOf(OWNER, WORKSPACE, ACCOUNT_RECORD.clientId)),
+      'not a sealed record',
+      null,
+    );
+
+    await store.removeSupersededLegacy(ACCOUNT_RECORD.clientId);
+
+    expect(texts).toEqual(before);
+  });
+
+  for (const step of ['before', 'after'] as const) {
+    test(`a removal interrupted ${step} it takes effect keeps the new record, and completes on retry`, async () => {
+      const texts = await olderHome();
+      const fake = createFakeRecordStore('versioned');
+      const source = removableSource(texts, () => fake.texts().length);
+      const store = await storeOver(fake.records, source);
+      const read = await store.read(ACCOUNT_RECORD.clientId);
+      const name = await legacyName(ACCOUNT_RECORD.clientId);
+      source.plan.step = step;
+
+      // The write is committed, so a removal that fails is not the write's failure.
+      const written = await store.write(ACCOUNT_RECORD.clientId, ACCOUNT_RECORD, read?.revision);
+
+      expect(written.ok).toBe(true);
+      expect(await valueAt(store, ACCOUNT_RECORD.clientId)).toEqual(ACCOUNT_RECORD);
+      source.plan.step = step === 'before' ? 'before' : undefined;
+      if (step === 'before')
+        await rejectionOf(store.removeSupersededLegacy(ACCOUNT_RECORD.clientId));
+      await store.removeSupersededLegacy(ACCOUNT_RECORD.clientId);
+      expect(texts.get(name)).toBe('');
+      expect(fake.texts()).toHaveLength(1);
+    });
+  }
+
+  test('a write interrupted after it commits leaves the older record for the next removal', async () => {
+    const texts = await olderHome();
+    const fake = createFakeRecordStore('versioned');
+    const interrupted = interruptible(fake);
+    const source = removableSource(texts, () => fake.texts().length);
+    const store = await storeOver(interrupted.records, source);
+    const read = await store.read(ACCOUNT_RECORD.clientId);
+    const name = await legacyName(ACCOUNT_RECORD.clientId);
+    interrupted.plan.step = 'after';
+    await rejectionOf(store.write(ACCOUNT_RECORD.clientId, ACCOUNT_RECORD, read?.revision));
+    expect(texts.get(name)).not.toBe('');
+
+    await (await storeOver(interrupted.records, source)).removeSupersededLegacy(
+      ACCOUNT_RECORD.clientId,
+    );
+
+    expect(texts.get(name)).toBe('');
   });
 
   test('refuses every write on a store that cannot commit one, before any mutation', async () => {

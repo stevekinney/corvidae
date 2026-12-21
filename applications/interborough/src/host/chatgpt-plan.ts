@@ -195,6 +195,11 @@ export type ChatgptPlanOptions = {
   /** Where the credential is kept: the sealed sign-in store of `@lostgradient/model-connections`. */
   readonly store: CredentialStore;
   /**
+   * Removes the older records the store's own now supersede, and rejects when one is still
+   * readable. A sign-out calls it and reports the failure.
+   */
+  readonly removeSupersededRecords?: () => Promise<void>;
+  /**
    * Whose account it is: the host's owner and the installation it runs in. Every read of the
    * host's authority names them, and the workflow refuses an answer that names others.
    */
@@ -1047,8 +1052,14 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       if (result.clearedLocally) {
         issue = undefined;
       }
-      await loadSession();
-      await queueChange();
+      try {
+        // An older build must not find the tokens of an account this one signed out: a removal
+        // that fails is the sign-out's failure, and signing out again tries it again.
+        if (result.clearedLocally) await options.removeSupersededRecords?.();
+      } finally {
+        await loadSession();
+        await queueChange();
+      }
       return result;
     },
     hostProviders() {

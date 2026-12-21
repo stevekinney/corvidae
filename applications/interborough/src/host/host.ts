@@ -1295,6 +1295,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const chatgptPlan = createChatgptPlan({
       available: localCredentialStorage,
       store: chatgptStore,
+      removeSupersededRecords: () => credentials.removeSupersededRecords(),
       scope: { owner: ANONYMOUS_LOCAL_OWNER, installation: bungalow.deploymentId },
       connectionId: planConnection.id,
       describeConnection: (revision) => credentials.registry.describe(planConnection, revision),
@@ -1493,6 +1494,13 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     };
     // A change to the sign-in (completed, signed out, no longer usable) reaches the catalog.
     chatgptPlan.attach(() => providers.reload());
+    // An older record a newer one superseded is removed, finishing a removal that was interrupted.
+    // It never keeps the host from starting: the next start and the next sign-out try again.
+    await credentials.removeSupersededRecords().catch(() => {
+      (options.warn ?? ((message) => console.warn(message)))(
+        'An older ChatGPT sign-in record could not be removed; it is tried again.',
+      );
+    });
     // When signed in, the plan's models are listed before the catalog is first built; signed out,
     // this makes no request. A failed list is not a reason to stop the host.
     await chatgptPlan.refresh();
