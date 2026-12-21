@@ -3914,6 +3914,26 @@
     gap: var(--cinder-space-2);
   }
 
+  /* On a narrow column the badge, the sentence and Continue no longer share one row: the sentence
+   * took the sliver between the badge and the button and wrapped to four lines (COR-3317). The
+   * notice stacks, the sentence wraps across the whole column under the badge, and Continue keeps
+   * the inline end on its own row. */
+  @container weft-chat-route (max-width: 480px) {
+    .weft-chat-codex-stop {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: start;
+    }
+
+    .weft-chat-codex-stop__status {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: start;
+    }
+
+    .weft-chat-codex-stop > :global(button) {
+      justify-self: end;
+    }
+  }
+
   .weft-chat-live-follow-up {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);

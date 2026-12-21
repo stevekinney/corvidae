@@ -478,6 +478,40 @@ for (const width of [375, 1280]) {
   });
 }
 
+/**
+ * A Codex chat that ends at its stopped notice, scrolled to that notice (COR-3317, COR-3318). The
+ * title row stays fully below the top bar, because only the transcript scrolls; and on a phone the
+ * notice's sentence wraps across the column in at most two lines, with the whole sentence on screen.
+ */
+async function expectStoppedNoticeLayout(
+  page: Page,
+  retainedChanges: Locator,
+  continueTurn: Locator,
+): Promise<void> {
+  await retainedChanges.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await expect(retainedChanges).toBeInViewport({ ratio: 1 });
+  await expect(continueTurn).toBeInViewport({ ratio: 1 });
+  const { header, topbar, sentence } = await readBoxes(page, {
+    header: page.getByTestId('chat-header'),
+    topbar: page.locator('header.weft-shell-topbar'),
+    sentence: retainedChanges,
+  });
+  expect(header.y).toBeGreaterThanOrEqual(topbar.y + topbar.height - 0.5);
+  const viewport = page.viewportSize();
+  if (viewport !== null && viewport.width < 500) {
+    const lineHeight = await retainedChanges.evaluate(
+      (element) => {
+        const style = getComputedStyle(element);
+        // `line-height: normal` reads as no number: the roomiest ordinary line is 1.5 times the size.
+        return Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.5;
+      },
+    );
+    expect(lineHeight).toBeGreaterThan(0);
+    expect(sentence.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
+    expect(sentence.y + sentence.height).toBeLessThanOrEqual(viewport.height);
+  }
+}
+
 for (const width of [375, 1280]) {
   test(`uses a direct Codex agent in Chat at ${width} pixels`, async ({ page, request }) => {
     const prepared = await request.get(`${E2E_BARRIER_URL}/codex-chat/origin`);
@@ -668,15 +702,12 @@ for (const width of [375, 1280]) {
       expect(action.x).toBeGreaterThan(badge.x + badge.width);
       expect(Math.abs(action.y + action.height / 2 - badge.y - badge.height / 2)).toBeLessThan(1);
     }
+    await expectStoppedNoticeLayout(page, retainedChanges, continueTurn);
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex stopped',
       source: SOURCE,
-      ready: async () => {
-        await retainedChanges.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-        await expect(retainedChanges).toBeInViewport({ ratio: 1 });
-        await expect(continueTurn).toBeInViewport({ ratio: 1 });
-      },
+      ready: () => expectStoppedNoticeLayout(page, retainedChanges, continueTurn),
     });
     await continueTurn.click();
     await expect(transcript.getByText('ready', { exact: true })).toBeVisible();
