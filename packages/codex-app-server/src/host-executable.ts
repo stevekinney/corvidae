@@ -5,6 +5,7 @@ import { isAbsolute } from 'node:path';
 import { realTimers, type CodexTimers } from './connection.ts';
 import { defaultChildEnvironment } from './environment-configuration.ts';
 import { CodexHostUnavailableError } from './errors.ts';
+import { parseCodexVersionOutput } from './host-version-output.ts';
 import { PINNED_CODEX_VERSION } from './version.ts';
 
 /** What looking for an installed Codex found. Only `ready` may be started. */
@@ -36,13 +37,8 @@ export interface LocateCodexExecutableOptions {
   readonly isExecutable?: (executable: string) => Promise<boolean>;
 }
 
-/** The release in `codex --version`'s output (`codex-cli <version>`), or `undefined` for anything else. */
-export function parseCodexVersionOutput(output: string): string | undefined {
-  return /^codex-cli\s+(\d+\.\d+\.\d+[\w.+-]*)\s*$/u.exec(output)?.[1];
-}
-
 /** Runs `executable --version`, the only thing it ever executes, with no credential in its environment. */
-export function probeCodexVersion(
+function probeCodexVersion(
   executable: string,
   { timeoutMilliseconds = 3000, timers = realTimers }: CodexProbeOptions = {},
 ): Promise<string | undefined> {
@@ -67,7 +63,7 @@ export function probeCodexVersion(
   });
 }
 
-export interface CodexProbeOptions {
+interface CodexProbeOptions {
   /** How long `--version` may run before the child is killed. Defaults to 3000. */
   readonly timeoutMilliseconds?: number;
   /** The clock behind the limit. Defaults to real timers. */

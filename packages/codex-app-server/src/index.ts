@@ -28,14 +28,12 @@ export {
 } from './errors.ts';
 export { readCodexAccount, readCodexRateLimits } from './host-account.ts';
 export type { CodexReading } from './host-account.ts';
+export type { CodexBilling, CodexCatalogIdentity, CodexModelChoice } from './host-catalog-store.ts';
 export { createCodexModelCatalog } from './host-catalog.ts';
 export type {
-  CodexBilling,
-  CodexCatalogIdentity,
   CodexCatalogResult,
   CodexModelCatalog,
   CodexModelCatalogOptions,
-  CodexModelChoice,
   CodexModelSource,
 } from './host-catalog.ts';
 export { locateCodexExecutable, requirePinnedCodex } from './host-executable.ts';

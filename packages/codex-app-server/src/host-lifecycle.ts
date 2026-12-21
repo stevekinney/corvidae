@@ -3,7 +3,7 @@ import { resolve as resolvePath } from 'node:path';
 
 import type { ApprovalContext, CodexApprovalHandlers } from './approvals.ts';
 import { CodexHostUnavailableError } from './errors.ts';
-import type { CodexBilling, CodexCatalogIdentity } from './host-catalog.ts';
+import type { CodexBilling, CodexCatalogIdentity } from './host-catalog-store.ts';
 import { PINNED_CODEX_VERSION } from './version.ts';
 
 /** How a connection relates to the daemon in its home. */

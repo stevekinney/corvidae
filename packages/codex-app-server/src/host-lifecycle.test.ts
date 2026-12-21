@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import type { CodexApprovalHandlers, CommandExecutionRequestApprovalParams } from './approvals.ts';
 import { CodexHostUnavailableError } from './errors.ts';
-import type { CodexCatalogIdentity } from './host-catalog.ts';
+import type { CodexCatalogIdentity } from './host-catalog-store.ts';
 import {
   createCodexActiveTurns,
   createCodexHostLifecycle,

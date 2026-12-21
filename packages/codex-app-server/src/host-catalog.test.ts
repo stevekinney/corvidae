@@ -6,13 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
-  createCodexModelCatalog,
   createCodexModelStore,
   listCodexModels,
-  parseCodexModelCatalog,
   type CodexCatalogIdentity,
-  type CodexModelSource,
-} from './host-catalog.ts';
+} from './host-catalog-store.ts';
+import { createCodexModelCatalog, type CodexModelSource } from './host-catalog.ts';
 import type { ModelListResponse } from './protocol/v2/ModelListResponse.ts';
 import { PINNED_CODEX_VERSION } from './version.ts';
 
@@ -129,7 +127,6 @@ test('malformed, truncated and contradictory catalog files select nothing', asyn
   ];
   for (const variant of variants) {
     await writeFile(file, variant);
-    expect(parseCodexModelCatalog(variant)).toBeUndefined();
     expect(await store.read(identity)).toBeUndefined();
   }
   await rm(file);
@@ -387,8 +384,11 @@ test('a catalog of more models than the cap is ignored', async () => {
         displayName: `Model ${index}`,
       })),
     });
-  expect(parseCodexModelCatalog(withModels(1000))?.models).toHaveLength(1000);
-  expect(parseCodexModelCatalog(withModels(1001))).toBeUndefined();
+  const store = createCodexModelStore(file);
+  await writeFile(file, withModels(1000));
+  expect(await store.read(identity)).toHaveLength(1000);
+  await writeFile(file, withModels(1001));
+  expect(await store.read(identity)).toBeUndefined();
 });
 
 test('the caller changing its models or identity after write is called changes nothing that is saved', async () => {

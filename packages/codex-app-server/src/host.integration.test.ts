@@ -15,11 +15,8 @@ import type { CodexCredential } from './credential.ts';
 import { everythingShown, leaksPartOf } from './error-text.test-support.ts';
 import { CodexProcessExitedError } from './errors.ts';
 import { startFakeClient } from './fake-client.test-support.ts';
-import {
-  createCodexModelCatalog,
-  type CodexCatalogIdentity,
-  type CodexModelSource,
-} from './host-catalog.ts';
+import type { CodexCatalogIdentity } from './host-catalog-store.ts';
+import { createCodexModelCatalog, type CodexModelSource } from './host-catalog.ts';
 import { locateCodexExecutable, requirePinnedCodex } from './host-executable.ts';
 import { createCodexActiveTurns, createCodexHostLifecycle } from './host-lifecycle.ts';
 import { ManualTimers } from './manual-timers.test-support.ts';

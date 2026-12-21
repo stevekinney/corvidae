@@ -1,11 +1,8 @@
 import { expect, test } from 'bun:test';
 
 import { CodexHostUnavailableError } from './errors.ts';
-import {
-  locateCodexExecutable,
-  parseCodexVersionOutput,
-  requirePinnedCodex,
-} from './host-executable.ts';
+import { locateCodexExecutable, requirePinnedCodex } from './host-executable.ts';
+import { parseCodexVersionOutput } from './host-version-output.ts';
 import { PINNED_CODEX_VERSION } from './version.ts';
 
 function thrownBy(body: () => unknown): unknown {
