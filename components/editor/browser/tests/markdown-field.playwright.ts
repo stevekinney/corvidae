@@ -5,10 +5,28 @@
  * validation by itself, so happy-dom cannot answer any of those.
  */
 
-import type { ComponentEntry, Viewport } from '@lostgradient/testing';
+import {
+  prepareSvelteServerSource,
+  renderSvelteOnServer,
+  type ComponentEntry,
+  type Viewport,
+} from '@lostgradient/testing';
 import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
 import { fixtureEntry } from '@lostgradient/testing/playwright/editor-fixture';
 import type { Page } from '@playwright/test';
+import { resolve } from 'node:path';
+
+const fieldSource = resolve(
+  import.meta.dirname,
+  '../../src/lib/components/markdown-field/markdown-field.svelte',
+);
+
+// The server render runs in a child process that compiles Svelte for development unless NODE_ENV
+// says otherwise, and a mix of development and production output cannot render.
+process.env['NODE_ENV'] ??= 'test';
+
+// Compile the server graph once, outside any timed test.
+await prepareSvelteServerSource(fieldSource);
 
 const entry = fixtureEntry('markdown-field');
 const VIEWPORT: Viewport = { name: 'desktop', width: 1280, height: 900 };
@@ -137,6 +155,17 @@ test('Tab goes from the toggle through the toolbar into the surface', async ({ c
   expect(stops[2]).toBe('textbox:Release notes');
 });
 
+test('server markup submits the value before anything hydrates it', async ({ page }) => {
+  const markup = await renderSvelteOnServer(fieldSource, {
+    id: 'served',
+    name: 'notes',
+    value: SOURCE,
+  });
+  // No script runs, so this is the form as a person could submit it ahead of hydration.
+  await page.setContent(`<form id="served-form">${markup}</form>`);
+  expect(await entries(page, 'served-form')).toEqual([SOURCE]);
+});
+
 test('an untouched field submits value byte for byte', async ({ componentPage }) => {
   const page = await openFixture(componentPage);
   await surface(page, 'plain').click();
@@ -170,11 +199,18 @@ test('a disabled fieldset omits the field, does not require it and locks the sur
   componentPage,
 }) => {
   const page = await openFixture(componentPage);
+  const valid = () =>
+    page.evaluate(() =>
+      (document.getElementById('fieldset-form') as HTMLFormElement).checkValidity(),
+    );
   expect(await entries(page, 'fieldset-form')).toEqual([]);
+  // The field is required and empty, so only the fieldset can be why the form is valid.
+  expect(await valid()).toBe(true);
   await expect(surface(page, 'fenced')).toHaveAttribute('contenteditable', 'false');
   await page.getByTestId('enable').click();
   await expect(surface(page, 'fenced')).toHaveAttribute('contenteditable', 'true');
-  expect(await entries(page, 'fieldset-form')).toEqual(['word']);
+  expect(await entries(page, 'fieldset-form')).toEqual(['']);
+  expect(await valid()).toBe(false);
 });
 
 test('another entry with the same name is kept', async ({ componentPage }) => {

@@ -7,7 +7,7 @@
   let narrowValue = $state('');
   let plain = $state(SOURCE);
   let attributed = $state('word');
-  let fenced = $state('word');
+  let fenced = $state('');
   let doubled = $state('word');
   let disabledValue = $state('word');
   let readonlyValue = $state('word');

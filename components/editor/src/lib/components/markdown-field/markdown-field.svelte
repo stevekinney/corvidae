@@ -126,6 +126,11 @@
     editor?.focus();
   }
 
+  // A field that no longer blocks its form withdraws what it said when it refused.
+  $effect(() => {
+    if (!field.required || !editable) requiredMessage = '';
+  });
+
   // A disabled fieldset disables a native control by itself, but not a contenteditable.
   $effect(() => {
     const element = container;

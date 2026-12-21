@@ -13,6 +13,7 @@
 import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import { watchReactiveValue } from './attach-reactive-watch.svelte.ts';
+import type { DocumentEditHook } from './document-edit-hook.ts';
 import type { EditorAttachmentOptions, EditorConfig, EditorState } from './types.js';
 import { DEFAULT_DEBOUNCE_MS } from './types.js';
 
@@ -42,7 +43,6 @@ export function createEditorAttachment(options: EditorAttachmentOptions): Attach
     getAriaLabel,
     onready,
     onchange,
-    ondocumentedit,
     onselectionchange,
     onlinkshortcut,
     onCommentShortcut,
@@ -55,6 +55,7 @@ export function createEditorAttachment(options: EditorAttachmentOptions): Attach
     oncaretcontextchange,
     onbeforekeydown,
   } = options;
+  const { ondocumentedit } = options as EditorAttachmentOptions & DocumentEditHook;
 
   return (element: HTMLElement) => {
     let editorState: EditorState | null = null;
@@ -72,7 +73,7 @@ export function createEditorAttachment(options: EditorAttachmentOptions): Attach
     const referenceSchemes = untrack(() => getReferenceSchemes?.());
     let latestPlaceholders = placeholders;
 
-    const editorConfiguration: EditorConfig = {
+    const editorConfiguration: EditorConfig & DocumentEditHook = {
       initialContent,
       readonly,
       ariaLabel,

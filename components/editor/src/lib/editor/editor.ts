@@ -7,6 +7,7 @@ import {
   replaceBeforeCaret,
 } from './caret-completion.ts';
 import { preloadCommandRuntime } from './commands.ts';
+import type { DocumentEditHook } from './document-edit-hook.ts';
 import { notifySelection } from './editor-selection.ts';
 import { createFlankingMarkInputRules } from './flanking-input-rules.ts';
 import { createEditorKeymap } from './keymap-plugin.ts';
@@ -343,7 +344,7 @@ function configureView(
   ariaLabel: string | undefined,
   setPendingInternalChange: (pending: boolean) => void,
   noteTransaction: (transaction: Parameters<EditorState['view']['dispatch']>[0]) => void,
-  ondocumentedit: EditorConfig['ondocumentedit'],
+  ondocumentedit: DocumentEditHook['ondocumentedit'],
 ): void {
   const dispatchTransaction = view.props.dispatchTransaction;
   view.setProps({
@@ -529,7 +530,7 @@ export async function createEditor(
       hasPendingInternalChange = pending;
     },
     (transaction) => versions.noteTransaction(transaction),
-    config.ondocumentedit,
+    (config as EditorConfig & DocumentEditHook).ondocumentedit,
   );
 
   function cancelPendingChange(): void {

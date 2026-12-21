@@ -336,6 +336,24 @@ describe('MarkdownField when required', () => {
     });
   }
 
+  for (const [change, props] of [
+    ['no longer required', { required: false }],
+    ['disabled', { disabled: true }],
+    ['read-only', { readonly: true }],
+  ] as const) {
+    test(`the refusal is withdrawn once the field is ${change}`, async () => {
+      const field = await mount({ required: true });
+      expect(field.form.checkValidity()).toBe(false);
+      await tick();
+      await field.rerender({ required: true, ...props });
+      await tick();
+      expect(
+        field.container.querySelector('#field-required-error')?.textContent?.trim() ?? '',
+      ).toBe('');
+      expect(field.surface().getAttribute('aria-invalid')).toBeNull();
+    });
+  }
+
   test('reset clears the message', async () => {
     const field = await mount({ required: true });
     field.form.checkValidity();
