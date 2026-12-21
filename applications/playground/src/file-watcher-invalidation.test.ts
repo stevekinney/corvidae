@@ -10,6 +10,7 @@ import {
 } from './component-sources.ts';
 import {
   classifyPackageSourceChange,
+  getLastInvalidatedChange,
   invalidateCachesForChange,
   startWatcher,
   waitForPendingRebuild,
@@ -107,6 +108,27 @@ describe('startWatcher with watch events that carry no filename', () => {
   // there reaches, so a missing name must widen the invalidation, never drop the event.
   type WatchCallback = (event: string, filename: string | null) => void;
 
+  it('retains distinct component and example paths across overlapping saves', async () => {
+    const watched: { path: string; callback: WatchCallback }[] = [];
+    startWatcher(((path: string, ...rest: unknown[]) => {
+      const callback = rest.find((argument) => typeof argument === 'function') as WatchCallback;
+      watched.push({ path, callback });
+      return { close() {} };
+    }) as unknown as Parameters<typeof startWatcher>[0]);
+    const root = synthetic.editor.componentsRoot;
+    const entry = watched.find(({ path }) => !relative(path, root).startsWith('..'))!;
+    const component = join(relative(entry.path, root), 'button', 'button.svelte');
+    const example = join(relative(entry.path, root), 'button', 'examples', 'basic.example.svelte');
+    const before = await waitForPendingRebuild();
+    entry.callback('change', component);
+    entry.callback('change', example);
+    entry.callback('rename', component);
+    expect(await waitForPendingRebuild()).toBe(before + 1);
+    expect(getLastInvalidatedChange()?.paths).toEqual(
+      new Set([join(entry.path, component), join(entry.path, example)]),
+    );
+  });
+
   function registerFakeWatchers(): { callbacks: WatchCallback[] } {
     const callbacks: WatchCallback[] = [];
     const fakeWatch = ((_path: string, ...rest: unknown[]) => {
@@ -150,6 +172,7 @@ describe('startWatcher with watch events that carry no filename', () => {
       const after = await waitForPendingRebuild();
       expect(after).toBeGreaterThan(before);
       expect(getRebuildGeneration()).toBe(after);
+      expect(getLastInvalidatedChange()?.unknown).toBe(true);
     }
   });
 });

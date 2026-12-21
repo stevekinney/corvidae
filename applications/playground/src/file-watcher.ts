@@ -1,5 +1,5 @@
 import { existsSync, watch, type FSWatcher } from 'node:fs';
-import { basename, dirname, join, posix, relative } from 'node:path';
+import { basename, dirname, join, posix, relative, resolve } from 'node:path';
 
 import { fixtureBuildPromiseByKey } from './build-artifacts-shared.ts';
 import { componentSources, resetComponentExportNames } from './component-sources.ts';
@@ -52,6 +52,14 @@ let pendingShellChanged = false;
 let pendingComponentsChanged = false;
 /** Example component names (kebab) touched in the current debounce window. */
 const pendingExampleNames = new Set<string>();
+const pendingPaths = new Set<string>();
+let pendingUnknownChange = false;
+export type InvalidatedChange = { paths: ReadonlySet<string>; unknown: boolean };
+let lastInvalidatedChange: InvalidatedChange | null = null;
+
+export function getLastInvalidatedChange(): InvalidatedChange | null {
+  return lastInvalidatedChange;
+}
 
 /** True while a debounced invalidation is still pending. */
 export function hasPendingRebuild(): boolean {
@@ -65,7 +73,9 @@ export function hasPendingRebuild(): boolean {
  * (OR the booleans, union the example names) so the final invalidation
  * reflects everything touched during the window, not just the last call.
  */
-export function scheduleRebuild(scope: ChangeScope): void {
+export function scheduleRebuild(scope: ChangeScope, path?: string): void {
+  if (path === undefined) pendingUnknownChange = true;
+  else pendingPaths.add(resolve(path));
   if (scope.kind === 'shell') pendingShellChanged = true;
   else if (scope.kind === 'components') pendingComponentsChanged = true;
   else for (const name of scope.names) pendingExampleNames.add(name);
@@ -79,14 +89,17 @@ export function scheduleRebuild(scope: ChangeScope): void {
     const shellChanged = pendingShellChanged;
     const componentsChanged = pendingComponentsChanged;
     const exampleNames = new Set(pendingExampleNames);
+    const change = { paths: new Set(pendingPaths), unknown: pendingUnknownChange };
     pendingShellChanged = false;
     pendingComponentsChanged = false;
     pendingExampleNames.clear();
+    pendingPaths.clear();
+    pendingUnknownChange = false;
 
-    if (shellChanged) invalidateCachesForChange({ kind: 'shell' });
-    else if (componentsChanged) invalidateCachesForChange({ kind: 'components' });
+    if (shellChanged) invalidateCachesForChange({ kind: 'shell' }, change);
+    else if (componentsChanged) invalidateCachesForChange({ kind: 'components' }, change);
     else if (exampleNames.size > 0) {
-      invalidateCachesForChange({ kind: 'examples', names: exampleNames });
+      invalidateCachesForChange({ kind: 'examples', names: exampleNames }, change);
     }
     settleRebuildDebounce?.();
     settleRebuildDebounce = null;
@@ -118,7 +131,11 @@ export async function waitForPendingRebuild(): Promise<number> {
  * observe a half-invalidated cache — this is what makes it safe for route
  * handlers to read the cache maps directly with no additional coordination.
  */
-export function invalidateCachesForChange(scope: ChangeScope): void {
+export function invalidateCachesForChange(
+  scope: ChangeScope,
+  change: InvalidatedChange = { paths: new Set(), unknown: true },
+): void {
+  lastInvalidatedChange = change;
   // Bump first: a lazy build already in flight captured the OLD generation
   // and will skip publishing its entry-name pointer once it notices the
   // generation moved on (see `buildPageBundle` et al.), so it can't
@@ -249,7 +266,7 @@ export function classifyPlaygroundSrcChange(rawFilename: string): ChangeScope | 
 export function watchMetadataFiles(
   watchPath: typeof watch,
   metadataPaths: readonly string[],
-  onChange: () => void,
+  onChange: (path?: string) => void,
 ): FSWatcher[] {
   const namesByDirectory = new Map<string, Set<string>>();
   for (const metadataPath of metadataPaths) {
@@ -268,7 +285,7 @@ export function watchMetadataFiles(
           // Normalized before the comparison: a Windows watcher reports `.\package.json`, and a
           // backend that reports a nested path (`src/package.json`) is not reporting this file.
           if (!filename || names.has(posix.normalize(filename.replaceAll('\\', '/')))) {
-            onChange();
+            onChange(filename ? resolve(directory, filename.replaceAll('\\', '/')) : undefined);
           }
         }),
       );
@@ -316,7 +333,7 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
         created.push(
           watchPath(srcPath, { recursive: true }, (_event, filename) => {
             const scope = classifyPackageSourceChange(filename, componentsDirectory);
-            if (scope) scheduleRebuild(scope);
+            if (scope) scheduleRebuild(scope, filename ? resolve(srcPath, filename) : undefined);
           }),
         );
       }
@@ -329,8 +346,11 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
     const markdownSourcePath = join(REPOSITORY_ROOT, 'packages', 'markdown', 'src');
     if (existsSync(markdownSourcePath)) {
       created.push(
-        watchPath(markdownSourcePath, { recursive: true }, () => {
-          scheduleRebuild({ kind: 'components' });
+        watchPath(markdownSourcePath, { recursive: true }, (_event, filename) => {
+          scheduleRebuild(
+            { kind: 'components' },
+            filename ? resolve(markdownSourcePath, filename) : undefined,
+          );
         }),
       );
     }
@@ -347,8 +367,8 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
           join(componentSource.packageRoot, 'package.json'),
           componentSource.manifestPath,
         ]),
-        () => {
-          scheduleRebuild({ kind: 'components' });
+        (path) => {
+          scheduleRebuild({ kind: 'components' }, path);
         },
       ),
     );
@@ -363,7 +383,7 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
           return;
         }
         const scope = classifyPlaygroundSrcChange(filename);
-        if (scope) scheduleRebuild(scope);
+        if (scope) scheduleRebuild(scope, resolve(playgroundSrcPath, filename));
       }),
     );
   } catch (error) {
