@@ -189,7 +189,7 @@ Opening an old record needs no new sign-in and rewrites nothing. It reads as `{ 
 
 The legacy parser is stricter than the application's: it requires exactly the properties the application writes (`version`, `key` and `sealed`, then `key` and `value` inside the seal). The application's store is the only writer of that format, and its history holds no earlier shape. The first write over an old record is not atomic with the check of the old text, because the old store is not a writer this package fences. So that a stale write never hides a newer old record, the first write for a connection the old store could hold is refused before any mutation with `CredentialStoreError` code `legacy-writer-active`, unless the host passes `writerQuiesced: true` on `legacy` to attest that the application's own store no longer writes for that owner. Reads of the old record keep working without the attestation.
 
-The older store's format is pinned by one synthetic fixture (`OLD_FIXTURE` in `credential-store.test-support.ts`), read here and by `applications/interborough/src/host/chatgpt-credential-store-fixture.test.ts` through the real application store.
+The older store's format is pinned by one synthetic fixture (`OLD_FIXTURE` in `credential-store.test-support.ts`), read here and by `sign-in-store.test.ts` through the sign-in store.
 
 ## Sign-in store and connection registry
 

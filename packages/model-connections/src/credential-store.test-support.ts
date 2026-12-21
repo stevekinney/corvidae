@@ -11,9 +11,9 @@ import { encrypt, importEncryptionKey } from '@lostgradient/cryptography';
 import { afterEach } from 'bun:test';
 
 /**
- * A record the application's ChatGPT store wrote, with a throwaway key and values. The same literal
- * is pinned by `applications/interborough/src/host/chatgpt-credential-store-fixture.test.ts`, which
- * reads it through the real application store, so neither side can drift alone.
+ * A record the application's earlier ChatGPT store wrote, with a throwaway key and values. The
+ * sealed stores read it as a legacy record, and `sign-in-store.test.ts` reads it through the
+ * sign-in store, so no reader can drift from the format alone.
  */
 export const OLD_FIXTURE = {
   keyMaterial: 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8',

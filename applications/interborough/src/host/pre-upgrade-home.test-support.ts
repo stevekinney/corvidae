@@ -2,7 +2,7 @@
  * COR-3223: disposable Interborough homes in the format that existed before the host's eligibility
  * policy (COR-3221), for upgrade tests. The format is pinned to the host at `2840f3e1fb` (the
  * parent of `c5f95678ed`, "Apply provider eligibility policy in the Interborough host"): the
- * ChatGPT credential store of `chatgpt-credential-store.ts`, a pointer `{ version, clientId,
+ * earlier ChatGPT credential store (since replaced by the sealed sign-in store), a pointer `{ version, clientId,
  * signedOut? }` at the store key `chatgpt-account`, no `eligibility-state` key, and the sign-in
  * package's version 1 records.
  *

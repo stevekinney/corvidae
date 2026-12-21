@@ -61,7 +61,8 @@ export function createHomeCredentials(options: HomeCredentialsOptions): HomeCred
   // One serializer per open home: two do not exclude each other.
   const records = createBungalowRecordStore(bungalow, {
     serializer: createWriteSerializer(),
-    exclusiveHomeLock: bungalow.mode === 'local',
+    // A home on one personal machine is the one writer of its directory; a shared one is not.
+    exclusiveHomeLock: bungalow.capabilities.personalMachine,
   });
   const now = options.now === undefined ? {} : { now: options.now };
   return {

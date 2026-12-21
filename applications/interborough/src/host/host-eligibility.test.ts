@@ -811,3 +811,69 @@ describe('removing an entitlement between discovery and dispatch', () => {
     expect(providerCalls).toBe(0);
   });
 });
+
+describe('a connection whose identifier changed (COR-3248)', () => {
+  const saved = {
+    version: 1,
+    generation: 3,
+    blocked: {},
+    selections: {
+      'chatgpt-plan': {
+        connectionId: 'chatgpt-plan',
+        selectionId: 'chatgpt-plan:3',
+        generation: 3,
+        mode: 'plan',
+        billing: 'plan',
+        accountId: 'account-1',
+      },
+    },
+  };
+
+  test('reads the selection saved under the older identifier as the new one’s, and rewrites nothing on a read', async () => {
+    const values = new Map<string, unknown>([['eligibility-state', saved]]);
+    let writes = 0;
+    const store = createCredentialEligibilityStore(
+      {
+        read: async (key) =>
+          values.has(key) ? { value: values.get(key), revision: 'r1' } : undefined,
+        write: async () => {
+          writes += 1;
+          return { ok: true, revision: 'r2' };
+        },
+      },
+      { renamed: { 'chatgpt-plan': 'connection-new' } },
+    );
+
+    const { state } = await store.read();
+
+    expect([...state.selections.keys()]).toEqual(['connection-new']);
+    expect(state.selections.get('connection-new')).toMatchObject({
+      connectionId: 'connection-new',
+      selectionId: 'connection-new:3',
+      accountId: 'account-1',
+    });
+    expect(writes).toBe(0);
+    expect(values.get('eligibility-state')).toBe(saved);
+  });
+
+  test('keeps a selection already saved under the new identifier', async () => {
+    const current = { ...saved.selections['chatgpt-plan'], connectionId: 'connection-new' };
+    const store = createCredentialEligibilityStore(
+      {
+        read: async () => ({
+          value: {
+            ...saved,
+            selections: { ...saved.selections, 'connection-new': current },
+          },
+          revision: 'r1',
+        }),
+        write: async () => ({ ok: true, revision: 'r2' }),
+      },
+      { renamed: { 'chatgpt-plan': 'connection-new' } },
+    );
+
+    const { state } = await store.read();
+
+    expect(state.selections.get('connection-new')).toEqual(current);
+  });
+});

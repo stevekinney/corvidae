@@ -660,12 +660,14 @@ describe('a home with an API key alone', () => {
   test('keeps using its key on both starts, and never asks the plan or the issuer', async () => {
     const world = await createWorld('key-only');
     const captures: Capture[] = [];
+    const registries: string[] = [];
     for (const start of ['first', 'restart']) {
       const host = await startAt(world);
       const reply = await call(host, { provider: 'openai', model: 'gpt-4.1' });
       captures.push(await capture(world, host, start));
       expect(JSON.stringify(reply)).toContain('Hello from the key');
       await closeHost(world, host);
+      registries.push(await readFile(join(world.directory, 'secrets', REGISTRY_NAME), 'utf8'));
     }
 
     for (const seen of captures) {
@@ -687,6 +689,10 @@ describe('a home with an API key alone', () => {
     ]);
     expect(world.plan.requests).toEqual([]);
     expect(await recordNames(world.directory)).toEqual([]);
+    // The key keeps its own secret. The only record the host adds is the registry, whose bytes a
+    // restart leaves alone: the same connections, none twice.
+    expect(registries[1]).toBe(registries[0]!);
+    expect(await sealedNames(world.directory)).toEqual([REGISTRY_NAME]);
     expect(blocked).toEqual([]);
   });
 });
