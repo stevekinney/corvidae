@@ -28,13 +28,17 @@ test('COR-2605 requires a coordinator decision for standalone CI on the reviewed
     runner: (args) => {
       calls.push(args);
       const stdout =
-        args[1] === 'diff'
-          ? paths.join('\n')
-          : args[1] === 'rev-parse'
-            ? head
-            : args[1] === 'ls-remote'
-              ? `${remote}\trefs/heads/${ref}`
-              : '';
+        args[1] === 'merge-base'
+          ? candidate
+          : args.includes('--name-status')
+            ? ''
+            : args[1] === 'diff'
+              ? paths.join(args.includes('-z') ? '\0' : '\n')
+              : args[1] === 'rev-parse'
+                ? head
+                : args[1] === 'ls-remote'
+                  ? `${remote}\trefs/heads/${ref}`
+                  : '';
       return { code: 0, stdout, stderr: '' };
     },
     exists: () => true,

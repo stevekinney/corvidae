@@ -72,6 +72,16 @@ A failure other than those returns `ok: false` with a typed `failure` (`reauthor
 
 `parseDiscoveryResponse(input, now)` parses the provider's raw answer and never echoes a value. It rejects a non-object, a missing `models` or `health`, a model that is cut off, an unknown field (an `unlimited` flag or a dollar estimate), a duplicated model or capability, a negative or non-finite balance, a balance above its limit, an observation later than `now`, and a raw secret. A malformed answer is `malformed-response` with `issues` that name paths only.
 
+## ChatGPT account bridge
+
+`@lostgradient/model-connections/chatgpt-account` is an optional entry, outside the portable root: it imports nothing from `@lostgradient/chatgpt-sign-in` and takes its types structurally, so the account workflow of that package composes with discovery and admission without either knowing the other. `createChatgptAccountBridge({ scope, epoch, facts, connection, invalidate, discoveryScope })` takes the host's `AccountEpoch` (`current` and `advance`; `createMemoryAccountEpoch` is the in-process one), its `facts` (`revoked`, `deploymentAvailable`), the canonical `connection` descriptor, and `ModelDiscovery.invalidate`.
+
+- `authority()`: pass it as the account workflow's `authority`. It answers `{ owner, installation, epoch, revoked, deploymentAvailable }` from the host's epoch and facts, read fresh each time.
+- `notify(transition)`: pass it as the workflow's `notify`. A `signed-in`, `signed-out` or `reauthorize` transition drops the scope's cached catalog and advances the epoch, so a read begun earlier publishes nothing; `cancelled` and `refused` change nothing. `withdraw()` does the same when the host revokes the connection, and `settled()` waits for the advances.
+- `discoveryAuthority(account)`: a `DiscoveryAuthority` whose snapshot carries the account's identity (`accountId`, the issuer's subject, or `unbound` while signed out), `signedIn`, the host's `epoch` and `deploymentAvailable`; a revoked connection reads as no member.
+- `connectionAuthority()`: the resolver's authority. A revoked connection, or a deployment that cannot hold the credential, is no member, so admission refuses it as `not-a-member` before any credential read.
+- `admissionAuthority(account, host)`: the host's own admission policy with the signed-in account's identity laid over it; with no signed-in account it answers `null`, which admission refuses as `missing-evidence`.
+
 ## Testing
 
 `@lostgradient/model-connections/testing` exports `exampleConnection`, `createFakeAuthority` and `createCountingCredentialReader`, whose `reads` list lets a test assert that a refusal read nothing. For admission it adds `exampleCapability`, `exampleSelection`, `exampleAdmissionSnapshot`, `exampleAdmissionRequest`, `createFakeAdmissionAuthority` and `createFakeFailureRecorder`, an in-memory host failure record. For discovery it adds `createFakeClock` (time moves only on `advance`), `exampleDiscoverySnapshot`, `createFakeDiscoveryAuthority` and `createFakeDiscoveryProvider`, whose `discover` calls park until the test calls `respond` or `fail`, so a test can replace, revoke or sign out mid-read and then complete the old response.

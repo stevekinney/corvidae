@@ -79,6 +79,8 @@ function fake(
   const calls: string[][] = [];
   const runner: Runner = (command) => {
     calls.push(command);
+    if (command[1] === 'merge-base') return { code: 0, stdout: `${head}\n`, stderr: '' };
+    if (command.includes('--name-status')) return { code: 0, stdout: '', stderr: '' };
     if (command[1] === 'diff') {
       // `--diff-filter=d` leaves deleted files out, as git does.
       const listed = command.includes('--diff-filter=d') ? changed : [...changed, ...deleted];
@@ -706,6 +708,38 @@ describe('run', () => {
     expect(json.requiresFullRun).toBe(false);
     expect(json.command.slice(0, 4)).toEqual(['gh', 'workflow', 'run', 'targeted-checks.yml']);
     expect(json.inputs.fixtureComponents).toEqual(['description-list']);
+  });
+
+  test('automatic dispatch includes the fixture of a deleted test without running that test', () => {
+    const surviving = 'components/core/src/components/approval-card/approval-card.test.ts';
+    const deleted = 'components/core/src/components/description-list/description-list.test.ts';
+    const { dependencies } = fake(
+      [surviving],
+      ['components/core/package.json', surviving],
+      [deleted],
+    );
+    const json = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
+    expect(json.inputs.fixtureComponents).toEqual(['approval-card', 'description-list']);
+    expect(json.inputs.unitLanes.flatMap((lane: { paths: string[] }) => lane.paths)).toEqual([
+      'src/components/approval-card/approval-card.test.ts',
+    ]);
+  });
+
+  test('a fixture missing from the head is not dispatched and remains a comparison obligation', () => {
+    const deleted = 'components/core/src/components/description-list/description-list.test.ts';
+    const { dependencies } = fake([], [], [deleted]);
+    const result = run(['--dry-run', '--json'], {
+      ...dependencies,
+      knownSlugs: () => new Set(['approval-card']),
+      previousSlugs: () => known,
+    });
+    const json = JSON.parse(result.output);
+    expect(json.requiresFullRun).toBe(false);
+    expect(json.inputs.fixtureComponents).toEqual([]);
+    expect(json.command.slice(0, 4)).toEqual(['gh', 'workflow', 'run', 'targeted-checks.yml']);
+    expect(result.notes).toContain(
+      'fixture comparison still requires base-only components: description-list',
+    );
   });
 
   test('explicit inputs report the whole-suite flag too, yet still dispatch targeted-checks.yml', () => {
