@@ -1,74 +1,74 @@
 {
   "issue": "COR-3317_COR-3318_COR-3319_COR-3328",
   "branch": "steve/chef-chat-stopped-codex-captures",
-  "checkedAt": "ec0a959824104b5219d9e01c29469a3a13798c22",
+  "checkedAt": "a64bb05cb3b40f7ab9709324f291641f1c9110d7",
   "briefVersion": "110a9ec59d15",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "COR-3317/AC1",
       "status": "met-on-branch",
-      "evidence": "container-query stack in chat-conversation.svelte; asserted at 375 and 320 in chat-tool-call-turn.spec.ts (not run here)"
+      "evidence": "container-query stack in chat-conversation.svelte; round 1 review of comparison 50890045979 at 6f30aedf6c matched at 320 and 375"
     },
     {
       "id": "COR-3317/AC2",
       "status": "met-on-branch",
-      "evidence": "wide layout CSS unchanged"
+      "evidence": "wide layout CSS unchanged; round 1 review matched at 1280 and 1920"
     },
     {
       "id": "COR-3317/AC3",
       "status": "met-on-branch",
-      "evidence": "expectStoppedNoticeLayout; not run against main here"
+      "evidence": "expectStoppedNoticeLayout in chat-tool-call-turn.spec.ts passed in the round 1 captures; its failure on main was not run"
     },
     {
       "id": "COR-3317/AC4",
-      "status": "not-met",
-      "evidence": "needs design-review comparison on CI"
+      "status": "met-on-branch",
+      "evidence": "comparison 50890045979 at 6f30aedf6c, reviewed in round 1; the approach has not changed since"
     },
     {
       "id": "COR-3318/AC1",
       "status": "met-on-branch",
-      "evidence": "outlet overflow-y:auto plus ::after spacer is scrollable; scrollIntoView on the last row scrolls it (artifact 50135669488 shows the whole page shifted)"
+      "evidence": "the outlet scrolled by its trailing spacer when scrollIntoView reached the last row; recorded in foundation.css"
     },
     {
       "id": "COR-3318/AC2",
       "status": "met-on-branch",
-      "evidence": "overflow:clip on the chat panes outlet; asserted in spec"
+      "evidence": "overflow: clip on the chat panes outlet; the title row matched at 320, 375, 1280 and 1920 in the round 1 review at 6f30aedf6c"
     },
     {
       "id": "COR-3318/AC3",
       "status": "met-on-branch",
-      "evidence": "header against topbar assertion"
+      "evidence": "the header against top bar assertion in expectStoppedNoticeLayout; its failure on main was not run"
     },
     {
       "id": "COR-3318/AC4",
       "status": "not-met",
-      "evidence": "needs comparison on CI"
+      "evidence": "needs a chat-tool-call-turn comparison at this head; the finished-turn rest added in round 2 has had no capture"
     },
     {
       "id": "COR-3319/AC1",
-      "status": "not-met",
-      "evidence": "date and clock time pinned and folder fixed; real elapsed time between frames still varies (a held clock would stall leases)"
+      "status": "needs-decision",
+      "evidence": "the Codex folder is fixed; timestamps, step durations and expiry still run on the real clock, because every one of them reads the clock the leases read"
     },
     {
       "id": "COR-3319/AC2",
-      "status": "not-met",
-      "evidence": "needs same-revision comparisons"
+      "status": "needs-decision",
+      "evidence": "follows AC1; the capture server's slow start (attempt 2) is fixed by leaving the global Date alone"
     },
     {
       "id": "COR-3319/AC3",
-      "status": "met-on-branch",
-      "evidence": "tests/capture-host-clock.test.ts passes"
+      "status": "needs-decision",
+      "evidence": "tests/capture-host-clock.test.ts covers the folder name over two boots; the first timestamp follows AC1"
     },
     {
       "id": "COR-3328/AC1",
       "status": "not-met",
-      "evidence": "cause undetermined"
+      "evidence": "needs the A3 capture of chat-states.spec.ts at this head"
     },
     {
       "id": "COR-3328/AC2",
-      "status": "not-met",
-      "evidence": "predicate now reports geometry; fix awaits the capture result"
+      "status": "met-on-branch",
+      "evidence": "root cause: the placement asked for scrollTop 206.5, the browser rested at 207 and the question stood at 112.5 above a fade ending at 113; chat-approval-review.test.ts gives 112.5 on the old source and passes on the new"
     }
   ]
 }
