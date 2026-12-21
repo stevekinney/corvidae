@@ -5,6 +5,7 @@ import {
   createModelDiscovery,
   DiscoveryFailure,
   ProviderFailure,
+  type DiscoveryProviderFailureCode,
   type DiscoveryResult,
   type DiscoverySnapshot,
   type ModelConnection,
