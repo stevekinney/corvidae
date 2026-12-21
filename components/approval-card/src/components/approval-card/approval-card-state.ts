@@ -251,7 +251,7 @@ export function prepareArgumentsPreview(value: unknown): { value: unknown; trunc
 /** Serializes the arguments preview as the editable JSON seed text. */
 export function formatEditableArguments(value: unknown): string {
   try {
-    const serialized = JSON.stringify(value, null, 2);
+    const serialized = JSON.stringify(value, (_key, item: unknown) => item, 2);
     return serialized ?? 'null';
   } catch {
     return '{}';

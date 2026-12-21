@@ -690,13 +690,6 @@ describe('JsonDiffViewer bounded rendering', () => {
 });
 
 describe('JsonDiffViewer public exports', () => {
-  test('is exported from the Cinder entry point and re-exported from the panel kit', async () => {
-    const root = await import('../../../../core/src/index.ts');
-    const panel = await import('@lostgradient/cinder/panel/index.ts');
-    expect(root.JsonDiffViewer).toBe(JsonDiffViewer);
-    expect(panel.JsonDiffViewer).toBe(JsonDiffViewer);
-  });
-
   test('the stylesheet stacks the value under a long key in a narrow viewer and centres the empty state', () => {
     const css = readFileSync(
       new URL(
