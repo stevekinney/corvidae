@@ -7,11 +7,10 @@ import { componentMetadataPath, relocatedJsonDocument } from './metadata-files.t
 const repositoryRoot = resolve(import.meta.dir, '../../../..');
 
 describe('relocatedJsonDocument', () => {
-  // The `metadata` task copies each authored `<id>.examples.json` into `.metadata/<id>/`. The
+  // Chat and Editor copy each authored `<id>.examples.json` into `.metadata/<id>/`. The
   // authored `$schema` is relative to the component directory, so an unchanged copy points outside
   // the repository; the copy must name the same schema file.
-  // `button` stands for Cinder's family workspaces: core holds no component.
-  for (const pkg of ['button', 'chat', 'editor']) {
+  for (const pkg of ['chat', 'editor']) {
     test(`a copied ${pkg} examples document names a schema file that exists`, () => {
       const packageRoot = join(repositoryRoot, 'components', pkg);
       const authored = [...new Bun.Glob('src/**/*.examples.json').scanSync({ cwd: packageRoot })];
@@ -34,6 +33,16 @@ describe('relocatedJsonDocument', () => {
       expect(unresolved).toEqual([]);
     });
   }
+
+  test('a generated Cinder examples document names a schema file that exists', () => {
+    const target = componentMetadataPath(
+      join(repositoryRoot, 'components/core'),
+      'button',
+      'examples',
+    );
+    const document = JSON.parse(readFileSync(target, 'utf8')) as { $schema: string };
+    expect(existsSync(resolve(dirname(target), document.$schema))).toBe(true);
+  });
 
   // The `./<id>/constraints` export names the `metadata` task's copy of `<id>.constraints.json`.
   test('a copied constraints document names a schema file that exists', () => {

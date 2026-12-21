@@ -5,7 +5,7 @@
  *
  * The generator fails loudly when any component's `<name>.meta.json` is missing or invalid — a
  * partial manifest is never written to disk. `hasExamples` and `hasConstraints` follow the
- * authored `<name>.examples.json` and `<name>.constraints.json` on disk.
+ * generated examples and authored `<name>.constraints.json` on disk.
  */
 
 import { existsSync, realpathSync } from 'node:fs';
@@ -364,7 +364,9 @@ export async function buildManifest(
     metadata.map(async (meta: ComponentMetadata): Promise<ManifestComponent> => {
       const exportName = kebabToPascal(meta.id);
       const location = locationById.get(meta.id)!;
-      const hasExamplesFlag = hasExamplesArtifact(location.directory, meta.id);
+      const hasExamplesFlag = pkg.isCinder
+        ? existsSync(componentMetadataPath(pkg.root, meta.id, 'examples'))
+        : hasExamplesArtifact(location.directory, meta.id);
       const hasConstraintsFlag = hasConstraintsArtifact(location.directory, meta.id);
 
       const artifacts: ManifestComponent['artifacts'] = {

@@ -9,11 +9,24 @@
     "Building a touch-friendly selector grid with stable cell dimensions that must not shift when feedback states are applied."
   ],
   "avoidWhen": [
-    { "reason": "Selecting from a long dynamic list — use combobox or select instead." },
+    {
+      "reason": "Selecting from a long dynamic list — use combobox or select instead."
+    },
     {
       "reason": "Choosing one of two to five short values in a compact inline context — use segmented-control instead."
     }
   ],
   "related": ["choice-grid-item", "segmented-control", "radio-group", "checkbox-group"],
-  "compound": { "parts": ["choice-grid-item"] }
+  "compound": {
+    "parts": ["choice-grid-item"]
+  },
+  "exampleOrder": [
+    "basic",
+    "dense-layout",
+    "feedback-states",
+    "multi-select",
+    "compact-single-select",
+    "compact-multi-select",
+    "cards"
+  ]
 }

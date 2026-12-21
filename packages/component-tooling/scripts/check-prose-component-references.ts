@@ -3,7 +3,7 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-import { cinderPackageRoots } from './lib/component-families.ts';
+import { cinderExampleRoots, cinderPackageRoots } from './lib/component-families.ts';
 
 const scriptDirectory = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const packageRoot = resolve(scriptDirectory, '../../../components/core');
@@ -166,11 +166,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 async function exampleIds(): Promise<Set<string>> {
   const ids = new Set<string>();
-  for (const { root, filePath } of await cinderFiles('src/components/**/*.examples.json')) {
-    const parsed: unknown = await Bun.file(join(root, filePath)).json();
-    if (!isRecord(parsed) || !Array.isArray(parsed['examples'])) continue;
-    for (const example of parsed['examples']) {
-      if (isRecord(example) && typeof example['id'] === 'string') ids.add(example['id']);
+  for (const root of cinderExampleRoots(packageRoot)) {
+    for await (const path of new Glob('**/examples/*.example.svelte').scan({ cwd: root })) {
+      const filename = path.split('/').at(-1)!;
+      ids.add(filename.slice(0, -'.example.svelte'.length));
     }
   }
   return ids;

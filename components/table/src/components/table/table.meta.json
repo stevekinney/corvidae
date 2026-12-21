@@ -15,8 +15,12 @@
     "Selecting stacked cards with a trailing touch target."
   ],
   "avoidWhen": [
-    { "reason": "Rendering a responsive card grid — use grid-list instead." },
-    { "reason": "Listing key-value attributes of one entity — use description-list instead." }
+    {
+      "reason": "Rendering a responsive card grid — use grid-list instead."
+    },
+    {
+      "reason": "Listing key-value attributes of one entity — use description-list instead."
+    }
   ],
   "related": [
     "data-table",
@@ -29,5 +33,17 @@
   ],
   "compound": {
     "parts": ["table-body", "table-cell", "table-header", "table-header-cell", "table-row"]
-  }
+  },
+  "exampleOrder": [
+    "basic",
+    "empty",
+    "selection",
+    "sticky-sortable",
+    "tool-access",
+    "current-row",
+    "attached-row",
+    "fit-columns",
+    "column-visibility",
+    "top-aligned"
+  ]
 }

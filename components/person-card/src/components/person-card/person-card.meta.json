@@ -19,5 +19,6 @@
     }
   ],
   "related": ["avatar", "image", "section", "footer", "feature-list"],
-  "rationale": "Nearest alternative: Avatar — a small picture of a person with initials; PersonCard is the whole team-member block, with a large picture, a heading, a role, a bio and links."
+  "rationale": "Nearest alternative: Avatar — a small picture of a person with initials; PersonCard is the whole team-member block, with a large picture, a heading, a role, a bio and links.",
+  "exampleOrder": ["avatar-grid", "portraits-with-bios", "horizontal-list"]
 }

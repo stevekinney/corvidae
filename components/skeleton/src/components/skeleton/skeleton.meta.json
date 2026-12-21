@@ -14,7 +14,18 @@
     {
       "reason": "Indicating indeterminate background work without a known target shape — use spinner."
     },
-    { "reason": "Communicating that a view has no data at all — use empty-state." }
+    {
+      "reason": "Communicating that a view has no data at all — use empty-state."
+    }
   ],
-  "related": ["spinner", "empty-state", "progress"]
+  "related": ["spinner", "empty-state", "progress"],
+  "exampleOrder": [
+    "basic",
+    "lines-and-card",
+    "held-content",
+    "loading-rules",
+    "grouped-loading",
+    "list-loading",
+    "table-loading"
+  ]
 }

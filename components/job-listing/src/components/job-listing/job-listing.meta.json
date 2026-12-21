@@ -19,5 +19,6 @@
     }
   ],
   "related": ["section", "badge", "segmented-control", "feature-list", "stacked-list-item"],
-  "rationale": "Nearest alternative: StackedListItem — a dense application row with leading and trailing controls; JobListing is a marketing list of links with a heading, a badge, a description and a meta row."
+  "rationale": "Nearest alternative: StackedListItem — a dense application row with leading and trailing controls; JobListing is a marketing list of links with a heading, a badge, a description and a meta row.",
+  "exampleOrder": ["open-positions", "grouped", "filtered"]
 }

@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Basic hover card';
   export const description =
-    'A rich non-interactive preview that opens on hover or focus. Touch has no hover, so in an application the trigger is a real link whose destination shows the same information.';
+    'A rich non-interactive preview that opens on hover or focus. Touch has no hover, so an application can use a real link whose destination shows the same information.';
   export const featured = true;
 </script>
 

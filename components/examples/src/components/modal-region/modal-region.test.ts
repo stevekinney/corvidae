@@ -63,10 +63,7 @@ describe('ModalRegion', () => {
 
   test('canonical example consumes modal context and opens a confirmation', () => {
     const example = readFileSync(
-      new URL(
-        '../../../../modal-region/src/components/modal-region/modal-region.examples.json',
-        import.meta.url,
-      ),
+      new URL('../../../../core/.metadata/modal-region/examples.json', import.meta.url),
       'utf8',
     );
     expect(example).toContain('useModal()');

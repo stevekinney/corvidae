@@ -984,7 +984,6 @@ function familyManifest(name: string, lanes: { fast: boolean; slow: boolean }): 
       './styles': './src/styles/index.css',
       './*/schema': './.metadata/*/schema.json',
       './*/variables': './.metadata/*/variables.json',
-      './*/examples': './.metadata/*/examples.json',
       './*/constraints': './.metadata/*/constraints.json',
       './components/*.ts': modulePattern('components'),
       './components/*': './src/components/*',
@@ -1132,10 +1131,10 @@ Every Cinder component's playground examples, and the tests and fixtures that mo
 
 ## Layout
 
-- \`src/components/<component>/examples/\` holds the component's \`*.example.svelte\` files. Their titles and order stay in \`<component>.examples.json\` beside the component, in the workspace that owns it.
+- \`src/components/<component>/examples/\` holds executable scenarios and their module metadata. An exceptional order is authored as \`exampleOrder\` in the component metadata.
 - \`src/components/\` also holds the fixtures, harnesses and tests that mount components outside one family, at the paths they had in Cinder.
 
-The playground, the design-system build, the browser-fixture manifest and Cinder's metadata read examples from here through \`cinderExampleRoots\` in \`packages/component-tooling/scripts/lib/component-families.ts\`. A release of Cinder never shipped example source: its published \`@lostgradient/cinder/<component>/examples\` subpath is the metadata core generates from each component's \`<component>.examples.json\`. \`packages/component-tooling/scripts/extract-families.ts examples\` writes this workspace.
+The playground, the design-system build, the browser-fixture manifest and Cinder's metadata read examples from here through \`cinderExampleRoots\` in \`packages/component-tooling/scripts/lib/component-families.ts\`. Cinder generates its published \`@lostgradient/cinder/<component>/examples\` metadata from the executable scenarios. \`packages/component-tooling/scripts/extract-families.ts examples\` writes this workspace.
 
 ${README_COMMANDS}`;
 

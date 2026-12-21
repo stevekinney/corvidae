@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Liveness as a status dot';
   export const description =
-    'Liveness is a status dot and word above the value, so the value itself stays neutral. Like every Spotlight, it still ends with a caption under the value that says what it counts and how fresh it is.';
+    'Liveness is a status dot and word above the value, so the value itself stays neutral. A caption under the value says what it counts and how fresh it is.';
 </script>
 
 <script lang="ts">

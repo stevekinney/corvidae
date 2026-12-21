@@ -18,5 +18,15 @@
       "alternative": "json-viewer"
     }
   ],
-  "related": ["source-diff-viewer", "json-viewer", "diff-statistics"]
+  "related": ["source-diff-viewer", "json-viewer", "diff-statistics"],
+  "exampleOrder": [
+    "basic",
+    "type-change",
+    "many-changes",
+    "render-budget",
+    "identical",
+    "long-key",
+    "stacked-levels",
+    "unchanged-open"
+  ]
 }

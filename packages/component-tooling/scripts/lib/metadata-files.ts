@@ -13,7 +13,7 @@
  * .metadata/decisions.json         the settled-decisions ledger, `components/ui.decisions.json` as written (cinder only)
  * .metadata/<id>/schema.json       each component's props schema
  * .metadata/<id>/variables.json    the custom properties it declares
- * .metadata/<id>/examples.json     a copy of its authored <id>.examples.json, when it has one
+ * .metadata/<id>/examples.json     generated from Cinder scenarios or copied from a private sidecar
  * .metadata/<id>/constraints.json  a copy of its authored <id>.constraints.json, when it has one
  * .metadata/<id>/<id>-enhancement.ts  a copy of its runtime enhancement module, when it has one
  * ```

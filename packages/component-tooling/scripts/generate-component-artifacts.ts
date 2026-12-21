@@ -10,7 +10,7 @@
  *
  * The default mode is each package's `metadata` Turborepo task. It writes only the ignored
  * `.metadata/` directory (see `lib/metadata-files.ts`): each component's schema and variables, a
- * copy of its authored examples and constraints, the package's `components.json` and
+ * examples and authored constraints, the package's `components.json` and
  * `token-readers.json`, and Cinder's A2UI catalog and guidance, as
  * plain JSON with no Prettier pass. It never writes a committed file, so its outputs cannot
  * invalidate its own cache.
@@ -20,8 +20,8 @@
  * authored constraints and examples are valid, and, in cinder, the root registries are current
  * and Bureau's copy of the A2UI catalog matches byte for byte.
  *
- * `--fix` rewrites what `--check` compares: the README regions, each `*.examples.json` entry's
- * `code` (generated from its example file) and, in cinder, the root registries. It generates in memory, so it needs no `metadata` run first.
+ * `--fix` rewrites the README regions, private-package example code and, in Cinder, the root registries.
+ * It generates in memory, so it needs no `metadata` run first.
  */
 
 import {
@@ -241,7 +241,23 @@ async function writePackageMetadata(
       );
     }
   }
-  if (pkg.isCinder) await copyFamilyMetadata(pkg.root, target);
+  if (pkg.isCinder) {
+    await copyFamilyMetadata(pkg.root, target);
+    const { declaredComponents } = await import('./lib/component-meta.ts');
+    const { familyPackageRoots } = await import('./lib/component-families.ts');
+    const { readExecutableExamples } = await import('./lib/component-example-code.ts');
+    for (const component of familyPackageRoots(pkg.root).flatMap(declaredComponents)) {
+      const target = componentMetadataPath(pkg.root, component.id, 'examples');
+      const schema = '../../../../packages/component-tooling/src/schemas/examples.schema.json';
+      const examples = readExecutableExamples(
+        component.directory,
+        component.id,
+        pkg.publicImport,
+        schema,
+      );
+      if (examples !== undefined) writeJson(staged(target), examples);
+    }
+  }
   for (const { directory, name } of components) {
     // A runtime enhancement module is copied beside the component's data, so the manifest names it
     // inside this package's `.metadata/` and never in a family workspace's `src`.
@@ -365,7 +381,10 @@ async function runFixMode(pkg: ComponentPackage, targetName: string | undefined)
   }
   const { syncExampleCode } = await import('./lib/component-example-code.ts');
   for (const component of filtered) {
-    const { drifted } = syncExampleCode(component.directory, component.name, true);
+    const { drifted } =
+      pkg.publicImport === '@lostgradient/cinder'
+        ? { drifted: [] }
+        : syncExampleCode(component.directory, component.name, true);
     if (drifted.length > 0) {
       process.stdout.write(
         `rewrote ${component.name}.examples.json code for ${drifted.join(', ')}\n`,

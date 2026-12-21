@@ -11,8 +11,22 @@
     "Show an unknown status or checklist outcome with a dashed ring and unknownLabel. An unknown first unfinished step stops the spinner."
   ],
   "avoidWhen": [
-    { "reason": "Switching between independent peer views with no order — use tabs instead." },
-    { "reason": "Showing ancestor hierarchy of the current page — use breadcrumbs instead." }
+    {
+      "reason": "Switching between independent peer views with no order — use tabs instead."
+    },
+    {
+      "reason": "Showing ancestor hierarchy of the current page — use breadcrumbs instead."
+    }
   ],
-  "related": ["tabs", "breadcrumbs", "pagination"]
+  "related": ["tabs", "breadcrumbs", "pagination"],
+  "exampleOrder": [
+    "compact",
+    "completed",
+    "interactive",
+    "skipped",
+    "vertical",
+    "checklist",
+    "status",
+    "unknown"
+  ]
 }

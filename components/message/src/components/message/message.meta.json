@@ -12,7 +12,10 @@
     {
       "reason": "Building a complete conversation surface with composer and scroll affordances — reach for the chat suite instead."
     },
-    { "reason": "Communicating a single non-conversational notice — callout is more appropriate." }
+    {
+      "reason": "Communicating a single non-conversational notice — callout is more appropriate."
+    }
   ],
-  "related": ["callout"]
+  "related": ["callout"],
+  "exampleOrder": ["roles", "basic"]
 }

@@ -22,5 +22,6 @@
     }
   ],
   "related": ["avatar", "rating", "section", "grid", "card"],
-  "rationale": "Nearest alternative: Card — a generic bordered surface with no quote semantics; Testimonial is a figure with a blockquote and a caption, with its own quotation marks, logo, rating and author line."
+  "rationale": "Nearest alternative: Card — a generic bordered surface with no quote semantics; Testimonial is a figure with a blockquote and a caption, with its own quotation marks, logo, rating and author line.",
+  "exampleOrder": ["featured", "pair", "grid"]
 }

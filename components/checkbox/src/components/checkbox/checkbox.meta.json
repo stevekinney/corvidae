@@ -9,10 +9,20 @@
     "Representing a parent state that aggregates child selections via indeterminate."
   ],
   "avoidWhen": [
-    { "reason": "Flipping a single setting on or off with immediate effect — use toggle instead." },
+    {
+      "reason": "Flipping a single setting on or off with immediate effect — use toggle instead."
+    },
     {
       "reason": "Picking exactly one option from a small fixed set — use RadioGroup or segmented-control instead."
     }
   ],
-  "related": ["checkbox-group", "radio-group", "toggle", "segmented-control"]
+  "related": ["checkbox-group", "radio-group", "toggle", "segmented-control"],
+  "exampleOrder": [
+    "basic",
+    "disabled",
+    "external-row-label",
+    "indeterminate",
+    "with-error",
+    "task-rows"
+  ]
 }

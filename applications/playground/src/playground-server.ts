@@ -8,6 +8,7 @@
 import { type FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import { readExampleMetadata } from '@lostgradient/component-tooling/scripts/lib/example-metadata.ts';
 import { stripExampleHarness } from '@lostgradient/component-tooling/scripts/lib/strip-example-harness.ts';
 import {
   fixtureRenderMode,
@@ -37,7 +38,6 @@ import {
   type DiscoveredComponent,
 } from './discover.ts';
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
-import { readExampleMetadata } from './example-metadata.ts';
 import {
   hasPendingRebuild,
   invalidateCachesForChange,
