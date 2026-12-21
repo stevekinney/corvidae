@@ -1,7 +1,7 @@
 {
   "issue": "COR-3170_COR-3210",
-  "branch": "steve/chef-markdown-field-rich-text",
-  "checkedAt": "c95ff422365f6a7aecaf2fe950e77c6282a73ee5",
+  "branch": "HEAD",
+  "checkedAt": "6e721568060dac655cfc8cc48a2877530399bd94",
   "briefVersion": "8e1301742d6a",
   "status": "READY",
   "criteria": [
@@ -18,32 +18,32 @@
     {
       "id": "COR-3170 AC3",
       "status": "met-on-branch",
-      "evidence": "round-trip test (serializer writes * bullets); edit-to-value and value-to-render tests"
+      "evidence": "round-trip, edit-to-value and value-to-render tests"
     },
     {
       "id": "COR-3170 AC4",
       "status": "met-on-branch",
-      "evidence": "formdata-event test including an unreported edit; no hidden input because check-raw-native-controls forbids new raw controls"
+      "evidence": "native hidden input; unit rows, server-render test and browser/tests/markdown-field.playwright.ts on a Sprite at 6e72156806; required blocks an empty field"
     },
     {
       "id": "COR-3170 AC5",
       "status": "met-on-branch",
-      "evidence": "test: aria-pressed, Hide/Show formatting, toolbarVisible prop defaults true"
+      "evidence": "unit and browser toggle tests, including toolbarVisible false"
     },
     {
       "id": "COR-3170 AC6",
       "status": "met-on-branch",
-      "evidence": "tests: textbox, aria-multiline, aria-labelledby, description/error, FormField harness"
+      "evidence": "tests: textbox, aria-multiline, aria-labelledby, description/error, FormField harness, label click; the editor host is a second Tab stop with the same name, documented"
     },
     {
       "id": "COR-3170 AC7",
       "status": "met-on-branch",
-      "evidence": "reuses MarkdownEditor toolbar and keymap unchanged; not re-tested in this component"
+      "evidence": "tests: bold, italic and list from the toolbar and from shortcuts; link is MarkdownEditor's own and not re-tested here"
     },
     {
       "id": "COR-3170 AC8",
       "status": "met-on-branch",
-      "evidence": "README, a11y.md, three examples"
+      "evidence": "README, a11y.md, three examples with real descriptions"
     },
     {
       "id": "COR-3170 AC9",
@@ -53,7 +53,7 @@
     {
       "id": "COR-3170 AC10",
       "status": "met-on-branch",
-      "evidence": "focused checks green; PR CI with the ci label is read by the coordinator and was not verified by the worker"
+      "evidence": "direct tests green; PR CI on 6e72156806 is read by the coordinator and was not verified by the worker"
     },
     {
       "id": "COR-3210 AC1",
@@ -63,7 +63,7 @@
     {
       "id": "COR-3210 AC2",
       "status": "met-on-main",
-      "evidence": "same run exited 0; coordinator re-runs test:production on the pushed head, not verified by the worker"
+      "evidence": "same run exited 0; test:production on the pushed head not run by this worker"
     }
   ]
 }
