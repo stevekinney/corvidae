@@ -492,6 +492,18 @@ describe('static export', () => {
       expect(builderHtml).toMatch(
         /\/assets\/[a-f0-9]{64}\/_assets\/entries\/browser-registry-[a-z0-9]+\.js/,
       );
+      // The layout imports its Cinder theme from route CSS, outside the HTML asset list.
+      const themeStylesheet = [...rendered].find((url) =>
+        url.endsWith('/playground-styles/theme-builder.css'),
+      );
+      if (!themeStylesheet) throw new Error('the theme builder stylesheet was not exported');
+      expect(themeStylesheet).toMatch(/^\/assets\/[a-f0-9]{64}\//);
+      const routeStyles = await Promise.all(
+        [...rendered]
+          .filter((url) => url.includes('/_assets/') && url.endsWith('.css'))
+          .map((url) => readFile(join(outputDirectory, url.slice(1)), 'utf8')),
+      );
+      expect(routeStyles.some((css) => css.includes(themeStylesheet))).toBe(true);
       // The builder starts its evaluation workers by URL, so no import names the worker file:
       // it is exported by name, and the builder bundle carries its fingerprinted URL.
       const workerUrl = [...rendered].find((url) =>

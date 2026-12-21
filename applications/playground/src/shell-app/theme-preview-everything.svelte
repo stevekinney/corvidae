@@ -215,14 +215,14 @@
 </div>
 
 <style>
-  /* Cinder controls reach a focus ring's width past their own box and hand it back with a
-     negative margin (Breadcrumbs, SegmentedControl, the example wrapper). The padding keeps that
-     reach inside the page instead of past the edge of the frame. */
+  /* Controls give back the space around their focus rings with negative margins.
+     Breadcrumbs also extends by the inline padding of a link on either side. */
   .everything {
+    --_ring-room: calc(var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px));
     display: grid;
     gap: var(--cinder-space-6);
     min-width: 0;
-    padding: calc(var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px));
+    padding: var(--_ring-room) calc(var(--_ring-room) + var(--cinder-space-1));
     color: var(--cinder-text-default);
   }
   .everything__header,
