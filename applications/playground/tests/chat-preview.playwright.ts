@@ -1,0 +1,120 @@
+import { expect, test, type Frame, type Page } from '@playwright/test';
+
+import { discoverExamples } from '../src/discover.ts';
+import {
+  openBuilder,
+  previewFrame,
+  selectContext,
+  showInPreview,
+  trackConsoleProblems,
+} from './support/theme-builder.ts';
+
+let problems: string[];
+test.beforeEach(({ page }) => {
+  problems = trackConsoleProblems(page);
+});
+test.afterEach(() => {
+  expect(problems).toEqual([]);
+});
+
+async function chooseState(surface: Page | Frame, label: string) {
+  await surface.locator('#chat-state').click();
+  await surface.locator('#chat-state-search').fill(label);
+  await surface.getByRole('option', { name: label, exact: true }).click();
+  await expect(surface.locator('#chat-state')).toContainText(label);
+}
+
+test('Chat loads its own styles and only the selected example in the theme preview', async ({
+  page,
+}) => {
+  await page.goto('/theme-builder/preview?scene=component:chat');
+  const chat = page.locator('.cinder-chat').first();
+  await expect(chat).toBeVisible();
+  await expect(chat).toHaveCSS('--cinder-chat-message-max-width', '48rem');
+  await expect(page.locator('[data-example^="chat/"]')).toHaveCount(1);
+  await expect(page.locator('[data-example="chat/basic"]')).toContainText(
+    'Can you summarize this plan?',
+  );
+});
+
+test('Everything and Show > Chat keep the chosen state while the theme changes', async ({
+  page,
+}) => {
+  await openBuilder(page, { width: 1280, height: 900 });
+  const frame = await previewFrame(page);
+  await expect(frame.getByTestId('everything').locator('.cinder-chat')).toBeVisible();
+  await chooseState(frame, 'With tool approval');
+  await expect(frame.locator('[data-example="chat/with-tool-approval"]')).toContainText(
+    'Deploy the latest build',
+  );
+  await showInPreview(page, 'Chat', 'Components');
+  await chooseState(frame, 'Transcript: a reply that is streaming');
+  const streaming = frame.locator('[data-example="chat/transcript-streaming"] .cinder-chat');
+  await expect(streaming).toContainText('Looking up order 4398');
+  const color = await streaming.evaluate((element) => getComputedStyle(element).color);
+  await selectContext(page, { colorMode: 'dark', motion: 'reduced' });
+  await expect(streaming).toContainText('Looking up order 4398');
+  await expect
+    .poll(() => streaming.evaluate((element) => getComputedStyle(element).color))
+    .not.toBe(color);
+});
+
+test('the Chat Playground can search, switch and restart a working example by keyboard', async ({
+  page,
+}) => {
+  await page.goto('/page/chat');
+  const playground = page.locator('.dx-playground');
+  const control = playground.locator('#chat-state');
+  await expect(control).toContainText('Basic chat');
+  await control.press('Enter');
+  const search = page.locator('#chat-state-search');
+  await search.fill('zzzzz');
+  await expect(page.getByText(/No chat states match/)).toBeVisible();
+  await search.fill('Adapter-driven streaming');
+  await search.press('Enter');
+  await expect(control).toBeFocused();
+  await expect(playground).toContainText('No messages yet');
+  const editor = playground.getByRole('textbox');
+  await editor.fill('Please summarize this order.');
+  await editor.press('Enter');
+  await expect(playground).toContainText('Please summarize this order.');
+  await playground.getByRole('button', { name: 'Restart example' }).click();
+  await expect(playground).toContainText('No messages yet');
+  await expect(playground).not.toContainText('Please summarize this order.');
+});
+
+test('all discovered Chat states render individually at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/theme-builder/preview?scene=component:chat');
+  await page.locator('#chat-state').click();
+  const choices = page.getByRole('option');
+  const scenarios = await discoverExamples('chat');
+  await expect(choices).toHaveCount(scenarios.length);
+  const labels = await choices.allTextContents();
+  await page.keyboard.press('Escape');
+  const seen = new Set<string>();
+  for (const label of labels) {
+    await chooseState(page, label.trim());
+    const example = page.locator('[data-example^="chat/"]');
+    await expect(example.locator(':scope > *').first(), label).toBeVisible();
+    await expect(example.locator('.example__problem'), label).toHaveCount(0);
+    const id = await example.getAttribute('data-example');
+    seen.add(id!.slice('chat/'.length));
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      label,
+    ).toBeLessThanOrEqual(375);
+  }
+  expect([...seen].toSorted()).toEqual(scenarios);
+});
+
+test('expanded preview remains scrollable at 200% text in landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 812, height: 375 });
+  await page.goto('/page/chat?focus=1');
+  await expect(page.locator('.dx-playground .cinder-chat')).toBeVisible();
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  const stage = page.locator('.dx-playground .dx-stage');
+  expect(await stage.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(
+    1,
+  );
+});
