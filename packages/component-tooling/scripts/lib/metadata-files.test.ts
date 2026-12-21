@@ -1,10 +1,51 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-import { componentMetadataPath, relocatedJsonDocument } from './metadata-files.ts';
+import {
+  componentMetadataPath,
+  relocatedJsonDocument,
+  reuseUnchangedMetadata,
+} from './metadata-files.ts';
 
 const repositoryRoot = resolve(import.meta.dir, '../../../..');
+
+test('publication preserves unchanged files while replacing changed and obsolete files', () => {
+  const scratch = join(repositoryRoot, 'tmp/chef/cinder-d');
+  mkdirSync(scratch, { recursive: true });
+  const root = mkdtempSync(join(scratch, 'publication-'));
+  try {
+    const live = join(root, 'live');
+    const stage = join(root, 'stage');
+    mkdirSync(join(live, 'component'), { recursive: true });
+    mkdirSync(join(stage, 'component'), { recursive: true });
+    writeFileSync(join(live, 'component', 'same.json'), 'same');
+    writeFileSync(join(live, 'component', 'changed.json'), 'old');
+    writeFileSync(join(live, 'obsolete.json'), 'obsolete');
+    writeFileSync(join(stage, 'component', 'same.json'), 'same');
+    writeFileSync(join(stage, 'component', 'changed.json'), 'new');
+    const original = statSync(join(live, 'component', 'same.json'));
+    reuseUnchangedMetadata(stage, live);
+    renameSync(live, join(root, 'previous'));
+    renameSync(stage, live);
+    const retained = statSync(join(live, 'component', 'same.json'));
+    expect(retained.ino).toBe(original.ino);
+    expect(retained.mtimeMs).toBe(original.mtimeMs);
+    expect(readFileSync(join(live, 'component', 'changed.json'), 'utf8')).toBe('new');
+    expect(existsSync(join(live, 'obsolete.json'))).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 describe('relocatedJsonDocument', () => {
   // Chat and Editor copy each authored `<id>.examples.json` into `.metadata/<id>/`. The

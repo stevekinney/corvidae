@@ -167,6 +167,8 @@ async function runMetadataMode(
         results.slice(offset, offset + components.length),
         stagedMetadata,
       );
+      const { reuseUnchangedMetadata } = await import('./lib/metadata-files.ts');
+      reuseUnchangedMetadata(stagedMetadata, liveMetadata);
       const outputs = captureStagedProducerFiles(
         root,
         stagedMetadata,
