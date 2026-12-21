@@ -484,14 +484,15 @@ describe('startWatcher and the metadata files that change what every page shows'
     }
   });
 
-  // A package root holds its README, tests, and build output; none of them changes what a page
-  // shows.
-  it('ignores a change to any other file in a watched metadata directory', async () => {
+  it('watches only the core README for guidance and ignores unrelated package files', async () => {
     const { callbackByPath } = startWithFakeWatch();
 
     for (const source of documentedSources) {
       const onPackageRootChange = callbackByPath.get(source.packageRoot);
-      expect(await invalidates(onPackageRootChange!, 'change', 'README.md')).toBe(false);
+      expect(await invalidates(onPackageRootChange!, 'change', 'README.md')).toBe(
+        source.packageRoot === synthetic.cinder.packageRoot,
+      );
+      expect(await invalidates(onPackageRootChange!, 'change', 'CHANGELOG.md')).toBe(false);
       expect(await invalidates(onPackageRootChange!, 'rename', '.tmp-package.json')).toBe(false);
     }
   });
