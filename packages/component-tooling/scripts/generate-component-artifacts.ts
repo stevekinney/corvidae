@@ -109,9 +109,10 @@ async function runMetadataMode(
   const packages =
     withFamilies && pkg.isCinder
       ? [
-          ...(staleOnly ? staleFamilyRoots(repositoryRoot(pkg.root), familyRoots) : familyRoots).map(
-            (root) => componentPackage(root),
-          ),
+          ...(staleOnly
+            ? staleFamilyRoots(repositoryRoot(pkg.root), familyRoots)
+            : familyRoots
+          ).map((root) => componentPackage(root)),
           pkg,
         ]
       : [pkg];
@@ -270,7 +271,10 @@ async function writePackageMetadata(
   const { renderManifest } = await import('./generate-manifest.ts');
   writeFileSync(
     join(target, 'components.json'),
-    await renderManifest(pkg.root, { metadataDirectory: target }),
+    await renderManifest(pkg.root, {
+      metadataDirectory: target,
+      joinFamilyManifests: pkg.isCinder,
+    }),
   );
   const { buildCinderTokenReaders, buildTokenReaders } = await import('./lib/token-readers.ts');
   const { tokenReadersMetadataPath } = await import('./lib/metadata-files.ts');

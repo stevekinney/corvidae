@@ -20,6 +20,7 @@ import {
   findDanglingAlternatives,
   formatDanglingAlternativeMessage,
   formatExtractionErrorMessage,
+  joinManifestComponents,
 } from './generate-manifest.ts';
 import { discoverComponentEnhancements } from './lib/component-enhancements.ts';
 
@@ -28,6 +29,35 @@ import { discoverComponentEnhancements } from './lib/component-enhancements.ts';
 // ---------------------------------------------------------------------------
 
 import { SYNTHETIC_COMPONENTS } from './manifest.test-support.ts';
+describe('joining family manifests', () => {
+  it('sorts family entries and rejects missing, duplicate and undeclared components', () => {
+    const first = SYNTHETIC_COMPONENTS[0]!;
+    const second = SYNTHETIC_COMPONENTS[1]!;
+    const family = { ids: [first.id], components: [first] };
+    expect(
+      joinManifestComponents([family, { ids: [second.id], components: [second] }]).map(
+        ({ id }) => id,
+      ),
+    ).toEqual([first.id, second.id].toSorted((left, right) => left.localeCompare(right)));
+    expect(() => joinManifestComponents([family, family])).toThrow('Duplicate manifest component');
+    expect(() => joinManifestComponents([{ ids: [first.id], components: [] }])).toThrow(
+      'Missing manifest component',
+    );
+    expect(() => joinManifestComponents([{ ids: [], components: [first] }])).toThrow(
+      'Undeclared manifest component',
+    );
+  });
+
+  it('preserves the complete core manifest assembled from family output', async () => {
+    const core = join(import.meta.dir, '../../../components/core');
+    const direct = await buildManifest(core);
+    const joined = await buildManifest(core, {
+      joinFamilyManifests: true,
+      metadataDirectory: join(core, '.metadata'),
+    });
+    expect(joined).toEqual(direct);
+  });
+});
 describe('kebab-to-PascalCase derivation', () => {
   // Test the kebabToPascal logic indirectly through the synthetic data shape.
   // The generator derives exportName from id — verify the naming convention holds.
