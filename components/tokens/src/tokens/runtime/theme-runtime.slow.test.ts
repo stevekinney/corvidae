@@ -46,10 +46,10 @@ test('the live shipped-theme projection matches the bundled corpus', async () =>
   );
   expect(expected.ok).toBe(true);
   if (!expected.ok) throw new Error('Bundled corpus is invalid');
-  expect(await evaluateShippedTokenValues()).toEqual({
-    light: expected.properties['light/default'],
-    dark: expected.properties['dark/default'],
-  });
+  const light = expected.properties['light/default'];
+  const dark = expected.properties['dark/default'];
+  if (!light || !dark) throw new Error('Both default color contexts must be present');
+  expect(await evaluateShippedTokenValues()).toEqual({ light, dark });
 });
 
 const SIX_CONTEXTS = [
