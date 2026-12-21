@@ -15,12 +15,7 @@ import { createActiveRun } from './create-run';
 import { createCheckpointStore } from './durable/checkpoint-store';
 import { createRunEngine } from './durable/create-run-engine';
 import { createRunWorkflow } from './durable/run-workflow';
-import {
-  GenerateCompletedEvent,
-  GenerateErrorEvent,
-  GenerateStartedEvent,
-  type OperativeEventEmitter,
-} from './events';
+import { GenerateCompletedEvent, GenerateErrorEvent, GenerateStartedEvent } from './events';
 import {
   createSemanticEventExporter,
   observeSemanticExecution,
@@ -218,12 +213,11 @@ function scriptedGenerations(options: {
       options.observations.push(observation);
     },
   });
-  const stop = observeSemanticExecution(
-    target as unknown as Pick<OperativeEventEmitter, 'addEventListener'>,
-    'run-1',
-    runtime,
-    { scope: 'cor-3220-scope', exporter, includeLabels: options.includeLabels },
-  );
+  const stop = observeSemanticExecution(target, 'run-1', runtime, {
+    scope: 'cor-3220-scope',
+    exporter,
+    includeLabels: options.includeLabels,
+  });
   const selection = (provider: string | undefined, model: string | undefined) => ({
     effective: { provider, model },
     divergence: [],
