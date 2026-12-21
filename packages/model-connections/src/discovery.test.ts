@@ -5,7 +5,6 @@ import {
   createModelDiscovery,
   DiscoveryFailure,
   ProviderFailure,
-  type DiscoveryFailureCode,
   type DiscoveryResult,
   type DiscoverySnapshot,
   type ModelConnection,
@@ -874,7 +873,7 @@ describe('coalescing and cache keys (AC3)', () => {
 });
 
 describe('classifyDiscoveryFailure', () => {
-  it.each<[unknown, DiscoveryFailureCode]>([
+  it.each<[unknown, DiscoveryProviderFailureCode]>([
     [new DiscoveryFailure('signed-out'), 'signed-out'],
     [new ProviderFailure('reauthorize'), 'reauthorize'],
     [new ProviderFailure('operation-denied'), 'reauthorize'],
