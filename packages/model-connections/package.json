@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./chatgpt-account": "./src/chatgpt-account.ts",
     "./testing": "./src/testing.ts",
     "./credential-store": "./src/credential-store.ts",
     "./credential-store/testing": "./src/credential-store-testing.ts"
@@ -21,6 +22,7 @@
   },
   "devDependencies": {
     "@lostgradient/bungalow": "workspace:*",
+    "@lostgradient/chatgpt-sign-in": "workspace:*",
     "@lostgradient/credentials": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
