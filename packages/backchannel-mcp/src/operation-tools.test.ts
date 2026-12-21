@@ -419,30 +419,33 @@ describe.each(eras)('catalog operations as MCP tools ($era era)', ({ mode, versi
       'permissive',
       { message: 'second' },
     );
-    expect(
-      (await first.client.callTool({ name: echo.name, arguments: { message: 'ok' } }))
-        .structuredContent,
-    ).toEqual({ message: 'first' });
-    expect(
-      (await strict.client.callTool({ name: echo.name, arguments: { message: 'x' } })).isError,
-    ).toBe(true);
+    const firstResult = await first.client.callTool({
+      name: echo.name,
+      arguments: { message: 'ok' },
+    });
+    expect(firstResult.structuredContent).toEqual({ message: 'first' });
+    const invalidInput = await strict.client.callTool({
+      name: echo.name,
+      arguments: { message: 'x' },
+    });
+    expect(invalidInput.isError).toBe(true);
     expect(strict.calls).toHaveLength(0);
-    expect(
-      (await strict.client.callTool({ name: echo.name, arguments: { message: 'valid' } })).isError,
-    ).toBe(true);
+    const invalidOutput = await strict.client.callTool({
+      name: echo.name,
+      arguments: { message: 'valid' },
+    });
+    expect(invalidOutput.isError).toBe(true);
     expect(strict.calls).toHaveLength(1);
-    expect(
-      (await first.client.callTool({ name: echo.name, arguments: { message: 'ok', extra: true } }))
-        .isError,
-    ).toBe(true);
-    expect(
-      (
-        await permissive.client.callTool({
-          name: echo.name,
-          arguments: { message: 'ok', extra: true },
-        })
-      ).structuredContent,
-    ).toEqual({ message: 'second' });
+    const rejectedExtra = await first.client.callTool({
+      name: echo.name,
+      arguments: { message: 'ok', extra: true },
+    });
+    expect(rejectedExtra.isError).toBe(true);
+    const acceptedExtra = await permissive.client.callTool({
+      name: echo.name,
+      arguments: { message: 'ok', extra: true },
+    });
+    expect(acceptedExtra.structuredContent).toEqual({ message: 'second' });
     expect(first.calls).toEqual([{ message: 'ok' }]);
     expect(permissive.calls).toEqual([{ message: 'ok', extra: true }]);
   });
