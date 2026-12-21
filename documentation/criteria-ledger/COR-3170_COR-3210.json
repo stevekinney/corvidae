@@ -1,29 +1,69 @@
 {
   "issue": "COR-3170_COR-3210",
   "branch": "steve/chef-markdown-field-rich-text",
-  "checkedAt": "4cd20acf87e9784bcbb84a74649a3bd9d81d8195",
+  "checkedAt": "c95ff422365f6a7aecaf2fe950e77c6282a73ee5",
   "briefVersion": "8e1301742d6a",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
-      "id": "COR-3170 reuse",
-      "status": "needs-decision",
-      "evidence": "components/editor/package.json depends on @lostgradient/cinder; components/core/package.json depends on @lostgradient/markdown-view and re-exports MarkdownField (core/src/index.ts:1849)"
+      "id": "COR-3170 AC1",
+      "status": "met-on-branch",
+      "evidence": "markdown-field.test.ts renders h2/strong/em/a/ul with no literal syntax"
     },
     {
-      "id": "COR-3170 other",
-      "status": "not-met",
-      "evidence": "no code written pending decision"
+      "id": "COR-3170 AC2",
+      "status": "met-on-branch",
+      "evidence": "test: no Write/Preview radios; no Segment import"
+    },
+    {
+      "id": "COR-3170 AC3",
+      "status": "met-on-branch",
+      "evidence": "round-trip test (serializer writes * bullets); edit-to-value and value-to-render tests"
+    },
+    {
+      "id": "COR-3170 AC4",
+      "status": "met-on-branch",
+      "evidence": "formdata-event test including an unreported edit; no hidden input because check-raw-native-controls forbids new raw controls"
+    },
+    {
+      "id": "COR-3170 AC5",
+      "status": "met-on-branch",
+      "evidence": "test: aria-pressed, Hide/Show formatting, toolbarVisible prop defaults true"
+    },
+    {
+      "id": "COR-3170 AC6",
+      "status": "met-on-branch",
+      "evidence": "tests: textbox, aria-multiline, aria-labelledby, description/error, FormField harness"
+    },
+    {
+      "id": "COR-3170 AC7",
+      "status": "met-on-branch",
+      "evidence": "reuses MarkdownEditor toolbar and keymap unchanged; not re-tested in this component"
+    },
+    {
+      "id": "COR-3170 AC8",
+      "status": "met-on-branch",
+      "evidence": "README, a11y.md, three examples"
+    },
+    {
+      "id": "COR-3170 AC9",
+      "status": "met-on-branch",
+      "evidence": "wraps MarkdownEditor; moved to @lostgradient/editor per owner decision 2026-12-21"
+    },
+    {
+      "id": "COR-3170 AC10",
+      "status": "met-on-branch",
+      "evidence": "focused checks green; PR CI with the ci label is read by the coordinator and was not verified by the worker"
     },
     {
       "id": "COR-3210 AC1",
-      "status": "not-met",
-      "evidence": "markdown-field case depends on COR-3170; other two need browser diagnosis"
+      "status": "met-on-main",
+      "evidence": "coordinator Sprite run on 4cd20acf87: 549/549 including all three cases"
     },
     {
       "id": "COR-3210 AC2",
-      "status": "not-met",
-      "evidence": "off-host only"
+      "status": "met-on-main",
+      "evidence": "same run exited 0; coordinator re-runs test:production on the pushed head, not verified by the worker"
     }
   ]
 }
