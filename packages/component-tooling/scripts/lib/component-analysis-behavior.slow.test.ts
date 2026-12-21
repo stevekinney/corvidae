@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { Project } from 'ts-morph';
 import { analyzeComponent as extractComponent } from './component-analysis.ts';
 import { cinderComponentFile } from './component-families.ts';
+import { createComponentProject } from './shared-component-analysis.ts';
 
 const repositoryRoot = resolve(import.meta.dir, '../../../..');
-const scratch = join(repositoryRoot, 'tmp/chef/cinder-f');
+const scratch = join(repositoryRoot, 'tmp/chef/cinder-g');
 mkdirSync(scratch, { recursive: true });
 function tmpdir(): string {
   return scratch;
@@ -16,7 +16,7 @@ function componentPath(name: string): string {
 }
 async function analyzeComponent(filePath: string, options: { importPath?: string } = {}) {
   return extractComponent(filePath, {
-    project: new Project({ skipAddingFilesFromTsConfig: true, compilerOptions: { types: [] } }),
+    project: createComponentProject(repositoryRoot, []),
     repositoryRoot,
     importPath: options.importPath ?? '@lostgradient/cinder',
   });
@@ -251,6 +251,12 @@ describe('analyzeComponent — imported prop type aliases', () => {
     const guidance = JSON.stringify(guidanceManifest.props);
     expect(guidance).toContain(
       'import(\\"components/foundation/src/_internal/guidance-context\\").GuidanceClaim',
+    );
+    expect(guidanceManifest.dependencies).toContain(
+      'components/foundation/src/_internal/guidance-context.ts',
+    );
+    expect(guidanceManifest.dependencies).not.toContain(
+      'components/foundation/.types/src/_internal/guidance-context.d.ts',
     );
   });
 

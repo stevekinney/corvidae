@@ -4,6 +4,7 @@
  * to core's dependencies appears with no other edit.
  */
 
+import { throwingRejectionOf } from '@lostgradient/testing';
 import { afterEach, describe, expect, it } from 'bun:test';
 import {
   existsSync,
@@ -195,11 +196,12 @@ describe('core component enumeration', () => {
       );
     };
     setAlternative('second-thing');
-    expect(
-      (await buildManifest(family, { repositoryRoot })).components[0]?.avoidWhen[0]?.alternative,
-    ).toBe('second-thing');
+    const manifest = await buildManifest(family, { repositoryRoot });
+    expect(manifest.components[0]?.avoidWhen[0]?.alternative).toBe('second-thing');
     setAlternative('missing-thing');
-    await expect(buildManifest(family, { repositoryRoot })).rejects.toThrow('missing-thing');
+    expect(await throwingRejectionOf(buildManifest(family, { repositoryRoot }))).toThrow(
+      'missing-thing',
+    );
   });
 
   it('lists only the package own components unless families are asked for', () => {

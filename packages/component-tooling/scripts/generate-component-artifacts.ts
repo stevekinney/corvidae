@@ -42,6 +42,7 @@ import { componentPackage, type ComponentPackage } from './lib/component-package
 import { MetadataRollbackError } from './lib/metadata-files.ts';
 import {
   componentProducerInputs,
+  createProducerSnapshot,
   metadataOutputs,
   producerReceiptPath,
   repositoryRoot,
@@ -51,7 +52,6 @@ import {
 import {
   captureProducerFiles,
   captureStagedProducerFiles,
-  createProducerSnapshot,
   producerReceiptFresh,
   writeCollectionProof,
 } from './lib/producer-receipt.ts';
@@ -317,13 +317,13 @@ async function writePackageMetadata(
   pkg: ComponentPackage,
   components: readonly { directory: string; name: string }[],
   results: readonly ComponentMetadataResult[],
-  target: string,
+  targetDirectory: string,
   stagedFamilies: ReadonlyMap<string, string> = new Map(),
 ): Promise<void> {
   const { componentMetadataPath, enhancementMetadataPath, metadataRoot, relocatedJsonDocument } =
     await import('./lib/metadata-files.ts');
-  const staged = (live: string) => join(target, relative(metadataRoot(pkg.root), live));
-  mkdirSync(target, { recursive: true });
+  const staged = (live: string) => join(targetDirectory, relative(metadataRoot(pkg.root), live));
+  mkdirSync(targetDirectory, { recursive: true });
   for (const [index, { directory, name }] of components.entries()) {
     const result = results[index]!;
     writeJson(staged(componentMetadataPath(pkg.root, name, 'schema')), result.schema);
@@ -342,7 +342,7 @@ async function writePackageMetadata(
   }
   if (!pkg.isCinder) {
     writeJson(
-      join(target, 'component-facts.json'),
+      join(targetDirectory, 'component-facts.json'),
       Object.fromEntries(
         results
           .filter((result) => result.facts !== null)
@@ -351,7 +351,7 @@ async function writePackageMetadata(
     );
   }
   if (pkg.isCinder) {
-    await copyFamilyMetadata(pkg.root, target, stagedFamilies);
+    await copyFamilyMetadata(pkg.root, targetDirectory, stagedFamilies);
     const { declaredComponents } = await import('./lib/component-meta.ts');
     const { familyPackageRoots } = await import('./lib/component-families.ts');
     const { readExecutableExamples } = await import('./lib/component-example-code.ts');
@@ -378,9 +378,9 @@ async function writePackageMetadata(
   }
   const { renderManifest } = await import('./generate-manifest.ts');
   writeFileSync(
-    join(target, 'components.json'),
+    join(targetDirectory, 'components.json'),
     await renderManifest(pkg.root, {
-      metadataDirectory: target,
+      metadataDirectory: targetDirectory,
       joinFamilyManifests: pkg.isCinder,
       stagedFamilies,
     }),
@@ -396,11 +396,11 @@ async function writePackageMetadata(
   );
   if (pkg.isCinder) {
     const { writeA2uiCatalogMetadata } = await import('./generate-a2ui-catalog.ts');
-    await writeA2uiCatalogMetadata(target);
+    await writeA2uiCatalogMetadata(targetDirectory);
     const { writeGuidanceMetadata } = await import('./generate-guidance.ts');
-    await writeGuidanceMetadata(pkg.root, join(target, 'guidance.json'));
+    await writeGuidanceMetadata(pkg.root, join(targetDirectory, 'guidance.json'));
     const { writeDecisionsMetadata } = await import('./generate-decisions.ts');
-    await writeDecisionsMetadata(pkg.root, join(target, 'decisions.json'));
+    await writeDecisionsMetadata(pkg.root, join(targetDirectory, 'decisions.json'));
   }
   process.stdout.write(`metadata — ${pkg.name}: ${components.length} component(s)\n`);
 }

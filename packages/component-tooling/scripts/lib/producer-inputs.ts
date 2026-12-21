@@ -2,7 +2,24 @@ import { existsSync, readFileSync, readdirSync, statSync, type Dirent } from 'no
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { TOKENS_GENERATED_OUTPUTS } from '../../../../components/tokens/scripts/tokens/generated-outputs.ts';
 import { cinderExampleRoots, familyPackageRoots } from './component-families.ts';
-import { createProducerSnapshot, type ProducerSnapshot } from './producer-receipt.ts';
+
+export type FileEvidence = { path: string; hash: string };
+export type ProducerSnapshot = {
+  files: Map<string, string[]>;
+  hashes: Map<string, string>;
+  evidence: Map<string, FileEvidence>;
+  directories: Map<string, string[]>;
+  optionalPaths: Map<string, boolean>;
+  roots: Map<string, string[]>;
+};
+export const createProducerSnapshot = (): ProducerSnapshot => ({
+  files: new Map(),
+  hashes: new Map(),
+  evidence: new Map(),
+  directories: new Map(),
+  optionalPaths: new Map(),
+  roots: new Map(),
+});
 
 /** Return portable, deterministic observations for a completed producer snapshot. */
 export function producerDiscovery(root: string, snapshot: ProducerSnapshot) {

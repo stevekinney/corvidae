@@ -1,15 +1,55 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { dirname, join, relative, resolve } from 'node:path';
 import { Project } from 'ts-morph';
 import { analyzeComponent } from './component-analysis.ts';
 import { analyzeSharedComponent } from './shared-component-analysis.ts';
 
 const repositoryRoot = resolve(import.meta.dir, '../../../..');
-const scratch = join(repositoryRoot, 'tmp/chef/cinder-e');
+const scratch = join(repositoryRoot, 'tmp/chef/cinder-g');
 await mkdir(scratch, { recursive: true });
 const directory = await mkdtemp(join(scratch, 'analysis-test-'));
 afterAll(() => rm(directory, { recursive: true, force: true }));
+
+test('workspace analysis uses source with or without materialized declarations', async () => {
+  const root = join(directory, 'workspace-source');
+  const component = join(root, 'components/owner/src/components/owner');
+  const dependency = join(root, 'components/fixture');
+  const linkParent = join(root, 'node_modules/@lostgradient');
+  await mkdir(component, { recursive: true });
+  await mkdir(join(dependency, 'src'), { recursive: true });
+  await mkdir(linkParent, { recursive: true });
+  await writeFile(
+    join(dependency, 'package.json'),
+    JSON.stringify({
+      name: '@lostgradient/fixture',
+      exports: { './handler.ts': { types: './.types/handler.d.ts', default: './src/handler.ts' } },
+    }),
+  );
+  await symlink(dependency, join(linkParent, 'fixture'));
+  const dependencySource = join(dependency, 'src/handler.ts');
+  await writeFile(dependencySource, 'export type Handler = (value: string) => void;');
+  const file = join(component, 'owner.svelte');
+  await writeFile(file, '<script lang="ts">let { onChange } = $props();</script>');
+  await writeFile(
+    join(component, 'owner.types.ts'),
+    "import type { Handler } from '@lostgradient/fixture/handler.ts'; export type OwnerProps = { onChange?: Handler };",
+  );
+  const analyze = () =>
+    analyzeSharedComponent({ filePath: file, repositoryRoot: root, importPath: '@example' });
+  const cold = await analyze();
+  await mkdir(join(dependency, '.types'), { recursive: true });
+  await writeFile(
+    join(dependency, '.types/handler.d.ts'),
+    'export type Handler = (value: number) => void;',
+  );
+  const materialized = await analyze();
+  expect(materialized).toEqual(cold);
+  expect(materialized.facts.dependencies).toContain(relative(root, dependencySource));
+  expect(materialized.facts.dependencies.some((path) => path.split('/').includes('.types'))).toBe(
+    false,
+  );
+});
 
 test('analyzes bindings, imported types, documentation and source dependencies', async () => {
   const file = join(directory, 'widget.svelte');

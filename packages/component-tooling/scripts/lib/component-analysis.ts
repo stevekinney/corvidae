@@ -113,7 +113,7 @@ export async function analyzeComponent(
         );
       })
       .map(relativePath)
-      .sort();
+      .toSorted();
     const prefix = `${repositoryRoot}${sep}`;
     const normalize = (value: unknown): unknown => {
       if (typeof value === 'string') return value.replaceAll(prefix, '');

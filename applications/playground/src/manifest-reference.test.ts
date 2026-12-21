@@ -27,9 +27,8 @@ function buttonManifest(): Promise<ComponentManifest> {
 
 /** Analyze any component by its kebab id, from the real component source. */
 async function manifestFor(kebabName: string): Promise<ComponentManifest> {
-  const definition = (await discoverComponentDefinitions()).find(
-    (entry) => entry.name === kebabName,
-  );
+  const definitions = await discoverComponentDefinitions();
+  const definition = definitions.find((entry) => entry.name === kebabName);
   if (!definition) throw new Error(`Missing component ${kebabName}`);
   const [manifest] = await readPreparedComponentFacts([definition]);
   if (!manifest) throw new Error(`Missing facts for ${kebabName}`);
@@ -321,10 +320,9 @@ describe('isComponentManifest — every real manifest survives the round trip', 
     // down every component with an array or object prop — MegaMenu, DataTable,
     // ApprovalCard, Breadcrumbs — while every unit test stayed green, because
     // nothing exercised a real manifest against the real guard.
+    const definitions = await discoverComponentDefinitions();
     const manifests = await readPreparedComponentFacts(
-      (await discoverComponentDefinitions()).filter(
-        (definition) => definition.source.id === 'cinder',
-      ),
+      definitions.filter((definition) => definition.source.id === 'cinder'),
     );
     expect(manifests.length).toBeGreaterThan(100);
 

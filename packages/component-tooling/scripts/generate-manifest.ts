@@ -372,16 +372,17 @@ async function joinFamilyManifestComponents(
   if (located.some((component) => !roots.includes(component.packageRoot)))
     throw new Error('Core components cannot be assembled from family manifests');
   const families = await Promise.all(
-    roots.map(async (root) => ({
-      ids: located.filter((component) => component.packageRoot === root).map(({ id }) => id),
-      components: (
-        await readJsonFile<Manifest>(
-          stagedFamilies.has(root)
-            ? join(stagedFamilies.get(root)!, 'components.json')
-            : manifestMetadataPath(root),
-        )
-      ).components,
-    })),
+    roots.map(async (root) => {
+      const manifest = await readJsonFile<Manifest>(
+        stagedFamilies.has(root)
+          ? join(stagedFamilies.get(root)!, 'components.json')
+          : manifestMetadataPath(root),
+      );
+      return {
+        ids: located.filter((component) => component.packageRoot === root).map(({ id }) => id),
+        components: manifest.components,
+      };
+    }),
   );
   const locations = new Map(located.map((component) => [component.id, component]));
   return joinManifestComponents(families).map((component) => {

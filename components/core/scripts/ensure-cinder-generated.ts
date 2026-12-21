@@ -22,6 +22,7 @@ import {
 } from '../../../packages/component-tooling/scripts/lib/component-families.ts';
 import {
   componentProducerInputs,
+  createProducerSnapshot,
   metadataOutputs,
   producerReceiptPath,
   tokenProducerInputs,
@@ -30,7 +31,6 @@ import {
 import {
   collectionProofFast,
   collectionProofFresh,
-  createProducerSnapshot,
   producerReceiptFresh,
 } from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';
 import {

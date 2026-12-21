@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createProducerSnapshot } from './producer-inputs.ts';
 import {
   captureProducerFiles,
   captureStagedProducerFiles,
   collectionProofFresh,
-  createProducerSnapshot,
   invalidateProducerReceipt,
   producerReceiptFresh,
   publishProducerReceipt,
@@ -13,7 +13,7 @@ import {
   writeProducerReceipt,
 } from './producer-receipt.ts';
 
-const scratch = join(import.meta.dir, '../../../../tmp/chef/cinder-b');
+const scratch = join(import.meta.dir, '../../../../tmp/chef/cinder-g');
 mkdirSync(scratch, { recursive: true });
 const directories: string[] = [];
 afterEach(() => {

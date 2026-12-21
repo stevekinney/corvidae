@@ -33,7 +33,8 @@ import { existsSync, linkSync, readFileSync, readdirSync, renameSync, rmSync } f
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import type { ComponentSchema } from '../../src/schema-types.ts';
-import { publishProducerReceipt, type FileEvidence } from './producer-receipt.ts';
+import type { FileEvidence } from './producer-inputs.ts';
+import { publishProducerReceipt } from './producer-receipt.ts';
 
 type StagedPublication = {
   stage: string;

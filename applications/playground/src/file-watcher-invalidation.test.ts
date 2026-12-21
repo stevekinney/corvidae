@@ -398,7 +398,7 @@ describe('startWatcher with watch events that carry no filename', () => {
     });
     expect(callbacks.length).toBeGreaterThan(0);
 
-    for (const callback of [...callbacks]) {
+    for (const callback of callbacks.slice()) {
       const before = await waitForPendingRebuild();
       callback('change', null);
       const after = await waitForPendingRebuild();

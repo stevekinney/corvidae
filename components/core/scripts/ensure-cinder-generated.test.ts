@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { staleFamilyRoots } from '../../../packages/component-tooling/scripts/generate-component-artifacts.ts';
 import {
   componentProducerInputs,
+  createProducerSnapshot,
   metadataOutputs,
   producerReceiptPath,
   tokenProducerInputs,
@@ -20,7 +21,6 @@ import {
 import {
   captureProducerFiles,
   collectionProofFast,
-  createProducerSnapshot,
   writeCollectionProof,
   writeProducerReceipt,
 } from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';

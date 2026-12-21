@@ -1,7 +1,49 @@
-import { basename } from 'node:path';
-import { Project } from 'ts-morph';
+import { realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, relative, sep } from 'node:path';
+import { Project, ts } from 'ts-morph';
 import { generateSchemaForComponent } from '../generate-component-schema.ts';
 import { analyzeComponent } from './component-analysis.ts';
+
+/** Resolve owned workspace modules through their source exports, even when declarations exist. */
+export function createComponentProject(repositoryRoot: string, types?: string[]): Project {
+  return new Project({
+    skipAddingFilesFromTsConfig: true,
+    skipFileDependencyResolution: false,
+    ...(types === undefined ? {} : { compilerOptions: { types } }),
+    resolutionHost: (host, getCompilerOptions) => ({
+      resolveModuleNames(moduleNames, containingFile) {
+        return moduleNames.map((name) => {
+          if (name.startsWith('@lostgradient/')) {
+            try {
+              const path = realpathSync(Bun.resolveSync(name, dirname(containingFile)));
+              const within = relative(repositoryRoot, path);
+              const extension = path.endsWith('.tsx')
+                ? ts.Extension.Tsx
+                : path.endsWith('.ts') && !path.endsWith('.d.ts')
+                  ? ts.Extension.Ts
+                  : path.endsWith('.json')
+                    ? ts.Extension.Json
+                    : undefined;
+              if (
+                extension !== undefined &&
+                !isAbsolute(within) &&
+                within !== '..' &&
+                !within.startsWith(`..${sep}`) &&
+                !within.split(sep).includes('node_modules')
+              ) {
+                return { resolvedFileName: path, extension, isExternalLibraryImport: false };
+              }
+            } catch {
+              // Non-workspace and unresolved specifiers use TypeScript's normal resolution.
+            }
+          }
+          return ts.resolveModuleName(name, containingFile, getCompilerOptions(), host)
+            .resolvedModule;
+        });
+      },
+    }),
+  });
+}
 
 /** Build both projections with one project that is discarded after this component. */
 export async function analyzeSharedComponent(options: {
@@ -9,10 +51,7 @@ export async function analyzeSharedComponent(options: {
   repositoryRoot: string;
   importPath: string;
 }) {
-  const project = new Project({
-    skipAddingFilesFromTsConfig: true,
-    skipFileDependencyResolution: false,
-  });
+  const project = createComponentProject(options.repositoryRoot);
   const componentName = basename(options.filePath, '.svelte');
   const schema = generateSchemaForComponent({
     project,

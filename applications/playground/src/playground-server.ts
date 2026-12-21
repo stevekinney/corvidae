@@ -462,7 +462,8 @@ async function performRefreshChangedViews(
       !current ||
       Array.isArray(current) ||
       typeof current !== 'object' ||
-      !Array.isArray(current['examples'])
+      !Array.isArray(current['examples']) ||
+      typeof current['$schema'] !== 'string'
     )
       throw new Error(`Invalid examples for ${name}`);
     const entries = [...current['examples']];
@@ -488,7 +489,7 @@ async function performRefreshChangedViews(
           dirname(definition.filePath),
           name,
           definition.importPath,
-          String(current['$schema']),
+          current['$schema'],
           dirname(examplePath(definition.source, name, [...scenarios][0]!)),
         ) ?? null)
       : { ...current, examples: entries };

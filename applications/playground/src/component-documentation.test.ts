@@ -47,12 +47,8 @@ const bulkValidationPackageManifest = await loadPackageManifestForDocumentation(
 const chatDefinitions = allDefinitions.filter(
   (definition) => definition.source.id === CHAT_COMPONENT_SOURCE.id,
 );
-const chatManifests = new Map(
-  (await readPreparedComponentFacts(chatDefinitions)).map((manifest) => [
-    manifest.kebabName,
-    manifest,
-  ]),
-);
+const chatFacts = await readPreparedComponentFacts(chatDefinitions);
+const chatManifests = new Map(chatFacts.map((manifest) => [manifest.kebabName, manifest]));
 const chatPackageManifest = await loadPackageManifestForDocumentation(CHAT_COMPONENT_SOURCE);
 
 function chatManifest(componentName: string): ComponentManifest {

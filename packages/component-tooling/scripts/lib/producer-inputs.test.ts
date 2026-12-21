@@ -4,12 +4,12 @@ import { dirname, join } from 'node:path';
 import {
   componentProducerInputs,
   createDiscoveryResolver,
+  createProducerSnapshot,
   metadataOutputs,
   producerDiscovery,
   producerDiscoveryFresh,
   tokenProducerInputs,
 } from './producer-inputs.ts';
-import { createProducerSnapshot } from './producer-receipt.ts';
 
 const scratch = join(import.meta.dir, '../../../../tmp/chef/cinder-g');
 mkdirSync(scratch, { recursive: true });

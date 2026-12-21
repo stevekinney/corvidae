@@ -184,8 +184,8 @@ export function scheduleRebuild(scope: ChangeScope, path?: string): void {
   else for (const name of scope.names) pendingExampleNames.add(name);
 
   if (rebuildDebounceTimer !== null) clearTimeout(rebuildDebounceTimer);
-  rebuildDebouncePromise ??= new Promise<void>((resolve) => {
-    settleRebuildDebounce = resolve;
+  rebuildDebouncePromise ??= new Promise<void>((_resolve) => {
+    settleRebuildDebounce = _resolve;
   });
   rebuildDebounceTimer = setTimeout(() => {
     rebuildDebounceTimer = null;
@@ -206,7 +206,7 @@ export function scheduleRebuild(scope: ChangeScope, path?: string): void {
     else if (exampleNames.size > 0) {
       invalidateCachesForChange({ kind: 'examples', names: exampleNames }, true);
     }
-    for (const path of change.paths) unsettledPaths.add(path);
+    for (const changedPath of change.paths) unsettledPaths.add(changedPath);
     unsettledUnknown ||= change.unknown;
     const generation = getRebuildGeneration();
     const snapshot = { paths: new Set(unsettledPaths), unknown: unsettledUnknown };
@@ -251,11 +251,13 @@ export function scheduleRebuild(scope: ChangeScope, path?: string): void {
 
 /** Wait for pending invalidation, then return the settled rebuild generation. */
 export async function waitForPendingRebuild(): Promise<number> {
-  do {
+  for (;;) {
     await rebuildDebouncePromise;
     await Promise.all(activeRefreshes);
-  } while (rebuildDebouncePromise !== null || activeRefreshes.size > 0);
-  return getRebuildGeneration();
+    if (rebuildDebouncePromise === null && activeRefreshes.size === 0) {
+      return getRebuildGeneration();
+    }
+  }
 }
 
 /**

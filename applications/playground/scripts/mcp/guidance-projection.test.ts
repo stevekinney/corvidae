@@ -34,8 +34,10 @@ test('a fresh guidance consumer reads saved documents and archetypes without met
     writeFileSync(join(root, GUIDANCE_DOCUMENT_PATHS['brand-book']), 'After');
     writeFileSync(page, '<p>After</p>');
     expect(first['brand-book']).toBe('Before');
-    expect((await readGuidanceDocuments(root))['brand-book']).toBe('After');
-    expect((await readArchetypeSources(root))['browse.html']).toBe('<p>After</p>');
+    const updatedGuidance = await readGuidanceDocuments(root);
+    const updatedArchetypes = await readArchetypeSources(root);
+    expect(updatedGuidance['brand-book']).toBe('After');
+    expect(updatedArchetypes['browse.html']).toBe('<p>After</p>');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
