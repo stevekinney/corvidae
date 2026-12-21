@@ -50,6 +50,7 @@ import {
 import {
   buildManifest,
   repositoryRoot,
+  rootFixtureTest,
   SELECTION_VARIABLE,
   writeManifest,
 } from './affected-tests-manifest.ts';
@@ -452,9 +453,10 @@ export function planInvocations(
   );
   const fixturesNeeded = selection.workspaces.some(
     (workspace) =>
-      workspace.runsFrom === 'root' &&
-      workspace.directory !== '' &&
-      (workspace.mode !== 'none' || selection.affectedWorkspaces.includes(workspace.name)),
+      (workspace.runsFrom === 'root' &&
+        workspace.directory !== '' &&
+        (workspace.mode !== 'none' || selection.affectedWorkspaces.includes(workspace.name))) ||
+      [...workspace.tests.keys()].some(rootFixtureTest),
   );
   const filters = (group: WorkspaceSelection[]) =>
     group.map((workspace) => `--filter=${workspace.name}`);
