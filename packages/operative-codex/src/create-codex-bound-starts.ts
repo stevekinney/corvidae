@@ -98,8 +98,6 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
     const { client } = lease;
     let closed = false;
     let ended = false;
-    /** The client was lost with a turn still running: its approvals stay answerable for a rejoin. */
-    let parked = false;
     const finished = new Set<string>();
     let refusal: CodexRefusalReason | undefined;
     let creating: Promise<void> | undefined;
@@ -147,8 +145,12 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
       for (const turn of live.values()) void stop(turn);
     }
 
-    /** Whether an approval may still be answered: the call is open, or parked for a rejoin. */
-    const answerable = (): boolean => (!closed || parked) && refusal === undefined;
+    /**
+     * Whether an approval may still be answered: the host has not refused the call. Whether the call
+     * is still open is the route's business, not this check's: releasing a route (a cancelled or
+     * finished call) declines its requests and its late answers, and a parked route stays open.
+     */
+    const answerable = (): boolean => refusal === undefined;
 
     async function answered<Answer>(answer: Answer): Promise<Answer | 'decline'> {
       if (!answerable()) return 'decline';
@@ -275,7 +277,7 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
       // A client that ended by itself with its turn still running leaves the turn to be rejoined:
       // the host's registry holds it as lost, and its pending approvals stay answerable. Closing a
       // client this call still held ends the call's own turns and its routes.
-      parked =
+      const parked =
         ended && refusal === undefined && [...live.keys()].some((turn) => !finished.has(turn));
       for (const route of routes.values()) {
         if (parked) route.park();

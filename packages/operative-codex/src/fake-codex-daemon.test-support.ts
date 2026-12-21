@@ -300,6 +300,13 @@ export interface FakeDaemon {
     request: { threadId: string; turnId: string; command?: string },
     requestId?: number,
   ): Promise<unknown>;
+  /** Asks a file-change approval on a client's behalf, as the daemon would. */
+  askFileChange(
+    request: { threadId: string; turnId: string },
+    requestId?: number,
+  ): Promise<unknown>;
+  /** Tells the host's handlers the daemon no longer waits on a request, as it does once answered. */
+  resolveRequest(requestId: number): void;
   dispose(): void;
 }
 
@@ -357,6 +364,14 @@ export function createFakeDaemon(): FakeDaemon {
           { requestId },
         ),
       ),
+    askFileChange: (request, requestId = 7) =>
+      Promise.resolve(
+        runtime.approvalHandlers.fileChange?.(
+          { kind: 'file', itemId: 'item-2', ...request } as never,
+          { requestId },
+        ),
+      ),
+    resolveRequest: (requestId) => runtime.approvalHandlers.resolved?.(requestId),
     dispose: () => runtime.dispose(),
   };
   return daemon;

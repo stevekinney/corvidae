@@ -305,7 +305,33 @@ describe('the host epoch the binding was authorized under', () => {
     ).toThrow(/readEpoch/);
   });
 
-  it('keeps an epoch that could not be read from binding anything', async () => {
+  it('refuses the first send when the epoch moved after the binding was created', async () => {
+    fresh();
+    const bound = host.starts();
+    host.epoch.current = 2;
+    expectRefused(await turn(host.session(bound)), 'epoch-changed');
+    expect(host.daemon.connects).toEqual([]);
+    expect(host.daemon.counters.startTurns).toBe(0);
+  });
+
+  it('reads the epoch once, when the binding is created, and never as a later baseline', async () => {
+    fresh();
+    let reads = 0;
+    const binding = createCodexConnectionBinding(
+      host.bindingOptions({
+        readEpoch: async () => {
+          reads += 1;
+          return 1;
+        },
+      }),
+    );
+    expect(reads).toBe(1);
+    // Each check reads it twice more, to compare: the baseline is not read again.
+    expect(await binding.check()).toEqual({ ok: true });
+    expect(reads).toBe(3);
+  });
+
+  it('fails every check closed when the epoch could not be read at creation, and binds no later one', async () => {
     fresh();
     let failing = true;
     const binding = createCodexConnectionBinding(
@@ -318,7 +344,11 @@ describe('the host epoch the binding was authorized under', () => {
     );
     expect(await binding.check()).toEqual({ ok: false, reason: 'authority-unavailable' });
     failing = false;
-    expect(await binding.check()).toEqual({ ok: true });
+    expect(await binding.check()).toEqual({ ok: false, reason: 'authority-unavailable' });
+    expect(await binding.dispatch(async () => 'created')).toEqual({
+      ok: false,
+      reason: 'authority-unavailable',
+    });
   });
 });
 

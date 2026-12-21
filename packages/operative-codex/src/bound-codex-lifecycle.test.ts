@@ -4,6 +4,7 @@
  * once. Every case runs one of the two existing runners over the fake daemon, parks it at a barrier
  * the test opens, and counts what the daemon saw.
  */
+import type { ExternalTurnInput } from '@lostgradient/operative';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
@@ -14,6 +15,7 @@ import {
   errorOf,
   gate,
   hostFixture,
+  type Gate,
   type TurnOutcome,
 } from './bound-codex.test-support.ts';
 import type { CodexRefusalReason } from './codex-connection-binding.ts';
@@ -405,6 +407,256 @@ describe('AC2: one terminal outcome and one release', () => {
     expect(await errorOf(running)).toBeDefined();
     expect(host.failures.reports).toEqual([]);
     expect(host.daemon.counters.startTurns).toBe(0);
+    expectReleased();
+  });
+});
+
+/** The person's review surface, answered by hand: each request waits until the test lets it go. */
+function reviewByHand() {
+  const waiting: Gate[] = [];
+  /** When set, a request is answered at once instead of waiting. */
+  const settings = { immediate: false };
+  const approvals: ExternalTurnInput['approvals'] = {
+    request: async (request) => {
+      host.reviews.push(request);
+      if (!settings.immediate) {
+        const held = gate();
+        waiting.push(held);
+        await held.promise;
+      }
+      return 'approve';
+    },
+  };
+  return { waiting, settings, approvals };
+}
+
+describe('AC2: an approval answered after its call is over returns nothing to the daemon', () => {
+  it('declines an accept given after the call was cancelled', async () => {
+    fresh();
+    const controller = new AbortController();
+    const hand = reviewByHand();
+    const running = turn(host.session(), { signal: controller.signal, approvals: hand.approvals });
+    await started();
+    const answer = ask(host.daemon.latest!);
+    await asked(1);
+    controller.abort();
+    expect(await errorOf(running)).toBeUndefined();
+    hand.waiting[0]?.resolve();
+    expect(await answer).toBe('decline');
+    expectReleased();
+  });
+
+  it('declines an accept given after the turn finished', async () => {
+    fresh();
+    const hand = reviewByHand();
+    const running = turn(host.session(), { approvals: hand.approvals });
+    await started();
+    const live = host.daemon.latest!;
+    const answer = ask(live);
+    await asked(1);
+    live.complete('completed');
+    expect(await errorOf(running)).toBeUndefined();
+    hand.waiting[0]?.resolve();
+    expect(await answer).toBe('decline');
+    expectReleased();
+  });
+
+  /** The host refused the call while its turn would not stop, so the call is still open. */
+  async function refusedWhileOpen() {
+    fresh();
+    host.daemon.interruptBehavior = 'hang';
+    const hand = reviewByHand();
+    const running = turn(host.session(), { approvals: hand.approvals });
+    await started();
+    const live = host.daemon.latest!;
+    const refusedAnswer = ask(live, 7);
+    const laterAnswer = ask(live, 8);
+    await asked(2);
+    host.epoch.current = 2;
+    hand.waiting[0]?.resolve();
+    expect(await refusedAnswer).toBe('decline');
+    // The host goes back: nothing but the call's own refusal stands between a person and the daemon.
+    host.epoch.current = 1;
+    return { hand, running, live, laterAnswer };
+  }
+
+  async function endRefused(
+    running: Promise<TurnOutcome>,
+    live: { complete(s: 'completed'): void },
+  ) {
+    live.complete('completed');
+    expectRefused(await running, 'epoch-changed');
+  }
+
+  it('asks nobody for an approval requested after the host refused the call', async () => {
+    const { hand, running, live, laterAnswer } = await refusedWhileOpen();
+    hand.settings.immediate = true;
+    expect(await ask(live, 9)).toBe('decline');
+    expect(host.reviews.length).toBe(2);
+    hand.waiting[1]?.resolve();
+    await laterAnswer;
+    await endRefused(running, live);
+  });
+
+  it('declines an accept given after the host refused the call, without asking the host again', async () => {
+    const { hand, running, live, laterAnswer } = await refusedWhileOpen();
+    const reads = host.credentials.reads.length;
+    hand.waiting[1]?.resolve();
+    expect(await laterAnswer).toBe('decline');
+    expect(host.credentials.reads.length).toBe(reads);
+    await endRefused(running, live);
+  });
+
+  it('declines an accept whose authorization was being read when another answer refused the call', async () => {
+    fresh();
+    host.daemon.interruptBehavior = 'hang';
+    let hold: Gate | undefined;
+    const bound = host.starts({
+      readEpoch: async () => {
+        const value = host.epoch.current;
+        const held = hold;
+        hold = undefined;
+        await held?.promise;
+        return value;
+      },
+    });
+    const hand = reviewByHand();
+    const running = turn(host.session(bound), { approvals: hand.approvals });
+    await started();
+    const live = host.daemon.latest!;
+    const slow = ask(live, 7);
+    const quick = ask(live, 8);
+    await asked(2);
+    const held = gate();
+    hold = held;
+    hand.waiting[0]?.resolve();
+    await waitUntil(() => hold === undefined, { message: 'the first check to start reading' });
+    host.epoch.current = 2;
+    hand.waiting[1]?.resolve();
+    expect(await quick).toBe('decline');
+    // The host goes back, so the check that was waiting finds nothing wrong: the call is refused.
+    host.epoch.current = 1;
+    held.resolve();
+    expect(await slow).toBe('decline');
+    await endRefused(running, live);
+  });
+});
+
+describe('AC2: a cancelled child leaves nothing open for the host to refuse the next start', () => {
+  it('lets the next child start after one was cancelled with its interrupt never answered', async () => {
+    fresh();
+    host.daemon.interruptBehavior = 'hang';
+    const controller = new AbortController();
+    const bound = host.starts();
+    const cancelled = host
+      .delegation(bound)
+      .call({ task: 'x', directory: 'app' }, { signal: controller.signal })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    await started();
+    controller.abort();
+    await waitUntil(() => host.interruptWaits.length === 1, { message: 'the interrupt wait' });
+    host.interruptWaits[0]?.fire();
+    expect(((await cancelled) as Error).name).toBe('AbortError');
+    host.daemon.interruptBehavior = 'accept';
+    const next = host.delegation(bound).call({ task: 'y', directory: 'app' });
+    await started(2);
+    host.daemon.latest?.item(fakeItems.agentMessage('m1', 'done'));
+    host.daemon.latest?.complete('completed');
+    // The host's own `turns-active` refusal would end the second call before it connected.
+    expect(await next).toMatchObject({ message: 'done' });
+    expect(host.daemon.connects.length).toBe(2);
+    expectReleased();
+  });
+});
+
+describe('AC2: a saved turn is rejoined only while the host still authorizes it', () => {
+  for (const change of ['replace', 'revoke'] as const) {
+    it(`resumes no thread when the connection was ${change}d after the client connected`, async () => {
+      fresh();
+      const runner = host.session();
+      const first = turn(runner);
+      await started();
+      const live = host.daemon.latest!;
+      live.complete('completed');
+      expect(await errorOf(first)).toBeUndefined();
+      host.daemon.gates.connect = gate();
+      const second = turn(runner, { state: { threadId: live.threadId } });
+      await waitUntil(() => host.daemon.connects.length === 2, { message: 'the connect to park' });
+      host[change]();
+      host.daemon.gates.connect.resolve();
+      const outcome = await second;
+      expectRefused(outcome, change === 'replace' ? 'stale-revision' : 'not-a-member');
+      expect(host.daemon.counters.resumedThreads).toBe(0);
+      expect(host.daemon.counters.startTurnCalls).toBe(1);
+      expectReleased();
+    });
+  }
+});
+
+describe('AC2: the rejoin paths the registry does not decide', () => {
+  const clientOptions = { codexHome: '/work/home' };
+
+  it('rejoins a turn directly when the host restarted and its registry holds no record of it', async () => {
+    fresh();
+    const runner = host.session(host.starts());
+    const first = turn(runner);
+    await started();
+    const live = host.daemon.latest!;
+    host.daemon.clients[0]?.drop();
+    await first;
+    host.daemon.turnsRegistry.abandon();
+    const second = resume(runner, recovery(live));
+    await waitUntil(() => host.daemon.counters.resumes === 1, { message: 'the turn rejoined' });
+    live.complete('completed');
+    expect(await errorOf(second)).toBeUndefined();
+    expect(host.daemon.counters.resumes).toBe(1);
+    expectReleased();
+  });
+
+  it('frees the thread at once when the turn cannot be rejoined', async () => {
+    fresh();
+    const bound = host.starts();
+    const first = turn(host.session(bound));
+    await started();
+    const live = host.daemon.latest!;
+    host.daemon.clients[0]?.drop();
+    await first;
+    // The turn finished while its client was gone: there is nothing left to rejoin.
+    live.complete('completed');
+    const client = await bound.reconnect(clientOptions);
+    expect(await client.resumeActiveTurn(live.threadId, live.id)).toBeUndefined();
+    const route = host.daemon.runtime.approvals.register(live.threadId, {});
+    expect(route).toBeDefined();
+    route?.release();
+    await client.close();
+    expectReleased();
+  });
+
+  it('tells the runner when the daemon stops waiting on a request that runner took', async () => {
+    fresh();
+    const heard: unknown[] = [];
+    const client = await host.starts().start({
+      ...clientOptions,
+      approvals: {
+        commandExecution: async () => 'accept' as const,
+        resolved: (requestId) => void heard.push(requestId),
+      },
+    });
+    const thread = await client.startThread({});
+    const created = await thread.startTurn('go');
+    const live = host.daemon.latest!;
+    expect(await ask(live, 7)).toBe('accept');
+    host.daemon.resolveRequest(7);
+    expect(heard).toEqual([7]);
+    // A request this runner never took is not announced to it.
+    host.daemon.resolveRequest(8);
+    expect(heard).toEqual([7]);
+    live.complete('completed');
+    await created.result;
+    await client.close();
     expectReleased();
   });
 });

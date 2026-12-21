@@ -113,9 +113,10 @@ export interface CodexConnectionBindingOptions {
   readonly runtime: CodexRuntime;
   /**
    * The host's authorization epoch for this principal, workspace and connection: it advances on
-   * every sign-out, sign-in, revoke, replace and disconnect. The binding keeps the epoch it first
-   * read, when it was first authorized, and refuses every later check, turn, approval answer and
-   * reconnect once the host reports another: it keeps no counter of its own.
+   * every sign-out, sign-in, revoke, replace and disconnect. The binding reads it once, when it is
+   * created and so authorized, and refuses every later check, turn, approval answer and reconnect
+   * once the host reports another, even before its first send: it keeps no counter of its own. An
+   * epoch that cannot be read at creation leaves every check refused as `authority-unavailable`.
    */
   readonly readEpoch: () => Promise<string | number>;
 }
@@ -258,16 +259,12 @@ export function createCodexConnectionBinding(
     throw new TypeError('The Codex connection binding needs a "readEpoch" function.');
   }
 
-  // The epoch the binding was authorized under: bound by the first check, shared by every run and
-  // never read again as a baseline. A failed first read binds nothing.
-  let authorizedEpoch: Promise<string | number> | undefined;
-  const bindEpoch = (): Promise<string | number> => {
-    const binding = (authorizedEpoch ??= (async () => readEpoch())());
-    binding.catch(() => {
-      if (authorizedEpoch === binding) authorizedEpoch = undefined;
-    });
-    return binding;
-  };
+  // The epoch the binding was authorized under: read once, here, when the binding is created, and
+  // shared by every run. Nothing reads it again as a baseline, so a change between creating the
+  // binding and its first send is refused. A read that fails here fails every check closed: the
+  // binding was never authorized, and the host creates another.
+  const authorizedEpoch: Promise<string | number> = (async () => readEpoch())();
+  authorizedEpoch.catch(() => undefined);
 
   return {
     connectionId: connection.id,
@@ -277,7 +274,7 @@ export function createCodexConnectionBinding(
     runtime,
     async check() {
       try {
-        const expected = await bindEpoch();
+        const expected = await authorizedEpoch;
         if ((await readEpoch()) !== expected) return { ok: false, reason: 'epoch-changed' };
         const admitted = await admission.admit(connection, request);
         if (!admitted.ok) return { ok: false, reason: admitted.record.reason as AdmissionReason };
@@ -338,7 +335,7 @@ export function createCodexConnectionBinding(
       let dispatched: DispatchResult<Value>;
       try {
         // The epoch is read immediately before admission judges the call.
-        if ((await readEpoch()) !== (await bindEpoch())) {
+        if ((await readEpoch()) !== (await authorizedEpoch)) {
           return { ok: false, reason: 'epoch-changed' };
         }
         dispatched = await admission.dispatch(connection, request, async () => run());

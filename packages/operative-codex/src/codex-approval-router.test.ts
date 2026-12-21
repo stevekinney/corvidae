@@ -51,6 +51,34 @@ describe('the approval router', () => {
     expect(await answer).toBe('decline');
   });
 
+  it('declines the answer to a file change whose route ended while it waited', async () => {
+    const router = createCodexApprovalRouter();
+    const pending = Promise.withResolvers<'accept'>();
+    const route = router.register('thread-1', { fileChange: () => pending.promise });
+    route?.bindTurn('turn-1');
+    const answer = router.handlers.fileChange?.(command('thread-1', 'turn-1'), { requestId: 1 });
+    route?.release();
+    pending.resolve('accept');
+    expect(await answer).toBe('decline');
+  });
+
+  it('declines a request that arrives after its route ended, and asks nobody', async () => {
+    const router = createCodexApprovalRouter();
+    let asked = 0;
+    const route = router.register('thread-1', {
+      commandExecution: async () => {
+        asked += 1;
+        return 'accept' as const;
+      },
+    });
+    route?.bindTurn('turn-1');
+    route?.release();
+    expect(
+      await router.handlers.commandExecution?.(command('thread-1', 'turn-1'), { requestId: 2 }),
+    ).toBe('decline');
+    expect(asked).toBe(0);
+  });
+
   it('keeps a parked route answerable and lets a new route for the thread take its place', async () => {
     const router = createCodexApprovalRouter();
     const pending = Promise.withResolvers<'accept'>();
