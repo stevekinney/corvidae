@@ -46,7 +46,6 @@ export async function analyzeComponent(
   const typesFile = Bun.file(typesPath);
   const hasTypes = await typesFile.exists();
   const moduleSource = /<script[^>]*\bmodule\b[^>]*>([\s\S]*?)<\/script>/.exec(source)?.[1] ?? '';
-  const typeSource = hasTypes ? await typesFile.text() : '';
   const indexPath = join(dirname(filePath), 'index.ts');
   const indexFile = Bun.file(indexPath);
   const hasIndex = await indexFile.exists();
@@ -56,7 +55,18 @@ export async function analyzeComponent(
   );
   resetControlAnalysis();
   const syntheticPath = join(dirname(filePath), `__synthetic-${name}.ts`);
-  const synthetic = project.createSourceFile(syntheticPath, `${moduleSource}\n${typeSource}`);
+  const onlyTypeReexport =
+    /^\s*export\s+type\s*\{[\w\s,]+\}\s*from\s*['"]([^'"]+)['"]\s*;?\s*$/.exec(moduleSource);
+  const existing =
+    onlyTypeReexport?.[1] === `./${basename(typesPath)}`
+      ? project.getSourceFile(typesPath)
+      : undefined;
+  const synthetic =
+    existing ??
+    project.createSourceFile(
+      syntheticPath,
+      `${moduleSource}\n${hasTypes ? await typesFile.text() : ''}`,
+    );
   try {
     const typeInfo =
       rawProps.length > 0
@@ -127,6 +137,6 @@ export async function analyzeComponent(
       bindings: normalize(rawProps) as RawPropEntry[],
     };
   } finally {
-    project.removeSourceFile(synthetic);
+    if (!existing) project.removeSourceFile(synthetic);
   }
 }
