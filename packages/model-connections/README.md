@@ -132,6 +132,7 @@ import {
   createBungalowRecordStore,
   createSealedCredentialStore,
   createWriteSerializer,
+  translateChatgptSignInRecord,
   type BungalowCredentialHome,
   type CredentialKeys,
 } from '@lostgradient/model-connections/credential-store';
@@ -159,15 +160,8 @@ const store = createSealedCredentialStore({
     legacyKey: 'chatgpt-account',
     // Attest only once the application's own store no longer writes for this owner.
     writerQuiesced: true,
-    // The old value is the sign-in package's own state, not an outbound record.
-    translate: (value) => {
-      const old = value as { accessToken: string; refreshToken: string };
-      return {
-        version: 1,
-        state: 'active',
-        material: { secret: old.accessToken, refreshSecret: old.refreshToken },
-      };
-    },
+    // The old value is the sign-in package's `CredentialRecord`: nested tokens with their expiry.
+    translate: translateChatgptSignInRecord,
   }),
 });
 
@@ -181,7 +175,7 @@ const outbound = createOutboundCredentials({
 
 An existing home holds the application's older ChatGPT records: version 1, `{ version, key, sealed }`, under the secret `chatgpt-sign-in-<sha256 hex of the store key>`, bound by the home's `secretBindings` configuration or left as a file in `secrets/`. They name no owner or workspace. `legacy` lets the store read them, and only for the one trusted installation: the lookup happens only for a key in the store's own `workspaceId` whose `ownerId`, `provider` and `connectionId` are the `legacy.ownerId`, `legacy.provider` and `legacy.connectionId` the host names, and for no other owner, provider or connection is the legacy source read, so one legacy key never stands in for every connection. `createBungalowLegacyReader(home, { ownerId, provider, connectionId, legacyKey, writerQuiesced?, translate? })` builds a `LegacyCredentialAccess` over an open home; it reads through the home's own secret provider and never writes. `openLegacyRecord(text, legacyKey, keys)` is its strict parser.
 
-Opening an old record needs no new sign-in and rewrites nothing. It reads as `{ value, revision: 'legacy:<sha256 of the old text>' }`. The first `write` that names that revision, checked against the old text again, creates a new record by an absence-conditional write and leaves the old secret untouched. From then on a connection with a record of its own, including a sign-out tombstone, never falls back to the old one, so neither a restart nor a stale renewal brings an old record back. A create that expects no record loses to an old record that exists. `translate(value, binding)` maps the old store's value to the value the new store returns; it defaults to the value itself, and returning `undefined` makes the old record read as unreadable (`value: null`). The old value is the sign-in package's own state, not an outbound record, so a host that composes `legacy` with `createOutboundCredentials` supplies a `translate` to the outbound record shape, as the example above does. Without one, the outbound service reads the old value as not found, which is a new sign-in. The tests run an old fixture through the outbound service with a `translate`: a fresh token is used with no write, and an expired one renews once, leaves the old secret alone, and the renewal survives a reopen.
+Opening an old record needs no new sign-in and rewrites nothing. It reads as `{ value, revision: 'legacy:<sha256 of the old text>' }`. The first `write` that names that revision, checked against the old text again, creates a new record by an absence-conditional write and leaves the old secret untouched. From then on a connection with a record of its own, including a sign-out tombstone, never falls back to the old one, so neither a restart nor a stale renewal brings an old record back. A create that expects no record loses to an old record that exists. `translate(value, binding)` maps the old store's value to the value the new store returns; it defaults to the value itself, and returning `undefined` makes the old record read as unreadable (`value: null`). The old value is the sign-in package's `CredentialRecord` (`tokens: { accessToken, refreshToken, expiresAt } | null`, plus the account fields), not an outbound record, so a host that composes `legacy` with `createOutboundCredentials` passes `translateChatgptSignInRecord` as `translate`, as the example above does. It maps the nested tokens to active material and keeps `expiresAt`, so the old sign-in is used and renewed with no new login. A record with `tokens: null` (signed out, or ended by a terminal refresh error) or of any other shape yields `undefined`: it reads as not found, never active, and a new sign-in replaces it. Without one, the outbound service reads the old value as not found, which is a new sign-in. The tests run an old fixture through the outbound service with a `translate`: a fresh token is used with no write, and an expired one renews once, leaves the old secret alone, and the renewal survives a reopen.
 
 The legacy parser is stricter than the application's: it requires exactly the properties the application writes (`version`, `key` and `sealed`, then `key` and `value` inside the seal). The application's store is the only writer of that format, and its history holds no earlier shape. The first write over an old record is not atomic with the check of the old text, because the old store is not a writer this package fences. So that a stale write never hides a newer old record, the first write for a connection the old store could hold is refused before any mutation with `CredentialStoreError` code `legacy-writer-active`, unless the host passes `writerQuiesced: true` on `legacy` to attest that the application's own store no longer writes for that owner. Reads of the old record keep working without the attestation.
 

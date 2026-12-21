@@ -11,6 +11,7 @@ import {
   filesUnder,
   OLD_FIXTURE,
   oldFixtureKeys,
+  oldRecordText,
   useThrowawayHomes,
   valueOf,
 } from './credential-store.test-support.ts';
@@ -21,6 +22,7 @@ import {
   createWriteSerializer,
   CredentialStoreError,
   legacySecretName,
+  translateChatgptSignInRecord,
   type BungalowCredentialHome,
   type CredentialBinding,
   type SealedRecordStore,
@@ -464,9 +466,8 @@ describe('an old sign-in used through the outbound credential service (AC1)', ()
   async function outboundOver(
     home: Bungalow,
     options: {
-      expiresAt: number;
       refresh?: () => Promise<{ secret: string; refreshSecret: string; expiresAt: number }>;
-    },
+    } = {},
   ) {
     const counting = countingStore(home);
     const sealed = createSealedCredentialStore({
@@ -475,18 +476,7 @@ describe('an old sign-in used through the outbound credential service (AC1)', ()
       workspaceId: home.workspaceId,
       legacy: createBungalowLegacyReader(home, {
         ...LEGACY,
-        translate: (value) => {
-          const old = value as { accessToken: string; refreshToken: string };
-          return {
-            version: 1,
-            state: 'active',
-            material: {
-              secret: old.accessToken,
-              refreshSecret: old.refreshToken,
-              expiresAt: options.expiresAt,
-            },
-          };
-        },
+        translate: translateChatgptSignInRecord,
       }),
     });
     const outbound = createOutboundCredentials({
@@ -504,7 +494,7 @@ describe('an old sign-in used through the outbound credential service (AC1)', ()
     const home = await homes.open(root);
     await home.deploymentSecrets.write(OLD_FIXTURE.secretName, OLD_FIXTURE.text);
     const before = filesUnder(root).filter((file) => file.path !== 'lock');
-    const { outbound, writes } = await outboundOver(home, { expiresAt: 5_000 });
+    const { outbound, writes } = await outboundOver(home);
     const seen: string[] = [];
 
     const result = await outbound.withCredential(scope(home.workspaceId), async (secret) => {
@@ -512,7 +502,7 @@ describe('an old sign-in used through the outbound credential service (AC1)', ()
     });
 
     expect(result).toEqual({ ok: true, value: undefined });
-    expect(seen).toEqual([OLD_FIXTURE.value.accessToken]);
+    expect(seen).toEqual([OLD_FIXTURE.value.tokens.accessToken]);
     expect(writes()).toBe(0);
     expect(filesUnder(root).filter((file) => file.path !== 'lock')).toEqual(before);
   });
@@ -520,10 +510,12 @@ describe('an old sign-in used through the outbound credential service (AC1)', ()
   test('an expired old token renews once, leaves the old secret alone, and the renewal survives a reopen', async () => {
     const root = homes.root();
     const first = await homes.open(root);
-    await first.deploymentSecrets.write(OLD_FIXTURE.secretName, OLD_FIXTURE.text);
+    const expired = await oldRecordText({
+      tokens: { ...OLD_FIXTURE.value.tokens, expiresAt: 500 },
+    });
+    await first.deploymentSecrets.write(OLD_FIXTURE.secretName, expired);
     const refreshed: string[] = [];
     const { outbound, writes } = await outboundOver(first, {
-      expiresAt: 500,
       refresh: async () => {
         refreshed.push('refresh');
         return {
@@ -541,7 +533,7 @@ describe('an old sign-in used through the outbound credential service (AC1)', ()
     first.close();
 
     const second = await homes.open(root);
-    const reopened = await outboundOver(second, { expiresAt: 500 });
+    const reopened = await outboundOver(second);
     const again = await reopened.outbound.withCredential(
       scope(second.workspaceId),
       async (secret) => {
@@ -555,7 +547,27 @@ describe('an old sign-in used through the outbound credential service (AC1)', ()
     expect(writes()).toBe(1);
     expect(reopened.writes()).toBe(0);
     expect(used).toEqual(['sentinel-renewed-token', 'sentinel-renewed-token']);
-    expect(await second.deploymentSecrets.read(OLD_FIXTURE.secretName)).toBe(OLD_FIXTURE.text);
+    expect(await second.deploymentSecrets.read(OLD_FIXTURE.secretName)).toBe(expired);
+  });
+
+  test('a signed-out old record (tokens null) reads as not signed in, and a new sign-in replaces it', async () => {
+    const home = await homes.open(homes.root());
+    const signedOut = await oldRecordText({ tokens: null });
+    await home.deploymentSecrets.write(OLD_FIXTURE.secretName, signedOut);
+    const { outbound } = await outboundOver(home);
+
+    expect(await outbound.withCredential(scope(home.workspaceId), async () => 'unused')).toEqual({
+      ok: false,
+      code: 'not-found',
+      retryable: false,
+    });
+    const saved = await outbound.save(scope(home.workspaceId), { secret: 'sentinel-new-login' });
+
+    expect(saved.ok).toBe(true);
+    expect(await outbound.withCredential(scope(home.workspaceId), async (secret) => secret)).toEqual(
+      { ok: true, value: 'sentinel-new-login' },
+    );
+    expect(await home.deploymentSecrets.read(OLD_FIXTURE.secretName)).toBe(signedOut);
   });
 
   test('an old value the host cannot translate reads unreadable and is not found, never another value', async () => {

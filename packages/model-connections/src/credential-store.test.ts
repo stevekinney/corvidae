@@ -17,6 +17,7 @@ import {
   MAXIMUM_RECORD_CHARACTERS,
   parseCredentialKey,
   sealRecord,
+  translateChatgptSignInRecord,
   type CredentialBinding,
   type LegacyCredentialAccess,
   type SealedRecordStore,
@@ -575,5 +576,31 @@ describe('the outbound credential service over the store (AC2)', () => {
 
     expect(count).toBe(1);
     expect(seen).toEqual(['sentinel-renewed-0', 'sentinel-renewed-0']);
+  });
+});
+
+describe('translating the application sign-in record (AC1)', () => {
+  const tokens = { accessToken: 'a-token', refreshToken: 'r-token', expiresAt: 7_000 };
+
+  test('nested tokens become active material that keeps its expiry', () => {
+    expect(translateChatgptSignInRecord({ ...OLD_FIXTURE.value, tokens })).toEqual({
+      version: 1,
+      state: 'active',
+      material: { secret: 'a-token', refreshSecret: 'r-token', expiresAt: 7_000 },
+    });
+  });
+
+  test('a signed-out record, or any shape that is not a signed-in record, is never active', () => {
+    for (const value of [
+      { ...OLD_FIXTURE.value, tokens: null },
+      { accessToken: 'flat', refreshToken: 'flat' },
+      { tokens: { ...tokens, accessToken: '' } },
+      { tokens: { ...tokens, refreshToken: 7 } },
+      { tokens: { ...tokens, expiresAt: Number.NaN } },
+      { tokens: { accessToken: 'a-token', refreshToken: 'r-token' } },
+      null,
+      'text',
+    ])
+      expect(translateChatgptSignInRecord(value), JSON.stringify(value)).toBeUndefined();
   });
 });

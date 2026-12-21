@@ -297,7 +297,7 @@ describe('the legacy record', () => {
     expect(
       await openLegacyRecord(OLD_FIXTURE.text.slice(0, 80), OLD_FIXTURE.legacyKey, keys),
     ).toBeUndefined();
-    const flipped = OLD_FIXTURE.text.replace('vCbxYo', 'vCbxYp');
+    const flipped = OLD_FIXTURE.text.replace('Vp5L-E', 'Vp5L-F');
     expect(flipped).not.toBe(OLD_FIXTURE.text);
     expect(await openLegacyRecord(flipped, OLD_FIXTURE.legacyKey, keys)).toBeUndefined();
   });

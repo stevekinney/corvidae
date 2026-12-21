@@ -315,3 +315,31 @@ function jsonOf(value: unknown): string {
   if (text === undefined) throw new CredentialStoreError('invalid-value');
   return text;
 }
+
+/**
+ * Maps the value the application's ChatGPT sign-in store keeps, its `CredentialRecord`
+ * (`@lostgradient/chatgpt-sign-in`, version 1: `tokens` holds `accessToken`, `refreshToken` and
+ * `expiresAt`, or is `null` after a sign-out or a terminal refresh error), to the record
+ * `createOutboundCredentials` reads. Pass it as `translate` of a legacy source.
+ *
+ * Signed-in tokens become active material with the same expiry, so the old sign-in is used and
+ * renewed with no new login. A record with `tokens: null`, or one that is not that shape, yields
+ * `undefined`: the connection reads as not signed in, never as active, and a new sign-in replaces
+ * it. The structure is checked here and imports nothing from the sign-in package.
+ */
+export function translateChatgptSignInRecord(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const tokens: unknown = Reflect.get(value, 'tokens');
+  if (typeof tokens !== 'object' || tokens === null) return undefined;
+  const accessToken: unknown = Reflect.get(tokens, 'accessToken');
+  const refreshToken: unknown = Reflect.get(tokens, 'refreshToken');
+  const expiresAt: unknown = Reflect.get(tokens, 'expiresAt');
+  if (typeof accessToken !== 'string' || accessToken === '') return undefined;
+  if (typeof refreshToken !== 'string' || refreshToken === '') return undefined;
+  if (typeof expiresAt !== 'number' || !Number.isFinite(expiresAt)) return undefined;
+  return {
+    version: 1,
+    state: 'active',
+    material: { secret: accessToken, refreshSecret: refreshToken, expiresAt },
+  };
+}
