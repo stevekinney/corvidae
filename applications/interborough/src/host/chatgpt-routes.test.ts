@@ -5,11 +5,17 @@
 import { resolveProviderGenerate } from '@lostgradient/bureau';
 import { ChatgptSignInError } from '@lostgradient/chatgpt-sign-in';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
+import { exampleConnection } from '@lostgradient/model-connections/testing';
 import { describe, expect, test } from 'bun:test';
 
 import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
-import { createChatgptPlan, type ChatgptPlan } from './chatgpt-plan.ts';
+import { CHATGPT_CONNECTION_ID, createChatgptPlan, type ChatgptPlan } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
+import {
+  CHATGPT_PLAN_CAPABILITY,
+  createCredentialEligibilityStore,
+  createHostEligibility,
+} from './host-eligibility.ts';
 import { authorizeHostRoutes, inventoryHostRoutes } from './host-route-policy.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
@@ -282,4 +288,90 @@ describe('a remote home (AC7)', () => {
     expect(manager.current().providers.map((provider) => provider.name)).not.toContain('chatgpt');
     expect(manager.current().rows).toEqual([]);
   });
+});
+
+describe('both hosted modes under the eligibility policy (COR-3221 AC1)', () => {
+  // The policy alone decides here: the home claims it can store a credential, so only the host's
+  // confirmed environment stands between the person and the local flow.
+  for (const environment of ['customer-worker', 'saas'] as const) {
+    test(`${environment}: 403 with reason deployment, no listener, no account detail, no secret written`, async () => {
+      const home = memoryHome('remote');
+      const store = createChatgptCredentialStore({
+        bungalow: home.bungalow,
+        keys: { current: await generateEncryptionKey() },
+      });
+      let listenersStarted = 0;
+      const plan = createChatgptPlan({
+        available: true,
+        store,
+        eligibility: (binding) =>
+          createHostEligibility({
+            environment,
+            localCredentialStorage: true,
+            principal: 'host-owner',
+            workspace: 'deployment-1',
+            deployment: 'deployment-1',
+            state: createCredentialEligibilityStore(store),
+            connection: async (id) =>
+              id === CHATGPT_CONNECTION_ID
+                ? {
+                    connection: exampleConnection({
+                      id: CHATGPT_CONNECTION_ID,
+                      workspace: 'deployment-1',
+                      ownerId: 'host-owner',
+                      audience: 'deployment-1',
+                      runtime: 'local',
+                      auth: 'plan',
+                      billing: 'plan',
+                      reference: CHATGPT_CONNECTION_ID,
+                      revision: binding.revision() + 1,
+                    }),
+                    capability: CHATGPT_PLAN_CAPABILITY,
+                    accountId: 'account-1',
+                  }
+                : undefined,
+            grants: async () => [],
+            readCredential: () => binding.readCredential(),
+          }),
+        issuerFetch: () => {
+          throw new Error('the issuer must not be reached');
+        },
+        startListener: () => {
+          listenersStarted += 1;
+          throw new Error('no listener may start');
+        },
+      });
+      const routes = chatgptRoutes(plan, allow);
+      // A browser that says it is local, in every place a request can say so.
+      const claim = (method: string) =>
+        new Request('http://127.0.0.1/host/chatgpt?mode=local&environment=user-installation', {
+          method,
+          headers: { 'x-interborough-mode': 'local', origin: 'http://localhost' },
+        });
+
+      const status = await handlerOf(routes, '/host/chatgpt', 'GET')(claim('GET'));
+      const started = await handlerOf(routes, '/host/chatgpt/sign-in', 'POST')(claim('POST'));
+      const out = await handlerOf(routes, '/host/chatgpt', 'DELETE')(claim('DELETE'));
+      await plan.refresh();
+
+      expect(status.status).toBe(200);
+      expect(await status.json()).toEqual({
+        available: false,
+        reason: 'deployment',
+        pending: false,
+        signedIn: false,
+        models: [],
+      });
+      for (const refused of [started, out]) {
+        expect(refused.status).toBe(403);
+        const body = await refused.text();
+        expect(JSON.parse(body)).toMatchObject({ error: 'locked', reason: 'deployment' });
+        expect(body).not.toContain('account-1');
+      }
+      expect(plan.hostProviders()).toEqual([]);
+      expect(listenersStarted).toBe(0);
+      expect(home.state.secretWrites).toBe(0);
+      expect(home.state.versions.size).toBe(0);
+    });
+  }
 });

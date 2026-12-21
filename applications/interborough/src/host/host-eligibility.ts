@@ -1,0 +1,630 @@
+/**
+ * The host's side of the shared provider eligibility contract (COR-3221, over COR-3224's
+ * `@lostgradient/model-connections` admission). One adapter answers four questions with one
+ * decision function: may this host offer a connection (status and catalog), may a person connect
+ * it, may a call run now (final admission), and what is recorded when a call fails.
+ *
+ * - **Trust is the host's.** The environment, the credential location, the owner, the workload and
+ *   the account come from host state, never from a request, a URL or a browser. A caller's claim
+ *   about any of them is passed to admission as a claim and denied when it differs.
+ * - **Credential location stays a safety input.** A connection whose runtime is `local` is
+ *   eligible only where the host can keep a local credential (`canStoreLocalCredential`), whatever
+ *   a capability declaration says.
+ * - **The durable record is one persisted format** (`EligibilityState`, version 1) under the key
+ *   `eligibility-state` of the host's credential store: the host's selection counter, each
+ *   connection's explicit selection, and the highest generation a failure spent in a scope. Every
+ *   lookup reads it again; no copy lives in this object, so a new adapter over the same store
+ *   refuses the same selections. A write is compare-and-swap and only raises a value.
+ * - **A failure spends every selection that exists.** `recordFailure` raises the scope's blocked
+ *   generation to the host's current generation. Only a new explicit {@link HostEligibility.select}
+ *   re-arms a connection, and nothing here selects, retries or moves to another billing source.
+ * - **A denial is a safe code.** {@link SafeExplanation} names a class of cause; no credential,
+ *   account detail or provider message is ever part of it.
+ *
+ * @module host-eligibility
+ */
+
+import type { CredentialStore } from '@lostgradient/chatgpt-sign-in';
+import {
+  createProviderAdmission,
+  parseBillingSelection,
+  type AdmissionReason,
+  type AdmissionRecord,
+  type AdmissionRequest,
+  type AdmissionSnapshot,
+  type BillingSelection,
+  type CredentialReader,
+  type ExecutionEnvironment,
+  type ModelConnection,
+  type ModelConnectionHandle,
+  type ProviderCapability,
+  type ProviderRestriction,
+  type WorkloadKind,
+} from '@lostgradient/model-connections';
+
+/** Who started the call, as the host's own run record says: never a request field. */
+export type HostWorkload = 'direct' | 'harness' | 'delegated' | 'scheduled';
+
+/**
+ * How the host's four workloads map to the contract's two: a person is present for a direct
+ * call or a harness a person started, and absent for delegated and scheduled work.
+ */
+export const WORKLOAD_KINDS: Readonly<Record<HostWorkload, WorkloadKind>> = Object.freeze({
+  direct: 'interactive',
+  harness: 'interactive',
+  delegated: 'unattended',
+  scheduled: 'unattended',
+});
+
+/** The class of cause a person or a browser may be told. It names no account, credential or message. */
+export type SafeExplanation =
+  | 'deployment'
+  | 'selection'
+  | 'permission'
+  | 'workload'
+  | 'billing'
+  | 'unsupported'
+  | 'unavailable';
+
+/** What the host stores for one scope and installation. The persisted format, version 1. */
+export type EligibilityState = {
+  readonly version: 1;
+  /** The host's own ordering counter: the generation of the newest selection it recorded. */
+  readonly generation: number;
+  /** Per scope (`principal`, `workspace`): the highest generation a failure has spent. */
+  readonly blocked: ReadonlyMap<string, number>;
+  /** Per connection: the person's current explicit selection. */
+  readonly selections: ReadonlyMap<string, BillingSelection>;
+};
+
+/** A read of the record with the revision a write must name. */
+export type EligibilityRead = {
+  readonly state: EligibilityState;
+  readonly revision: string | undefined;
+};
+
+/** The authoritative store of {@link EligibilityState}. */
+export type EligibilityStateStore = {
+  /** Reads the record. Throws when it cannot be read or does not parse: a denial follows. */
+  read(): Promise<EligibilityRead>;
+  /** Writes `state` only when the record still has `revision`. False means another write won. */
+  write(state: EligibilityState, revision: string | undefined): Promise<boolean>;
+};
+
+/** The store key of the record in the host's credential store. */
+const ELIGIBILITY_STATE_KEY = 'eligibility-state';
+
+const EMPTY_STATE: EligibilityState = {
+  version: 1,
+  generation: 0,
+  blocked: new Map(),
+  selections: new Map(),
+};
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseState(raw: unknown): EligibilityState {
+  if (!isPlainObject(raw) || !Object.hasOwn(raw, 'version') || raw['version'] !== 1) {
+    throw new Error('The eligibility record is not readable.');
+  }
+  const generation = Object.hasOwn(raw, 'generation') ? raw['generation'] : undefined;
+  const blocked = Object.hasOwn(raw, 'blocked') ? raw['blocked'] : undefined;
+  const selections = Object.hasOwn(raw, 'selections') ? raw['selections'] : undefined;
+  if (
+    typeof generation !== 'number' ||
+    !Number.isSafeInteger(generation) ||
+    generation < 0 ||
+    !isPlainObject(blocked) ||
+    !isPlainObject(selections)
+  ) {
+    throw new Error('The eligibility record is not readable.');
+  }
+  const blockedMap = new Map<string, number>();
+  for (const [scope, through] of Object.entries(blocked)) {
+    if (typeof through !== 'number' || !Number.isSafeInteger(through) || through < 0) {
+      throw new Error('The eligibility record is not readable.');
+    }
+    blockedMap.set(scope, through);
+  }
+  const selectionMap = new Map<string, BillingSelection>();
+  for (const [connectionId, value] of Object.entries(selections)) {
+    const parsed = parseBillingSelection(value);
+    if (!parsed.ok) throw new Error('The eligibility record is not readable.');
+    selectionMap.set(connectionId, parsed.value);
+  }
+  return { version: 1, generation, blocked: blockedMap, selections: selectionMap };
+}
+
+function serializeState(state: EligibilityState): unknown {
+  return {
+    version: 1,
+    generation: state.generation,
+    blocked: Object.fromEntries(state.blocked),
+    selections: Object.fromEntries(state.selections),
+  };
+}
+
+/** The record over the host's credential store, whose write is conditioned on the key's revision. */
+export function createCredentialEligibilityStore(
+  store: Pick<CredentialStore, 'read' | 'write'>,
+): EligibilityStateStore {
+  return {
+    async read() {
+      const stored = await store.read(ELIGIBILITY_STATE_KEY);
+      return stored === undefined
+        ? { state: EMPTY_STATE, revision: undefined }
+        : { state: parseState(stored.value), revision: stored.revision };
+    },
+    async write(state, revision) {
+      const written = await store.write(ELIGIBILITY_STATE_KEY, serializeState(state), revision);
+      return written.ok;
+    },
+  };
+}
+
+/** What the host holds about one connection now. */
+export type HostConnectionRecord = {
+  /** The canonical descriptor; its revision changes when the host's credential changes. */
+  readonly connection: ModelConnection;
+  /** The provider's declaration, or `null` when the host has none. */
+  readonly capability: ProviderCapability | null;
+  /** The account the connection is bound to now, or `undefined` when none. */
+  readonly accountId: string | undefined;
+};
+
+/** What {@link createHostEligibility} reads. */
+export type HostEligibilityOptions = {
+  /**
+   * The environment this host confirms for itself, from its own deployment configuration.
+   * `undefined` means the host cannot confirm one, and every connection is denied as `deployment`.
+   */
+  readonly environment: ExecutionEnvironment | undefined;
+  /** Whether the host can keep a renewable credential locally (`canStoreLocalCredential`). */
+  readonly localCredentialStorage: boolean;
+  /** The host's owner and workspace. */
+  readonly principal: string;
+  readonly workspace: string;
+  /** The audience every connection of this host names. */
+  readonly deployment: string;
+  readonly state: EligibilityStateStore;
+  /** The host's current record of one connection, or `undefined` when it holds none. */
+  readonly connection: (connectionId: string) => Promise<HostConnectionRecord | undefined>;
+  /** The grants the principal holds on the installation now. */
+  readonly grants: () => Promise<readonly string[]>;
+  /** The narrowings the principal and the installation apply now. */
+  readonly restrictions?: () => Promise<{
+    readonly principal: ProviderRestriction;
+    readonly installation: ProviderRestriction;
+  }>;
+  /** Reads the credential a connection's `reference` names. Runs only after every judgement passes. */
+  readonly readCredential: CredentialReader;
+};
+
+/** What a caller says about itself. Admission denies a claim the host does not confirm. */
+export type HostClaims = {
+  readonly environment?: ExecutionEnvironment;
+  readonly workload?: WorkloadKind;
+  readonly mode?: ModelConnection['auth'];
+  readonly billing?: ModelConnection['billing'];
+};
+
+export type HostDecision =
+  | { readonly eligible: true; readonly record: AdmissionRecord }
+  | {
+      readonly eligible: false;
+      readonly explanation: SafeExplanation;
+      readonly reason: AdmissionReason | 'deployment';
+      readonly record?: AdmissionRecord;
+    };
+
+export type HostDispatch<Value> =
+  | { readonly ok: true; readonly value: Value }
+  | {
+      readonly ok: false;
+      readonly explanation: SafeExplanation;
+      readonly reason: AdmissionReason | 'deployment' | 'provider-failure';
+      /** The error `run` threw, when the failure came from the call itself. Never sent to a browser. */
+      readonly thrown?: unknown;
+      /** The error the credential reader threw, when a denial was `credential-unavailable`. */
+      readonly credentialError?: unknown;
+    };
+
+/** The adapter. See the module comment. */
+export type HostEligibility = {
+  /** Whether the host can offer a person the sign-in of `connectionId` here (no selection yet). */
+  canConnect(connectionId: string): Promise<boolean>;
+  /** The decision for status and catalog: the same judgement as {@link dispatch}, reading no credential. */
+  decide(connectionId: string, workload: HostWorkload, claims?: HostClaims): Promise<HostDecision>;
+  /** Judge, read the credential and hand back its handle. Records nothing on a later failure. */
+  admit(
+    connectionId: string,
+    workload: HostWorkload,
+    claims?: HostClaims,
+  ): Promise<
+    | { readonly ok: true; readonly handle: ModelConnectionHandle }
+    | Extract<HostDispatch<never>, { ok: false }>
+  >;
+  /** Admit, run one call with the handle and record a failure durably. Never retries or switches. */
+  dispatch<Value>(
+    connectionId: string,
+    workload: HostWorkload,
+    run: (handle: ModelConnectionHandle) => Promise<Value>,
+    claims?: HostClaims,
+  ): Promise<HostDispatch<Value>>;
+  /** Records the person's explicit selection of the connection as it is now, numbered by the host. */
+  select(connectionId: string): Promise<BillingSelection>;
+};
+
+const STATE_WRITE_ATTEMPTS = 5;
+
+/** The class of cause an admission reason belongs to. */
+export function explain(
+  reason: AdmissionReason | 'deployment' | 'provider-failure',
+): SafeExplanation {
+  switch (reason) {
+    case 'deployment':
+    case 'deployment-not-supported':
+    case 'environment-mismatch':
+      return 'deployment';
+    case 'missing-selection':
+    case 'selection-mismatch':
+    case 'selection-blocked':
+    case 'account-changed':
+    case 'stale-revision':
+      return 'selection';
+    case 'missing-grant':
+    case 'invalid-scope':
+    case 'restriction-widened':
+    case 'restricted-by-principal':
+    case 'restricted-by-installation':
+    case 'not-a-member':
+    case 'not-granted':
+      return 'permission';
+    case 'workload-mismatch':
+    case 'workload-not-allowed':
+      return 'workload';
+    case 'billing-not-supported':
+    case 'mode-not-supported':
+    case 'claim-mismatch':
+    case 'connection-mismatch':
+      return 'billing';
+    case 'missing-evidence':
+      return 'unsupported';
+    default:
+      return 'unavailable';
+  }
+}
+
+/** Create the adapter over the host's own state. */
+export function createHostEligibility(options: HostEligibilityOptions): HostEligibility {
+  // Snapshot what the host passed before the first await: every field is read once, here.
+  const {
+    environment,
+    localCredentialStorage,
+    principal,
+    workspace,
+    deployment,
+    state,
+    connection: connectionOf,
+    grants,
+    restrictions,
+    readCredential,
+  } = options;
+  const scope = JSON.stringify([principal, workspace]);
+
+  /** The static facts that deny before any read: no confirmed environment, or no local credential. */
+  function staticDenial(record: HostConnectionRecord | undefined): boolean {
+    if (environment === undefined) return true;
+    return record?.connection.runtime === 'local' && !localCredentialStorage;
+  }
+
+  async function snapshotFor(
+    request: AdmissionRequest,
+    connectionId: string,
+  ): Promise<AdmissionSnapshot | null> {
+    const [{ state: current }, record, held, narrowed] = await Promise.all([
+      state.read(),
+      connectionOf(connectionId),
+      grants(),
+      restrictions?.() ?? { principal: {}, installation: {} },
+    ]);
+    if (record === undefined || staticDenial(record) || environment === undefined) return null;
+    if (request.principal !== principal || request.workspace !== workspace) return null;
+    if (record.accountId === undefined) return null;
+    return {
+      capability: record.capability,
+      environment,
+      grants: held,
+      principalRestriction: narrowed.principal,
+      installationRestriction: narrowed.installation,
+      selection: current.selections.get(connectionId) ?? null,
+      accountId: record.accountId,
+      workload: WORKLOAD_KINDS[workloadOfRequest(request)],
+      generation: current.generation,
+      blockedThroughGeneration: current.blocked.get(scope) ?? 0,
+    };
+  }
+
+  // The request's `operation` carries the host workload, so the snapshot confirms it from the
+  // host's own value and a claim of another workload is a mismatch.
+  const operationPrefix = 'model.invoke:';
+  function workloadOfRequest(request: AdmissionRequest): HostWorkload {
+    const named = request.operation.slice(operationPrefix.length);
+    return named === 'harness' || named === 'delegated' || named === 'scheduled' ? named : 'direct';
+  }
+
+  /** Raises one value of the record with compare-and-swap, retrying when another write won. */
+  async function update(change: (current: EligibilityState) => EligibilityState | null) {
+    for (let attempt = 0; attempt < STATE_WRITE_ATTEMPTS; attempt += 1) {
+      const { state: current, revision } = await state.read();
+      const next = change(current);
+      if (next === null) return;
+      if (await state.write(next, revision)) return;
+    }
+    throw new Error('The eligibility record kept changing.');
+  }
+
+  function admissionOver(reader: CredentialReader) {
+    return createProviderAdmission({
+      authority: {
+        async lookup(request, connectionId) {
+          const record = await connectionOf(connectionId);
+          if (record === undefined) return null;
+          return {
+            memberOfWorkspace: request.principal === principal && request.workspace === workspace,
+            grantedOrganizations: [],
+            connection: record.connection,
+          };
+        },
+      },
+      admission: { lookup: snapshotFor },
+      failures: {
+        async recordFailure() {
+          // The bound is the host's own generation at the moment it records, read inside the swap.
+          await update((current) => {
+            const through = current.blocked.get(scope) ?? 0;
+            if (through >= current.generation) return null;
+            const blocked = new Map(current.blocked);
+            blocked.set(scope, current.generation);
+            return { ...current, blocked };
+          });
+        },
+      },
+      readCredential: reader,
+    });
+  }
+
+  /** A credential reader that reads nothing: visibility judges without a secret in reach. */
+  const visibility = admissionOver(async () => 'visibility');
+  /** One admission per call, so concurrent calls never share a credential error. */
+  function executionFor(box: { error: unknown }) {
+    return admissionOver(async (reference) => {
+      try {
+        return await readCredential(reference);
+      } catch (error) {
+        // Held in this process for the caller's own typed handling, never put in a record.
+        box.error = error;
+        return null;
+      }
+    });
+  }
+
+  /** The request, built from host values and the caller's claims, before any await past the reads. */
+  async function requestFor(
+    connectionId: string,
+    workload: HostWorkload,
+    claims: HostClaims | undefined,
+  ): Promise<
+    | { readonly request: AdmissionRequest; readonly connection: ModelConnection }
+    | { readonly denied: 'deployment' | 'missing-evidence' }
+  > {
+    const claimed = claims === undefined ? {} : { ...claims };
+    const [record, { state: current }] = await Promise.all([
+      connectionOf(connectionId),
+      state.read(),
+    ]);
+    if (record === undefined) return { denied: 'missing-evidence' };
+    if (staticDenial(record) || environment === undefined) return { denied: 'deployment' };
+    const selection = current.selections.get(connectionId);
+    return {
+      connection: record.connection,
+      request: Object.freeze({
+        principal,
+        workspace,
+        operation: `${operationPrefix}${workload}`,
+        deployment,
+        workload: claimed.workload ?? WORKLOAD_KINDS[workload],
+        environment: claimed.environment ?? environment,
+        mode: claimed.mode ?? record.connection.auth,
+        billing: claimed.billing ?? record.connection.billing,
+        selectionId: selection?.selectionId ?? '',
+      }),
+    };
+  }
+
+  function denial(
+    reason: AdmissionReason | 'deployment',
+  ): Extract<HostDispatch<never>, { ok: false }> {
+    return { ok: false, explanation: explain(reason), reason };
+  }
+
+  const eligibility: HostEligibility = {
+    async canConnect(connectionId) {
+      const [record, narrowed] = await Promise.all([
+        connectionOf(connectionId),
+        restrictions?.() ?? { principal: {}, installation: {} },
+      ]);
+      if (record === undefined || staticDenial(record) || environment === undefined) return false;
+      const capability = record.capability;
+      if (capability === null || capability.provenance.length === 0) return false;
+      const allowed = (restriction: ProviderRestriction): boolean =>
+        restriction.deployments === undefined || restriction.deployments.includes(environment);
+      return (
+        capability.deployments.includes(environment) &&
+        allowed(narrowed.principal) &&
+        allowed(narrowed.installation)
+      );
+    },
+    async decide(connectionId, workload, claims) {
+      const built = await requestFor(connectionId, workload, claims);
+      if ('denied' in built) return { eligible: false, ...denial(built.denied) };
+      const result = await visibility.admit(built.connection, built.request);
+      return result.ok
+        ? { eligible: true, record: result.record }
+        : {
+            eligible: false,
+            explanation: explain(result.record.reason as AdmissionReason),
+            reason: result.record.reason as AdmissionReason,
+            record: result.record,
+          };
+    },
+    async admit(connectionId, workload, claims) {
+      const built = await requestFor(connectionId, workload, claims);
+      if ('denied' in built) return denial(built.denied);
+      const box: { error: unknown } = { error: undefined };
+      const result = await executionFor(box).admit(built.connection, built.request);
+      if (result.ok) return { ok: true, handle: result.handle };
+      const reason = result.record.reason as AdmissionReason;
+      return {
+        ...denial(reason),
+        ...(reason === 'credential-unavailable' && box.error !== undefined
+          ? { credentialError: box.error }
+          : {}),
+      };
+    },
+    async dispatch(connectionId, workload, run, claims) {
+      const built = await requestFor(connectionId, workload, claims);
+      if ('denied' in built) return denial(built.denied);
+      let thrown: unknown;
+      let threw = false;
+      const box: { error: unknown } = { error: undefined };
+      const result = await executionFor(box).dispatch(
+        built.connection,
+        built.request,
+        async (handle) => {
+          try {
+            return await run(handle);
+          } catch (error) {
+            threw = true;
+            thrown = error;
+            throw error;
+          }
+        },
+      );
+      if (result.ok) return { ok: true, value: result.value };
+      if (result.record.outcome === 'failed') {
+        return {
+          ok: false,
+          explanation: 'unavailable',
+          reason: 'provider-failure',
+          ...(threw ? { thrown } : {}),
+        };
+      }
+      const reason = result.record.reason as AdmissionReason;
+      return {
+        ...denial(reason),
+        ...(reason === 'credential-unavailable' && box.error !== undefined
+          ? { credentialError: box.error }
+          : {}),
+      };
+    },
+    async select(connectionId) {
+      const record = await connectionOf(connectionId);
+      if (record === undefined || record.accountId === undefined) {
+        throw new Error('The host holds no account for this connection.');
+      }
+      let selection: BillingSelection | undefined;
+      await update((current) => {
+        const generation = current.generation + 1;
+        selection = {
+          selectionId: `${connectionId}:${generation}`,
+          connectionId,
+          mode: record.connection.auth,
+          billing: record.connection.billing,
+          accountId: record.accountId as string,
+          generation,
+        };
+        const selections = new Map(current.selections);
+        selections.set(connectionId, selection);
+        return { ...current, generation, selections };
+      });
+      if (selection === undefined) throw new Error('The selection was not recorded.');
+      return selection;
+    },
+  };
+  return eligibility;
+}
+
+/** The ChatGPT plan's declaration: a user's own installation only (the COR-3128 boundary). */
+export const CHATGPT_PLAN_CAPABILITY: ProviderCapability = Object.freeze({
+  provider: 'chatgpt',
+  provenance: 'Sign in with ChatGPT from Interborough model settings (COR-3128), local-only plan',
+  deployments: Object.freeze(['user-installation'] as const) as readonly ExecutionEnvironment[],
+  workloads: Object.freeze(['interactive', 'unattended'] as const) as readonly WorkloadKind[],
+  grants: Object.freeze([]) as readonly string[],
+  billing: Object.freeze(['plan'] as const) as ProviderCapability['billing'],
+  modes: Object.freeze(['plan'] as const) as ProviderCapability['modes'],
+});
+
+/** What the host confirms about itself when it builds the plan's policy. */
+export type ChatgptEligibilityFacts = {
+  /** `canStoreLocalCredential`: whether this home can keep a renewable credential. */
+  readonly localCredentialStorage: boolean;
+  /** The host's owner, workspace and audience. */
+  readonly principal: string;
+  readonly workspace: string;
+  readonly deployment: string;
+  /** The authoritative store of the eligibility record. */
+  readonly state: EligibilityStateStore;
+};
+
+/**
+ * The plan's policy over the host's facts. The environment follows from the credential location
+ * alone: a home that can keep a local credential is the user's installation, and any other home
+ * is one this host cannot confirm, so the plan is refused there as `deployment`.
+ */
+export function chatgptEligibility(
+  facts: ChatgptEligibilityFacts,
+  binding: {
+    readonly account: () => string | undefined;
+    readonly revision: () => number;
+    readonly readCredential: () => Promise<string>;
+  },
+  connectionId: string,
+): HostEligibility {
+  const { principal, workspace, deployment } = facts;
+  return createHostEligibility({
+    environment: facts.localCredentialStorage ? 'user-installation' : undefined,
+    localCredentialStorage: facts.localCredentialStorage,
+    principal,
+    workspace,
+    deployment,
+    state: facts.state,
+    connection: async (id) =>
+      id === connectionId
+        ? {
+            connection: {
+              version: 1,
+              id: connectionId,
+              workspace,
+              owner: 'user',
+              ownerId: principal,
+              audience: deployment,
+              runtime: 'local',
+              auth: 'plan',
+              billing: 'plan',
+              purpose: 'model-inference',
+              reference: connectionId,
+              // A sign-in or a sign-out changes the credential: a call that started before it is stale.
+              revision: binding.revision() + 1,
+            },
+            capability: CHATGPT_PLAN_CAPABILITY,
+            accountId: binding.account(),
+          }
+        : undefined,
+    grants: async () => [],
+    readCredential: () => binding.readCredential(),
+  });
+}

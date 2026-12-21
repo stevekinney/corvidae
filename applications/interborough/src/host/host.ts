@@ -1259,9 +1259,29 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const answerKeys = await answerEncryptionKeys(bungalow);
     // The ChatGPT plan (COR-3127): the credential is the host's, sealed with the answer key in the
     // home's secrets, and the `chatgpt` provider reads it through this, so no plugin sees a token.
+    const chatgptStore = createChatgptCredentialStore({
+      bungalow,
+      keys: answerKeys,
+      workspaceSecrets,
+    });
+    const localCredentialStorage = canStoreLocalCredential(bungalow, databaseKinds);
     const chatgptPlan = createChatgptPlan({
-      available: canStoreLocalCredential(bungalow, databaseKinds),
-      store: createChatgptCredentialStore({ bungalow, keys: answerKeys, workspaceSecrets }),
+      available: localCredentialStorage,
+      store: chatgptStore,
+      // The eligibility policy (COR-3221): the environment and the credential location are the
+      // host's own, and the durable record lives beside the credential it governs.
+      eligibility: (binding) =>
+        chatgptEligibility(
+          {
+            localCredentialStorage,
+            principal: 'host-owner',
+            workspace: bungalow.deploymentId,
+            deployment: bungalow.deploymentId,
+            state: createCredentialEligibilityStore(chatgptStore),
+          },
+          binding,
+          CHATGPT_CONNECTION_ID,
+        ),
       ...options.chatgptPlan,
     });
     held.chatgptPlan = chatgptPlan;

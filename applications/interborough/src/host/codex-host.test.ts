@@ -62,3 +62,33 @@ test('reopens saved Codex models locally and validates the working folder', asyn
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test('a plan the host policy refuses never becomes an API key (COR-3221)', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'interborough-codex-'));
+  try {
+    const keyReads: string[] = [];
+    const host = (status: { signedIn: boolean; planUse?: 'granted'; denied?: 'selection' }) =>
+      createCodexHost({
+        home,
+        enabled: () => true,
+        plan: {
+          status: async () => ({ available: true, pending: false, models: [], ...status }),
+          accessToken: async () => 'unused',
+        },
+        readOpenAIKey: async () => {
+          keyReads.push('read');
+          return 'fixture-key';
+        },
+        bureau: () => undefined,
+      });
+
+    const refused = await host({ signedIn: false, denied: 'selection' }).status();
+    const noPlan = await host({ signedIn: false }).status();
+
+    expect(refused).toMatchObject({ planNeedsAttention: true, billing: undefined });
+    expect(noPlan).toMatchObject({ planNeedsAttention: false, billing: 'api-key' });
+    expect(keyReads).toHaveLength(2);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});

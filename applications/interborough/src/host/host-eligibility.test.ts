@@ -1,0 +1,615 @@
+/**
+ * COR-3221: the host's eligibility policy over the shared provider admission. Every cell of the
+ * matrix is judged by the status and catalog function (`decide`) and by the final gate
+ * (`dispatch`), and the two must agree. Hosted modes here are policy simulations: no tenant, no
+ * network, no provider.
+ */
+import type { CredentialStore } from '@lostgradient/chatgpt-sign-in';
+import type {
+  ExecutionEnvironment,
+  ModelConnection,
+  ProviderCapability,
+  ProviderRestriction,
+} from '@lostgradient/model-connections';
+import { exampleCapability, exampleConnection } from '@lostgradient/model-connections/testing';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { describe, expect, test } from 'bun:test';
+
+import {
+  createCredentialEligibilityStore,
+  createHostEligibility,
+  type HostEligibility,
+  type HostWorkload,
+  type SafeExplanation,
+} from './host-eligibility.ts';
+
+/** A credential store whose writes are conditioned on a revision, like the host's. */
+function memoryStore(): CredentialStore & { readonly values: Map<string, unknown> } {
+  const values = new Map<string, { value: unknown; revision: string }>();
+  let counter = 0;
+  const store: CredentialStore & { readonly values: Map<string, unknown> } = {
+    values: new Map(),
+    async read(key) {
+      const held = values.get(key);
+      return held === undefined ? undefined : { ...held };
+    },
+    async write(key, value, expectedRevision) {
+      if (values.get(key)?.revision !== expectedRevision) return { ok: false, reason: 'conflict' };
+      counter += 1;
+      const revision = `revision-${counter}`;
+      values.set(key, { value: structuredClone(value), revision });
+      store.values.set(key, value);
+      return { ok: true, revision };
+    },
+    async savePending() {},
+    async takePending() {
+      return undefined;
+    },
+  };
+  return store;
+}
+
+const PRINCIPAL = 'owner-7';
+const WORKSPACE = 'workspace-7';
+const AUDIENCE = 'audience-7';
+
+const planConnection: ModelConnection = exampleConnection({
+  id: 'plan',
+  workspace: WORKSPACE,
+  ownerId: PRINCIPAL,
+  audience: AUDIENCE,
+  runtime: 'local',
+  auth: 'plan',
+  billing: 'plan',
+  reference: 'plan-reference',
+});
+const keyConnection: ModelConnection = exampleConnection({
+  id: 'key',
+  workspace: WORKSPACE,
+  ownerId: PRINCIPAL,
+  audience: AUDIENCE,
+  runtime: 'customer-managed',
+  auth: 'api-key',
+  billing: 'api-key',
+  reference: 'key-reference',
+});
+
+const planCapability = exampleCapability({
+  provider: 'plan',
+  provenance: 'COR-3128 local-only plan boundary',
+  deployments: ['user-installation'],
+  workloads: ['interactive', 'unattended'],
+  billing: ['plan'],
+  modes: ['plan'],
+});
+const keyCapability = exampleCapability({
+  provider: 'key',
+  provenance: 'Customer Worker key terms, throwaway fixture',
+  deployments: ['user-installation', 'customer-worker'],
+  workloads: ['interactive'],
+  billing: ['api-key'],
+  modes: ['api-key'],
+  grants: ['worker-key'],
+});
+
+type Cell = {
+  readonly name: string;
+  readonly environment: ExecutionEnvironment | undefined;
+  readonly localCredentialStorage: boolean;
+  readonly connection: ModelConnection;
+  readonly capability: ProviderCapability | null;
+  readonly grants?: readonly string[];
+  readonly workload?: HostWorkload;
+  readonly restriction?: ProviderRestriction;
+  readonly expected: SafeExplanation | 'eligible';
+};
+
+const INSTALLED = { environment: 'user-installation', localCredentialStorage: true } as const;
+const PRIVATE_REMOTE = { environment: 'customer-worker', localCredentialStorage: false } as const;
+const MULTI_TENANT = { environment: 'saas', localCredentialStorage: false } as const;
+
+const matrix: readonly Cell[] = [
+  {
+    name: 'installed home signs in with the plan',
+    ...INSTALLED,
+    connection: planConnection,
+    capability: planCapability,
+    expected: 'eligible',
+  },
+  {
+    name: 'installed home, plan, scheduled work',
+    ...INSTALLED,
+    connection: planConnection,
+    capability: planCapability,
+    workload: 'scheduled',
+    expected: 'eligible',
+  },
+  {
+    name: 'private remote storage refuses the plan',
+    ...PRIVATE_REMOTE,
+    connection: planConnection,
+    capability: planCapability,
+    expected: 'deployment',
+  },
+  {
+    name: 'multi-tenant hosting refuses the plan',
+    ...MULTI_TENANT,
+    connection: planConnection,
+    capability: planCapability,
+    expected: 'deployment',
+  },
+  {
+    name: 'a host that confirms no environment refuses the plan',
+    environment: undefined,
+    localCredentialStorage: true,
+    connection: planConnection,
+    capability: planCapability,
+    expected: 'deployment',
+  },
+  {
+    name: 'a permissive declaration cannot widen the plan past a home that cannot store it',
+    ...PRIVATE_REMOTE,
+    connection: planConnection,
+    capability: exampleCapability({
+      provenance: 'permissive fixture',
+      billing: ['plan'],
+      modes: ['plan'],
+    }),
+    expected: 'deployment',
+  },
+  {
+    name: 'installed home, key, direct, grant held',
+    ...INSTALLED,
+    connection: keyConnection,
+    capability: keyCapability,
+    grants: ['worker-key'],
+    expected: 'eligible',
+  },
+  {
+    name: 'granted customer Worker runs the key',
+    ...PRIVATE_REMOTE,
+    connection: keyConnection,
+    capability: keyCapability,
+    grants: ['worker-key'],
+    expected: 'eligible',
+  },
+  {
+    name: 'customer Worker without the flag',
+    ...PRIVATE_REMOTE,
+    connection: keyConnection,
+    capability: keyCapability,
+    grants: [],
+    expected: 'permission',
+  },
+  {
+    name: 'customer Worker, unsupported scheduled workload',
+    ...PRIVATE_REMOTE,
+    connection: keyConnection,
+    capability: keyCapability,
+    grants: ['worker-key'],
+    workload: 'scheduled',
+    expected: 'workload',
+  },
+  {
+    name: 'multi-tenant hosting is outside the key declaration',
+    ...MULTI_TENANT,
+    connection: keyConnection,
+    capability: keyCapability,
+    grants: ['worker-key'],
+    expected: 'deployment',
+  },
+  {
+    name: 'a disabled provider has no declaration',
+    ...INSTALLED,
+    connection: keyConnection,
+    capability: null,
+    grants: ['worker-key'],
+    expected: 'unsupported',
+  },
+  {
+    name: 'a declaration without provenance is no evidence',
+    ...INSTALLED,
+    connection: keyConnection,
+    capability: { ...keyCapability, provenance: '' },
+    grants: ['worker-key'],
+    expected: 'unsupported',
+  },
+  {
+    name: 'an unsupported subscription: plan billing not offered',
+    ...INSTALLED,
+    connection: planConnection,
+    capability: exampleCapability({
+      provenance: 'key-only fixture',
+      deployments: ['user-installation'],
+      billing: ['api-key'],
+      modes: ['api-key'],
+    }),
+    expected: 'billing',
+  },
+  {
+    name: 'the installation restricts the key to unattended work',
+    ...INSTALLED,
+    connection: keyConnection,
+    capability: { ...keyCapability, workloads: ['interactive', 'unattended'] },
+    grants: ['worker-key'],
+    restriction: { workloads: ['unattended'] },
+    expected: 'permission',
+  },
+];
+
+function harness(
+  cell: Pick<Cell, 'environment' | 'localCredentialStorage' | 'connection'> & {
+    capability: ProviderCapability | null;
+    grants?: readonly string[];
+    restriction?: ProviderRestriction;
+  },
+  store: CredentialStore = memoryStore(),
+) {
+  const host = {
+    capability: cell.capability,
+    grants: [...(cell.grants ?? [])],
+    restriction: cell.restriction ?? {},
+    accountId: 'account-7' as string | undefined,
+    revision: cell.connection.revision,
+    reads: [] as string[],
+    unreadable: false,
+    gate: undefined as (() => Promise<void>) | undefined,
+    grantsGate: undefined as (() => Promise<void>) | undefined,
+  };
+  const build = (): HostEligibility =>
+    createHostEligibility({
+      environment: cell.environment,
+      localCredentialStorage: cell.localCredentialStorage,
+      principal: PRINCIPAL,
+      workspace: WORKSPACE,
+      deployment: AUDIENCE,
+      state: createCredentialEligibilityStore(store),
+      connection: async (id) =>
+        id === cell.connection.id
+          ? {
+              connection: { ...cell.connection, revision: host.revision },
+              capability: host.capability,
+              accountId: host.accountId,
+            }
+          : undefined,
+      grants: async () => {
+        await host.grantsGate?.();
+        return [...host.grants];
+      },
+      restrictions: async () => ({ principal: {}, installation: host.restriction }),
+      readCredential: async (reference) => {
+        host.reads.push(reference);
+        await host.gate?.();
+        return `throwaway-credential-${reference}`;
+      },
+    });
+  return { host, store, eligibility: build(), build };
+}
+
+async function evaluate(cell: Cell) {
+  const { host, eligibility } = harness(cell);
+  await eligibility.select(cell.connection.id);
+  const workload = cell.workload ?? 'direct';
+  const decision = await eligibility.decide(cell.connection.id, workload);
+  const readsAfterDecision = host.reads.length;
+  let providerCalls = 0;
+  const gate = await eligibility.dispatch(cell.connection.id, workload, async (handle) => {
+    providerCalls += 1;
+    return handle.reveal();
+  });
+  return { decision, gate, readsAfterDecision, providerCalls, reads: host.reads.length };
+}
+
+describe('the evaluated matrix', () => {
+  const rows: string[] = [];
+  for (const cell of matrix) {
+    test(cell.name, async () => {
+      // The select fails when the host holds no account or no declaration worth a selection only
+      // for a missing connection; every cell here has one, so each reaches the gates.
+      const result = await evaluate(cell);
+      const verdict = result.decision.eligible ? 'eligible' : result.decision.explanation;
+      rows.push(
+        `${cell.name} | ${cell.environment ?? 'unconfirmed'} | ${cell.workload ?? 'direct'} | ${verdict} | gate ${result.gate.ok ? 'ran' : 'denied'} | provider calls ${result.providerCalls}`,
+      );
+      expect(verdict).toBe(cell.expected);
+      // The list and the gate agree, and a refusal made no provider call.
+      expect(result.gate.ok).toBe(result.decision.eligible);
+      expect(result.providerCalls).toBe(result.decision.eligible ? 1 : 0);
+      // Visibility reads nothing; a refusal read nothing either.
+      expect(result.readsAfterDecision).toBe(0);
+      expect(result.reads).toBe(result.decision.eligible ? 1 : 0);
+      if (!result.gate.ok) expect(result.gate.explanation).toBe(cell.expected as SafeExplanation);
+    });
+  }
+  test('prints the table', () => {
+    if (process.env['PRINT_ELIGIBILITY_MATRIX'] === '1') console.log(rows.join('\n'));
+    expect(rows.length).toBe(matrix.length);
+  });
+});
+
+describe('what the host confirms', () => {
+  test('a claim of a local installation on a customer Worker is denied before any read', async () => {
+    const { host, eligibility } = harness({
+      ...PRIVATE_REMOTE,
+      connection: keyConnection,
+      capability: keyCapability,
+      grants: ['worker-key'],
+    });
+    await eligibility.select('key');
+    let providerCalls = 0;
+
+    const decision = await eligibility.decide('key', 'direct', {
+      environment: 'user-installation',
+    });
+    const gate = await eligibility.dispatch(
+      'key',
+      'direct',
+      async () => {
+        providerCalls += 1;
+      },
+      { environment: 'user-installation' },
+    );
+
+    expect(decision).toMatchObject({ eligible: false, reason: 'environment-mismatch' });
+    expect(gate).toMatchObject({ ok: false, explanation: 'deployment' });
+    expect(providerCalls).toBe(0);
+    expect(host.reads).toEqual([]);
+  });
+
+  test('a claimed mode, billing source or workload the host does not confirm is denied', async () => {
+    const { host, eligibility } = harness({
+      ...INSTALLED,
+      connection: keyConnection,
+      capability: keyCapability,
+      grants: ['worker-key'],
+    });
+    await eligibility.select('key');
+
+    const mode = await eligibility.decide('key', 'direct', { mode: 'plan' });
+    const billing = await eligibility.decide('key', 'direct', { billing: 'platform' });
+    const workload = await eligibility.decide('key', 'direct', { workload: 'unattended' });
+
+    expect(mode).toMatchObject({ eligible: false, reason: 'claim-mismatch' });
+    expect(billing).toMatchObject({ eligible: false, reason: 'claim-mismatch' });
+    expect(workload).toMatchObject({ eligible: false, reason: 'workload-mismatch' });
+    expect(host.reads).toEqual([]);
+  });
+
+  test('no selection denies a connection that is otherwise eligible', async () => {
+    const { host, eligibility } = harness({
+      ...INSTALLED,
+      connection: planConnection,
+      capability: planCapability,
+    });
+
+    const decision = await eligibility.decide('plan', 'direct');
+
+    expect(decision).toMatchObject({ eligible: false, explanation: 'selection' });
+    expect(host.reads).toEqual([]);
+  });
+
+  test('a connection the host does not hold is unsupported and reads nothing', async () => {
+    const { host, eligibility } = harness({
+      ...INSTALLED,
+      connection: planConnection,
+      capability: planCapability,
+    });
+
+    expect(await eligibility.decide('unknown', 'direct')).toMatchObject({
+      eligible: false,
+      explanation: 'unsupported',
+    });
+    expect(host.reads).toEqual([]);
+  });
+
+  test('connecting is possible only where the declaration and the host allow it', async () => {
+    const installed = harness({
+      ...INSTALLED,
+      connection: planConnection,
+      capability: planCapability,
+    });
+    const remote = harness({
+      ...PRIVATE_REMOTE,
+      connection: planConnection,
+      capability: planCapability,
+    });
+    const restricted = harness({
+      ...INSTALLED,
+      connection: planConnection,
+      capability: planCapability,
+      restriction: { deployments: ['customer-worker'] },
+    });
+    const disabled = harness({ ...INSTALLED, connection: planConnection, capability: null });
+
+    expect(await installed.eligibility.canConnect('plan')).toBe(true);
+    expect(await remote.eligibility.canConnect('plan')).toBe(false);
+    expect(await restricted.eligibility.canConnect('plan')).toBe(false);
+    expect(await disabled.eligibility.canConnect('plan')).toBe(false);
+  });
+
+  test('an unreadable record denies instead of admitting', async () => {
+    const store = memoryStore();
+    await store.write('eligibility-state', { version: 2 }, undefined);
+    const { host, eligibility } = harness(
+      { ...INSTALLED, connection: planConnection, capability: planCapability },
+      store,
+    );
+
+    await expect(eligibility.decide('plan', 'direct')).rejects.toThrow();
+    expect(host.reads).toEqual([]);
+  });
+});
+
+describe('the durable record', () => {
+  const installedPlan = { ...INSTALLED, connection: planConnection, capability: planCapability };
+
+  test('a failure spends the selection in a new adapter over the same store, and only a newer selection re-arms it', async () => {
+    const store = memoryStore();
+    const first = harness(installedPlan, store);
+    const spent = await first.eligibility.select('plan');
+    const failed = await first.eligibility.dispatch('plan', 'direct', async () => {
+      throw new Error('upstream said something with sk-secret-0123456789');
+    });
+    expect(failed).toMatchObject({ ok: false, reason: 'provider-failure' });
+
+    const second = harness(installedPlan, store);
+    const afterFailure = await second.eligibility.decide('plan', 'direct');
+    let providerCalls = 0;
+    const retried = await second.eligibility.dispatch('plan', 'direct', async () => {
+      providerCalls += 1;
+    });
+    expect(afterFailure).toMatchObject({ eligible: false, reason: 'selection-blocked' });
+    expect(retried).toMatchObject({ ok: false, explanation: 'selection' });
+    expect(providerCalls).toBe(0);
+    expect(second.host.reads).toEqual([]);
+
+    const replacement = await second.eligibility.select('plan');
+    expect(replacement.generation).toBeGreaterThan(spent.generation);
+    expect(replacement.selectionId).not.toBe(spent.selectionId);
+    expect(await harness(installedPlan, store).eligibility.decide('plan', 'direct')).toMatchObject({
+      eligible: true,
+    });
+  });
+
+  test('a failure leaks no provider message into the decision', async () => {
+    const { eligibility } = harness(installedPlan);
+    await eligibility.select('plan');
+
+    const failed = await eligibility.dispatch('plan', 'direct', async () => {
+      throw new Error('Bearer sk-secret-0123456789');
+    });
+    const next = await eligibility.decide('plan', 'direct');
+
+    expect(JSON.stringify([next])).not.toContain('sk-secret');
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) expect(failed.explanation).toBe('unavailable');
+  });
+
+  test('two selections made at once receive different generations', async () => {
+    const store = memoryStore();
+    const one = harness(installedPlan, store);
+    const two = harness(installedPlan, store);
+
+    const [a, b] = await Promise.all([
+      one.eligibility.select('plan'),
+      two.eligibility.select('plan'),
+    ]);
+
+    expect(new Set([a.generation, b.generation]).size).toBe(2);
+    expect(Math.max(a.generation, b.generation)).toBe(2);
+  });
+
+  test('a selection made while a call runs is not spent by that call failing before it exists', async () => {
+    const store = memoryStore();
+    const { eligibility } = harness(installedPlan, store);
+    await eligibility.select('plan');
+
+    const failed = await eligibility.dispatch('plan', 'direct', async () => {
+      throw new Error('failed');
+    });
+    const fresh = await eligibility.select('plan');
+
+    expect(failed.ok).toBe(false);
+    expect(await eligibility.decide('plan', 'direct')).toMatchObject({ eligible: true });
+    expect(fresh.generation).toBe(2);
+  });
+});
+
+describe('removing an entitlement between discovery and dispatch', () => {
+  const customerWorker = {
+    ...PRIVATE_REMOTE,
+    connection: keyConnection,
+    capability: keyCapability,
+    grants: ['worker-key'],
+  };
+
+  test('before the credential read: no read, no provider call, no other connection tried', async () => {
+    const { host, eligibility } = harness(customerWorker);
+    await eligibility.select('key');
+    expect(await eligibility.decide('key', 'direct')).toMatchObject({ eligible: true });
+    const lookupStarted = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let lookups = 0;
+    host.grantsGate = async () => {
+      lookups += 1;
+      if (lookups === 2) {
+        lookupStarted.resolve();
+        await release.promise;
+      }
+    };
+    let providerCalls = 0;
+
+    const pending = eligibility.dispatch('key', 'direct', async () => {
+      providerCalls += 1;
+    });
+    await lookupStarted.promise;
+    host.grants.length = 0;
+    release.resolve();
+    const outcome = await pending;
+
+    expect(outcome).toMatchObject({ ok: false, explanation: 'permission' });
+    expect(providerCalls).toBe(0);
+    expect(host.reads).toEqual([]);
+  });
+
+  test('during the credential read: the credential is discarded and nothing runs', async () => {
+    const { host, eligibility } = harness(customerWorker);
+    await eligibility.select('key');
+    const reading = Promise.withResolvers<void>();
+    host.gate = () => reading.promise;
+    let providerCalls = 0;
+
+    const pending = eligibility.dispatch('key', 'direct', async () => {
+      providerCalls += 1;
+    });
+    await waitUntil(() => host.reads.length === 1, { message: 'the credential read to start' });
+    host.grants.length = 0;
+    reading.resolve();
+    const outcome = await pending;
+
+    expect(outcome).toMatchObject({ ok: false, explanation: 'permission' });
+    expect(providerCalls).toBe(0);
+    // Exactly one read happened (the one in flight); nothing moved to another credential.
+    expect(host.reads).toEqual(['key-reference']);
+  });
+
+  test('a replaced account between discovery and dispatch denies the call', async () => {
+    const { host, eligibility } = harness(customerWorker);
+    await eligibility.select('key');
+    const reading = Promise.withResolvers<void>();
+    host.gate = () => reading.promise;
+    let providerCalls = 0;
+
+    const pending = eligibility.dispatch('key', 'direct', async () => {
+      providerCalls += 1;
+    });
+    await waitUntil(() => host.reads.length === 1, { message: 'the credential read to start' });
+    host.accountId = 'account-8';
+    reading.resolve();
+
+    expect(await pending).toMatchObject({ ok: false, explanation: 'selection' });
+    expect(providerCalls).toBe(0);
+  });
+
+  test('a credential change (a new revision) between discovery and dispatch denies the call', async () => {
+    const { host, eligibility } = harness({
+      ...INSTALLED,
+      connection: planConnection,
+      capability: planCapability,
+    });
+    await eligibility.select('plan');
+    const reading = Promise.withResolvers<void>();
+    host.gate = () => reading.promise;
+    let providerCalls = 0;
+
+    const pending = eligibility.dispatch('plan', 'direct', async () => {
+      providerCalls += 1;
+    });
+    await waitUntil(() => host.reads.length === 1, { message: 'the credential read to start' });
+    host.revision += 1;
+    reading.resolve();
+
+    expect(await pending).toMatchObject({ ok: false, explanation: 'selection' });
+    expect(providerCalls).toBe(0);
+  });
+});

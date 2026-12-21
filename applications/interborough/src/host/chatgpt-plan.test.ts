@@ -23,7 +23,13 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
 import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
-import { createChatgptPlan } from './chatgpt-plan.ts';
+import {
+  CHATGPT_CONNECTION_ID,
+  ChatgptEligibilityError,
+  createChatgptPlan,
+} from './chatgpt-plan.ts';
+import { chatgptRoutes } from './chatgpt-routes.ts';
+import { chatgptEligibility, createCredentialEligibilityStore } from './host-eligibility.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
 
@@ -87,6 +93,8 @@ afterEach(async () => {
 });
 
 type HarnessOptions = {
+  /** Builds the plan under the host's eligibility policy (COR-3221), over the same store. */
+  readonly policy?: { readonly localCredentialStorage?: boolean };
   readonly modelListSignal?: () => AbortSignal;
   /** The models the plan lists. */
   readonly models?: ReadonlyArray<{ slug: string; display_name: string; visibility: string }>;
@@ -152,6 +160,22 @@ async function createHarness(options: HarnessOptions = {}) {
     createChatgptPlan({
       available: true,
       store: planStore,
+      ...(options.policy === undefined
+        ? {}
+        : {
+            eligibility: (binding) =>
+              chatgptEligibility(
+                {
+                  localCredentialStorage: options.policy?.localCredentialStorage ?? true,
+                  principal: 'host-owner',
+                  workspace: 'deployment-1',
+                  deployment: 'deployment-1',
+                  state: createCredentialEligibilityStore(planStore),
+                },
+                binding,
+                CHATGPT_CONNECTION_ID,
+              ),
+          }),
       issuerFetch: issuer.fetch,
       ...(options.modelListSignal === undefined
         ? {}
@@ -856,5 +880,114 @@ describe('a catalog edit for a model the list no longer holds', () => {
       ['gpt-5', 64_000],
       ['gpt-5-mini', 128_000],
     ]);
+  });
+});
+
+describe('the host eligibility policy over the plan (COR-3221)', () => {
+  const usageLimit = () =>
+    Object.assign(new Error('rate limited'), {
+      status: 429,
+      code: 'subscription_sharing_usage_limit_exceeded',
+    });
+
+  test('local sign-in works, the person is selected, and a call runs once with the plan token', async () => {
+    const h = await createHarness({ policy: {} });
+    const routes = chatgptRoutes(h.plan, () => undefined) as unknown as Record<
+      string,
+      Record<string, (request: Request) => Promise<Response>>
+    >;
+
+    // A browser that claims a mode or a hosted environment changes nothing: the host confirms both.
+    const started = await routes['/host/chatgpt/sign-in']!['POST']!(
+      new Request('http://host/host/chatgpt/sign-in?mode=hosted', {
+        method: 'POST',
+        headers: { 'x-interborough-mode': 'saas' },
+      }),
+    );
+    expect(started.status).toBe(200);
+    const { authorizationUrl } = (await started.json()) as { authorizationUrl: string };
+    await h.browser(authorizationUrl);
+    await h.plan.idle();
+
+    expect(await h.signedIn()).toBe(true);
+    expect(h.chatgptRows().map((row) => row.availability)).toEqual(['available', 'available']);
+    await h.generate()(context());
+    expect(h.client.calls).toHaveLength(1);
+    expect(h.client.calls[0]?.authorization).toBe(`Bearer ${await h.storedToken()}`);
+    expect(h.apiKeyRequests).toEqual([]);
+  });
+
+  test('a failed call spends the selection durably: the next call, a restart and the list all refuse, with no key request', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    h.client.failure = usageLimit();
+
+    const first = await h.failure(h.generate()(context()));
+    expect(isOpenAIPlanError(first)).toBe(true);
+    h.client.failure = undefined;
+    const second = await h.failure(h.generate()(context()));
+
+    expect(second).toBeInstanceOf(ChatgptEligibilityError);
+    expect(second).toMatchObject({ explanation: 'selection' });
+    expect(h.client.calls).toHaveLength(1);
+    expect(h.apiKeyRequests).toEqual([]);
+    const status = await h.plan.status();
+    expect(status).toMatchObject({ signedIn: false, denied: 'selection', planUse: 'granted' });
+    expect(h.chatgptRows().map((row) => row.availability)).toEqual(['unavailable', 'unavailable']);
+
+    // A new plan over the same store: nothing was kept in the first one's memory.
+    const restarted = h.makePlan();
+    await restarted.refresh();
+    expect(await restarted.status()).toMatchObject({ signedIn: false, denied: 'selection' });
+    await restarted.close();
+
+    // Signing in again is the new explicit selection, and only it re-arms the plan.
+    await h.signInThroughBrowser();
+    await h.generate()(context());
+    expect(h.client.calls).toHaveLength(2);
+    expect(await h.signedIn()).toBe(true);
+    h.expectNoSecrets(first, second);
+  });
+
+  test('a call the person aborted is not a plan failure and records nothing', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const controller = new AbortController();
+    h.client.failure = Object.assign(new Error('The operation was aborted.'), {
+      name: 'AbortError',
+    });
+    controller.abort();
+
+    await h.failure(h.generate()(context({ signal: controller.signal })));
+    h.client.failure = undefined;
+    await h.generate()(context());
+
+    expect(await h.signedIn()).toBe(true);
+    expect(h.apiKeyRequests).toEqual([]);
+  });
+
+  test('after a sign-out the call is refused before any request, and no key is tried', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const generate = h.generate();
+    await h.plan.signOut();
+
+    const error = await h.failure(generate(context()));
+
+    // The policy let the read through and the read failed typed, as it does without a policy.
+    expect(isOpenAIPlanError(error)).toBe(true);
+    expect(error).toMatchObject({ kind: 'token-unavailable' });
+    expect(h.client.calls).toHaveLength(0);
+    expect(h.apiKeyRequests).toEqual([]);
+    expect(h.chatgptRows().map((row) => row.availability)).toEqual(['unavailable', 'unavailable']);
+  });
+
+  test('a host whose home cannot keep a local credential offers nothing, even with the plan declared', async () => {
+    const h = await createHarness({ policy: { localCredentialStorage: false } });
+
+    expect(await h.plan.status()).toMatchObject({ available: false, reason: 'deployment' });
+    await expect(h.plan.startSignIn()).rejects.toMatchObject({ reason: 'deployment' });
+    expect(h.listeners).toHaveLength(0);
+    expect(h.chatgptRows()).toEqual([]);
   });
 });
