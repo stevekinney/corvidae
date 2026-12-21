@@ -20,6 +20,7 @@ const EVENT_TRANSPORTS = ['auto', 'websocket', 'sse'] as const;
 export interface WeftUiRuntimeConfig {
   baseUrl: string;
   eventTransport?: WorkflowEventTransport;
+  /** Source commit recorded by the browser build. */
   buildCommit?: string;
   /** API key for `unauthenticatedAccess: 'reject'` deployments, held in memory only. */
   token?: string;

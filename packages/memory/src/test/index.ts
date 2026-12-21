@@ -130,6 +130,7 @@ export interface InMemoryMemoryRecordStorageOptions {
   now?: () => number;
 }
 
+/** Create an in-memory memory record store for deterministic tests. */
 export function createInMemoryMemoryRecordStorage(
   options: InMemoryMemoryRecordStorageOptions = {},
 ): MemoryRecordStorage {

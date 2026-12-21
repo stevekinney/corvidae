@@ -23,6 +23,7 @@ export interface ChildApprovalRequest {
   readonly requestId: string;
   /** The protocol the child speaks, for a reader: `codex`. */
   readonly protocol: string;
+  /** The kind of operation that requires approval. */
   readonly action: ChildApprovalAction;
   /** The command the child asks to run, when it names one. */
   readonly command?: string | undefined;
@@ -68,6 +69,8 @@ interface ChildApprovalReceipt {
  * closed, and never resolves while a person has yet to answer a review that is still open.
  */
 export interface ChildApprovalGate {
+  /** Opens a review and waits for its outcome. */
   request(input: ChildApprovalRequest): Promise<ChildApprovalOutcome>;
+  /** Opens a review and returns the decision with its receipt when supported. */
   requestDecision?(input: ChildApprovalRequest): Promise<ChildApprovalDecision>;
 }

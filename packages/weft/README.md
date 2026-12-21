@@ -507,13 +507,14 @@ For long-running workflows, `history.retentionWindow` can compact old event-log 
 ```typescript
 import { Engine } from '@lostgradient/weft';
 import { serve } from '@lostgradient/weft/server';
+import { bunServerHost } from '@lostgradient/weft/bun';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { checkout } from './checkout.ts';
 
 const engine = new Engine({ storage: new BunSQLiteStorage('./weft.db') });
 engine.register(checkout);
 
-await using server = serve({ engine, port: 7233 });
+await using server = serve({ host: bunServerHost, engine, port: 7233 });
 // server.url is e.g. "http://0.0.0.0:7233"
 ```
 
@@ -542,9 +543,11 @@ decodeCursor('garbage'); // null
 import { Engine } from '@lostgradient/weft';
 import { MemoryStorage } from '@lostgradient/storage';
 import { serve } from '@lostgradient/weft/server';
+import { bunServerHost } from '@lostgradient/weft/bun';
 
 await using engine = new Engine({ storage: new MemoryStorage() });
 await using server = serve({
+  host: bunServerHost,
   engine,
   port: 7233,
   auth: {
@@ -603,9 +606,11 @@ Catalog hosts can serve their own operations and resources over HTTP with the [B
 ```typescript
 import { Engine, serve } from '@lostgradient/weft';
 import { MemoryStorage } from '@lostgradient/storage';
+import { bunServerHost } from '@lostgradient/weft/bun';
 
 await using engine = new Engine({ storage: new MemoryStorage() });
 await using server = serve({
+  host: bunServerHost,
   engine,
   port: 7233,
   routes: {

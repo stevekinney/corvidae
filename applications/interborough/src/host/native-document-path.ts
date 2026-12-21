@@ -6,7 +6,9 @@ import { displayedCommit, publishedBrowserBuildDirectory, readBuildInfo } from '
 import { injectDevReloadClient } from './dev-reload.ts';
 import { isNativeAssetPath } from './native-document-request.ts';
 
+/** Directory holding the published native document graph. */
 export const NATIVE_DOCUMENT_DIRECTORY = 'documents';
+/** Catch-all route for paths not owned by a native document. */
 export const UNOWNED_DOCUMENT_ROUTE = '/[...unowned]';
 
 const unownedPath = '/__unowned-interborough-document';

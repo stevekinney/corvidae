@@ -224,6 +224,7 @@ export class TestEngine extends Engine {
     activity: () => Promise<TResult> | TResult,
     implementation: () => TResult | Promise<TResult>,
   ): MockHandle<void, TResult>;
+  /** Replace a typed-input activity with the supplied mock implementation. */
   mock<TInput, TResult>(
     activity: (input: TInput) => Promise<TResult> | TResult,
     implementation: (input: TInput) => TResult | Promise<TResult>,

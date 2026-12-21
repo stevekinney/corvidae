@@ -16,3 +16,12 @@ export function externalOAuth<T extends Principal>(authority: {
 }): typeof authority {
   return authority;
 }
+
+export {
+  createOAuthAdmission,
+  type OAuthAdmission,
+  type OAuthAdmissionCategory,
+  type OAuthAdmissionOptions,
+} from './admission.ts';
+
+export type { OAuthCleanupOptions, OAuthCleanupResult } from '../oauth-cleanup.ts';

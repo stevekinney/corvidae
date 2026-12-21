@@ -80,6 +80,7 @@ export const OPERATIVE_EXTERNAL_RUNNER: unique symbol = Symbol.for(
 /** What a runner yields while it runs one turn. */
 export const EXTERNAL_RUNNER_FORK_POINT = 'operative:externalRunnerForkPoint';
 
+/** An event yielded by an external runner during a turn. */
 export type ExternalTurnEvent =
   /** A piece of the answer as it is produced. Carries no durable or wire effect. */
   | { readonly type: 'text-delta'; readonly delta: string }
@@ -99,9 +100,11 @@ export type ExternalTurnEvent =
 
 /** Where a runner puts a question to a person. The run is its own child: ids are bound here. */
 export interface ExternalApprovalGate {
+  /** Requests a review and waits for its outcome. */
   request(
     input: Omit<ChildApprovalRequest, 'parentRunId' | 'childRunId'>,
   ): Promise<ChildApprovalOutcome>;
+  /** Requests a review and returns the decision receipt when supported. */
   requestDecision?(
     input: Omit<ChildApprovalRequest, 'parentRunId' | 'childRunId'>,
   ): Promise<ChildApprovalDecision>;
@@ -109,7 +112,9 @@ export interface ExternalApprovalGate {
 
 /** What a runner is given to run one turn. */
 export interface ExternalTurnInput {
+  /** Identifier of the run executing this turn. */
   readonly runId: string;
+  /** Identifier of the containing session, when available. */
   readonly sessionId?: string | undefined;
   /** The text of the user turn this run answers. */
   readonly message: string;
@@ -117,6 +122,7 @@ export interface ExternalTurnInput {
   readonly history: ConversationHistory;
   /** The `state` the runner last yielded in an earlier turn of this context, when it had any. */
   readonly state: JSONValue | undefined;
+  /** Opens approvals on behalf of this run. */
   readonly approvals: ExternalApprovalGate;
   /** Stores the remote handle before an approval is visible. Clears it once answered. */
   readonly checkpoint?: ((state: JSONValue | undefined) => Promise<void>) | undefined;
@@ -134,7 +140,9 @@ export interface ExternalTurnInput {
 
 /** The port an agent runtime implements to be an agent the host does not drive. */
 export interface ExternalRunner {
+  /** Name of the external runtime. */
   readonly name: string;
+  /** Executes one turn and yields its events. */
   runTurn(input: ExternalTurnInput): AsyncIterable<ExternalTurnEvent>;
   /** Reattaches to an existing remote turn without issuing new user input. */
   resumeTurn?(input: ExternalTurnInput, checkpoint: JSONValue): AsyncIterable<ExternalTurnEvent>;
@@ -146,7 +154,9 @@ export interface ExternalRunner {
 export interface ExternalActiveRunOptions {
   /** The run's id; minted from the runtime when absent. */
   readonly runId?: string | undefined;
+  /** Identifier of the containing session, when available. */
   readonly sessionId?: string | undefined;
+  /** Name of the agent executing the turn. */
   readonly agentName?: string | undefined;
   /** The user turn this run answers. */
   readonly message: string;
@@ -156,10 +166,15 @@ export interface ExternalActiveRunOptions {
   readonly state?: JSONValue | undefined;
   /** Receives each `state` event the runner yields, as it arrives. */
   readonly onState?: ((state: JSONValue) => void) | undefined;
+  /** Saves the remote checkpoint and next step index. */
   readonly onCheckpoint?: (state: JSONValue | undefined, nextStep: number) => Promise<void>;
+  /** Saves the runner state and conversation as execution advances. */
   readonly onProgress?: (state: JSONValue | undefined, conversation: Conversation) => Promise<void>;
+  /** Index of the first step in this run. */
   readonly firstStep?: number | undefined;
+  /** Remote checkpoint used to resume an existing turn. */
   readonly recoveryCheckpoint?: JSONValue | undefined;
+  /** Signal for detaching without canceling the remote turn. */
   readonly detaching?: AbortSignal | undefined;
   /** Where the runner's approvals become reviews. Without one, an approval is denied. */
   readonly approvals?: ChildApprovalGate | undefined;
@@ -168,11 +183,17 @@ export interface ExternalActiveRunOptions {
    * what it delivers; without both, `claimInput` returns nothing.
    */
   readonly sessionInput?: SessionInputGate | undefined;
+  /** Store used to commit claimed session input. */
   readonly checkpointStore?: CheckpointStore | undefined;
+  /** Signal that cancels the run. */
   readonly signal?: AbortSignal | undefined;
+  /** Runtime services used by the run. */
   readonly runtime?: RuntimeServices | undefined;
+  /** Clock used to detect stalls. */
   readonly clock?: StallWatchdogClock | undefined;
+  /** Identifier generator used by the run. */
   readonly identifiers?: RunIdentifierSeam | undefined;
+  /** Owner associated with the run's liveness records. */
   readonly owner?: string | undefined;
 }
 
@@ -588,13 +609,17 @@ export function createExternalActiveRun(
 
 /** What {@link createExternalAgent} takes. */
 export interface CreateExternalAgentOptions {
+  /** The agent name exposed to callers. */
   readonly name: string;
+  /** A description of the agent's purpose. */
   readonly description?: string | undefined;
+  /** The external runtime that executes the agent's turns. */
   readonly runner: ExternalRunner;
 }
 
 /** An agent that carries its runner under {@link OPERATIVE_EXTERNAL_RUNNER}. */
 export interface ExternalAgent extends RunnableAgent {
+  /** Runner used to execute this external agent. */
   readonly [OPERATIVE_EXTERNAL_RUNNER]: ExternalRunner;
 }
 

@@ -12,6 +12,7 @@ type ProcessorRefund = {
 };
 type Ledger = ReturnType<typeof createRefundLedger>;
 
+/** Create the storage-backed fake payment processor used by the demo. */
 export function createFakeProcessor(storage: Storage, onAccepted?: () => Promise<void>) {
   const records = textValueStore(storage, { disposeUnderlyingStorage: false });
   const keyOf = (key: string) => `provider-key:${encodeURIComponent(key)}`;
@@ -109,6 +110,7 @@ export async function submitApprovedRefund(
   await ledger.apply(id, refund.fence, result.status, result.receipt);
   return ledger.get(id);
 }
+/** Recover a pending refund by reconciling its processor state. */
 export async function recoverRefund(
   ledger: Ledger,
   processor: Processor,

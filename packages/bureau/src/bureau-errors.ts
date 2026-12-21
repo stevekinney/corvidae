@@ -70,6 +70,7 @@ export const APPROVAL_OUTCOME_NOT_WRITTEN_MESSAGE =
 export class ApprovalOutcomeNotWrittenError extends BureauError {
   constructor(
     message: string,
+    /** Recorded decision whose conversation outcome could not be written. */
     readonly resolution?: ResolveReviewResult,
   ) {
     super(message, 'CONFLICT');

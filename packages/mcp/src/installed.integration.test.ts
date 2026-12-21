@@ -28,7 +28,9 @@ const evidence = await (async () => {
       throw new Error('The MCP HTTP export must name a source file');
     const stagedEntry = join(stagedPackage, httpEntry);
     await mkdir(dirname(stagedEntry), { recursive: true });
-    await cp(join(packageDirectory, httpEntry), stagedEntry);
+    for (const source of [httpEntry, './src/admission.ts', './src/admission-store.ts']) {
+      await cp(join(packageDirectory, source), join(stagedPackage, source));
+    }
     await writeFile(
       join(stagedPackage, 'package.json'),
       JSON.stringify({
@@ -87,7 +89,14 @@ const evidence = await (async () => {
       stdout: 'pipe',
       stderr: 'pipe',
     });
-    const listenerExit = await listener.exited;
+    const [listenerExit, listenerError] = await Promise.all([
+      listener.exited,
+      new Response(listener.stderr).text(),
+    ]);
+    if (listenerExit !== 0)
+      throw new Error(
+        `Starting the installed HTTP listener failed (${listenerExit}): ${listenerError}`,
+      );
     return {
       packExit,
       installExit,

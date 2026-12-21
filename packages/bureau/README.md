@@ -2025,16 +2025,11 @@ import {
   createMemoryGovernanceLedger,
   createMemoryGovernancePolicy,
   createMemoryVectorStore,
-  createMockEmbedder,
-  createTestEmbedders,
   createWeftMemoryRecordStorage,
 } from '@lostgradient/memory';
-import {
-  createAgent,
-  createMockGenerate,
-  stopWhen,
-  waitForRunState,
-} from '@lostgradient/operative';
+import { createMockEmbedder, createTestEmbedders } from '@lostgradient/memory/testing';
+import { createAgent, stopWhen } from '@lostgradient/operative';
+import { createMockGenerate, waitForRunState } from '@lostgradient/operative/testing';
 import { MemoryStorage } from '@lostgradient/storage';
 
 const storage = new MemoryStorage();
@@ -2218,7 +2213,7 @@ import {
   selectAuditWriteFaultTarget,
   selectWebhookDeliveryFaultTarget,
   type BureauFaultPlan,
-} from '@lostgradient/bureau';
+} from '@lostgradient/bureau/testing';
 ```
 
 `BureauFaultOperation` widens `@lostgradient/operative`'s `FaultOperation` with two boundaries Operative cannot see: `'webhook-delivery'` and `'audit-write'`. `BureauFaultPlanEntry` and `BureauFaultPlan` mirror Operative's `FaultPlanEntry` and `FaultPlan` with that widened operation, and every other fault type (`FaultBoundary`, `FaultOccurrence`, `FiredFault`, and so on) is re-exported from Operative verbatim, so the repository has exactly one `FaultBoundary` union. No engine executes a `BureauFaultPlan` yet. What ships is the type vocabulary plus two selectors that resolve a Bureau-scoped target to exactly one concrete resource and throw `BureauFaultSelectorResolutionError` otherwise: `selectWebhookDeliveryFaultTarget(deliveries, deliveryId)` (by `WebhookDeliveryRecord.id`, from `WebhookNotifier.listDeliveries()`) and `selectAuditWriteFaultTarget(records, auditEntryKey)` (by the audit entry key that `encodeAuditEntryKey`, also exported from this package's root, builds from a queried `AuditRecord`'s `timestampMs`, `sequence`, and `runId`).
