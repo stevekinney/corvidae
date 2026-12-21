@@ -1,7 +1,7 @@
 /**
  * COR-3225 characterization: the stored format of the ChatGPT credential store, pinned by a
  * hand-written synthetic fixture (a throwaway key, a throwaway value). The same literal is the old
- * format fixture of `packages/model-connections/src/credential-store-fixtures.test-support.ts`, so a
+ * format fixture of `packages/model-connections/src/credential-store.test-support.ts`, so a
  * change to either store's reading of it fails both suites. The application store is unchanged.
  */
 import { importEncryptionKey, sha256HexSync } from '@lostgradient/cryptography';

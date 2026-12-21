@@ -262,6 +262,36 @@ describe('the legacy record', () => {
     });
   }
 
+  test('each key check refuses a cross-name substitution on its own', async () => {
+    const { encrypt } = await import('@lostgradient/cryptography');
+    const keys = await oldFixtureKeys();
+    const legacyKey = OLD_FIXTURE.legacyKey;
+    const value = { accessToken: 'sentinel-substituted' };
+    const sealFor = (envelopeKey: string) =>
+      encrypt(JSON.stringify({ key: envelopeKey, value }), keys.current);
+    // The record names the right key, but its seal was made for another key's value.
+    const sealedForOther = JSON.stringify({
+      version: 1,
+      key: legacyKey,
+      sealed: await sealFor('another-key'),
+    });
+    // The seal is right, but the record's own key names another store key.
+    const namedForOther = JSON.stringify({
+      version: 1,
+      key: 'another-key',
+      sealed: await sealFor(legacyKey),
+    });
+    const consistent = JSON.stringify({
+      version: 1,
+      key: legacyKey,
+      sealed: await sealFor(legacyKey),
+    });
+
+    expect(await openLegacyRecord(consistent, legacyKey, keys)).toEqual({ value });
+    expect(await openLegacyRecord(sealedForOther, legacyKey, keys)).toBeUndefined();
+    expect(await openLegacyRecord(namedForOther, legacyKey, keys)).toBeUndefined();
+  });
+
   test('truncated text and a damaged ciphertext are unreadable, not thrown', async () => {
     const keys = await oldFixtureKeys();
     expect(

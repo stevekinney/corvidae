@@ -62,7 +62,8 @@ export type CredentialStoreErrorCode =
   | 'read-only'
   | 'unversioned'
   | 'unsupported-version'
-  | 'record-too-large';
+  | 'record-too-large'
+  | 'legacy-writer-active';
 
 const MESSAGES: Record<CredentialStoreErrorCode, string> = {
   'invalid-key': 'The credential key is not a connection key.',
@@ -72,6 +73,7 @@ const MESSAGES: Record<CredentialStoreErrorCode, string> = {
   unversioned: 'The credential store has no conditional write.',
   'unsupported-version': 'The stored credential was written by a newer version.',
   'record-too-large': 'The credential is too large to store.',
+  'legacy-writer-active': 'The older store may still write this credential.',
 };
 
 /** A refusal by the store. The message is fixed per code. */
@@ -122,8 +124,18 @@ export type SealedRecordStore = {
 export type LegacyCredentialAccess = {
   /** The one owner of the existing single-user home. Every other owner gets no legacy lookup. */
   readonly ownerId: string;
-  /** The store key the older store used for this connection, or `undefined` when it had none. */
-  keyFor(binding: CredentialBinding): string | undefined;
+  /** The one provider the older store held. Any other provider gets no legacy lookup. */
+  readonly provider: string;
+  /** The one connection the older store held. Any other connection gets no legacy lookup. */
+  readonly connectionId: string;
+  /** The store key the older store used for that connection. */
+  readonly legacyKey: string;
+  /**
+   * The host's attestation that the older store no longer writes for this owner. The first write
+   * over an older record cannot be fenced against that writer, so without this it is refused with
+   * `legacy-writer-active` before anything is mutated. Reads of the older record always work.
+   */
+  readonly writerQuiesced?: boolean;
   /** The older record's text under its secret name, or `undefined`. It must not write. */
   read(secretName: string): Promise<string | undefined>;
   /**
@@ -192,11 +204,20 @@ export function createSealedCredentialStore(
   if (typeof workspaceId !== 'string' || workspaceId === '')
     throw new CredentialStoreError('workspace-mismatch');
 
+  /** Whether the older store could hold `binding`: its one owner, provider and connection. */
+  function legacyApplies(binding: CredentialBinding): boolean {
+    return (
+      legacy !== undefined &&
+      binding.ownerId === legacy.ownerId &&
+      binding.provider === legacy.provider &&
+      binding.connectionId === legacy.connectionId
+    );
+  }
+
   /** The legacy record for `binding`, or `undefined` when the lookup is not allowed or finds none. */
   async function legacyRecord(binding: CredentialBinding) {
-    if (legacy === undefined || binding.ownerId !== legacy.ownerId) return undefined;
-    const legacyKey = legacy.keyFor({ ...binding });
-    if (legacyKey === undefined) return undefined;
+    if (!legacyApplies(binding) || legacy === undefined) return undefined;
+    const legacyKey = legacy.legacyKey;
     const text = await legacy.read(legacySecretName(legacyKey));
     if (text === undefined || text === '') return undefined;
     const opened = await openLegacyRecord(text, legacyKey, keys);
@@ -246,6 +267,10 @@ export function createSealedCredentialStore(
         throw new CredentialStoreError('unsupported-version');
       if (current.revision !== expected) return { ok: false, reason: 'conflict' };
     } else {
+      // The older store is a writer this package cannot fence, so the first write for a connection
+      // it could hold is refused unless the host attests that it no longer writes.
+      if (legacyApplies(binding) && legacy?.writerQuiesced !== true)
+        throw new CredentialStoreError('legacy-writer-active');
       const older = await legacyRecord(binding);
       if (older?.revision !== expected) return { ok: false, reason: 'conflict' };
     }

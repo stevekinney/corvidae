@@ -15,7 +15,10 @@ import type { LegacyCredentialAccess, SealedRecordStore } from './credential-sto
  */
 export type BungalowCredentialHome = {
   readonly mode: 'local' | 'remote';
-  readonly capabilities: { readonly personalMachine: boolean };
+  readonly capabilities: {
+    readonly personalMachine: boolean;
+    readonly sharedBetweenInstances: boolean;
+  };
   readonly deploymentSecrets: {
     readonly writable: boolean;
     read(key: string): Promise<string | undefined>;
@@ -51,9 +54,12 @@ export function createWriteSerializer(): WriteSerializer {
 /**
  * The record store over a home's deployment secrets, one secret file per record.
  *
- * It is `writable` when the home is local, on a personal machine, with deployment secrets that can
- * be written. It is `versioned` only when the host also injects the `serializer` that keeps this
- * process's conditional writes apart: a write compares the revision of the stored text with the
+ * It is `writable` when the home is local, on a personal machine, not shared between instances, with
+ * deployment secrets that can be written. It is `versioned` only when the host also injects the
+ * `serializer` that keeps this process's conditional writes apart and attests with
+ * `exclusiveHomeLock: true` that this process holds the home's exclusive lock (Bungalow does not
+ * expose the lock, so it cannot be confirmed here, and an injected `deploymentSecrets` or lock is
+ * the host's responsibility). The fence covers one process holding that lock. A write compares the revision of the stored text with the
  * expected one and replaces it inside the serializer's turn, and the home's exclusive lock means no
  * other process holds a writable handle to the same root, so two writers on one revision cannot
  * both commit. Without a serializer, on a remote home, on a read-only handle or on a home that is
@@ -63,12 +69,25 @@ export function createWriteSerializer(): WriteSerializer {
  */
 export function createBungalowRecordStore(
   home: BungalowCredentialHome,
-  options: { readonly serializer?: WriteSerializer } = {},
+  options: {
+    readonly serializer?: WriteSerializer;
+    /**
+     * The host's attestation that this process holds the home's exclusive lock (a writable
+     * `openLocalBungalow`/`openBungalow`, default or injected `acquireLock`). Bungalow exposes no
+     * way to read that, so without it the store is not versioned.
+     */
+    readonly exclusiveHomeLock?: boolean;
+  } = {},
 ): SealedRecordStore {
   const secrets = home.deploymentSecrets;
   const serializer = options.serializer;
-  const writable = home.mode === 'local' && home.capabilities.personalMachine && secrets.writable;
-  const versioned = writable && typeof serializer === 'function';
+  const writable =
+    home.mode === 'local' &&
+    home.capabilities.personalMachine &&
+    !home.capabilities.sharedBetweenInstances &&
+    secrets.writable;
+  const versioned =
+    writable && typeof serializer === 'function' && options.exclusiveHomeLock === true;
 
   async function current(name: string) {
     const text = await secrets.read(name);
@@ -108,13 +127,19 @@ export function createBungalowLegacyReader(
   home: BungalowCredentialHome,
   options: {
     readonly ownerId: string;
-    readonly keyFor: LegacyCredentialAccess['keyFor'];
+    readonly provider: string;
+    readonly connectionId: string;
+    readonly legacyKey: string;
+    readonly writerQuiesced?: boolean;
     readonly translate?: LegacyCredentialAccess['translate'];
   },
 ): LegacyCredentialAccess {
   return {
     ownerId: options.ownerId,
-    keyFor: options.keyFor,
+    provider: options.provider,
+    connectionId: options.connectionId,
+    legacyKey: options.legacyKey,
+    ...(options.writerQuiesced === undefined ? {} : { writerQuiesced: options.writerQuiesced }),
     ...(options.translate === undefined ? {} : { translate: options.translate }),
     async read(secretName) {
       const snapshot = await home.readConfiguration();

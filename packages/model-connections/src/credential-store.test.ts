@@ -1,5 +1,5 @@
 import { createOutboundCredentials } from '@lostgradient/credentials/outbound';
-import { generateEncryptionKey } from '@lostgradient/cryptography';
+import { generateEncryptionKey, sha256HexSync } from '@lostgradient/cryptography';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, test } from 'bun:test';
 
@@ -287,14 +287,17 @@ describe('the legacy fallback (AC1, AC3)', () => {
   const legacyKey = OLD_FIXTURE.legacyKey;
 
   async function setup(
-    options: { ownerId?: string; keyFor?: LegacyCredentialAccess['keyFor'] } = {},
+    options: { provider?: string; connectionId?: string; writerQuiesced?: boolean } = {},
   ) {
     const fake = createFakeRecordStore('versioned');
     const legacyReads: string[] = [];
     const legacyTexts = new Map<string, string>([[OLD_FIXTURE.secretName, OLD_FIXTURE.text]]);
     const legacy: LegacyCredentialAccess = {
-      ownerId: options.ownerId ?? owner.ownerId,
-      keyFor: options.keyFor ?? (() => legacyKey),
+      ownerId: owner.ownerId,
+      provider: options.provider ?? owner.provider,
+      connectionId: options.connectionId ?? owner.connectionId,
+      legacyKey,
+      writerQuiesced: options.writerQuiesced ?? true,
       read: (name) => {
         legacyReads.push(name);
         return Promise.resolve(legacyTexts.get(name));
@@ -336,11 +339,39 @@ describe('the legacy fallback (AC1, AC3)', () => {
     expect(legacyReads).toEqual([]);
   });
 
-  test('a connection with no legacy key reads nothing', async () => {
-    const { legacyReads, store } = await setup({ keyFor: () => undefined });
+  test('another provider or connection of the same owner causes zero legacy reads and no fallback', async () => {
+    const { legacyReads, store } = await setup();
+    const otherProvider = keyOf({ ...owner, provider: 'another-provider' });
+    const otherConnection = keyOf({ ...owner, connectionId: 'another-connection' });
 
-    expect(await store.read(keyOf(owner))).toBeUndefined();
+    expect(await store.read(otherProvider)).toBeUndefined();
+    expect(await store.read(otherConnection)).toBeUndefined();
+    // Not a legacy connection, so a create is not held back by the older writer either.
+    const { store: strict } = await setup({ writerQuiesced: false });
+    expect((await strict.write(otherProvider, { t: 1 }, undefined)).ok).toBe(true);
     expect(legacyReads).toEqual([]);
+  });
+
+  test('without the attestation that the old writer is quiet, the first write refuses and the old record stays readable', async () => {
+    const { fake, legacyReads, legacyTexts, store } = await setup({ writerQuiesced: false });
+    const old = await store.read(keyOf(owner));
+    // The old application store publishes a newer record after the revision was read.
+    const newer = `${OLD_FIXTURE.text} `;
+    legacyTexts.set(OLD_FIXTURE.secretName, newer);
+    const readsBefore = legacyReads.length;
+
+    const error = await rejectionOf(
+      store.write(keyOf(owner), { accessToken: 'new' }, old?.revision),
+    );
+
+    expect((error as CredentialStoreError).code).toBe('legacy-writer-active');
+    expect(fake.writeCalls()).toBe(0);
+    expect(legacyReads.length).toBe(readsBefore);
+    expect(fake.texts()).toEqual([]);
+    // The newer old record is what a read still returns: nothing shadows it.
+    const after = await store.read(keyOf(owner));
+    expect(after?.revision).toBe(`legacy:${sha256HexSync(newer)}`);
+    expect(after?.value).toEqual(OLD_FIXTURE.value);
   });
 
   test('an old record that cannot be opened reads unreadable, never as another value', async () => {

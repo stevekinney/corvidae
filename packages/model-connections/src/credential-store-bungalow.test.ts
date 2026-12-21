@@ -30,6 +30,14 @@ import {
 const homes = useThrowawayHomes();
 
 const OWNER = 'original-owner';
+/** The one connection the old fixture held, with the host's attestation that the old store is quiet. */
+const LEGACY = {
+  ownerId: OWNER,
+  provider: 'chatgpt',
+  connectionId: 'account',
+  legacyKey: OLD_FIXTURE.legacyKey,
+  writerQuiesced: true,
+};
 const binding = (ownerId = OWNER): CredentialBinding => ({
   ownerId,
   workspaceId: 'unset',
@@ -61,7 +69,10 @@ function serializerOf(home: object): WriteSerializer {
 
 /** The record store over a home, with the home's one serializer. */
 function recordsOver(home: BungalowCredentialHome) {
-  return createBungalowRecordStore(home, { serializer: serializerOf(home) });
+  return createBungalowRecordStore(home, {
+    serializer: serializerOf(home),
+    exclusiveHomeLock: true,
+  });
 }
 
 /** A record store over a home that counts the writes it was asked for. */
@@ -117,7 +128,7 @@ describe('conformance over a real local home (AC2)', () => {
     const home = await homes.open(homes.root());
     const remote: BungalowCredentialHome = {
       mode: 'remote',
-      capabilities: { personalMachine: false },
+      capabilities: { personalMachine: false, sharedBetweenInstances: true },
       deploymentSecrets: {
         ...home.deploymentSecrets,
         writable: false,
@@ -166,8 +177,8 @@ describe('conformance over a real local home (AC2)', () => {
       },
     });
     const serializer = createWriteSerializer();
-    const first = createBungalowRecordStore(wrapper(), { serializer });
-    const second = createBungalowRecordStore(wrapper(), { serializer });
+    const first = createBungalowRecordStore(wrapper(), { serializer, exclusiveHomeLock: true });
+    const second = createBungalowRecordStore(wrapper(), { serializer, exclusiveHomeLock: true });
     const seeded = await recordsOver(home).read(name);
     const revision = seeded?.revision ?? '';
 
@@ -237,10 +248,7 @@ describe('a real home through close and reopen (AC1)', () => {
       workspaceId,
       ...(options.legacy === true
         ? {
-            legacy: createBungalowLegacyReader(home, {
-              ownerId: OWNER,
-              keyFor: () => OLD_FIXTURE.legacyKey,
-            }),
+            legacy: createBungalowLegacyReader(home, LEGACY),
           }
         : {}),
     });
@@ -318,8 +326,7 @@ describe('a real home through close and reopen (AC1)', () => {
       keys: await oldFixtureKeys(),
       workspaceId: 'another-workspace',
       legacy: {
-        ownerId: OWNER,
-        keyFor: () => OLD_FIXTURE.legacyKey,
+        ...LEGACY,
         read: () => ((legacyReads += 1), Promise.resolve(OLD_FIXTURE.text)),
       },
     });
@@ -467,8 +474,7 @@ describe('an old sign-in used through the outbound credential service (AC1)', ()
       keys: await oldFixtureKeys(),
       workspaceId: home.workspaceId,
       legacy: createBungalowLegacyReader(home, {
-        ownerId: OWNER,
-        keyFor: () => OLD_FIXTURE.legacyKey,
+        ...LEGACY,
         translate: (value) => {
           const old = value as { accessToken: string; refreshToken: string };
           return {
@@ -560,8 +566,7 @@ describe('an old sign-in used through the outbound credential service (AC1)', ()
       keys: await oldFixtureKeys(),
       workspaceId: home.workspaceId,
       legacy: createBungalowLegacyReader(home, {
-        ownerId: OWNER,
-        keyFor: () => OLD_FIXTURE.legacyKey,
+        ...LEGACY,
         translate: () => undefined,
       }),
     });
@@ -576,6 +581,203 @@ describe('an old sign-in used through the outbound credential service (AC1)', ()
       code: 'not-found',
       retryable: false,
     });
+  });
+});
+
+describe('when the record store may claim a versioned write (AC2)', () => {
+  function stubHome(
+    configuration: string | undefined,
+    overrides: Partial<Pick<BungalowCredentialHome, 'mode' | 'capabilities'>> = {},
+  ) {
+    const calls = { legacy: [] as string[], version: [] as string[] };
+    const home: BungalowCredentialHome = {
+      mode: 'local',
+      capabilities: { personalMachine: true, sharedBetweenInstances: false },
+      deploymentSecrets: {
+        writable: true,
+        read: () => Promise.resolve(undefined),
+        write: () => Promise.resolve(),
+      },
+      secretProvider: {
+        readLegacy: (key) => (calls.legacy.push(key), Promise.resolve('legacy-text')),
+        readVersion: (reference) => (
+          calls.version.push(reference),
+          Promise.resolve('version-text')
+        ),
+      },
+      readConfiguration: () => Promise.resolve({ text: configuration }),
+      ...overrides,
+    };
+    return { home, calls };
+  }
+  const versionedWith = (home: BungalowCredentialHome, lock = true) =>
+    createBungalowRecordStore(home, {
+      serializer: createWriteSerializer(),
+      exclusiveHomeLock: lock,
+    });
+
+  test('only a local, personal, unshared home with its lock attested and a serializer is versioned', () => {
+    const { home } = stubHome(undefined);
+    const shared = { capabilities: { personalMachine: true, sharedBetweenInstances: true } };
+    const remote = { mode: 'remote' as const };
+
+    expect(versionedWith(home).versioned).toBe(true);
+    expect(versionedWith(home, false).versioned).toBe(false);
+    expect(versionedWith(home, false).writable).toBe(true);
+    expect(versionedWith(stubHome(undefined, shared).home).writable).toBe(false);
+    expect(versionedWith(stubHome(undefined, shared).home).versioned).toBe(false);
+    // `personalMachine` alone does not make a remote-mode home local.
+    expect(versionedWith(stubHome(undefined, remote).home).writable).toBe(false);
+  });
+
+  test('a home shared between instances, or without its lock attested, refuses writes before any mutation', async () => {
+    const { home } = stubHome(undefined, {
+      capabilities: { personalMachine: true, sharedBetweenInstances: true },
+    });
+    let writes = 0;
+    home.deploymentSecrets.write = () => ((writes += 1), Promise.resolve());
+    const refusals: string[] = [];
+    for (const records of [versionedWith(home), versionedWith(stubHome(undefined).home, false)]) {
+      const store = createSealedCredentialStore({
+        records,
+        keys: await oldFixtureKeys(),
+        workspaceId: 'workspace-1',
+      });
+      const error = await rejectionOf(
+        store.write(keyOf('workspace-1'), { accessToken: 'sentinel-shared' }, undefined),
+      );
+      refusals.push((error as CredentialStoreError).code);
+    }
+
+    expect(refusals).toEqual(['read-only', 'unversioned']);
+    expect(writes).toBe(0);
+  });
+
+  test('a failed piece of work does not stall the ones queued behind it', async () => {
+    const serialize = createWriteSerializer();
+    const order: string[] = [];
+    const failed = serialize(async () => {
+      order.push('first');
+      throw new Error('first failed');
+    });
+    const next = serialize(async () => {
+      order.push('second');
+      return 'ran';
+    });
+
+    expect(await rejectionOf(failed)).toBeInstanceOf(Error);
+    expect(await next).toBe('ran');
+    expect(order).toEqual(['first', 'second']);
+  });
+
+  describe('the legacy reader reads only what the configuration binds, and only its own entries', () => {
+    const reader = (home: BungalowCredentialHome) => createBungalowLegacyReader(home, LEGACY);
+
+    test('a binding that is not a non-empty string is refused before any provider read', async () => {
+      for (const bound of [7, '', null, {}]) {
+        const { home, calls } = stubHome(
+          JSON.stringify({ secretBindings: { [OLD_FIXTURE.secretName]: bound } }),
+        );
+        const error = await rejectionOf(reader(home).read(OLD_FIXTURE.secretName));
+
+        expect((error as Error).message, JSON.stringify(bound)).toBe(
+          'A secret binding is invalid.',
+        );
+        expect(calls).toEqual({ legacy: [], version: [] });
+      }
+    });
+
+    test('a bound reference is read as a version, an unbound name as a legacy file', async () => {
+      const bound = stubHome(
+        JSON.stringify({ secretBindings: { [OLD_FIXTURE.secretName]: 'reference-1' } }),
+      );
+      const unbound = stubHome(JSON.stringify({ secretBindings: {} }));
+
+      expect(await reader(bound.home).read(OLD_FIXTURE.secretName)).toBe('version-text');
+      expect(bound.calls).toEqual({ legacy: [], version: ['reference-1'] });
+      expect(await reader(unbound.home).read(OLD_FIXTURE.secretName)).toBe('legacy-text');
+      expect(unbound.calls).toEqual({ legacy: [OLD_FIXTURE.secretName], version: [] });
+    });
+
+    test('a binding inherited from the prototype never stands in for one of the configuration', async () => {
+      const { home, calls } = stubHome(JSON.stringify({ secretBindings: {} }));
+      Object.defineProperty(Object.prototype, OLD_FIXTURE.secretName, {
+        value: 'inherited-reference',
+        configurable: true,
+      });
+      try {
+        expect(await reader(home).read(OLD_FIXTURE.secretName)).toBe('legacy-text');
+      } finally {
+        Reflect.deleteProperty(Object.prototype, OLD_FIXTURE.secretName);
+      }
+      expect(calls).toEqual({ legacy: [OLD_FIXTURE.secretName], version: [] });
+    });
+  });
+});
+
+describe('a revocation during a refresh on a real home (AC2)', () => {
+  test('wins: the renewal never replaces the tombstone, and the tombstone survives a reopen', async () => {
+    const root = homes.root();
+    const home = await homes.open(root);
+    const scope = {
+      ownerId: OWNER,
+      workspaceId: home.workspaceId,
+      provider: 'chatgpt',
+      connectionId: 'account',
+    };
+    const clock = { time: 1_000_000 };
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const sealed = createSealedCredentialStore({
+      records: recordsOver(home),
+      keys: await oldFixtureKeys(),
+      workspaceId: home.workspaceId,
+    });
+    const outbound = createOutboundCredentials({
+      store: sealed,
+      resolveGrant: (requested) => Promise.resolve(requested),
+      refresh: async () => {
+        entered.resolve();
+        await release.promise;
+        return {
+          secret: 'sentinel-renewed',
+          refreshSecret: 'sentinel-r2',
+          expiresAt: clock.time + 10_000,
+        };
+      },
+      now: () => clock.time,
+      refreshSkewMilliseconds: 0,
+    });
+    await outbound.save(scope, {
+      secret: 'sentinel-old',
+      refreshSecret: 'sentinel-r1',
+      expiresAt: clock.time - 1,
+    });
+    let used = 0;
+
+    const call = outbound.withCredential(scope, async () => {
+      used += 1;
+    });
+    await entered.promise;
+    const revoked = await outbound.revoke(scope);
+    release.resolve();
+    const result = await call;
+    home.close();
+
+    const reopened = await homes.open(root);
+    const again = createOutboundCredentials({
+      store: createSealedCredentialStore({
+        records: recordsOver(reopened),
+        keys: await oldFixtureKeys(),
+        workspaceId: reopened.workspaceId,
+      }),
+      resolveGrant: (requested) => Promise.resolve(requested),
+    });
+
+    expect(revoked.ok).toBe(true);
+    expect(result).toEqual({ ok: false, code: 'revoked', retryable: false });
+    expect(used).toBe(0);
+    expect(await again.status(scope)).toMatchObject({ ok: true, value: { state: 'revoked' } });
   });
 });
 
