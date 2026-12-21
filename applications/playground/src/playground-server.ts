@@ -1141,7 +1141,7 @@ const documentServices = {
     stylesEntry: handleStylesEntryRoute,
     styles: handleStylesRoute,
     playgroundStyles: (file) =>
-      file === 'documentation' || file === 'landing'
+      file === 'documentation' || file === 'landing' || file === 'theme-builder'
         ? handlePlaygroundStylesRoute(file)
         : notFound(),
     componentStyles: (file) =>

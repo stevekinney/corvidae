@@ -1,12 +1,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import './theme-builder.css';
 
   let { children }: { children: Snippet } = $props();
 </script>
-
-<svelte:head>
-  <link rel="stylesheet" href="/styles/all.css" />
-</svelte:head>
 
 {@render children()}
 

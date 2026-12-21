@@ -17,6 +17,30 @@ test.afterEach(() => {
 
 const entry = (page: Page) => page.getByRole('link', { name: 'Edit color tokens', exact: true });
 
+test('waits for theme styles before navigating to the builder', async ({ page }) => {
+  let releaseStyles!: () => void;
+  const stylesReleased = new Promise<void>((resolve) => {
+    releaseStyles = resolve;
+  });
+  await page.route('**/playground-styles/theme-builder.css', async (route) => {
+    await stylesReleased;
+    await route.continue();
+  });
+  await page.goto('/');
+  const stylesheet = page.waitForRequest('**/playground-styles/theme-builder.css');
+  const navigation = entry(page).click();
+  try {
+    await stylesheet;
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByTestId('theme-workbench')).toHaveCount(0);
+  } finally {
+    releaseStyles();
+  }
+  await navigation;
+  await expect(page).toHaveURL(/\/theme-builder\?filter=color$/);
+  await expect(page.getByTestId('draft-ready')).toBeAttached();
+});
+
 test('the documentation shell links its color entry point to the filtered builder editor', async ({
   page,
 }) => {

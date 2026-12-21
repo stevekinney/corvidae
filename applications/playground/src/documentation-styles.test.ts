@@ -21,6 +21,9 @@ describe('documentation stylesheet', () => {
       expect(await buildPlaygroundStylesheet('documentation')).toContain(
         '--cinder-probe:candidate',
       );
+      expect(await buildPlaygroundStylesheet('theme-builder')).toContain(
+        '--cinder-probe:candidate',
+      );
     } finally {
       resetPlaygroundStylesheetBuilds();
     }
@@ -65,6 +68,13 @@ describe('documentation stylesheet', () => {
       expect(stylesheet).not.toContain(':-moz-any(');
     }
   });
+});
+
+test('bundles the complete theme-builder stylesheet without an import waterfall', async () => {
+  const stylesheet = await buildPlaygroundStylesheet('theme-builder');
+  expect(stylesheet).toContain('.cinder-chip');
+  expect(stylesheet).toContain('.cinder-color-picker');
+  expect(stylesheet).not.toContain('@import');
 });
 
 describe('landing stylesheet', () => {

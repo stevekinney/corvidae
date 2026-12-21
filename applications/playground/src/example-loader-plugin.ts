@@ -92,6 +92,10 @@ function escapeRegularExpression(text: string): string {
 export const routeStylesPlugin: Bun.BunPlugin = {
   name: 'cinder-route-styles',
   setup(build) {
+    build.onResolve({ filter: /^\/playground-styles\/theme-builder\.css$/ }, ({ path }) => ({
+      path,
+      external: true,
+    }));
     build.onLoad({ filter: ROUTE_STYLES_FILTER }, () => ({
       loader: 'css',
       contents: '',

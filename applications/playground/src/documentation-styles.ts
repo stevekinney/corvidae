@@ -14,9 +14,9 @@ import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
  * panel. Their styles are bundled once for every documentation route; the
  * documented component and its example dependencies are added separately.
  */
-export type PlaygroundStylesheetName = 'documentation' | 'landing';
+export type PlaygroundStylesheetName = 'documentation' | 'landing' | 'theme-builder';
 
-const componentsByStylesheet: Readonly<Record<PlaygroundStylesheetName, readonly string[]>> = {
+const componentsByStylesheet: Readonly<Record<'documentation' | 'landing', readonly string[]>> = {
   documentation: DOCUMENTATION_CINDER_COMPONENTS,
   landing: LANDING_CINDER_COMPONENTS,
 };
@@ -70,10 +70,16 @@ export function buildPlaygroundStylesheet(
     // Bun caches a virtual build by its entrypoint path. Keep that path unique
     // per stylesheet or a landing request can receive the documentation graph.
     const virtualEntrypoint = join(CINDER_COMPONENT_SOURCE.packageRoot, `.${name}-styles.css`);
+    const entrypoint =
+      name === 'theme-builder'
+        ? join(CINDER_COMPONENT_SOURCE.packageRoot, 'src/styles/all.css')
+        : virtualEntrypoint;
     const result = await coordinatedBuild(() =>
       Bun.build({
-        entrypoints: [virtualEntrypoint],
-        files: { [virtualEntrypoint]: stylesheetEntry(componentsByStylesheet[name]) },
+        entrypoints: [entrypoint],
+        ...(name === 'theme-builder'
+          ? {}
+          : { files: { [virtualEntrypoint]: stylesheetEntry(componentsByStylesheet[name]) } }),
         plugins: [generatedFilesPlugin(stagedFiles ?? liveGeneratedFiles)],
         minify: true,
         // `target: 'browser'` makes Bun lower CSS for legacy browsers, and it expands every `:is()`
@@ -104,11 +110,11 @@ export function buildPlaygroundStylesheet(
   return stylesheetPromise;
 }
 
-/** Build both shared sheets against candidate token bytes before publishing them. */
+/** Build shared sheets against candidate token bytes before publishing them. */
 export async function stagePlaygroundStylesheets(
   files: ReadonlyMap<string, string>,
 ): Promise<() => void> {
-  const names: PlaygroundStylesheetName[] = ['documentation', 'landing'];
+  const names: PlaygroundStylesheetName[] = ['documentation', 'landing', 'theme-builder'];
   const styles = await Promise.all(names.map((name) => buildPlaygroundStylesheet(name, files)));
   return () => {
     stylesheetPromiseByName.clear();
