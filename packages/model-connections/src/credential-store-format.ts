@@ -82,7 +82,7 @@ function isNonEmptyText(value: unknown): value is string {
 }
 
 /** Whether `value` is a binding with exactly its four fields, each non-empty text. */
-export function isCredentialBinding(value: unknown): value is CredentialBinding {
+function isCredentialBinding(value: unknown): value is CredentialBinding {
   return (
     isPlainObject(value) &&
     hasExactlyOwn(value, BINDING_FIELDS) &&

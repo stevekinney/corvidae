@@ -147,7 +147,8 @@ describe('conformance over a real local home (AC2)', () => {
     };
     const first = createBungalowRecordStore(parked);
     const second = createBungalowRecordStore(parked);
-    const revision = (await createBungalowRecordStore(home).read(name))?.revision ?? '';
+    const seeded = await createBungalowRecordStore(home).read(name);
+    const revision = seeded?.revision ?? '';
 
     const attempts = [first.write(name, 'left', revision), second.write(name, 'right', revision)];
     gate.release();
