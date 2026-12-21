@@ -604,7 +604,8 @@ export type HostOptions = {
    * What the ChatGPT plan reaches (COR-3127): the issuer, the plan endpoint and the callback
    * listener, with the clock. For tests that stand fakes in for them; a person's host passes none.
    */
-  readonly chatgptPlan?: Omit<ChatgptPlanOptions, 'available' | 'store'>;
+  readonly chatgptPlan?: Omit<ChatgptPlanOptions, 'available' | 'store' | 'eligibility'> &
+    Partial<Pick<ChatgptPlanOptions, 'eligibility'>>;
   /** Receives the host's startup warnings. Defaults to `console.warn`. */
   readonly warn?: (message: string) => void;
   /**

@@ -366,9 +366,7 @@ export type HostEligibility = {
 const STATE_WRITE_ATTEMPTS = 5;
 
 /** The class of cause an admission reason belongs to. */
-export function explain(
-  reason: AdmissionReason | 'deployment' | 'provider-failure',
-): SafeExplanation {
+export function explain(reason: string): SafeExplanation {
   switch (reason) {
     case 'deployment':
     case 'deployment-not-supported':

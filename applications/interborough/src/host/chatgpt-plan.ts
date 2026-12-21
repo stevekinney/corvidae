@@ -90,7 +90,6 @@ import type { GenerateResponse } from '@lostgradient/operative';
 
 import { CHATGPT_RUN_FAILURE } from '~/src/lib/chatgpt-run-failure.ts';
 
-import type { ModelConnection as AdmittedConnection } from '@lostgradient/model-connections';
 import {
   explain,
   type HostEligibility,
@@ -790,7 +789,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       });
     }
     if (credentialError !== undefined) return tokenFailure(credentialError);
-    return new ChatgptEligibilityError(explain(reason as Parameters<typeof explain>[0]));
+    return new ChatgptEligibilityError(explain(reason));
   }
 
   /**
@@ -801,7 +800,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
    */
   async function dispatched<Result>(
     context: { readonly signal?: AbortSignal | undefined; readonly runId?: string | undefined },
-    run: (connection: OpenAIResponsesConnection<AdmittedConnection>) => Promise<Result>,
+    run: (connection: OpenAIResponsesConnection<ModelConnection>) => Promise<Result>,
   ): Promise<Result> {
     const bound = await policy.bind(connectionId, await workload(context.runId));
     if (!bound.ok) {

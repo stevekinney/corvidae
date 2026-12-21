@@ -147,7 +147,10 @@ async function createHarness(options: HarnessOptions = {}) {
   };
   /** The plan's Responses endpoint: records what it was sent, then answers or refuses. */
   async function answerResponses(init: RequestInit | undefined): Promise<Response> {
-    const params = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    const params = JSON.parse(typeof init?.body === 'string' ? init.body : '') as Record<
+      string,
+      unknown
+    >;
     client.calls.push({
       authorization: new Headers(init?.headers).get('authorization') ?? undefined,
       params,
@@ -191,7 +194,7 @@ async function createHarness(options: HarnessOptions = {}) {
         ? {}
         : { modelListSignal: options.modelListSignal }),
       planFetch: async (input, init) => {
-        if (String(input).endsWith('/responses')) return answerResponses(init);
+        if (input.endsWith('/responses')) return answerResponses(init);
         modelRequests.push(new Headers(init?.headers).get('authorization') ?? undefined);
         // The list a request was asked for is the one it answers, whenever it is released.
         const answered = [...listed.models];
