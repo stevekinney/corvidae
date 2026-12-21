@@ -1,24 +1,24 @@
 {
   "issue": "COR-3224",
   "branch": "steve/cor-3224-provider-admission",
-  "checkedAt": "9db345e97720237eb53c37cd312aea1cc0607754",
+  "checkedAt": "c3b4a2ef6d6d6912e68028e0d2319c8f0edc7335",
   "briefVersion": "c48798340bc7",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/model-connections/src/admission.test.ts 'eligibility is judged before any credential read' and 'supported combinations' tables; each denial asserts reads equal []. 15 guard mutations all killed."
+      "evidence": "admission.test.ts: workload is host-confirmed (snapshot.workload; 'workload-mismatch' denial with zero reads, record reports the confirmed value) plus the denial table, each with reads []. 11 of 12 guard mutations killed; the survivor is equivalent to the mismatch check."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "admission.test.ts 'a failed call never reaches another billing source': 8 failure kinds, plan 1 call, key 0 calls and reads; new selection uses key billing."
+      "evidence": "admission.test.ts 'a failed call never reaches another billing source': for 8 failure kinds the pre-existing key selection is refused (selection-blocked) with plan 1 call and key 0 calls and reads; a selection with a higher host generation bills the key; barrier tests cover a key admission in flight and a concurrent admission during the generation lookup."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "admission.test.ts 'authority changing during an asynchronous gap fails the final check': barrier fixtures for read, first lookup, pre-read gate, final lookup; record compared with the selected connection; no secret in JSON."
+      "evidence": "admission.test.ts 'authority changing during an asynchronous gap fails the final check': barriers for read, first lookup, pre-read gate, final lookup and a workload change; record compared with selected connection; no secret in JSON."
     }
   ]
 }
