@@ -109,7 +109,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0;
-    padding: 1px;
+    padding: var(--cinder-border-width);
     /* The track is a tone step (COR-2311), and a tone step alone is not an edge: the unselected
        segments sat on a track a shade off the page, so their bounds measured about 1.2:1 and the
        control did not read as a control. The track draws the control edge as an inset ring, which
@@ -285,7 +285,7 @@
        container's own token means it cannot drift again when the scale moves.
        The detached variant overrides this below: it has no padding and no border,
        so its options are not nested inside anything and take the full radius. */
-    border-radius: calc(var(--cinder-radius-md) - 1px);
+    border-radius: calc(var(--cinder-radius-md) - var(--cinder-border-width));
     background: transparent;
     color: var(--cinder-text-muted);
     cursor: pointer;
@@ -588,10 +588,8 @@
      (rows 02y and the Hooks "Then" control, decisions "Coordinator calls for B07 piece 2"), not an
      accent fill: the track recedes, the choice lifts out of it, and the text keeps the default
      colour. The weight stays the same as the other segments, so choosing one never moves the rest. */
-  /* The raised pill alone sits about 1.1:1 on the track in light and dark, so the selected segment
-     also draws a 1px ring in the contrast tier inside its edge (COR-2312): `--cinder-border-contrast`
-     clears 3:1 against the inset track and the raised pill in both themes, which the
-     `segmented-control:selected-indicator:*` contrast pairings hold. */
+  /* The selection needs 3:1 contrast against the track (COR-2312). Draw its edge over
+     the track padding so the two edges share one perimeter at the ends (COR-3385). */
   /* In dark the raised surface sits 1.06:1 from the inset track, so a ring alone set the choice
      apart. The pill is the raised surface lifted 13% of the way to white: white is already white
      in light, so light keeps its pill, and the dark one steps from about 23% to 33% lightness, a
@@ -604,9 +602,7 @@
   .cinder-segmented-control-option[data-cinder-current] {
     background: var(--_cinder-segmented-control-pill);
     color: var(--cinder-text-default);
-    box-shadow:
-      var(--cinder-shadow-sm),
-      inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
+    box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
   .cinder-segmented-control-option-icon {
@@ -631,8 +627,12 @@
     overflow: hidden;
   }
 
-  /* ── Pressed (multiple mode) ────────────────────────────────────────────── */
+  /* Detached options have no track. Keep their own edges and the gap between pressed neighbours. */
 
+  .cinder-segmented-control[data-cinder-detached]
+    .cinder-segmented-control-option[data-cinder-selected],
+  .cinder-segmented-control[data-cinder-detached]
+    .cinder-segmented-control-option[data-cinder-current],
   .cinder-segmented-control-option[data-cinder-pressed] {
     background: var(--_cinder-segmented-control-pill);
     color: var(--cinder-text-default);
@@ -641,13 +641,7 @@
       inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
-  /* For the default pill variant: the `[data-cinder-selected]` rule (specificity
-   * 0,1,0) is declared after `:focus-visible` (0,1,0) and wins by cascade order,
-   * replacing the focus ring's box-shadow with shadow-sm. Re-assert the ring so
-   * the selected+focused segment still shows a visible ring in single and multiple
-   * selection modes. Scope to :not([data-cinder-variant='tablist']) so this does
-   * not conflict with the tablist re-assert below.
-   * Specificity 0,3,0 beats the base shadow-sm rule's 0,2,0 — intentional. */
+  /* Keep the keyboard ring above the resting selection styles, including detached options. */
   .cinder-segmented-control:not([data-cinder-variant='tablist'])
     .cinder-segmented-control-option[data-cinder-selected]:focus-visible,
   .cinder-segmented-control:not([data-cinder-variant='tablist'])
@@ -655,8 +649,7 @@
   .cinder-segmented-control:not([data-cinder-variant='tablist'])
     .cinder-segmented-control-option[data-cinder-current]:focus-visible {
     /* The pill is a surface shift, not a fill (focus-ring-policy.md), so it keeps the tight ring.
-       The inset contrast edge of the resting pill stays under the ring, so focusing a chosen
-       segment never makes it look like a different state. */
+       Move the contrast edge inside the pill to leave room for the focus indicator. */
     box-shadow:
       inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),
       0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
@@ -748,7 +741,7 @@
     color: var(--cinder-accent-text);
   }
 
-  /* The base `[data-cinder-selected]` rule paints the filled-pill drop shadow via
+  /* The base `[data-cinder-selected]` rule paints the selection edge via
  * box-shadow; strip it for tablists. Scope to `:not(:focus-visible)` so this
  * does not run on the focused selected tab — the focus ring (also box-shadow)
  * must survive there. */
@@ -759,7 +752,7 @@
 
   /* Re-assert the focus ring on the selected + focused tab. Stripping the pill
  * shadow above is not enough: the base `[data-cinder-selected]` rule
- * (box-shadow: shadow-sm, specificity 0,2,0) is declared after the base
+ * (box-shadow, specificity 0,2,0) is declared after the base
  * `:focus-visible` ring rule (equal specificity), so on a focused selected tab
  * the base selected shadow would otherwise win and the ring would vanish. This
  * higher-specificity tablist rule, declared last, restores the exact base ring
