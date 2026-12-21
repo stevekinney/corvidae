@@ -93,7 +93,7 @@ An accepted heartbeat changes only `lastSequence`, `lastSeenAt` and `lastObserve
 
 `selectWorkerCandidate` decides which registered Worker may run an authorized Activity request. It is pure: it reads a `WorkerEligibilitySnapshot` the caller built (the caller's grant, the control plane's connection states, the candidate records with their local permission and in-flight count, and the control plane's clock) and returns a decision. It owns no queue, lease or retry. These types are in-process, not a wire format, so they add no wire field and no parser; the ownership table above is unchanged.
 
-A request names a logical `operationId`, the exact `principal` and `scope`, the `installationId` and `expectedGeneration`, the `activity`, the `requiredCapabilities`, optional `runtimes`, an opaque `connection` (a `{ scope, id }` reference plus the revision the caller authorized) and an opaque `billingIntent`. Engine attempt details (`WorkerActivityAttempt`) are a separate argument, so a retry is the same request.
+A request names a logical `operationId`, the exact `principal` and `scope`, the `installationId` and `expectedGeneration`, the `activity` and the `requiredCapabilities`. It may also name `runtimes`, an opaque `connection` (a `{ scope, id }` reference plus the revision the caller authorized) and an opaque `billingIntent`. Engine attempt details (`WorkerActivityAttempt`) are a separate argument, so a retry is the same request.
 
 The selector intersects five things:
 
@@ -111,6 +111,8 @@ Each Worker gets one reason, the first that applies in this order:
 4. An unknown feature, then the connection: unknown, changed revision, offline, exhausted.
 5. A removed or draining Worker, then a stale heartbeat.
 6. The execution requirements, in the order activity, runtime, capability, verified connection and free slot.
+
+With no candidates at all, the result is the refusal the request itself has, or `no_candidates`.
 
 The request is read the way the contract parsers read a payload: own enumerable data properties only. One with an inherited field, an accessor, a non-enumerable property, a class instance or a field set to `undefined` is refused as `unsafe_request` by selection, re-checking and dispatch alike, before anything else.
 

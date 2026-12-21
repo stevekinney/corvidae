@@ -503,6 +503,12 @@ describe('selectWorkerCandidate', () => {
           enumerable: true,
         }),
     ],
+    [
+      // The type forbids it, so only an untyped caller can set an optional field to `undefined`.
+      'an optional field set to undefined',
+      () => ({ ...request, connection: undefined }) as unknown as WorkerActivityRequest,
+    ],
+    ['a class instance', () => Object.assign(new (class Request {})(), request)],
   ];
 
   test.each(disguised)('refuses a request with %s on every path', async (name, build) => {
@@ -530,7 +536,10 @@ describe('selectWorkerCandidate', () => {
         readSnapshot: () => current,
         signal: new AbortController().signal,
       });
-      log(name, `refused ${expected.reason}; invocations ${mock.calls.length}`);
+      const verdict = result.dispatched
+        ? 'dispatched'
+        : `refused ${result.outcome}/${result.reason}`;
+      log(name, `${verdict}; invocations ${mock.calls.length}`);
       expect(result).toEqual({ dispatched: false, ...expected });
       expect(mock.calls).toHaveLength(0);
     }
@@ -962,10 +971,8 @@ describe('dispatchWorkerActivity', () => {
       readSnapshot: () => after,
       signal: controller.signal,
     });
-    log(
-      'replaced registration',
-      `refused after selection; invocations ${invocationCount(adapters)}`,
-    );
+    const verdict = result.dispatched ? 'dispatched' : `refused ${result.outcome}/${result.reason}`;
+    log('replaced registration', `${verdict}; invocations ${invocationCount(adapters)}`);
     expect(result).toEqual({
       dispatched: false,
       outcome: 'changed',
