@@ -27,7 +27,7 @@ import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
 import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import { CHATGPT_CONNECTION_ID, createChatgptPlan } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
-import { createCredentialEligibilityStore } from './host-eligibility.ts';
+import { createCredentialEligibilityStore, type HostWorkload } from './host-eligibility.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
 
@@ -92,7 +92,10 @@ afterEach(async () => {
 
 type HarnessOptions = {
   /** Builds the plan under the host's eligibility policy (COR-3221), over the same store. */
-  readonly policy?: { readonly localCredentialStorage?: boolean };
+  readonly policy?: {
+    readonly localCredentialStorage?: boolean;
+    readonly workload?: (runId: string | undefined) => Promise<HostWorkload>;
+  };
   readonly modelListSignal?: () => AbortSignal;
   /** The models the plan lists. */
   readonly models?: ReadonlyArray<{ slug: string; display_name: string; visibility: string }>;
@@ -161,6 +164,7 @@ async function createHarness(options: HarnessOptions = {}) {
       ...(policy === undefined
         ? {}
         : {
+            ...(policy.workload === undefined ? {} : { workload: policy.workload }),
             eligibility: (binding) =>
               chatgptEligibility(
                 {
@@ -1133,6 +1137,26 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
     const error = await rejectionOf(h.plan.accessToken());
     expect(error).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'selection' });
     expect(serialize(error)).not.toContain(await h.storedToken());
+  });
+
+  test('the workload is read from the host by the run id of the call, on both entries, never from the caller', async () => {
+    const asked: Array<string | undefined> = [];
+    const h = await createHarness({
+      policy: {
+        workload: async (runId) => {
+          asked.push(runId);
+          return 'scheduled';
+        },
+      },
+    });
+    await h.signInThroughBrowser();
+
+    await h.generate()(context({ runId: 'run-1' }));
+    await streamOf(h)({ runId: 'run-2' });
+    await h.generate()(context());
+
+    expect(asked).toEqual(['run-1', 'run-2', undefined]);
+    expect(h.client.calls).toHaveLength(3);
   });
 
   test('a host that cannot connect lists no provider at all, where a local one lists the plan', async () => {
