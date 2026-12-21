@@ -4,5 +4,4 @@
  */
 export const appFixtureDeclarations = {
   markdown: ['assertion'],
-  'markdown-field': ['assertion', 'narrow'],
 } as const satisfies Record<string, readonly string[]>;

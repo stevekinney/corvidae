@@ -125,7 +125,6 @@
   "../components/list-detail/list-detail.css",
   "../components/load-more/load-more.css",
   "../components/logo-cloud/logo-cloud.css",
-  "../components/markdown-field/markdown-field.css",
   "../components/markdown/markdown.css",
   "../components/marquee/marquee.css",
   "../components/masonry/masonry.css",

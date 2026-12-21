@@ -1,11 +1,11 @@
 <script lang="ts" module>
-  export const title = 'Basic Markdown editor';
+  export const title = 'Basic Markdown field';
   export const description =
-    'A labelled Markdown field with Write and Preview modes and a formatting toolbar.';
+    'A labelled rich-text field whose value is Markdown. Bold, links and lists show formatted as they are typed, and the formatting toolbar can be hidden.';
 </script>
 
 <script lang="ts">
-  import { MarkdownField } from '@lostgradient/cinder';
+  import { MarkdownField } from '@lostgradient/editor';
 
   let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
   const uid = $props.id();
@@ -18,5 +18,5 @@
   id={fieldId}
   bind:value={notes}
   label="Notes"
-  description="Switch to Preview to see the rendered result."
+  description="Select text and use the toolbar, or type ** or - to format it."
 />

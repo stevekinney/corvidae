@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schemas/examples.schema.json",
+  "component": "markdown-field",
+  "import": "@lostgradient/editor",
+  "examples": [
+    {
+      "id": "basic",
+      "title": "Basic Markdown field",
+      "description": "x",
+      "code": "<script lang=\"ts\">\n  import { MarkdownField } from '@lostgradient/editor';\n\n  let notes = $state('Write **notes** with a [link](https://example.com).\\n\\n- first\\n- second');\n</script>\n\n<MarkdownField\n  id=\"field\"\n  bind:value={notes}\n  label=\"Notes\"\n  description=\"Select text and use the toolbar, or type ** or - to format it.\"\n/>\n"
+    },
+    {
+      "id": "in-form-field",
+      "title": "Markdown field in a form field",
+      "description": "x",
+      "code": "<script lang=\"ts\">\n  import { FormField } from '@lostgradient/cinder';\n  import { MarkdownField } from '@lostgradient/editor';\n\n  let body = $state('');\n</script>\n\n<FormField\n  id=\"field\"\n  label=\"Description\"\n  description=\"Markdown is supported.\"\n  error={body.trim().length === 0 ? 'A description is required.' : undefined}\n>\n  <MarkdownField\n    id=\"field\"\n    bind:value={body}\n    name=\"description\"\n    placeholder=\"What changed and why?\"\n  />\n</FormField>\n"
+    },
+    {
+      "id": "toolbar-hidden",
+      "title": "Markdown field with the toolbar hidden",
+      "description": "x",
+      "code": "<script lang=\"ts\">\n  import { MarkdownField } from '@lostgradient/editor';\n\n  let note = $state('Keep it **short**.');\n  let toolbarVisible = $state(false);\n</script>\n\n<MarkdownField id=\"field\" bind:value={note} bind:toolbarVisible label=\"Quick note\" />\n"
+    }
+  ]
+}

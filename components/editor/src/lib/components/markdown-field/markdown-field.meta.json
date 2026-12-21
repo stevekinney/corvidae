@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "domain",
+  "status": "domain-suite",
+  "purpose": "Labelled form field that edits Markdown as formatted rich text, with a formatting toolbar the person can hide.",
+  "tags": ["form", "field", "markdown", "rich-text", "domain-suite"],
+  "useWhen": [
+    "Collecting long-form prose stored as Markdown, such as a description or a note, shown formatted as the person writes.",
+    "Placing a rich-text editor inside a form, where it needs a label, a description, an error and a submitted value."
+  ],
+  "avoidWhen": [
+    { "reason": "Collecting plain multi-line text with no formatting — use textarea." },
+    {
+      "reason": "A document editor with source and preview modes or comments — use markdown-editor."
+    },
+    { "reason": "Only showing Markdown that someone already wrote — use markdown." }
+  ],
+  "related": ["markdown-editor", "form-field", "markdown"]
+}
