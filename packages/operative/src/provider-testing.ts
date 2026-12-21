@@ -243,7 +243,9 @@ export type ProviderStoppedKind = Exclude<AbnormalProviderStop, 'no-terminal-sig
 export interface ProviderStopScenario {
   /** The normalized end of the response under test. `tool-calls` for the invalid-arguments row. */
   readonly stop: AbnormalProviderStop | 'tool-calls';
+  /** Whether the stopped response contains a tool call. */
   readonly withToolCall: boolean;
+  /** Name of the tool used by the scenario. */
   readonly toolName: string;
   /** The first response: a normal tool round that must execute. */
   readonly toolRound: {
@@ -270,6 +272,7 @@ export interface ProviderStopBuilders {
 
 /** What an adapter supplies to {@link runProviderStopContract}. */
 export interface ProviderStopFixtures {
+  /** Provider name used in the contract's test descriptions. */
   readonly name: string;
   /**
    * One entry per stop the suite refuses. `not-applicable` is for a vendor that has no such value

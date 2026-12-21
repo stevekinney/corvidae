@@ -276,7 +276,9 @@ export async function getPlugins(options: Options = {}): Promise<PluginsSnapshot
 
 /** One plugin's write: the switch a person changed (`PUT /host/plugins/<name>`). */
 export type PluginWrite = {
+  /** Name of the plugin to change. */
   readonly name: string;
+  /** Whether the plugin should be enabled. */
   readonly enabled: boolean;
 };
 

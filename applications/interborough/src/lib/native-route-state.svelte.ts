@@ -27,6 +27,7 @@ type NavigationState = Pick<ApplicationState, 'registerNavigationHook'> & {
   navigation?: Pick<NonNullable<ApplicationState['navigation']>, 'goto'>;
 };
 
+/** Bind navigation state and a leave guard to the native document lifecycle. */
 export function bindNativeRouteState(
   state: NavigationState,
   allowsLeaving: (destination: string) => boolean,

@@ -37,6 +37,7 @@ import type { ScriptedHookPhase } from './scripted-tool';
 
 /** One matching-call barrier: `release` resolves the moment a test wants the blocked call to proceed. */
 export interface FaultBlockEffect {
+  /** Selects the blocking effect. */
   readonly kind: 'block';
   /** Resolves to unblock the call. The engine never resolves this itself. */
   readonly release: Promise<void>;
@@ -46,58 +47,75 @@ export interface FaultBlockEffect {
 
 /** Suspends the call until `runtime.timers` fires the delay — never a real timer. */
 export interface FaultDelayEffect {
+  /** Selects the delayed effect. */
   readonly kind: 'delay';
+  /** Delay on the runtime clock, in milliseconds. */
   readonly milliseconds: number;
 }
 
 /** `before-work`: the wrapped function is never invoked. */
 export interface FaultRejectBeforeWorkEffect {
+  /** Selects rejection before work starts. */
   readonly kind: 'reject-before-work';
+  /** Error returned to the caller. */
   readonly error?: unknown;
 }
 
 /** `after-effect`: the wrapped function runs to completion; its result is discarded and the caller sees `error`. */
 export interface FaultFailAfterEffect {
+  /** Selects failure after the effect. */
   readonly kind: 'fail-after-effect';
+  /** Error returned to the caller. */
   readonly error?: unknown;
 }
 
 /** `before-commit`: the durable write this boundary targets never happens. */
 export interface FaultFailBeforeCommitEffect {
+  /** Selects failure before the commit. */
   readonly kind: 'fail-before-commit';
+  /** Error returned to the caller. */
   readonly error?: unknown;
 }
 
 /** `after-commit`: the durable write happens for real; the caller still sees `error`. */
 export interface FaultFailAfterCommitEffect {
+  /** Selects failure after the commit. */
   readonly kind: 'fail-after-commit';
+  /** Error returned to the caller. */
   readonly error?: unknown;
 }
 
 /** `stale-read`: `value` is returned in place of the current value — the wrapped function is never invoked. */
 export interface FaultStaleReadEffect {
+  /** Selects the stale-read effect. */
   readonly kind: 'stale-read';
+  /** Value returned in place of the current value. */
   readonly value: unknown;
 }
 
 /** `corrupt-payload`: the real result is computed, then rewritten by `corrupt` before delivery. */
 export interface FaultCorruptPayloadEffect {
+  /** Selects the corrupt-payload effect. */
   readonly kind: 'corrupt-payload';
+  /** Rewrites the real result before it is delivered. */
   readonly corrupt: (value: unknown) => unknown;
 }
 
 /** `duplicate-delivery`: the wrapped function is invoked twice; the second settlement is delivered. */
 export interface FaultDuplicateDeliveryEffect {
+  /** Selects the duplicate-delivery effect. */
   readonly kind: 'duplicate-delivery';
 }
 
 /** `lost-acknowledgement`: the wrapped function runs for real; the caller's promise never settles. */
 export interface FaultDropAcknowledgementEffect {
+  /** Selects the lost-acknowledgement effect. */
   readonly kind: 'drop-acknowledgement';
 }
 
 /** `ignored-abort`: the wrapped function receives a signal that can never observe the caller's abort. */
 export interface FaultIgnoreAbortEffect {
+  /** Selects the ignored-abort effect. */
   readonly kind: 'ignore-abort';
 }
 
@@ -164,9 +182,13 @@ const HOOK_NAME_TO_PHASE: Record<string, ScriptedHookPhase> = {
 
 /** The interface `createFaultEngine` returns (AB-265's own acceptance criteria). */
 export interface FaultEngine {
+  /** Applies planned faults to a generation function. */
   wrapGenerate(generate: GenerateFunction): GenerateFunction;
+  /** Applies planned faults to toolbox calls. */
   wrapToolbox(toolbox: AnyToolbox): AnyToolbox;
+  /** Applies planned faults to hook calls. */
   wrapHooks(hooks: HookRegistry<OperativeHookMap>): HookRegistry<OperativeHookMap>;
+  /** Applies planned faults to storage operations. */
   wrapStorage<T>(store: T): T;
   /** Every fired fault, in fire order. */
   fired(): readonly FiredFault[];

@@ -35,10 +35,15 @@ const CONNECTOR_READ_OPERATIONS = new Set([
 
 /** Trusted deployment configuration; browser input cannot choose its provider or directory. */
 export type SharedBrowserSignInOptions = {
+  /** Public browser origin used for sign-in. */
   readonly origin: string;
+  /** Trusted identity provider. */
   readonly provider: BrowserSignInOptions['provider'];
+  /** Resolve a provider identity to a workspace account. */
   readonly resolveAccount: BrowserSignInOptions['resolveAccount'];
+  /** Resolve the scopes available to a workspace member. */
   readonly scopes: (membership: WorkspaceMembership) => Promise<readonly string[]>;
+  /** OAuth resource and scope delegation policy. */
   readonly oauth: {
     readonly resourcePath: string;
     readonly scopes: readonly string[];
@@ -47,6 +52,7 @@ export type SharedBrowserSignInOptions = {
     readonly delegableScopes: (membership: WorkspaceMembership) => Promise<readonly string[]>;
     readonly operationScopes: Readonly<Record<string, string>>;
   };
+  /** Optional policy for managing workspace API keys. */
   readonly keyManagement?: {
     readonly targets: (
       manager: WorkspaceMembership,
@@ -57,6 +63,7 @@ export type SharedBrowserSignInOptions = {
     ) => Promise<('rotate' | 'revoke')[]>;
     readonly overlapCutoff: () => number;
   };
+  /** Create the private settings server with the supplied hooks. */
   readonly createPrivateServer?: (hooks: ServerHooks) => Promise<{
     fetch(request: Request): Promise<Response>;
     dispose(): Promise<void>;

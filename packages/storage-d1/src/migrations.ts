@@ -6,8 +6,11 @@ export const EXPECTATION_GUARD_TABLE = 'storage_d1_expectation_guard';
 
 /** One versioned step of the D1 schema: a number, a kebab-case name and single-line SQL statements. */
 export type D1Migration = {
+  /** Monotonically increasing schema version. */
   readonly version: number;
+  /** Kebab-case migration name. */
   readonly name: string;
+  /** SQL statements applied in order. */
   readonly statements: readonly string[];
 };
 

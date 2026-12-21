@@ -44,8 +44,11 @@ import { createLmdbStorageFixture, createSqliteStorageFixture } from './storage-
 
 /** One record in {@link DURABLE_EVENT_HISTORY_FIXTURE_SEQUENCE}. */
 export interface DurableEventHistoryFixtureRecord {
+  /** Owner under which the event is recorded. */
   readonly owner: DurableEventOwner;
+  /** Event kind. */
   readonly kind: string;
+  /** Event payload recorded by the fixture. */
   readonly payload: unknown;
 }
 
