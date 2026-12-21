@@ -1,7 +1,7 @@
 import { $ } from 'bun';
-import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import repositoryManifest from '../../../package.json';
@@ -95,12 +95,50 @@ try {
     throw new Error('Expected math plugin build metadata');
   }
 
+  const packageRoots = new Set<string>();
+  for (const build of mathPluginBuilds) {
+    for (const input of Object.keys(build.metafile!.inputs)) {
+      let directory = dirname(resolve(repositoryRoot, input));
+      while (!(await Bun.file(join(directory, 'package.json')).exists())) {
+        const parent = dirname(directory);
+        if (parent === directory) throw new Error(`No package manifest for bundled input ${input}`);
+        directory = parent;
+      }
+      packageRoots.add(await realpath(directory));
+    }
+  }
+  const notices: { name: string; version: string; content: string }[] = [];
+  for (const directory of packageRoots) {
+    const manifest = (await Bun.file(join(directory, 'package.json')).json()) as {
+      name: string;
+      version: string;
+    };
+    const files = (await readdir(directory))
+      .filter((name) => /^(licen[cs]e|copying|notice)(\..*)?$/i.test(name))
+      .toSorted();
+    if (!files.some((name) => /^(licen[cs]e|copying)(\..*)?$/i.test(name))) {
+      throw new Error(
+        `No license file for bundled dependency ${manifest.name}@${manifest.version}`,
+      );
+    }
+    const content = await Promise.all(
+      files.map(async (name) => `${name}\n${await Bun.file(join(directory, name)).text()}`),
+    );
+    notices.push({ name: manifest.name, version: manifest.version, content: content.join('\n\n') });
+  }
+  notices.sort((left, right) =>
+    `${left.name}@${left.version}`.localeCompare(`${right.name}@${right.version}`, 'en'),
+  );
+  await Bun.write(
+    join(distribution, 'THIRD-PARTY-NOTICES.txt'),
+    notices.map(({ name, version, content }) => `${name}@${version}\n\n${content}`).join('\n\n'),
+  );
+
   for (const [path, replacements] of [
     [
       'rendering/render-parser.js',
       bundledMathPlugins.map(
-        (plugin) =>
-          [`import('${plugin}')`, `import('../math-plugins/${plugin}.js')`] as const,
+        (plugin) => [`import('${plugin}')`, `import('../math-plugins/${plugin}.js')`] as const,
       ),
     ],
     [
