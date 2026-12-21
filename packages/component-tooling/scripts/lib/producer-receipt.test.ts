@@ -1,0 +1,84 @@
+import { afterEach, expect, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  captureProducerFiles,
+  invalidateProducerReceipt,
+  producerReceiptFresh,
+  writeProducerReceipt,
+} from './producer-receipt.ts';
+
+const scratch = join(import.meta.dir, '../../../../tmp/chef/cinder-b');
+mkdirSync(scratch, { recursive: true });
+const directories: string[] = [];
+afterEach(() => {
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true });
+});
+
+function fixture() {
+  const root = mkdtempSync(join(scratch, 'receipt-'));
+  directories.push(root);
+  const receipt = join(root, '.metadata/receipt.json');
+  writeFileSync(join(root, 'input'), 'first');
+  writeFileSync(join(root, 'output'), 'result');
+  const inputs = () => ['input'];
+  const outputs = ['output'];
+  const publish = () =>
+    writeProducerReceipt(root, receipt, captureProducerFiles(root, inputs()), inputs, outputs);
+  const fresh = (inputPaths = inputs(), outputPaths = outputs) =>
+    producerReceiptFresh(root, receipt, inputPaths, outputPaths);
+  return { root, receipt, inputs, outputs, publish, fresh };
+}
+
+test('freshness follows bytes and inventory instead of timestamps', () => {
+  const { root, receipt, publish, fresh } = fixture();
+  expect(fresh()).toBe(false);
+  publish();
+  expect(fresh()).toBe(true);
+  utimesSync(join(root, 'input'), 1, 1);
+  expect(fresh()).toBe(true);
+  writeFileSync(join(root, 'input'), 'other');
+  utimesSync(join(root, 'input'), 1, 1);
+  expect(fresh()).toBe(false);
+  writeFileSync(join(root, 'input'), 'first');
+  expect(fresh()).toBe(true);
+  writeFileSync(join(root, 'added'), 'new');
+  expect(fresh(['input', 'added'])).toBe(false);
+  expect(fresh([])).toBe(false);
+  expect(fresh(['added'])).toBe(false);
+  rmSync(join(root, 'output'));
+  expect(fresh()).toBe(false);
+  writeFileSync(join(root, 'output'), 'result');
+  expect(fresh()).toBe(true);
+  writeFileSync(receipt, '{');
+  expect(fresh()).toBe(false);
+});
+
+test('an interrupted or changed generation cannot publish success', () => {
+  const { root, receipt, inputs, outputs, publish, fresh } = fixture();
+  publish();
+  invalidateProducerReceipt(receipt);
+  const initial = captureProducerFiles(root, inputs());
+  writeFileSync(join(root, 'input'), 'changed');
+  expect(() => writeProducerReceipt(root, receipt, initial, inputs, outputs)).toThrow();
+  expect(fresh()).toBe(false);
+  rmSync(join(root, 'output'));
+  expect(() =>
+    writeProducerReceipt(root, receipt, captureProducerFiles(root, inputs()), inputs, outputs),
+  ).toThrow();
+  expect(fresh()).toBe(false);
+});
+
+test('receipts are portable across checkout paths and detect output changes', () => {
+  const first = fixture();
+  const second = fixture();
+  first.publish();
+  const initial = captureProducerFiles(second.root, second.inputs());
+  writeProducerReceipt(second.root, second.receipt, initial, second.inputs, second.outputs);
+  expect(captureProducerFiles(first.root, ['input'])).toEqual(initial);
+  expect(second.fresh()).toBe(true);
+  writeFileSync(join(second.root, 'output'), 'partial');
+  expect(second.fresh()).toBe(false);
+  expect(second.fresh(second.inputs(), [])).toBe(false);
+});
