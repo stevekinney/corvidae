@@ -188,6 +188,7 @@ import {
 import { apiRoutes, localApiPrincipal, type ApiPrincipal } from './api-routes.ts';
 import { publishedBrowserBuildDirectory } from './build-info.ts';
 import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
+import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import {
   CHATGPT_CONNECTION_ID,
   createChatgptPlan,
@@ -224,7 +225,7 @@ import {
 } from './folder-plugins.ts';
 import { hookOptionsFor } from './hook-options.ts';
 import { buildDiagnostics, providerDiagnostics, type HostDiagnostics } from './host-diagnostics.ts';
-import { chatgptEligibility, createCredentialEligibilityStore } from './host-eligibility.ts';
+import { createCredentialEligibilityStore } from './host-eligibility.ts';
 import { createHostEvents } from './host-events.ts';
 import { HOST_STATUS_ROUTE, type HostStatus } from './host-status.ts';
 import { hostStorageReport, hostStorageSummary } from './host-storage.ts';
@@ -1279,6 +1280,9 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       eligibility: (binding) =>
         chatgptEligibility(
           {
+            // A home that can keep a local credential is the user's installation. Any other home
+            // names no environment here, so the plan is refused there as `deployment`.
+            environment: localCredentialStorage ? 'user-installation' : undefined,
             localCredentialStorage,
             principal: ANONYMOUS_LOCAL_OWNER,
             workspace: bungalow.deploymentId,

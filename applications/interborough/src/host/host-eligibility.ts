@@ -175,7 +175,7 @@ type HostConnectionRecord = {
 };
 
 /** What {@link createHostEligibility} reads. */
-export type HostEligibilityOptions = {
+type HostEligibilityOptions = {
   /**
    * The environment this host confirms for itself, from its own deployment configuration.
    * `undefined` means the host cannot confirm one, and every connection is denied as `deployment`.
@@ -568,76 +568,4 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
     },
   };
   return eligibility;
-}
-
-/** The ChatGPT plan's declaration: a user's own installation only (the COR-3128 boundary). */
-export const CHATGPT_PLAN_CAPABILITY: ProviderCapability = {
-  provider: 'chatgpt',
-  provenance: 'Sign in with ChatGPT from Interborough model settings (COR-3128), local-only plan',
-  deployments: ['user-installation'],
-  workloads: ['interactive', 'unattended'],
-  grants: [],
-  billing: ['plan'],
-  modes: ['plan'],
-};
-
-/** What the host confirms about itself when it builds the plan's policy. */
-export type ChatgptEligibilityFacts = {
-  /** `canStoreLocalCredential`: whether this home can keep a renewable credential. */
-  readonly localCredentialStorage: boolean;
-  /** The host's owner, workspace and audience. */
-  readonly principal: string;
-  readonly workspace: string;
-  readonly deployment: string;
-  /** The authoritative store of the eligibility record. */
-  readonly state: EligibilityStateStore;
-};
-
-/**
- * The plan's policy over the host's facts. The environment follows from the credential location
- * alone: a home that can keep a local credential is the user's installation, and any other home
- * is one this host cannot confirm, so the plan is refused there as `deployment`.
- */
-export function chatgptEligibility(
-  facts: ChatgptEligibilityFacts,
-  binding: {
-    readonly account: () => string | undefined;
-    readonly revision: () => number;
-    readonly readCredential: () => Promise<string>;
-  },
-  connectionId: string,
-): HostEligibility {
-  const { principal, workspace, deployment } = facts;
-  return createHostEligibility({
-    environment: facts.localCredentialStorage ? 'user-installation' : undefined,
-    localCredentialStorage: facts.localCredentialStorage,
-    principal,
-    workspace,
-    deployment,
-    state: facts.state,
-    connection: async (id) =>
-      id === connectionId
-        ? {
-            connection: {
-              version: 1,
-              id: connectionId,
-              workspace,
-              owner: 'user',
-              ownerId: principal,
-              audience: deployment,
-              runtime: 'local',
-              auth: 'plan',
-              billing: 'plan',
-              purpose: 'model-inference',
-              reference: connectionId,
-              // A sign-in or a sign-out changes the credential: a call that started before it is stale.
-              revision: binding.revision() + 1,
-            },
-            capability: CHATGPT_PLAN_CAPABILITY,
-            accountId: binding.account(),
-          }
-        : undefined,
-    grants: async () => [],
-    readCredential: () => binding.readCredential(),
-  });
 }

@@ -108,7 +108,7 @@ export class ChatgptUnavailableError extends Error {
  * A call the host's eligibility policy refused (COR-3221). The message names a class of cause and
  * holds no account, credential or provider text; `explanation` is the same class as a code.
  */
-export class ChatgptEligibilityError extends Error {
+class ChatgptEligibilityError extends Error {
   readonly explanation: SafeExplanation;
 
   constructor(explanation: SafeExplanation) {

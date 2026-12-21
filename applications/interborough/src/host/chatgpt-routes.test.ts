@@ -5,17 +5,13 @@
 import { resolveProviderGenerate } from '@lostgradient/bureau';
 import { ChatgptSignInError } from '@lostgradient/chatgpt-sign-in';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
-import { exampleConnection } from '@lostgradient/model-connections/testing';
 import { describe, expect, test } from 'bun:test';
 
 import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
+import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import { CHATGPT_CONNECTION_ID, createChatgptPlan, type ChatgptPlan } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
-import {
-  CHATGPT_PLAN_CAPABILITY,
-  createCredentialEligibilityStore,
-  createHostEligibility,
-} from './host-eligibility.ts';
+import { createCredentialEligibilityStore } from './host-eligibility.ts';
 import { authorizeHostRoutes, inventoryHostRoutes } from './host-route-policy.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
@@ -305,34 +301,18 @@ describe('both hosted modes under the eligibility policy (COR-3221 AC1)', () => 
         available: true,
         store,
         eligibility: (binding) =>
-          createHostEligibility({
-            environment,
-            localCredentialStorage: true,
-            principal: 'host-owner',
-            workspace: 'deployment-1',
-            deployment: 'deployment-1',
-            state: createCredentialEligibilityStore(store),
-            connection: async (id) =>
-              id === CHATGPT_CONNECTION_ID
-                ? {
-                    connection: exampleConnection({
-                      id: CHATGPT_CONNECTION_ID,
-                      workspace: 'deployment-1',
-                      ownerId: 'host-owner',
-                      audience: 'deployment-1',
-                      runtime: 'local',
-                      auth: 'plan',
-                      billing: 'plan',
-                      reference: CHATGPT_CONNECTION_ID,
-                      revision: binding.revision() + 1,
-                    }),
-                    capability: CHATGPT_PLAN_CAPABILITY,
-                    accountId: 'account-1',
-                  }
-                : undefined,
-            grants: async () => [],
-            readCredential: () => binding.readCredential(),
-          }),
+          chatgptEligibility(
+            {
+              environment,
+              localCredentialStorage: true,
+              principal: 'host-owner',
+              workspace: 'deployment-1',
+              deployment: 'deployment-1',
+              state: createCredentialEligibilityStore(store),
+            },
+            binding,
+            CHATGPT_CONNECTION_ID,
+          ),
         issuerFetch: () => {
           throw new Error('the issuer must not be reached');
         },

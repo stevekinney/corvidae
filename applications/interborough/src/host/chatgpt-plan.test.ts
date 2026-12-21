@@ -24,13 +24,10 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
 import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
-import {
-  CHATGPT_CONNECTION_ID,
-  ChatgptEligibilityError,
-  createChatgptPlan,
-} from './chatgpt-plan.ts';
+import { chatgptEligibility } from './chatgpt-eligibility.ts';
+import { CHATGPT_CONNECTION_ID, createChatgptPlan } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
-import { chatgptEligibility, createCredentialEligibilityStore } from './host-eligibility.ts';
+import { createCredentialEligibilityStore } from './host-eligibility.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
 
@@ -167,6 +164,8 @@ async function createHarness(options: HarnessOptions = {}) {
             eligibility: (binding) =>
               chatgptEligibility(
                 {
+                  environment:
+                    (policy.localCredentialStorage ?? true) ? 'user-installation' : undefined,
                   localCredentialStorage: policy.localCredentialStorage ?? true,
                   principal: 'host-owner',
                   workspace: 'deployment-1',
@@ -928,8 +927,7 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
     h.client.failure = undefined;
     const second = await h.failure(h.generate()(context()));
 
-    expect(second).toBeInstanceOf(ChatgptEligibilityError);
-    expect(second).toMatchObject({ explanation: 'selection' });
+    expect(second).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'selection' });
     expect(h.client.calls).toHaveLength(1);
     expect(h.apiKeyRequests).toEqual([]);
     const status = await h.plan.status();
@@ -1069,6 +1067,7 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
     const accountId = state.selections[CHATGPT_CONNECTION_ID]?.accountId ?? '';
     const other = chatgptEligibility(
       {
+        environment: 'user-installation',
         localCredentialStorage: true,
         principal: 'host-owner',
         workspace: 'deployment-1',
@@ -1084,8 +1083,7 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
     release.resolve();
     const error = await inFlight;
 
-    expect(error).toBeInstanceOf(ChatgptEligibilityError);
-    expect(error).toMatchObject({ explanation: 'selection' });
+    expect(error).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'selection' });
     expect(h.client.calls).toHaveLength(0);
     expect(h.apiKeyRequests).toEqual([]);
   });
