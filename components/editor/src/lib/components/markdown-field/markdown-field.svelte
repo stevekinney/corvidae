@@ -71,9 +71,6 @@
       ? field.describedBy
       : [field.describedBy, requiredErrorId].filter(Boolean).join(' '),
   );
-  // Inside a FormField that supplies everything, no second frame is drawn. A required field keeps
-  // one, because the refusal message needs somewhere to appear.
-  const framed = $derived(!context || !!(label || description || error || field.required));
   // A contenteditable is not labelable, so a `<label for>` cannot name it: the surface is named by
   // pointing `aria-labelledby` at the label the frame (or the surrounding FormField) draws.
   const labelId = $derived(context?.labelId ?? (label ? `${field.id}-label` : undefined));
@@ -232,27 +229,25 @@
   </div>
 {/snippet}
 
-{#if framed}
-  <FormFieldFrame
-    id={field.id}
-    label={context?.labelId ? undefined : label}
-    labelAsCaption
-    {description}
-    error={shownError}
-    required={field.required}
-    {optional}
-    disabled={field.disabled}
-    class="cinder-markdown-field-field"
-    labelClass="cinder-markdown-field-label"
-    descriptionClass="cinder-markdown-field-description"
-    errorClass="cinder-markdown-field-error"
-    descriptionId={context ? field.ownDescriptionId : undefined}
-    errorId={field.ownErrorId ?? requiredErrorId}
-    control={editorControl}
-  />
-{:else}
-  {@render editorControl()}
-{/if}
+<!-- Always framed, even inside a FormField that supplies everything: choosing a branch by whether a
+     message exists would destroy the editor, and an unreported edit with it, when one appears. -->
+<FormFieldFrame
+  id={field.id}
+  label={context?.labelId ? undefined : label}
+  labelAsCaption
+  {description}
+  error={shownError}
+  required={field.required}
+  {optional}
+  disabled={field.disabled}
+  class="cinder-markdown-field-field"
+  labelClass="cinder-markdown-field-label"
+  descriptionClass="cinder-markdown-field-description"
+  errorClass="cinder-markdown-field-error"
+  descriptionId={context ? field.ownDescriptionId : undefined}
+  errorId={field.ownErrorId ?? requiredErrorId}
+  control={editorControl}
+/>
 
 <style>
   .cinder-markdown-field {

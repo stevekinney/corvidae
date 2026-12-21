@@ -349,6 +349,18 @@ describe('MarkdownField when required', () => {
 });
 
 describe('MarkdownField inside a FormField', () => {
+  test('keeps the same editor when its own error comes and goes', async () => {
+    const { default: InFormField } = await import('./markdown-field-in-form-field-harness.svelte');
+    const result = render(InFormField);
+    await ready(result.container);
+    const surface = result.container.querySelector('.ProseMirror');
+    for (const next of ['Too short.', undefined]) {
+      result.component.setOwnError(next);
+      await tick();
+      expect(result.container.querySelector('.ProseMirror') === surface).toBe(true);
+    }
+  });
+
   test('takes its name, description and error from the surrounding field', async () => {
     const { default: InFormField } = await import('./markdown-field-in-form-field-harness.svelte');
     const result = render(InFormField);
