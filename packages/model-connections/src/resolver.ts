@@ -1,9 +1,10 @@
-import type {
-  ConnectionAuth,
-  ConnectionBilling,
-  ConnectionPurpose,
-  ConnectionRuntime,
-  ModelConnection,
+import {
+  modelConnectionFields,
+  type ConnectionAuth,
+  type ConnectionBilling,
+  type ConnectionPurpose,
+  type ConnectionRuntime,
+  type ModelConnection,
 } from './descriptor.ts';
 
 /** What the host is asked to resolve: who, where, doing what, from which deployment. */
@@ -20,14 +21,12 @@ export interface AuthoritySnapshot {
   readonly memberOfWorkspace: boolean;
   /** The organizations the host has explicitly granted the principal. */
   readonly grantedOrganizations: readonly string[];
-  /** The connection's current revision. */
-  readonly revision: number;
-  /** The connection's canonical owner kind. */
-  readonly owner: ModelConnection['owner'];
-  /** The connection's canonical owner. */
-  readonly ownerId: string;
-  /** The connection's canonical credential reference; absent when it has none. The only reference the resolver reads. */
-  readonly reference?: string;
+  /**
+   * The canonical stored descriptor for the connection ID: every field, including its current
+   * revision. The resolver compares the caller's descriptor with it and takes every judgement,
+   * credential reference and handle field from it, never from the caller.
+   */
+  readonly connection: ModelConnection;
 }
 
 /** Read-only host authority. Returns `null` for an unknown connection. A cached answer is the host's choice. */
@@ -93,24 +92,26 @@ function ownerIsGranted(
   }
 }
 
-/** Decide from a current snapshot; the descriptor is compared with the request first, so a mismatch never reaches the host. */
+/**
+ * Decide from a current snapshot. The supplied descriptor is only a claim: it must equal the
+ * canonical one in every field, and on success the canonical descriptor is what the caller uses.
+ */
 function judge(
-  connection: ModelConnection,
+  supplied: ModelConnection,
   request: ResolutionRequest,
   snapshot: AuthoritySnapshot | null,
-): RefusalReason | null {
-  if (snapshot === null) return 'unknown-connection';
-  if (
-    snapshot.owner !== connection.owner ||
-    snapshot.ownerId !== connection.ownerId ||
-    snapshot.reference !== connection.reference
-  ) {
-    return 'connection-mismatch';
+): { readonly refusal: RefusalReason } | { readonly canonical: ModelConnection } {
+  if (snapshot === null) return { refusal: 'unknown-connection' };
+  const canonical = snapshot.connection;
+  if (canonical.revision !== supplied.revision) return { refusal: 'stale-revision' };
+  if (modelConnectionFields.some((field) => canonical[field] !== supplied[field])) {
+    return { refusal: 'connection-mismatch' };
   }
-  if (!snapshot.memberOfWorkspace) return 'not-a-member';
-  if (snapshot.revision !== connection.revision) return 'stale-revision';
-  if (!ownerIsGranted(connection, request, snapshot)) return 'not-granted';
-  return null;
+  if (canonical.workspace !== request.workspace) return { refusal: 'foreign-workspace' };
+  if (canonical.audience !== request.deployment) return { refusal: 'audience-mismatch' };
+  if (!snapshot.memberOfWorkspace) return { refusal: 'not-a-member' };
+  if (!ownerIsGranted(canonical, request, snapshot)) return { refusal: 'not-granted' };
+  return { canonical };
 }
 
 async function lookup(
@@ -138,14 +139,13 @@ export function createModelConnectionResolver(
   return {
     async resolve(connectionInput, requestInput) {
       // Snapshot both inputs before the first await: the caller may mutate them mid-read.
-      const connection: ModelConnection = Object.freeze({ ...connectionInput });
+      const supplied: ModelConnection = Object.freeze({ ...connectionInput });
       const request: ResolutionRequest = Object.freeze({ ...requestInput });
-      if (connection.workspace !== request.workspace) return refuse('foreign-workspace');
-      if (connection.audience !== request.deployment) return refuse('audience-mismatch');
-      const first = await lookup(authority, request, connection.id);
+      const first = await lookup(authority, request, supplied.id);
       if (first === 'unavailable') return refuse('authority-unavailable');
-      const refusal = judge(connection, request, first);
-      if (refusal !== null) return refuse(refusal);
+      const decision = judge(supplied, request, first);
+      if ('refusal' in decision) return refuse(decision.refusal);
+      let connection = decision.canonical;
 
       let credential: string | undefined;
       if (connection.auth !== 'none') {
@@ -157,10 +157,11 @@ export function createModelConnectionResolver(
           return refuse('credential-unavailable');
         }
         if (read === null) return refuse('credential-unavailable');
-        const second = await lookup(authority, request, connection.id);
+        const second = await lookup(authority, request, supplied.id);
         if (second === 'unavailable') return refuse('authority-unavailable');
-        const revoked = judge(connection, request, second);
-        if (revoked !== null) return refuse(revoked);
+        const recheck = judge(supplied, request, second);
+        if ('refusal' in recheck) return refuse(recheck.refusal);
+        connection = recheck.canonical;
         credential = read;
       }
 

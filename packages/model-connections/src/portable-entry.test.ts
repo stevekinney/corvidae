@@ -35,7 +35,9 @@ describe('the portable entry', () => {
     const entry: Record<string, unknown> = await import(specifier);
     expect(Object.keys(globalThis).toSorted()).toEqual(before);
     for (const [name, value] of Object.entries(entry)) {
-      expect(typeof value, name).toBe('function');
+      // The only non-function export is the static list of descriptor field names.
+      if (name === 'modelConnectionFields') expect(Array.isArray(value)).toBe(true);
+      else expect(typeof value, name).toBe('function');
     }
   });
 });

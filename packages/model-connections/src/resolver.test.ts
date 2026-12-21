@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import {
   createModelConnectionResolver,
+  modelConnectionFields,
   type AuthoritySnapshot,
   type ModelConnection,
+  type ModelConnectionField,
   type RefusalReason,
   type ResolutionRequest,
 } from './index.ts';
@@ -27,21 +29,19 @@ type Partial_ = { memberOfWorkspace: boolean; grantedOrganizations: string[]; re
 function full(
   connection: ModelConnection,
   dynamic: Partial_,
-  canonical: Partial<AuthoritySnapshot> = {},
+  canonical: Partial<ModelConnection> = {},
 ): AuthoritySnapshot {
   return {
-    ...dynamic,
-    owner: connection.owner,
-    ownerId: connection.ownerId,
-    ...(connection.reference === undefined ? {} : { reference: connection.reference }),
-    ...canonical,
+    memberOfWorkspace: dynamic.memberOfWorkspace,
+    grantedOrganizations: dynamic.grantedOrganizations,
+    connection: { ...connection, revision: dynamic.revision, ...canonical },
   };
 }
 
 function setup(
   connection: ModelConnection,
   snapshot: Partial_ | null,
-  canonical: Partial<AuthoritySnapshot> = {},
+  canonical: Partial<ModelConnection> = {},
 ) {
   const authority = createFakeAuthority({
     [connection.id]: snapshot === null ? null : full(connection, snapshot, canonical),
@@ -288,7 +288,7 @@ describe('model connection resolution', () => {
     expect(await pending).toEqual({ ok: false, reason: 'stale-revision' });
   });
 
-  it('judges the connection as it was when resolution began, not as the caller mutates it', async () => {
+  it('ignores a caller mutation mid-read, so the moved authority refuses on the original revision', async () => {
     const connection = { ...base(), revision: 1 } as {
       -readonly [K in keyof ModelConnection]: ModelConnection[K];
     };
@@ -319,21 +319,65 @@ describe('model connection resolution', () => {
     expect(JSON.stringify(result)).not.toContain(secret);
   });
 
-  const substitutions: Array<
-    [string, Parameters<typeof exampleConnection>[0], Partial<AuthoritySnapshot>]
-  > = [
-    ['a swapped reference', { reference: 'vault/someone-elses' }, {}],
-    ['a swapped owner id', { ownerId: 'user-2' }, { ownerId: 'user-1' }],
-    ['a swapped owner kind', { owner: 'installation', ownerId: 'workspace-1' }, {}],
-    ['a dropped reference', { reference: undefined }, {}],
-  ];
+  it('resolves on the original values when only the caller mutates the connection mid-read', async () => {
+    const connection = { ...base() } as {
+      -readonly [K in keyof ModelConnection]: ModelConnection[K];
+    };
+    const authority = createFakeAuthority({ [connection.id]: full(connection, current) });
+    let releaseRead: (value: string) => void = () => {};
+    let readStarted: () => void = () => {};
+    const started = new Promise<void>((resolve) => {
+      readStarted = resolve;
+    });
+    const resolver = createModelConnectionResolver({
+      authority: authority.port,
+      readCredential: () => {
+        readStarted();
+        return new Promise<string>((resolve) => {
+          releaseRead = resolve;
+        });
+      },
+    });
+    const pending = resolver.resolve(connection, request);
+    await started;
+    connection.billing = 'platform';
+    connection.revision = 99;
+    releaseRead(secret);
+    const result = await pending;
+    expect(result.ok && result.handle.billing).toBe('api-key');
+  });
 
-  for (const [name, overrides, canonical] of substitutions) {
-    it(`refuses ${name} with zero credential reads`, async () => {
+  // Every descriptor field, tampered in turn. The Record type makes a new field a compile error here.
+  const tampered: Record<ModelConnectionField, unknown> = {
+    version: 2,
+    id: 'connection-other',
+    workspace: 'workspace-2',
+    owner: 'organization',
+    ownerId: 'user-2',
+    audience: 'hosted-us',
+    runtime: 'customer-managed',
+    auth: 'plan',
+    billing: 'plan',
+    purpose: 'agent-harness',
+    reference: 'vault/someone-elses',
+    revision: 4,
+  };
+
+  it('tampers a descriptor that covers every parser field', () => {
+    expect(Object.keys(tampered).toSorted()).toEqual([...modelConnectionFields].toSorted());
+    expect(Object.keys(exampleConnection()).toSorted()).toEqual(
+      [...modelConnectionFields].toSorted(),
+    );
+  });
+
+  for (const field of modelConnectionFields) {
+    it(`refuses a tampered ${field} with zero credential reads`, async () => {
       const authoritative = base();
-      const supplied = exampleConnection({ ...authoritative, ...overrides });
+      const supplied = { ...authoritative, [field]: tampered[field] } as unknown as ModelConnection;
       const authority = createFakeAuthority({
-        [authoritative.id]: full(authoritative, current, canonical),
+        [authoritative.id]: full(authoritative, current),
+        // A tampered id names a connection the host does not know.
+        [supplied.id]: full(authoritative, current),
       });
       const credentials = createCountingCredentialReader({
         [authoritative.reference ?? 'none']: secret,
@@ -343,8 +387,16 @@ describe('model connection resolution', () => {
         authority: authority.port,
         readCredential: credentials.readCredential,
       });
-      const result = await resolver.resolve(supplied, request);
-      expect(result).toEqual({ ok: false, reason: 'connection-mismatch' });
+      // The request agrees with the rewritten workspace and audience, as a caller would arrange.
+      const result = await resolver.resolve(supplied, {
+        ...request,
+        workspace: supplied.workspace,
+        deployment: supplied.audience,
+      });
+      expect(result).toEqual({
+        ok: false,
+        reason: field === 'revision' ? 'stale-revision' : 'connection-mismatch',
+      });
       expect(credentials.reads).toEqual([]);
     });
   }

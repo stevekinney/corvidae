@@ -1,4 +1,5 @@
 export {
+  modelConnectionFields,
   parseModelConnection,
   serializeModelConnection,
   type ConnectionAuth,
@@ -7,6 +8,7 @@ export {
   type ConnectionPurpose,
   type ConnectionRuntime,
   type ModelConnection,
+  type ModelConnectionField,
   type ModelConnectionIssue,
   type ModelConnectionIssueCode,
   type ParseModelConnectionResult,

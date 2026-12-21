@@ -62,17 +62,38 @@ const authentications: readonly string[] = ['api-key', 'plan', 'workload-identit
 const billings: readonly string[] = ['api-key', 'plan', 'platform', 'none'];
 const purposes: readonly string[] = ['model-inference', 'agent-harness'];
 const textFields = ['id', 'workspace', 'ownerId', 'audience'] as const;
-const knownFields: ReadonlySet<string> = new Set([
+/** A field name of the descriptor. */
+export type ModelConnectionField = keyof ModelConnection;
+
+/**
+ * Every descriptor field, in one list. The parser's unknown-field check and the resolver's
+ * comparison with the host's canonical descriptor both read it. Leaving a field out of the list
+ * is a compile error.
+ */
+export const modelConnectionFields = [
   'version',
+  'id',
+  'workspace',
   'owner',
+  'ownerId',
+  'audience',
   'runtime',
   'auth',
   'billing',
   'purpose',
   'reference',
   'revision',
-  ...textFields,
-]);
+] as const satisfies readonly ModelConnectionField[];
+
+const everyFieldListed: Exclude<
+  ModelConnectionField,
+  (typeof modelConnectionFields)[number]
+> extends never
+  ? true
+  : never = true;
+void everyFieldListed;
+
+const knownFields: ReadonlySet<string> = new Set(modelConnectionFields);
 
 const rawSecretPattern = /^\s*(sk-|bearer\s)/i;
 
