@@ -220,6 +220,12 @@ export interface CodexTrackedTurn {
   readonly turnId: string;
   /** Settles exactly once. While the turn's client is gone and a recovery may still follow, it stays pending. */
   readonly settled: Promise<CodexTurnOutcome>;
+  /**
+   * Ends this turn, and only this one, as `abandoned` and forgets its pending approvals. Call it
+   * when the caller is done with the turn: a turn whose client closed first would otherwise stay
+   * open and make the lifecycle refuse a new start with `turns-active`. Does nothing once settled.
+   */
+  end(): void;
 }
 
 export interface CodexPendingApproval {
@@ -235,11 +241,16 @@ export interface CodexActiveTurns {
   /**
    * Rejoins every turn that lost its client, on the thread it started on and no other, through
    * `client`. A turn the server no longer has, or that answers as another thread's turn, ends as
-   * `not-resumable`.
+   * `not-resumable`. With `only`, rejoins just that thread's turn and leaves every other lost turn
+   * open, for a caller that may rejoin its own turn and no one else's. Resolves with the tracked
+   * handle of each turn it rejoined, so the caller that now owns a turn can `end()` it.
    */
-  recover(client: {
-    resumeActiveTurn(threadId: string, turnId: string): Promise<CodexTrackableTurn | undefined>;
-  }): Promise<void>;
+  recover(
+    client: {
+      resumeActiveTurn(threadId: string, turnId: string): Promise<CodexTrackableTurn | undefined>;
+    },
+    only?: { readonly threadId: string; readonly turnId: string },
+  ): Promise<readonly CodexTrackedTurn[]>;
   /** Ends every turn that has not settled, and forgets its pending approvals. */
   abandon(reason?: 'abandoned' | 'disconnected'): void;
   /**
@@ -257,6 +268,8 @@ interface TurnRecord {
   readonly turnId: string;
   state: 'running' | 'lost' | 'resuming' | 'settled';
   readonly settle: (outcome: CodexTurnOutcome) => void;
+  /** The caller's handle on the turn, the same one `track` returned. */
+  readonly tracked: CodexTrackedTurn;
 }
 
 interface ApprovalEntry {
@@ -309,18 +322,30 @@ export function createCodexActiveTurns(): CodexActiveTurns {
       const threadId = turn.threadId;
       const turnId = turn.id;
       const { promise, resolve } = Promise.withResolvers<CodexTurnOutcome>();
-      const record: TurnRecord = { threadId, turnId, state: 'running', settle: resolve };
+      const tracked: CodexTrackedTurn = {
+        threadId,
+        turnId,
+        settled: promise,
+        end: () => settle(record, { kind: 'ended', reason: 'abandoned' }),
+      };
+      const record: TurnRecord = { threadId, turnId, state: 'running', settle: resolve, tracked };
       records.add(record);
       void follow(record, turn);
-      return { threadId, turnId, settled: promise };
+      return tracked;
     },
     active(threadId) {
       return [...records]
         .filter((record) => threadId === undefined || record.threadId === threadId)
         .map(({ threadId: thread, turnId }) => ({ threadId: thread, turnId }));
     },
-    async recover(client) {
-      const lost = [...records].filter((record) => record.state === 'lost');
+    async recover(client, only) {
+      const rejoined: CodexTrackedTurn[] = [];
+      const lost = [...records].filter(
+        (record) =>
+          record.state === 'lost' &&
+          (only === undefined ||
+            (record.threadId === only.threadId && record.turnId === only.turnId)),
+      );
       for (const record of lost) record.state = 'resuming';
       await Promise.all(
         lost.map(async (record) => {
@@ -345,9 +370,11 @@ export function createCodexActiveTurns(): CodexActiveTurns {
             return;
           }
           record.state = 'running';
+          rejoined.push(record.tracked);
           void follow(record, resumed);
         }),
       );
+      return rejoined;
     },
     abandon(reason = 'abandoned') {
       for (const record of records) settle(record, { kind: 'ended', reason });

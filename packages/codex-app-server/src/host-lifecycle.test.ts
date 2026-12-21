@@ -232,6 +232,30 @@ test('a turn settles exactly once, however it ends', async () => {
   expect(turns.active()).toEqual([]);
 });
 
+test('ending a tracked turn ends that turn alone, once, and frees the lifecycle to start again', async () => {
+  const turns = createCodexActiveTurns();
+  const { lifecycle } = lifecycleFixture(turns);
+  const client = await lifecycle.connect();
+  const mine = turnOf('thread-1', 'turn-1');
+  const other = turnOf('thread-2', 'turn-2');
+  const tracked = turns.track(mine);
+  const bystander = turns.track(other);
+  // The client goes away first, so the turn is lost and would block a start forever.
+  await client.close();
+  mine.lose();
+  await waitUntil(() => lifecycle.liveConnections === 0, { message: 'the client to close' });
+  tracked.end();
+  tracked.end();
+  expect(await tracked.settled).toEqual({ kind: 'ended', reason: 'abandoned' });
+  expect(turns.active()).toEqual([{ threadId: 'thread-2', turnId: 'turn-2' }]);
+  other.finish('done');
+  expect(await bystander.settled).toEqual({ kind: 'finished', result: 'done' });
+  await lifecycle.connect();
+  // A turn that finished is not reopened or overwritten by ending it.
+  bystander.end();
+  expect(await bystander.settled).toEqual({ kind: 'finished', result: 'done' });
+});
+
 test('a turn that lost its client stays open until recovered, and resumes on its own thread', async () => {
   const turns = createCodexActiveTurns();
   const first = turnOf('thread-1', 'turn-1');
@@ -255,6 +279,72 @@ test('a turn that lost its client stays open until recovered, and resumes on its
   resumed.finish('done');
   expect(await tracked.settled).toEqual({ kind: 'finished', result: 'done' });
   expect(turns.active()).toEqual([{ threadId: 'thread-2', turnId: 'turn-9' }]);
+});
+
+test('recovering one turn rejoins that turn alone and leaves every other lost turn open', async () => {
+  const turns = createCodexActiveTurns();
+  const mine = turnOf('thread-1', 'turn-1');
+  const theirs = turnOf('thread-2', 'turn-2');
+  const trackedMine = turns.track(mine);
+  const trackedTheirs = turns.track(theirs);
+  mine.lose();
+  theirs.lose();
+  await waitUntil(() => turns.active().length === 2, { message: 'both turns to be listed' });
+  const asked: string[] = [];
+  const resumedMine = turnOf('thread-1', 'turn-1');
+  await turns.recover(
+    {
+      resumeActiveTurn: async (threadId, turnId) => {
+        asked.push(`${threadId}/${turnId}`);
+        return resumedMine;
+      },
+    },
+    { threadId: 'thread-1', turnId: 'turn-1' },
+  );
+  expect(asked).toEqual(['thread-1/turn-1']);
+  // The other turn was not asked about, was not ended, and can still be recovered by its owner.
+  expect(turns.active('thread-2')).toEqual([{ threadId: 'thread-2', turnId: 'turn-2' }]);
+  const resumedTheirs = turnOf('thread-2', 'turn-2');
+  await turns.recover(
+    { resumeActiveTurn: async () => resumedTheirs },
+    { threadId: 'thread-2', turnId: 'turn-2' },
+  );
+  resumedMine.finish('mine');
+  resumedTheirs.finish('theirs');
+  expect(await trackedMine.settled).toEqual({ kind: 'finished', result: 'mine' });
+  expect(await trackedTheirs.settled).toEqual({ kind: 'finished', result: 'theirs' });
+  // A scope that names no lost turn asks nobody.
+  await turns.recover(
+    {
+      resumeActiveTurn: async (threadId, turnId) => {
+        asked.push(`${threadId}/${turnId}`);
+        return undefined;
+      },
+    },
+    { threadId: 'thread-9', turnId: 'turn-9' },
+  );
+  expect(asked).toEqual(['thread-1/turn-1']);
+});
+
+test('recovery hands back the tracked turn it rejoined, and only that one, so its new owner can end it', async () => {
+  const turns = createCodexActiveTurns();
+  const mine = turnOf('thread-1', 'turn-1');
+  const gone = turnOf('thread-2', 'turn-2');
+  const trackedMine = turns.track(mine);
+  const trackedGone = turns.track(gone);
+  mine.lose();
+  gone.lose();
+  await waitUntil(() => turns.active().length === 2, { message: 'both turns to be listed' });
+  const rejoined = await turns.recover({
+    resumeActiveTurn: async (threadId) =>
+      threadId === 'thread-1' ? turnOf('thread-1', 'turn-1') : undefined,
+  });
+  // The turn the server no longer has ended as not resumable and is not handed back.
+  expect(rejoined).toEqual([trackedMine]);
+  expect(await trackedGone.settled).toMatchObject({ kind: 'ended', reason: 'not-resumable' });
+  rejoined[0]?.end();
+  expect(await trackedMine.settled).toEqual({ kind: 'ended', reason: 'abandoned' });
+  expect(turns.active()).toEqual([]);
 });
 
 test('a turn the server no longer has, or one that answers as another thread, ends as not resumable', async () => {
