@@ -122,12 +122,19 @@ test("the server graph resolves a package's Workers build only for the Workers r
         name: "runtime-probe",
         type: "module",
         exports: {
-          ".": { bun: "./bun.js", workerd: "./workerd.js", default: "./default.js" },
+          ".": {
+            bun: "./bun.js",
+            workerd: "./workerd.js",
+            default: "./default.js",
+          },
         },
       }),
     );
     for (const file of ["bun", "workerd", "default"])
-      await Bun.write(join(probe, `${file}.js`), `export const runtime = "${file} build";\n`);
+      await Bun.write(
+        join(probe, `${file}.js`),
+        `export const runtime = "${file} build";\n`,
+      );
     await Bun.write(
       join(fixture.routesDirectory, "+page.server.ts"),
       `import { runtime } from "runtime-probe"; export const load = () => ({ runtime });`,
@@ -145,7 +152,9 @@ test("the server graph resolves a package's Workers build only for the Workers r
       });
       const application = await createApplication({ generation });
       try {
-        return await (await application.fetch(new Request("https://example.test/"))).text();
+        return await (
+          await application.fetch(new Request("https://example.test/"))
+        ).text();
       } finally {
         await application.dispose();
       }
@@ -292,5 +301,85 @@ test("D02/D04: emitted role graphs preserve route CSS, lazy modules and the brow
     ).toEqual(metadata);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("declared global styles load once before local styles only on consuming routes", async () => {
+  const parent = join(process.cwd(), ".velveteen/build");
+  await mkdir(parent, { recursive: true });
+  const project = await mkdtemp(join(parent, "shared-styles-"));
+  try {
+    const { routesDirectory } = await writeProductionFixture(project);
+    await Bun.write(
+      join(routesDirectory, "+layout.svelte"),
+      "<script>let { children } = $props();</script>{@render children()}<style>:global(body) { margin: 0 }</style>",
+    );
+    await Bun.write(
+      join(routesDirectory, "theme.css"),
+      '.theme { background: url("../assets/background.svg") }',
+    );
+    await Bun.write(
+      join(routesDirectory, "control.css"),
+      ".control { color: red }",
+    );
+    await Bun.write(
+      join(routesDirectory, "second/+layout.svelte"),
+      '<script>import "../control.css"; let { children } = $props();</script>{@render children()}<style>:global(.local-layout) { display: block }</style>',
+    );
+    await Bun.write(
+      join(routesDirectory, "second/+page.svelte"),
+      '<script>import "../theme.css"; import "../control.css";</script><p class="control">Ready</p><style>p { color: green }</style>',
+    );
+    await Bun.write(
+      join(routesDirectory, "other/+page.svelte"),
+      '<script>import "../control.css";</script><p>Other</p>',
+    );
+    await Bun.write(
+      join(routesDirectory, "second/nested/+page.svelte"),
+      "<p>Layout only</p>",
+    );
+    const generation = await buildProduction({
+      projectDirectory: project,
+      routesDirectory,
+      outputDirectory: join(project, "output"),
+      basePath: "/app",
+      sharedStylesheets: ["./routes/theme.css", "./routes/control.css"],
+    });
+    const { manifest, directory } = generation;
+    const read = async (url: string) => {
+      const asset = manifest.assets.find((entry) => entry.url === url)!;
+      expect(asset.immutable).toBe(true);
+      const bytes = await readFile(join(directory, asset.file));
+      expect(bytes.length).toBe(asset.bytes);
+      return bytes.toString();
+    };
+    const second = manifest.routes["/second"].stylesheets;
+    const shared = second[0];
+    expect(shared).toStartWith("/app/_assets/entries/");
+    expect(manifest.routes["/other"].stylesheets[0]).toBe(shared);
+    expect(manifest.routes["/second/nested"].stylesheets[0]).toBe(shared);
+    expect(manifest.routes["/"].stylesheets).not.toContain(shared);
+    expect(second.filter((url) => url === shared)).toHaveLength(1);
+    const [global, ...local] = await Promise.all(second.map(read));
+    expect(global).toMatch(/\.theme\{[^}]+\}\.control\{/);
+    const background = await readFile(join(project, "assets/background.svg"));
+    expect(global).toContain(
+      `data:image/svg+xml;base64,${background.toString("base64")}`,
+    );
+    expect(local.join("")).not.toContain(".control{");
+    expect(local.join("")).not.toContain(".theme{");
+    expect(local.join("")).toMatch(/body\{.*\.local-layout\{.*color:green/s);
+    expect(manifest.routes["/other"].stylesheets).toHaveLength(2);
+    const application = await createApplication({ generation });
+    try {
+      const html = await (
+        await application.fetch(new Request("https://example.test/app/second"))
+      ).text();
+      expect(html.split(`href="${shared}"`)).toHaveLength(2);
+    } finally {
+      await application.dispose();
+    }
+  } finally {
+    await rm(project, { recursive: true, force: true });
   }
 });

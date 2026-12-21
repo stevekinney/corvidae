@@ -977,7 +977,7 @@
    * Declared last, so they win over the density, selection, alignment and sticky-header rules. */
   /* BEGIN GENERATED STACK RULES */
   @container cinder-table not (min-width: 640px) {
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -994,7 +994,7 @@
       position: relative;
     }
     .cinder-table-scroll
-      > .cinder-table:not([data-cinder-stack-below]):is(
+      > .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1010,7 +1010,7 @@
       flex: 1 1 auto;
       min-inline-size: 0;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1026,7 +1026,7 @@
       > .cinder-table__body {
       display: block;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1044,7 +1044,7 @@
       > :is([data-cinder-hide-below], [data-cinder-show-only='stacked']) {
       display: table-cell;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1062,7 +1062,7 @@
       > [data-cinder-show-only='table'] {
       display: none !important;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1087,7 +1087,7 @@
       white-space: nowrap;
       border: 0;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1111,7 +1111,7 @@
       padding-inline: var(--cinder-space-3);
       border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1128,7 +1128,7 @@
       .cinder-table__row:last-child {
       border-bottom: 0;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1145,7 +1145,7 @@
       .cinder-table__row:has(+ .cinder-table__row[data-cinder-attached]) {
       border-bottom: 0;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1166,7 +1166,7 @@
       block-size: 0;
       margin-block-end: calc(var(--cinder-space-2) * -1);
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1189,7 +1189,7 @@
       text-align: start;
       overflow-wrap: break-word;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1208,7 +1208,7 @@
       max-inline-size: none;
       white-space: normal;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1224,7 +1224,7 @@
       .cinder-table__cell-detail {
       display: none;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1242,7 +1242,7 @@
       order: 0;
       flex: 1 1 0;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1262,7 +1262,7 @@
       text-align: end;
       color: var(--cinder-text-muted);
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1284,7 +1284,7 @@
       min-block-size: 2.75rem;
       min-inline-size: 0;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1302,7 +1302,7 @@
       > * {
       min-block-size: 2.75rem;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1320,7 +1320,7 @@
       :is(.cinder-select, .cinder-input, .cinder-button) {
       min-block-size: 2.75rem;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1338,7 +1338,7 @@
       flex: 0 0 auto;
       gap: var(--cinder-space-2);
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1358,7 +1358,7 @@
       inline-size: auto;
       min-block-size: 0;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1378,7 +1378,7 @@
       font-size: var(--cinder-text-sm);
       color: var(--cinder-text-default);
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1402,7 +1402,7 @@
       font-size: var(--cinder-text-sm);
       color: var(--cinder-text-muted);
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1423,7 +1423,7 @@
       flex: 1 1 0;
       min-inline-size: 0;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1440,7 +1440,7 @@
       inline-size: auto;
       max-inline-size: 100%;
     }
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1454,7 +1454,7 @@
         )
       )
       .cinder-data-table__group-row,
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1468,7 +1468,7 @@
         )
       )
       .cinder-data-table__row-message,
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1482,7 +1482,7 @@
         )
       )
       .cinder-data-table__footer,
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1497,7 +1497,7 @@
       )
       .cinder-data-table__footer
       > tr,
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1511,7 +1511,7 @@
         )
       )
       .cinder-data-table__group-cell,
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -1525,7 +1525,7 @@
         )
       )
       .cinder-data-table__row-message-cell,
-    .cinder-table:not([data-cinder-stack-below]):is(
+    .cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is(
         [data-cinder-stack-form='control'],
         :where(:not([data-cinder-stack-form])):is(
           [data-cinder-fit]:has(
@@ -3099,572 +3099,6 @@
       padding-block-end: calc(
         var(--cinder-space-2) + calc(var(--cinder-text-sm) * var(--cinder-leading-normal))
       );
-    }
-  }
-  @container cinder-table not (min-width: 640px) {
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      ) {
-      display: block;
-      position: relative;
-    }
-    .cinder-table-scroll
-      > .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      ) {
-      flex: 1 1 auto;
-      min-inline-size: 0;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      > .cinder-table__body {
-      display: block;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      > .cinder-table__header
-      > .cinder-table__row
-      > :is([data-cinder-hide-below], [data-cinder-show-only='stacked']) {
-      display: table-cell;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      > :is(thead, tbody)
-      > tr
-      > [data-cinder-show-only='table'] {
-      display: none !important;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      > .cinder-table__header {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      clip-path: inset(50%);
-      white-space: nowrap;
-      border: 0;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      column-gap: var(--cinder-space-3);
-      row-gap: var(--cinder-space-2);
-      padding-block: var(--cinder-space-3);
-      padding-inline: var(--cinder-space-3);
-      border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__row:last-child {
-      border-bottom: 0;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__row:has(+ .cinder-table__row[data-cinder-attached]) {
-      border-bottom: 0;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__row:has(> .cinder-table__cell[data-cinder-controls])::before {
-      content: '';
-      order: 1;
-      flex-basis: 100%;
-      block-size: 0;
-      margin-block-end: calc(var(--cinder-space-2) * -1);
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__cell {
-      display: block;
-      width: auto;
-      min-inline-size: 0;
-      padding: 0;
-      border-bottom: 0;
-      text-align: start;
-      overflow-wrap: break-word;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__cell[data-cinder-sizing] {
-      inline-size: auto;
-      max-inline-size: none;
-      white-space: normal;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__cell-detail {
-      display: none;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__cell:not([data-cinder-controls]) {
-      order: 0;
-      flex: 1 1 0;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__cell:not([data-cinder-controls])
-      ~ .cinder-table__cell:not([data-cinder-controls]) {
-      flex: 0 1 auto;
-      text-align: end;
-      color: var(--cinder-text-muted);
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__cell[data-cinder-controls] {
-      order: 2;
-      display: flex;
-      align-items: center;
-      flex: 1 1 0;
-      min-block-size: 2.75rem;
-      min-inline-size: 0;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__cell[data-cinder-controls]
-      > * {
-      min-block-size: 2.75rem;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__cell[data-cinder-controls]
-      :is(.cinder-select, .cinder-input, .cinder-button) {
-      min-block-size: 2.75rem;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__cell[data-cinder-controls='fit'] {
-      flex: 0 0 auto;
-      gap: var(--cinder-space-2);
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__cell[data-cinder-controls='fit']
-      > * {
-      box-sizing: content-box;
-      inline-size: auto;
-      min-block-size: 0;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__cell[data-cinder-controls='fit'][data-cinder-stack-label]::before {
-      content: attr(data-cinder-stack-label);
-      order: 1;
-      font-size: var(--cinder-text-sm);
-      color: var(--cinder-text-default);
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__cell[data-cinder-controls]:not(
-        [data-cinder-controls='fit']
-      )[data-cinder-stack-label]::before {
-      content: attr(data-cinder-stack-label);
-      flex: 0 0 auto;
-      max-inline-size: 40%;
-      margin-inline-end: var(--cinder-space-2);
-      font-size: var(--cinder-text-sm);
-      color: var(--cinder-text-muted);
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__body
-      .cinder-table__cell[data-cinder-controls]:not(
-        [data-cinder-controls='fit']
-      )[data-cinder-stack-label]
-      > * {
-      flex: 1 1 0;
-      min-inline-size: 0;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-table__cell-text {
-      inline-size: auto;
-      max-inline-size: 100%;
-    }
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-data-table__group-row,
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-data-table__row-message,
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-data-table__footer,
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-data-table__footer
-      > tr,
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-data-table__group-cell,
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-data-table__row-message-cell,
-    .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-stack-form='control'],
-        :where(:not([data-cinder-stack-form])):is(
-          [data-cinder-fit]:has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
-          ),
-          :not([data-cinder-fit]):has(
-            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
-          )
-        )
-      )
-      .cinder-data-table__footer-cell {
-      display: block;
     }
   }
   @container cinder-table not (min-width: 640px) {
