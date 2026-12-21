@@ -54,6 +54,19 @@ function fallbackAdapters() {
   ]);
 }
 
+/** Selects and dispatches through one mock adapter per candidate registration, so invocations are measured. */
+async function drive(activityRequest: WorkerActivityRequest, current: WorkerEligibilitySnapshot) {
+  const adapters = new Map(
+    current.candidates.map(({ record }) => [record.registrationId, createMockAdapter()]),
+  );
+  const { selection } = await selectAndDispatch({
+    request: activityRequest,
+    adapters,
+    readSnapshot: () => current,
+  });
+  return { adapters, selection };
+}
+
 /** A grant-covered healthy second connection and Worker, with the requested connection in `status`. */
 function fallbackSnapshot(requested: Readonly<{ status: 'available' | 'offline' | 'exhausted' }>) {
   return snapshotOf({
@@ -76,9 +89,10 @@ function refusalOf(selection: ReturnType<typeof selectWorkerCandidate>): WorkerR
 }
 
 describe('selectWorkerCandidate', () => {
-  test('the fixture Worker is the baseline every refusal departs from', () => {
-    const selection = selectWorkerCandidate(request, snapshotOf());
-    log('baseline', `${selectionVerdict(selection)}; invocations 0`);
+  test('the fixture Worker is the baseline every refusal departs from', async () => {
+    const { adapters, selection } = await drive(request, snapshotOf());
+    log('baseline', `${selectionVerdict(selection)}; invocations ${invocationCount(adapters)}`);
+    expect(invocationCount(adapters)).toBe(1);
     expect(selection).toEqual({
       ok: true,
       operationId: 'operation-1',
@@ -189,7 +203,7 @@ describe('selectWorkerCandidate', () => {
     {
       name: 'a superseded Worker',
       snapshot: { candidates: [candidateOf(recordWith({ lifecycle: 'superseded' }))] },
-      expected: { outcome: 'unavailable', reason: 'worker_not_active' },
+      expected: { outcome: 'changed', reason: 'generation_changed' },
     },
     {
       name: 'a removed Worker',
@@ -225,7 +239,6 @@ describe('selectWorkerCandidate', () => {
     {
       name: 'an activity the Worker never claimed',
       request: { ...request, activity: 'refundCard' },
-      snapshot: { grant: { ...grant, activities: ['refundCard'] } },
       expected: { outcome: 'unavailable', reason: 'activity_not_accepted' },
     },
     {
@@ -285,10 +298,242 @@ describe('selectWorkerCandidate', () => {
     },
   ];
 
-  test.each(refusals)('refuses $name', ({ name, request: requestOverride, snapshot, expected }) => {
+  test.each(refusals)(
+    'refuses $name',
+    async ({ name, request: requestOverride, snapshot, expected }) => {
+      const current = snapshotOf(snapshot);
+      const { adapters, selection } = await drive(requestOverride ?? request, current);
+      log(name, `${selectionVerdict(selection)}; invocations ${invocationCount(adapters)}`);
+      expect(refusalOf(selection)).toEqual(expected);
+      expect(invocationCount(adapters)).toBe(0);
+    },
+  );
+
+  // Each pair holds at once on one Worker. A revocation or a replacement is never hidden.
+  const pairs: ReadonlyArray<
+    Readonly<{
+      name: string;
+      request?: WorkerActivityRequest;
+      snapshot: Partial<WorkerEligibilitySnapshot>;
+      expected: WorkerRefusal;
+    }>
+  > = [
+    {
+      name: 'a revoked grant and a stale heartbeat',
+      snapshot: { grant: { ...grant, revoked: true }, now: lastSeenAt + freshnessWindow + 1 },
+      expected: { outcome: 'revoked', reason: 'grant_revoked' },
+    },
+    {
+      name: 'a revoked grant and an unknown feature',
+      request: { ...request, requiredCapabilities: ['model-access', 'root-shell'] },
+      snapshot: { grant: { ...grant, revoked: true } },
+      expected: { outcome: 'revoked', reason: 'grant_revoked' },
+    },
+    {
+      name: 'a revoked connection and an unknown feature',
+      request: { ...request, requiredCapabilities: ['model-access', 'root-shell'] },
+      snapshot: { connections: [{ ...connections[0], status: 'revoked' }, connections[1]] },
+      expected: { outcome: 'revoked', reason: 'connection_revoked' },
+    },
+    {
+      name: 'disabled local permission and a stale heartbeat',
+      snapshot: {
+        candidates: [candidateOf(baseRecord, { localPermission: 'disabled' })],
+        now: lastSeenAt + freshnessWindow + 1,
+      },
+      expected: { outcome: 'revoked', reason: 'local_permission_disabled' },
+    },
+    {
+      name: 'disabled local permission and an unknown feature',
+      request: { ...request, requiredCapabilities: ['model-access', 'root-shell'] },
+      snapshot: { candidates: [candidateOf(baseRecord, { localPermission: 'disabled' })] },
+      expected: { outcome: 'revoked', reason: 'local_permission_disabled' },
+    },
+    {
+      name: 'disabled local permission and an offline connection',
+      snapshot: {
+        candidates: [candidateOf(baseRecord, { localPermission: 'disabled' })],
+        connections: [{ ...connections[0], status: 'offline' }, connections[1]],
+      },
+      expected: { outcome: 'revoked', reason: 'local_permission_disabled' },
+    },
+    {
+      name: 'a superseded record and a registered newer generation',
+      snapshot: {
+        candidates: [
+          candidateOf(recordWith({ lifecycle: 'superseded' })),
+          candidateOf(recordWith({ generation: 4, registrationId: 'registration-2' })),
+        ],
+      },
+      expected: { outcome: 'changed', reason: 'generation_changed' },
+    },
+    {
+      name: 'disabled local permission on a foreign record and a stale pinned one',
+      snapshot: {
+        candidates: [
+          candidateOf(recordWith({ scope: 'scope-other', registrationId: 'r-foreign' }), {
+            localPermission: 'disabled',
+          }),
+          candidateOf(recordWith({ lastSeenAt: lastSeenAt - freshnessWindow - 1 })),
+        ],
+      },
+      expected: { outcome: 'offline', reason: 'heartbeat_stale' },
+    },
+    {
+      name: 'a revoked grant and disabled local permission',
+      snapshot: {
+        grant: { ...grant, revoked: true },
+        candidates: [candidateOf(baseRecord, { localPermission: 'disabled' })],
+      },
+      expected: { outcome: 'revoked', reason: 'grant_revoked' },
+    },
+    {
+      name: 'an offline connection when no candidate is the pinned registration',
+      snapshot: {
+        connections: [{ ...connections[0], status: 'offline' }, connections[1]],
+        candidates: [candidateOf(recordWith({ scope: 'scope-other' }))],
+      },
+      expected: { outcome: 'offline', reason: 'connection_offline' },
+    },
+    {
+      name: 'a revoked grant with no candidates',
+      snapshot: { grant: { ...grant, revoked: true }, candidates: [] },
+      expected: { outcome: 'revoked', reason: 'grant_revoked' },
+    },
+    {
+      // A grant cannot name a feature outside the vocabulary, so it is not "missing" from it.
+      name: 'an unknown feature with an otherwise complete grant',
+      request: { ...request, requiredCapabilities: ['root-shell'] },
+      snapshot: {},
+      expected: { outcome: 'unavailable', reason: 'unknown_feature' },
+    },
+    {
+      name: 'a connection from another scope with the same identifier in the grant',
+      snapshot: {
+        grant: { ...grant, connections: [{ scope: 'scope-other', id: modelConnection.id }] },
+      },
+      expected: { outcome: 'revoked', reason: 'grant_connection_missing' },
+    },
+    {
+      name: 'a verified connection from another scope with the same identifier',
+      snapshot: {
+        candidates: [
+          candidateOf(
+            acceptedWith({
+              verifiedConnections: [{ scope: 'scope-other', id: modelConnection.id }],
+            }),
+          ),
+        ],
+      },
+      expected: { outcome: 'unavailable', reason: 'connection_not_verified' },
+    },
+    {
+      name: 'a grant for a different capability only',
+      snapshot: { grant: { ...grant, capabilities: ['harness-access'] } },
+      expected: { outcome: 'revoked', reason: 'grant_capability_missing' },
+    },
+    {
+      name: 'a grant covering one of two required capabilities',
+      request: { ...request, requiredCapabilities: ['model-access', 'cancellation'] },
+      snapshot: {},
+      expected: { outcome: 'revoked', reason: 'grant_capability_missing' },
+    },
+    {
+      name: 'a Worker granted one of two required capabilities',
+      request: { ...request, requiredCapabilities: ['model-access', 'cancellation'] },
+      snapshot: { grant: { ...grant, capabilities: ['model-access', 'cancellation'] } },
+      expected: { outcome: 'unavailable', reason: 'capability_unavailable' },
+    },
+  ];
+
+  test.each(pairs)('reports $name', ({ request: requestOverride, snapshot, expected }) => {
     const selection = selectWorkerCandidate(requestOverride ?? request, snapshotOf(snapshot));
-    log(name, `${selectionVerdict(selection)}; invocations 0`);
     expect(refusalOf(selection)).toEqual(expected);
+  });
+
+  test('ranks by the accepted concurrency, not the claimed one', () => {
+    const claimsMore = recordWith({
+      workerId: 'worker-a',
+      registrationId: 'r-a',
+      claims: { ...baseRecord.claims, concurrency: 20 },
+    });
+    const acceptedMore = recordWith({
+      workerId: 'worker-b',
+      registrationId: 'r-b',
+      accepted: { ...baseRecord.accepted, concurrency: 10 },
+    });
+    const selection = selectWorkerCandidate(
+      request,
+      snapshotOf({ candidates: [candidateOf(claimsMore), candidateOf(acceptedMore)] }),
+    );
+    expect(selection.ok && selection.selected.workerId).toBe('worker-b');
+  });
+
+  // Each of these hides a field from a copy of the request while a plain read still sees it.
+  const disguised: ReadonlyArray<readonly [string, () => WorkerActivityRequest]> = [
+    [
+      'the connection on the prototype',
+      () => {
+        const { connection, ...own } = request;
+        return Object.assign(Object.create({ connection }) as object, own);
+      },
+    ],
+    [
+      'a nested reference on the prototype',
+      () => ({
+        ...request,
+        connection: Object.assign(Object.create({ reference: modelConnection }) as object, {
+          revision: 7,
+        }) as NonNullable<WorkerActivityRequest['connection']>,
+      }),
+    ],
+    [
+      'a non-enumerable connection',
+      () =>
+        Object.defineProperty({ ...request }, 'connection', {
+          value: request.connection,
+          enumerable: false,
+        }),
+    ],
+    [
+      'an accessor',
+      () =>
+        Object.defineProperty({ ...request }, 'activity', {
+          get: () => 'sendEmail',
+          enumerable: true,
+        }),
+    ],
+  ];
+
+  test.each(disguised)('refuses a request with %s on every path', async (name, build) => {
+    const offline = snapshotOf({
+      connections: [{ ...connections[0], status: 'offline' }, connections[1]],
+    });
+    for (const current of [offline, snapshotOf()]) {
+      const expected = { outcome: 'unavailable', reason: 'unsafe_request' } as const;
+      expect(refusalOf(selectWorkerCandidate(build(), current))).toEqual(expected);
+      const identity = {
+        workerId: 'worker-weft-1',
+        registrationId: 'registration-1',
+        generation: 3,
+      };
+      expect(recheckWorkerCandidate(build(), identity, current)).toEqual({
+        ok: false,
+        ...expected,
+      });
+      const mock = createMockAdapter();
+      const result = await dispatchWorkerActivity({
+        adapter: mock.adapter,
+        request: build(),
+        attempt,
+        selected: identity,
+        readSnapshot: () => current,
+        signal: new AbortController().signal,
+      });
+      log(name, `refused ${expected.reason}; invocations ${mock.calls.length}`);
+      expect(result).toEqual({ dispatched: false, ...expected });
+      expect(mock.calls).toHaveLength(0);
+    }
   });
 
   test('accepts the exact freshness deadline and the last free slot', () => {
@@ -368,10 +613,12 @@ describe('selectWorkerCandidate', () => {
       ],
     ];
 
-    test('only the current, authorized and matching Worker qualifies', () => {
+    test('only the current, authorized and matching Worker qualifies', async () => {
       const candidates = [...bad.map(([, record]) => candidateOf(record)), candidateOf(good)];
-      const selection = selectWorkerCandidate(request, snapshotOf({ candidates }));
-      log('several', `${selectionVerdict(selection)}; invocations 0`);
+      const { adapters, selection } = await drive(request, snapshotOf({ candidates }));
+      log('several', `${selectionVerdict(selection)}; invocations ${invocationCount(adapters)}`);
+      expect(invocationCount(adapters)).toBe(1);
+      expect(adapters.get('registration-good')?.calls).toHaveLength(1);
       expect(selection.ok && selection.selected.workerId).toBe('worker-good');
       expect(selection.decisions.filter((decision) => decision.eligible)).toHaveLength(1);
       expect(
@@ -659,7 +906,12 @@ describe('dispatchWorkerActivity', () => {
     {
       name: 'the same registration is superseded',
       next: { candidates: [candidateOf(recordWith({ lifecycle: 'superseded' }))] },
-      expected: { outcome: 'unavailable', reason: 'worker_not_active' },
+      expected: { outcome: 'changed', reason: 'generation_changed' },
+    },
+    {
+      name: 'the Worker starts draining',
+      next: { candidates: [candidateOf(recordWith({ lifecycle: 'draining' }))] },
+      expected: { outcome: 'unavailable', reason: 'worker_draining' },
     },
   ];
 
@@ -716,8 +968,8 @@ describe('dispatchWorkerActivity', () => {
     );
     expect(result).toEqual({
       dispatched: false,
-      outcome: 'unavailable',
-      reason: 'worker_not_active',
+      outcome: 'changed',
+      reason: 'generation_changed',
     });
     expect(invocationCount(adapters)).toBe(0);
     // The other Worker does qualify if asked afresh; it is just not the one that was authorized.
@@ -823,6 +1075,85 @@ describe('dispatchWorkerActivity', () => {
     hold.release();
     expect(await dispatching).toEqual({ dispatched: true });
     expect(mock.calls).toHaveLength(1);
+  });
+});
+
+describe('a running attempt', () => {
+  const selected = { workerId: 'worker-weft-1', registrationId: 'registration-1', generation: 3 };
+  const oneSlot = acceptedWith({ concurrency: 1 });
+
+  /** Dispatches into a held `start`, then asks the running attempt's authority against `later`. */
+  async function authorityDuring(later: WorkerEligibilitySnapshot) {
+    const mock = createMockAdapter();
+    const hold = mock.holdStart();
+    let current = snapshotOf({ candidates: [candidateOf(oneSlot)] });
+    const dispatching = dispatchWorkerActivity({
+      adapter: mock.adapter,
+      request,
+      attempt,
+      selected,
+      readSnapshot: () => current,
+      signal: new AbortController().signal,
+    });
+    current = later;
+    const check = mock.contexts[0]!.currentAuthority();
+    hold.release();
+    await dispatching;
+    return check;
+  }
+
+  const draining = recordWith({
+    lifecycle: 'draining',
+    accepted: { ...baseRecord.accepted, concurrency: 1 },
+  });
+
+  test.each([
+    ['its own slot fills the Worker', candidateOf(oneSlot, { inFlight: 1 })],
+    ['the Worker drains', candidateOf(draining)],
+    ['the Worker is full and draining', candidateOf(draining, { inFlight: 1 })],
+  ])('keeps its authority when %s', async (_name, candidate) => {
+    expect(await authorityDuring(snapshotOf({ candidates: [candidate] }))).toEqual({ ok: true });
+  });
+
+  const running = candidateOf(draining, { inFlight: 1 });
+  const withdrawals: ReadonlyArray<
+    readonly [string, Partial<WorkerEligibilitySnapshot>, WorkerRefusal]
+  > = [
+    [
+      'the grant is revoked',
+      { grant: { ...grant, revoked: true } },
+      { outcome: 'revoked', reason: 'grant_revoked' },
+    ],
+    [
+      'local permission is disabled',
+      { candidates: [{ ...running, localPermission: 'disabled' }] },
+      { outcome: 'revoked', reason: 'local_permission_disabled' },
+    ],
+    [
+      'the grant moves to another scope',
+      { grant: { ...grant, scope: 'scope-other' } },
+      { outcome: 'revoked', reason: 'grant_scope_mismatch' },
+    ],
+    [
+      'the connection revision changes',
+      { connections: [{ ...connections[0], revision: 8 }, connections[1]] },
+      { outcome: 'changed', reason: 'connection_revision_changed' },
+    ],
+    [
+      'the connection is revoked',
+      { connections: [{ ...connections[0], status: 'revoked' }, connections[1]] },
+      { outcome: 'revoked', reason: 'connection_revoked' },
+    ],
+    [
+      'the registration is superseded',
+      { candidates: [candidateOf(recordWith({ lifecycle: 'superseded' }))] },
+      { outcome: 'changed', reason: 'generation_changed' },
+    ],
+  ];
+
+  test.each(withdrawals)('is refused when %s', async (_name, later, expected) => {
+    const check = await authorityDuring(snapshotOf({ candidates: [running], ...later }));
+    expect(check).toEqual({ ok: false, ...expected });
   });
 });
 

@@ -36,6 +36,7 @@ export type {
   WorkerContractParseResult,
 } from './worker-contract-parse.ts';
 export * from './worker-contract-schemas.ts';
+export * from './worker-eligibility-types.ts';
 export * from './worker-eligibility.ts';
 export * from './worker-engine-adapter.ts';
 export * from './worker-session-checks.ts';

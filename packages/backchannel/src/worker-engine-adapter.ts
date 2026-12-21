@@ -1,13 +1,14 @@
 import type { WorkerHeartbeat, WorkerRegistrationRequest } from './worker-contract-schemas.ts';
-import {
-  recheckWorkerCandidate,
-  type WorkerActivityAttempt,
-  type WorkerActivityRequest,
-  type WorkerAuthorityCheck,
-  type WorkerCandidateIdentity,
-  type WorkerEligibilitySnapshot,
-  type WorkerRefusal,
-} from './worker-eligibility.ts';
+import type {
+  WorkerActivityAttempt,
+  WorkerActivityRequest,
+  WorkerAuthorityCheck,
+  WorkerCandidateIdentity,
+  WorkerEligibilitySnapshot,
+  WorkerRefusal,
+} from './worker-eligibility-types.ts';
+import { recheckRunningWorkerCandidate, recheckWorkerCandidate } from './worker-eligibility.ts';
+import { readOwnActivityRequest } from './worker-request-snapshot.ts';
 
 /**
  * The engine side of the Worker contract: the minimal adapter a Weft worker or a Temporal Activity
@@ -79,12 +80,15 @@ export async function dispatchWorkerActivity(
 ): Promise<WorkerDispatchResult> {
   const { adapter, attempt, readSnapshot, signal } = input;
   // Copied before the first await, so a caller cannot change what is re-authorized afterwards.
-  const request = structuredClone(input.request);
+  const request = readOwnActivityRequest(input.request);
+  if (request === undefined) {
+    return { dispatched: false, outcome: 'unavailable', reason: 'unsafe_request' };
+  }
   const selected = structuredClone(input.selected);
-  const currentAuthority = (): WorkerAuthorityCheck =>
-    recheckWorkerCandidate(request, selected, readSnapshot());
-  const check = currentAuthority();
+  const check = recheckWorkerCandidate(request, selected, readSnapshot());
   if (!check.ok) return { dispatched: false, outcome: check.outcome, reason: check.reason };
+  const currentAuthority = (): WorkerAuthorityCheck =>
+    recheckRunningWorkerCandidate(request, selected, readSnapshot());
   await adapter.start(request, attempt, { signal, currentAuthority });
   return { dispatched: true };
 }

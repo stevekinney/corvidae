@@ -54,7 +54,8 @@ export const grant = {
   principal: 'principal-1',
   scope: 'scope-main',
   revoked: false,
-  activities: ['sendEmail', 'chargeCard'],
+  // `refundCard` is granted but no Worker claims it.
+  activities: ['sendEmail', 'chargeCard', 'refundCard'],
   capabilities: ['model-access'],
   connections: [modelConnection, otherConnection],
   billingIntents: ['billing-intent-1', 'billing-intent-2'],
