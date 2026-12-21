@@ -132,7 +132,7 @@ export async function collectionProofFast(
     if (proof.proofHash !== createHash('sha256').update(JSON.stringify(content)).digest('hex'))
       return false;
     const names = new Set<string>();
-    const resolvePath = createDiscoveryResolver(root);
+    const resolver = createDiscoveryResolver(root);
     const paths: string[] = [];
     for (const entry of proof.files) {
       if (
@@ -144,7 +144,7 @@ export async function collectionProofFast(
         names.has(entry.path)
       )
         return false;
-      const resolved = resolvePath(entry.path);
+      const resolved = resolver.lookup(entry.path);
       if (!resolved.exists) return false;
       paths.push(resolved.path);
       names.add(entry.path);
@@ -159,7 +159,7 @@ export async function collectionProofFast(
       }
     });
     const [membership] = await Promise.all([
-      producerDiscoveryFresh(root, proof.discovery, roots, resolvePath),
+      producerDiscoveryFresh(root, proof.discovery, roots, resolver),
       Promise.all(readers),
     ]);
     return membership && text === readFileSync(path, 'utf8');

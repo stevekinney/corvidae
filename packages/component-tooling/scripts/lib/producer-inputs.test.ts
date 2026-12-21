@@ -4,9 +4,9 @@ import { dirname, join } from 'node:path';
 import {
   componentProducerInputs,
   createDiscoveryResolver,
-  discoveryPath,
   metadataOutputs,
   producerDiscovery,
+  producerDiscoveryFresh,
   tokenProducerInputs,
 } from './producer-inputs.ts';
 import { createProducerSnapshot } from './producer-receipt.ts';
@@ -25,22 +25,63 @@ test('cached discovery rejects symlink ancestors and observes absent paths', () 
   mkdirSync(join(root, 'nested'));
   writeFileSync(join(root, 'nested/file'), 'content');
   symlinkSync(join(root, 'nested'), join(root, 'link'));
-  const resolvePath = createDiscoveryResolver(root);
-  expect(resolvePath('nested/file')).toEqual({ path: join(root, 'nested/file'), exists: true });
-  expect(resolvePath('nested/missing/child')).toEqual({
-    path: join(root, 'nested/missing/child'),
-    exists: false,
-  });
-  expect(() => resolvePath('link/file')).toThrow();
-  expect(() => resolvePath('../outside')).toThrow();
+  const { lookup } = createDiscoveryResolver(root);
+  expect(lookup('nested/file').exists).toBe(true);
+  expect(lookup('nested/missing/child').exists).toBe(false);
+  expect(() => lookup('link/file')).toThrow();
+  expect(() => lookup('../outside')).toThrow();
 });
 
 test('discovery paths cannot escape through a symlink or traversal', () => {
   const root = mkdtempSync(join(scratch, 'boundary-'));
   directories.push(root);
   symlinkSync(scratch, join(root, 'outside'));
-  expect(() => discoveryPath(root, '../outside')).toThrow();
-  expect(() => discoveryPath(root, 'outside')).toThrow();
+  const { lookup } = createDiscoveryResolver(root);
+  expect(() => lookup('../outside')).toThrow();
+  expect(() => lookup('outside')).toThrow();
+});
+
+test('discovery detects recursive membership and optional path changes', async () => {
+  const root = mkdtempSync(join(scratch, 'membership-'));
+  directories.push(root);
+  const source = join(root, 'source');
+  mkdirSync(source);
+  writeFileSync(join(source, 'original'), 'content');
+  const snapshot = createProducerSnapshot();
+  snapshot.directories.set(source, [join(source, 'original')]);
+  snapshot.optionalPaths.set(join(root, 'optional'), false);
+  const discovery = producerDiscovery(root, snapshot);
+  const fresh = () => producerDiscoveryFresh(root, discovery, {});
+  expect(await fresh()).toBe(true);
+  mkdirSync(join(source, 'node_modules'));
+  writeFileSync(join(source, 'node_modules/ignored'), 'ignored');
+  expect(await fresh()).toBe(true);
+  mkdirSync(join(source, 'new'));
+  expect(await fresh()).toBe(true);
+  writeFileSync(join(source, 'new/member'), 'new');
+  expect(await fresh()).toBe(false);
+  rmSync(join(source, 'new'), { recursive: true });
+  writeFileSync(join(root, 'optional'), 'created');
+  expect(await fresh()).toBe(false);
+  rmSync(join(root, 'optional'));
+  symlinkSync(join(root, 'source/original'), join(source, 'link'));
+  expect(await fresh()).toBe(false);
+  rmSync(join(source, 'link'));
+  rmSync(join(source, 'original'));
+  expect(await fresh()).toBe(false);
+});
+
+test('metadata discovery includes top-level directories even when empty', async () => {
+  const root = mkdtempSync(join(scratch, 'metadata-'));
+  directories.push(root);
+  const metadata = join(root, 'package/.metadata');
+  mkdirSync(metadata, { recursive: true });
+  const snapshot = createProducerSnapshot();
+  snapshot.directories.set(metadata, []);
+  const discovery = producerDiscovery(root, snapshot);
+  expect(await producerDiscoveryFresh(root, discovery, {})).toBe(true);
+  mkdirSync(join(metadata, 'new'));
+  expect(await producerDiscoveryFresh(root, discovery, {})).toBe(false);
 });
 
 test('discovery records absent paths, directory membership and roots portably', () => {
