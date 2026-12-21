@@ -1498,7 +1498,6 @@
 ["files","components/editor/src/lib/components/review-editor/examples/scroll-and-sidebar.example.svelte","components/editor/src/lib/components/review-editor/examples/scroll-and-sidebar.example.svelte"]
 ["files","components/editor/src/lib/components/review-editor/examples/with-comments-readonly.example.svelte","components/editor/src/lib/components/review-editor/examples/with-comments-readonly.example.svelte"]
 ["files","components/editor/src/lib/components/review-editor/examples/with-comments.example.svelte","components/editor/src/lib/components/review-editor/examples/with-comments.example.svelte"]
-["files","components/editor/src/lib/session/fixtures.ts","components/editor/src/lib/session/fixtures.ts"]
 ["files","components/select/src/test/fixtures/form-field-select-fixture.svelte","components/select/src/test/fixtures/form-field-select-fixture.svelte"]
 ["files","components/side-navigation/src/test/fixtures/side-navigation-item-type-test.svelte","components/side-navigation/src/test/fixtures/side-navigation-item-type-test.svelte"]
 ["files","components/side-navigation/src/test/fixtures/side-navigation-type-test.svelte","components/side-navigation/src/test/fixtures/side-navigation-type-test.svelte"]

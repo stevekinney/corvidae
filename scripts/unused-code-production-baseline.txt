@@ -2526,7 +2526,6 @@
 ["files","components/editor/src/lib/editor/template-completion-test-utilities.ts","components/editor/src/lib/editor/template-completion-test-utilities.ts"]
 ["files","components/editor/src/lib/export/diff-review-export-fixtures.ts","components/editor/src/lib/export/diff-review-export-fixtures.ts"]
 ["files","components/editor/src/lib/index.ts","components/editor/src/lib/index.ts"]
-["files","components/editor/src/lib/session/fixtures.ts","components/editor/src/lib/session/fixtures.ts"]
 ["files","components/editor/src/lib/session/persistence-test-support.ts","components/editor/src/lib/session/persistence-test-support.ts"]
 ["files","components/editor/src/lib/test/fake-clock.ts","components/editor/src/lib/test/fake-clock.ts"]
 ["files","components/editor/src/lib/test/svelte-ast.ts","components/editor/src/lib/test/svelte-ast.ts"]
