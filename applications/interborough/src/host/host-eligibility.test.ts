@@ -6,6 +6,7 @@
  */
 import type { CredentialStore } from '@lostgradient/chatgpt-sign-in';
 import type {
+  AdmissionReason,
   ExecutionEnvironment,
   ModelConnection,
   ProviderCapability,
@@ -104,7 +105,7 @@ type Cell = {
   readonly restriction?: ProviderRestriction;
   readonly expected: SafeExplanation | 'eligible';
   /** The exact reason of a denial: two guards that share an explanation must not hide each other. */
-  readonly reason?: string;
+  readonly reason?: AdmissionReason | 'deployment';
 };
 
 const INSTALLED = { environment: 'user-installation', localCredentialStorage: true } as const;
@@ -345,10 +346,13 @@ describe('the evaluated matrix', () => {
         `${cell.name} | ${cell.environment ?? 'unconfirmed'} | ${cell.workload ?? 'direct'} | ${verdict} | gate ${result.gate.ok ? 'ran' : 'denied'} | provider calls ${result.providerCalls}`,
       );
       expect(verdict).toBe(cell.expected);
-      if (!result.decision.eligible) {
-        expect(String(result.decision.reason)).toBe(cell.reason ?? '');
+      // A denied cell names its exact reason, so two guards behind one explanation stay apart.
+      expect(cell.expected === 'eligible' || cell.reason !== undefined).toBe(true);
+      if (!result.decision.eligible && cell.reason !== undefined) {
+        expect(result.decision.reason).toBe(cell.reason);
       }
-      if (!result.gate.ok) expect(String(result.gate.reason)).toBe(cell.reason ?? '');
+      if (!result.gate.ok && cell.reason !== undefined)
+        expect(result.gate.reason).toBe(cell.reason);
       // The list and the gate agree, and a refusal made no provider call.
       expect(result.gate.ok).toBe(result.decision.eligible);
       expect(result.providerCalls).toBe(result.decision.eligible ? 1 : 0);
