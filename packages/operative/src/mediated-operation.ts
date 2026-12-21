@@ -54,9 +54,11 @@ const action = z.strictObject({
 
 /**
  * The connection routing an exact action is approved for. Every field is an opaque identifier the
- * host assigns: the shapes match the resolved connection and admission records of
- * `@lostgradient/model-connections` structurally, so this package takes no dependency on it and no
- * provider SDK. The record holds no credential, token or prompt.
+ * host assigns and maps from its own records. For example, a host may take `connectionId` and
+ * `connectionRevision` from a resolved `@lostgradient/model-connections` connection's `id` and
+ * `revision`; the funding, billing, scope, permission and authority fields have no counterpart there
+ * and are the host's own. This package takes no dependency on that package or on a provider SDK.
+ * The record holds no credential, token or prompt.
  */
 export type MediatedRouting = z.infer<typeof routing>;
 
@@ -175,7 +177,7 @@ export function createMediatedOperation<Result>(options: MediatedOperationOption
   async function routingIsCurrent(proposed: MediatedAction): Promise<boolean> {
     if (proposed.routing === undefined) return true;
     if (resolveRouting === undefined) return false;
-    const current = await resolveRouting(action.parse(structuredClone(proposed)));
+    const current = await resolveRouting(action.parse(proposed));
     if (current === null) return false;
     if (!routing.safeParse(current).success) return false;
     return describeProtectedTarget(current) === describeProtectedTarget(proposed.routing);
@@ -226,8 +228,8 @@ export function createMediatedOperation<Result>(options: MediatedOperationOption
     if (signal?.aborted) return { outcome: 'refused', reason: 'canceled' };
     if ((await currentApproval(proposed, digest)) === null)
       return { outcome: 'refused', reason: 'approval' };
+    // `budget.reserve` refuses an aborted signal itself, before it commits anything.
     if (!(await routingIsCurrent(proposed))) return { outcome: 'refused', reason: 'authority' };
-    if (signal?.aborted) return { outcome: 'refused', reason: 'canceled' };
     const reservation = await budget.reserve(exactRequest, signal);
     if (reservation.outcome === 'refused') return reservation;
     const { receipt } = reservation;

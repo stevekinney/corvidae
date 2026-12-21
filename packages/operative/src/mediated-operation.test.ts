@@ -569,7 +569,156 @@ test('persisted rows, receipts and outcomes hold no parameters, token or prompt'
     stored.push(key, new TextDecoder().decode(value));
   }
   expect(stored.length).toBeGreaterThan(0);
-  const everything = stored.join('\n') + JSON.stringify(outcomes);
+  // A held outcome: the host withdraws the connection after the reservation commits.
+  using heldFixture = database();
+  using heldStorage = new BunSQLiteStorage(heldFixture.path);
+  let reads = 0;
+  const heldOperate = createMediatedOperation({
+    budget: budgetFor(heldStorage),
+    now: () => 10,
+    ...owner(bound),
+    resolveRouting: async () => (++reads === 1 ? exampleMediatedRouting() : null),
+    dispatch: async () => 'done',
+  });
+  const held = await heldOperate(bound, reservation('p'));
+  expect(held).toMatchObject({ outcome: 'held', reason: 'authority' });
+  for await (const [key, value] of heldStorage.scan('')) {
+    stored.push(key, new TextDecoder().decode(value));
+  }
+  // Thrown diagnostics from the parsers and from validation of a malformed action.
+  const diagnostics: string[] = [];
+  const capture = (run: () => unknown) => {
+    try {
+      run();
+    } catch (error) {
+      diagnostics.push(String(error), JSON.stringify(error, Object.getOwnPropertyNames(error)));
+    }
+  };
+  const routing = exampleMediatedRouting();
+  capture(() => parseProtectedTarget(JSON.stringify(['operative.mediated-target', 2, sentinel])));
+  capture(() => parseProtectedTarget(sentinel));
+  capture(() => describeProtectedTarget({ ...routing, connectionRevision: sentinel } as never));
+  capture(() =>
+    describeProtectedTarget({ ...routing, connectionId: sentinel, extra: sentinel } as never),
+  );
+  capture(() =>
+    digestMediatedAction({ ...bound, model: 7, parameters: 7, token: sentinel } as never),
+  );
+  const rejected = await operate(
+    { ...bound, approvalId: 7, token: sentinel } as never,
+    reservation('z'),
+  ).catch((error: unknown) => error);
+  expect(rejected).toBeInstanceOf(Error);
+  diagnostics.push(
+    String(rejected),
+    JSON.stringify(rejected, Object.getOwnPropertyNames(rejected as Error)),
+  );
+  expect(diagnostics.length).toBeGreaterThanOrEqual(12);
+  const everything = [...stored, ...diagnostics].join('\n') + JSON.stringify([outcomes, held]);
   for (const forbidden of ['sk-sentinel-token', 'PROMPT-SENTINEL', 'secret', 'connection/personal'])
     expect(everything).not.toContain(forbidden);
+});
+
+test('cancellation during the last routing read after the approval is spent never invokes', async () => {
+  using fixture = database();
+  using storage = new BunSQLiteStorage(fixture.path);
+  const bound = exampleMediatedAction('payment');
+  const gate = newGate();
+  let reads = 0;
+  let invocations = 0;
+  const operate = createMediatedOperation({
+    budget: budgetFor(storage),
+    now: () => 10,
+    ...owner(bound),
+    resolveRouting: async () => {
+      if (++reads === 3) {
+        gate.reached.resolve();
+        await gate.release.promise;
+      }
+      return exampleMediatedRouting();
+    },
+    dispatch: async () => ++invocations,
+  });
+  const abort = new AbortController();
+  const attempt = operate(bound, reservation('p'), abort.signal);
+  await gate.reached.promise;
+  abort.abort('canceled');
+  gate.release.resolve();
+  expect(await attempt).toMatchObject({
+    outcome: 'held',
+    reason: 'canceled',
+    receipt: { state: 'reserved' },
+  });
+  expect({ reads, invocations }).toEqual({ reads: 3, invocations: 0 });
+  expect(await allocated(storage)).toBe('5');
+});
+
+test('cancellation during the first routing read refuses before any reservation', async () => {
+  using fixture = database();
+  using storage = new BunSQLiteStorage(fixture.path);
+  const bound = exampleMediatedAction('payment');
+  const gate = newGate();
+  let invocations = 0;
+  const operate = createMediatedOperation({
+    budget: budgetFor(storage),
+    now: () => 10,
+    ...owner(bound),
+    resolveRouting: async () => {
+      gate.reached.resolve();
+      await gate.release.promise;
+      return exampleMediatedRouting();
+    },
+    dispatch: async () => ++invocations,
+  });
+  const abort = new AbortController();
+  const attempt = operate(bound, reservation('p'), abort.signal);
+  await gate.reached.promise;
+  abort.abort('canceled');
+  gate.release.resolve();
+  expect(await attempt).toEqual({ outcome: 'refused', reason: 'canceled' });
+  expect(invocations).toBe(0);
+  expect(await allocated(storage)).toBe('0');
+});
+
+test('an action whose fields are only inherited carries no routing, at the entry and in the description', async () => {
+  using fixture = database();
+  using storage = new BunSQLiteStorage(fixture.path);
+  const legacy = exampleMediatedAction('payment', { routing: undefined });
+  const dispatched: MediatedAction[] = [];
+  const operate = createMediatedOperation({
+    budget: budgetFor(storage),
+    now: () => 10,
+    ...owner(legacy),
+    resolveRouting: async () => null,
+    dispatch: async (proposed) => dispatched.push(proposed),
+  });
+  const own = Object.fromEntries(Object.entries(legacy).filter(([key]) => key !== 'routing'));
+  const inherited = Object.assign(
+    Object.create({ routing: exampleMediatedRouting() }),
+    own,
+  ) as MediatedAction;
+  expect(await operate(inherited, reservation('p'))).toMatchObject({ outcome: 'dispatched' });
+  expect(dispatched).toEqual([legacy]);
+  // A routing whose fields live on the prototype describes nothing.
+  expect(() => describeProtectedTarget(Object.create(exampleMediatedRouting()))).toThrow();
+});
+
+test('a host that mutates the action it is handed changes nothing that is dispatched', async () => {
+  using fixture = database();
+  using storage = new BunSQLiteStorage(fixture.path);
+  const bound = exampleMediatedAction('payment');
+  const dispatched: MediatedAction[] = [];
+  const operate = createMediatedOperation({
+    budget: budgetFor(storage),
+    now: () => 10,
+    ...owner(bound),
+    resolveRouting: async (handed) => {
+      handed.routing!.connectionId = 'connection/tampered';
+      handed.parameters = 'tampered';
+      return exampleMediatedRouting();
+    },
+    dispatch: async (proposed) => dispatched.push(proposed),
+  });
+  expect(await operate(bound, reservation('p'))).toMatchObject({ outcome: 'dispatched' });
+  expect(dispatched).toEqual([bound]);
 });
