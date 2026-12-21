@@ -1019,7 +1019,7 @@ import {
   createTestConversation,
   createTestConversationEnvironment,
   createTestInstructionContext,
-} from 'conversationalist';
+} from 'conversationalist/testing';
 
 // Deterministic clock + ID generator—no random values in snapshots.
 // `now` returns an ISO string; `identifiers` supplies the deterministic id sequence.

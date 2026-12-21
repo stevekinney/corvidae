@@ -28,8 +28,11 @@ import type { FaultPlan, FiredFault } from './fault-plan';
 
 /** One scripted double's recorded outcome (AB-92 AC8), matched field for field. */
 export interface ScriptedOutcome {
+  /** Boundary that produced the outcome. */
   readonly boundary: string;
+  /** Outcome's sequence number. */
   readonly sequenceNumber: number;
+  /** Recorded outcome. */
   readonly outcome: unknown;
 }
 
@@ -52,20 +55,31 @@ export type ReproductionCleanupReport = CleanupAcknowledgement | DeferredDrainRe
  * union instead (see the module doc above).
  */
 export interface ReproductionArtifact<TCleanupReport = ReproductionCleanupReport> {
+  /** Source revision used by the run. */
   readonly sourceRevision: string;
+  /** Versions of packages involved in the run. */
   readonly packageVersions: Readonly<Record<string, string>>;
+  /** Model and provider selected for the run. */
   readonly effectiveModel: {
     readonly provider: string;
     readonly model: string;
     readonly effort?: string | undefined;
   };
+  /** Initial clock time used for replay. */
   readonly clockOrigin: string;
+  /** Seed used for generated identifiers. */
   readonly identifierSeed: string;
+  /** Seed used for random choices. */
   readonly randomSeed: string;
+  /** Scripted outcomes supplied during the run. */
   readonly scriptedOutcomes: readonly ScriptedOutcome[];
+  /** Faults that fired during the run. */
   readonly firedFaults: readonly FiredFault[];
+  /** Recorded causal operations. */
   readonly causalTrace: readonly CausalTraceEntry[];
+  /** Result recorded when the run ended. */
   readonly terminalResult: unknown;
+  /** Report of cleanup after the run. */
   readonly cleanupReport: TCleanupReport;
 }
 
@@ -315,9 +329,13 @@ const BASELINE_FAULT_PLAN: FaultPlan = [
   },
 ];
 
+/** Observations produced by replaying the fixed baseline case. */
 export interface BaselineReplayResult {
+  /** Recorded causal operations. */
   readonly causalTrace: readonly CausalTraceEntry[];
+  /** Faults triggered during the case. */
   readonly firedFaults: readonly FiredFault[];
+  /** The case's terminal result. */
   readonly terminalResult: unknown;
 }
 

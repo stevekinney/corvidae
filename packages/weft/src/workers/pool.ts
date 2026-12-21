@@ -42,6 +42,7 @@ export type CreateWorker = (
   options?: WorkerOptions & { smol?: boolean },
 ) => WorkerLike;
 
+/** Worker pool capacity and host-provided worker construction. */
 export interface WorkerPoolOptions {
   concurrency: number;
   workerUrl: string | URL;

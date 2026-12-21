@@ -3,6 +3,7 @@ import { unexpectedJsonRouteFailure } from './json-route-failure.ts';
 
 type Refuse = (request: Request) => Response | undefined;
 
+/** Create host routes for Codex status, installation, and models. */
 export function codexRoutes(
   codex: Pick<ReturnType<typeof createCodexHost>, 'status' | 'install' | 'modelChoices'>,
   refuse: Refuse,

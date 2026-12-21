@@ -931,6 +931,7 @@ export interface AgentFileDefinition {
   readonly name: string;
   readonly description: string | null;
   readonly model: string;
+  /** Codex runtime options configured by the agent file. */
   readonly codex?: CodexAgentFileOptions;
   /**
    * The models a session of the agent may be switched to (COR-1559), each `<provider>/<name>` as
@@ -1059,6 +1060,7 @@ export interface AgentFileDefinitionInput {
   readonly name?: string | undefined;
   readonly description?: string | null | undefined;
   readonly model: string;
+  /** Codex runtime options supplied for the agent file. */
   readonly codex?: CodexAgentFileOptions | null | undefined;
   /** See {@link AgentFileDefinition.models}. Omitting it on an update removes it, as for `tools`. */
   readonly models?: readonly string[] | undefined;

@@ -23,6 +23,7 @@ export interface TypesafeJevOptions {
 
 /** The slice of `@tanstack/ai` and `@tanstack/ai-typesafe` that {@link typesafeJev} calls. */
 export interface TypesafePeers {
+  /** Evaluate the supplied questions against the state. */
   readonly decide: (options: {
     adapter: unknown;
     state: string;
@@ -30,9 +31,13 @@ export interface TypesafePeers {
     abortSignal?: AbortSignal;
     debug?: boolean;
   }) => Promise<Record<string, unknown>>;
+  /** Define a boolean question. */
   readonly boolean: (options: { instructions: string }) => unknown;
+  /** Define a question with named choices. */
   readonly choice: (options: { instructions: string; options: Record<string, string> }) => unknown;
+  /** Define a scored question with ordered levels. */
   readonly score: (options: { instructions: string; levels: readonly string[] }) => unknown;
+  /** Construct the Typesafe model adapter. */
   readonly createTypesafeDecider: (
     model: string,
     apiKey: string,

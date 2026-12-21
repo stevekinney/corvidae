@@ -22,9 +22,13 @@ import type { EventRecorder } from './event-recorder';
 
 /** A barrier's current arrival/release counts, and whether an arrival is currently blocked. */
 export interface BarrierState {
+  /** Barrier name. */
   readonly name: string;
+  /** Number of arrivals recorded. */
   readonly arrivals: number;
+  /** Number of arrivals released. */
   readonly released: number;
+  /** Whether an arrival remains blocked. */
   readonly pending: boolean;
 }
 

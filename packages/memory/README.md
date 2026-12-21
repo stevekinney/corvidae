@@ -69,11 +69,14 @@ The storage contract is intentionally lower-level than the public memory API. Ba
 
 ## Quick Start
 
-`createMemory()` needs two things: an **embedder** (an `Embedder`—`(texts: string[]) => number[][] | Promise<number[][]>`, mapping a batch of strings to one float vector each) and a **storage backend**. This Quick Start uses the deterministic test embedder and the in-memory backend exported from the package root so it runs with no provider or runtime wiring:
+`createMemory()` needs two things: an **embedder** (an `Embedder`—`(texts: string[]) => number[][] | Promise<number[][]>`, mapping a batch of strings to one float vector each) and a **storage backend**. This Quick Start uses the deterministic test embedder and the in-memory backend from the testing entry point so it runs with no provider or runtime wiring:
 
 ```typescript
 import { createMemory } from '@lostgradient/memory';
-import { createInMemoryMemoryRecordStorage, createMockEmbedder } from '@lostgradient/memory';
+import {
+  createInMemoryMemoryRecordStorage,
+  createMockEmbedder,
+} from '@lostgradient/memory/testing';
 
 // Deterministic, unit-normalized, hash-based vectors—no network calls.
 const embedder = createMockEmbedder(128);
@@ -2008,10 +2011,9 @@ import {
   createMemoryGovernanceLedger,
   createMemoryGovernancePolicy,
   createMemoryVectorStore,
-  createMockEmbedder,
-  createTestEmbedders,
   createWeftMemoryRecordStorage,
 } from '@lostgradient/memory';
+import { createMockEmbedder, createTestEmbedders } from '@lostgradient/memory/testing';
 
 // One Weft Storage can hold both the records and the governance ledger.
 const storage = new MemoryStorage();
@@ -2517,7 +2519,10 @@ import { createHashingEmbedder, HASHING_EMBEDDER_DIMENSION } from '@lostgradient
 ### Test utilities
 
 ```typescript
-import { createMockEmbedder, createInMemoryMemoryRecordStorage } from '@lostgradient/memory';
+import {
+  createMockEmbedder,
+  createInMemoryMemoryRecordStorage,
+} from '@lostgradient/memory/testing';
 ```
 
 **`createMockEmbedder(dimension?)`:** Returns a deterministic, hash-based `Embedder`. No network calls. `dimension` defaults to 128.
@@ -2527,7 +2532,10 @@ import { createMockEmbedder, createInMemoryMemoryRecordStorage } from '@lostgrad
 ```typescript
 import { expect } from 'bun:test';
 import { createMemory } from '@lostgradient/memory';
-import { createInMemoryMemoryRecordStorage, createMockEmbedder } from '@lostgradient/memory';
+import {
+  createInMemoryMemoryRecordStorage,
+  createMockEmbedder,
+} from '@lostgradient/memory/testing';
 
 const storage = createInMemoryMemoryRecordStorage();
 const embedder = createMockEmbedder(128);

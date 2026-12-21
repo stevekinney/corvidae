@@ -517,7 +517,8 @@ if (!outcome.parked && 'error' in outcome) console.log(outcome.issues);
 Type-preserving lazy loading for a whole `RunnableAgent` (AB-21)—instructions, tools, and output schema together, not just the `generate` function (`createLazyGenerate` covers that narrower case: `createAgent({ generate: createLazyGenerate(loader) })`). It defers `import()`ing an agent's module until the first `run()` call, while still returning an `AgentRun` handle synchronously. Given two agent modules, one with a named export and one with a default export:
 
 ```typescript file=researcher.ts
-import { createAgent, createMockGenerate } from '@lostgradient/operative';
+import { createAgent } from '@lostgradient/operative';
+import { createMockGenerate } from '@lostgradient/operative/testing';
 
 export const researcher = createAgent({
   generate: createMockGenerate([{ content: 'Q3 revenue grew 12%.', toolCalls: [] }]),
@@ -526,7 +527,8 @@ export const researcher = createAgent({
 ```
 
 ```typescript file=plugin.ts
-import { createAgent, createMockGenerate } from '@lostgradient/operative';
+import { createAgent } from '@lostgradient/operative';
+import { createMockGenerate } from '@lostgradient/operative/testing';
 
 export default createAgent({
   generate: createMockGenerate([{ content: 'Plugin ready.', toolCalls: [] }]),
@@ -3619,16 +3621,15 @@ Test helpers for the agent loop. Import in test files only.
 ```typescript
 import {
   createEventRecorder,
-  createManualRuntimeServices,
   createMockGenerate,
   createMockGenerateOnce,
   createResourceScope,
   createRunRecorder,
   createMockScratchpad,
   createTestStore,
-} from '@lostgradient/operative';
-import type { EventRecorder, QuiescenceReport, RunRecorder } from '@lostgradient/operative';
-import { createActiveRun, stopWhen } from '@lostgradient/operative';
+} from '@lostgradient/operative/testing';
+import type { EventRecorder, QuiescenceReport, RunRecorder } from '@lostgradient/operative/testing';
+import { createActiveRun, createManualRuntimeServices, stopWhen } from '@lostgradient/operative';
 import { createToolbox } from 'armorer';
 import { Conversation } from 'conversationalist';
 import { expect } from 'bun:test';
@@ -3710,13 +3711,12 @@ expect(report.quiescent).toBe(true);
 ```typescript
 import { createToolbox } from 'armorer';
 import { Conversation } from 'conversationalist';
+import { HookRegistry, createManualRuntimeServices } from '@lostgradient/operative';
 import {
-  HookRegistry,
-  createManualRuntimeServices,
   createScriptedGenerate,
   createScriptedHook,
   createScriptedTool,
-} from '@lostgradient/operative';
+} from '@lostgradient/operative/testing';
 import { createActiveRun, stopWhen } from '@lostgradient/operative';
 import type { OperativeHookMap } from '@lostgradient/operative';
 
@@ -3762,7 +3762,7 @@ A `block` step (`{ kind: 'block', barrier: 'name' }`) suspends the call until th
 `createBarrierRegistry(recorder?)` builds a `BarrierRegistry`: a named collection of `Barrier`s a deterministic suite uses in place of a real-timer sleep, at any coordination point where the public surface already offers a hook, an event, or an injected double—a model call, a tool call, a hook phase (through the scripted doubles' own `block` step), a durable checkpoint, a session commit, a child registration, a signal delivery, an event publication, or a cleanup boundary (through `closed()`).
 
 ```typescript
-import { createBarrierRegistry } from '@lostgradient/operative';
+import { createBarrierRegistry } from '@lostgradient/operative/testing';
 import { expect } from 'bun:test';
 
 const registry = createBarrierRegistry();
@@ -3799,7 +3799,10 @@ When `recorder` (an `EventRecorder`) is supplied, every arrival, release, and re
 `ReproductionArtifact<TCleanupReport>` is AB-92 AC8's normalized reproduction shape—`sourceRevision`, `packageVersions`, `effectiveModel`, `clockOrigin`/`identifierSeed`/`randomSeed`, `scriptedOutcomes`, `firedFaults`, `causalTrace`, `terminalResult`, and `cleanupReport`—written and read by `writeReproductionArtifact`/`readReproductionArtifact` (AB-267) as stable, fixed-key-order JSON. It is the ONE declaration of the shape in the repository: `cleanupReport` is a type parameter (defaulting to `ReproductionCleanupReport`, i.e. `CleanupAcknowledgement | DeferredDrainReport`) rather than a fixed union, so a downstream package with its own cleanup-report shape—`bureau/test`'s `ReproductionArtifact` adds `BureauShutdownReport`—instantiates this declaration instead of redeclaring it (`bureau` depends on `@lostgradient/operative`, never the reverse, so the canonical shape has to live here for that to work).
 
 ```typescript
-import type { ReproductionArtifact, ReproductionCleanupReport } from '@lostgradient/operative';
+import type {
+  ReproductionArtifact,
+  ReproductionCleanupReport,
+} from '@lostgradient/operative/testing';
 
 // A caller with no wider cleanup-report shape of its own uses the default:
 type MyArtifact = ReproductionArtifact; // cleanupReport: ReproductionCleanupReport
