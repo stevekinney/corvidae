@@ -167,6 +167,41 @@ describe('core component enumeration', () => {
     expect(familyPackageRoots(coreRoot).map((root) => root.split('/').at(-1))).toEqual(['fixture']);
   });
 
+  it('filters family discovery to a candidate without changing membership', () => {
+    const { repositoryRoot, coreRoot } = repository(['fixture', 'second']);
+    const roots = familyPackageRoots(coreRoot);
+    for (const candidate of [
+      ...roots,
+      join(realpathSync(repositoryRoot), 'components', 'foundation'),
+      join(realpathSync(repositoryRoot), 'components', 'missing'),
+    ]) {
+      expect(familyPackageRoots(coreRoot, candidate)).toEqual(
+        roots.filter((root) => root === candidate),
+      );
+    }
+  });
+
+  it('validates family guidance against sibling components', async () => {
+    const { repositoryRoot } = repository(['fixture', 'second']);
+    const family = join(repositoryRoot, 'components', 'fixture');
+    const metadata = join(family, 'src/components/fixture-thing/fixture-thing.meta.json');
+    const setAlternative = (alternative: string) => {
+      writeFileSync(
+        metadata,
+        JSON.stringify({
+          ...JSON.parse(META),
+          avoidWhen: [{ reason: 'Alternative', alternative }],
+        }),
+      );
+    };
+    setAlternative('second-thing');
+    expect(
+      (await buildManifest(family, { repositoryRoot })).components[0]?.avoidWhen[0]?.alternative,
+    ).toBe('second-thing');
+    setAlternative('missing-thing');
+    await expect(buildManifest(family, { repositoryRoot })).rejects.toThrow('missing-thing');
+  });
+
   it('lists only the package own components unless families are asked for', () => {
     const { repositoryRoot, coreRoot } = repository(['fixture']);
 

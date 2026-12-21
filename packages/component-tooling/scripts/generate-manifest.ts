@@ -11,6 +11,7 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
+import type { ValidateFunction } from 'ajv';
 import Ajv from 'ajv/dist/2020.js';
 
 import type { CategoryId, StatusLevel } from '../src/manifest.meta.ts';
@@ -43,6 +44,8 @@ import {
 } from './lib/rule-claims.ts';
 import type { SettableVariable } from './lib/settable-variables.ts';
 import { readTokenNamespaces } from './token-namespaces.ts';
+
+let cachedSchema: { text: string; validate: ValidateFunction } | undefined;
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -300,7 +303,8 @@ function cinderComponentIds(packageRoot: string, repositoryRoot: string): string
   const coreRoot = join(dirname(packageRoot), 'core');
   if (!existsSync(join(coreRoot, 'package.json'))) return [];
   const root = realpathSync(packageRoot);
-  if (root === realpathSync(coreRoot) || !familyPackageRoots(coreRoot).includes(root)) return [];
+  if (root === realpathSync(coreRoot) || !familyPackageRoots(coreRoot, root).includes(root))
+    return [];
   return resolvePackageComponents(coreRoot, repositoryRoot, { includeFamilies: true }).map(
     (component) => component.id,
   );
@@ -510,10 +514,13 @@ export async function buildManifest(
   //     id. The page renders the alternative as a `/c/<id>` link, so a dangling
   //     id would ship a dead link — fail generation instead.
   //     A Cinder family's guidance may point at any Cinder component, wherever it lives.
-  const danglingAlternatives = findDanglingAlternatives(
-    componentEntries,
-    cinderComponentIds(pkg.root, options.repositoryRoot ?? REPOSITORY_ROOT),
-  );
+  let danglingAlternatives = findDanglingAlternatives(componentEntries);
+  if (danglingAlternatives.length > 0) {
+    danglingAlternatives = findDanglingAlternatives(
+      componentEntries,
+      cinderComponentIds(pkg.root, options.repositoryRoot ?? REPOSITORY_ROOT),
+    );
+  }
   if (danglingAlternatives.length > 0) {
     throw new Error(formatDanglingAlternativeMessage(danglingAlternatives));
   }
@@ -560,10 +567,11 @@ export async function buildManifest(
 
   // 6. Validate the manifest against manifest.schema.json before returning.
   const schemaText = await Bun.file(SCHEMA_PATH).text();
-  const schema = parseJsonFile<object>(schemaText);
-
-  const ajv = new Ajv({ strict: false });
-  const validate = ajv.compile(schema);
+  if (cachedSchema?.text !== schemaText) {
+    const schema = parseJsonFile<object>(schemaText);
+    cachedSchema = { text: schemaText, validate: new Ajv({ strict: false }).compile(schema) };
+  }
+  const validate = cachedSchema.validate;
   const valid = validate(manifest);
 
   if (!valid) {

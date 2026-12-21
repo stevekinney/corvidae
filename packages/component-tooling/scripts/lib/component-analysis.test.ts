@@ -102,6 +102,36 @@ test('produces schema and playground projections with private default provenance
   expect(JSON.parse(JSON.stringify(result.facts))).toBeDefined();
 });
 
+test('reusing a types file preserves analysis and dependency inventory', async () => {
+  const file = join(directory, 'reuse.svelte');
+  const body = `<script lang="ts">let { label = 'hello' } = $props();</script>`;
+  const module = `export type { ReuseProps } from './reuse.types.ts';`;
+  await writeFile(
+    join(directory, 'reuse.types.ts'),
+    `import type { Shared } from './reuse-shared'; export type ReuseProps = Shared;`,
+  );
+  await writeFile(
+    join(directory, 'reuse-shared.ts'),
+    `export type Shared = { /** Label. */ label?: string };`,
+  );
+  const analyze = () =>
+    analyzeSharedComponent({ filePath: file, repositoryRoot, importPath: '@example' });
+  await writeFile(file, `<script module lang="ts">${module}</script>${body}`);
+  const reused = await analyze();
+  await writeFile(file, `<script module lang="ts">${module} export {};</script>${body}`);
+  const synthetic = await analyze();
+  expect(reused).toEqual(synthetic);
+  await writeFile(join(directory, 'reuse-helper.ts'), 'export const helper = 1;');
+  await writeFile(
+    file,
+    `<script module lang="ts">${module} export { helper } from './reuse-helper.ts';</script>${body}`,
+  );
+  const withHelper = await analyze();
+  expect(withHelper.facts.dependencies).toContain(
+    join(dirname(withHelper.facts.rawPlayground.file), 'reuse-helper.ts'),
+  );
+});
+
 test('does not project dynamic expressions as literal defaults', async () => {
   const file = join(directory, 'dynamic.svelte');
   await writeFile(
