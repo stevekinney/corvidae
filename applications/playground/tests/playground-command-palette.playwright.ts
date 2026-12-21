@@ -577,6 +577,8 @@ test('component search keeps one line and the landing page commands fit on phone
   await page.goto('/');
   const button = trigger(page);
   await expect(button).toHaveAttribute('data-component-search-listening', '');
+  await expect(page.locator('html')).toHaveCSS('scrollbar-gutter', 'stable');
+  await expect(page.locator('label[for="sidebar-filter"]')).toBeVisible();
   for (const width of [320, 375, 390, 414, 720]) {
     await resizeAndSettle(page, { width, height: 844 });
     await expect(button).toBeInViewport({ ratio: 1 });

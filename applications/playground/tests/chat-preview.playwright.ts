@@ -94,17 +94,14 @@ test('all discovered Chat states render individually at phone width', async ({ p
   const choices = page.getByRole('option');
   const scenarios = await discoverExamples('chat');
   await expect(choices).toHaveCount(scenarios.length);
-  // The picker opens on the current state. Step through its choices by keyboard
-  // so each transition exercises the next example without searching for it again.
-  const search = page.locator('#chat-state-search');
-  const control = page.locator('#chat-state');
+  // The keyboard and pointer journeys above cover opening, filtering and focus.
+  // Exercise each option directly here, without scrolling the list on every pick.
+  const labels = await choices.allTextContents();
   const seen = new Set<string>();
-  for (let index = 0; index < scenarios.length; index++) {
-    if (index > 0) await control.press('Enter');
-    await search.press('ArrowDown');
-    await search.press('Enter');
-    const label = await control.innerText();
-    const example = page.locator('[data-example^="chat/"]');
+  const example = page.locator('[data-example^="chat/"]');
+  for (const [index, label] of labels.entries()) {
+    if (index > 0) await page.locator('#chat-state').dispatchEvent('click');
+    await choices.nth(index).dispatchEvent('mousedown');
     await expect(example.locator(':scope > *').first(), label).toBeVisible();
     const result = await example.evaluate((node) => ({
       id: node.getAttribute('data-example')?.slice('chat/'.length),

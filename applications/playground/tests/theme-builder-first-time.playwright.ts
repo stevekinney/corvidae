@@ -307,6 +307,7 @@ test('the preview stays at reading size and variant rows keep space between cont
   page,
 }) => {
   await openBuilder(page, PHONE);
+  await expect(page.locator('label[for="theme-builder-token-filter"]')).toBeVisible();
   const preview = page.getByTestId('theme-preview-frame');
   expect(
     await preview.evaluate(
@@ -316,6 +317,7 @@ test('the preview stays at reading size and variant rows keep space between cont
   for (const width of [320, 375, 1280]) {
     await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/theme-builder/preview');
+    await expect(page.locator('html')).toHaveCSS('scrollbar-gutter', 'stable');
     const actions = page.getByRole('region', { name: 'Actions' });
     await expect(actions.getByRole('button', { name: 'Primary' })).toBeVisible();
     for (const component of ['chip', 'badge', 'button']) {

@@ -2028,13 +2028,13 @@
         <a class="dx-nav__brand" href="/">CINDER</a>
         <ComponentSearch components={sidebarComponents} />
         <div class="dx-nav__filter">
-          <label class="cinder-sr-only" for="sidebar-filter">Filter components</label>
+          <label class="dx-nav__filter-label" for="sidebar-filter">Filter components</label>
           <input
             id="sidebar-filter"
             class="dx-nav__filter-input"
             type="search"
             autocomplete="off"
-            placeholder="Filter components…"
+            placeholder="Button, Chat, Table…"
             bind:value={navFilter}
           />
         </div>
@@ -2084,13 +2084,13 @@
              buttons. The sidebar renders on the landing page too, so the
              theme toggle stays reachable there. -->
           <div class="dx-nav__footer" role="toolbar" aria-label="Page controls">
-            <Tooltip text="View source on GitHub" placement="bottom">
+            <Tooltip text="View source on GitHub (opens in a new tab)" placement="bottom">
               <a
                 class="dx-iconbtn"
                 href="https://github.com/stevekinney/cinder"
                 target="_blank"
                 rel="noreferrer"
-                aria-label="View source on GitHub"
+                aria-label="View source on GitHub (opens in a new tab)"
               >
                 <GithubMark size={17} strokeWidth={1.5} aria-hidden="true" />
               </a>
@@ -2156,6 +2156,9 @@
 {/snippet}
 
 <style>
+  :global(html:has(.dx-shell)) {
+    scrollbar-gutter: stable;
+  }
   /* Page surface: pure white in light mode, the system surface in dark. Set
      LOCALLY on the page root via `light-dark()` (which follows `color-scheme`,
      the same switch cinder tokens use) so the global --cinder-surface-canvas token — and
@@ -2221,6 +2224,13 @@
     padding: 0 var(--cinder-space-4) var(--cinder-space-3);
   }
 
+  .dx-nav__filter-label {
+    display: block;
+    margin-block-end: var(--cinder-space-1);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+    color: var(--cinder-text-muted);
+  }
   .dx-nav__filter-input {
     appearance: none;
     width: 100%;

@@ -335,9 +335,9 @@
         {/each}
       </SegmentedControl>
     {/if}
+    <label class="tokens__search-label" for="theme-builder-token-filter">Search tokens</label>
     <SearchField
       id="theme-builder-token-filter"
-      aria-label="Search tokens"
       placeholder="Search by name or property"
       size="sm"
       value={workbench.filter}
@@ -505,6 +505,11 @@
   }
   .tokens__controls > :global(*) {
     min-width: 0;
+  }
+  .tokens__search-label {
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+    color: var(--cinder-text-muted);
   }
   .tokens__start {
     display: flex;
