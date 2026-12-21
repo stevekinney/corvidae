@@ -51,6 +51,7 @@ export type ProductionGraphOptions = {
   staticDirectory?: string | undefined;
   basePath?: string | undefined;
   transportModule?: string | undefined;
+  sharedStylesheets?: readonly string[] | undefined;
   browserPlugins?: readonly Bun.BunPlugin[] | undefined;
   serverPlugins?: readonly Bun.BunPlugin[] | undefined;
   optimizeImports?: string[] | undefined;
