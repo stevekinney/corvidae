@@ -84,8 +84,12 @@ function workspaceDirectories(root: string): Map<string, string> {
  * The directory of the workspace named `packageName` below `root`: the workspaces are the ones the
  * root `package.json` lists, and the one with that package name is the one.
  */
-function findWorkspaceDirectory(root: string, packageName: string): string {
-  const directory = workspaceDirectories(root).get(packageName);
+function findWorkspaceDirectory(
+  root: string,
+  packageName: string,
+  workspaces = workspaceDirectories(root),
+): string {
+  const directory = workspaces.get(packageName);
   if (directory !== undefined) return directory;
   throw new Error(
     `No workspace named ${packageName} is listed in the workspaces of ${join(root, 'package.json')}.`,
@@ -106,14 +110,17 @@ function findTokensDirectory(root: string): string {
  * The directories of Cinder's family workspaces: each workspace Cinder depends on whose `metadata`
  * script generates component artifacts. Cinder's own metadata copies theirs, so they generate first.
  */
-function findFamilyDirectories(root: string, cinder: string): string[] {
+function findFamilyDirectories(
+  root: string,
+  cinder: string,
+  workspaces = workspaceDirectories(root),
+): string[] {
   const dependencies = readManifest(join(cinder, 'package.json'))?.['dependencies'];
   const names = Object.entries(
     typeof dependencies === 'object' && dependencies !== null ? dependencies : {},
   )
     .filter(([, range]) => typeof range === 'string' && range.startsWith('workspace:'))
     .map(([name]) => name);
-  const workspaces = workspaceDirectories(root);
   return names
     .flatMap((name) => workspaces.get(name) ?? [])
     .filter((directory) => {
@@ -288,12 +295,14 @@ export async function ensureCinderGenerated(options: EnsureOptions = {}): Promis
   const { generate, stdout, beforeRegistration, beforeLeasePublication } = options;
   const root = options.root ?? REPOSITORY_ROOT;
   const environment = { ...rootScriptEnvironment() };
-  const cinder = findCinderDirectory(root);
+  const workspaces = workspaceDirectories(root);
+  const cinder = findWorkspaceDirectory(root, CINDER_PACKAGE_NAME, workspaces);
   try {
-    const tokens = findTokensDirectory(root);
+    const tokens = findWorkspaceDirectory(root, TOKENS_PACKAGE_NAME, workspaces);
     const families = familyPackageRoots(cinder);
     if (
-      JSON.stringify(families.toSorted()) === JSON.stringify(findFamilyDirectories(root, cinder)) &&
+      JSON.stringify(families.toSorted()) ===
+        JSON.stringify(findFamilyDirectories(root, cinder, workspaces)) &&
       (await collectionProofFast(root, producerReceiptPath(cinder), {
         core: [cinder],
         tokens: [tokens],
