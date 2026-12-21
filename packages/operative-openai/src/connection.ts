@@ -202,6 +202,28 @@ const MODEL_SIDE_STOPS: ReadonlySet<OpenAIConnectionStop> = new Set([
   'unparseable-tool-arguments',
 ]);
 
+/**
+ * Whether anything a failure exposes holds one of the secrets: its message, any own text field
+ * (a vendor's refusal, a raw stop, a response identifier, raw tool arguments) and its cause chain.
+ */
+function carriesSecret(error: unknown, secrets: readonly string[]): boolean {
+  const live = secrets.filter((secret) => secret !== '');
+  const seen = new Set<unknown>();
+  const exposed: string[] = [];
+  let current: unknown = error;
+  while (typeof current === 'object' && current !== null && !seen.has(current)) {
+    seen.add(current);
+    // Own fields only, read through their descriptors: nothing is inherited, no getter runs.
+    for (const name of Object.getOwnPropertyNames(current)) {
+      const value: unknown = Object.getOwnPropertyDescriptor(current, name)?.value;
+      if (typeof value === 'string') exposed.push(value);
+    }
+    current = Object.getOwnPropertyDescriptor(current, 'cause')?.value;
+  }
+  if (typeof current === 'string') exposed.push(current);
+  return exposed.some((text) => live.some((secret) => text.includes(secret)));
+}
+
 function stopOf(
   error: unknown,
 ): { readonly stop: OpenAIConnectionStop; readonly toolCallCount?: number } | undefined {
@@ -221,8 +243,10 @@ function stopOf(
 export class OpenAIConnectionError extends ProviderError {
   /**
    * The host admission's reason when it refused the call, `provider-failure` when the call ran and
-   * failed, `model-stop` when a response arrived and ended on the model's own terms (no failure is
-   * recorded), or `cancelled`.
+   * failed, `cancelled`, or `model-stop`. A model's own ending (a limit, a filter, a refusal,
+   * arguments that do not parse) is rethrown as the provider's own error, so the agent loop's retry
+   * guards still recognize it; it is this error with reason `model-stop` only when that error
+   * itself held a credential. Nothing is recorded for it.
    */
   readonly reason: OpenAIConnectionErrorReason;
   /** The code the failure was recorded under, when the call ran and failed. */
@@ -406,6 +430,8 @@ interface GateState {
   denial: string | undefined;
   /** The token the gate sent, kept only to keep it out of the failure detail. */
   token: string;
+  /** Whether the endpoint answered a request with a success status. */
+  answered: boolean;
 }
 
 function checkBaseURL(name: string, value: string | undefined, fallback: string): string {
@@ -486,6 +512,9 @@ export function createOpenAIResponsesConnection<
   }
   if (typeof hostFetch !== 'function')
     throw new TypeError('The OpenAI connection needs a `fetch`.');
+  if (typeof admission?.admit !== 'function' || typeof admission?.dispatch !== 'function') {
+    throw new TypeError('The OpenAI connection needs an `admission` with `admit` and `dispatch`.');
+  }
   const mode = connection.auth === 'plan' ? 'plan' : 'api-key';
   const baseURL =
     mode === 'plan'
@@ -498,7 +527,7 @@ export function createOpenAIResponsesConnection<
    * provider had built earlier, the host's authority is read again, and a denial sends nothing.
    */
   function gate(signal: AbortSignal | undefined): { fetch: ConnectionFetch; state: GateState } {
-    const state: GateState = { denial: undefined, token: '' };
+    const state: GateState = { denial: undefined, token: '', answered: false };
     const gated: ConnectionFetch = async (input, init) => {
       const admitted = await admission.admit(connection, request);
       if (!admitted.ok) {
@@ -519,7 +548,9 @@ export function createOpenAIResponsesConnection<
       const headers = new Headers(init?.headers);
       headers.set('authorization', `Bearer ${token}`);
       state.token = token;
-      return hostFetch(input, { ...init, headers });
+      const response = await hostFetch(input, { ...init, headers });
+      state.answered = response.ok;
+      return response;
     };
     return { fetch: gated, state };
   }
@@ -549,7 +580,12 @@ export function createOpenAIResponsesConnection<
   type Outcome =
     | { readonly kind: 'response'; readonly response: GenerateResponse }
     | { readonly kind: 'cancelled' }
-    | { readonly kind: 'model-stop'; readonly detail: OpenAIConnectionFailureDetail };
+    | {
+        readonly kind: 'model-stop';
+        /** The provider's own error, unless it held a credential. */
+        readonly error: unknown;
+        readonly detail: OpenAIConnectionFailureDetail;
+      };
 
   async function turn(context: GenerateContext, invoke: Invocation): Promise<GenerateResponse> {
     const { signal } = context;
@@ -572,7 +608,11 @@ export function createOpenAIResponsesConnection<
         // no selection is spent. It is returned, not recorded, and a retry is admitted afresh.
         const stopped = stopOf(error);
         if (stopped !== undefined && MODEL_SIDE_STOPS.has(stopped.stop)) {
-          return { kind: 'model-stop', detail: captured };
+          return {
+            kind: 'model-stop',
+            error: carriesSecret(error, secrets) ? undefined : error,
+            detail: captured,
+          };
         }
         throw new RecordedFailure(
           requests.state.denial === undefined
@@ -591,7 +631,12 @@ export function createOpenAIResponsesConnection<
     const { value } = outcome;
     if (value.kind === 'cancelled') throw new OpenAIConnectionError({ reason: 'cancelled' });
     if (value.kind === 'model-stop') {
-      throw new OpenAIConnectionError({ reason: 'model-stop', detail: value.detail });
+      // The provider's own error class, so the loop's guards that a retry would reproduce it
+      // (`isProviderContractError`, `isToolCallParseError`) still hold. The wrapper only stands in
+      // for an error that held a credential.
+      throw (
+        value.error ?? new OpenAIConnectionError({ reason: 'model-stop', detail: value.detail })
+      );
     }
     return value.response;
   }
@@ -659,6 +704,11 @@ export function createOpenAIResponsesConnection<
         } catch (error) {
           const { denial } = requests.state;
           if (denial === 'missing-evidence') throw new ConnectionDiscoveryFailure('signed-out');
+          // The endpoint answered with a success and the list still could not be read: the answer
+          // is malformed, which is not a transport failure.
+          if (denial === undefined && requests.state.answered && !isOpenAIPlanError(error)) {
+            return null;
+          }
           throw new ConnectionDiscoveryFailure(
             discoveryCodeFor(denial === undefined ? codeForFailure(error) : codeForDenial(denial)),
           );
@@ -706,5 +756,6 @@ async function listApiKeyModels(
         : undefined;
     if (typeof identifier === 'string' && identifier !== '') identifiers.push(identifier);
   }
-  return identifiers;
+  // A list whose every entry is unusable contradicts itself: it is no list of models.
+  return data.length > 0 && identifiers.length === 0 ? undefined : identifiers;
 }

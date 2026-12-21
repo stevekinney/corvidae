@@ -71,7 +71,8 @@ export function createWorld(): World {
   const sent: SentRequest[] = [];
   let interceptor: Parameters<World['intercept']>[0];
   const fetch: ConnectionFetch = async (url, init) => {
-    const base = [...endpoints.keys()].find((candidate) => url.startsWith(`${candidate}/`));
+    // Both endpoints are always known, served or not: a request to either is recorded.
+    const base = [PLAN_BASE_URL, KEY_BASE_URL].find((candidate) => url.startsWith(`${candidate}/`));
     if (base === undefined) throw new Error(`no endpoint serves ${url}`);
     const headers = new Headers(init?.headers);
     sent.push({
@@ -83,7 +84,9 @@ export function createWorld(): World {
       project: headers.get('openai-project'),
     });
     if (interceptor !== undefined) return interceptor(url, init);
-    return endpoints.get(base)!.fetch(url, init);
+    const served = endpoints.get(base);
+    if (served === undefined) throw new Error(`nothing is served at ${base}`);
+    return served.fetch(url, init);
   };
   return {
     fetch,
@@ -106,6 +109,8 @@ export interface HostOptions {
   readonly id?: string;
   readonly token?: string | undefined;
   readonly principal?: string;
+  /** A failure record shared with another host: two connections of one scope. */
+  readonly failures?: Host['failures'];
 }
 
 /** What the host's own records say now. A test changes it to move the host between awaits. */
@@ -126,6 +131,10 @@ export interface Host {
     /** The deployments the provider's declaration allows. */
     capabilityDeployments: readonly AdmissionSnapshot['environment'][];
     accountId: string;
+    /** The revision the host's authority now holds for the connection. */
+    revision: number;
+    /** The billing source the host's authority now holds for the connection. */
+    billing: ModelConnection['billing'];
     /** What the credential operation returns; `null` for none. */
     token: string | null;
     /** Runs when the credential operation is asked, before it answers. */
@@ -134,8 +143,6 @@ export interface Host {
   /** The public ports the host passes in. */
   readonly authority: ConnectionAuthority;
   readonly admissionAuthority: AdmissionAuthority;
-  /** The descriptor the host would hand out after its revision moved. */
-  stale(): ModelConnection;
 }
 
 export function createHost(options: HostOptions): Host {
@@ -149,7 +156,7 @@ export function createHost(options: HostOptions): Host {
   });
   const principal = options.principal ?? 'user-1';
   const request = exampleAdmissionRequest(connection, { principal });
-  const failures = createFakeFailureRecorder();
+  const failures = options.failures ?? createFakeFailureRecorder();
   const reads: string[] = [];
   const state: Host['state'] = {
     member: true,
@@ -158,6 +165,8 @@ export function createHost(options: HostOptions): Host {
     environment: 'user-installation',
     capabilityDeployments: ['user-installation', 'customer-worker', 'saas'],
     accountId: 'account-1',
+    revision: connection.revision,
+    billing: connection.billing,
     token: options.token ?? (plan ? PLAN_TOKEN : KEY_TOKEN),
     onRead: undefined,
   };
@@ -167,7 +176,7 @@ export function createHost(options: HostOptions): Host {
       return {
         memberOfWorkspace: state.member,
         grantedOrganizations: [],
-        connection,
+        connection: { ...connection, revision: state.revision, billing: state.billing },
       } satisfies AuthoritySnapshot;
     },
   };
@@ -210,7 +219,6 @@ export function createHost(options: HostOptions): Host {
     state,
     authority,
     admissionAuthority,
-    stale: () => ({ ...connection, revision: connection.revision + 1 }),
   };
 }
 
