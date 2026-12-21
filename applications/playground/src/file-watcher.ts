@@ -6,7 +6,7 @@ import {
   GUIDANCE_DOCUMENT_PATHS,
 } from '@lostgradient/component-tooling/scripts/generate-guidance.ts';
 import { DECISIONS_LEDGER_PATH } from '@lostgradient/component-tooling/scripts/lib/decisions-ledger.ts';
-import { TOKENS_GENERATED_OUTPUTS } from '@lostgradient/tokens/tooling/generated-outputs';
+import { tokenProducerOutputs } from '@lostgradient/component-tooling/scripts/lib/producer-inputs.ts';
 import { fixtureBuildPromiseByKey } from './build-artifacts-shared.ts';
 import {
   CINDER_COMPONENT_SOURCE,
@@ -71,11 +71,13 @@ let pendingUnknownChange = false;
 export type InvalidatedChange = { paths: ReadonlySet<string>; unknown: boolean };
 const tokenRoot = join(REPOSITORY_ROOT, 'components/tokens');
 const tokenSources = join(tokenRoot, 'src/tokens');
-const tokenOutputs = new Set(TOKENS_GENERATED_OUTPUTS.map((path) => join(tokenRoot, path)));
-const guidanceFiles = Object.values(GUIDANCE_DOCUMENT_PATHS).map((path) =>
-  join(CINDER_COMPONENT_SOURCE.packageRoot, path),
-);
-const archetypesRoot = join(CINDER_COMPONENT_SOURCE.packageRoot, ARCHETYPES_DIRECTORY);
+const tokenOutputs = new Set(tokenProducerOutputs(tokenRoot));
+const cinderRoot = (): string =>
+  componentSources().find((source) => source.id === CINDER_COMPONENT_SOURCE.id)?.packageRoot ??
+  CINDER_COMPONENT_SOURCE.packageRoot;
+const guidanceFiles = (): string[] =>
+  Object.values(GUIDANCE_DOCUMENT_PATHS).map((path) => join(cinderRoot(), path));
+const archetypesRoot = (): string => join(cinderRoot(), ARCHETYPES_DIRECTORY);
 const decisionsPath = join(REPOSITORY_ROOT, DECISIONS_LEDGER_PATH);
 function inside(root: string, path: string): boolean {
   const candidate = relative(root, path);
@@ -90,7 +92,7 @@ export function isTokenSource(path: string): boolean {
   );
 }
 export function isGuidanceSource(path: string): boolean {
-  return guidanceFiles.includes(path) || inside(archetypesRoot, path);
+  return guidanceFiles().includes(path) || inside(archetypesRoot(), path);
 }
 export function isDecisionsSource(path: string): boolean {
   return path === decisionsPath;
@@ -528,10 +530,11 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
         }),
       );
     }
-    if (existsSync(archetypesRoot)) {
+    const archetypes = archetypesRoot();
+    if (existsSync(archetypes)) {
       created.push(
-        watchPath(archetypesRoot, { recursive: true }, (_event, filename) => {
-          const path = filename ? resolve(archetypesRoot, filename) : undefined;
+        watchPath(archetypes, { recursive: true }, (_event, filename) => {
+          const path = filename ? resolve(archetypes, filename) : undefined;
           if (path === undefined || path.endsWith('.html'))
             scheduleRebuild({ kind: 'components' }, path);
         }),
@@ -551,7 +554,7 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
             join(componentSource.packageRoot, 'package.json'),
             componentSource.manifestPath,
           ]),
-          ...guidanceFiles,
+          ...guidanceFiles(),
           decisionsPath,
         ],
         (path) => {

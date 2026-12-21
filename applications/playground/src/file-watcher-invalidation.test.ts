@@ -44,15 +44,12 @@ describe('invalidateCachesForChange', () => {
     ).toBe(false);
     expect(
       isGuidanceSource(
-        join(REPOSITORY_ROOT, 'components/core/scripts/design-system/assets/brand-book.md'),
+        join(synthetic.cinder.packageRoot, 'scripts/design-system/assets/brand-book.md'),
       ),
     ).toBe(true);
     expect(
       isGuidanceSource(
-        join(
-          REPOSITORY_ROOT,
-          'components/core/scripts/design-system/assets/archetypes/browse.html',
-        ),
+        join(synthetic.cinder.packageRoot, 'scripts/design-system/assets/archetypes/browse.html'),
       ),
     ).toBe(true);
     expect(isDecisionsSource(join(REPOSITORY_ROOT, 'components/ui.decisions.json'))).toBe(true);
@@ -171,7 +168,7 @@ describe('startWatcher with watch events that carry no filename', () => {
     });
     try {
       const tokens = join(REPOSITORY_ROOT, 'components/tokens/src/tokens');
-      const core = join(REPOSITORY_ROOT, 'components/core');
+      const core = synthetic.cinder.packageRoot;
       const components = join(REPOSITORY_ROOT, 'components');
       callbacks.get(tokens)!('change', 'sets/colors.tokens.json');
       callbacks.get(core)!('change', 'README.md');

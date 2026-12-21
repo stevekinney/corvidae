@@ -78,8 +78,9 @@ function registeredFilter(): RegExp {
     onLoad(constraints: { filter: RegExp }) {
       filters.push(constraints.filter);
     },
+    onResolve() {},
   };
-  // eslint-disable-next-line no-unsafe-type-assertion -- the plugin calls only `onLoad`.
+  // eslint-disable-next-line no-unsafe-type-assertion -- the recorder provides both hooks the plugin registers.
   void routeStylesPlugin.setup(recorder as unknown as Bun.PluginBuilder);
   expect(filters).toHaveLength(1);
   return filters[0]!;
@@ -88,6 +89,24 @@ function registeredFilter(): RegExp {
 const ROUTE_STYLES_FILTER = registeredFilter();
 
 describe('routeStylesPlugin filter', () => {
+  test('keeps the theme builder stylesheet as a browser-loadable CSS import', async () => {
+    const entry = join(PLAYGROUND_ROOT, 'src/.route-styles-test.ts');
+    const css = join(PLAYGROUND_ROOT, 'src/.route-styles-test.css');
+    const result = await Bun.build({
+      entrypoints: [entry],
+      files: {
+        [entry]: `import ${JSON.stringify(css)};`,
+        [css]: '@import url("/playground-styles/theme-builder.css");',
+      },
+      plugins: [routeStylesPlugin],
+      target: 'browser',
+    });
+    expect(result.success).toBe(true);
+    const stylesheet = result.outputs.find((output) => output.path.endsWith('.css'));
+    expect(stylesheet).toBeDefined();
+    expect(await stylesheet!.text()).toContain('/playground-styles/theme-builder.css');
+  });
+
   // A stylesheet a component workspace keeps under its `src/` must reach the route's sidecars,
   // never the browser registry's initial payload. A family extracted from core is such a
   // workspace, and naming the packages by hand left each new one's CSS in every route's

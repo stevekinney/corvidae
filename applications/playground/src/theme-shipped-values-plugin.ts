@@ -1,4 +1,4 @@
-import { evaluateShippedTokenValues } from '@lostgradient/tokens/tooling/load-corpus';
+import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
 
 /**
  * Evaluates Cinder's shipped theme once, at build time, and fills `theme-shipped-values.ts`
@@ -7,7 +7,16 @@ import { evaluateShippedTokenValues } from '@lostgradient/tokens/tooling/load-co
 export async function shippedThemeValuesPlugin(
   candidate?: Record<string, Record<string, string>>,
 ): Promise<Bun.BunPlugin> {
-  const values = candidate ?? (await evaluateShippedTokenValues());
+  let values = candidate;
+  if (values === undefined) {
+    const { evaluateShippedTokenValues } = (await import(
+      Bun.resolveSync(
+        '@lostgradient/tokens/tooling/load-corpus',
+        CINDER_COMPONENT_SOURCE.packageRoot,
+      )
+    )) as { evaluateShippedTokenValues: () => Promise<Record<string, Record<string, string>>> };
+    values = await evaluateShippedTokenValues();
+  }
   const contents = `export const SHIPPED_THEME_VALUES = ${JSON.stringify(values)};`;
   return {
     name: 'cinder-playground-shipped-theme-values',
