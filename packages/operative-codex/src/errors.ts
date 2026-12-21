@@ -1,3 +1,7 @@
+import type { ProviderFailureCode } from '@lostgradient/model-connections';
+
+import type { CodexRefusalReason } from './codex-connection-binding.ts';
+
 /** Codex ended its turn `failed`, or `interrupted` when this call did not ask for it. */
 export class CodexTurnFailedError extends Error {
   /** The turn's final status: `failed` or `interrupted`. */
@@ -67,5 +71,28 @@ export class CodexDelegationJournalError extends Error {
     );
     this.name = 'CodexDelegationJournalError';
     this.threadId = threadId;
+  }
+}
+
+/**
+ * The host no longer authorizes the connection a Codex call began under, or the call could not
+ * start under it. It carries a stable code and never a provider's message, which can repeat a
+ * credential.
+ */
+export class CodexConnectionRefusedError extends Error {
+  /** Why the call was refused. */
+  readonly reason: CodexRefusalReason;
+  /** The provider failure the host recorded, when the call failed rather than was refused. */
+  readonly failure: ProviderFailureCode | undefined;
+
+  constructor(reason: CodexRefusalReason, failure?: ProviderFailureCode) {
+    super(
+      failure === undefined
+        ? `The Codex connection was refused: ${reason}.`
+        : `The Codex call failed and the host recorded ${failure}.`,
+    );
+    this.name = 'CodexConnectionRefusedError';
+    this.reason = reason;
+    this.failure = failure;
   }
 }
