@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3375",
+  "branch": "steve/iw-cinder-analytics-0935",
+  "checkedAt": "d7572d6ff8f4da9d245dd37389f0dc9d4a0bfca3",
+  "briefVersion": "33aa36513d87",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3375 AC1",
+      "status": "met-on-branch",
+      "evidence": "The Worker sends script-src-elem on both response policies. Chromium exercised the home, Button, builder and preview policies. The bare script, observed version and other version-directory descendants were allowed, as Steve approved for automatic updates. A lookalike filename, sibling script and unrelated origin were blocked. Inline and same-origin scripts worked. Connections remained same-origin. Only the preview allowed same-origin framing."
+    },
+    {
+      "id": "COR-3375 AC2",
+      "status": "met-on-branch",
+      "evidence": "The new Worker regression failed alone against the original policy at 8d190b2fda. The Worker and framing suites passed eight tests and 25 assertions on d7572d6ff8 against base a158aa9205. The three focused steps passed and the direct selection ran five Worker cases fresh. All four routes passed the isolated Chromium controls. The pull request and clean production browser gate must verify the final ledger head before merge. COR-3378 separately requires the active deployment and real measurement responses."
+    }
+  ]
+}
