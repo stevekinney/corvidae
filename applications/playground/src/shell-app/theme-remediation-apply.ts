@@ -16,7 +16,6 @@ import {
   contrastFixFor,
   pairingOf,
   proposeContrastFix,
-  type RemediationFailure,
   type RemediationProposal,
   type RemediationRequest,
   type RemediationResult,
@@ -32,15 +31,14 @@ export async function proposeForFinding(request: RemediationRequest): Promise<Re
   const { record } = request;
   if (record.outcome === 'fail' && pairingOf(record) !== undefined) {
     const fix = contrastFixFor(request.draft, record);
+    const result = 'action' in fix ? await proposeContrastFix(request, fix) : fix;
+    if (result.ok) return result;
     const restore = await proposeRestoreOverrides(request);
-    const offer = (failed: RemediationFailure): RemediationFailure => ({
-      ...failed,
+    return {
+      ...result,
       restore,
-      manual: failed.manual ?? (restore === null ? manualInstruction(record) : null),
-    });
-    if (!('action' in fix)) return offer(fix);
-    const result = await proposeContrastFix(request, fix);
-    return result.ok ? result : offer(result);
+      manual: result.manual ?? (restore === null ? manualInstruction(record) : null),
+    };
   }
   return proposeRestoreOrManual(request);
 }

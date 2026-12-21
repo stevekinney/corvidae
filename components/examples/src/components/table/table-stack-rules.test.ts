@@ -177,9 +177,26 @@ describe('Table stackStyle for another stackBelow', () => {
   test('table.css already covers 640px, DataTable default; any other length is a style', () => {
     expect(stylesheetCoversLength('640px')).toBe(true);
     expect(stylesheetCoversLength('480px')).toBe(false);
-    const stylesheet = containerRules(tableCss).filter(([, , selector]) =>
-      selector.includes("[data-cinder-stack-below='640px']"),
+    const rules = containerRules(tableCss);
+    const explicit = "[data-cinder-stack-below='640px']";
+    const combined = `:is(:not([data-cinder-stack-below]), ${explicit})`;
+    const control = rules.filter(([, , selector]) =>
+      selector.includes("[data-cinder-stack-form='control']"),
     );
-    expect(stylesheet).toEqual(containerRules(stackStyle('640px')));
+    expect(control.length).toBeGreaterThan(0);
+    for (const [, , selector] of control) expect(selector).toContain(combined);
+    // Expanding the shared predicate must give the same rules as a standalone length.
+    for (const length of ['640px', '480px']) {
+      const scope = `[data-cinder-stack-below='${length}']`;
+      const expanded = rules
+        .filter(([, , selector]) => selector.includes(explicit))
+        .map(([query, media, selector, declarations]) => [
+          query.replace('640px', length),
+          media,
+          selector.replaceAll(combined, scope).replaceAll(explicit, scope),
+          declarations,
+        ]);
+      expect(expanded).toEqual(containerRules(stackStyle(length)));
+    }
   });
 });

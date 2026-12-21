@@ -1,8 +1,9 @@
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
+import { stageMcpHttpFixture } from '@lostgradient/testing/mcp-http-fixture';
 import { expect, test } from 'bun:test';
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 
 function forbiddenProviderDependencies(manifest: {
   dependencies?: Record<string, unknown>;
@@ -21,27 +22,11 @@ const evidence = await (async () => {
   const packageDirectory = resolve(import.meta.dir, '..');
   try {
     const stagedPackage = join(directory, 'package');
-    const packageManifest = await Bun.file(join(packageDirectory, 'package.json')).json();
-    const forbiddenProviders = forbiddenProviderDependencies(packageManifest);
-    const httpEntry = packageManifest.exports['./http'];
-    if (typeof httpEntry !== 'string' || !httpEntry.startsWith('./src/'))
-      throw new Error('The MCP HTTP export must name a source file');
-    const stagedEntry = join(stagedPackage, httpEntry);
-    await mkdir(dirname(stagedEntry), { recursive: true });
-    for (const source of [httpEntry, './src/admission.ts', './src/admission-store.ts']) {
-      await cp(join(packageDirectory, source), join(stagedPackage, source));
-    }
-    await writeFile(
-      join(stagedPackage, 'package.json'),
-      JSON.stringify({
-        name: packageManifest.name,
-        version: packageManifest.version,
-        private: packageManifest.private,
-        type: packageManifest.type,
-        exports: { './http': httpEntry },
-        sideEffects: packageManifest.sideEffects,
-      }),
+    const { packageManifest, httpEntry } = await stageMcpHttpFixture(
+      packageDirectory,
+      stagedPackage,
     );
+    const forbiddenProviders = forbiddenProviderDependencies(packageManifest);
     const archive = 'mcp.tgz';
     const pack = spawnWithHangGuard(['tar', '-czf', archive, 'package'], {
       cwd: directory,
