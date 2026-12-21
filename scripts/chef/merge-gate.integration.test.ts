@@ -180,6 +180,7 @@ interface World {
   /** The tree that command computes. */
   expectedTree?: string;
   confirmedExpectedTree?: string;
+  landedBase?: string;
   /** The tree of the squash commit; the expected tree unless a test overrides it. */
   mergedTree?: string;
 }
@@ -213,8 +214,18 @@ function fake(world: World = {}) {
           stderr: code === 0 ? '' : (world.fetchStderr ?? 'fatal: unable to access'),
         };
       }
+      if (rest[0] === 'merge-base') return { code: 0, stdout: '', stderr: '' };
+      if (rest[0] === 'status') return { code: 0, stdout: '', stderr: '' };
+      if (rest[0] === 'rev-list')
+        return {
+          code: 0,
+          stdout: rest[1] === '--parents' ? `${MERGE} ${world.landedBase ?? identity.base}\n` : '',
+          stderr: '',
+        };
       if (rest[0] === 'merge-tree') {
-        const confirm = mergeTreeCall++ > 0;
+        const confirm =
+          mergeTreeCall++ > 0 &&
+          (world.landedBase === undefined || rest.at(-2) === world.landedBase);
         return {
           code: confirm ? (world.mergeTreeCode ?? 0) : 0,
           stdout: `${confirm ? (world.confirmedExpectedTree ?? identity.tree) : identity.tree}\n`,
@@ -451,21 +462,8 @@ scenarios.describe('mergeGate', () => {
       const names = calls.map((call) =>
         call[0] === 'gh' ? `gh ${call[1]} ${call[2] ?? ''}`.trim() : `git ${call[1]}`,
       );
-      expect(names).toEqual([
-        'git rev-parse',
-        'git fetch',
-        'git rev-parse',
-        'git rev-parse',
-        'gh pr view',
-        'gh api graphql',
-        'git merge-tree',
-        'gh pr comment',
-        'gh pr merge',
-        'gh pr view',
-        'git fetch',
-        'git merge-tree',
-        'git rev-parse',
-      ]);
+      expect(names.indexOf('gh pr comment')).toBeLessThan(names.indexOf('gh pr merge'));
+      expect(names.lastIndexOf('gh pr view')).toBeGreaterThan(names.indexOf('gh pr merge'));
       expect(calls.find((call) => call[2] === 'merge')).toEqual([
         'gh',
         'pr',
@@ -477,13 +475,11 @@ scenarios.describe('mergeGate', () => {
         '--match-head-commit',
         HEAD,
       ]);
-      expect(calls.filter((call) => call[1] === 'merge-tree').at(-1)).toEqual([
-        'git',
-        'merge-tree',
-        '--write-tree',
-        `${MERGE}^1`,
-        HEAD,
-      ]);
+      expect(
+        calls.some(
+          (call) => call[1] === 'merge-tree' && call.at(-2) === BASE && call.at(-1) === HEAD,
+        ),
+      ).toBe(true);
     },
   );
 
@@ -1362,7 +1358,8 @@ scenarios.describe('a base that moved after the evidence', () => {
       if (program === 'git') {
         if (verb === 'merge-base' && rest[0] === '--is-ancestor')
           return { code: spec.ancestor === false ? 1 : 0, stdout: '', stderr: '' };
-        if (verb === 'rev-list') return ok((spec.gained ?? [C1, C2]).join('\n'));
+        if (verb === 'rev-list' && rest[0] === '--reverse')
+          return ok((spec.gained ?? [C1, C2]).join('\n'));
         if (verb === 'merge-tree' && rest.at(-2) === BASE)
           // The head merged onto the attested base.
           return { code: 0, stdout: `${spec.reproduced ?? EXPECTED_TREE}\0`, stderr: '' };
@@ -1466,16 +1463,161 @@ scenarios.describe('a base that moved after the evidence', () => {
     const report = await mergeGate(options, { runner: world.runner });
     expect(report).toMatchObject({ failedStep: null, merged: true });
     expect(report.mergedMainCommits).toBeUndefined();
-    expect(world.calls.some((call) => call[1] === 'rev-list' || call[2] === '--is-ancestor')).toBe(
-      false,
+    expect(world.calls.some((call) => call[1] === 'rev-list' && call[2] === '--parents')).toBe(
+      true,
     );
   });
 
   scenarios.scenario('confirms a clean advance during the provider merge', async () => {
     const landedTree = '7'.repeat(40);
-    const world = fake({ confirmedExpectedTree: landedTree, mergedTree: landedTree });
+    const world = fake({
+      landedBase: NEW_BASE,
+      confirmedExpectedTree: landedTree,
+      mergedTree: landedTree,
+    });
     const report = await mergeGate(options, { runner: world.runner });
     expect(report).toMatchObject({ failedStep: null, merged: true, treesMatch: true });
+    const loaded = loadDeliveryVerification(options.verification, verification);
+    expect(
+      readExecutionSnapshot(loaded.state).operations[loaded.request.operationId]?.observed,
+    ).toMatchObject({
+      base: BASE,
+      integrationTree: EXPECTED_TREE,
+      landedBase: NEW_BASE,
+      landedTree,
+    });
+  });
+
+  scenarios.scenario(
+    'recovers a pending merge after main advances without merging twice',
+    async () => {
+      const landedTree = '7'.repeat(40);
+      const pending = fake({ mergeCode: 1 });
+      let called = false;
+      const unreadable: Runner = (command, runnerOptions) => {
+        if (command[0] === 'gh' && command[2] === 'merge') called = true;
+        if (called && command[0] === 'gh' && command[2] === 'view')
+          return { code: 1, stdout: '', stderr: 'unreadable' };
+        return pending.runner(command, runnerOptions);
+      };
+      const first = await mergeGateImplementation(options, { runner: unreadable, verification });
+      expect(first.failedStep).toBe('merge');
+      const recovered = fake({
+        landedBase: NEW_BASE,
+        confirmedExpectedTree: landedTree,
+        mergedTree: landedTree,
+        mergedState: 'MERGED',
+      });
+      const result = await mergeGateImplementation(options, {
+        runner: recovered.runner,
+        verification,
+      });
+      expect(result).toMatchObject({ failedStep: null, merged: true, treesMatch: true });
+      expect(recovered.merged()).toBe(false);
+      const loaded = loadDeliveryVerification(options.verification, verification);
+      const observed = readExecutionSnapshot(loaded.state).operations[loaded.request.operationId]
+        ?.observed;
+      expect(observed).toMatchObject({
+        base: BASE,
+        integrationTree: EXPECTED_TREE,
+        landedBase: NEW_BASE,
+        landedTree,
+      });
+      const again = await mergeGateImplementation(options, {
+        runner: recovered.runner,
+        verification,
+      });
+      expect(again.failedStep).toBeNull();
+      expect(
+        readExecutionSnapshot(loaded.state).operations[loaded.request.operationId]?.observed,
+      ).toEqual(observed);
+      expect(recovered.merged()).toBe(false);
+    },
+  );
+
+  scenarios.scenario('refuses unverifiable provider results and unsafe advances', async () => {
+    const landedTree = '7'.repeat(40);
+    for (const defect of [
+      'wrong-head',
+      'malformed-commit',
+      'multiple-parents',
+      'not-on-main',
+      'rollback',
+      'conflict',
+      'tree',
+      'dirty',
+    ] as const) {
+      const world = fake({
+        landedBase: NEW_BASE,
+        confirmedExpectedTree: landedTree,
+        mergedTree: landedTree,
+      });
+      let merged = false;
+      const runner: Runner = (command, runnerOptions) => {
+        if (command[0] === 'gh' && command[2] === 'merge') merged = true;
+        if (merged && command[0] === 'gh' && command[2] === 'view' && defect === 'wrong-head')
+          return {
+            code: 0,
+            stdout: JSON.stringify({
+              state: 'MERGED',
+              headRefOid: OTHER,
+              mergeCommit: { oid: MERGE },
+            }),
+            stderr: '',
+          };
+        if (merged && command[0] === 'gh' && command[2] === 'view' && defect === 'malformed-commit')
+          return {
+            code: 0,
+            stdout: JSON.stringify({
+              state: 'MERGED',
+              headRefOid: HEAD,
+              mergeCommit: { oid: 'bad' },
+            }),
+            stderr: '',
+          };
+        if (
+          command[0] === 'git' &&
+          command[1] === 'rev-list' &&
+          command[2] === '--parents' &&
+          defect === 'multiple-parents'
+        )
+          return { code: 0, stdout: `${MERGE} ${NEW_BASE} ${BASE}\n`, stderr: '' };
+        if (
+          command[0] === 'git' &&
+          command[1] === 'merge-base' &&
+          command[3] === MERGE &&
+          defect === 'not-on-main'
+        )
+          return { code: 1, stdout: '', stderr: '' };
+        if (
+          command[0] === 'git' &&
+          command[1] === 'merge-base' &&
+          command[3] === BASE &&
+          command[4] === NEW_BASE &&
+          defect === 'rollback'
+        )
+          return { code: 1, stdout: '', stderr: '' };
+        if (
+          command[0] === 'git' &&
+          command[1] === 'merge-tree' &&
+          command.at(-2) === NEW_BASE &&
+          defect === 'conflict'
+        )
+          return { code: 1, stdout: `${landedTree}\0shared.txt\0`, stderr: '' };
+        if (
+          command[0] === 'git' &&
+          command[1] === 'rev-parse' &&
+          command[2] === `${MERGE}^{tree}` &&
+          defect === 'tree'
+        )
+          return { code: 0, stdout: `${OTHER}\n`, stderr: '' };
+        if (command[0] === 'git' && command[1] === 'status' && defect === 'dirty')
+          return { code: 0, stdout: ' M file\n', stderr: '' };
+        return world.runner(command, runnerOptions);
+      };
+      const result = await mergeGate(options, { runner });
+      expect(result.failedStep).toBe('confirm');
+    }
   });
 });
 
