@@ -145,15 +145,18 @@ export class ChatgptUnavailableError extends Error {
   }
 }
 
+/** What a run says when the plan could not be checked for a reason that passes. */
+const CHATGPT_RETRY_MESSAGE = 'Your ChatGPT plan could not be checked just now. Try again.';
+
 /**
- * A call the host's eligibility policy refused (COR-3221). The message names a class of cause and
- * holds no account, credential or provider text; `explanation` is the same class as a code.
+ * A call the host's eligibility policy refused (COR-3221). The message says what to do and holds
+ * no account, credential or provider text; `explanation` is the class of cause as a code.
  */
 class ChatgptEligibilityError extends Error {
   readonly explanation: SafeExplanation;
 
-  constructor(explanation: SafeExplanation) {
-    super(`The ChatGPT plan cannot be used for this call (${explanation}).`);
+  constructor(explanation: SafeExplanation, message: string) {
+    super(message);
     this.name = 'ChatgptEligibilityError';
     this.explanation = explanation;
   }
@@ -796,7 +799,8 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     if (reason === 'provider-failure') {
       const { kind } = detail;
       // The plan's own error, rebuilt from what the connection entry kept of it: no vendor text.
-      if (kind === undefined) return failure;
+      // With no kind, a request was refused before it was sent or ended unexplained.
+      if (kind === undefined) return refusedRequest(failure);
       return new OpenAIPlanError({
         kind,
         message: `[provider:openai] the plan request failed (${kind})`,
@@ -811,7 +815,38 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       });
     }
     if (credentialError !== undefined) return tokenFailure(credentialError);
-    return new ChatgptEligibilityError(explain(reason));
+    return eligibilityError(explain(reason));
+  }
+
+  /**
+   * The refusal of a call, worded so the run says what to do. A spent selection is re-armed by
+   * signing in again, unless what spent it is the plan's usage limit. The other causes this home's
+   * policy can name are read before a call is built (`mayConnect`), so they end in a retry.
+   */
+  function eligibilityError(explanation: SafeExplanation): ChatgptEligibilityError {
+    const spent = CHATGPT_RUN_FAILURE[issue === 'usage-limit' ? 'usage-limit' : 'sign-in-again'];
+    const message = explanation === 'selection' ? spent : CHATGPT_RETRY_MESSAGE;
+    return new ChatgptEligibilityError(explanation, message);
+  }
+
+  /** A refusal that passes: nothing was sent, the selection stands and the same run can work. */
+  function retryLater(): OpenAIPlanError {
+    return new OpenAIPlanError({
+      kind: 'unavailable',
+      retryable: false,
+      cause: undefined,
+      message: CHATGPT_RETRY_MESSAGE,
+    });
+  }
+
+  /** What a refusal of one request says, by the code the connection entry recorded for it. */
+  function refusedRequest(failure: unknown): unknown {
+    const code = failure instanceof OpenAIConnectionError ? failure.failure : undefined;
+    if (code === 'operation-denied') return eligibilityError('selection');
+    if (code === 'reauthorize' || code === 'account-changed')
+      return tokenFailure(asSignInError(new ChatgptAccountError('not_signed_in')));
+    if (code === 'runtime-unavailable') return retryLater();
+    return failure;
   }
 
   /**
@@ -824,7 +859,14 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     context: { readonly signal?: AbortSignal | undefined; readonly runId?: string | undefined },
     run: (connection: OpenAIResponsesConnection<ModelConnection>) => Promise<Result>,
   ): Promise<Result> {
-    const bound = await policy.bind(connectionId, await workload(context.runId));
+    const workloadNow = await workload(context.runId);
+    let bound: Awaited<ReturnType<typeof policy.bind>>;
+    try {
+      bound = await policy.bind(connectionId, workloadNow);
+    } catch {
+      // The host could not read its own state: nothing was judged and nothing is spent.
+      throw retryLater();
+    }
     if (!bound.ok) {
       throw await connectionFailure(bound.reason, {}, undefined, undefined);
     }
@@ -844,7 +886,15 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
         context.signal?.throwIfAborted();
         throw error;
       }
-      throw await connectionFailure(error.reason, error.detail, bound.credentialError(), error);
+      // Before the account is read again: a read that just failed says nothing about the sign-in.
+      const unread = bound.credentialError();
+      const passing = bound.passing();
+      if (passing === 'unread' || (unread instanceof ChatgptSignInError && unread.retryable))
+        throw retryLater();
+      // A credential that changed under the call asks to try again while it is still signed in.
+      const failure = passing === 'changed' ? retryLater() : error;
+      const reason = passing === 'changed' ? 'provider-failure' : error.reason;
+      throw await connectionFailure(reason, passing === 'changed' ? {} : error.detail, unread, failure);
     }
   }
 
@@ -945,7 +995,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       const granted = await policy.admit(connectionId, 'harness');
       if (granted.ok) return granted.handle.reveal() ?? '';
       if (granted.credentialError !== undefined) throw granted.credentialError;
-      throw new ChatgptEligibilityError(granted.explanation);
+      throw eligibilityError(granted.explanation);
     },
     async status() {
       if (!(await mayConnect()))

@@ -3,7 +3,7 @@
  * remote home gets, and that no answer or log line repeats what a failure carried.
  */
 import { resolveProviderGenerate } from '@lostgradient/bureau';
-import { ChatgptSignInError } from '@lostgradient/chatgpt-sign-in';
+import { ChatgptAccountError, ChatgptSignInError } from '@lostgradient/chatgpt-sign-in';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
 import { describe, expect, test } from 'bun:test';
 
@@ -217,6 +217,32 @@ describe('the routes of the ChatGPT plan', () => {
     expect(unexpected.status).toBe(500);
     const bodies = [typedText, await unexpected.text()];
     for (const text of [...bodies, ...logged]) expect(text).not.toContain(secret);
+  });
+
+  test('answers a refusal of the account workflow with its reason, 503 only when it can be retried', async () => {
+    for (const [retryable, status] of [
+      [true, 503],
+      [false, 500],
+    ] as const) {
+      const routes = chatgptRoutes(
+        scriptedPlan({
+          signOut: async () => {
+            throw new ChatgptAccountError('store_failed', retryable);
+          },
+        }),
+        allow,
+        () => undefined,
+      );
+
+      const answer = await handlerOf(
+        routes,
+        '/host/chatgpt',
+        'DELETE',
+      )(new Request('http://host/', { method: 'DELETE' }));
+
+      expect(answer.status).toBe(status);
+      expect(await answer.json()).toMatchObject({ error: 'failed', code: 'store_failed' });
+    }
   });
 });
 

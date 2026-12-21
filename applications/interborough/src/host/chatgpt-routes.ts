@@ -18,7 +18,7 @@
  */
 
 import { SecretProviderError } from '@lostgradient/bungalow';
-import { ChatgptSignInError } from '@lostgradient/chatgpt-sign-in';
+import { ChatgptAccountError, ChatgptSignInError } from '@lostgradient/chatgpt-sign-in';
 
 import { ChatgptUnavailableError, type ChatgptPlan } from './chatgpt-plan.ts';
 import { unexpectedJsonRouteFailure } from './json-route-failure.ts';
@@ -51,6 +51,13 @@ async function respond(
     if (error instanceof ChatgptSignInError) {
       return Response.json(
         { error: 'failed', code: error.code, message: error.message },
+        { status: error.retryable ? 503 : 500 },
+      );
+    }
+    // The account workflow's refusal: its message is fixed by the reason and holds no cause.
+    if (error instanceof ChatgptAccountError) {
+      return Response.json(
+        { error: 'failed', code: error.reason, message: error.message },
         { status: error.retryable ? 503 : 500 },
       );
     }

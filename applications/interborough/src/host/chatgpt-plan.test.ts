@@ -31,6 +31,7 @@ import { homeCredentialsOver, TEST_OWNER } from './home-credentials.test-support
 import { createCredentialEligibilityStore, type HostWorkload } from './host-eligibility.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
+import { chatgptRunFailure } from '../lib/chatgpt-run-failure.ts';
 
 /** The store key of the account pointer, spelled out: the persisted key is pinned here. */
 const CHATGPT_ACCOUNT_KEY = 'chatgpt-account';
@@ -1132,35 +1133,35 @@ describe('a catalog edit for a model the list no longer holds', () => {
   });
 });
 
+/** Another host process over the same store records a failure: the entitlement is gone. */
+async function spendElsewhere(h: Awaited<ReturnType<typeof createHarness>>): Promise<void> {
+  const state = (await h.valueOf('eligibility-state')) as {
+    selections: Record<string, { accountId: string }>;
+  };
+  const accountId = state.selections[CHATGPT_CONNECTION_ID]?.accountId ?? '';
+  const other = chatgptEligibility(
+    {
+      environment: 'user-installation',
+      localCredentialStorage: true,
+      principal: 'host-owner',
+      workspace: 'deployment-1',
+      deployment: 'deployment-1',
+      state: createCredentialEligibilityStore(h.store),
+    },
+    { account: () => accountId, revision: () => 0, readCredential: async () => 'unused' },
+    CHATGPT_CONNECTION_ID,
+  );
+  await other.dispatch(CHATGPT_CONNECTION_ID, 'direct', async () => {
+    throw new Error('the other process failed');
+  });
+}
+
 describe('the host eligibility policy over the plan (COR-3221)', () => {
   const usageLimit = () =>
     Object.assign(new Error('rate limited'), {
       status: 429,
       code: 'subscription_sharing_usage_limit_exceeded',
     });
-
-  /** Another host process over the same store records a failure: the entitlement is gone. */
-  async function spendElsewhere(h: Awaited<ReturnType<typeof createHarness>>): Promise<void> {
-    const state = (await h.valueOf('eligibility-state')) as {
-      selections: Record<string, { accountId: string }>;
-    };
-    const accountId = state.selections[CHATGPT_CONNECTION_ID]?.accountId ?? '';
-    const other = chatgptEligibility(
-      {
-        environment: 'user-installation',
-        localCredentialStorage: true,
-        principal: 'host-owner',
-        workspace: 'deployment-1',
-        deployment: 'deployment-1',
-        state: createCredentialEligibilityStore(h.store),
-      },
-      { account: () => accountId, revision: () => 0, readCredential: async () => 'unused' },
-      CHATGPT_CONNECTION_ID,
-    );
-    await other.dispatch(CHATGPT_CONNECTION_ID, 'direct', async () => {
-      throw new Error('the other process failed');
-    });
-  }
 
   /** The plan's stream entry, called the way the host's runner calls it. */
   function streamOf(h: Awaited<ReturnType<typeof createHarness>>) {
@@ -1419,5 +1420,167 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
     const local = await createHarness({ policy: {} });
     await local.signInThroughBrowser();
     expect(local.plan.hostProviders()).toHaveLength(1);
+  });
+});
+
+describe('a request refused before it was sent (COR-3248 AC3)', () => {
+  const tryAgain = 'Your ChatGPT plan could not be checked just now. Try again.';
+
+  /** A store whose next read of the armed key fails, once: every later read of it works. */
+  function failingReads() {
+    const armed = { key: undefined as string | undefined };
+    return {
+      armed,
+      wrapStore: (inner: HomeSignInStore): HomeSignInStore => ({
+        ...inner,
+        read: async (key) => {
+          if (armed.key === key) {
+            armed.key = undefined;
+            throw new Error('the store could not be read');
+          }
+          return inner.read(key);
+        },
+      }),
+    };
+  }
+
+  /** A tool registry that acts between the call's admission and its request's. */
+  function between(act: () => Promise<void> | void) {
+    const toolbox = createToolbox([]);
+    const original = toolbox.toOpenAIResponsesTools.bind(toolbox);
+    toolbox.toOpenAIResponsesTools = async () => {
+      await act();
+      return original();
+    };
+    return context({ toolbox });
+  }
+
+  async function signedInHarness() {
+    const reads = failingReads();
+    const h = await createHarness({ policy: {}, wrapStore: reads.wrapStore });
+    await h.signInThroughBrowser();
+    return { h, armed: reads.armed };
+  }
+
+  test('state that cannot be read between the admission and the send asks to try again and spends nothing', async () => {
+    const { h, armed } = await signedInHarness();
+    const generate = h.generate();
+
+    const error = await h.failure(
+      generate(
+        between(() => {
+          armed.key = 'eligibility-state';
+        }),
+      ),
+    );
+
+    expect(armed.key).toBeUndefined();
+    expect(error).toMatchObject({ message: tryAgain });
+    expect(h.client.calls).toEqual([]);
+    expect(h.apiKeyRequests).toEqual([]);
+    await generate(context());
+    expect(h.client.calls).toHaveLength(1);
+  });
+
+  test('state that cannot be read before the call asks to try again and spends nothing', async () => {
+    const { h, armed } = await signedInHarness();
+    const generate = h.generate();
+    armed.key = 'eligibility-state';
+
+    const error = await h.failure(generate(context()));
+
+    expect(armed.key).toBeUndefined();
+    expect(error).toMatchObject({ message: tryAgain });
+    expect(h.client.calls).toEqual([]);
+    expect(h.apiKeyRequests).toEqual([]);
+    await generate(context());
+    expect(h.client.calls).toHaveLength(1);
+  });
+
+  test('a credential that cannot be read between the admission and the send asks to try again and spends nothing', async () => {
+    const { h, armed } = await signedInHarness();
+    const generate = h.generate();
+    const pointer = (await h.valueOf(CHATGPT_ACCOUNT_KEY)) as { clientId: string };
+
+    const error = await h.failure(
+      generate(
+        between(() => {
+          armed.key = pointer.clientId;
+        }),
+      ),
+    );
+
+    expect(armed.key).toBeUndefined();
+    expect(error).toMatchObject({ message: tryAgain });
+    expect(h.client.calls).toEqual([]);
+    expect(h.apiKeyRequests).toEqual([]);
+    await generate(context());
+    expect(h.client.calls).toHaveLength(1);
+  });
+
+  test('a sign-out between the admission and the send asks to sign in again, with no request', async () => {
+    const { h } = await signedInHarness();
+    const generate = h.generate();
+
+    const error = await h.failure(generate(between(() => h.plan.signOut().then(() => undefined))));
+
+    expect(chatgptRunFailure((error as Error).message)).toBe('sign-in-again');
+    expect(h.client.calls).toEqual([]);
+    expect(h.apiKeyRequests).toEqual([]);
+    expect(chatgptRunFailure(((await h.failure(generate(context()))) as Error).message)).toBe(
+      'sign-in-again',
+    );
+  });
+
+  test('a new sign-in between the admission and the send asks to try again and is not spent', async () => {
+    const { h } = await signedInHarness();
+    const generate = h.generate();
+
+    const error = await h.failure(generate(between(() => h.signInThroughBrowser())));
+
+    expect(error).toMatchObject({ message: tryAgain });
+    expect(h.client.calls).toEqual([]);
+    expect(h.apiKeyRequests).toEqual([]);
+    await generate(context());
+    expect(h.client.calls).toHaveLength(1);
+  });
+
+  test('a selection spent between the admission and the send asks to sign in again and stays spent', async () => {
+    const { h } = await signedInHarness();
+    const generate = h.generate();
+
+    const error = await h.failure(generate(between(() => spendElsewhere(h))));
+
+    expect(chatgptRunFailure((error as Error).message)).toBe('sign-in-again');
+    expect(h.client.calls).toEqual([]);
+    expect(h.apiKeyRequests).toEqual([]);
+    expect(await h.failure(generate(context()))).toMatchObject({ explanation: 'selection' });
+    expect(h.client.calls).toEqual([]);
+  });
+
+  test('a call blocked by the usage limit another call just met names the limit', async () => {
+    const { h } = await signedInHarness();
+    const generate = h.generate();
+    const release = Promise.withResolvers<void>();
+    const held = Promise.withResolvers<void>();
+    const waiting = h.failure(
+      generate(
+        between(() => {
+          held.resolve();
+          return release.promise;
+        }),
+      ),
+    );
+    await held.promise;
+    h.client.failure = Object.assign(new Error('rate limited'), {
+      status: 429,
+      code: 'subscription_sharing_usage_limit_exceeded',
+    });
+    await h.failure(generate(context()));
+    release.resolve();
+
+    expect(chatgptRunFailure(((await waiting) as Error).message)).toBe('usage-limit');
+    expect(h.client.calls).toHaveLength(1);
+    expect(h.apiKeyRequests).toEqual([]);
   });
 });

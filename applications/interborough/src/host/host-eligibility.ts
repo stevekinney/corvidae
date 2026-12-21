@@ -24,7 +24,7 @@
  * @module host-eligibility
  */
 
-import type { CredentialStore } from '@lostgradient/chatgpt-sign-in';
+import { ChatgptSignInError, type CredentialStore } from '@lostgradient/chatgpt-sign-in';
 import {
   createProviderAdmission,
   parseBillingSelection,
@@ -356,6 +356,8 @@ export type HostEligibility = {
         readonly request: AdmissionRequest;
         /** What the credential read threw during this call, for the caller's typed handling. */
         readonly credentialError: () => unknown;
+        /** Why a request of this call was refused, unsent, for a cause that passes. */
+        readonly passing: () => Passing | undefined;
       }
     | Extract<HostDispatch<never>, { ok: false }>
   >;
@@ -364,6 +366,44 @@ export type HostEligibility = {
 };
 
 const STATE_WRITE_ATTEMPTS = 5;
+
+/** What one call's admissions saw, in this process only: never part of a record. */
+type CallState = {
+  /** What the credential read threw. */
+  error: unknown;
+  /** Whether the host could not read its own state. */
+  unread: boolean;
+  /** Why a request was refused before it was sent. */
+  refused: AdmissionReason | undefined;
+};
+
+/** A passing cause: something could not be read, or the credential changed under the call. */
+export type Passing = 'unread' | 'changed';
+
+const newCall = (): CallState => ({ error: undefined, unread: false, refused: undefined });
+
+/** The refusals that mean a sign-in or a sign-out landed between the admission and the send. */
+const CHANGED_UNDER_THE_CALL: ReadonlySet<string> = new Set([
+  'stale-revision',
+  'account-changed',
+  'selection-mismatch',
+]);
+
+/**
+ * Whether a request was refused before it was sent for a cause that passes: state or a credential
+ * that could not be read, or a credential that changed under the call. Nothing was billed and the
+ * next admission judges again, so the selection is not spent. A lost sign-in, a removed grant and a
+ * spent selection are not passing.
+ */
+function passingCause(call: CallState): Passing | undefined {
+  if (call.refused === undefined) return undefined;
+  if (CHANGED_UNDER_THE_CALL.has(call.refused)) return 'changed';
+  const unread =
+    call.refused === 'authority-unavailable'
+      ? call.unread
+      : call.error instanceof ChatgptSignInError && call.error.retryable;
+  return unread ? 'unread' : undefined;
+}
 
 /** The class of cause an admission reason belongs to. */
 export function explain(reason: string): SafeExplanation {
@@ -476,22 +516,35 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
     throw new Error('The eligibility record kept changing.');
   }
 
-  function admissionOver(reader: CredentialReader) {
+  function admissionOver(reader: CredentialReader, call: CallState = newCall()) {
+    /** Reads host state, remembering that a read failed: admission only says it was refused. */
+    const read = async <Value>(work: () => Promise<Value>): Promise<Value> => {
+      try {
+        return await work();
+      } catch (error) {
+        call.unread = true;
+        throw error;
+      }
+    };
     return createProviderAdmission({
       authority: {
-        async lookup(request, connectionId) {
-          const record = await connectionOf(connectionId);
-          if (record === undefined) return null;
-          return {
-            memberOfWorkspace: request.principal === principal && request.workspace === workspace,
-            grantedOrganizations: [],
-            connection: record.connection,
-          };
-        },
+        lookup: (request, connectionId) =>
+          read(async () => {
+            const record = await connectionOf(connectionId);
+            if (record === undefined) return null;
+            return {
+              memberOfWorkspace: request.principal === principal && request.workspace === workspace,
+              grantedOrganizations: [],
+              connection: record.connection,
+            };
+          }),
       },
-      admission: { lookup: snapshotFor },
+      admission: {
+        lookup: (request, connectionId) => read(() => snapshotFor(request, connectionId)),
+      },
       failures: {
         async recordFailure() {
+          if (passingCause(call) !== undefined) return;
           // The bound is the host's own generation at the moment it records, read inside the swap.
           await update((current) => {
             const through = current.blocked.get(scope) ?? 0;
@@ -509,16 +562,16 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
   /** A credential reader that reads nothing: visibility judges without a secret in reach. */
   const visibility = admissionOver(async () => 'visibility');
   /** One admission per call, so concurrent calls never share a credential error. */
-  function executionFor(box: { error: unknown }) {
+  function executionFor(call: CallState) {
     return admissionOver(async (reference) => {
       try {
         return await readCredential(reference);
       } catch (error) {
         // Held in this process for the caller's own typed handling, never put in a record.
-        box.error = error;
+        call.error = error;
         return null;
       }
-    });
+    }, call);
   }
 
   /** The request, built from host values and the caller's claims, before any await past the reads. */
@@ -600,7 +653,7 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
     async admit(connectionId, workload, claims) {
       const built = await requestFor(connectionId, workload, claims);
       if ('denied' in built) return { ok: false, ...refusal(built.denied) };
-      const box: { error: unknown } = { error: undefined };
+      const box = newCall();
       const result = await executionFor(box).admit(built.connection, built.request);
       if (result.ok) return { ok: true, handle: result.handle };
       const reason = denialReason(result.record);
@@ -617,7 +670,7 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
       if ('denied' in built) return { ok: false, ...refusal(built.denied) };
       let thrown: unknown;
       let threw = false;
-      const box: { error: unknown } = { error: undefined };
+      const box = newCall();
       const result = await executionFor(box).dispatch(
         built.connection,
         built.request,
@@ -652,13 +705,23 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
     async bind(connectionId, workload) {
       const built = await requestFor(connectionId, workload, undefined);
       if ('denied' in built) return { ok: false, ...refusal(built.denied) };
-      const box: { error: unknown } = { error: undefined };
+      const box = newCall();
+      const admission = executionFor(box);
       return {
         ok: true,
-        admission: executionFor(box),
+        // `admit` is what each request asks: a refusal there sent nothing.
+        admission: {
+          dispatch: admission.dispatch,
+          async admit(connection, request) {
+            const result = await admission.admit(connection, request);
+            if (!result.ok) box.refused = denialReason(result.record);
+            return result;
+          },
+        },
         connection: built.connection,
         request: built.request,
         credentialError: () => box.error,
+        passing: () => passingCause(box),
       };
     },
     async select(connectionId) {
