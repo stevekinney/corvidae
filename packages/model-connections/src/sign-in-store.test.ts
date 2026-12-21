@@ -256,6 +256,17 @@ describe('older records, read from every slot', () => {
     });
   }
 
+  test('reads the pinned text the older store wrote, byte for byte as the fixture holds it', async () => {
+    const texts = new Map([[await legacyName(OLD_FIXTURE.legacyKey), OLD_FIXTURE.text]]);
+    const store = await storeOver(createFakeRecordStore('versioned').records, legacySource(texts));
+
+    expect(await legacyName(OLD_FIXTURE.legacyKey)).toBe(OLD_FIXTURE.secretName);
+    expect(await store.read(OLD_FIXTURE.legacyKey)).toEqual({
+      value: OLD_FIXTURE.value,
+      revision: `legacy:${OLD_FIXTURE.revision}`,
+    });
+  });
+
   test('reads each older record with the older revision, and discovers the client record only when it is read', async () => {
     const texts = await olderHome();
     const source = legacySource(texts);
@@ -460,9 +471,9 @@ describe('older records, read from every slot', () => {
     await rejectionOf(store.write(ACCOUNT_RECORD.clientId, ACCOUNT_RECORD, read?.revision));
     expect(texts.get(name)).not.toBe('');
 
-    await (await storeOver(interrupted.records, source)).removeSupersededLegacy(
-      ACCOUNT_RECORD.clientId,
-    );
+    await (
+      await storeOver(interrupted.records, source)
+    ).removeSupersededLegacy(ACCOUNT_RECORD.clientId);
 
     expect(texts.get(name)).toBe('');
   });
