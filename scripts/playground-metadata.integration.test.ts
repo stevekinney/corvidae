@@ -9,6 +9,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { preparePlaygroundMetadata } from '../testing/testing/src/browser/playground-metadata.ts';
@@ -16,9 +17,7 @@ import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
 
 async function checkIsolatedRepository(remoteUrl: string, commands: string[]): Promise<void> {
-  const scratch = resolve(import.meta.dirname, '../tmp/chef/cinder-g');
-  mkdirSync(scratch, { recursive: true });
-  const root = mkdtempSync(join(scratch, 'playground-metadata-'));
+  const root = mkdtempSync(join(tmpdir(), 'playground-metadata-'));
   try {
     const terminal = join(root, 'packages/terminal');
     const playground = join(root, 'packages/playground');
