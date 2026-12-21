@@ -2085,20 +2085,23 @@
              theme toggle stays reachable there. -->
           <div class="dx-nav__footer" role="toolbar" aria-label="Page controls">
             <Tooltip text="View source on GitHub (opens in a new tab)" placement="bottom">
-              <a
-                class="dx-iconbtn"
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
                 href="https://github.com/stevekinney/cinder"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="View source on GitHub (opens in a new tab)"
               >
                 <GithubMark size={17} strokeWidth={1.5} aria-hidden="true" />
-              </a>
+              </Button>
             </Tooltip>
             <Tooltip text={themeToggleLabel} placement="bottom">
-              <button
-                type="button"
-                class="dx-iconbtn"
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
                 onclick={toggleTheme}
                 aria-label={themeToggleLabel}
               >
@@ -2107,7 +2110,7 @@
                 {:else}
                   <Moon size={17} strokeWidth={1.5} aria-hidden="true" />
                 {/if}
-              </button>
+              </Button>
             </Tooltip>
             {@render toolbarActions?.()}
           </div>
@@ -2398,7 +2401,7 @@
          instead of squeezing the search button's label to a column of single letters. */
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--cinder-space-2);
+      gap: var(--cinder-space-4) var(--cinder-space-2);
       overflow: visible;
       padding: var(--cinder-space-2) var(--cinder-space-3)
         calc(var(--cinder-space-2) + env(safe-area-inset-bottom));
@@ -2433,19 +2436,19 @@
       container-type: inline-size;
     }
 
-    /* Give each shortcut its own touch target, even when text doubles. Expanding
-       hit areas outside the icons made adjacent targets overlap on narrow phones. */
     .dx-nav__action {
+      position: relative;
       flex: none;
       justify-content: center;
-      padding: 0 var(--cinder-space-1);
+      padding: var(--cinder-space-2);
       border-block-start: 0;
-      min-inline-size: var(--cinder-touch-target-min);
-      min-block-size: var(--cinder-touch-target-min);
     }
-    .dx-nav .dx-iconbtn {
-      width: var(--cinder-touch-target-min);
-      height: var(--cinder-touch-target-min);
+
+    .dx-nav__action::after {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+      inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
     }
 
     .dx-nav__action-label {
@@ -2458,6 +2461,10 @@
     }
 
     @container (min-width: 17rem) {
+      /* Align the first visible glyph with the brand above. */
+      .dx-nav__action {
+        padding: var(--cinder-space-1) 0;
+      }
       .dx-nav__action-label {
         position: static;
         width: auto;
@@ -2468,7 +2475,7 @@
     }
 
     .dx-nav__footer {
-      gap: var(--cinder-space-2);
+      gap: min(16px, var(--cinder-space-4));
       padding: 0;
       border-block-start: 0;
     }
@@ -2498,42 +2505,6 @@
     margin-inline: auto;
     padding-inline: var(--dx-gutter);
     min-width: 0;
-  }
-
-  /* ===== Top bar ===== */
-  .dx-iconbtn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: var(--cinder-radius-md);
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--cinder-text-muted);
-    cursor: pointer;
-    transition:
-      background 120ms ease,
-      color 120ms ease,
-      border-color 120ms ease;
-  }
-  @media (hover: hover) {
-    .dx-iconbtn:hover {
-      background: var(--cinder-surface-hover);
-      color: var(--cinder-text-default);
-      border-color: var(--cinder-border-control);
-    }
-  }
-  .dx-iconbtn:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
-  }
-  @media (forced-colors: active) {
-    .dx-iconbtn:focus-visible {
-      outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: 3px;
-      box-shadow: none;
-    }
   }
 
   .dx-error-region {

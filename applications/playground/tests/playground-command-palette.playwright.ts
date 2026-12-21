@@ -595,6 +595,25 @@ test('component search keeps one line and the landing page commands fit on phone
       return tops.size;
     });
     expect(lines, `search label at ${width}px`).toBe(1);
+    const actionLabel = page.locator('.dx-nav__action-label');
+    if (await actionLabel.evaluate((element) => element.clientWidth > 1)) {
+      const brand = await page.locator('.dx-nav__brand').boundingBox();
+      const icon = await page.locator('.dx-nav__action svg').boundingBox();
+      expect(
+        Math.abs(brand!.x - icon!.x),
+        `navigation row starts at ${width}px`,
+      ).toBeLessThanOrEqual(1);
+    }
+    const shortcuts = page.getByRole('toolbar', { name: 'Page controls' });
+    const bounds = await shortcuts.locator('a, button').evaluateAll((actions) =>
+      actions.map((action) => {
+        const rect = action.getBoundingClientRect();
+        return { size: rect.width, center: rect.left + rect.width / 2 };
+      }),
+    );
+    expect(new Set(bounds.map(({ size }) => size)).size).toBe(1);
+    expect(bounds).toHaveLength(3);
+    expect(bounds[1]!.center - bounds[0]!.center).toBe(bounds[2]!.center - bounds[1]!.center);
     const samples = page.locator('.readme-content pre');
     await expect(samples.first()).toBeVisible();
     expect(
