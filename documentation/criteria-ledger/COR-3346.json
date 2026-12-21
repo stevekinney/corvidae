@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3346",
+  "branch": "steve/iw-interruption-0935",
+  "checkedAt": "151d20b7e3ff2ae0ec79369dc4f9612507a22c7d",
+  "briefVersion": "521c89314323",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3346 AC1",
+      "status": "met-on-branch",
+      "evidence": "The exact 6ff61996d8 control failed both new assertions. At 151d20b7e3 a real TERM-trapping child and a normally terminated child each yielded SIGTERM and interrupt status 143. The successful control returned zero and descendants stopped."
+    },
+    {
+      "id": "COR-3346 AC2",
+      "status": "met-on-branch",
+      "evidence": "Actual CLI interrupted during formatting exited 143, started no later steps and saved a failed result for the correct commit. The paired last-step test rejected the interrupted lookup and accepted a new independent run. SIGINT returned 130."
+    },
+    {
+      "id": "COR-3346 AC3",
+      "status": "met-on-branch",
+      "evidence": "All 103 cases passed including ordinary failures, an independently signaled child, hang and group cleanup, fresh invocation and checkout identity. All five focused steps passed and the saved lookup returned zero on the clean candidate."
+    }
+  ]
+}
