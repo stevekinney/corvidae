@@ -180,7 +180,7 @@ describe('AC1: a run starts under the selected account and mode', () => {
     await waitUntil(() => host.credentials.reads.length >= 2, { message: 'admitted for the turn' });
     host.replace();
     host.daemon.gates.startTurn.resolve();
-    expect(await run.settled).toEqual({ status: 'refused', reason: 'stale-revision' });
+    expect(await run.settled).toMatchObject({ status: 'refused', reason: 'stale-revision' });
     expectReleasedOnce();
   });
 
@@ -222,7 +222,7 @@ describe('AC1: a run starts under the selected account and mode', () => {
     await waitUntil(() => host.credentials.reads.length >= 2, { message: 'admitted for the turn' });
     epoch = 2;
     host.daemon.gates.startTurn.resolve();
-    expect(await run.settled).toEqual({ status: 'refused', reason: 'epoch-changed' });
+    expect(await run.settled).toMatchObject({ status: 'refused', reason: 'epoch-changed' });
     expect(host.daemon.counters.interrupts).toBe(1);
     expectReleasedOnce();
   });

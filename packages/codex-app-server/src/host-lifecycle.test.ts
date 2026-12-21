@@ -281,6 +281,51 @@ test('a turn that lost its client stays open until recovered, and resumes on its
   expect(turns.active()).toEqual([{ threadId: 'thread-2', turnId: 'turn-9' }]);
 });
 
+test('recovering one turn rejoins that turn alone and leaves every other lost turn open', async () => {
+  const turns = createCodexActiveTurns();
+  const mine = turnOf('thread-1', 'turn-1');
+  const theirs = turnOf('thread-2', 'turn-2');
+  const trackedMine = turns.track(mine);
+  const trackedTheirs = turns.track(theirs);
+  mine.lose();
+  theirs.lose();
+  await waitUntil(() => turns.active().length === 2, { message: 'both turns to be listed' });
+  const asked: string[] = [];
+  const resumedMine = turnOf('thread-1', 'turn-1');
+  await turns.recover(
+    {
+      resumeActiveTurn: async (threadId, turnId) => {
+        asked.push(`${threadId}/${turnId}`);
+        return resumedMine;
+      },
+    },
+    { threadId: 'thread-1', turnId: 'turn-1' },
+  );
+  expect(asked).toEqual(['thread-1/turn-1']);
+  // The other turn was not asked about, was not ended, and can still be recovered by its owner.
+  expect(turns.active('thread-2')).toEqual([{ threadId: 'thread-2', turnId: 'turn-2' }]);
+  const resumedTheirs = turnOf('thread-2', 'turn-2');
+  await turns.recover(
+    { resumeActiveTurn: async () => resumedTheirs },
+    { threadId: 'thread-2', turnId: 'turn-2' },
+  );
+  resumedMine.finish('mine');
+  resumedTheirs.finish('theirs');
+  expect(await trackedMine.settled).toEqual({ kind: 'finished', result: 'mine' });
+  expect(await trackedTheirs.settled).toEqual({ kind: 'finished', result: 'theirs' });
+  // A scope that names no lost turn asks nobody.
+  await turns.recover(
+    {
+      resumeActiveTurn: async (threadId, turnId) => {
+        asked.push(`${threadId}/${turnId}`);
+        return undefined;
+      },
+    },
+    { threadId: 'thread-9', turnId: 'turn-9' },
+  );
+  expect(asked).toEqual(['thread-1/turn-1']);
+});
+
 test('a turn the server no longer has, or one that answers as another thread, ends as not resumable', async () => {
   const turns = createCodexActiveTurns();
   const gone = turnOf('thread-1', 'turn-1');

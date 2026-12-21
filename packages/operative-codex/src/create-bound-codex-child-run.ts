@@ -1,7 +1,7 @@
 import { resolve as resolvePath } from 'node:path';
 
 import {
-  refusedCodexRun,
+  endedCodexRun,
   startCodexRun,
   type CodexRun,
   type CodexRunSpecification,
@@ -71,9 +71,15 @@ export function createBoundCodexChildRun(options: BoundCodexChildRunOptions): Bo
         throw new TypeError('A Codex child needs a task and a directory name.');
       }
       const directory = directories.get(name);
-      if (directory === undefined) return refusedCodexRun(id, 'unknown-directory');
+      if (directory === undefined) {
+        return endedCodexRun(id, { status: 'refused', reason: 'unknown-directory' });
+      }
+      // A child that was cancelled before it began touches nothing and holds nothing.
+      if (signal?.aborted === true) return endedCodexRun(id, { status: 'cancelled' });
       // Checked and taken in one step, with no await between them.
-      if (busy.has(directory)) return refusedCodexRun(id, 'directory-busy');
+      if (busy.has(directory)) {
+        return endedCodexRun(id, { status: 'refused', reason: 'directory-busy' });
+      }
       busy.add(directory);
       const specification: CodexRunSpecification = {
         id,
@@ -94,9 +100,11 @@ export function createBoundCodexChildRun(options: BoundCodexChildRunOptions): Bo
       const run = startCodexRun(specification);
       if (signal !== undefined) {
         const cancel = (): void => void run.cancel();
-        if (signal.aborted) cancel();
-        else signal.addEventListener('abort', cancel, { once: true });
-        void run.settled.then(() => signal.removeEventListener('abort', cancel));
+        signal.addEventListener('abort', cancel, { once: true });
+        void (async () => {
+          await run.settled;
+          signal.removeEventListener('abort', cancel);
+        })();
       }
       return run;
     },

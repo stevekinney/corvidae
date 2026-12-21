@@ -48,7 +48,13 @@ export type CodexRunOutcome =
       readonly turnId?: string;
     }
   | { readonly status: 'cancelled'; readonly threadId?: string; readonly turnId?: string }
-  | { readonly status: 'refused'; readonly reason: CodexRefusalReason }
+  | {
+      readonly status: 'refused';
+      readonly reason: CodexRefusalReason;
+      /** Present when the turn had started: the daemon's record of it is the host's to settle. */
+      readonly threadId?: string;
+      readonly turnId?: string;
+    }
   | {
       readonly status: 'ended';
       readonly reason: 'abandoned' | 'disconnected' | 'not-resumable';
@@ -103,12 +109,12 @@ export interface CodexRunSpecification {
   readonly onSettled?: (() => void) | undefined;
 }
 
-/** A run that was refused before it began: it touched no host state and holds nothing. */
-export function refusedCodexRun(id: string, reason: CodexRefusalReason): CodexRun {
+/** A run that ended before it began: it touched no host state and holds nothing. */
+export function endedCodexRun(id: string, result: CodexRunOutcome): CodexRun {
   return {
     id,
     started: Promise.resolve(undefined),
-    settled: Promise.resolve({ status: 'refused', reason }),
+    settled: Promise.resolve(result),
     lost: new Promise<void>(() => undefined),
     cancel: () => Promise.resolve(),
     reconnect: () => Promise.resolve('not-lost'),
@@ -160,6 +166,8 @@ export function startCodexRun(specification: CodexRunSpecification): CodexRun {
   let turn: BoundCodexTurn | undefined;
   let threadId: string | undefined;
   let revoking: Promise<void> | undefined;
+  /** Settles when the turn being created has been created, stopped or refused. */
+  let creating: Promise<void> | undefined;
   const interruptions = new WeakMap<BoundCodexTurn, Promise<void>>();
   const seen = new Set<string>();
   const items: CodexItemSummary[] = [];
@@ -180,6 +188,16 @@ export function startCodexRun(specification: CodexRunSpecification): CodexRun {
       route?.release();
       tracked?.end();
       try {
+        // A turn still being created is stopped, while its client exists, by the code creating it.
+        // The wait for that is bounded like the wait for an interrupt.
+        if (creating !== undefined) {
+          const waiting = new AbortController();
+          try {
+            await Promise.race([creating, timer(wait, waiting.signal)]);
+          } finally {
+            waiting.abort();
+          }
+        }
         await releasing?.release();
       } finally {
         started.resolve(undefined);
@@ -209,7 +227,8 @@ export function startCodexRun(specification: CodexRunSpecification): CodexRun {
   async function onLost(gone: CodexLease): Promise<void> {
     // A client we closed ourselves, or one an older attempt held, is not a loss of this run.
     if (terminal !== undefined || gone !== lease || gone.released) return;
-    if (!recoverable) {
+    // A run with no turn yet has nothing to rejoin.
+    if (!recoverable || turn === undefined) {
       await finish({ status: 'failed', code: 'runtime-unavailable', ...ids() });
       return;
     }
@@ -243,14 +262,16 @@ export function startCodexRun(specification: CodexRunSpecification): CodexRun {
   function revoke(reason: CodexRefusalReason): Promise<void> {
     revoking ??= (async () => {
       if (turn !== undefined && state === 'running') await interrupt(turn);
-      await finish({ status: 'refused', reason });
+      await finish({ status: 'refused', reason, ...ids() });
     })();
     return revoking;
   }
 
   async function fail(error: unknown): Promise<void> {
     if (terminal !== undefined) return;
-    await finish({ status: 'failed', code: classifyProviderFailure(error), ...ids() });
+    // A client that went away is the host's lifecycle, not a provider failure.
+    const code = isClientLoss(error) ? 'runtime-unavailable' : classifyProviderFailure(error);
+    await finish({ status: 'failed', code, ...ids() });
   }
 
   async function decide(routed: CodexRoutedApproval): Promise<CodexApprovalAnswer> {
@@ -340,10 +361,6 @@ export function startCodexRun(specification: CodexRunSpecification): CodexRun {
   }
 
   async function begin(): Promise<void> {
-    if (cancelRequested) {
-      await finish({ status: 'cancelled' });
-      return;
-    }
     const checked = await binding.check();
     if (terminal !== undefined) return;
     if (!checked.ok) {
@@ -371,7 +388,26 @@ export function startCodexRun(specification: CodexRunSpecification): CodexRun {
     }
     route = claimed;
     // Authorization is read again here, immediately before the turn is created.
-    const dispatched = await binding.dispatch(() => thread.startTurn(input), epoch);
+    // The callback returns for an ended run or a lost client and never throws for them: a throw
+    // is recorded with the host as a provider failure and would spend its selection.
+    const creation = binding.dispatch(async () => {
+      if (terminal !== undefined) return undefined;
+      try {
+        const created = await thread.startTurn(input);
+        if (terminal === undefined) return created;
+        // The run ended while the turn was being created: stop it while a client still exists.
+        await interrupt(created);
+        return undefined;
+      } catch (error) {
+        if (terminal !== undefined || isClientLoss(error)) return undefined;
+        throw error;
+      }
+    }, epoch);
+    creating = creation.then(
+      () => undefined,
+      () => undefined,
+    );
+    const dispatched = await creation;
     if (terminal !== undefined) return;
     if (!dispatched.ok) {
       await finish(
@@ -379,6 +415,10 @@ export function startCodexRun(specification: CodexRunSpecification): CodexRun {
           ? { status: 'refused', reason: dispatched.reason }
           : { status: 'failed', code: dispatched.failure, ...ids() },
       );
+      return;
+    }
+    if (dispatched.value === undefined) {
+      await finish({ status: 'failed', code: 'runtime-unavailable', ...ids() });
       return;
     }
     turn = dispatched.value;
@@ -401,7 +441,13 @@ export function startCodexRun(specification: CodexRunSpecification): CodexRun {
   }
 
   async function reconnect(): Promise<CodexReconnectResult> {
-    if (!recoverable || terminal !== undefined || state !== 'lost' || turn === undefined) {
+    if (
+      !recoverable ||
+      terminal !== undefined ||
+      state !== 'lost' ||
+      turn === undefined ||
+      threadId === undefined
+    ) {
       return 'not-lost';
     }
     state = 'reconnecting';
@@ -420,30 +466,32 @@ export function startCodexRun(specification: CodexRunSpecification): CodexRun {
     if (!adopt(leased.lease)) return 'ended';
     const owner = leased.lease;
     let captured: BoundCodexTurn | undefined;
-    await runtime.turns.recover({
-      resumeActiveTurn: async (resumedThread, resumedTurn) => {
-        const resumed = await owner.client.resumeActiveTurn(resumedThread, resumedTurn);
-        // Only the turn this run started, on the thread it started on, is this run's.
-        if (resumedThread === original.threadId && resumedTurn === original.turnId) {
-          captured = resumed;
-        }
-        return resumed;
+    // Only the turn this run started, on the thread it started on, is this run's to rejoin: the
+    // registry's other lost turns stay open for their own runs and their own authorization.
+    await runtime.turns.recover(
+      {
+        resumeActiveTurn: async (resumedThread, resumedTurn) => {
+          captured = await owner.client.resumeActiveTurn(resumedThread, resumedTurn);
+          return captured;
+        },
       },
-    });
+      { threadId: original.threadId, turnId: original.turnId },
+    );
     if (terminal !== undefined) return 'ended';
     if (captured === undefined) {
       await finish({ status: 'ended', reason: 'not-resumable', ...ids() });
       return 'ended';
     }
+    // The turn is live on the new client again, so a change from here on stops it.
     turn = captured;
+    state = 'running';
+    lostSignal = Promise.withResolvers<void>();
     const after = await binding.check(epoch);
     if (terminal !== undefined) return 'ended';
     if (!after.ok) {
       await revoke(after.reason);
       return 'refused';
     }
-    state = 'running';
-    lostSignal = Promise.withResolvers<void>();
     void consume(captured, owner);
     return 'resumed';
   }

@@ -1,7 +1,7 @@
 import type { ThreadStartParams } from '@lostgradient/codex-app-server';
 
 import {
-  refusedCodexRun,
+  endedCodexRun,
   startCodexRun,
   type CodexRun,
   type CodexRunSpecification,
@@ -77,7 +77,7 @@ export function createBoundCodexSession(options: BoundCodexSessionOptions): Boun
         throw new TypeError('A Codex turn needs a message.');
       }
       const id = createId();
-      if (open) return refusedCodexRun(id, 'session-busy');
+      if (open) return endedCodexRun(id, { status: 'refused', reason: 'session-busy' });
       open = true;
       const specification: CodexRunSpecification = {
         id,

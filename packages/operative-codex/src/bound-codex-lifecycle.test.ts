@@ -100,7 +100,7 @@ describe('AC2: approvals, cancellation and exit', () => {
     host.replace();
     release.resolve();
     expect(await answer).toBe('decline');
-    expect(await run.settled).toEqual({
+    expect(await run.settled).toMatchObject({
       status: 'refused',
       reason: 'stale-revision',
     });
@@ -168,6 +168,8 @@ describe('AC2: approvals, cancellation and exit', () => {
     fresh();
     const run = session().send('x');
     await run.started;
+    // Let the run finish its own check of the turn it just created, before anything changes.
+    await quietFor(20);
     host.daemon.clients[0]?.drop();
     await run.lost;
     host.replace();

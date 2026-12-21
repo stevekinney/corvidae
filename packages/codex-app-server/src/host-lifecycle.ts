@@ -241,11 +241,15 @@ export interface CodexActiveTurns {
   /**
    * Rejoins every turn that lost its client, on the thread it started on and no other, through
    * `client`. A turn the server no longer has, or that answers as another thread's turn, ends as
-   * `not-resumable`.
+   * `not-resumable`. With `only`, rejoins just that thread's turn and leaves every other lost turn
+   * open, for a caller that may rejoin its own turn and no one else's.
    */
-  recover(client: {
-    resumeActiveTurn(threadId: string, turnId: string): Promise<CodexTrackableTurn | undefined>;
-  }): Promise<void>;
+  recover(
+    client: {
+      resumeActiveTurn(threadId: string, turnId: string): Promise<CodexTrackableTurn | undefined>;
+    },
+    only?: { readonly threadId: string; readonly turnId: string },
+  ): Promise<void>;
   /** Ends every turn that has not settled, and forgets its pending approvals. */
   abandon(reason?: 'abandoned' | 'disconnected'): void;
   /**
@@ -330,8 +334,13 @@ export function createCodexActiveTurns(): CodexActiveTurns {
         .filter((record) => threadId === undefined || record.threadId === threadId)
         .map(({ threadId: thread, turnId }) => ({ threadId: thread, turnId }));
     },
-    async recover(client) {
-      const lost = [...records].filter((record) => record.state === 'lost');
+    async recover(client, only) {
+      const lost = [...records].filter(
+        (record) =>
+          record.state === 'lost' &&
+          (only === undefined ||
+            (record.threadId === only.threadId && record.turnId === only.turnId)),
+      );
       for (const record of lost) record.state = 'resuming';
       await Promise.all(
         lost.map(async (record) => {
