@@ -17,6 +17,7 @@ const selection: BillingSelection = {
   mode: 'api-key',
   billing: 'api-key',
   accountId: 'account-1',
+  generation: 1,
 };
 
 function issuesOf(result: { ok: boolean; issues?: unknown }): string {
@@ -50,7 +51,7 @@ describe('parseBillingSelection', () => {
     });
 
     it(`rejects a wrong type for ${field}`, () => {
-      const result = parseBillingSelection({ ...selection, [field]: 7 });
+      const result = parseBillingSelection({ ...selection, [field]: {} });
       expect(result.ok).toBe(false);
       expect(issuesOf(result)).toContain(`"invalid-value","path":"${field}"`);
     });
@@ -62,6 +63,13 @@ describe('parseBillingSelection', () => {
       expect(JSON.stringify(result)).not.toContain(secret);
     });
   }
+
+  it('rejects a generation that is negative, fractional, unsafe or text', () => {
+    for (const generation of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1, '1', Number.NaN]) {
+      const result = parseBillingSelection({ ...selection, generation });
+      expect(issuesOf(result)).toContain('"invalid-value","path":"generation"');
+    }
+  });
 
   it('rejects an unknown field and a value outside the modes', () => {
     expect(issuesOf(parseBillingSelection({ ...selection, token: 'x' }))).toContain(

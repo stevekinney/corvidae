@@ -137,21 +137,42 @@ describe('eligibility is judged before any credential read (AC1)', () => {
     ],
     [
       'unattended work a provider disallows',
-      { capability: exampleCapability({ workloads: ['interactive'] }) },
+      {
+        capability: exampleCapability({ workloads: ['interactive'] }),
+        workload: 'unattended',
+      },
       { workload: 'unattended' },
       'workload-not-allowed',
     ],
     [
       'unattended work an installation disallows',
-      { installationRestriction: { workloads: ['interactive'] } },
+      { installationRestriction: { workloads: ['interactive'] }, workload: 'unattended' },
       { workload: 'unattended' },
       'restricted-by-installation',
     ],
     [
       'unattended work a principal disallows',
-      { principalRestriction: { workloads: ['interactive'] } },
+      { principalRestriction: { workloads: ['interactive'] }, workload: 'unattended' },
       { workload: 'unattended' },
       'restricted-by-principal',
+    ],
+    [
+      'an interactive claim for unattended work the host confirms',
+      { workload: 'unattended' },
+      { workload: 'interactive' },
+      'workload-mismatch',
+    ],
+    [
+      'an unattended claim for interactive work the host confirms',
+      { workload: 'interactive' },
+      { workload: 'unattended' },
+      'workload-mismatch',
+    ],
+    [
+      'a selection numbered after the host generation',
+      { selection: exampleSelection(keyConnection, { generation: 5 }), generation: 1 },
+      {},
+      'selection-mismatch',
     ],
     [
       'a Worker claiming to be SaaS',
@@ -389,7 +410,7 @@ describe('supported combinations of environment, workload and provider (AC1)', (
   for (const [name, capability, environment, workload, grants, expected] of rows) {
     it(`${expected === 'admitted' ? 'admits' : 'denies'} ${name}`, async () => {
       const { admission, credentials } = setup([keyConnection], {
-        snapshots: { key: { capability, environment, grants } },
+        snapshots: { key: { capability, environment, grants, workload } },
       });
       const result = await admission.admit(
         keyConnection,
@@ -408,6 +429,56 @@ describe('supported combinations of environment, workload and provider (AC1)', (
     const result = await admission.admit(planConnection, exampleAdmissionRequest(planConnection));
     expect(result.ok).toBe(true);
     expect(result.record).toMatchObject({ outcome: 'admitted', mode: 'plan', billing: 'plan' });
+  });
+});
+
+describe('the workload is host-confirmed (AC1)', () => {
+  it('denies an interactive claim over an unattended snapshot with zero reads', async () => {
+    const { admission, credentials } = setup([keyConnection], {
+      snapshots: { key: { workload: 'unattended' } },
+    });
+    const result = await admission.admit(
+      keyConnection,
+      exampleAdmissionRequest(keyConnection, { workload: 'interactive' }),
+    );
+    asDenied(result, 'workload-mismatch', keyConnection);
+    expect(result.record.workload).toBe('unattended');
+    expect(credentials.reads).toEqual([]);
+  });
+
+  it('records the confirmed environment for a Worker that claims to be SaaS', async () => {
+    const { admission } = setup([keyConnection], {
+      snapshots: { key: { environment: 'customer-worker' } },
+    });
+    const result = await admission.admit(
+      keyConnection,
+      exampleAdmissionRequest(keyConnection, { environment: 'saas' }),
+    );
+    asDenied(result, 'environment-mismatch', keyConnection);
+    expect(result.record.environment).toBe('customer-worker');
+  });
+
+  it('records the confirmed workload and environment on admission', async () => {
+    const { admission } = setup([keyConnection], {
+      snapshots: { key: { workload: 'unattended' } },
+    });
+    const result = await admission.admit(
+      keyConnection,
+      exampleAdmissionRequest(keyConnection, { workload: 'unattended' }),
+    );
+    expect(result.record).toMatchObject({ outcome: 'admitted', workload: 'unattended' });
+  });
+
+  it('denies when the host moves the workload while the credential is being read', async () => {
+    let change = () => {};
+    const { admission, policy } = setup([keyConnection], { duringRead: () => change() });
+    change = () =>
+      policy.set('key', exampleAdmissionSnapshot(keyConnection, { workload: 'unattended' }));
+    asDenied(
+      await admission.admit(keyConnection, exampleAdmissionRequest(keyConnection)),
+      'workload-mismatch',
+      keyConnection,
+    );
   });
 });
 
@@ -474,10 +545,85 @@ describe('a failed call never reaches another billing source (AC2)', () => {
       );
       expect(fallback.record.reason).toBe('selection-mismatch');
 
+      // The key's own selection, made before the failure, is spent too.
+      const preExisting = await admission.dispatch(
+        keyConnection,
+        exampleAdmissionRequest(keyConnection),
+        async () => {
+          calls.key += 1;
+        },
+      );
+      expect(preExisting.record).toMatchObject({
+        outcome: 'denied',
+        reason: 'selection-blocked',
+        mode: 'api-key',
+        billing: 'api-key',
+      });
+
       expect(calls).toEqual({ plan: 1, key: 0 });
       expect(credentials.reads).toEqual(['vault/plan']);
     });
   }
+
+  it('closes the scope while the host generation is unknown and when the host cannot answer', async () => {
+    let failing = false;
+    const { admission, credentials } = setup([planConnection, keyConnection], {
+      beforePolicyLookup: () => {
+        if (failing) throw new Error(`policy store down for ${secret}`);
+      },
+    });
+    await admission.dispatch(planConnection, exampleAdmissionRequest(planConnection), async () => {
+      failing = true;
+      throw new ProviderFailure('quota-exhausted');
+    });
+    failing = false;
+    const result = await admission.dispatch(
+      keyConnection,
+      exampleAdmissionRequest(keyConnection),
+      async () => 'never',
+    );
+    expect(result.record.reason).toBe('selection-blocked');
+    expect(JSON.stringify(result)).not.toContain(secret);
+    expect(credentials.reads).toEqual(['vault/plan']);
+  });
+
+  it('refuses a pre-existing selection that is admitted while the failure generation is being read', async () => {
+    let atFailure = false;
+    let concurrent: AdmissionResult | undefined;
+    const { admission, credentials } = setup([planConnection, keyConnection], {
+      beforePolicyLookup: async () => {
+        if (!atFailure) return;
+        atFailure = false;
+        concurrent = await admission.admit(keyConnection, exampleAdmissionRequest(keyConnection));
+      },
+    });
+    await admission.dispatch(planConnection, exampleAdmissionRequest(planConnection), async () => {
+      atFailure = true;
+      throw new ProviderFailure('quota-exhausted');
+    });
+    expect(concurrent?.ok).toBe(false);
+    expect(concurrent?.record.reason).toBe('selection-blocked');
+    expect(credentials.reads).toEqual(['vault/plan']);
+  });
+
+  it('leaves another principal and workspace scope untouched by a failure', async () => {
+    const other = exampleConnection({
+      id: 'other-key',
+      ownerId: 'user-2',
+      reference: 'vault/other',
+    });
+    const { admission, credentials } = setup([planConnection, other]);
+    await admission.dispatch(planConnection, exampleAdmissionRequest(planConnection), async () => {
+      throw new ProviderFailure('quota-exhausted');
+    });
+    const result = await admission.dispatch(
+      other,
+      exampleAdmissionRequest(other, { principal: 'user-2' }),
+      async () => 'ok',
+    );
+    expect(result.ok).toBe(true);
+    expect(credentials.reads).toEqual(['vault/plan', 'vault/other']);
+  });
 
   it('uses its own billing source for a new explicit selection', async () => {
     const { admission, credentials, policy } = setup([planConnection, keyConnection]);
@@ -490,7 +636,11 @@ describe('a failed call never reaches another billing source (AC2)', () => {
     policy.set(
       'key',
       exampleAdmissionSnapshot(keyConnection, {
-        selection: exampleSelection(keyConnection, { selectionId: 'selection-key-2' }),
+        selection: exampleSelection(keyConnection, {
+          selectionId: 'selection-key-2',
+          generation: 2,
+        }),
+        generation: 2,
       }),
     );
     const replaced = await admission.dispatch(
@@ -522,7 +672,11 @@ describe('a failed call never reaches another billing source (AC2)', () => {
     policy.set(
       'plan',
       exampleAdmissionSnapshot(planConnection, {
-        selection: exampleSelection(planConnection, { selectionId: 'selection-plan-2' }),
+        selection: exampleSelection(planConnection, {
+          selectionId: 'selection-plan-2',
+          generation: 2,
+        }),
+        generation: 2,
       }),
     );
     const result = await admission.dispatch(
@@ -718,6 +872,40 @@ describe('authority changing during an asynchronous gap fails the final check (A
     expect(failing.record.outcome).toBe('failed');
     release();
     const settled = await pending;
+    expect(settled.record.reason).toBe('selection-blocked');
+  });
+
+  it('spends a pre-existing selection on another connection when a plan call fails mid-read', async () => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reading: () => void = () => {};
+    const started = new Promise<void>((resolve) => {
+      reading = resolve;
+    });
+    let reads = 0;
+    const { admission } = setup([planConnection, keyConnection], {
+      duringRead: async () => {
+        reads += 1;
+        if (reads > 1) return;
+        reading();
+        await held;
+      },
+    });
+    const keyPending = admission.admit(keyConnection, exampleAdmissionRequest(keyConnection));
+    await started;
+    const failing = await admission.dispatch(
+      planConnection,
+      exampleAdmissionRequest(planConnection),
+      async () => {
+        throw new ProviderFailure('quota-exhausted');
+      },
+    );
+    expect(failing.record.outcome).toBe('failed');
+    release();
+    const settled = await keyPending;
+    expect(settled.ok).toBe(false);
     expect(settled.record.reason).toBe('selection-blocked');
   });
 

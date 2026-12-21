@@ -46,6 +46,13 @@ export interface AdmissionSnapshot {
   readonly selection: BillingSelection | null;
   /** The account the connection is currently bound to. */
   readonly accountId: string;
+  /** Whether a person is present for this call, as the host confirms it. */
+  readonly workload: WorkloadKind;
+  /**
+   * The host's own ordering counter now: the generation of the newest selection it has recorded.
+   * A selection's `generation` is assigned by the host when the person makes it.
+   */
+  readonly generation: number;
 }
 
 /** Read-only host policy. Returns `null` when the host holds nothing for the connection. */
@@ -62,6 +69,7 @@ export type AdmissionReason =
   | 'claim-mismatch'
   | 'account-changed'
   | 'environment-mismatch'
+  | 'workload-mismatch'
   | 'invalid-scope'
   | 'missing-grant'
   | 'restriction-widened'
@@ -165,7 +173,7 @@ function evaluate(
   canonical: ModelConnection,
   request: AdmissionRequest,
   snapshot: AdmissionSnapshot,
-  blocked: ReadonlyMap<string, ProviderFailureCode>,
+  spentThrough: number,
 ): AdmissionReason | null {
   const capability = snapshot.capability;
   if (capability === null || capability.provenance.length === 0) return 'missing-evidence';
@@ -182,9 +190,12 @@ function evaluate(
   ) {
     return 'selection-mismatch';
   }
-  if (blocked.has(selection.selectionId)) return 'selection-blocked';
+  // A selection numbered after the host's own generation contradicts the host.
+  if (selection.generation > snapshot.generation) return 'selection-mismatch';
+  if (selection.generation <= spentThrough) return 'selection-blocked';
   if (selection.accountId !== snapshot.accountId) return 'account-changed';
   if (request.environment !== snapshot.environment) return 'environment-mismatch';
+  if (request.workload !== snapshot.workload) return 'workload-mismatch';
   if (!wellFormedGrants(snapshot.grants)) return 'invalid-scope';
   if (!capability.grants.every((grant) => snapshot.grants.includes(grant))) return 'missing-grant';
   if (
@@ -201,18 +212,29 @@ function evaluate(
       snapshot,
       'deployment-not-supported',
     ) ??
-    permitted('workloads', request.workload, capability, snapshot, 'workload-not-allowed') ??
+    permitted('workloads', snapshot.workload, capability, snapshot, 'workload-not-allowed') ??
     permitted('billing', canonical.billing, capability, snapshot, 'billing-not-supported') ??
     permitted('modes', canonical.auth, capability, snapshot, 'mode-not-supported')
   );
 }
 
+/** The host-confirmed values an admission record reports instead of the caller's claims. */
+interface Confirmed {
+  readonly workload: WorkloadKind;
+  readonly environment: ExecutionEnvironment;
+}
+
 type Verdict =
-  | { readonly allowed: true; readonly canonical: ModelConnection }
+  | {
+      readonly allowed: true;
+      readonly canonical: ModelConnection;
+      readonly confirmed: Confirmed;
+    }
   | {
       readonly allowed: false;
       readonly reason: AdmissionReason;
       readonly canonical: ModelConnection | undefined;
+      readonly confirmed: Confirmed | undefined;
     };
 
 /**
@@ -222,7 +244,36 @@ type Verdict =
  */
 export function createProviderAdmission(options: ProviderAdmissionOptions): ProviderAdmission {
   const { authority, admission, readCredential } = options;
-  const blocked = new Map<string, ProviderFailureCode>();
+  // Per admission scope: the host generation up to which every selection is spent. While a
+  // failure's generation is being read the scope is closed to every selection.
+  const spent = new Map<string, { settled: number; pending: number }>();
+  const scopeOf = (request: ResolutionRequest): string =>
+    JSON.stringify([request.principal, request.workspace]);
+  const spentThrough = (scope: string): number => {
+    const state = spent.get(scope);
+    if (state === undefined) return -1;
+    return state.pending > 0 ? Number.POSITIVE_INFINITY : state.settled;
+  };
+
+  /**
+   * A failure spends every selection that existed in the scope: the scope closes at once, then
+   * reopens for selections the host numbers after its current generation. If the host cannot
+   * answer, the scope stays closed.
+   */
+  async function invalidate(request: AdmissionRequest, connectionId: string): Promise<void> {
+    const scope = scopeOf(request);
+    const state = spent.get(scope) ?? { settled: -1, pending: 0 };
+    spent.set(scope, state);
+    state.pending += 1;
+    try {
+      const snapshot = await admission.lookup(request, connectionId);
+      if (snapshot !== null) state.settled = Math.max(state.settled, snapshot.generation);
+      else state.settled = Number.POSITIVE_INFINITY;
+    } catch {
+      state.settled = Number.POSITIVE_INFINITY;
+    }
+    state.pending -= 1;
+  }
 
   async function verdict(supplied: ModelConnection, request: AdmissionRequest): Promise<Verdict> {
     let lookups: [
@@ -235,17 +286,27 @@ export function createProviderAdmission(options: ProviderAdmissionOptions): Prov
         admission.lookup(request, supplied.id),
       ]);
     } catch {
-      return { allowed: false, reason: 'authority-unavailable', canonical: undefined };
+      return {
+        allowed: false,
+        reason: 'authority-unavailable',
+        canonical: undefined,
+        confirmed: undefined,
+      };
     }
     const [connectionSnapshot, snapshot] = lookups;
     const judged = judge(supplied, request, connectionSnapshot);
     if ('refusal' in judged) {
-      return { allowed: false, reason: judged.refusal, canonical: undefined };
+      return { allowed: false, reason: judged.refusal, canonical: undefined, confirmed: undefined };
     }
     const canonical = judged.canonical;
-    if (snapshot === null) return { allowed: false, reason: 'missing-evidence', canonical };
-    const reason = evaluate(canonical, request, snapshot, blocked);
-    return reason === null ? { allowed: true, canonical } : { allowed: false, reason, canonical };
+    if (snapshot === null) {
+      return { allowed: false, reason: 'missing-evidence', canonical, confirmed: undefined };
+    }
+    const reason = evaluate(canonical, request, snapshot, spentThrough(scopeOf(request)));
+    const confirmed = { workload: snapshot.workload, environment: snapshot.environment };
+    return reason === null
+      ? { allowed: true, canonical, confirmed }
+      : { allowed: false, reason, canonical, confirmed };
   }
 
   function record(
@@ -254,6 +315,7 @@ export function createProviderAdmission(options: ProviderAdmissionOptions): Prov
     outcome: AdmissionRecord['outcome'],
     reason: AdmissionRecord['reason'],
     connectionId: string,
+    confirmed: Confirmed | undefined,
   ): AdmissionRecord {
     return {
       outcome,
@@ -261,8 +323,8 @@ export function createProviderAdmission(options: ProviderAdmissionOptions): Prov
       connectionId,
       mode: canonical?.auth ?? null,
       billing: canonical?.billing ?? null,
-      workload: request.workload,
-      environment: request.environment,
+      workload: confirmed?.workload ?? request.workload,
+      environment: confirmed?.environment ?? request.environment,
       selectionId: request.selectionId,
     };
   }
@@ -274,13 +336,17 @@ export function createProviderAdmission(options: ProviderAdmissionOptions): Prov
     // Snapshot both inputs before the first await: the caller may mutate them mid-lookup.
     const supplied: ModelConnection = Object.freeze({ ...connectionInput });
     const request: AdmissionRequest = Object.freeze({ ...requestInput });
-    const deny = (reason: AdmissionReason, canonical?: ModelConnection): AdmissionResult => ({
+    const deny = (
+      reason: AdmissionReason,
+      canonical?: ModelConnection,
+      confirmed?: Confirmed,
+    ): AdmissionResult => ({
       ok: false,
-      record: record(request, canonical, 'denied', reason, supplied.id),
+      record: record(request, canonical, 'denied', reason, supplied.id, confirmed),
     });
 
     const first = await verdict(supplied, request);
-    if (!first.allowed) return deny(first.reason, first.canonical);
+    if (!first.allowed) return deny(first.reason, first.canonical, first.confirmed);
 
     let lateDenial: Extract<Verdict, { allowed: false }> | undefined;
     const resolver = createModelConnectionResolver({
@@ -295,29 +361,31 @@ export function createProviderAdmission(options: ProviderAdmissionOptions): Prov
       },
     });
     const resolved = await resolver.resolve(supplied, request);
-    if (lateDenial !== undefined) return deny(lateDenial.reason, lateDenial.canonical);
-    if (!resolved.ok) return deny(resolved.reason, first.canonical);
+    if (lateDenial !== undefined) {
+      return deny(lateDenial.reason, lateDenial.canonical, lateDenial.confirmed);
+    }
+    if (!resolved.ok) return deny(resolved.reason, first.canonical, first.confirmed);
 
     const last = await verdict(supplied, request);
-    if (!last.allowed) return deny(last.reason, last.canonical);
+    if (!last.allowed) return deny(last.reason, last.canonical, last.confirmed);
     return {
       ok: true,
       handle: resolved.handle,
-      record: record(request, last.canonical, 'admitted', 'admitted', supplied.id),
+      record: record(request, last.canonical, 'admitted', 'admitted', supplied.id, last.confirmed),
     };
   }
 
   return {
     admit,
-    async dispatch(connection, request, run) {
-      const selectionId = request.selectionId;
+    async dispatch(connection, requestInput, run) {
+      const request: AdmissionRequest = Object.freeze({ ...requestInput });
       const admitted = await admit(connection, request);
       if (!admitted.ok) return { ok: false, record: admitted.record };
       try {
         return { ok: true, value: await run(admitted.handle), record: admitted.record };
       } catch (error) {
         const failure = classifyProviderFailure(error);
-        blocked.set(selectionId, failure);
+        await invalidate(request, connection.id);
         return {
           ok: false,
           record: { ...admitted.record, outcome: 'failed', reason: 'provider-failure', failure },

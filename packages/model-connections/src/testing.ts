@@ -28,6 +28,7 @@ export function exampleSelection(
     mode: connection.auth,
     billing: connection.billing,
     accountId: 'account-1',
+    generation: 1,
     ...overrides,
   };
 }
@@ -45,6 +46,8 @@ export function exampleAdmissionSnapshot(
     installationRestriction: {},
     selection: exampleSelection(connection),
     accountId: 'account-1',
+    workload: 'interactive',
+    generation: 1,
     ...overrides,
   };
 }

@@ -48,6 +48,12 @@ export interface BillingSelection {
   readonly billing: ConnectionBilling;
   /** The account the choice was made on; a different current account invalidates it. */
   readonly accountId: string;
+  /**
+   * The host's ordering of selections, assigned when the person makes the choice and never taken
+   * from a caller. A failure spends every selection numbered at or below the host's generation
+   * then; only a later selection is admitted again.
+   */
+  readonly generation: number;
 }
 
 export type ParseCapabilityResult<Value> =
@@ -157,8 +163,19 @@ function contradicts(mode: unknown, billing: unknown): boolean {
 export function parseBillingSelection(input: unknown): ParseCapabilityResult<BillingSelection> {
   if (!isRecord(input)) return { ok: false, issues: [{ code: 'not-an-object', path: '*' }] };
   const issues: ModelConnectionIssue[] = [];
-  unknownFields(input, ['selectionId', 'connectionId', 'mode', 'billing', 'accountId'], issues);
+  unknownFields(
+    input,
+    ['selectionId', 'connectionId', 'mode', 'billing', 'accountId', 'generation'],
+    issues,
+  );
   for (const field of ['selectionId', 'connectionId', 'accountId']) checkText(input, field, issues);
+  if (!issues.some((issue) => issue.path === 'generation')) {
+    const generation = Object.hasOwn(input, 'generation') ? input['generation'] : undefined;
+    if (generation === undefined) issues.push({ code: 'missing-field', path: 'generation' });
+    else if (!Number.isSafeInteger(generation) || (generation as number) < 0) {
+      issues.push({ code: 'invalid-value', path: 'generation' });
+    }
+  }
   checkChoice(input, 'mode', modes, issues);
   checkChoice(input, 'billing', billings, issues);
   if (issues.length === 0 && contradicts(input['mode'], input['billing'])) {
@@ -173,6 +190,7 @@ export function parseBillingSelection(input: unknown): ParseCapabilityResult<Bil
       mode: input['mode'] as ConnectionAuth,
       billing: input['billing'] as ConnectionBilling,
       accountId: input['accountId'] as string,
+      generation: input['generation'] as number,
     },
   };
 }
