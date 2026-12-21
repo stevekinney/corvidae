@@ -3,4 +3,5 @@
  *
  * @module testing
  */
+export * from '../mediated-operation-fixtures.ts';
 export * from '../test/index.ts';
