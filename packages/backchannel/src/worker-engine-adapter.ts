@@ -77,7 +77,10 @@ export async function dispatchWorkerActivity(
     signal: AbortSignal;
   }>,
 ): Promise<WorkerDispatchResult> {
-  const { adapter, request, attempt, selected, readSnapshot, signal } = input;
+  const { adapter, attempt, readSnapshot, signal } = input;
+  // Copied before the first await, so a caller cannot change what is re-authorized afterwards.
+  const request = structuredClone(input.request);
+  const selected = structuredClone(input.selected);
   const currentAuthority = (): WorkerAuthorityCheck =>
     recheckWorkerCandidate(request, selected, readSnapshot());
   const check = currentAuthority();

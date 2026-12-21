@@ -123,7 +123,7 @@ A queue name, a task queue, a discovery response or a Worker's `claims` can neve
 
 `WorkerEngineAdapter` is the whole surface an engine implements: `start`, `advertise`, `admit`, `heartbeat`, `cancel` and `drain`, each given an `AbortSignal` and `currentAuthority`. It has no operation to download code, run a shell command or read a file.
 
-This stops where engine routing starts. Weft's `selectWorkerDeployment` (`packages/weft/src/worker/deployment-routing.ts`) picks a build and a Worker by deployment version, workflow revision and capacity among Workers that are already allowed to run the work. The eligibility check answers whether a Worker may; engine routing answers which of the eligible ones takes it.
+This stops where engine routing starts. Weft's `selectWorkerDeployment` (`packages/weft/src/worker/deployment-routing.ts`) picks a build and a Worker by deployment version, workflow revision and capacity among Workers that are already allowed to run the work. The eligibility check answers whether a Worker may; engine routing answers which of the eligible ones takes it. `selected` is only a deterministic default: an engine may dispatch any identity that `decisions` marks eligible, and dispatch re-checks that identity. A request pins one installation and generation, so it normally matches at most one record.
 
 ## Strict parsing
 

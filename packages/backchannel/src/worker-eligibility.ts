@@ -349,7 +349,12 @@ function checkRequirements(
       'unavailable',
       'connection_not_verified',
     ),
-    refuseIf(candidate.inFlight >= record.accepted.concurrency, 'capacity-limited', 'no_capacity'),
+    // Asks whether a slot is free, so a count that is not a number refuses.
+    refuseIf(
+      !(candidate.inFlight < record.accepted.concurrency),
+      'capacity-limited',
+      'no_capacity',
+    ),
   );
 }
 

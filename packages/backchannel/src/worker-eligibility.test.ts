@@ -274,6 +274,11 @@ describe('selectWorkerCandidate', () => {
       expected: { outcome: 'capacity-limited', reason: 'no_capacity' },
     },
     {
+      name: 'an in-flight count that is not a number',
+      snapshot: { candidates: [candidateOf(baseRecord, { inFlight: Number.NaN })] },
+      expected: { outcome: 'capacity-limited', reason: 'no_capacity' },
+    },
+    {
       name: 'no candidates',
       snapshot: { candidates: [] },
       expected: { outcome: 'unavailable', reason: 'no_candidates' },
@@ -818,6 +823,30 @@ describe('dispatchWorkerActivity', () => {
     hold.release();
     expect(await dispatching).toEqual({ dispatched: true });
     expect(mock.calls).toHaveLength(1);
+  });
+});
+
+describe('a caller that changes its own objects after dispatch', () => {
+  test('cannot change what the running adapter is re-authorized for', async () => {
+    const mock = createMockAdapter();
+    const hold = mock.holdStart();
+    const mutableRequest: {
+      -readonly [Key in keyof WorkerActivityRequest]: WorkerActivityRequest[Key];
+    } = { ...request };
+    const selected = { workerId: 'worker-weft-1', registrationId: 'registration-1', generation: 3 };
+    const dispatching = dispatchWorkerActivity({
+      adapter: mock.adapter,
+      request: mutableRequest,
+      attempt,
+      selected,
+      readSnapshot: () => snapshotOf(),
+      signal: new AbortController().signal,
+    });
+    mutableRequest.activity = 'refundCard';
+    selected.generation = 9;
+    expect(mock.contexts[0]!.currentAuthority()).toEqual({ ok: true });
+    hold.release();
+    expect(await dispatching).toEqual({ dispatched: true });
   });
 });
 
