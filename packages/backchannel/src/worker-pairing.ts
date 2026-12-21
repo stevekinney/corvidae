@@ -44,12 +44,15 @@ export const WorkerPairingCommandSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...envelope, kind: z.literal('rotate'), generation }),
   z.strictObject({ ...envelope, kind: z.literal('revoke'), generation }),
 ]);
+/** Version 1 metadata for one pairing transition. */
 export type WorkerPairingCommand = z.infer<typeof WorkerPairingCommandSchema>;
 
+/** Parse pairing metadata without echoing invalid input. */
 export function parseWorkerPairingCommand(input: unknown) {
   return parseStrict(WorkerPairingCommandSchema, input);
 }
 
+/** Parse a pairing request from JSON and reject duplicate keys. */
 export function parseWorkerPairingCommandText(text: string) {
   return parseStrictText(WorkerPairingCommandSchema, text);
 }
@@ -69,6 +72,7 @@ const WorkerPairingAuthoritySchema = z.discriminatedUnion('kind', [
     replacementKeyId: id.optional(),
   }),
 ]);
+/** Facts resolved by an authenticated host for one scope and installation. */
 export type WorkerPairingAuthority = z.infer<typeof WorkerPairingAuthoritySchema>;
 
 const stored = { ...exchange, ownerId: id, keyId: id };
@@ -78,19 +82,23 @@ const WorkerPairingRecordSchema = z.discriminatedUnion('state', [
   z.strictObject({ ...stored, state: z.literal('active') }),
   z.strictObject({ ...stored, state: z.literal('revoked') }),
 ]);
+/** A durable binding with a generation and a public credential handle. */
 export type WorkerPairingRecord = z.infer<typeof WorkerPairingRecordSchema>;
 
+/** Closed version 1 shape for the public phase of an authenticated pairing. */
 export const WorkerPairingStatusSchema = z.discriminatedUnion('state', [
   z.strictObject({ ...exchange, state: z.literal('pending'), expiresAt: timestamp }),
   z.strictObject({ ...exchange, state: z.literal('confirmed'), expiresAt: timestamp }),
   z.strictObject({ ...exchange, state: z.literal('active') }),
   z.strictObject({ ...exchange, state: z.literal('revoked') }),
 ]);
+/** The public phase and scope shown to an authenticated caller. */
 export type WorkerPairingStatus = z.infer<typeof WorkerPairingStatusSchema>;
 
 type Destination = Pick<WorkerPairingCommand, 'scopeId' | 'installationId' | 'origin'>;
 type Refusal =
   'invalid' | 'denied' | 'expired' | 'state' | 'generation' | 'conflict' | 'unavailable';
+/** A planned record to commit or a bounded refusal that contains no input. */
 export type WorkerPairingTransition =
   Readonly<{ ok: false; code: Refusal }> | Readonly<{ ok: true; record: WorkerPairingRecord }>;
 
@@ -287,7 +295,9 @@ type LoadedBinding = Readonly<{ revision: string; record: WorkerPairingRecord }>
  * and the exclusive deadline if present. Include any host registration write in that commit.
  */
 export type WorkerPairingStore = {
+  /** Read a current primary binding or report that it has never been allocated. */
   load(key: BindingKey): Promise<LoadedBinding | undefined>;
+  /** Compare the revision and authority before persisting all parts of the transition. */
   commit(
     key: BindingKey,
     expectedRevision: string | undefined,
