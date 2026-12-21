@@ -1,10 +1,13 @@
 import {
   CodexHostUnavailableError,
   type CodexActiveTurns,
+  type CodexAppServerClient,
   type CodexBilling,
   type CodexConnectRequest,
   type CodexLifecycleClient,
-  type CodexTrackableTurn,
+  type CodexTurn,
+  type CodexTurnParameters,
+  type RequestOptions,
   type ThreadStartParams,
 } from '@lostgradient/codex-app-server';
 import {
@@ -18,17 +21,26 @@ import {
 } from '@lostgradient/model-connections';
 
 import type { CodexApprovalRouter } from './codex-approval-router.ts';
-import type { CodexTurnPort } from './codex-ports.ts';
 
-/** A turn the runtime can follow and stop. */
-export type BoundCodexTurn = CodexTurnPort & CodexTrackableTurn;
+/** What a request to the daemon may carry: the caller's way to stop waiting. */
+export type BoundCodexRequestOptions = RequestOptions;
+
+/** A turn the runtime can follow, steer and stop: the part of `CodexTurn` a run reads. */
+export type BoundCodexTurn = Pick<
+  CodexTurn,
+  'id' | 'threadId' | 'result' | 'steer' | 'interrupt' | typeof Symbol.asyncIterator
+>;
 
 /** A thread the runtime opened for one run. */
 export interface BoundCodexThread {
   /** The thread's identifier. */
   readonly id: string;
   /** Starts one turn on the thread. */
-  startTurn(input: string): Promise<BoundCodexTurn>;
+  startTurn(
+    input: string,
+    parameters?: CodexTurnParameters,
+    options?: BoundCodexRequestOptions,
+  ): Promise<BoundCodexTurn>;
 }
 
 /** What a run needs of one Codex client: `CodexAppServerClient` fits. */
@@ -36,11 +48,28 @@ export interface BoundCodexClient extends CodexLifecycleClient {
   /** The billing source the host chose for this client, when it says. A different one is refused. */
   readonly billing?: CodexBilling;
   /** Opens a new thread. */
-  startThread(parameters: ThreadStartParams): Promise<BoundCodexThread>;
+  startThread(
+    parameters: ThreadStartParams,
+    options?: BoundCodexRequestOptions,
+  ): Promise<BoundCodexThread>;
   /** Reopens a saved thread. */
-  resumeThread(threadId: string, parameters: ThreadStartParams): Promise<BoundCodexThread>;
+  resumeThread(
+    threadId: string,
+    parameters: ThreadStartParams,
+    options?: BoundCodexRequestOptions,
+  ): Promise<BoundCodexThread>;
+  /** Copies a thread up to the turn named by `lastTurnId`. */
+  forkThread(
+    threadId: string,
+    parameters?: Parameters<CodexAppServerClient['forkThread']>[1],
+    options?: BoundCodexRequestOptions,
+  ): Promise<{ readonly id: string }>;
   /** Rejoins a turn still running on the daemon, or `undefined` when it has none. */
-  resumeActiveTurn(threadId: string, turnId: string): Promise<BoundCodexTurn | undefined>;
+  resumeActiveTurn(
+    threadId: string,
+    turnId: string,
+    options?: BoundCodexRequestOptions,
+  ): Promise<BoundCodexTurn | undefined>;
 }
 
 /**
@@ -64,10 +93,7 @@ export type CodexRefusalReason =
   | 'epoch-changed'
   | 'billing-mismatch'
   | 'runtime-unavailable'
-  | 'thread-busy'
-  | 'session-busy'
-  | 'unknown-directory'
-  | 'directory-busy';
+  | 'thread-busy';
 
 /** What the host's own records say about the connection a run started under. */
 export interface CodexConnectionBindingOptions {
@@ -87,14 +113,15 @@ export interface CodexConnectionBindingOptions {
   readonly runtime: CodexRuntime;
   /**
    * The host's authorization epoch for this principal, workspace and connection: it advances on
-   * every sign-out, sign-in, revoke, replace and disconnect. A run keeps no counter of its own.
+   * every sign-out, sign-in, revoke, replace and disconnect. The binding keeps the epoch it first
+   * read, when it was first authorized, and refuses every later check, turn, approval answer and
+   * reconnect once the host reports another: it keeps no counter of its own.
    */
-  readonly readEpoch?: () => Promise<string | number>;
+  readonly readEpoch: () => Promise<string | number>;
 }
 
 type CodexAuthorization =
-  | { readonly ok: true; readonly epoch: string | number | undefined }
-  | { readonly ok: false; readonly reason: CodexRefusalReason };
+  { readonly ok: true } | { readonly ok: false; readonly reason: CodexRefusalReason };
 
 export interface CodexLease {
   readonly client: BoundCodexClient;
@@ -129,10 +156,11 @@ export interface CodexConnectionBinding {
   readonly account: string;
   readonly billedTo: CodexBilling;
   readonly runtime: CodexRuntime;
-  /** Reads the host's authorization now. `expectedEpoch` is the epoch the run began under. */
-  check(expectedEpoch?: string | number): Promise<CodexAuthorization>;
-  /** Reads the epoch the host holds now, or `undefined` when the host keeps none. */
-  readEpoch(): Promise<string | number | undefined>;
+  /**
+   * Reads the host's authorization now, against the epoch this binding was authorized under: the
+   * first check binds it, and no run re-baselines it.
+   */
+  check(): Promise<CodexAuthorization>;
   /**
    * Connects one client through the lifecycle, for exactly this account and billing source. A
    * lifecycle that now reports another account or billing source refuses, and nothing connects.
@@ -143,10 +171,7 @@ export interface CodexConnectionBinding {
    * (through the admission's failure port) as a stable code, never a message. `run` must return
    * for a cancellation: a throw spends the host's selection.
    */
-  dispatch<Value>(
-    run: () => Promise<Value>,
-    expectedEpoch?: string | number,
-  ): Promise<CodexDispatchResult<Value>>;
+  dispatch<Value>(run: () => Promise<Value>): Promise<CodexDispatchResult<Value>>;
 }
 
 const workloads: readonly string[] = ['interactive', 'unattended'];
@@ -229,8 +254,20 @@ export function createCodexConnectionBinding(
     );
   }
 
-  const readHostEpoch = async (): Promise<string | number | undefined> =>
-    readEpoch === undefined ? undefined : readEpoch();
+  if (typeof readEpoch !== 'function') {
+    throw new TypeError('The Codex connection binding needs a "readEpoch" function.');
+  }
+
+  // The epoch the binding was authorized under: bound by the first check, shared by every run and
+  // never read again as a baseline. A failed first read binds nothing.
+  let authorizedEpoch: Promise<string | number> | undefined;
+  const bindEpoch = (): Promise<string | number> => {
+    const binding = (authorizedEpoch ??= (async () => readEpoch())());
+    binding.catch(() => {
+      if (authorizedEpoch === binding) authorizedEpoch = undefined;
+    });
+    return binding;
+  };
 
   return {
     connectionId: connection.id,
@@ -238,14 +275,10 @@ export function createCodexConnectionBinding(
     account,
     billedTo,
     runtime,
-    readEpoch: readHostEpoch,
-    async check(expectedEpoch) {
-      let epoch: string | number | undefined;
+    async check() {
       try {
-        epoch = await readHostEpoch();
-        if (expectedEpoch !== undefined && epoch !== expectedEpoch) {
-          return { ok: false, reason: 'epoch-changed' };
-        }
+        const expected = await bindEpoch();
+        if ((await readEpoch()) !== expected) return { ok: false, reason: 'epoch-changed' };
         const admitted = await admission.admit(connection, request);
         if (!admitted.ok) return { ok: false, reason: admitted.record.reason as AdmissionReason };
         const { handle } = admitted;
@@ -259,12 +292,11 @@ export function createCodexConnectionBinding(
           return { ok: false, reason: 'claim-mismatch' };
         }
         // The epoch is read again once admission is done, so a change during it is not missed.
-        const after = await readHostEpoch();
-        if (after !== epoch) return { ok: false, reason: 'epoch-changed' };
+        if ((await readEpoch()) !== expected) return { ok: false, reason: 'epoch-changed' };
       } catch {
         return { ok: false, reason: 'authority-unavailable' };
       }
-      return { ok: true, epoch };
+      return { ok: true };
     },
     async lease(leaseOptions) {
       let client: BoundCodexClient;
@@ -302,14 +334,11 @@ export function createCodexConnectionBinding(
         },
       };
     },
-    async dispatch<Value>(
-      run: () => Promise<Value>,
-      expectedEpoch?: string | number,
-    ): Promise<CodexDispatchResult<Value>> {
+    async dispatch<Value>(run: () => Promise<Value>): Promise<CodexDispatchResult<Value>> {
       let dispatched: DispatchResult<Value>;
       try {
         // The epoch is read immediately before admission judges the call.
-        if (expectedEpoch !== undefined && (await readHostEpoch()) !== expectedEpoch) {
+        if ((await readEpoch()) !== (await bindEpoch())) {
           return { ok: false, reason: 'epoch-changed' };
         }
         dispatched = await admission.dispatch(connection, request, async () => run());

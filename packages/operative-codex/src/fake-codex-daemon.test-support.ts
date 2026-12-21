@@ -142,6 +142,13 @@ class TurnView implements BoundCodexTurn {
     this.#reject(error);
   }
 
+  /** The messages a runner steered into this turn, in order. */
+  readonly steered: unknown[] = [];
+
+  async steer(input: unknown): Promise<void> {
+    this.steered.push(input);
+  }
+
   async interrupt(): Promise<void> {
     this.daemon.counters.interrupts += 1;
     if (this.daemon.interruptBehavior === 'reject') throw new Error('interrupt refused');
@@ -191,10 +198,16 @@ class FakeClient implements BoundCodexClient {
     return this.#thread(threadId);
   }
 
+  async forkThread(threadId: string): Promise<{ id: string }> {
+    this.daemon.counters.forks += 1;
+    return { id: `${threadId}-fork` };
+  }
+
   #thread(id: string): BoundCodexThread {
     return {
       id,
       startTurn: async (input) => {
+        this.daemon.counters.startTurnCalls += 1;
         await this.daemon.gates.startTurn?.promise;
         if (this.ended) throw new CodexClientClosedError();
         if (this.daemon.startTurnFailure !== undefined) throw this.daemon.startTurnFailure;
@@ -210,6 +223,7 @@ class FakeClient implements BoundCodexClient {
 
   async resumeActiveTurn(threadId: string, turnId: string): Promise<BoundCodexTurn | undefined> {
     this.daemon.counters.resumes += 1;
+    await this.daemon.gates.resume?.promise;
     const turn = this.daemon.turns.get(`${threadId}/${turnId}`);
     if (turn === undefined || turn.finished !== undefined) return undefined;
     return this.#attach(turn);
@@ -262,14 +276,18 @@ export interface FakeDaemon {
     connect?: PromiseWithResolvers<void>;
     startTurn?: PromiseWithResolvers<void>;
     startThread?: PromiseWithResolvers<void>;
+    resume?: PromiseWithResolvers<void>;
   };
   readonly counters: {
     startThreads: number;
     resumedThreads: number;
+    /** Requests to create a turn, counted when they arrive, before any barrier holds them. */
+    startTurnCalls: number;
     startTurns: number;
     interrupts: number;
     closes: number;
     resumes: number;
+    forks: number;
   };
   readonly connects: { mode: CodexConnectMode; billing: CodexBilling }[];
   readonly clients: FakeClient[];
@@ -316,10 +334,12 @@ export function createFakeDaemon(): FakeDaemon {
     counters: {
       startThreads: 0,
       resumedThreads: 0,
+      startTurnCalls: 0,
       startTurns: 0,
       interrupts: 0,
       closes: 0,
       resumes: 0,
+      forks: 0,
     },
     connects,
     clients,

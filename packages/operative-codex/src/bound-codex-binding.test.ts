@@ -1,3 +1,9 @@
+/**
+ * AC1: the existing runners, held to one connection revision, start under the selected account and
+ * mode, and a replaced or revoked connection cannot move a waiting call onto an available API key or
+ * an unrelated daemon. Each case runs the real runner over the fake daemon and the host's own
+ * records, and parks the call at a barrier the test opens.
+ */
 import type { CodexConnectRequest } from '@lostgradient/codex-app-server';
 import { exampleAdmissionSnapshot } from '@lostgradient/model-connections/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -7,11 +13,17 @@ import {
   KEY_SENTINEL,
   SENTINEL,
   codexConnection,
+  collectTurn,
+  errorOf,
   gate,
   hostFixture,
+  type TurnOutcome,
 } from './bound-codex.test-support.ts';
-import { createBoundCodexChildRun } from './create-bound-codex-child-run.ts';
-import { createBoundCodexSession } from './create-bound-codex-session.ts';
+import {
+  createCodexConnectionBinding,
+  type CodexRefusalReason,
+} from './codex-connection-binding.ts';
+import { CodexConnectionRefusedError } from './errors.ts';
 import { fakeItems } from './fake-codex-daemon.test-support.ts';
 
 let host = hostFixture();
@@ -22,20 +34,9 @@ const fresh = () => {
   return host;
 };
 
-const session = (extra: Record<string, unknown> = {}) =>
-  createBoundCodexSession({
-    ...host.bindingOptions(),
-    directory: '/work/app',
-    approve: host.approve,
-    ...extra,
-  });
-const children = (extra: Record<string, unknown> = {}) =>
-  createBoundCodexChildRun({
-    ...host.bindingOptions(),
-    directories: { app: '/work/app', docs: '/work/docs' },
-    approve: host.approve,
-    ...extra,
-  });
+/** Runs one direct turn through the existing session runner. */
+const turn = (runner: ReturnType<typeof host.session>, message = 'write the report') =>
+  collectTurn(runner.runTurn(host.turnInput({ message })));
 
 /** Nothing the host connected may remain open, and nothing may be closed twice. */
 function expectReleasedOnce(): void {
@@ -46,81 +47,85 @@ function expectReleasedOnce(): void {
   expect(host.daemon.counters.closes).toBe(host.daemon.clients.length);
 }
 
-describe('AC1: a run starts under the selected account and mode', () => {
+function expectRefused(outcome: TurnOutcome, reason: CodexRefusalReason): void {
+  expect(outcome.error).toBeInstanceOf(CodexConnectionRefusedError);
+  expect((outcome.error as CodexConnectionRefusedError).reason).toBe(reason);
+  // A refusal names a code, never a credential.
+  expect(String(outcome.error)).not.toContain(SENTINEL);
+  expect(String(outcome.error)).not.toContain(KEY_SENTINEL);
+}
+
+describe('AC1: a call starts under the selected account and mode', () => {
   it('starts a direct turn on a plan token for the selected account and reads no other credential', async () => {
     fresh();
-    const direct = session();
-    const run = direct.send('write the report');
-    const started = await run.started;
-    expect(started).toBeDefined();
+    const running = turn(host.session());
+    await waitUntil(() => host.daemon.counters.startTurns === 1, { message: 'the turn' });
     host.daemon.latest?.item(fakeItems.agentMessage('m1', 'done'));
     host.daemon.latest?.complete('completed');
-    expect(await run.settled).toMatchObject({ status: 'completed', message: 'done' });
+    const outcome = await running;
+    expect(outcome.error).toBeUndefined();
+    expect(outcome.events).toContainEqual({
+      type: 'message',
+      text: 'done',
+      forkPoint: expect.anything(),
+    });
     expect(host.daemon.connects).toEqual([{ mode: 'start', billing: 'plan-token' }]);
     expect(host.daemon.threadParameters).toEqual([
-      { cwd: '/work/app', sandbox: 'workspace-write', approvalPolicy: 'untrusted' },
+      expect.objectContaining({ cwd: '/work/app', sandbox: 'workspace-write' }),
     ]);
     expect(host.daemon.inputs).toEqual(['write the report']);
     expect(host.credentials.reads.every((reference) => reference === 'vault/plan')).toBe(true);
-    expect(direct.threadId).toBe(started?.threadId);
     expectReleasedOnce();
   });
 
   it('starts a delegated child on a plan token in the named directory only', async () => {
     fresh();
-    const delegated = children();
-    const run = delegated.start({ task: 'fix the docs', directory: 'docs' });
-    await run.started;
+    const child = host.delegation();
+    const running = child.call({ task: 'fix the docs', directory: 'docs' });
+    await waitUntil(() => host.daemon.counters.startTurns === 1, { message: 'the child turn' });
     host.daemon.latest?.item(fakeItems.fileChange('f1', ['a.md']));
     host.daemon.latest?.complete('completed');
-    expect(await run.settled).toMatchObject({ status: 'completed', changedFiles: ['a.md'] });
+    expect(await running).toMatchObject({ changedFiles: ['a.md'] });
     expect(host.daemon.threadParameters[0]?.cwd).toBe('/work/docs');
     expect(host.daemon.connects).toEqual([{ mode: 'start', billing: 'plan-token' }]);
     expect(host.credentials.reads.includes('vault/key')).toBe(false);
     expectReleasedOnce();
   });
 
-  it('refuses a directory the host never named and one another child holds, touching nothing', async () => {
-    fresh();
-    const delegated = children();
-    const unknown = delegated.start({ task: 'x', directory: 'toString' });
-    expect(await unknown.settled).toEqual({ status: 'refused', reason: 'unknown-directory' });
-    const first = delegated.start({ task: 'one', directory: 'app' });
-    const second = delegated.start({ task: 'two', directory: 'app' });
-    expect(await second.settled).toEqual({ status: 'refused', reason: 'directory-busy' });
-    await first.started;
-    host.daemon.latest?.complete('completed');
-    await first.settled;
-    // The directory is free again once its child has ended.
-    const third = delegated.start({ task: 'three', directory: 'app' });
-    await third.started;
-    host.daemon.latest?.complete('completed');
-    const thirdOutcome = await third.settled;
-    expect(thirdOutcome.status).toBe('completed');
-    expectReleasedOnce();
-  });
-
-  it('never moves a session that waits for its connection onto an API key after the connection is replaced', async () => {
+  it('never moves a call that waits for its connection onto an API key after the connection is replaced', async () => {
     fresh();
     host.daemon.gates.connect = gate();
-    const run = session().send('wait for the daemon');
+    const running = turn(host.session());
     await waitUntil(() => host.daemon.connects.length === 1, { message: 'the connect to park' });
     // While it waits, the host replaces the connection and an API key is what is signed in.
     host.replace();
     host.daemon.identity = { ...host.daemon.identity, billing: 'api-key' };
     host.daemon.gates.connect.resolve();
-    expect(await run.settled).toEqual({ status: 'refused', reason: 'stale-revision' });
+    expectRefused(await running, 'stale-revision');
+    expect(host.daemon.counters.startThreads).toBe(0);
     expect(host.daemon.counters.startTurns).toBe(0);
     expect(host.daemon.connects.map((connect) => connect.billing)).toEqual(['plan-token']);
     expect(host.credentials.reads.includes('vault/key')).toBe(false);
     expectReleasedOnce();
   });
 
-  it('refuses a connection the host revoked before the run began, with no read and no connect', async () => {
+  it('holds a delegated child to the same refusal while it waits for its connection', async () => {
+    fresh();
+    host.daemon.gates.connect = gate();
+    const child = host.delegation();
+    const running = child.call({ task: 'x', directory: 'app' });
+    await waitUntil(() => host.daemon.connects.length === 1, { message: 'the connect to park' });
+    host.replace();
+    host.daemon.gates.connect.resolve();
+    await expect(running).rejects.toMatchObject({ reason: 'stale-revision' });
+    expect(host.daemon.counters.startTurns).toBe(0);
+    expectReleasedOnce();
+  });
+
+  it('refuses a connection the host revoked before the call began, with no read and no connect', async () => {
     fresh();
     host.revoke();
-    const run = session().send('x');
-    expect(await run.settled).toEqual({ status: 'refused', reason: 'not-a-member' });
+    expectRefused(await turn(host.session()), 'not-a-member');
     expect(host.credentials.reads).toEqual([]);
     expect(host.daemon.connects).toEqual([]);
   });
@@ -128,13 +133,9 @@ describe('AC1: a run starts under the selected account and mode', () => {
   it('refuses a daemon the host now signs in as another account or billing source, connecting nothing', async () => {
     fresh();
     host.daemon.identity = { ...host.daemon.identity, account: 'account-2' };
-    expect(await session().send('x').settled).toEqual({
-      status: 'refused',
-      reason: 'identity-changed',
-    });
+    expectRefused(await turn(host.session()), 'identity-changed');
     host.daemon.identity = { ...host.daemon.identity, account: 'account-1', billing: 'api-key' };
-    expect(await children().start({ task: 'x', directory: 'app' }).settled).toEqual({
-      status: 'refused',
+    await expect(host.delegation().call({ task: 'x', directory: 'app' })).rejects.toMatchObject({
       reason: 'identity-changed',
     });
     expect(host.daemon.connects).toEqual([]);
@@ -149,52 +150,43 @@ describe('AC1: a run starts under the selected account and mode', () => {
       client.billing = 'api-key';
       return client;
     };
-    expect(await session().send('x').settled).toEqual({
-      status: 'refused',
-      reason: 'billing-mismatch',
-    });
+    expectRefused(await turn(host.session()), 'billing-mismatch');
     expectReleasedOnce();
   });
 
-  it('does not create the turn when the connection is replaced while the thread starts, and closes the client once', async () => {
+  it('does not create the turn when the connection is replaced while the thread starts', async () => {
     fresh();
     host.daemon.gates.startThread = gate();
-    const run = session().send('x');
+    const running = turn(host.session());
     await waitUntil(() => host.daemon.counters.startThreads === 1, { message: 'thread started' });
     host.replace();
     host.daemon.gates.startThread.resolve();
-    expect(await run.settled).toEqual({
-      status: 'refused',
-      reason: 'stale-revision',
-    });
-    expect(host.daemon.counters.startTurns).toBe(0);
+    expectRefused(await running, 'stale-revision');
+    expect(host.daemon.counters.startTurnCalls).toBe(0);
     expectReleasedOnce();
   });
 
-  it('stops a turn the host replaced while it was being created, and ends it refused', async () => {
+  it('stops a turn the host replaced while it was being created, and ends the call refused', async () => {
     fresh();
     host.daemon.gates.startTurn = gate();
     // The parked start has already been admitted, so only the check after it can see the change.
-    const run = session().send('x');
-    await waitUntil(() => host.daemon.counters.startThreads === 1, { message: 'thread started' });
-    await waitUntil(() => host.credentials.reads.length >= 2, { message: 'admitted for the turn' });
+    const running = turn(host.session());
+    await waitUntil(() => host.daemon.counters.startTurnCalls === 1, { message: 'turn requested' });
     host.replace();
     host.daemon.gates.startTurn.resolve();
-    expect(await run.settled).toMatchObject({ status: 'refused', reason: 'stale-revision' });
+    expectRefused(await running, 'stale-revision');
+    expect(host.daemon.counters.interrupts).toBe(1);
     expectReleasedOnce();
   });
 
-  it('records a failed turn start with the host, spends the selection and retries nothing', async () => {
+  it('records a failed turn start with the host as a code, spends the selection and retries nothing', async () => {
     fresh();
     host.daemon.startTurnFailure = new Error(`provider rejected ${SENTINEL} and ${KEY_SENTINEL}`);
-    const direct = session();
-    const outcome = await direct.send('x').settled;
-    expect(outcome).toEqual({
-      status: 'failed',
-      code: 'uncertain-completion',
-      threadId: 'thread-1',
-    });
-    expect(JSON.stringify(outcome)).not.toContain(SENTINEL);
+    const bound = host.starts();
+    const runner = host.session(bound);
+    const failed = await turn(runner);
+    expect((failed.error as CodexConnectionRefusedError).failure).toBe('uncertain-completion');
+    expect(String(failed.error)).not.toContain(SENTINEL);
     expect(host.failures.reports.length).toBe(1);
     // The host's own failure record now blocks the selection, in a fresh snapshot.
     host.policy.set(
@@ -205,100 +197,170 @@ describe('AC1: a run starts under the selected account and mode', () => {
     );
     host.daemon.startTurnFailure = undefined;
     const before = host.daemon.connects.length;
-    expect(await direct.send('again').settled).toEqual({
-      status: 'refused',
-      reason: 'selection-blocked',
-    });
+    expectRefused(await turn(runner, 'again'), 'selection-blocked');
     expect(host.daemon.connects.length).toBe(before);
     expect(host.credentials.reads.includes('vault/key')).toBe(false);
   });
+});
 
-  it('stops a turn when the host epoch moves while it is being created, and never on an epoch it did not read', async () => {
+describe('the host epoch the binding was authorized under', () => {
+  it('refuses the second send when the epoch changed between two sends', async () => {
     fresh();
-    let epoch = 1;
+    const runner = host.session(host.starts());
+    const first = turn(runner);
+    await waitUntil(() => host.daemon.counters.startTurns === 1, { message: 'the first turn' });
+    host.daemon.latest?.complete('completed');
+    expect(await errorOf(first)).toBeUndefined();
+    host.epoch.current = 2;
+    const connects = host.daemon.connects.length;
+    expectRefused(await turn(runner, 'second'), 'epoch-changed');
+    expect(host.daemon.connects.length).toBe(connects);
+    expect(host.daemon.counters.startTurns).toBe(1);
+  });
+
+  it('does not re-baseline the epoch for each send: a later send is judged against the first', async () => {
+    fresh();
+    const runner = host.session(host.starts());
+    const first = turn(runner);
+    await waitUntil(() => host.daemon.counters.startTurns === 1, { message: 'the first turn' });
+    host.daemon.latest?.complete('completed');
+    await first;
+    host.epoch.current = 2;
+    expectRefused(await turn(runner, 'second'), 'epoch-changed');
+    // The host going back does not matter either: a sign-out and sign-in is two changes.
+    expectRefused(await turn(runner, 'third'), 'epoch-changed');
+  });
+
+  it('stops a turn when the epoch moves while it is being created', async () => {
+    fresh();
     host.daemon.gates.startTurn = gate();
-    const run = session({ readEpoch: async () => epoch }).send('x');
-    await waitUntil(() => host.daemon.counters.startThreads === 1, { message: 'thread started' });
-    await waitUntil(() => host.credentials.reads.length >= 2, { message: 'admitted for the turn' });
-    epoch = 2;
+    const running = turn(host.session());
+    await waitUntil(() => host.daemon.counters.startTurnCalls === 1, { message: 'turn requested' });
+    host.epoch.current = 2;
     host.daemon.gates.startTurn.resolve();
-    expect(await run.settled).toMatchObject({ status: 'refused', reason: 'epoch-changed' });
+    expectRefused(await running, 'epoch-changed');
     expect(host.daemon.counters.interrupts).toBe(1);
     expectReleasedOnce();
   });
 
-  it('refuses a run whose epoch moved while its authorization was being read, connecting nothing', async () => {
+  it('creates no turn when the epoch moved while the thread started', async () => {
+    fresh();
+    host.daemon.gates.startThread = gate();
+    const running = turn(host.session());
+    await waitUntil(() => host.daemon.counters.startThreads === 1, { message: 'thread started' });
+    host.epoch.current = 2;
+    host.daemon.gates.startThread.resolve();
+    expectRefused(await running, 'epoch-changed');
+    expect(host.daemon.counters.startTurnCalls).toBe(0);
+    expectReleasedOnce();
+  });
+
+  it('refuses a call whose epoch moved while its authorization was being read, connecting nothing', async () => {
     fresh();
     let reads = 0;
-    // The first read opens the check and the second closes it, after admission has judged.
-    const run = session({ readEpoch: async () => (reads++ === 0 ? 1 : 2) }).send('x');
-    expect(await run.settled).toEqual({ status: 'refused', reason: 'epoch-changed' });
+    // The first read binds the epoch, the second opens the check and the third closes it, after
+    // admission has judged.
+    const bound = host.starts({ readEpoch: async () => (++reads <= 2 ? 1 : 2) });
+    expectRefused(await turn(host.session(bound)), 'epoch-changed');
     expect(host.daemon.connects).toEqual([]);
   });
 
-  it('refuses a run whose epoch moved before the turn was admitted, creating no turn', async () => {
+  it('refuses a turn whose epoch moved before it was admitted, creating no turn', async () => {
     fresh();
-    let epoch = 1;
     host.daemon.gates.connect = gate();
-    const run = session({ readEpoch: async () => epoch }).send('x');
+    const running = turn(host.session());
     await waitUntil(() => host.daemon.connects.length === 1, { message: 'the connect to park' });
-    epoch = 2;
+    host.epoch.current = 2;
     host.daemon.gates.connect.resolve();
-    expect(await run.settled).toEqual({ status: 'refused', reason: 'epoch-changed' });
+    expectRefused(await running, 'epoch-changed');
     expect(host.daemon.counters.startTurns).toBe(0);
     expectReleasedOnce();
   });
 
-  it('runs one turn at a time per session and refuses the second without touching the host', async () => {
+  it('requires the host to supply the epoch', () => {
     fresh();
-    const direct = session();
-    const first = direct.send('one');
-    const reads = host.credentials.reads.length;
-    const second = direct.send('two');
-    expect(await second.settled).toEqual({ status: 'refused', reason: 'session-busy' });
-    expect(host.credentials.reads.length).toBe(reads);
-    await first.started;
-    host.daemon.latest?.complete('completed');
-    await first.settled;
-    // The next turn resumes the thread the first one started.
-    const third = direct.send('three');
-    await third.started;
-    expect(host.daemon.counters.resumedThreads).toBe(1);
-    host.daemon.latest?.complete('completed');
-    await third.settled;
-    expectReleasedOnce();
+    const options = host.bindingOptions();
+    expect(() =>
+      createCodexConnectionBinding({ ...options, readEpoch: undefined as never }),
+    ).toThrow(/readEpoch/);
   });
 
-  it('runs concurrent direct sessions and delegated children, each released once', async () => {
+  it('keeps an epoch that could not be read from binding anything', async () => {
     fresh();
-    const left = session().send('left');
-    const right = children().start({ task: 'right', directory: 'docs' });
-    const third = children().start({ task: 'third', directory: 'app' });
-    await Promise.all([left.started, right.started, third.started]);
-    for (const turn of host.daemon.turns.values()) turn.complete('completed');
-    const outcomes = await Promise.all([left.settled, right.settled, third.settled]);
-    expect(outcomes.map((outcome) => outcome.status)).toEqual([
-      'completed',
-      'completed',
-      'completed',
-    ]);
-    expect(host.daemon.connects.map((connect) => connect.mode)).toEqual([
-      'start',
-      'reuse',
-      'reuse',
-    ]);
-    expectReleasedOnce();
+    let failing = true;
+    const binding = createCodexConnectionBinding(
+      host.bindingOptions({
+        readEpoch: async () => {
+          if (failing) throw new Error('host unavailable');
+          return 5;
+        },
+      }),
+    );
+    expect(await binding.check()).toEqual({ ok: false, reason: 'authority-unavailable' });
+    failing = false;
+    expect(await binding.check()).toEqual({ ok: true });
+  });
+});
+
+describe('the handle the host admits is compared with the connection the binding holds', () => {
+  const handleFor = (override: object) => ({
+    connectionId: host.connection.id,
+    runtime: 'local' as const,
+    mode: 'plan' as const,
+    billing: 'plan' as const,
+    purpose: 'agent-harness' as const,
+    reveal: () => undefined,
+    ...override,
+  });
+  const admitting = (override: object) =>
+    createCodexConnectionBinding(
+      host.bindingOptions({
+        admission: {
+          admit: async () => ({
+            ok: true as const,
+            handle: handleFor(override),
+            record: {
+              outcome: 'admitted' as const,
+              reason: 'admitted' as const,
+              connectionId: host.connection.id,
+              mode: 'plan' as const,
+              billing: 'plan' as const,
+              workload: 'interactive' as const,
+              environment: 'user-installation' as const,
+              selectionId: host.bindingOptions().request.selectionId,
+            },
+          }),
+          dispatch: async () => {
+            throw new Error('not used');
+          },
+        },
+      }),
+    );
+
+  for (const [field, value] of [
+    ['connectionId', 'other'],
+    ['mode', 'api-key'],
+    ['billing', 'api-key'],
+    ['purpose', 'model-inference'],
+  ] as const) {
+    it(`refuses an admission whose handle answers for another ${field}`, async () => {
+      fresh();
+      expect(await admitting({ [field]: value }).check()).toEqual({
+        ok: false,
+        reason: 'claim-mismatch',
+      });
+    });
+  }
+
+  it('accepts a handle that names exactly the connection', async () => {
+    fresh();
+    expect(await admitting({}).check()).toEqual({ ok: true });
   });
 });
 
 describe('public input is validated at the boundary', () => {
   const base = () => host.bindingOptions();
-  const refuse = (options: unknown) => () =>
-    createBoundCodexSession({
-      ...(options as object),
-      directory: '/work/app',
-      approve: host.approve,
-    } as never);
+  const refuse = (options: unknown) => () => createCodexConnectionBinding(options as never);
 
   it('rejects a malformed, truncated or contradictory connection without echoing a value', () => {
     fresh();
@@ -359,30 +421,13 @@ describe('public input is validated at the boundary', () => {
     fresh();
     const connection = { ...host.connection };
     const request = { ...base().request };
-    const direct = createBoundCodexSession({
-      ...base(),
-      connection,
-      request,
-      directory: '/work/app',
-      approve: host.approve,
-    });
-    // Mutations after creation change nothing the run judges.
+    const bound = host.starts({ connection, request });
+    // Mutations after creation change nothing the call judges.
     (connection as { revision: number }).revision = 99;
     (request as { selectionId: string }).selectionId = 'someone-elses';
-    const run = direct.send('x');
-    await run.started;
+    const running = turn(host.session(bound));
+    await waitUntil(() => host.daemon.counters.startTurns === 1, { message: 'the turn' });
     host.daemon.latest?.complete('completed');
-    const outcome = await run.settled;
-    expect(outcome.status).toBe('completed');
-  });
-
-  it('rejects a message, task or directory that is not text', () => {
-    fresh();
-    expect(() => session().send('')).toThrow(TypeError);
-    expect(() => session().send(7 as never)).toThrow(TypeError);
-    expect(() => children().start({ task: '', directory: 'app' })).toThrow(TypeError);
-    expect(() =>
-      createBoundCodexChildRun({ ...base(), directories: { app: '' }, approve: host.approve }),
-    ).toThrow(/absolute path/);
+    expect(await errorOf(running)).toBeUndefined();
   });
 });

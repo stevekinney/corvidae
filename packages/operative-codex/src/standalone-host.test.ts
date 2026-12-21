@@ -29,48 +29,53 @@ const fresh = () => {
 };
 
 describe('AC3: a standalone host runs both examples', () => {
-  it('runs the direct session example, two turns on one thread, releasing each client once', async () => {
+  it('runs the direct session example: two turns on one thread, each client released once', async () => {
     fresh();
-    const events: unknown[] = [];
     const running = runDirectSessionExample(
-      { ...host.bindingOptions(), approve: host.approve, onItem: (item) => events.push(item) },
+      host.bindingOptions(),
       '/work/app',
+      host.turnInput().approvals,
+      ['check the tests', 'and the lint'],
     );
     await waitUntil(() => host.daemon.counters.startTurns === 1, { message: 'the first turn' });
-    host.daemon.latest?.item(fakeItems.command('c1', 'bun test', SENTINEL));
+    host.daemon.latest?.item(fakeItems.command('c1', 'bun test', '1 fail'));
     host.daemon.latest?.item(fakeItems.agentMessage('m1', 'one failing test'));
     host.daemon.latest?.complete('completed');
     await waitUntil(() => host.daemon.counters.startTurns === 2, { message: 'the second turn' });
     host.daemon.latest?.complete('completed');
-    const outcomes = await running;
-    expect(outcomes.map((outcome) => outcome.status)).toEqual(['completed', 'completed']);
+    const events = await running;
+    expect(events.filter((event) => event.type === 'message')).toEqual([
+      expect.objectContaining({ text: 'one failing test' }),
+    ]);
+    expect(host.daemon.inputs).toEqual(['check the tests', 'and the lint']);
     expect(host.daemon.counters.resumedThreads).toBe(1);
     expect(host.daemon.clients.map((client) => client.closes)).toEqual([1, 1]);
+    expect(host.daemon.connects.map((connect) => connect.billing)).toEqual([
+      'plan-token',
+      'plan-token',
+    ]);
     // Nothing a run reports names a credential, and command output never leaves the daemon.
-    const everything = JSON.stringify([outcomes, events, host.approvals]);
+    const everything = JSON.stringify([events, host.reviews]);
     expect(everything).not.toContain(SENTINEL);
     expect(everything).not.toContain(KEY_SENTINEL);
-    expect(events).toContainEqual({
-      id: 'c1',
-      type: 'commandExecution',
-      command: 'bun test',
-      exitCode: 0,
-      status: 'completed',
-    });
   });
 
-  it('runs the delegated child example and stops it with an abort signal', async () => {
+  it('runs the delegated child example in the named directory and stops it with an abort signal', async () => {
     fresh();
     const controller = new AbortController();
-    const running = runDelegatedChildExample(
-      { ...host.bindingOptions(), approve: host.approve },
+    const { result } = runDelegatedChildExample(
+      host.bindingOptions(),
       { app: '/work/app', docs: '/work/docs' },
+      { directory: 'docs', task: 'fix the docs' },
       controller.signal,
+    );
+    const rejected = result.then(
+      () => undefined,
+      (error: unknown) => error,
     );
     await waitUntil(() => host.daemon.counters.startTurns === 1, { message: 'the child turn' });
     controller.abort();
-    const outcome = await running;
-    expect(outcome.status).toBe('cancelled');
+    expect(((await rejected) as Error).name).toBe('AbortError');
     expect(host.daemon.threadParameters[0]?.cwd).toBe('/work/docs');
     expect(host.daemon.counters.closes).toBe(1);
   });
@@ -129,6 +134,22 @@ describe('AC3: unavailable account limits stay unknown', () => {
     for (const quota of [half, spent]) {
       expect(parseDiscoveryResponse({ models: [], health: 'healthy', quota }, 10).ok).toBe(true);
     }
+  });
+
+  it('treats a known answer with no value as unknown, without throwing', () => {
+    for (const value of [null, undefined, 'text', 7, []]) {
+      const reading = {
+        status: 'known',
+        value,
+      } as unknown as CodexReading<GetAccountRateLimitsResponse>;
+      expect(codexQuotaOf(reading, 1)).toBeUndefined();
+    }
+    // A value supplied only by the prototype is not the provider's reading.
+    const inherited = {
+      status: 'known',
+      value: Object.create({ rateLimits: window(10) }),
+    } as unknown as CodexReading<GetAccountRateLimitsResponse>;
+    expect(codexQuotaOf(inherited, 1)).toBeUndefined();
   });
 
   it('treats every malformed, truncated or contradictory reading as unknown', () => {

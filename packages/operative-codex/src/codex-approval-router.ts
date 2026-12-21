@@ -1,61 +1,17 @@
 import type { CodexApprovalHandlers } from '@lostgradient/codex-app-server';
 
-/** The answer a person or policy gives to one approval Codex asked. */
-export type CodexApprovalAnswer = 'accept' | 'decline' | 'cancel';
-
-/**
- * What an approval carries to the host: who asked, for which connection revision, and what. It names
- * no credential and no daemon detail, so a review surface can show it and a log can keep it.
- */
-export interface CodexApprovalRequest {
-  /** The non-secret account label the run started under. */
-  readonly account: string;
-  /** The connection the run started under. */
-  readonly connectionId: string;
-  /** The connection revision the run started under. */
-  readonly revision: number;
-  /** The run (a direct turn or a delegated child) the approval belongs to. */
-  readonly childId: string;
-  /** The thread Codex asked on. */
-  readonly threadId: string;
-  /** The one turn this approval may answer. */
-  readonly turnId: string;
-  /** Codex's own request id, as text. */
-  readonly requestId: string;
-  /** What Codex asks to do. */
-  readonly action: 'command' | 'file-change';
-  /** The command, for a command approval, when Codex named it. */
-  readonly command?: string;
-  /** The working directory, or the root a file change asks to write under. */
-  readonly cwd?: string;
-  /** Codex's stated reason, when it gave one. */
-  readonly reason?: string;
-  /** How many files a file change touches, when Codex described it. */
-  readonly fileCount?: number;
-  /** A bounded preview of a file change: each path and its diff. */
-  readonly files?: readonly { readonly path: string; readonly diff: string }[];
-}
-
-/** What a route hands the host: the request without the fields the route itself supplies. */
-export type CodexRoutedApproval = Pick<
-  CodexApprovalRequest,
-  | 'threadId'
-  | 'turnId'
-  | 'requestId'
-  | 'action'
-  | 'command'
-  | 'cwd'
-  | 'reason'
-  | 'fileCount'
-  | 'files'
->;
-
 /** One run's claim on the approvals of one thread. */
 export interface CodexApprovalRoute {
   /** Names the turn this route serves. Requests that name another turn are declined. */
   bindTurn(turnId: string): void;
   /** Ends the route: waiting and later requests are declined. Safe to call again. */
   release(): void;
+  /**
+   * Leaves the route open for a run that lost its client but may rejoin its turn: an approval
+   * already waiting on a person can still be answered, and a new route for the same thread takes
+   * this one's place. Does nothing once the route has ended.
+   */
+  park(): void;
   /** Whether the route has ended. */
   readonly released: boolean;
 }
@@ -69,19 +25,17 @@ export interface CodexApprovalRouter {
    */
   readonly handlers: CodexApprovalHandlers;
   /**
-   * Routes the approvals of one thread to `decide`. Returns `undefined` when a route for the thread
-   * is already open: one thread has one running turn.
+   * Routes the approvals of one thread to `handlers`, the run's own. Returns `undefined` when a
+   * route for the thread is already open: one thread has one running turn.
    */
-  register(
-    threadId: string,
-    decide: (request: CodexRoutedApproval) => Promise<CodexApprovalAnswer>,
-  ): CodexApprovalRoute | undefined;
+  register(threadId: string, handlers: CodexApprovalHandlers): CodexApprovalRoute | undefined;
 }
 
 interface Registered {
-  readonly decide: (request: CodexRoutedApproval) => Promise<CodexApprovalAnswer>;
+  readonly handlers: CodexApprovalHandlers;
   readonly turn: PromiseWithResolvers<string | undefined>;
   released: boolean;
+  parked: boolean;
 }
 
 /**
@@ -93,57 +47,53 @@ interface Registered {
 export function createCodexApprovalRouter(): CodexApprovalRouter {
   const routes = new Map<string, Registered>();
 
-  async function route(
-    threadId: unknown,
-    turnId: unknown,
-    request: (registered: Registered) => CodexRoutedApproval,
-  ): Promise<CodexApprovalAnswer> {
-    if (typeof threadId !== 'string' || typeof turnId !== 'string') return 'decline';
+  /** The route that owns this request, once it has the turn the request names; else `undefined`. */
+  async function owner(threadId: unknown, turnId: unknown): Promise<Registered | undefined> {
+    if (typeof threadId !== 'string' || typeof turnId !== 'string') return undefined;
     const registered = routes.get(threadId);
-    if (registered === undefined) return 'decline';
+    if (registered === undefined) return undefined;
     // A request can arrive before the run has the turn it started; it waits for the answer to that.
     const bound = await registered.turn.promise;
-    if (registered.released || bound === undefined || bound !== turnId) return 'decline';
-    const answer = await registered.decide(request(registered));
-    return registered.released ? 'decline' : answer;
+    return registered.released || bound === undefined || bound !== turnId ? undefined : registered;
   }
 
+  /** Which run took each request, so that its resolution goes to that run and no other. */
+  const taken = new Map<unknown, Registered>();
+
   const handlers: CodexApprovalHandlers = {
-    commandExecution: (params, { requestId }) =>
-      route(params.threadId, params.turnId, () => ({
-        threadId: params.threadId,
-        turnId: params.turnId,
-        requestId: String(requestId),
-        action: 'command',
-        ...(params.command == null ? {} : { command: params.command }),
-        ...(params.cwd == null ? {} : { cwd: params.cwd }),
-        ...(params.reason == null ? {} : { reason: params.reason }),
-      })),
-    fileChange: (params, { requestId, fileChange }) =>
-      route(params.threadId, params.turnId, () => ({
-        threadId: params.threadId,
-        turnId: params.turnId,
-        requestId: String(requestId),
-        action: 'file-change',
-        ...(params.grantRoot == null ? {} : { cwd: params.grantRoot }),
-        ...(params.reason == null ? {} : { reason: params.reason }),
-        ...(fileChange === undefined
-          ? {}
-          : {
-              fileCount: fileChange.fileCount,
-              files: fileChange.changes.map(({ path, diff }) => ({ path, diff })),
-            }),
-      })),
+    async commandExecution(params, context) {
+      const registered = await owner(params.threadId, params.turnId);
+      const handle = registered?.handlers.commandExecution;
+      if (registered === undefined || handle === undefined) return 'decline';
+      taken.set(context.requestId, registered);
+      const answer = await handle(params, context);
+      return registered.released ? 'decline' : answer;
+    },
+    async fileChange(params, context) {
+      const registered = await owner(params.threadId, params.turnId);
+      const handle = registered?.handlers.fileChange;
+      if (registered === undefined || handle === undefined) return 'decline';
+      taken.set(context.requestId, registered);
+      const answer = await handle(params, context);
+      return registered.released ? 'decline' : answer;
+    },
+    resolved(requestId) {
+      const registered = taken.get(requestId);
+      taken.delete(requestId);
+      registered?.handlers.resolved?.(requestId);
+    },
   };
 
   return {
     handlers,
-    register(threadId, decide) {
-      if (routes.has(threadId)) return undefined;
+    register(threadId, own) {
+      // One thread has one running turn: only a route its run parked can be taken over.
+      if (routes.get(threadId)?.parked === false) return undefined;
       const registered: Registered = {
-        decide,
+        handlers: own,
         turn: Promise.withResolvers<string | undefined>(),
         released: false,
+        parked: false,
       };
       routes.set(threadId, registered);
       return {
@@ -151,6 +101,9 @@ export function createCodexApprovalRouter(): CodexApprovalRouter {
           return registered.released;
         },
         bindTurn: (turnId) => registered.turn.resolve(turnId),
+        park() {
+          if (!registered.released) registered.parked = true;
+        },
         release() {
           if (registered.released) return;
           registered.released = true;

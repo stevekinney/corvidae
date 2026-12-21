@@ -1,47 +1,85 @@
 /**
- * The two usage examples of the README, as code a standalone host (a script, an installed Worker)
- * runs with nothing but this package, `@lostgradient/codex-app-server` and
- * `@lostgradient/model-connections`. The test for this file runs both against a fake daemon and
- * fails if either reaches an application or a plugin. It is not part of the package's entry point.
+ * The two examples the README shows, as a standalone host writes them: no Bureau, no Interborough,
+ * no plugin. Each builds one connection binding from the host's own records, hands the existing
+ * runner its `start` functions, and runs. A test runs them against the fake daemon and reads the
+ * import graph of this file to prove nothing reaches an application.
  */
-import type { CodexRunOutcome } from './bound-codex-run.ts';
-import type { CodexApprovalAnswer, CodexApprovalRequest } from './codex-approval-router.ts';
-import type { CodexConnectionBindingOptions } from './codex-connection-binding.ts';
-import type { CodexItemSummary } from './codex-items.ts';
-import { createBoundCodexChildRun } from './create-bound-codex-child-run.ts';
-import { createBoundCodexSession } from './create-bound-codex-session.ts';
+import type { ExternalTurnEvent, ExternalTurnInput, JSONValue } from '@lostgradient/operative';
+import { createChildRunRegistry } from '@lostgradient/operative';
+import { Conversation } from 'conversationalist';
 
-/** What a standalone host supplies: its own runtime, admission and the connection it authorized. */
-export interface StandaloneHost extends CodexConnectionBindingOptions {
-  /** Asks a person (or applies the host's policy) for each approval. */
-  readonly approve: (request: CodexApprovalRequest) => Promise<CodexApprovalAnswer>;
-  /** Told of each completed item, as a summary. */
-  readonly onItem?: (item: CodexItemSummary) => void;
-}
+import {
+  createCodexConnectionBinding,
+  type CodexConnectionBindingOptions,
+} from './codex-connection-binding.ts';
+import { createCodexBoundStarts } from './create-codex-bound-starts.ts';
+import { createCodexDelegationTool } from './create-codex-delegation-tool.ts';
+import { createCodexSessionRunner } from './create-codex-session-runner.ts';
+import { createFakeApprovals, memoryJournal } from './fake-codex-client.test-support.ts';
 
-/** Example one: two turns of one direct session, the second resuming the first's thread. */
+/** Example one: a direct session. Two messages, the second reopening the first one's thread. */
 export async function runDirectSessionExample(
-  host: StandaloneHost,
+  connection: CodexConnectionBindingOptions,
   directory: string,
-): Promise<readonly CodexRunOutcome[]> {
-  const session = createBoundCodexSession({ ...host, directory });
-  const first = await session.send('List the failing tests.').settled;
-  // The next turn runs on the same thread, and is authorized again by the host.
-  const second = await session.send('Fix the first one.').settled;
-  return [first, second];
+  approvals: ExternalTurnInput['approvals'],
+  messages: readonly string[],
+): Promise<ExternalTurnEvent[]> {
+  const bound = createCodexBoundStarts({ binding: createCodexConnectionBinding(connection) });
+  const runner = createCodexSessionRunner({
+    directory,
+    model: 'model-1',
+    client: { codexHome: '/srv/codex-home' },
+    start: bound.start,
+    connectTurn: bound.start,
+    reconnectTurn: bound.reconnect,
+  });
+  const events: ExternalTurnEvent[] = [];
+  let state: JSONValue | undefined;
+  for (const message of messages) {
+    for await (const event of runner.runTurn({
+      runId: 'example-run',
+      sessionId: 'example-session',
+      message,
+      history: new Conversation().current,
+      state,
+      approvals,
+      claimInput: async () => [],
+      signal: new AbortController().signal,
+    })) {
+      events.push(event);
+      if (event.type === 'state') state = event.state;
+    }
+  }
+  return events;
 }
 
-/** Example two: one delegated child in a directory the host named, stopped by an abort signal. */
-export async function runDelegatedChildExample(
-  host: StandaloneHost,
+/** Example two: a delegated child in a named directory, stoppable by an abort signal. */
+export function runDelegatedChildExample(
+  connection: CodexConnectionBindingOptions,
   directories: Readonly<Record<string, string>>,
-  signal?: AbortSignal,
-): Promise<CodexRunOutcome> {
-  const children = createBoundCodexChildRun({ ...host, directories });
-  const child = children.start({
-    task: 'Update the changelog.',
-    directory: 'docs',
-    ...(signal === undefined ? {} : { signal }),
+  task: { readonly directory: string; readonly task: string },
+  signal: AbortSignal,
+) {
+  const bound = createCodexBoundStarts({ binding: createCodexConnectionBinding(connection) });
+  const approvals = createFakeApprovals();
+  const tool = createCodexDelegationTool({
+    name: 'codex',
+    directories,
+    approvals,
+    journal: memoryJournal(),
+    start: bound.start,
   });
-  return child.settled;
+  const registry = createChildRunRegistry();
+  const result = (
+    tool as unknown as { rawExecute: (p: unknown, c: unknown) => Promise<unknown> }
+  ).rawExecute(task, {
+    signal,
+    progress: () => undefined,
+    executionContext: {
+      childRegistry: registry,
+      childEventEmitter: new EventTarget(),
+      parentRunId: 'example-run',
+    },
+  });
+  return { result, approvals };
 }

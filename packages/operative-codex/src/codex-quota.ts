@@ -18,7 +18,12 @@ export function codexQuotaOf(
   observedAt: number,
 ): QuotaMeasurement | undefined {
   if (reading.status !== 'known') return undefined;
-  const snapshot: unknown = reading.value.rateLimits;
+  // A `known` answer can still carry nothing: the value is read as untrusted.
+  const value: unknown = reading.value;
+  if (typeof value !== 'object' || value === null || !Object.hasOwn(value, 'rateLimits')) {
+    return undefined;
+  }
+  const snapshot: unknown = Reflect.get(value, 'rateLimits');
   if (typeof snapshot !== 'object' || snapshot === null || !Object.hasOwn(snapshot, 'primary')) {
     return undefined;
   }

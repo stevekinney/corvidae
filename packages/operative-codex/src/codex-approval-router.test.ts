@@ -1,126 +1,91 @@
+import type { CodexApprovalHandlers } from '@lostgradient/codex-app-server';
 import { describe, expect, it } from 'bun:test';
 
-import { createCodexApprovalRouter, type CodexRoutedApproval } from './codex-approval-router.ts';
+import { createCodexApprovalRouter } from './codex-approval-router.ts';
 
-const command = { kind: 'command', itemId: 'item-1', startedAtMs: 0 } as const;
+const command = (threadId: string, turnId: string) =>
+  ({ threadId, turnId, itemId: 'i', startedAtMs: 0 }) as never;
 
 describe('the approval router', () => {
-  it('routes a request to the one run that owns its thread and turn', async () => {
-    const router = createCodexApprovalRouter();
-    const asked: CodexRoutedApproval[] = [];
-    const route = router.register('thread-1', async (request) => {
-      asked.push(request);
-      return 'accept';
-    });
-    route?.bindTurn('turn-1');
-    const answer = await router.handlers.commandExecution?.(
-      { ...command, threadId: 'thread-1', turnId: 'turn-1', command: 'ls', cwd: '/work' } as never,
-      { requestId: 3 },
-    );
-    expect(answer).toBe('accept');
-    expect(asked).toEqual([
-      {
-        threadId: 'thread-1',
-        turnId: 'turn-1',
-        requestId: '3',
-        action: 'command',
-        command: 'ls',
-        cwd: '/work',
-      },
-    ]);
-  });
-
-  it('declines an unknown thread, another turn, and a request that names neither', async () => {
+  it('declines a request that names no registered thread, and asks nobody', async () => {
     const router = createCodexApprovalRouter();
     let asked = 0;
-    const route = router.register('thread-1', async () => {
-      asked += 1;
-      return 'accept';
+    router.register('thread-1', {
+      commandExecution: async () => {
+        asked += 1;
+        return 'accept' as const;
+      },
     });
-    route?.bindTurn('turn-1');
-    const ask = (params: object) =>
-      router.handlers.commandExecution?.({ ...command, ...params } as never, { requestId: 1 });
-    expect(await ask({ threadId: 'thread-2', turnId: 'turn-1' })).toBe('decline');
-    expect(await ask({ threadId: 'thread-1', turnId: 'turn-2' })).toBe('decline');
-    expect(await ask({ threadId: 'thread-1' })).toBe('decline');
-    expect(await ask({ turnId: 'turn-1' })).toBe('decline');
+    expect(
+      await router.handlers.commandExecution?.(command('thread-2', 'turn-1'), { requestId: 1 }),
+    ).toBe('decline');
     expect(asked).toBe(0);
   });
 
-  it('waits for the turn a request arrived before, then declines when the route ends first', async () => {
+  it('holds a request that arrives before its turn is bound, then answers only that turn', async () => {
     const router = createCodexApprovalRouter();
-    const route = router.register('thread-1', async () => 'accept');
-    const early = router.handlers.fileChange?.(
-      { threadId: 'thread-1', turnId: 'turn-1', itemId: 'i', startedAtMs: 0 },
-      { requestId: 5 },
-    );
-    route?.release();
-    expect(await early).toBe('decline');
-    expect(route?.released).toBe(true);
-  });
-
-  it('declines an answer that arrives after the route was released', async () => {
-    const router = createCodexApprovalRouter();
-    const answer = Promise.withResolvers<'accept'>();
-    const route = router.register('thread-1', () => answer.promise);
-    route?.bindTurn('turn-1');
-    const asked = router.handlers.commandExecution?.(
-      { ...command, threadId: 'thread-1', turnId: 'turn-1' } as never,
-      { requestId: 1 },
-    );
-    route?.release();
-    answer.resolve('accept');
-    expect(await asked).toBe('decline');
-  });
-
-  it('refuses a second route on a thread, and a stale release leaves a newer route alone', async () => {
-    const router = createCodexApprovalRouter();
-    const first = router.register('thread-1', async () => 'accept');
-    expect(router.register('thread-1', async () => 'decline')).toBeUndefined();
-    first?.release();
-    const second = router.register('thread-1', async () => 'cancel');
-    expect(second).toBeDefined();
-    second?.bindTurn('turn-9');
-    // The first route is released again: it must not take the second one's place.
-    first?.release();
-    const answer = await router.handlers.commandExecution?.(
-      { ...command, threadId: 'thread-1', turnId: 'turn-9' } as never,
-      { requestId: 2 },
-    );
-    expect(answer).toBe('cancel');
-  });
-
-  it('carries a file change preview and no more than its path and diff', async () => {
-    const router = createCodexApprovalRouter();
-    const seen: CodexRoutedApproval[] = [];
-    const route = router.register('thread-1', async (request) => {
-      seen.push(request);
-      return 'accept';
+    const route = router.register('thread-1', {
+      commandExecution: async () => 'accept' as const,
+    });
+    const early = router.handlers.commandExecution?.(command('thread-1', 'turn-1'), {
+      requestId: 5,
+    });
+    const other = router.handlers.commandExecution?.(command('thread-1', 'turn-2'), {
+      requestId: 6,
     });
     route?.bindTurn('turn-1');
-    await router.handlers.fileChange?.(
-      {
-        threadId: 'thread-1',
-        turnId: 'turn-1',
-        itemId: 'i',
-        startedAtMs: 0,
-        grantRoot: '/w',
-      },
-      {
-        requestId: 4,
-        fileChange: { fileCount: 1, changes: [{ path: 'a.ts', diff: '+x', extra: 'dropped' }] },
-      } as never,
-    );
-    expect(seen).toEqual([
-      {
-        threadId: 'thread-1',
-        turnId: 'turn-1',
-        requestId: '4',
-        action: 'file-change',
-        cwd: '/w',
-        fileCount: 1,
-        files: [{ path: 'a.ts', diff: '+x' }],
-      },
-    ]);
+    expect(await early).toBe('accept');
+    expect(await other).toBe('decline');
+  });
+
+  it('declines the answer to a request whose route ended while it waited', async () => {
+    const router = createCodexApprovalRouter();
+    const pending = Promise.withResolvers<'accept'>();
+    const route = router.register('thread-1', { commandExecution: () => pending.promise });
+    route?.bindTurn('turn-1');
+    const answer = router.handlers.commandExecution?.(command('thread-1', 'turn-1'), {
+      requestId: 1,
+    });
+    route?.release();
+    pending.resolve('accept');
+    expect(await answer).toBe('decline');
+  });
+
+  it('keeps a parked route answerable and lets a new route for the thread take its place', async () => {
+    const router = createCodexApprovalRouter();
+    const pending = Promise.withResolvers<'accept'>();
+    const parked = router.register('thread-1', { commandExecution: () => pending.promise });
+    parked?.bindTurn('turn-1');
+    const waiting = router.handlers.commandExecution?.(command('thread-1', 'turn-1'), {
+      requestId: 1,
+    });
+    // A thread has one live route: a second is refused until the first is parked.
+    expect(router.register('thread-1', {})).toBeUndefined();
+    parked?.park();
+    const next = router.register('thread-1', {
+      commandExecution: async () => 'decline' as const,
+    });
+    expect(next).toBeDefined();
+    pending.resolve('accept');
+    // The request the parked route already held is still answered by it.
+    expect(await waiting).toBe('accept');
+  });
+
+  it('sends a resolved notification only to the route that took the request', async () => {
+    const router = createCodexApprovalRouter();
+    const heard: string[] = [];
+    const handlers = (name: string): CodexApprovalHandlers => ({
+      commandExecution: async () => 'accept' as const,
+      resolved: () => void heard.push(name),
+    });
+    const first = router.register('thread-1', handlers('one'));
+    const second = router.register('thread-2', handlers('two'));
+    first?.bindTurn('turn-1');
+    second?.bindTurn('turn-2');
+    await router.handlers.commandExecution?.(command('thread-1', 'turn-1'), { requestId: 3 });
+    router.handlers.resolved?.(3);
+    // Another route's request that shares the id is not announced to the first.
+    router.handlers.resolved?.(4);
+    expect(heard).toEqual(['one']);
   });
 });

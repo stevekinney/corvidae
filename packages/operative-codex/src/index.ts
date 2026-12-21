@@ -1,15 +1,14 @@
-export type { CodexReconnectResult, CodexRun, CodexRunOutcome } from './bound-codex-run.ts';
 export {
   createCodexApprovalRouter,
-  type CodexApprovalAnswer,
-  type CodexApprovalRequest,
   type CodexApprovalRoute,
   type CodexApprovalRouter,
 } from './codex-approval-router.ts';
+export { createCodexConnectionBinding } from './codex-connection-binding.ts';
 export type {
   BoundCodexClient,
   BoundCodexThread,
   BoundCodexTurn,
+  CodexConnectionBinding,
   CodexConnectionBindingOptions,
   CodexRefusalReason,
   CodexRuntime,
@@ -22,13 +21,8 @@ export type {
   StartCodexClient,
 } from './codex-ports.ts';
 export { codexQuotaOf } from './codex-quota.ts';
-export { createBoundCodexChildRun } from './create-bound-codex-child-run.ts';
-export type {
-  BoundCodexChildRun,
-  BoundCodexChildRunOptions,
-} from './create-bound-codex-child-run.ts';
-export { createBoundCodexSession } from './create-bound-codex-session.ts';
-export type { BoundCodexSession, BoundCodexSessionOptions } from './create-bound-codex-session.ts';
+export { createCodexBoundStarts } from './create-codex-bound-starts.ts';
+export type { CodexBoundStarts, CodexBoundStartsOptions } from './create-codex-bound-starts.ts';
 export { createCodexDelegationTool } from './create-codex-delegation-tool.ts';
 export type {
   CodexDelegationRefusal,
@@ -43,6 +37,7 @@ export {
   type CodexSessionRunnerOptions,
 } from './create-codex-session-runner.ts';
 export {
+  CodexConnectionRefusedError,
   CodexDelegationInterruptedError,
   CodexDelegationJournalError,
   CodexDelegationMismatchError,

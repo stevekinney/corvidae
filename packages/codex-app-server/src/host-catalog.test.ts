@@ -155,6 +155,33 @@ test('listing follows every page, skips hidden models and refuses a repeated cur
   ).toBe(controller.signal.reason);
 });
 
+test('a public model descriptor carries no daemon detail: no executable path, home, process id or version', async () => {
+  const daemonDetails = {
+    executablePath: '/opt/daemon-secret-path/bin/codex',
+    codexHome: '/home/daemon-secret-home/.codex',
+    pid: 424242,
+    serverVersion: '7.7.7-daemon-internal',
+  };
+  const entry = { ...model('gpt-alpha'), ...daemonDetails };
+  const source: CodexModelSource = {
+    listModels: async () => ({ data: [entry], nextCursor: null }) as never,
+    close: async () => undefined,
+  };
+  const catalog = createCodexModelCatalog({
+    file,
+    identify: async () => identity,
+    connect: async () => source,
+  });
+  const result = await catalog.refresh();
+  expect(result.models).toEqual([{ model: 'gpt-alpha', displayName: 'GPT-ALPHA' }]);
+  const published = JSON.stringify([result.models, await catalog.select('gpt-alpha')]);
+  const saved = await readFile(file, 'utf8');
+  for (const detail of Object.values(daemonDetails)) {
+    expect(published).not.toContain(String(detail));
+    expect(saved).not.toContain(String(detail));
+  }
+});
+
 interface Fixture {
   readonly clients: FakeSource[];
   readonly connected: unknown[];

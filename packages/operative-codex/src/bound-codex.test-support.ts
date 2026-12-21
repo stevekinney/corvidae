@@ -1,7 +1,8 @@
 /**
  * The host's side of a bound run, as throwaway fixtures: the authority, the admission policy, the
  * failure record and the credential store of `@lostgradient/model-connections`, plus the fake
- * daemon. Every protected fact lives in these host records, and no live account is touched.
+ * daemon, the connection binding and the two existing runners built on its `start` functions. Every
+ * protected fact lives in these host records, and no live account is touched.
  */
 import { createProviderAdmission, type ModelConnection } from '@lostgradient/model-connections';
 import {
@@ -13,9 +14,21 @@ import {
   exampleAdmissionSnapshot,
   exampleConnection,
 } from '@lostgradient/model-connections/testing';
+import type { ExternalTurnEvent, ExternalTurnInput } from '@lostgradient/operative';
+import { createChildRunRegistry } from '@lostgradient/operative';
+import { Conversation } from 'conversationalist';
 
-import type { CodexApprovalAnswer, CodexApprovalRequest } from './codex-approval-router.ts';
-import type { CodexConnectionBindingOptions } from './codex-connection-binding.ts';
+import {
+  createCodexConnectionBinding,
+  type CodexConnectionBindingOptions,
+} from './codex-connection-binding.ts';
+import { createCodexBoundStarts } from './create-codex-bound-starts.ts';
+import { createCodexDelegationTool } from './create-codex-delegation-tool.ts';
+import {
+  createCodexSessionRunner,
+  type CodexSessionRunnerOptions,
+} from './create-codex-session-runner.ts';
+import { createFakeApprovals, memoryJournal } from './fake-codex-client.test-support.ts';
 import { createFakeDaemon } from './fake-codex-daemon.test-support.ts';
 
 /** Stands in for a bearer value. It must never appear in anything a run reports. */
@@ -35,6 +48,35 @@ export function codexConnection(
     reference: 'vault/plan',
     ...overrides,
   });
+}
+
+export type Gate = PromiseWithResolvers<void>;
+
+export function gate(): Gate {
+  return Promise.withResolvers<void>();
+}
+
+/** What a runner turn produced: every event it yielded, and the error it ended with, if any. */
+export interface TurnOutcome {
+  readonly events: ExternalTurnEvent[];
+  readonly error: unknown;
+}
+
+/** Drains a runner turn in the background. It never rejects: the error is part of the outcome. */
+export async function collectTurn(turn: AsyncIterable<ExternalTurnEvent>): Promise<TurnOutcome> {
+  const events: ExternalTurnEvent[] = [];
+  try {
+    for await (const event of turn) events.push(event);
+  } catch (error) {
+    return { events, error };
+  }
+  return { events, error: undefined };
+}
+
+/** The error a drained turn ended with, or `undefined` when it ended cleanly. */
+export async function errorOf(outcome: Promise<TurnOutcome>): Promise<unknown> {
+  const settled = await outcome;
+  return settled.error;
 }
 
 export function hostFixture() {
@@ -70,8 +112,10 @@ export function hostFixture() {
     readCredential: credentials.readCredential,
   });
   const daemon = createFakeDaemon();
-  const approvals: CodexApprovalRequest[] = [];
-  const approval = { answer: 'accept' as CodexApprovalAnswer, gate: undefined as Gate | undefined };
+  /** The host's authorization epoch. Move it to sign out, sign in or revoke. */
+  const epoch = { current: 1 };
+  /** The waits a stop gives an interrupt, by hand: each ends when fired or when it is answered. */
+  const interruptWaits: { milliseconds: number; fire: () => void }[] = [];
   const bindingOptions = (
     overrides: Partial<CodexConnectionBindingOptions> = {},
   ): CodexConnectionBindingOptions => ({
@@ -80,13 +124,87 @@ export function hostFixture() {
     request: exampleAdmissionRequest(connection),
     account: 'account-1',
     runtime: daemon.runtime,
+    readEpoch: async () => epoch.current,
     ...overrides,
   });
-  const approve = async (request: CodexApprovalRequest): Promise<CodexApprovalAnswer> => {
-    approvals.push(request);
-    await approval.gate?.promise;
-    return approval.answer;
+  /** The functions that hold a runner to one binding: one binding for as long as they are used. */
+  const starts = (overrides: Partial<CodexConnectionBindingOptions> = {}) =>
+    createCodexBoundStarts({
+      binding: createCodexConnectionBinding(bindingOptions(overrides)),
+      interruptTimer: (milliseconds, signal) =>
+        new Promise<void>((resolve) => {
+          interruptWaits.push({ milliseconds, fire: resolve });
+          signal.addEventListener('abort', () => resolve(), { once: true });
+        }),
+    });
+
+  /** What the host's review surface saw, and the answer it gives. */
+  const reviews: unknown[] = [];
+  const review = { answer: 'approve' as 'approve' | 'deny', gate: undefined as Gate | undefined };
+  const turnInput = (overrides: Partial<ExternalTurnInput> = {}): ExternalTurnInput => ({
+    runId: 'run',
+    sessionId: 'session',
+    message: 'Check the changelog.',
+    history: new Conversation().current,
+    state: undefined,
+    approvals: {
+      request: async (request) => {
+        reviews.push(request);
+        await review.gate?.promise;
+        return review.answer;
+      },
+    },
+    claimInput: async () => [],
+    signal: new AbortController().signal,
+    ...overrides,
+  });
+
+  /** A direct session: the existing runner, held to one binding by the bound starts. */
+  const session = (
+    bound: ReturnType<typeof starts> = starts(),
+    extra: Partial<CodexSessionRunnerOptions> = {},
+  ) =>
+    createCodexSessionRunner({
+      directory: '/work/app',
+      model: 'model-1',
+      client: { codexHome: '/work/home' },
+      start: bound.start,
+      connectTurn: bound.start,
+      reconnectTurn: bound.reconnect,
+      ...extra,
+    });
+
+  /** The delegation tool for a child, held to one binding, and the way to call it as a step does. */
+  const delegation = (bound: ReturnType<typeof starts> = starts()) => {
+    const approvals = createFakeApprovals();
+    const journal = memoryJournal();
+    const registry = createChildRunRegistry();
+    const tool = createCodexDelegationTool({
+      name: 'codex',
+      directories: { app: '/work/app', docs: '/work/docs' },
+      approvals,
+      journal,
+      start: bound.start,
+    });
+    const call = (
+      params: { task: string; directory: string },
+      context: { signal?: AbortSignal; durableOperationKey?: string } = {},
+    ): Promise<unknown> =>
+      (tool as unknown as { rawExecute: (p: unknown, c: unknown) => Promise<unknown> }).rawExecute(
+        params,
+        {
+          ...context,
+          progress: () => undefined,
+          executionContext: {
+            childRegistry: registry,
+            childEventEmitter: new EventTarget(),
+            parentRunId: 'run-1',
+          },
+        },
+      );
+    return { tool, call, approvals, journal, registry };
   };
+
   return {
     connection,
     keyConnection,
@@ -96,10 +214,15 @@ export function hostFixture() {
     credentials,
     admission,
     daemon,
-    approvals,
-    approval,
-    approve,
+    epoch,
+    interruptWaits,
+    reviews,
+    review,
     bindingOptions,
+    starts,
+    turnInput,
+    session,
+    delegation,
     /** The host replaces the connection with a newer revision. */
     replace(): void {
       authority.set(connection.id, canonical({ ...connection, revision: connection.revision + 1 }));
@@ -109,10 +232,4 @@ export function hostFixture() {
       authority.set(connection.id, { ...canonical(connection), memberOfWorkspace: false });
     },
   };
-}
-
-export type Gate = PromiseWithResolvers<void>;
-
-export function gate(): Gate {
-  return Promise.withResolvers<void>();
 }

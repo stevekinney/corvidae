@@ -1,11 +1,23 @@
-import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
+/**
+ * AC2: a pending approval returns only to its original turn on reconnect, and cancellation, a
+ * child's exit and duplicate delivery produce one terminal outcome and release the runtime exactly
+ * once. Every case runs one of the two existing runners over the fake daemon, parks it at a barrier
+ * the test opens, and counts what the daemon saw.
+ */
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
-import { startCodexRun } from './bound-codex-run.ts';
-import { KEY_SENTINEL, SENTINEL, gate, hostFixture } from './bound-codex.test-support.ts';
-import { createCodexConnectionBinding } from './codex-connection-binding.ts';
-import { createBoundCodexChildRun } from './create-bound-codex-child-run.ts';
-import { createBoundCodexSession } from './create-bound-codex-session.ts';
+import {
+  KEY_SENTINEL,
+  SENTINEL,
+  collectTurn,
+  errorOf,
+  gate,
+  hostFixture,
+  type TurnOutcome,
+} from './bound-codex.test-support.ts';
+import type { CodexRefusalReason } from './codex-connection-binding.ts';
+import { CodexConnectionRefusedError } from './errors.ts';
 import { fakeItems } from './fake-codex-daemon.test-support.ts';
 
 let host = hostFixture();
@@ -16,22 +28,36 @@ const fresh = () => {
   return host;
 };
 
-const session = (extra: Record<string, unknown> = {}) =>
-  createBoundCodexSession({
-    ...host.bindingOptions(),
-    directory: '/work/app',
-    approve: host.approve,
-    ...extra,
-  });
-const children = (extra: Record<string, unknown> = {}) =>
-  createBoundCodexChildRun({
-    ...host.bindingOptions(),
-    directories: { app: '/work/app', docs: '/work/docs' },
-    approve: host.approve,
-    ...extra,
-  });
+type Runner = ReturnType<typeof host.session>;
 
-/** Every client the host connected is gone, and none was closed twice. */
+const turn = (runner: Runner, overrides: Parameters<typeof host.turnInput>[0] = {}) =>
+  collectTurn(runner.runTurn(host.turnInput(overrides)));
+
+/** What the runner saves to rejoin a turn, as the checkpoint of an approval it was waiting on. */
+const recovery = (daemonTurn: { threadId: string; id: string }, directory = '/work/app') => ({
+  threadId: daemonTurn.threadId,
+  activeTurnId: daemonTurn.id,
+  directory,
+  model: 'model-1',
+  files: [],
+});
+
+const resume = (runner: Runner, saved: ReturnType<typeof recovery>) =>
+  collectTurn((runner.resumeTurn as NonNullable<Runner['resumeTurn']>)(host.turnInput(), saved));
+
+const started = (count = 1) =>
+  waitUntil(() => host.daemon.counters.startTurns === count, { message: `turn ${count} started` });
+
+const asked = (count: number) =>
+  waitUntil(() => host.reviews.length === count, { message: `${count} review(s) asked` });
+
+const ask = (daemonTurn: { threadId: string; id: string }, requestId = 7) =>
+  host.daemon.askCommand(
+    { threadId: daemonTurn.threadId, turnId: daemonTurn.id, command: 'bun test' },
+    requestId,
+  );
+
+/** Nothing the host connected may remain open, and nothing may be closed twice. */
 function expectReleased(): void {
   expect(host.daemon.clients.length).toBe(host.daemon.connects.length);
   for (const client of host.daemon.clients) {
@@ -41,409 +67,326 @@ function expectReleased(): void {
   expect(host.daemon.lifecycle.liveConnections).toBe(0);
 }
 
-async function pendingApproval(run: { started: Promise<unknown> }) {
-  host.approval.gate = gate();
-  const started = (await run.started) as { threadId: string; turnId: string };
-  const answer = host.daemon.askCommand({ ...started, command: 'rm -rf build' });
-  await waitUntil(() => host.approvals.length === 1, { message: 'the approval to be asked' });
-  return { started, answer, release: host.approval.gate };
+function expectRefused(outcome: TurnOutcome, reason: CodexRefusalReason): void {
+  expect(outcome.error).toBeInstanceOf(CodexConnectionRefusedError);
+  expect((outcome.error as CodexConnectionRefusedError).reason).toBe(reason);
 }
 
-describe('AC2: approvals, cancellation and exit', () => {
-  it('names the account, revision, child and turn in an approval, and carries no credential', async () => {
+describe('AC2: an approval returns only to the turn that asked it', () => {
+  it('answers the turn it names and declines another turn, another thread, and a finished turn', async () => {
     fresh();
-    const run = session().send('x');
-    const { started, answer, release } = await pendingApproval(run);
-    release.resolve();
-    expect(await answer).toBe('accept');
-    expect(host.approvals).toEqual([
-      {
-        account: 'account-1',
-        connectionId: 'codex-plan',
-        revision: 1,
-        childId: run.id,
-        threadId: started.threadId,
-        turnId: started.turnId,
-        requestId: '7',
-        action: 'command',
-        command: 'rm -rf build',
-      },
-    ]);
-    expect(JSON.stringify(host.approvals)).not.toContain(SENTINEL);
-    host.daemon.latest?.complete('completed');
-    await run.settled;
-    expectReleased();
+    const running = turn(host.session());
+    await started();
+    const live = host.daemon.latest!;
+    host.review.gate = gate();
+    const right = ask(live);
+    await asked(1);
+    expect(
+      await host.daemon.askCommand({ threadId: live.threadId, turnId: 'turn-elsewhere' }, 8),
+    ).toBe('decline');
+    expect(await host.daemon.askCommand({ threadId: 'thread-elsewhere', turnId: live.id }, 9)).toBe(
+      'decline',
+    );
+    expect(host.reviews.length).toBe(1);
+    host.review.gate.resolve();
+    expect(await right).toBe('accept');
+    live.complete('completed');
+    expect(await errorOf(running)).toBeUndefined();
+    // Once the turn is over its route is gone: the same ids ask nobody.
+    expect(await ask(live, 10)).toBe('decline');
+    expect(host.reviews.length).toBe(1);
+    expect(JSON.stringify(host.reviews)).not.toContain(SENTINEL);
+    expect(JSON.stringify(host.reviews)).not.toContain(KEY_SENTINEL);
   });
 
-  it('declines an approval for another turn or thread, and asks nobody', async () => {
+  it('asks a delegated child once and answers it only on its own turn', async () => {
     fresh();
-    const run = session().send('x');
-    const started = (await run.started) as { threadId: string; turnId: string };
+    const child = host.delegation();
+    const running = child.call({ task: 'fix it', directory: 'app' });
+    await started();
+    const live = host.daemon.latest!;
+    const answer = ask(live);
+    await child.approvals.requestAt(0);
+    child.approvals.answer(0, 'approve');
+    expect(await answer).toBe('accept');
     expect(
-      await host.daemon.askCommand({ threadId: started.threadId, turnId: 'turn-elsewhere' }),
+      await host.daemon.askCommand({ threadId: live.threadId, turnId: 'turn-elsewhere' }, 8),
     ).toBe('decline');
-    expect(
-      await host.daemon.askCommand({ threadId: 'thread-elsewhere', turnId: started.turnId }),
-    ).toBe('decline');
-    expect(host.approvals).toEqual([]);
-    host.daemon.latest?.complete('completed');
-    await run.settled;
-    // Once the run is over its route is gone: the same ids ask nobody.
-    expect(await host.daemon.askCommand({ ...started }, 9)).toBe('decline');
-    expect(host.approvals).toEqual([]);
+    expect(child.approvals.requests.length).toBe(1);
+    live.complete('completed');
+    await running;
+    expectReleased();
   });
 
   it('declines an approval a person answered after the connection was replaced, and stops the turn', async () => {
     fresh();
-    const run = session().send('x');
-    const { answer, release } = await pendingApproval(run);
+    const running = turn(host.session());
+    await started();
+    const live = host.daemon.latest!;
+    host.review.gate = gate();
+    const answer = ask(live);
+    await asked(1);
     host.replace();
-    release.resolve();
+    host.review.gate.resolve();
     expect(await answer).toBe('decline');
-    expect(await run.settled).toMatchObject({
-      status: 'refused',
-      reason: 'stale-revision',
-    });
+    expectRefused(await running, 'stale-revision');
     expect(host.daemon.counters.interrupts).toBe(1);
     expect(host.credentials.reads.includes('vault/key')).toBe(false);
     expectReleased();
   });
 
-  it('declines an approval answered after the run was cancelled', async () => {
+  it('declines an approval a person answered after the epoch moved, and never delivers it', async () => {
     fresh();
-    const run = session().send('x');
-    const { answer, release } = await pendingApproval(run);
-    await run.cancel();
-    release.resolve();
+    const running = turn(host.session());
+    await started();
+    const live = host.daemon.latest!;
+    host.review.gate = gate();
+    const answer = ask(live);
+    await asked(1);
+    host.epoch.current = 2;
+    host.review.gate.resolve();
     expect(await answer).toBe('decline');
-    expect(await run.settled).toMatchObject({ status: 'cancelled' });
+    expectRefused(await running, 'epoch-changed');
+    expect(host.daemon.counters.interrupts).toBe(1);
+    expectReleased();
   });
 
-  it('declines when the host approver throws or answers something that is no decision', async () => {
+  it('delivers a denial without asking the host again', async () => {
     fresh();
-    const throwing = session({
-      approve: async () => {
-        throw new Error(`reviewer failed with ${SENTINEL}`);
-      },
-    }).send('x');
-    const started = (await throwing.started) as { threadId: string; turnId: string };
-    expect(await host.daemon.askCommand(started)).toBe('decline');
-    host.daemon.latest?.complete('completed');
-    await throwing.settled;
-    const odd = session({ approve: async () => 'maybe' }).send('y');
-    const next = (await odd.started) as { threadId: string; turnId: string };
-    expect(await host.daemon.askCommand(next, 8)).toBe('decline');
-    host.daemon.latest?.complete('completed');
-    await odd.settled;
+    host.review.answer = 'deny';
+    const running = turn(host.session());
+    await started();
+    const live = host.daemon.latest!;
+    const reads = host.credentials.reads.length;
+    expect(await ask(live)).toBe('decline');
+    expect(host.credentials.reads.length).toBe(reads);
+    live.complete('completed');
+    expect(await errorOf(running)).toBeUndefined();
   });
+});
 
-  it('asks a pending approval once on its original turn after a reconnect, and answers both asks', async () => {
+describe('AC2: a pending approval and its turn survive a lost client', () => {
+  it('shares one answer between the first ask and the ask repeated after the reattach, on the original turn', async () => {
     fresh();
-    const direct = session();
-    const run = direct.send('x');
-    const { started, answer, release } = await pendingApproval(run);
+    const runner = host.session(host.starts());
+    const first = turn(runner);
+    await started();
+    const live = host.daemon.latest!;
+    host.review.gate = gate();
+    const original = ask(live);
+    await asked(1);
     host.daemon.clients[0]?.drop();
-    await run.lost;
-    expect(await run.reconnect()).toBe('resumed');
-    expect(host.daemon.connects.map((connect) => connect.mode)).toEqual(['start', 'reattach']);
-    expect(host.daemon.counters.resumes).toBe(1);
-    // The daemon asks again for whoever resumed the thread: the first answer is shared.
-    const again = host.daemon.askCommand({ ...started, command: 'rm -rf build' });
-    // A request on another turn of the thread is not this run's and asks nobody.
-    expect(
-      await host.daemon.askCommand({ threadId: started.threadId, turnId: 'turn-other' }, 11),
-    ).toBe('decline');
-    release.resolve();
-    expect(await answer).toBe('accept');
+    expect(await errorOf(first)).toBeDefined();
+    const second = resume(runner, recovery(live));
+    await waitUntil(() => host.daemon.counters.resumes === 1, { message: 'the turn rejoined' });
+    // The daemon asks the same request again on the new client: it is not asked of the person twice.
+    const again = ask(live);
+    expect(host.reviews.length).toBe(1);
+    // A turn that is not the original one gets nothing.
+    expect(await host.daemon.askCommand({ threadId: live.threadId, turnId: 'turn-other' }, 8)).toBe(
+      'decline',
+    );
+    host.review.gate.resolve();
+    expect(await original).toBe('accept');
     expect(await again).toBe('accept');
-    expect(host.approvals.length).toBe(1);
-    host.daemon.latest?.item(fakeItems.agentMessage('m', 'after'));
-    host.daemon.latest?.complete('completed');
-    expect(await run.settled).toMatchObject({ status: 'completed', message: 'after' });
-    expect(host.daemon.turnsRegistry.active()).toEqual([]);
+    live.complete('completed');
+    expect(await errorOf(second)).toBeUndefined();
+    expect(host.reviews.length).toBe(1);
     expectReleased();
   });
 
-  it('refuses to reconnect a run whose connection was replaced while it was away, connecting nothing', async () => {
+  it('does not rejoin a turn when the connection was replaced or the epoch moved while it was lost', async () => {
     fresh();
-    const run = session().send('x');
-    await run.started;
-    // Let the run finish its own check of the turn it just created, before anything changes.
-    await quietFor(20);
+    const runner = host.session(host.starts());
+    const first = turn(runner);
+    await started();
+    const live = host.daemon.latest!;
     host.daemon.clients[0]?.drop();
-    await run.lost;
+    await first;
     host.replace();
-    expect(await run.reconnect()).toBe('refused');
-    expect(await run.settled).toEqual({ status: 'refused', reason: 'stale-revision' });
+    expectRefused(await resume(runner, recovery(live)), 'stale-revision');
     expect(host.daemon.connects.length).toBe(1);
-    // The abandoned turn does not block the host from starting again.
-    expect(host.daemon.turnsRegistry.active()).toEqual([]);
-    expectReleased();
-  });
+    expect(host.daemon.counters.resumes).toBe(0);
 
-  it('refuses to reconnect onto a daemon that now signs in as another account', async () => {
     fresh();
-    const run = session().send('x');
-    await run.started;
+    const again = host.session(host.starts());
+    const next = turn(again);
+    await started();
+    const lost = host.daemon.latest!;
     host.daemon.clients[0]?.drop();
-    await run.lost;
-    host.daemon.identity = { ...host.daemon.identity, account: 'account-2' };
-    expect(await run.reconnect()).toBe('refused');
-    expect(await run.settled).toEqual({ status: 'refused', reason: 'identity-changed' });
-    expect(host.daemon.connects.length).toBe(1);
-    expect(host.daemon.turnsRegistry.active()).toEqual([]);
+    await next;
+    host.epoch.current = 2;
+    expectRefused(await resume(again, recovery(lost)), 'epoch-changed');
+    expect(host.daemon.counters.resumes).toBe(0);
   });
 
-  it('ends a run as not resumable when the daemon no longer has its turn', async () => {
+  it('stops a rejoined turn when the connection was replaced while it was being rejoined', async () => {
     fresh();
-    const run = session().send('x');
-    await run.started;
+    const runner = host.session(host.starts());
+    const first = turn(runner);
+    await started();
+    const live = host.daemon.latest!;
     host.daemon.clients[0]?.drop();
-    await run.lost;
-    host.daemon.latest?.complete('completed');
-    expect(await run.reconnect()).toBe('ended');
-    expect(await run.settled).toMatchObject({ status: 'ended', reason: 'not-resumable' });
+    await first;
+    host.daemon.gates.resume = gate();
+    const second = resume(runner, recovery(live));
+    await waitUntil(() => host.daemon.counters.resumes === 1, { message: 'the rejoin to park' });
+    host.replace();
+    host.daemon.gates.resume.resolve();
+    expectRefused(await second, 'stale-revision');
+    expect(host.daemon.counters.interrupts).toBe(1);
     expectReleased();
   });
 
-  it('is not failed by an error the lost client reports after the run was rejoined', async () => {
+  it('lets each of two lost sessions rejoin only its own turn', async () => {
     fresh();
-    const run = session().send('x');
-    await run.started;
-    const lateFailure = host.daemon.clients[0]?.dropQuietly();
-    await run.lost;
-    expect(await run.reconnect()).toBe('resumed');
-    // The old stream now reports a failure that is not a loss. It belongs to the old attempt.
-    lateFailure?.(new Error('stale stream failure'));
-    host.daemon.latest?.item(fakeItems.agentMessage('m', 'still going'));
-    host.daemon.latest?.complete('completed');
-    expect(await run.settled).toMatchObject({ status: 'completed', message: 'still going' });
+    const left = host.session(host.starts());
+    const right = host.session(host.starts(), { directory: '/work/docs' });
+    const leftTurn = turn(left);
+    const rightTurn = turn(right);
+    await started(2);
+    const [turnA, turnB] = [...host.daemon.turns.values()];
+    for (const client of host.daemon.clients) client.drop();
+    await Promise.all([leftTurn, rightTurn]);
+    const first = resume(left, recovery(turnA!));
+    await waitUntil(() => host.daemon.counters.resumes === 1, { message: 'the first rejoin' });
+    // The other session's turn was neither asked about nor ended, and can still be rejoined.
+    expect(host.daemon.counters.resumes).toBe(1);
+    expect(host.daemon.turnsRegistry.active().length).toBe(2);
+    const second = resume(right, recovery(turnB!, '/work/docs'));
+    await waitUntil(() => host.daemon.counters.resumes === 2, { message: 'the second rejoin' });
+    turnA?.complete('completed');
+    turnB?.complete('completed');
+    const outcomes = await Promise.all([first, second]);
+    expect(outcomes.map((outcome) => outcome.error)).toEqual([undefined, undefined]);
     expectReleased();
   });
+});
 
-  it('reconnects only a lost run, and only once', async () => {
-    fresh();
-    const run = session().send('x');
-    await run.started;
-    expect(await run.reconnect()).toBe('not-lost');
-    host.daemon.clients[0]?.drop();
-    await run.lost;
-    const first = run.reconnect();
-    expect(await run.reconnect()).toBe('not-lost');
-    expect(await first).toBe('resumed');
-    host.daemon.latest?.complete('completed');
-    await run.settled;
-    expectReleased();
-  });
-
-  it('settles a lost run cancelled, without reaching a daemon it no longer holds', async () => {
-    fresh();
-    const run = session().send('x');
-    await run.started;
-    host.daemon.clients[0]?.drop();
-    await run.lost;
-    await run.cancel();
-    expect(await run.settled).toMatchObject({ status: 'cancelled' });
-    expect(host.daemon.counters.interrupts).toBe(0);
-    expect(host.daemon.connects.length).toBe(1);
-    expect(host.daemon.turnsRegistry.active()).toEqual([]);
-  });
-
-  it('fails a delegated child at once when its process exits, releases once and frees the host to start again', async () => {
-    fresh();
-    const delegated = children();
-    const run = delegated.start({ task: 'x', directory: 'app' });
-    await run.started;
-    host.daemon.clients[0]?.drop();
-    expect(await run.settled).toMatchObject({ status: 'failed', code: 'runtime-unavailable' });
-    expect(host.daemon.turnsRegistry.active()).toEqual([]);
-    // Nothing blocks a new start: the lifecycle does not refuse with turns-active.
-    const next = delegated.start({ task: 'again', directory: 'app' });
-    await next.started;
-    expect(host.daemon.connects.map((connect) => connect.mode)).toEqual(['start', 'start']);
-    host.daemon.latest?.complete('completed');
-    const nextOutcome = await next.settled;
-    expect(nextOutcome.status).toBe('completed');
-    expectReleased();
-  });
-
-  it('ends a direct run as disconnected when the host disconnects, without closing its client twice', async () => {
-    fresh();
-    const run = session().send('x');
-    await run.started;
-    await host.daemon.lifecycle.disconnect(async () => undefined);
-    expect(await run.settled).toMatchObject({ status: 'ended', reason: 'disconnected' });
-    expect(host.daemon.counters.closes).toBe(1);
-    expectReleased();
-  });
-
-  it('settles once and closes once however many paths cancel and complete the run', async () => {
+describe('AC2: one terminal outcome and one release', () => {
+  it('stops a cancelled direct turn once and releases its client once, whoever asks twice', async () => {
     fresh();
     const controller = new AbortController();
-    const run = children().start({ task: 'x', directory: 'app', signal: controller.signal });
-    await run.started;
-    const settledOutcomes: unknown[] = [];
-    void run.settled.then((outcome) => settledOutcomes.push(outcome));
+    const running = turn(host.session(), { signal: controller.signal });
+    await started();
     controller.abort();
-    await Promise.all([run.cancel(), run.cancel()]);
-    host.daemon.latest?.complete('interrupted');
-    host.daemon.latest?.complete('interrupted');
-    host.daemon.latest?.complete('completed');
-    await run.cancel();
-    expect(await run.settled).toMatchObject({ status: 'cancelled' });
-    await waitUntil(() => settledOutcomes.length === 1, { message: 'the outcome to be delivered' });
+    controller.abort();
+    const outcome = await running;
+    expect(outcome.error).toBeUndefined();
+    expect(host.daemon.counters.interrupts).toBe(1);
+    expect(host.daemon.counters.closes).toBe(1);
+    expect(host.failures.reports).toEqual([]);
+    expectReleased();
+  });
+
+  it('settles a completed turn once when it is completed twice and cancelled afterwards', async () => {
+    fresh();
+    const controller = new AbortController();
+    const child = host.delegation();
+    const running = child.call({ task: 'x', directory: 'app' }, { signal: controller.signal });
+    await started();
+    const live = host.daemon.latest!;
+    live.item(fakeItems.agentMessage('m1', 'done'));
+    live.complete('completed');
+    live.complete('completed');
+    expect(await running).toMatchObject({ message: 'done' });
+    controller.abort();
+    expect(host.daemon.counters.closes).toBe(1);
+    expect(host.daemon.counters.interrupts).toBe(0);
+    expectReleased();
+  });
+
+  it('stops a cancelled child whose interrupt is never answered, then closes its client once', async () => {
+    fresh();
+    host.daemon.interruptBehavior = 'hang';
+    const controller = new AbortController();
+    const child = host.delegation();
+    const running = child.call({ task: 'x', directory: 'app' }, { signal: controller.signal });
+    const rejected = running.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    await started();
+    controller.abort();
+    await waitUntil(() => host.interruptWaits.length === 1, { message: 'the interrupt wait' });
+    host.interruptWaits[0]?.fire();
+    expect(((await rejected) as Error).name).toBe('AbortError');
     expect(host.daemon.counters.interrupts).toBe(1);
     expect(host.daemon.counters.closes).toBe(1);
     expectReleased();
   });
 
-  it('runs its settlement hook once, however many paths end the run', async () => {
+  it('ends a child once when its process exits, releasing nothing twice', async () => {
     fresh();
-    let settlements = 0;
-    const run = startCodexRun({
-      id: 'child-1',
-      binding: createCodexConnectionBinding(host.bindingOptions()),
-      input: 'x',
-      thread: { parameters: { cwd: '/work/app' } },
-      recoverable: false,
-      approve: host.approve,
-      onSettled: () => {
-        settlements += 1;
-      },
-    });
-    await run.started;
-    await Promise.all([run.cancel(), run.cancel()]);
-    host.daemon.latest?.complete('completed');
-    await run.cancel();
-    expect(await run.settled).toMatchObject({ status: 'cancelled' });
-    expect(settlements).toBe(1);
-  });
-
-  it('ends a run that completes while cancel is waiting as completed, and delivers one outcome', async () => {
-    fresh();
-    host.daemon.interruptBehavior = 'hang';
-    const waiting = gate();
-    const run = session({ interruptTimer: () => waiting.promise }).send('x');
-    await run.started;
-    const cancelling = run.cancel();
-    await waitUntil(() => host.daemon.counters.interrupts === 1, { message: 'interrupt sent' });
-    host.daemon.latest?.complete('completed');
-    const outcome = await run.settled;
-    expect(outcome.status).toBe('completed');
-    waiting.resolve();
-    await cancelling;
-    expect(await run.settled).toBe(outcome);
+    const child = host.delegation();
+    const rejected = child.call({ task: 'x', directory: 'app' }).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    await started();
+    host.daemon.clients[0]?.drop();
+    const error = await rejected;
+    expect(error).toBeInstanceOf(Error);
+    expect(String(error)).not.toContain(SENTINEL);
+    expect(host.daemon.counters.closes).toBe(0);
     expectReleased();
   });
 
-  it('bounds the wait for an interrupt nobody answers, then settles cancelled and closes the client', async () => {
+  it('closes a client that connected after its call was cancelled, once, and starts no thread', async () => {
     fresh();
-    host.daemon.interruptBehavior = 'hang';
-    const waiting = gate();
-    const run = children({ interruptTimer: () => waiting.promise }).start({
-      task: 'y',
-      directory: 'docs',
-    });
-    await run.started;
-    const cancelling = run.cancel();
-    await waitUntil(() => host.daemon.counters.interrupts === 1, { message: 'interrupt sent' });
-    let done = false;
-    void cancelling.then(() => (done = true));
-    // Nobody answers the interrupt and the bound has not elapsed, so the cancel is still waiting.
-    await quietFor(20);
-    expect(done).toBe(false);
-    waiting.resolve();
-    await cancelling;
-    expect(await run.settled).toMatchObject({ status: 'cancelled' });
+    host.daemon.gates.connect = gate();
+    const controller = new AbortController();
+    const rejected = host
+      .delegation()
+      .call({ task: 'x', directory: 'app' }, { signal: controller.signal })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    await waitUntil(() => host.daemon.connects.length === 1, { message: 'the connect to park' });
+    controller.abort();
+    host.daemon.gates.connect.resolve();
+    expect(((await rejected) as Error).name).toBe('AbortError');
+    expect(host.daemon.counters.startThreads).toBe(0);
     expect(host.daemon.counters.closes).toBe(1);
     expectReleased();
   });
 
-  it('cancels before the connection arrives, releasing the late client once and starting no thread', async () => {
+  it('records no failure for a child cancelled while its turn is created, and stops the turn that arrives late', async () => {
     fresh();
-    host.daemon.gates.connect = gate();
-    const run = session().send('x');
-    await waitUntil(() => host.daemon.connects.length === 1, { message: 'the connect to park' });
-    await run.cancel();
-    expect(await run.settled).toEqual({ status: 'cancelled' });
-    host.daemon.gates.connect.resolve();
-    await waitUntil(() => host.daemon.counters.closes === 1, {
-      message: 'the late client to close',
-    });
-    expect(host.daemon.counters.startThreads).toBe(0);
+    host.daemon.gates.startTurn = gate();
+    const controller = new AbortController();
+    const rejected = host
+      .delegation()
+      .call({ task: 'x', directory: 'app' }, { signal: controller.signal })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    await waitUntil(() => host.daemon.counters.startTurnCalls === 1, { message: 'turn requested' });
+    controller.abort();
+    await waitUntil(() => host.interruptWaits.length === 1, { message: 'the release to wait' });
+    host.daemon.gates.startTurn.resolve();
+    expect(((await rejected) as Error).name).toBe('AbortError');
+    // A plain cancel is not a provider failure: nothing spends the host's selection.
+    expect(host.failures.reports).toEqual([]);
+    // The turn the daemon created after the cancel is stopped while a client still exists.
+    expect(host.daemon.counters.startTurns).toBe(1);
+    expect(host.daemon.counters.interrupts).toBe(1);
+    expect(host.daemon.latest?.finished).toBe('interrupted');
     expectReleased();
   });
 
-  it('starts nothing for a run cancelled before it began', async () => {
+  it('records no failure when the host disconnects while a turn is created, and ends the call', async () => {
     fresh();
-    const controller = new AbortController();
-    controller.abort();
-    const run = children().start({ task: 'x', directory: 'app', signal: controller.signal });
-    expect(await run.settled).toEqual({ status: 'cancelled' });
-    expect(host.daemon.connects).toEqual([]);
-    expect(host.credentials.reads).toEqual([]);
-  });
-
-  it('reports one item once when it is delivered twice, and never output', async () => {
-    fresh();
-    const seen: string[] = [];
-    const run = session({ onItem: (item: { id: string }) => seen.push(item.id) }).send('x');
-    await run.started;
-    for (let delivery = 0; delivery < 3; delivery += 1) {
-      host.daemon.latest?.item(fakeItems.agentMessage('m1', 'once'));
-    }
-    host.daemon.latest?.complete('completed');
-    const outcome = await run.settled;
-    expect(outcome).toMatchObject({ status: 'completed', message: 'once' });
-    if (outcome.status === 'completed') expect(outcome.items.length).toBe(1);
-    expect(seen).toEqual(['m1']);
-  });
-
-  it('survives a listener that throws', async () => {
-    fresh();
-    const run = session({
-      onItem: () => {
-        throw new Error('listener failed');
-      },
-    }).send('x');
-    await run.started;
-    host.daemon.latest?.item(fakeItems.agentMessage('m1', 'fine'));
-    host.daemon.latest?.complete('completed');
-    const outcome = await run.settled;
-    expect(outcome.status).toBe('completed');
-  });
-
-  it('maps a rejected credential to reauthorize and a failed turn to an uncertain completion, with no message', async () => {
-    fresh();
-    const rejected = session().send('x');
-    await rejected.started;
-    host.daemon.latest?.complete('failed', {
-      message: `bad key ${KEY_SENTINEL}`,
-      codexErrorInfo: 'unauthorized',
-    });
-    const first = await rejected.settled;
-    expect(first).toMatchObject({ status: 'failed', code: 'reauthorize' });
-    const failed = children().start({ task: 'y', directory: 'app' });
-    await failed.started;
-    host.daemon.latest?.complete('failed', { message: `boom ${SENTINEL}`, codexErrorInfo: null });
-    const second = await failed.settled;
-    expect(second).toMatchObject({ status: 'failed', code: 'uncertain-completion' });
-    expect(JSON.stringify([first, second])).not.toContain(KEY_SENTINEL);
-    expect(JSON.stringify([first, second])).not.toContain(SENTINEL);
-  });
-
-  it('refuses a run on a thread another run still owns, so approvals cannot cross, and releases it once', async () => {
-    fresh();
-    host.daemon.fixedThreadId = 'thread-shared';
-    const delegated = children();
-    const first = delegated.start({ task: 'x', directory: 'app' });
-    await first.started;
-    const second = delegated.start({ task: 'y', directory: 'docs' });
-    expect(await second.settled).toEqual({ status: 'refused', reason: 'thread-busy' });
-    expect(host.daemon.counters.startTurns).toBe(1);
-    host.daemon.latest?.complete('completed');
-    const firstOutcome = await first.settled;
-    expect(firstOutcome.status).toBe('completed');
+    host.daemon.gates.startTurn = gate();
+    const running = turn(host.session());
+    await waitUntil(() => host.daemon.counters.startTurnCalls === 1, { message: 'turn requested' });
+    await host.daemon.lifecycle.disconnect(async () => undefined);
+    host.daemon.gates.startTurn.resolve();
+    expect(await errorOf(running)).toBeDefined();
+    expect(host.failures.reports).toEqual([]);
+    expect(host.daemon.counters.startTurns).toBe(0);
     expectReleased();
   });
 });
