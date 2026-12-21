@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3355",
+  "branch": "steve/iw-mcp-schema-0935",
+  "checkedAt": "82d11b1d48fd5f899934325b324680e27a270c36",
+  "briefVersion": "2c9f35a1aacb",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3355 AC1",
+      "status": "met-on-branch",
+      "evidence": "Each unchanged mount prepares 49 server validators instead of 1,078 or 294. Separate schemas and unknown-key policies still get distinct validation. The same preparation count assertions cover the SDK's Node and browser providers."
+    },
+    {
+      "id": "COR-3355 AC2",
+      "status": "met-on-branch",
+      "evidence": "Both protocol eras retained distinct principals, valid calls and rejected input and output. Linux passed all 130 package tests, 62 under targeted browser conditions, 72 Bureau consumer tests and six transport integration tests."
+    },
+    {
+      "id": "COR-3355 AC3",
+      "status": "met-on-branch",
+      "evidence": "The six-actor privacy and schedule-write refusal cases took 713 ms and 781 ms on the candidate, down from 5,758 ms and 2,336 ms. Both were measured in JUnit, with no timing assertion added."
+    }
+  ]
+}
