@@ -24,6 +24,7 @@ import { Conversation } from 'conversationalist';
 
 import { credentialSecretName } from '@lostgradient/model-connections/credential-store';
 import { signInBindingOf } from '@lostgradient/model-connections/sign-in-store';
+import { chatgptRunFailure } from '../lib/chatgpt-run-failure.ts';
 import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import { CHATGPT_CONNECTION_ID, createChatgptPlan } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
@@ -31,7 +32,6 @@ import { homeCredentialsOver, TEST_OWNER } from './home-credentials.test-support
 import { createCredentialEligibilityStore, type HostWorkload } from './host-eligibility.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
-import { chatgptRunFailure } from '../lib/chatgpt-run-failure.ts';
 
 /** The store key of the account pointer, spelled out: the persisted key is pinned here. */
 const CHATGPT_ACCOUNT_KEY = 'chatgpt-account';
@@ -677,6 +677,66 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
     expect(h.client.calls).toHaveLength(0);
     expect(h.modelRequests).toHaveLength(listsBefore);
     expect(h.apiKeyRequests).toEqual([]);
+  });
+
+  test('a sign-out beats a renewal answered after it: the runtime that asked gets no token', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    h.clock.time += 56 * MINUTE;
+    let renewals = 0;
+    const reply = Promise.withResolvers<void>();
+    h.issuer.state.onToken = async (form) => {
+      if (form.get('grant_type') !== 'refresh_token') return undefined;
+      renewals += 1;
+      await reply.promise;
+      return undefined;
+    };
+
+    const asked = h.failure(h.plan.accessToken());
+    await waitUntil(() => renewals === 1);
+    const signedOut = h.plan.signOut();
+    await waitUntil(
+      async () =>
+        ((await h.valueOf(CHATGPT_ACCOUNT_KEY)) as { signedOut?: true }).signedOut === true,
+    );
+    reply.resolve();
+
+    // `failure` throws when the call answers: a token handed out would fail the test here.
+    await asked;
+    await signedOut;
+  });
+
+  test('a list still in flight from before a sign-out never replaces the one read after it', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    const release = Promise.withResolvers<void>();
+    const lists = h.modelRequests.length;
+    h.listing.gate = release.promise;
+    const before = h.plan.refresh();
+    await waitUntil(() => h.modelRequests.length === lists + 1);
+    await h.plan.signOut();
+    h.listed.models = [{ slug: 'gpt-6', display_name: 'GPT-6', visibility: 'list' }];
+    const { authorizationUrl } = await h.plan.startSignIn();
+    await h.browser(authorizationUrl);
+    const slugs = async () => (await h.plan.status()).models.map((model) => model.slug);
+    // The new sign-in's own list is published while the older one is still unanswered.
+    await waitUntil(async () => (await slugs()).includes('gpt-6'));
+
+    release.resolve();
+    await before;
+    await h.plan.idle();
+
+    expect(await slugs()).toEqual(['gpt-6']);
+  });
+
+  test('a cancelled sign-in closes its listener, so its callback is refused', async () => {
+    const h = await createHarness();
+    const { authorizationUrl, attemptId } = await h.plan.startSignIn();
+
+    await h.plan.cancelSignIn(attemptId);
+
+    await rejectionOf(h.browser(authorizationUrl));
+    expect(await h.signedIn()).toBe(false);
   });
 
   test('a saved list that does not parse, or belongs to another account, restores no rows', async () => {

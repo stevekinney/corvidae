@@ -502,14 +502,16 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
 
   const usable = (candidate: AccountView | undefined): boolean => candidate?.state === 'signed-in';
 
-  // The host's authority over the one connection: its epoch advances with every transition, and
-  // the workflow refuses an operation that straddles one.
+  // The host's authority over the one connection. Its epoch stands still: what an operation must
+  // not straddle is a change of the credential, which advances the connection's revision (read by
+  // discovery) and is written to the pointer (read again after every renewal and list).
   const bridge = createChatgptAccountBridge({
     scope,
     epoch: createMemoryAccountEpoch(),
     facts: async () => ({ revoked: false, deploymentAvailable: await mayConnect() }),
     connection: () => Promise.resolve(describeConnection(connectionRevision + 1)),
-    invalidate: (voided) => discovery.invalidate(voided),
+    // Nothing is served from the cache: every read asks the plan again, under the revision.
+    invalidate: () => undefined,
     discoveryScope: {
       workspace: describeConnection(1).workspace,
       principal: scope.owner,
@@ -539,7 +541,6 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       // Synchronous, before any listener of the host can read the credential again.
       connectionRevision += 1;
     }
-    bridge.notify(transition);
   }
 
   /** The signal bounding the list being fetched now. */
@@ -677,10 +678,9 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   async function loadSession(): Promise<AccountView | undefined> {
     try {
       const next = await account.active();
-      const previous = view?.accountId;
+      // One account per home: signing in again as another is refused, so a list once held stays
+      // this account's.
       view = next;
-      if (previous !== undefined && next.accountId !== undefined && previous !== next.accountId)
-        models = undefined;
       if (models === undefined && (next.accountId !== undefined || next.state === 'reauthorize'))
         await readCatalog(next.accountId);
     } catch {
@@ -917,7 +917,12 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       // A credential that changed under the call asks to try again while it is still signed in.
       const failure = passing === 'changed' ? retryLater() : error;
       const reason = passing === 'changed' ? 'provider-failure' : error.reason;
-      throw await connectionFailure(reason, passing === 'changed' ? {} : error.detail, unread, failure);
+      throw await connectionFailure(
+        reason,
+        passing === 'changed' ? {} : error.detail,
+        unread,
+        failure,
+      );
     }
   }
 
