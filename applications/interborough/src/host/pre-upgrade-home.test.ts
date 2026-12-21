@@ -1,0 +1,158 @@
+/**
+ * COR-3223: the pre-upgrade home fixture checks itself. Its writer is pinned (the bytes of every
+ * stored secret are fixed by digest), the current store reads what the pinned writer wrote, and a
+ * pointer that is wrong in the old format's terms fails the fixture's own check, so a home test
+ * can never start from a home that only looks signed in.
+ */
+import { importEncryptionKey, sha256HexSync } from '@lostgradient/cryptography';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
+import {
+  ACCOUNT,
+  checkSeededHome,
+  HOME_KEY,
+  keyIdOf,
+  OTHER_KEY,
+  PLAN_RECORD,
+  planSecrets,
+  POINTER,
+  sealedText,
+  secretNameOf,
+  STORE_KEYS,
+  writeBaseHome,
+  writeCredentials,
+} from './pre-upgrade-home.test-support.ts';
+import { memoryHome } from './tool-source-memory-home.test-support.ts';
+
+/**
+ * The digest of each stored text, by store key, as the old format produced it at `2840f3e1fb`.
+ * A change to the writer in the support file changes these and fails here, loudly, before any
+ * home test can pass on a different format.
+ */
+const PINNED_DIGESTS = {
+  [STORE_KEYS.pointer]: '7f99a56027e4f934bafec552297945667af50e48768ec1a88fe6caa2d0858e7a',
+  [STORE_KEYS.host]: '2b3a051f41e992cbfcc119b92e8abb5c777da125970273697caafb534959067b',
+  [STORE_KEYS.account]: '91e8f2f4236ea0a77e52a54f0587ff52ef2ee5f2fefde5afead2382a1964af0a',
+};
+
+const directories: string[] = [];
+afterEach(async () => {
+  for (const directory of directories.splice(0))
+    await rm(directory, { recursive: true, force: true });
+});
+
+async function seededDirectory(): Promise<string> {
+  const directory = await mkdtemp(join(tmpdir(), 'interborough-pre-upgrade-unit-'));
+  directories.push(directory);
+  await writeBaseHome({
+    directory,
+    kind: 'plan-and-key',
+    keyEndpointBaseURL: 'http://127.0.0.1:9/v1',
+  });
+  await writeCredentials(directory, 'plan-and-key');
+  return directory;
+}
+
+describe('the pinned writer', () => {
+  test('fixes the bytes of every stored secret, and names them as the store does', async () => {
+    const secrets = await planSecrets();
+    for (const [storeKey, digest] of Object.entries(PINNED_DIGESTS)) {
+      expect(secrets.get(secretNameOf(storeKey)) ?? '').not.toBe('');
+      expect(sha256HexSync(secrets.get(secretNameOf(storeKey)) ?? '')).toBe(digest);
+      expect(secretNameOf(storeKey)).toBe(`chatgpt-sign-in-${sha256HexSync(storeKey)}`);
+    }
+    expect([...secrets.keys()].toSorted()).toEqual(
+      Object.keys(PINNED_DIGESTS).map(secretNameOf).toSorted(),
+    );
+  });
+
+  test('uses the key ids the cryptography package derives', async () => {
+    expect(await keyIdOf(HOME_KEY.material)).toBe(HOME_KEY.keyId);
+    expect(await keyIdOf(OTHER_KEY.material)).toBe(OTHER_KEY.keyId);
+  });
+
+  test('is read by the current store as the sign-in package’s own records', async () => {
+    const home = memoryHome();
+    for (const [name, text] of await planSecrets()) home.state.secrets.set(name, text);
+    const store = createChatgptCredentialStore({
+      bungalow: home.bungalow,
+      keys: { current: await importEncryptionKey(HOME_KEY.material) },
+    });
+
+    const pointer = await store.read(STORE_KEYS.pointer);
+    const account = await store.read(STORE_KEYS.account);
+    const host = await store.read(STORE_KEYS.host);
+    expect(pointer?.value).toEqual(POINTER);
+    expect(account?.value).toEqual(PLAN_RECORD);
+    expect(host?.value).toMatchObject({ hostId: ACCOUNT.hostId });
+  });
+
+  test('has the layout the current store writes: the same fields, sealed under the same envelope', async () => {
+    const home = memoryHome();
+    const store = createChatgptCredentialStore({
+      bungalow: home.bungalow,
+      keys: { current: await importEncryptionKey(HOME_KEY.material) },
+    });
+    await store.write(STORE_KEYS.pointer, POINTER, undefined);
+    // A write publishes a managed version, whose text is the stored secret.
+    const [text] = [...home.state.versions.values()];
+    const written = JSON.parse(text ?? '{}');
+    const secrets = await planSecrets();
+    const pinned = JSON.parse(secrets.get(secretNameOf(STORE_KEYS.pointer)) ?? '{}');
+
+    expect(Object.keys(written).toSorted()).toEqual(Object.keys(pinned).toSorted());
+    expect(Object.keys(written.sealed).toSorted()).toEqual(Object.keys(pinned.sealed).toSorted());
+    expect(written.sealed.keyId).toBe(pinned.sealed.keyId);
+  });
+});
+
+describe('the fixture’s own check', () => {
+  test('passes a seeded plan home', async () => {
+    expect(await checkSeededHome(await seededDirectory())).toEqual([]);
+  });
+
+  test('fails a pointer that names a client with no record', async () => {
+    const directory = await seededDirectory();
+    await writeFile(
+      join(directory, 'secrets', secretNameOf(STORE_KEYS.pointer)),
+      await sealedText(STORE_KEYS.pointer, { version: 1, clientId: 'some-other-client' }, HOME_KEY),
+    );
+
+    const problems = await checkSeededHome(directory);
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('names a client with no record');
+  });
+
+  test('fails a pointer with a version or a field the old format never wrote', async () => {
+    const directory = await seededDirectory();
+    await writeFile(
+      join(directory, 'secrets', secretNameOf(STORE_KEYS.pointer)),
+      await sealedText(
+        STORE_KEYS.pointer,
+        { version: 2, clientId: ACCOUNT.clientId, accountId: 'x' },
+        HOME_KEY,
+      ),
+    );
+
+    const problems = await checkSeededHome(directory);
+
+    expect(problems).toContain('the pointer is not version 1');
+    expect(problems.some((problem) => problem.includes('fields the old format did not'))).toBe(
+      true,
+    );
+  });
+
+  test('fails a plan sealed under a key the home does not hold', async () => {
+    const directory = await seededDirectory();
+    await writeCredentials(directory, 'inaccessible');
+
+    expect(await checkSeededHome(directory)).toEqual([
+      expect.stringContaining('does not open under the home'),
+    ]);
+  });
+});

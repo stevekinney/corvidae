@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3223",
+  "branch": "steve/cor-3223-pre-upgrade-fixture",
+  "checkedAt": "d93b67ff8ba8af906e3b01f6d50209123655af2f",
+  "briefVersion": "de791ada0a82",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "pre-upgrade-home.integration.test.ts: every home opens twice with workspace id, saved model and session intact, zero issuer, plan and key requests, loopback-only fetch guard; secret and configuration files byte-identical (no duplicate records)."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Pre-upgrade plan home is denied with selection and sends nothing; after re-sign-in the plan is used (plan 2 requests, key 0); a refused plan sends no key request and the next call is refused before the plan; key-only home sends its configured key on both starts; empty home stays usable."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Remote (shared) home: deployment refusal, 403 on sign-in and sign-out, no listener, no issuer request, storage snapshot unchanged on both starts. Credential scan of status, catalog, diagnostics, captures, logs and home files finds no sentinel; inaccessible home rewrites nothing."
+    }
+  ]
+}
