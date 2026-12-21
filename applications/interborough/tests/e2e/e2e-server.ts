@@ -17,9 +17,6 @@
  * The fixtures start workflows after the host is listening, so their lifecycle events land in the
  * fleet feed's replay buffer exactly as a workflow started after boot would.
  */
-// First, so that in a capture every module after it reads the capture clock (COR-3319).
-import './capture-date.ts';
-
 import { principalFromApiKey } from '@lostgradient/backchannel';
 import { openBungalow } from '@lostgradient/bungalow';
 import { BUREAU_SCOPES, type BureauOwnTools, type WorkspaceMembership } from '@lostgradient/bureau';
@@ -86,6 +83,7 @@ import {
   isBindCollision,
 } from './e2e-constants.ts';
 
+import { installCaptureDate } from './capture-date.ts';
 import { fixtureEngineClock, sampleWorldSeedClock } from './capture-host-clock.ts';
 import { withDeterministicRunIds } from './deterministic-run-ids.ts';
 import { createEchoAgents } from './echo-agent.ts';
@@ -114,6 +112,10 @@ import { seedVersionedRuns } from './versioned-run-seed.ts';
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+// In a capture every clock the hosts stamp with reads the capture clock, so one transcript never
+// mixes "Today 10:44 AM" with a wall-clock date (COR-3319). Before anything starts a host.
+installCaptureDate();
 
 const source = readSourceInfo(PACKAGE_DIRECTORY);
 const startup = browserStartupDiagnostics(

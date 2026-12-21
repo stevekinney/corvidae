@@ -9,7 +9,8 @@
  *
  * The clock starts a lead before the sample world's "now" and runs on in real time: a lease or a
  * deadline that compares two readings still lapses when it should. Outside a capture the module does
- * nothing. Import it first in the server's entry, before any module reads the clock.
+ * nothing. The server's entry installs it before it starts a host; the clocks read `Date` when they
+ * are called, not when their module loads.
  *
  * @module capture-date
  */
@@ -47,5 +48,3 @@ export function installCaptureDate(
   const offset = SAMPLE_NOW_MILLISECONDS - FIXTURE_ENGINE_LEAD_MILLISECONDS - realNow();
   globalThis.Date = offsetDate(globalThis.Date, offset);
 }
-
-installCaptureDate();
