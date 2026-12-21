@@ -753,6 +753,7 @@ describe('raw JSON text', () => {
       '{"version":1,"connections":[{"summary":{"label":"a","label":"b"}}]}',
       '{"version":1,"a":{"b":1},"a":{"b":1}}',
       '{"version":1,"\\u0061":1,"a":2}',
+      '{"version":1,"a":"\\"","a":2}',
     ];
     for (const text of cases) {
       expect(parseWorkerHeartbeatText(text)).toEqual({
@@ -765,6 +766,11 @@ describe('raw JSON text', () => {
   test('equal keys in different objects, and quoted text that resembles keys, are not duplicates', () => {
     const text = JSON.stringify({ ...heartbeat, note: '{"a":1,"a":2}' });
     expect(codes(parseWorkerHeartbeatText(text))).toEqual(['unknown_key']);
+    const escaped = '{"version":1,"a":"\\",\\"a\\":"}';
+    expect(codes(parseWorkerHeartbeatText(escaped))).toContain('unknown_key');
+    expect(codes(parseWorkerHeartbeatText(escaped))).not.toContain('duplicate_key');
+    const repeated = JSON.stringify({ ...weftRegistrationRequest, activities: ['x', 'x'] });
+    expect(codes(parseWorkerRegistrationRequestText(repeated))).toEqual(['duplicate']);
     const sibling = JSON.stringify(mutable(weftRegistrationRequest));
     expect(parseWorkerRegistrationRequestText(sibling).ok).toBe(true);
     const sessionText = JSON.stringify(sessionRecord);
