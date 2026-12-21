@@ -19,7 +19,7 @@ function unlayered(css: string): string {
  * default lengths, and an explicit 640px (DataTable's default).
  */
 export function stylesheetStackRules(): string {
-  return `${unlayered(stackStyle())}\n${unlayered(stackStyle('640px'))}`;
+  return unlayered(stackStyle());
 }
 
 /** Collapses whitespace the way formatting may vary it, so two spellings of a selector compare. */
@@ -37,7 +37,7 @@ function normalizeSelector(selector: string): string {
 const FORM_MARKERS = {
   card: ".cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is([data-cinder-stack-form='card'], :where(:not([data-cinder-stack-form])):not(:has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls=''])))",
   control:
-    ".cinder-table:not([data-cinder-stack-below]):is([data-cinder-stack-form='control'], :where(:not([data-cinder-stack-form])):is([data-cinder-fit]:has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']), :not([data-cinder-fit]):has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls])))",
+    ".cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is([data-cinder-stack-form='control'], :where(:not([data-cinder-stack-form])):is([data-cinder-fit]:has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']), :not([data-cinder-fit]):has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls])))",
 } as const;
 
 /** The query a form's rules sit under, by default. */
