@@ -1,24 +1,24 @@
 {
   "issue": "COR-3248",
   "branch": "steve/cor-3248-shared-registry-adoption",
-  "checkedAt": "de412287b81b5b00bb6881182ad4c06fe1aeb090",
+  "checkedAt": "f8226d78625c",
   "briefVersion": "f234af5f2672",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
-      "status": "not-met",
-      "evidence": "No code written; blocked before implementation."
+      "status": "met-on-branch",
+      "evidence": "pre-upgrade-home.integration.test.ts two restarts for plan+key, key-only, empty, unopenable, remote; interruption barriers in packages/model-connections sign-in-store.test.ts and connection-registry.test.ts"
     },
     {
       "id": "AC2",
-      "status": "not-met",
-      "evidence": "No code written."
+      "status": "met-on-branch",
+      "evidence": "chatgpt-plan.test.ts overlapping host operations (COR-3248 AC2) and no-secret scan"
     },
     {
       "id": "AC3",
-      "status": "not-met",
-      "evidence": "No code written."
+      "status": "met-on-branch",
+      "evidence": "chatgpt-plan.test.ts usage-limit, terminal renewal and policy cases with apiKeyRequests empty; integration plan refusal, remote sign-in 403, key-only restarts"
     }
   ]
 }
