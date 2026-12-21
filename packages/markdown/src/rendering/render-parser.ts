@@ -1,7 +1,8 @@
+import type { Root as HastRoot } from 'hast';
 import type { Root as MdastRoot } from 'mdast';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
-import { unified } from 'unified';
+import { unified, type Plugin } from 'unified';
 import { remarkGithubCallouts } from './remark-github-callouts.js';
 
 function createBaseProcessor() {
@@ -27,9 +28,9 @@ export function getBaseProcessor(): MarkdownProcessor {
  *
  * For test injection, see `setMathPluginLoaderForTests` below.
  */
-export type RehypeKatexPlugin = typeof import('rehype-katex').default;
+export type RehypeKatexPlugin = Plugin<[], HastRoot>;
 type MathPluginLoader = () => Promise<{
-  remarkMath: typeof import('remark-math').default;
+  remarkMath: Plugin<[], MdastRoot>;
   rehypeKatex: RehypeKatexPlugin;
 }>;
 /** Resolved return type of MathPluginLoader, for the cached-promise annotation. */
