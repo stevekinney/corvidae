@@ -80,7 +80,7 @@ describe('playground test process isolation', () => {
         testFile('src/discover.test.ts'),
       ]),
     ).toEqual([
-      ['src/prepared-component-facts.test.ts', 'src/discover.test.ts'],
+      ['src/discover.test.ts', 'src/prepared-component-facts.test.ts'],
       ['scripts/static-export.test.ts'],
       ['src/playground-server.test.ts'],
     ]);

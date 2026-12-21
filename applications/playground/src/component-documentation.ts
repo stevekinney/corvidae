@@ -434,6 +434,7 @@ export async function buildComponentDocumentation(
   propsManifest: ComponentManifest,
   packageManifestOverride?: PackageManifest,
   componentSource: ComponentSource = CINDER_COMPONENT_SOURCE,
+  liveArtifacts?: { schema?: JsonValue | undefined; examples?: JsonValue | undefined },
 ): Promise<ComponentDocumentationPayload> {
   const packageManifest =
     packageManifestOverride ?? (await loadPackageManifestForDocumentation(componentSource));
@@ -449,10 +450,13 @@ export async function buildComponentDocumentation(
     readmePath(componentSource, componentName),
     `${componentName} README.md`,
   );
-  const schemaPromise = readRequiredJson(
-    artifactPath(componentSource, componentName, 'schema'),
-    `${componentName} schema`,
-  );
+  const schemaPromise =
+    liveArtifacts?.schema !== undefined
+      ? Promise.resolve(liveArtifacts.schema)
+      : readRequiredJson(
+          artifactPath(componentSource, componentName, 'schema'),
+          `${componentName} schema`,
+        );
   const variablesPromise = readRequiredJson(
     artifactPath(componentSource, componentName, 'variables'),
     `${componentName} variables`,
@@ -466,15 +470,18 @@ export async function buildComponentDocumentation(
         artifactPath(componentSource, componentName, 'constraints'),
         `${componentName} constraints`,
       );
-  const examplesPromise = entry.hasExamples
-    ? readRequiredJson(
-        artifactPath(componentSource, componentName, 'examples'),
-        `${componentName} examples`,
-      )
-    : readOptionalJson(
-        artifactPath(componentSource, componentName, 'examples'),
-        `${componentName} examples`,
-      );
+  const examplesPromise =
+    liveArtifacts?.examples !== undefined
+      ? Promise.resolve(liveArtifacts.examples)
+      : entry.hasExamples
+        ? readRequiredJson(
+            artifactPath(componentSource, componentName, 'examples'),
+            `${componentName} examples`,
+          )
+        : readOptionalJson(
+            artifactPath(componentSource, componentName, 'examples'),
+            `${componentName} examples`,
+          );
 
   const [readmeMarkdown, schema, variables, constraints, examples] = await Promise.all([
     readmeMarkdownPromise,

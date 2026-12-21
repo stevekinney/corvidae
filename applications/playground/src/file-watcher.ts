@@ -55,10 +55,13 @@ const pendingExampleNames = new Set<string>();
 const pendingPaths = new Set<string>();
 let pendingUnknownChange = false;
 export type InvalidatedChange = { paths: ReadonlySet<string>; unknown: boolean };
-let lastInvalidatedChange: InvalidatedChange | null = null;
+let refreshViews: ((change: InvalidatedChange, generation: number) => Promise<void>) | null = null;
+const unsettledPaths = new Set<string>();
+let unsettledUnknown = false;
+const activeRefreshes = new Set<Promise<void>>();
 
-export function getLastInvalidatedChange(): InvalidatedChange | null {
-  return lastInvalidatedChange;
+export function setViewRefresher(refresher: typeof refreshViews): void {
+  refreshViews = refresher;
 }
 
 /** True while a debounced invalidation is still pending. */
@@ -96,11 +99,29 @@ export function scheduleRebuild(scope: ChangeScope, path?: string): void {
     pendingPaths.clear();
     pendingUnknownChange = false;
 
-    if (shellChanged) invalidateCachesForChange({ kind: 'shell' }, change);
-    else if (componentsChanged) invalidateCachesForChange({ kind: 'components' }, change);
+    if (shellChanged) invalidateCachesForChange({ kind: 'shell' });
+    else if (componentsChanged) invalidateCachesForChange({ kind: 'components' });
     else if (exampleNames.size > 0) {
-      invalidateCachesForChange({ kind: 'examples', names: exampleNames }, change);
+      invalidateCachesForChange({ kind: 'examples', names: exampleNames });
     }
+    for (const path of change.paths) unsettledPaths.add(path);
+    unsettledUnknown ||= change.unknown;
+    const generation = getRebuildGeneration();
+    const snapshot = { paths: new Set(unsettledPaths), unknown: unsettledUnknown };
+    const refresh = (async () => {
+      try {
+        await refreshViews?.(snapshot, generation);
+        if (generation === getRebuildGeneration() && !hasPendingRebuild()) {
+          unsettledPaths.clear();
+          unsettledUnknown = false;
+          triggerReload(shellChanged || componentsChanged ? 'shell-reload' : 'reload');
+        }
+      } catch (error) {
+        console.error('[playground] Failed to refresh changed views:', error);
+      }
+    })();
+    activeRefreshes.add(refresh);
+    void refresh.finally(() => activeRefreshes.delete(refresh));
     settleRebuildDebounce?.();
     settleRebuildDebounce = null;
     rebuildDebouncePromise = null;
@@ -109,7 +130,10 @@ export function scheduleRebuild(scope: ChangeScope, path?: string): void {
 
 /** Wait for pending invalidation, then return the settled rebuild generation. */
 export async function waitForPendingRebuild(): Promise<number> {
-  await rebuildDebouncePromise;
+  do {
+    await rebuildDebouncePromise;
+    await Promise.all(activeRefreshes);
+  } while (rebuildDebouncePromise !== null || activeRefreshes.size > 0);
   return getRebuildGeneration();
 }
 
@@ -131,11 +155,7 @@ export async function waitForPendingRebuild(): Promise<number> {
  * observe a half-invalidated cache — this is what makes it safe for route
  * handlers to read the cache maps directly with no additional coordination.
  */
-export function invalidateCachesForChange(
-  scope: ChangeScope,
-  change: InvalidatedChange = { paths: new Set(), unknown: true },
-): void {
-  lastInvalidatedChange = change;
+export function invalidateCachesForChange(_scope: ChangeScope): void {
   // Bump first: a lazy build already in flight captured the OLD generation
   // and will skip publishing its entry-name pointer once it notices the
   // generation moved on (see `buildPageBundle` et al.), so it can't
@@ -145,7 +165,7 @@ export function invalidateCachesForChange(
   // Component files may have been added, renamed, or removed — re-scan on
   // next request.
   invalidateDiscoveryCache();
-  clearManifestCaches();
+  if (refreshViews === null) clearManifestCaches();
   // `components.json` may have added a component or renamed an export.
   resetComponentExportNames();
   resetPlaygroundStylesheetBuilds();
@@ -168,8 +188,6 @@ export function invalidateCachesForChange(
   // The theme builder bundles import both the shell sources and the examples, so every
   // tier of change can affect them. Rebuilding is lazy, on the next request.
   invalidateThemeBuilderBundles();
-
-  triggerReload(scope.kind === 'examples' ? 'reload' : 'shell-reload');
 }
 
 /**

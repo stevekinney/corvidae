@@ -8,15 +8,26 @@
 import { type FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { readExampleMetadata } from '@lostgradient/component-tooling/scripts/lib/example-metadata.ts';
+import {
+  exampleCodeFromSource,
+  readExecutableExamples,
+} from '@lostgradient/component-tooling/scripts/lib/component-example-code.ts';
+import {
+  readExampleMetadata,
+  requireExampleMetadata,
+} from '@lostgradient/component-tooling/scripts/lib/example-metadata.ts';
+import { analyzeSharedComponent } from '@lostgradient/component-tooling/scripts/lib/shared-component-analysis.ts';
 import { stripExampleHarness } from '@lostgradient/component-tooling/scripts/lib/strip-example-harness.ts';
 import {
   fixtureRenderMode,
   resolveFixtureFilePath,
   resolveFixtureHostPath,
 } from '@lostgradient/testing';
-import { validateComponentDocumentationPayload } from './component-documentation-reference.ts';
-import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
+import {
+  isJsonValue,
+  validateComponentDocumentationPayload,
+} from './component-documentation-reference.ts';
+import type { ComponentDocumentationPayload, JsonValue } from './component-documentation-types.ts';
 import {
   ComponentDocumentationError,
   buildComponentDocumentation,
@@ -40,6 +51,7 @@ import { readEnvironmentConfiguration } from './environment-configuration.ts';
 import {
   hasPendingRebuild,
   invalidateCachesForChange,
+  setViewRefresher,
   startWatcher,
   waitForPendingRebuild,
 } from './file-watcher.ts';
@@ -61,7 +73,11 @@ import {
 import { createNativeDocuments } from './native-documents.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 import { createHttpServerOnAvailablePort, resolvePreferredPort } from './port-scanner.ts';
-import { readPreparedComponentFacts } from './prepared-component-facts.ts';
+import {
+  classifyComponentChanges,
+  componentDependencyIndex,
+  readPreparedComponentFacts,
+} from './prepared-component-facts.ts';
 import { getRebuildGeneration } from './rebuild-generation.ts';
 import { FAVICON_HREF, PRE_PAINT_THEME_SCRIPT, escapeHtml } from './render-shell.ts';
 import { humanizeComponentName } from './shell-app/humanize.ts';
@@ -93,6 +109,110 @@ import type { ComponentManifest } from './types.ts';
 
 export const PORT = resolvePreferredPort();
 let startupReady = true;
+const liveSchemas = new Map<string, JsonValue>();
+const liveExamples = new Map<string, JsonValue>();
+let dependencyIndex: Map<string, Set<string>> | null = null;
+let refreshQueue: Promise<void> = Promise.resolve();
+
+function refreshChangedViews(
+  change: { paths: ReadonlySet<string>; unknown: boolean },
+  generation: number,
+): Promise<void> {
+  const refresh = refreshQueue.then(() => performRefreshChangedViews(change, generation));
+  refreshQueue = refresh.catch(() => {});
+  return refresh;
+}
+
+async function performRefreshChangedViews(
+  change: { paths: ReadonlySet<string>; unknown: boolean },
+  generation: number,
+): Promise<void> {
+  const definitions = await discoverComponentDefinitions();
+  dependencyIndex ??= await componentDependencyIndex(definitions, REPOSITORY_ROOT);
+  const roots = [...new Set(definitions.flatMap((definition) => definition.source.exampleRoots()))];
+  const affected = classifyComponentChanges(change.paths, change.unknown, dependencyIndex, roots);
+  const names = affected.unknown
+    ? definitions.map((definition) => definition.name)
+    : [...affected.owners];
+  const schemas = new Map(liveSchemas);
+  const examples = new Map(liveExamples);
+  const updated = new Map<string, ComponentManifest>();
+  const nextIndex = new Map([...dependencyIndex].map(([path, owners]) => [path, new Set(owners)]));
+  for (const name of names) {
+    const definition = definitions.find((entry) => entry.name === name);
+    if (!definition) continue;
+    const analysis = await analyzeSharedComponent({
+      filePath: definition.filePath,
+      repositoryRoot: REPOSITORY_ROOT,
+      importPath: definition.importPath,
+    });
+    if (!isJsonValue(analysis.schema)) throw new Error(`Invalid schema for ${name}`);
+    schemas.set(name, analysis.schema);
+    updated.set(name, analysis.playground);
+    for (const owners of nextIndex.values()) owners.delete(name);
+    for (const path of analysis.facts.dependencies) {
+      const source = join(REPOSITORY_ROOT, path);
+      const owners = nextIndex.get(source) ?? new Set<string>();
+      owners.add(name);
+      nextIndex.set(source, owners);
+    }
+  }
+  for (const [name, scenarios] of affected.examples) {
+    const definition = definitions.find((entry) => entry.name === name);
+    if (!definition) {
+      throw new Error(`Unknown example owner ${name}`);
+    }
+    const path = join(dirname(definition.source.manifestPath), name, 'examples.json');
+    const current = examples.get(name) ?? (await Bun.file(path).json());
+    if (
+      !isJsonValue(current) ||
+      !current ||
+      Array.isArray(current) ||
+      typeof current !== 'object' ||
+      !Array.isArray(current['examples'])
+    )
+      throw new Error(`Invalid examples for ${name}`);
+    const entries = [...current['examples']];
+    let structural = false;
+    for (const scenario of scenarios) {
+      const file = Bun.file(examplePath(definition.source, name, scenario));
+      const position = entries.findIndex(
+        (entry) =>
+          entry && typeof entry === 'object' && !Array.isArray(entry) && entry['id'] === scenario,
+      );
+      if (position < 0 || !(await file.exists())) {
+        structural = true;
+        break;
+      }
+      const source = await file.text();
+      entries[position] = {
+        id: scenario,
+        ...requireExampleMetadata(source, `${name}/${scenario}`),
+        code: exampleCodeFromSource(source, `${name}/${scenario}`),
+      };
+    }
+    const value = structural
+      ? readExecutableExamples(
+          dirname(definition.filePath),
+          name,
+          definition.importPath,
+          String(current['$schema']),
+          dirname(examplePath(definition.source, name, [...scenarios][0]!)),
+        )
+      : { ...current, examples: entries };
+    if (!isJsonValue(value)) throw new Error(`Invalid examples for ${name}`);
+    examples.set(name, value);
+  }
+  if (generation !== getRebuildGeneration() || hasPendingRebuild()) return;
+  dependencyIndex = nextIndex;
+  liveSchemas.clear();
+  for (const [name, schema] of schemas) liveSchemas.set(name, schema);
+  liveExamples.clear();
+  for (const [name, value] of examples) liveExamples.set(name, value);
+  if (manifestCache !== null)
+    setManifestCache(manifestCache.map((manifest) => updated.get(manifest.kebabName) ?? manifest));
+  for (const [name, manifest] of updated) componentManifestCache.set(name, manifest);
+}
 const SOCIAL_IMAGE_FILE = join(PLAYGROUND_ROOT, 'src', 'assets', 'social.png');
 const MEDIA_ROUTE_PATTERN = /^\/media\/([a-z0-9-]+\.(?:mp3|mp4|jpg))$/;
 
@@ -284,6 +404,7 @@ async function buildValidatedComponentDocumentation(
     manifest,
     undefined,
     componentDefinition.source,
+    { schema: liveSchemas.get(componentName), examples: liveExamples.get(componentName) },
   );
   const validationErrors = validateComponentDocumentationPayload(documentation);
   if (validationErrors.length > 0) {
@@ -717,6 +838,7 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
   let watchers: FSWatcher[] = [];
 
   const dispose = createSharedDisposer(async () => {
+    setViewRefresher(null);
     advertiseLiveReload(false);
     for (const watcher of watchers) {
       watcher.close();
@@ -744,6 +866,7 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
     }
     process.stdout.write(`[playground] Listening at http://localhost:${actualPort}\n`);
 
+    setViewRefresher(refreshChangedViews);
     watchers = startWatcher();
     advertiseLiveReload(true);
     for (let attempt = 0; attempt < 5; attempt += 1) {

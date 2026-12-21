@@ -17,29 +17,38 @@ const objectShape: z.ZodType<ObjectShape> = z.object({
   fields: z.array(z.object({ name: z.string(), shape })),
   degenerate: z.boolean(),
 });
-const manifestSchema: z.ZodType<ComponentManifest> = z.object({
-  name: z.string(),
-  kebabName: z.string(),
-  file: z.string(),
-  importPath: z.string(),
-  props: z.array(
-    z.object({
-      name: z.string(),
-      bindable: z.boolean(),
-      optional: z.boolean(),
-      description: z.string().optional(),
-      defaultValue: z.unknown().optional(),
-      control: z.union([
-        z.object({ kind: z.enum(['text', 'number', 'boolean', 'snippet']) }),
-        z.object({ kind: z.literal('select'), options: z.array(z.string()) }),
-        z.object({ kind: z.literal('array'), element: shape, rawType: z.string() }),
-        z.object({ kind: z.literal('object'), shape: objectShape, rawType: z.string() }),
-        z.object({ kind: z.literal('unknown'), rawType: z.string() }),
-      ]),
-    }),
-  ),
-  isCompound: z.boolean().optional(),
-});
+const manifestSchema = z
+  .object({
+    name: z.string(),
+    kebabName: z.string(),
+    file: z.string(),
+    importPath: z.string(),
+    props: z.array(
+      z.object({
+        name: z.string(),
+        bindable: z.boolean(),
+        optional: z.boolean(),
+        description: z.string().optional(),
+        defaultValue: z.unknown().optional(),
+        control: z.union([
+          z.object({ kind: z.enum(['text', 'number', 'boolean', 'snippet']) }),
+          z.object({ kind: z.literal('select'), options: z.array(z.string()) }),
+          z.object({ kind: z.literal('array'), element: shape, rawType: z.string() }),
+          z.object({ kind: z.literal('object'), shape: objectShape, rawType: z.string() }),
+          z.object({ kind: z.literal('unknown'), rawType: z.string() }),
+        ]),
+      }),
+    ),
+    isCompound: z.boolean().optional(),
+  })
+  .transform(({ isCompound, props, ...value }): ComponentManifest => ({
+    ...value,
+    props: props.map(({ description, ...prop }) => ({
+      ...prop,
+      ...(description === undefined ? {} : { description }),
+    })),
+    ...(isCompound === undefined ? {} : { isCompound }),
+  }));
 const factsSchema = z.record(z.string(), z.object({ playground: manifestSchema }));
 const dependenciesSchema = z.record(z.string(), z.object({ dependencies: z.array(z.string()) }));
 
@@ -114,7 +123,7 @@ export function classifyComponentChanges(
     if (example) continue;
     const owners = index.get(path);
     if (owners) for (const owner of owners) result.owners.add(owner);
-    else if (/\.(?:css|md|json)$/.test(path)) result.other.add(path);
+    else if (/\.(?:css|md)$/.test(path)) result.other.add(path);
     else result.unknown = true;
   }
   return result;

@@ -10,8 +10,9 @@ import {
 } from './component-sources.ts';
 import {
   classifyPackageSourceChange,
-  getLastInvalidatedChange,
   invalidateCachesForChange,
+  scheduleRebuild,
+  setViewRefresher,
   startWatcher,
   waitForPendingRebuild,
 } from './file-watcher.ts';
@@ -108,7 +109,43 @@ describe('startWatcher with watch events that carry no filename', () => {
   // there reaches, so a missing name must widen the invalidation, never drop the event.
   type WatchCallback = (event: string, filename: string | null) => void;
 
+  it('carries unsettled paths into a newer refresh', async () => {
+    let release!: () => void;
+    let started!: () => void;
+    const firstStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const firstFinished = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const batches: ReadonlySet<string>[] = [];
+    setViewRefresher(async (change) => {
+      batches.push(change.paths);
+      if (batches.length === 1) {
+        started();
+        await firstFinished;
+      }
+    });
+    scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'first.ts'));
+    await firstStarted;
+    scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'second.ts'));
+    release();
+    await waitForPendingRebuild();
+    expect(batches).toHaveLength(2);
+    expect(batches[1]).toEqual(
+      new Set([
+        join(synthetic.editor.packageRoot, 'first.ts'),
+        join(synthetic.editor.packageRoot, 'second.ts'),
+      ]),
+    );
+    setViewRefresher(null);
+  });
+
   it('retains distinct component and example paths across overlapping saves', async () => {
+    let paths: ReadonlySet<string> | undefined;
+    setViewRefresher(async (change) => {
+      paths = change.paths;
+    });
     const watched: { path: string; callback: WatchCallback }[] = [];
     startWatcher(((path: string, ...rest: unknown[]) => {
       const callback = rest.find((argument) => typeof argument === 'function') as WatchCallback;
@@ -124,9 +161,8 @@ describe('startWatcher with watch events that carry no filename', () => {
     entry.callback('change', example);
     entry.callback('rename', component);
     expect(await waitForPendingRebuild()).toBe(before + 1);
-    expect(getLastInvalidatedChange()?.paths).toEqual(
-      new Set([join(entry.path, component), join(entry.path, example)]),
-    );
+    expect(paths).toEqual(new Set([join(entry.path, component), join(entry.path, example)]));
+    setViewRefresher(null);
   });
 
   function registerFakeWatchers(): { callbacks: WatchCallback[] } {
@@ -164,6 +200,10 @@ describe('startWatcher with watch events that carry no filename', () => {
 
   it('invalidates when any watched tree reports a change without naming the file', async () => {
     const { callbacks } = registerFakeWatchers();
+    let unknown = false;
+    setViewRefresher(async (change) => {
+      unknown = change.unknown;
+    });
     expect(callbacks.length).toBeGreaterThan(0);
 
     for (const callback of callbacks) {
@@ -172,8 +212,9 @@ describe('startWatcher with watch events that carry no filename', () => {
       const after = await waitForPendingRebuild();
       expect(after).toBeGreaterThan(before);
       expect(getRebuildGeneration()).toBe(after);
-      expect(getLastInvalidatedChange()?.unknown).toBe(true);
+      expect(unknown).toBe(true);
     }
+    setViewRefresher(null);
   });
 });
 
