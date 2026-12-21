@@ -70,13 +70,46 @@ export async function createExampleHost(options: ExampleHostOptions = {}) {
   const authority: AccountAuthoritySnapshot = {
     owner: scope.owner,
     installation: scope.installation,
-    epoch: 1,
+    epoch: '1',
     revoked: false,
-    eligible: options.environment !== 'remote',
+    deploymentAvailable: options.environment !== 'remote',
   };
 
   const listeners: SyntheticListener[] = [];
   const transitions: AccountTransition[] = [];
+
+  /** The synthetic listener: it opens no port and waits for `deliver`. */
+  const listen: ChatgptAccountOptions<string>['listen'] = ({ signal }) => {
+    let deliver: (query: URLSearchParams | string) => void = () => undefined;
+    let fail: (error: Error) => void = () => undefined;
+    const callback = new Promise<URLSearchParams | string>((resolve, reject) => {
+      deliver = resolve;
+      fail = reject;
+    });
+    callback.catch(() => undefined);
+    const listener: SyntheticListener & {
+      expectState(state: string): void;
+      callback: Promise<URLSearchParams | string>;
+      close(): Promise<void>;
+    } = {
+      port: 45_000 + listeners.length,
+      expectedState: undefined,
+      closed: false,
+      deliver: (query) => deliver(query),
+      expectState(state) {
+        listener.expectedState = state;
+      },
+      callback,
+      close() {
+        listener.closed = true;
+        fail(new Error('closed'));
+        return Promise.resolve();
+      },
+    };
+    signal.addEventListener('abort', () => fail(new Error('aborted')), { once: true });
+    listeners.push(listener);
+    return Promise.resolve(listener);
+  };
 
   function startSession(overrides: Partial<ChatgptAccountOptions<string>> = {}) {
     return createChatgptAccount<string>({
@@ -87,37 +120,7 @@ export async function createExampleHost(options: ExampleHostOptions = {}) {
       now,
       wait: () => Promise.resolve(),
       authority: () => Promise.resolve({ ...authority }),
-      listen: ({ signal }) => {
-        let deliver: (query: URLSearchParams | string) => void = () => undefined;
-        let fail: (error: Error) => void = () => undefined;
-        const callback = new Promise<URLSearchParams | string>((resolve, reject) => {
-          deliver = resolve;
-          fail = reject;
-        });
-        callback.catch(() => undefined);
-        const listener: SyntheticListener & {
-          expectState(state: string): void;
-          callback: Promise<URLSearchParams | string>;
-          close(): Promise<void>;
-        } = {
-          port: 45_000 + listeners.length,
-          expectedState: undefined,
-          closed: false,
-          deliver: (query) => deliver(query),
-          expectState(state) {
-            listener.expectedState = state;
-          },
-          callback,
-          close() {
-            listener.closed = true;
-            fail(new Error('closed'));
-            return Promise.resolve();
-          },
-        };
-        signal.addEventListener('abort', () => fail(new Error('aborted')), { once: true });
-        listeners.push(listener);
-        return Promise.resolve(listener);
-      },
+      listen,
       notify: (transition) => transitions.push(transition),
       ...(options.fetchCatalog === undefined ? {} : { fetchCatalog: options.fetchCatalog }),
       ...overrides,
@@ -141,6 +144,7 @@ export async function createExampleHost(options: ExampleHostOptions = {}) {
     pending,
     entries,
     startSession,
+    listen,
     redirect,
   };
 }

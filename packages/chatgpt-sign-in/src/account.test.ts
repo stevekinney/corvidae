@@ -119,6 +119,7 @@ describe('characterization: the formats an earlier host saved', () => {
     expect(await account.active()).toEqual({
       state: 'signed-in',
       email: 'saved-client@example.test',
+      accountId: 'subject-saved-client',
       pending: false,
     });
     // The saved access token is still valid, so no token request is made.
@@ -135,7 +136,7 @@ describe('characterization: the formats an earlier host saved', () => {
     const account = host.startSession();
     expect(await stateOf(account)).toBe('reauthorize');
     expect(await reasonOfRefusal(account.accessToken())).toBe('reauthorize');
-    expect(host.transitions).toEqual([{ kind: 'reauthorize', epoch: 1 }]);
+    expect(host.transitions).toEqual([{ kind: 'reauthorize', epoch: '1' }]);
   });
 
   test('a pointer marked signed out, or carrying an old catalog, is read past', async () => {
@@ -148,12 +149,23 @@ describe('characterization: the formats an earlier host saved', () => {
     expect(await stateOf(signedOut.startSession())).toBe('signed-out');
 
     const cached = await createExampleHost();
+    // The shape Interborough's plan writes: subject, an ISO `freshness`, and rows of `slug` and
+    // `displayName` (`cachedPlanCatalog` in `chatgpt-plan.ts` rejects a row without both).
     await seed(cached, recordFixture('saved-client'), {
       version: 1,
       clientId: 'saved-client',
-      catalog: { subject: 'subject-saved-client', freshness: 'x', models: [{ slug: 'a' }] },
+      catalog: {
+        subject: 'subject-saved-client',
+        freshness: new Date(Date.UTC(2026, 11, 12, 11, 30, 0)).toISOString(),
+        models: [{ slug: 'gpt-5', displayName: 'GPT-5' }],
+      },
     });
-    expect(await stateOf(cached.startSession())).toBe('signed-in');
+    const session = cached.startSession();
+    expect(await stateOf(session)).toBe('signed-in');
+    await session.signOut();
+    // The next write drops the cached catalog: it is the host's cache, not part of the pointer.
+    const stored = await cached.store.read('chatgpt-account');
+    expect(stored?.value).toEqual({ version: 1, clientId: 'saved-client', signedOut: true });
   });
 
   test('a sign-in with a saved pointer reauthorizes that account: its client identifier, a hint, no registration', async () => {
@@ -219,15 +231,26 @@ describe('the public parsers refuse malformed, truncated and contradictory input
     });
   });
 
-  const authority = { owner: 'o', installation: 'i', epoch: 1, revoked: false, eligible: true };
+  const authority = {
+    owner: 'o',
+    installation: 'i',
+    epoch: 'e-1',
+    revoked: false,
+    deploymentAvailable: true,
+  };
   const badAuthority: [string, unknown][] = [
     ['null', null],
     ['no owner', { ...authority, owner: undefined }],
     ['an empty installation', { ...authority, installation: '' }],
-    ['an epoch that is NaN', { ...authority, epoch: Number.NaN }],
+    ['an epoch that is a number', { ...authority, epoch: 1 }],
+    ['an empty epoch', { ...authority, epoch: '' }],
     ['an epoch that is an object', { ...authority, epoch: {} }],
     ['revoked as text', { ...authority, revoked: 'no' }],
-    ['no eligibility', { ...authority, eligible: undefined }],
+    ['no deployment availability', { ...authority, deploymentAvailable: undefined }],
+    [
+      'the old eligible field alone',
+      { ...authority, deploymentAvailable: undefined, eligible: true },
+    ],
     ['inherited fields', Object.create(authority)],
   ];
   for (const [name, value] of badAuthority)
@@ -254,11 +277,12 @@ describe('AC1: sign in, restart, renew once, sign out', () => {
     const account = host.startSession();
     const { begun, outcome } = await signInThrough(host, account);
     expect(outcome).toEqual({ status: 'completed' });
-    expect(host.transitions).toEqual([{ kind: 'signed-in', epoch: 1 }]);
+    expect(host.transitions).toEqual([{ kind: 'signed-in', epoch: '1' }]);
     const view = await account.active();
     expect(view).toEqual({
       state: 'signed-in',
       email: 'subject-issued-client-1@example.test',
+      accountId: 'subject-issued-client-1',
       pending: false,
     });
     expect(host.listeners.at(-1)?.closed).toBe(true);
@@ -319,7 +343,7 @@ describe('AC1: sign in, restart, renew once, sign out', () => {
     expect(await stateOf(account)).toBe('signed-out');
     const refusal = await rejectionOf(account.accessToken());
     expect(refusal.reason).toBe('signed_out');
-    expect(host.transitions.at(-1)).toEqual({ kind: 'signed-out', epoch: 1 });
+    expect(host.transitions.at(-1)).toEqual({ kind: 'signed-out', epoch: '1' });
     expectNoToken(host, refusal.message, refusal.reason);
     // A restart still sees the account signed out: the pointer is durable.
     expect(await stateOf(host.startSession())).toBe('signed-out');
@@ -334,13 +358,13 @@ describe('AC1: sign in, restart, renew once, sign out', () => {
     const staleQuery = host.redirect(stale.authorizationUrl);
     // The host revokes the connection and later re-admits it under a new epoch.
     host.authority.revoked = true;
-    host.authority.epoch = 2;
+    host.authority.epoch = '2';
     host.listeners.at(-1)?.deliver(staleQuery);
     expect(await stale.completion).toEqual({ status: 'refused', reason: 'revoked' });
     expect(host.pending.has(staleState)).toBe(false);
     expect(host.takenPending).toContain(staleState);
     host.authority.revoked = false;
-    host.authority.epoch = 3;
+    host.authority.epoch = '3';
     const fresh = await account.begin();
     const freshState = host.listeners.at(-1)?.expectedState ?? '';
     expect(freshState).not.toBe(staleState);
@@ -350,7 +374,7 @@ describe('AC1: sign in, restart, renew once, sign out', () => {
     expect(await pointerOf(host)).toBeUndefined();
     const again = await signInThrough(host, account);
     expect(again.outcome).toEqual({ status: 'completed' });
-    expect(host.transitions.at(-1)).toEqual({ kind: 'signed-in', epoch: 3 });
+    expect(host.transitions.at(-1)).toEqual({ kind: 'signed-in', epoch: '3' });
   });
 });
 
@@ -421,7 +445,7 @@ describe('AC2: refusals write no active credential', () => {
     const account = host.startSession();
     const begun = await account.begin();
     const query = host.redirect(begun.authorizationUrl);
-    host.authority.epoch = 2;
+    host.authority.epoch = '2';
     host.listeners.at(-1)?.deliver(query);
     expect(await begun.completion).toEqual({ status: 'refused', reason: 'epoch_changed' });
     await expectNothingActive(host, account);
@@ -434,7 +458,7 @@ describe('AC2: refusals write no active credential', () => {
     const { outcome } = await signInThrough(host, account);
     expect(outcome).toEqual({ status: 'refused', reason: 'issuer_invalid' });
     await expectNothingActive(host, account);
-    expect(host.transitions).toEqual([{ kind: 'refused', reason: 'issuer_invalid', epoch: 1 }]);
+    expect(host.transitions).toEqual([{ kind: 'refused', reason: 'issuer_invalid', epoch: '1' }]);
   });
 
   test('a denial at the issuer is refused', async () => {
@@ -463,7 +487,7 @@ describe('AC2: refusals write no active credential', () => {
     const account = host.startSession({
       authority: () => {
         reads += 1;
-        return Promise.resolve({ ...host.authority, epoch: reads === 1 ? 1 : 2 });
+        return Promise.resolve({ ...host.authority, epoch: reads === 1 ? '1' : '2' });
       },
     });
     expect(await reasonOfRefusal(account.begin())).toBe('epoch_changed');
@@ -500,7 +524,7 @@ describe('AC2: refusals write no active credential', () => {
     expect(await begun.completion).toEqual({ status: 'refused', reason: 'cancelled' });
     expect(listener?.closed).toBe(true);
     expect(host.pending.has(state)).toBe(false);
-    expect(host.transitions).toEqual([{ kind: 'cancelled', epoch: 1 }]);
+    expect(host.transitions).toEqual([{ kind: 'cancelled', epoch: '1' }]);
     await expectNothingActive(host, account);
     // A later sign-in is unaffected.
     expect(await statusOf(host, account)).toBe('completed');
@@ -524,7 +548,7 @@ describe('AC2: refusals write no active credential', () => {
     host.issuer.state.onToken = (form) => {
       if (form.get('grant_type') === 'authorization_code') {
         host.authority.revoked = true;
-        host.authority.epoch = 2;
+        host.authority.epoch = '2';
       }
       return undefined;
     };
@@ -534,14 +558,14 @@ describe('AC2: refusals write no active credential', () => {
     const record = await recordOf(host, 'issued-client-1');
     expect(record.tokens).toBeNull();
     expect(host.issuer.revokedTokens).toHaveLength(1);
-    expect(host.transitions).toEqual([{ kind: 'refused', reason: 'revoked', epoch: 1 }]);
+    expect(host.transitions).toEqual([{ kind: 'refused', reason: 'revoked', epoch: '1' }]);
   });
 
   test('an epoch that moves during the code exchange takes the new credential back', async () => {
     const host = await createExampleHost();
     const account = host.startSession();
     host.issuer.state.onToken = (form) => {
-      if (form.get('grant_type') === 'authorization_code') host.authority.epoch = 2;
+      if (form.get('grant_type') === 'authorization_code') host.authority.epoch = '2';
       return undefined;
     };
     const { outcome } = await signInThrough(host, account);
@@ -559,7 +583,7 @@ describe('AC2: refusals write no active credential', () => {
       const result = await write(key, value, expected);
       if (key === 'chatgpt-account' && !moved) {
         moved = true;
-        host.authority.epoch = 2;
+        host.authority.epoch = '2';
       }
       return result;
     };
@@ -571,7 +595,7 @@ describe('AC2: refusals write no active credential', () => {
       signedOut: true,
     });
     expect(await tokensOf(host)).toBeNull();
-    expect(host.transitions).toEqual([{ kind: 'refused', reason: 'epoch_changed', epoch: 2 }]);
+    expect(host.transitions).toEqual([{ kind: 'refused', reason: 'epoch_changed', epoch: '2' }]);
   });
 
   test('a late refresh reply after sign-out cannot restore the account', async () => {
@@ -618,7 +642,7 @@ describe('AC2: refusals write no active credential', () => {
     };
     const renewal = rejectionOf(account.accessToken());
     await reached.promise;
-    host.authority.epoch = 2;
+    host.authority.epoch = '2';
     release.resolve();
     const refusal = await renewal;
     expect(refusal.reason).toBe('epoch_changed');
@@ -662,7 +686,7 @@ describe('AC2: refusals write no active credential', () => {
     expect(await account.refreshCatalog()).toEqual({ ok: true, catalog: 'timely' });
     const refresh = account.refreshCatalog();
     await reached.promise;
-    host.authority.epoch = 2;
+    host.authority.epoch = '2';
     reply.resolve('stale');
     expect(await refresh).toEqual({ ok: false, reason: 'epoch_changed' });
   });
@@ -760,5 +784,228 @@ describe('AC3: ineligible homes and authorized local homes', () => {
       'signed-in',
     ]);
     expect(host.listeners.every((listener) => listener.closed)).toBe(true);
+  });
+});
+
+describe('guards of the account workflow', () => {
+  /** Holds the code exchange of a sign-in at the issuer until the test releases it. */
+  function holdCodeExchange(host: ExampleHost) {
+    const reached = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    host.issuer.state.onToken = async (form) => {
+      if (form.get('grant_type') !== 'authorization_code') return undefined;
+      reached.resolve();
+      await release.promise;
+      return undefined;
+    };
+    return { reached: reached.promise, release: release.resolve };
+  }
+
+  /** Counts the writes of the account pointer and answers the first `conflicts` of them `conflict`. */
+  function conflictPointerWrites(host: ExampleHost, conflicts: number) {
+    const write = host.store.write.bind(host.store);
+    const calls = { pointer: 0 };
+    host.store.write = (key, value, expected) => {
+      if (key !== 'chatgpt-account') return write(key, value, expected);
+      calls.pointer += 1;
+      return calls.pointer <= conflicts
+        ? Promise.resolve({ ok: false, reason: 'conflict' })
+        : write(key, value, expected);
+    };
+    return calls;
+  }
+
+  test('an account that grants no plan use is signed in but refused a token', async () => {
+    const host = await createExampleHost();
+    host.issuer.state.scope = 'openid profile email offline_access resource.invoke';
+    const account = host.startSession();
+    await signInThrough(host, account);
+    expect(await stateOf(account)).toBe('plan-not-granted');
+    expect(await reasonOfRefusal(account.accessToken())).toBe('plan_not_granted');
+  });
+
+  test('a sign-out that could not clear locally restores the pointer and announces nothing', async () => {
+    const host = await createExampleHost();
+    const account = host.startSession();
+    await signInThrough(host, account);
+    const write = host.store.write.bind(host.store);
+    // Another process keeps saving the credential: every conditional clear loses.
+    host.store.write = (key, value, expected) =>
+      key === 'issued-client-1'
+        ? Promise.resolve({ ok: false, reason: 'conflict' })
+        : write(key, value, expected);
+    const result = await account.signOut();
+    expect(result.clearedLocally).toBe(false);
+    expect(await pointerOf(host)).toEqual({
+      ok: true,
+      clientId: 'issued-client-1',
+      signedOut: false,
+    });
+    expect(await stateOf(account)).toBe('signed-in');
+    expect(host.transitions.map((transition) => transition.kind)).toEqual(['signed-in']);
+  });
+
+  test('a sign-out whose revocation fails on the store restores the pointer and reports a fixed reason', async () => {
+    const host = await createExampleHost();
+    const account = host.startSession();
+    await signInThrough(host, account);
+    const read = host.store.read.bind(host.store);
+    host.store.read = (key) =>
+      key === 'issued-client-1' ? Promise.reject(new Error('disk gone')) : read(key);
+    const refusal = await rejectionOf(account.signOut());
+    expect(refusal.reason).toBe('store_failed');
+    expect(refusal.retryable).toBe(true);
+    expect(JSON.stringify(refusal)).not.toContain('disk gone');
+    expect(await pointerOf(host)).toEqual({
+      ok: true,
+      clientId: 'issued-client-1',
+      signedOut: false,
+    });
+    expect(host.transitions.map((transition) => transition.kind)).toEqual(['signed-in']);
+  });
+
+  test('a start during a completing sign-in waits for it and reauthorizes the same account', async () => {
+    const host = await createExampleHost();
+    const account = host.startSession();
+    const hold = holdCodeExchange(host);
+    const first = await account.begin();
+    host.listeners.at(-1)?.deliver(host.redirect(first.authorizationUrl));
+    await hold.reached;
+    const second = account.begin();
+    hold.release();
+    expect(await first.completion).toEqual({ status: 'completed' });
+    const next = await second;
+    const url = new URL(next.authorizationUrl);
+    expect(url.searchParams.get('client_id')).toBe('issued-client-1');
+    expect(url.searchParams.get('id_token_hint')).not.toBeNull();
+    expect(host.listeners).toHaveLength(2);
+  });
+
+  test('a callback that lands as the attempt is cancelled completes nothing', async () => {
+    const host = await createExampleHost();
+    const account = host.startSession();
+    const begun = await account.begin();
+    host.listeners.at(-1)?.deliver(host.redirect(begun.authorizationUrl));
+    await account.cancel(begun.attemptId);
+    expect(await begun.completion).toEqual({ status: 'refused', reason: 'cancelled' });
+    expect(host.issuer.requestsTo('/oauth/token')).toHaveLength(0);
+    expect(await pointerOf(host)).toBeUndefined();
+  });
+
+  test('a sign-out discards a waiting sign-in and its verifier', async () => {
+    const host = await createExampleHost();
+    const account = host.startSession();
+    const begun = await account.begin();
+    const state = host.listeners.at(-1)?.expectedState ?? '';
+    expect(await account.signOut()).toEqual({
+      revocation: 'already_invalid',
+      clearedLocally: true,
+    });
+    expect(await begun.completion).toEqual({ status: 'refused', reason: 'cancelled' });
+    expect(host.pending.has(state)).toBe(false);
+    expect(host.listeners.at(-1)?.closed).toBe(true);
+  });
+
+  test('a cancel that names another attempt cancels nothing', async () => {
+    const host = await createExampleHost();
+    const account = host.startSession();
+    const begun = await account.begin();
+    await account.cancel('not-an-attempt');
+    expect(host.listeners.at(-1)?.closed).toBe(false);
+    host.listeners.at(-1)?.deliver(host.redirect(begun.authorizationUrl));
+    expect(await begun.completion).toEqual({ status: 'completed' });
+  });
+
+  test('a cancel that arrives while the sign-in is completing leaves it to finish', async () => {
+    const host = await createExampleHost();
+    const account = host.startSession();
+    const hold = holdCodeExchange(host);
+    const begun = await account.begin();
+    host.listeners.at(-1)?.deliver(host.redirect(begun.authorizationUrl));
+    await hold.reached;
+    await account.cancel(begun.attemptId);
+    // The attempt is still the one in flight, so the next start waits for it and reauthorizes.
+    const next = account.begin();
+    hold.release();
+    expect(await begun.completion).toEqual({ status: 'completed' });
+    expect(await stateOf(account)).toBe('signed-in');
+    const url = new URL((await next).authorizationUrl);
+    expect(url.searchParams.get('client_id')).toBe('issued-client-1');
+    expect(url.searchParams.get('id_token_hint')).not.toBeNull();
+  });
+
+  test('a sign-out for a pointer whose record is gone clears the pointer and reports it invalid', async () => {
+    const host = await createExampleHost();
+    await host.store.write('chatgpt-account', { version: 1, clientId: 'gone' }, undefined);
+    const account = host.startSession();
+    expect(await account.signOut()).toEqual({
+      revocation: 'already_invalid',
+      clearedLocally: true,
+    });
+    expect(await pointerOf(host)).toEqual({ ok: true, clientId: 'gone', signedOut: true });
+    expect(host.transitions).toEqual([{ kind: 'signed-out', epoch: '1' }]);
+  });
+
+  test('a pointer write that conflicts twice is retried and lands on the third try', async () => {
+    const host = await createExampleHost();
+    const calls = conflictPointerWrites(host, 2);
+    const { outcome } = await signInThrough(host, host.startSession());
+    expect(outcome).toEqual({ status: 'completed' });
+    expect(calls.pointer).toBe(3);
+  });
+
+  test('a pointer write that keeps conflicting is tried three times, then the credential is taken back', async () => {
+    const host = await createExampleHost();
+    const calls = conflictPointerWrites(host, Number.POSITIVE_INFINITY);
+    const { outcome } = await signInThrough(host, host.startSession());
+    expect(outcome).toEqual({ status: 'refused', reason: 'store_failed' });
+    expect(calls.pointer).toBe(3);
+    expect(await tokensOf(host)).toBeNull();
+  });
+
+  test('a notify hook that throws does not break the workflow', async () => {
+    const host = await createExampleHost();
+    const account = host.startSession({
+      notify: () => {
+        throw new Error('hook failed');
+      },
+    });
+    expect((await signInThrough(host, account)).outcome).toEqual({ status: 'completed' });
+    expect(await stateOf(account)).toBe('signed-in');
+    expect(await account.signOut()).toEqual({ revocation: 'confirmed', clearedLocally: true });
+  });
+
+  test('after close no sign-in starts a listener or registers a verifier, and no token is read', async () => {
+    const host = await createExampleHost();
+    const account = host.startSession();
+    await signInThrough(host, account);
+    const listeners = host.listeners.length;
+    await account.close();
+    expect(await reasonOfRefusal(account.begin())).toBe('closed');
+    expect(await reasonOfRefusal(account.accessToken())).toBe('closed');
+    expect(await reasonOfRefusal(account.signOut())).toBe('closed');
+    expect(host.listeners).toHaveLength(listeners);
+    expect(host.pending.size).toBe(0);
+  });
+
+  test('a close that lands while a sign-in is starting discards its verifier and closes its listener', async () => {
+    const host = await createExampleHost();
+    const reached = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    const account = host.startSession({
+      listen: async (options) => {
+        reached.resolve();
+        await gate.promise;
+        return host.listen(options);
+      },
+    });
+    const begin = reasonOfRefusal(account.begin());
+    await reached.promise;
+    const closing = account.close();
+    gate.resolve();
+    expect(await begin).toBe('closed');
+    await closing;
+    expect(host.pending.size).toBe(0);
+    expect(host.listeners.at(-1)?.closed).toBe(true);
   });
 });

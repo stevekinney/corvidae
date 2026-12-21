@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./chatgpt-account": "./src/chatgpt-account.ts",
     "./testing": "./src/testing.ts"
   },
   "scripts": {
@@ -15,6 +16,7 @@
     "test": "bun ../../scripts/bun-test-junit.ts"
   },
   "devDependencies": {
+    "@lostgradient/chatgpt-sign-in": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@types/bun": "catalog:",

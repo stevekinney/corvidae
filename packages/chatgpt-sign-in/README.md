@@ -69,7 +69,7 @@ const account = createChatgptAccount<ModelCatalog>({
   store, // the host's durable CredentialStore
   fetch, // the issuer transport
   applicationName: 'My Host',
-  authority: async () => ({ owner, installation, epoch, revoked, eligible }),
+  authority: async () => ({ owner, installation, epoch, revoked, deploymentAvailable }),
   listen: ({ signal }) => startLoopbackListener({ signal }),
   notify: (transition) => console.log(transition.kind),
   fetchCatalog: (token, signal) => listModels(token, signal),
@@ -79,11 +79,11 @@ const { authorizationUrl, completion } = await account.begin(); // never log the
 const outcome = await completion; // { status: 'completed' } or { status: 'refused', reason }
 ```
 
-The workflow keeps no authorization state. `authority` returns the host's current `{ owner, installation, epoch, revoked, eligible }` and is read at the start of every operation and again after every await; a malformed answer, a throw, another owner or installation, a revoked connection or an ineligible deployment (`eligible: false`, a remote home) refuses with a fixed reason, before a listener starts and before anything is written. The host advances `epoch` on every sign-out, sign-in, revocation, replacement and disconnect; a sign-in or a renewal that straddles a change is refused, and a credential the exchange had already saved is revoked and cleared, with no pointer written.
+The workflow keeps no authorization state. `authority` returns the host's current `{ owner, installation, epoch, revoked, deploymentAvailable }` and is read at the start of every operation and again after every await; `epoch` is a non-empty string and `deploymentAvailable` means what it means in `@lostgradient/model-connections`' `DiscoverySnapshot`, whose `./chatgpt-account` entry maps this authority and the workflow's transitions onto discovery and admission. A malformed answer (a numeric epoch included), a throw, another owner or installation, a revoked connection or a deployment that is not available (a remote home) refuses with a fixed reason, before a listener starts and before anything is written. The host advances `epoch` on every sign-out, sign-in, revocation, replacement and disconnect; a sign-in or a renewal that straddles a change is refused, and a credential the exchange had already saved is revoked and cleared, with no pointer written.
 
 - `begin()`: starts one sign-in and returns `{ attemptId, authorizationUrl, completion }`. `completion` never rejects. A second `begin` cancels the first and discards its verifier from the store, so a later sign-in never meets an old pending state. The attempt is bound to the epoch it started under.
 - `cancel(attemptId)`: closes the listener (the `listen` signal aborts), discards the verifier and settles `completion` as refused `cancelled`. A sign-in already completing is left to finish.
-- `active()`: `{ state, email?, reason?, pending }` with `state` one of `signed-in`, `signed-out`, `reauthorize`, `plan-not-granted`, `none` or `unavailable`. It reads storage and the authority only and holds no token.
+- `active()`: `{ state, email?, accountId?, reason?, pending }` (`accountId` is the issuer's subject, present only when signed in) with `state` one of `signed-in`, `signed-out`, `reauthorize`, `plan-not-granted`, `none` or `unavailable`. It reads storage and the authority only and holds no token.
 - `accessToken()`: a token, renewed first inside the window; callers share one request. The reply is returned only if the authority and the pointer still name the same account, so a renewal that lands after a sign-out or an epoch change throws and returns nothing.
 - `refreshCatalog()`: calls `fetchCatalog(token, signal)` and returns `{ ok: true, catalog }`, or `{ ok: false, reason }` when the account changed meanwhile. The workflow caches neither the token nor the catalog; the host invalidates its own cache on a transition.
 - `signOut()`: marks the pointer signed out first (a durable fence), then revokes and clears through the sign-in package. It works for a revoked connection and refuses on an ineligible one. The result is the package's `SignOutResult`.

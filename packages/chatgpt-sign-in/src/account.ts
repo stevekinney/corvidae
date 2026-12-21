@@ -12,16 +12,19 @@ export interface AccountScope {
 /**
  * What the host knows about the connection right now. The workflow reads it fresh at the start of
  * every operation and again after every await, and keeps none of it. `epoch` is the host's own
- * counter, advanced on every sign-out, sign-in, revocation, replacement and disconnect.
+ * counter, advanced on every sign-out, sign-in, revocation, replacement and disconnect. `epoch`
+ * and `deploymentAvailable` mean what they mean in `@lostgradient/model-connections`'
+ * `DiscoverySnapshot`, so a host maps one onto the other without translation.
  */
 export interface AccountAuthoritySnapshot {
   owner: string;
   installation: string;
-  epoch: string | number;
+  /** A non-empty string, as the discovery snapshot requires. */
+  epoch: string;
   /** The host withdrew the connection. */
   revoked: boolean;
   /** The deployment may hold a ChatGPT credential at all: a local home, never a remote one. */
-  eligible: boolean;
+  deploymentAvailable: boolean;
 }
 
 export type AccountAuthorityResult =
@@ -60,11 +63,11 @@ export type AccountRefusalReason =
 
 /** What the host is told. It holds no token, no authorization URL and no error. */
 export type AccountTransition =
-  | { kind: 'signed-in'; epoch: string | number }
-  | { kind: 'signed-out'; epoch: string | number }
-  | { kind: 'reauthorize'; epoch: string | number }
-  | { kind: 'cancelled'; epoch: string | number | undefined }
-  | { kind: 'refused'; reason: AccountRefusalReason; epoch: string | number | undefined };
+  | { kind: 'signed-in'; epoch: string }
+  | { kind: 'signed-out'; epoch: string }
+  | { kind: 'reauthorize'; epoch: string }
+  | { kind: 'cancelled'; epoch: string | undefined }
+  | { kind: 'refused'; reason: AccountRefusalReason; epoch: string | undefined };
 
 /** A refusal or failure the workflow reports. The message is fixed by the reason and holds no cause. */
 export class ChatgptAccountError extends Error {
@@ -122,21 +125,19 @@ export function parseAccountAuthority(value: unknown): AccountAuthorityResult {
   const installation = own(value, 'installation');
   const epoch = own(value, 'epoch');
   const revoked = own(value, 'revoked');
-  const eligible = own(value, 'eligible');
+  const deploymentAvailable = own(value, 'deploymentAvailable');
   if (
     typeof owner !== 'string' ||
     owner === '' ||
     typeof installation !== 'string' ||
     installation === '' ||
-    !(
-      (typeof epoch === 'string' && epoch !== '') ||
-      (typeof epoch === 'number' && Number.isFinite(epoch))
-    ) ||
+    typeof epoch !== 'string' ||
+    epoch === '' ||
     typeof revoked !== 'boolean' ||
-    typeof eligible !== 'boolean'
+    typeof deploymentAvailable !== 'boolean'
   )
     return { ok: false, reason: 'malformed' };
-  return { ok: true, value: { owner, installation, epoch, revoked, eligible } };
+  return { ok: true, value: { owner, installation, epoch, revoked, deploymentAvailable } };
 }
 
 export interface ChatgptAccountOptions<Catalog = never> {
@@ -184,6 +185,8 @@ export interface AccountView {
   /** Why the account is `unavailable`. */
   reason?: AccountRefusalReason;
   email?: string;
+  /** The issuer's subject for the signed-in account: an identity, never a credential. */
+  accountId?: string;
   pending: boolean;
 }
 
@@ -210,7 +213,7 @@ export interface ChatgptAccount<Catalog = never> {
 interface Attempt {
   readonly id: string;
   readonly state: string;
-  readonly epoch: string | number;
+  readonly epoch: string;
   readonly listener: AccountCallbackListener;
   readonly controller: AbortController;
   cancelled: boolean;
@@ -219,7 +222,7 @@ interface Attempt {
 }
 
 interface Active {
-  epoch: string | number;
+  epoch: string;
   clientId: string;
 }
 
@@ -322,7 +325,7 @@ export function createChatgptAccount<Catalog = never>(
     const snapshot = parsed.value;
     if (snapshot.owner !== scope.owner || snapshot.installation !== scope.installation)
       throw new ChatgptAccountError('owner_mismatch');
-    if (!snapshot.eligible) throw new ChatgptAccountError('ineligible');
+    if (!snapshot.deploymentAvailable) throw new ChatgptAccountError('ineligible');
     if (snapshot.revoked && !allowRevoked) throw new ChatgptAccountError('revoked');
     return snapshot;
   }
@@ -379,7 +382,7 @@ export function createChatgptAccount<Catalog = never>(
   }
 
   async function settle(target: Attempt): Promise<AccountSignInOutcome> {
-    let epoch: string | number | undefined = target.epoch;
+    let epoch: string | undefined = target.epoch;
     const refuse = (reason: AccountRefusalReason): AccountSignInOutcome => {
       if (reason === 'cancelled') emit({ kind: 'cancelled', epoch });
       else emit({ kind: 'refused', reason, epoch });
@@ -392,7 +395,8 @@ export function createChatgptAccount<Catalog = never>(
       } catch {
         return refuse('cancelled');
       }
-      if (target.cancelled || attempt !== target || closed) return refuse('cancelled');
+      // Every way an attempt ends (cancel, supersede, close, sign-out) goes through `discard`.
+      if (target.cancelled) return refuse('cancelled');
       const parameters = typeof query === 'string' ? new URLSearchParams(query) : query;
       if (parameters.get('state') !== target.state) {
         return refuse('state_unknown');
@@ -592,7 +596,7 @@ export function createChatgptAccount<Catalog = never>(
       const email = session.email === undefined ? {} : { email: session.email };
       if (!session.signedIn) return { state: 'reauthorize', ...email, pending };
       if (session.planUse !== 'granted') return { state: 'plan-not-granted', ...email, pending };
-      return { state: 'signed-in', ...email, pending };
+      return { state: 'signed-in', ...email, accountId: session.subject, pending };
     },
     async accessToken() {
       const renewed = await renew();

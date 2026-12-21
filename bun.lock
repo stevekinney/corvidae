@@ -5578,6 +5578,7 @@
     "packages/model-connections": {
       "name": "@lostgradient/model-connections",
       "devDependencies": {
+        "@lostgradient/chatgpt-sign-in": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
