@@ -202,7 +202,16 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
         threadId: turn.threadId,
         result,
         interrupt: (requestOptions) => stop(turn, requestOptions),
-        steer: (message, requestOptions) => {
+        steer: async (message, requestOptions) => {
+          assertOpen();
+          // A follow-up message is new input to the connection: the host is asked again first, and a
+          // change goes the same way as any other revocation (the turn is stopped, the call refused).
+          const checked = await binding.check();
+          if (!checked.ok) {
+            revoke(checked.reason);
+            throw refused();
+          }
+          if (refusal !== undefined) throw refused();
           assertOpen();
           return turn.steer(message, requestOptions);
         },
@@ -325,7 +334,7 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
         let asked = false;
         // Only the saved thread and turn are rejoined: the registry's other lost turns stay open
         // for their own calls and their own authorization.
-        await runtime.turns.recover(
+        const rejoined = await runtime.turns.recover(
           {
             resumeActiveTurn: async (resumedThread, resumedTurn) => {
               asked = true;
@@ -335,6 +344,9 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
           },
           { threadId, turnId },
         );
+        // This call now owns the rejoined record: ending the call ends it, so a rejoined turn whose
+        // interrupt fails does not stay open and refuse the next start as `turns-active`.
+        tracked.push(...rejoined);
         if (!asked) {
           // The registry holds no lost record of it (the host restarted): rejoin it directly.
           captured = await client.resumeActiveTurn(threadId, turnId, requestOptions);

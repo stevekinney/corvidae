@@ -9,6 +9,7 @@ import {
   CodexClientClosedError,
   CodexProcessExitedError,
   PINNED_CODEX_VERSION,
+  type CodexApprovalHandlers,
   type CodexBilling,
   type CodexCatalogIdentity,
   type CodexConnectMode,
@@ -172,6 +173,8 @@ class FakeClient implements BoundCodexClient {
   constructor(
     readonly daemon: FakeDaemon,
     readonly mode: CodexConnectMode,
+    /** The handlers the host gave this connection, as the daemon would ask them. */
+    readonly approvals: CodexApprovalHandlers,
   ) {
     const { promise, resolve } = Promise.withResolvers<void>();
     this.closed = promise;
@@ -299,14 +302,19 @@ export interface FakeDaemon {
   askCommand(
     request: { threadId: string; turnId: string; command?: string },
     requestId?: number,
+    client?: FakeClient,
   ): Promise<unknown>;
   /** Asks a file-change approval on a client's behalf, as the daemon would. */
   askFileChange(
     request: { threadId: string; turnId: string },
     requestId?: number,
+    client?: FakeClient,
   ): Promise<unknown>;
-  /** Tells the host's handlers the daemon no longer waits on a request, as it does once answered. */
-  resolveRequest(requestId: number): void;
+  /**
+   * Tells the host's handlers the daemon no longer waits on a request, as it does once answered.
+   * Both ask and resolve go to the newest client's handlers unless one is named.
+   */
+  resolveRequest(requestId: number, client?: FakeClient): void;
   dispose(): void;
 }
 
@@ -319,10 +327,10 @@ export function createFakeDaemon(): FakeDaemon {
   const runtime = createCodexRuntime<FakeClient>({
     home: join(tmpdir(), `operative-codex-fake-home-${crypto.randomUUID()}-${homeCounter}`),
     identify: async () => daemon.identity,
-    connect: async (mode, _approvals, identity) => {
+    connect: async (mode, approvals, identity) => {
       connects.push({ mode, billing: identity.billing });
       await daemon.gates.connect?.promise;
-      const client = new FakeClient(daemon, mode);
+      const client = new FakeClient(daemon, mode, approvals);
       clients.push(client);
       return client;
     },
@@ -357,21 +365,20 @@ export function createFakeDaemon(): FakeDaemon {
     turnsRegistry: runtime.turns,
     lifecycle: runtime.lifecycle,
     runtime,
-    askCommand: (request, requestId = 7) =>
+    askCommand: (request, requestId = 7, client = clients.at(-1)) =>
       Promise.resolve(
-        runtime.approvalHandlers.commandExecution?.(
+        client?.approvals.commandExecution?.(
           { kind: 'command', itemId: 'item-1', ...request } as never,
           { requestId },
         ),
       ),
-    askFileChange: (request, requestId = 7) =>
+    askFileChange: (request, requestId = 7, client = clients.at(-1)) =>
       Promise.resolve(
-        runtime.approvalHandlers.fileChange?.(
-          { kind: 'file', itemId: 'item-2', ...request } as never,
-          { requestId },
-        ),
+        client?.approvals.fileChange?.({ kind: 'file', itemId: 'item-2', ...request } as never, {
+          requestId,
+        }),
       ),
-    resolveRequest: (requestId) => runtime.approvalHandlers.resolved?.(requestId),
+    resolveRequest: (requestId, client = clients.at(-1)) => client?.approvals.resolved?.(requestId),
     dispose: () => runtime.dispose(),
   };
   return daemon;

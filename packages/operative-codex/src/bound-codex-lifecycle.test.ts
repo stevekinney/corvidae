@@ -45,8 +45,14 @@ const recovery = (daemonTurn: { threadId: string; id: string }, directory = '/wo
   files: [],
 });
 
-const resume = (runner: Runner, saved: ReturnType<typeof recovery>) =>
-  collectTurn((runner.resumeTurn as NonNullable<Runner['resumeTurn']>)(host.turnInput(), saved));
+const resume = (
+  runner: Runner,
+  saved: ReturnType<typeof recovery>,
+  overrides: Parameters<typeof host.turnInput>[0] = {},
+) =>
+  collectTurn(
+    (runner.resumeTurn as NonNullable<Runner['resumeTurn']>)(host.turnInput(overrides), saved),
+  );
 
 const started = (count = 1) =>
   waitUntil(() => host.daemon.counters.startTurns === count, { message: `turn ${count} started` });
@@ -195,6 +201,34 @@ describe('AC2: a pending approval and its turn survive a lost client', () => {
     live.complete('completed');
     expect(await errorOf(second)).toBeUndefined();
     expect(host.reviews.length).toBe(1);
+    expectReleased();
+  });
+
+  it('keeps the replayed answer when the replaced client reports its request resolved late', async () => {
+    fresh();
+    const runner = host.session(host.starts());
+    const first = turn(runner);
+    await started();
+    const live = host.daemon.latest!;
+    host.review.gate = gate();
+    const original = ask(live);
+    await asked(1);
+    const lost = host.daemon.clients[0]!;
+    lost.drop();
+    expect(await errorOf(first)).toBeDefined();
+    const second = resume(runner, recovery(live));
+    await waitUntil(() => host.daemon.counters.resumes === 1, { message: 'the turn rejoined' });
+    const again = ask(live);
+    // The old connection's late confirmation cannot clear what the new connection now owns.
+    host.daemon.resolveRequest(7, lost);
+    expect(host.daemon.turnsRegistry.pendingApprovals(live.threadId)).toHaveLength(1);
+    host.review.gate.resolve();
+    expect(await original).toBe('accept');
+    expect(await again).toBe('accept');
+    host.daemon.resolveRequest(7);
+    expect(host.daemon.turnsRegistry.pendingApprovals(live.threadId)).toEqual([]);
+    live.complete('completed');
+    expect(await errorOf(second)).toBeUndefined();
     expectReleased();
   });
 
@@ -695,6 +729,104 @@ describe('AC2: the rejoin paths the registry does not decide', () => {
     live.complete('completed');
     await created.result;
     await client.close();
+    expectReleased();
+  });
+});
+
+describe('AC1: a follow-up message reaches the connection only while the host authorizes it', () => {
+  type Deliver = (message: string) => Promise<boolean>;
+
+  /** A direct turn whose follow-up deliveries the test makes by hand. */
+  async function steerable() {
+    const claimed = Promise.withResolvers<Deliver>();
+    const finish = gate();
+    const running = turn(host.session(), {
+      claimInput: async (deliver) => {
+        if (deliver !== undefined) claimed.resolve(deliver);
+        await finish.promise;
+        return [];
+      },
+    });
+    await started();
+    const live = host.daemon.latest!;
+    const deliver = await claimed.promise;
+    const steered = () => [...live.views].flatMap((view) => view.steered);
+    return { running, live, deliver, steered, finish };
+  }
+
+  it('forwards a message while authorized, and refuses one after the epoch moved, stopping the turn', async () => {
+    fresh();
+    const { running, deliver, steered, finish } = await steerable();
+    expect(await deliver('first')).toBe(true);
+    expect(steered().length).toBe(1);
+    host.epoch.current = 2;
+    const error = await rejectionOf(deliver('second'));
+    expect(error).toBeInstanceOf(CodexConnectionRefusedError);
+    expect((error as CodexConnectionRefusedError).reason).toBe('epoch-changed');
+    expect(steered().length).toBe(1);
+    expect(host.daemon.counters.interrupts).toBe(1);
+    finish.resolve();
+    expectRefused(await running, 'epoch-changed');
+    expectReleased();
+  });
+
+  it('refuses a message after the connection was replaced, and one after it was revoked', async () => {
+    for (const [change, reason] of [
+      ['replace', 'stale-revision'],
+      ['revoke', 'not-a-member'],
+    ] as const) {
+      fresh();
+      const { running, deliver, steered, finish } = await steerable();
+      host[change]();
+      const error = await rejectionOf(deliver('late'));
+      expect((error as CodexConnectionRefusedError).reason).toBe(reason);
+      expect(steered()).toEqual([]);
+      finish.resolve();
+      expectRefused(await running, reason);
+    }
+  });
+
+  it('keeps a refused call refused when the host goes back', async () => {
+    fresh();
+    host.daemon.interruptBehavior = 'hang';
+    const { running, live, deliver, steered, finish } = await steerable();
+    host.epoch.current = 2;
+    await rejectionOf(deliver('first'));
+    host.epoch.current = 1;
+    const error = await rejectionOf(deliver('second'));
+    expect((error as CodexConnectionRefusedError).reason).toBe('epoch-changed');
+    expect(steered()).toEqual([]);
+    finish.resolve();
+    live.complete('completed');
+    expectRefused(await running, 'epoch-changed');
+  });
+});
+
+describe('AC2: a rejoined turn is cleaned up by the call that rejoined it', () => {
+  it('lets the next start through after a rejoined turn was cancelled with its interrupt never answered', async () => {
+    fresh();
+    const runner = host.session(host.starts());
+    const first = turn(runner);
+    await started();
+    const live = host.daemon.latest!;
+    host.daemon.clients[0]?.drop();
+    await first;
+    host.daemon.interruptBehavior = 'hang';
+    const controller = new AbortController();
+    const rejoined = resume(runner, recovery(live), { signal: controller.signal });
+    await waitUntil(() => host.daemon.counters.resumes === 1, { message: 'the turn rejoined' });
+    controller.abort();
+    await waitUntil(() => host.daemon.counters.interrupts === 1, { message: 'the interrupt' });
+    // Every wait a stop gave an interrupt ends now, as its bound would.
+    for (const wait of host.interruptWaits) wait.fire();
+    await rejoined;
+    expect(host.daemon.turnsRegistry.active()).toEqual([]);
+    // The registry's own `turns-active` refusal would end this start before it connected.
+    host.daemon.interruptBehavior = 'accept';
+    const next = turn(runner);
+    await started(2);
+    host.daemon.latest?.complete('completed');
+    expect(await errorOf(next)).toBeUndefined();
     expectReleased();
   });
 });

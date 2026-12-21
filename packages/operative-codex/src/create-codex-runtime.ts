@@ -41,8 +41,6 @@ export interface CodexHostRuntime<Client extends BoundCodexClient> extends Codex
   readonly lifecycle: CodexHostLifecycle<Client>;
   /** The registry of open turns. */
   readonly turns: CodexActiveTurns;
-  /** The approval handlers every client of this runtime must be started with. */
-  readonly approvalHandlers: CodexApprovalHandlers;
   /** Frees the home so another runtime can own it. */
   dispose(): void;
 }
@@ -58,13 +56,15 @@ export function createCodexRuntime<Client extends BoundCodexClient>(
 ): CodexHostRuntime<Client> {
   const turns = createCodexActiveTurns();
   const approvals = createCodexApprovalRouter();
-  const approvalHandlers = turns.approvals(approvals.handlers);
   const lifecycle = createCodexHostLifecycle<Client>({
     home: options.home,
     identify: options.identify,
     turns,
-    connect: (mode, identity) => options.connect(mode, approvalHandlers, identity),
+    // Each connection gets its own wrapper, and so its own connection scope: a late `resolved` from
+    // a replaced client then cannot clear the answer its replacement now holds.
+    connect: (mode, identity) =>
+      options.connect(mode, turns.approvals(approvals.handlers), identity),
     ...(options.release === undefined ? {} : { release: options.release }),
   });
-  return { lifecycle, turns, approvals, approvalHandlers, dispose: () => lifecycle.dispose() };
+  return { lifecycle, turns, approvals, dispose: () => lifecycle.dispose() };
 }
