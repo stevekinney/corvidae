@@ -586,9 +586,13 @@ describe('a failed call never reaches another billing source (AC2)', () => {
     });
   }
 
-  it('reports the failure to the host, with the generations it needs, before returning it', async () => {
-    const { admission, host } = setup([planConnection]);
+  it('reports the failure to the host with its own provenance before returning it', async () => {
+    // Plan selection 1, host generation 2 when admitted, host generation 3 when it fails.
+    const { admission, host } = setup([planConnection], {
+      snapshots: { plan: { generation: 2 } },
+    });
     await admission.dispatch(planConnection, exampleAdmissionRequest(planConnection), async () => {
+      host.advance(3);
       throw new ProviderFailure('quota-exhausted');
     });
     expect(host.reports).toEqual([
@@ -597,10 +601,81 @@ describe('a failed call never reaches another billing source (AC2)', () => {
         workspace: 'workspace-1',
         selectionId: 'selection-plan',
         selectionGeneration: 1,
-        observedGeneration: 1,
+        observedGeneration: 2,
         code: 'quota-exhausted',
       },
     ]);
+    expect(host.blockedThrough('user-1', 'workspace-1')).toBe(3);
+  });
+
+  it('refuses a key selection the host recorded while the plan call was running', async () => {
+    const { admission, host, policy, credentials } = setup([planConnection, keyConnection]);
+    const calls = { plan: 0, key: 0 };
+    const midRun = exampleSelection(keyConnection, {
+      selectionId: 'selection-key-mid',
+      generation: 2,
+    });
+    let heldRun: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      heldRun = resolve;
+    });
+    let running: () => void = () => {};
+    const started = new Promise<void>((resolve) => {
+      running = resolve;
+    });
+    const plan = admission.dispatch(
+      planConnection,
+      exampleAdmissionRequest(planConnection),
+      async () => {
+        calls.plan += 1;
+        running();
+        await held;
+        throw new ProviderFailure('quota-exhausted');
+      },
+    );
+    await started;
+    // The host records the key selection (generation 2) while the plan call is still running.
+    host.advance(2);
+    policy.set(
+      'key',
+      exampleAdmissionSnapshot(keyConnection, { selection: midRun, generation: 2 }),
+    );
+    heldRun();
+    const failed = await plan;
+    expect(failed.record.outcome).toBe('failed');
+
+    const refused = await admission.dispatch(
+      keyConnection,
+      exampleAdmissionRequest(keyConnection, { selectionId: 'selection-key-mid' }),
+      async () => {
+        calls.key += 1;
+      },
+    );
+    expect(refused.record.reason).toBe('selection-blocked');
+    expect(calls).toEqual({ plan: 1, key: 0 });
+    expect(credentials.reads).toEqual(['vault/plan']);
+
+    // A selection the host numbers after the failure was recorded is admitted.
+    host.advance(3);
+    policy.set(
+      'key',
+      exampleAdmissionSnapshot(keyConnection, {
+        selection: exampleSelection(keyConnection, {
+          selectionId: 'selection-key-after',
+          generation: 3,
+        }),
+        generation: 3,
+      }),
+    );
+    const after = await admission.dispatch(
+      keyConnection,
+      exampleAdmissionRequest(keyConnection, { selectionId: 'selection-key-after' }),
+      async () => {
+        calls.key += 1;
+      },
+    );
+    expect(after.ok).toBe(true);
+    expect(calls).toEqual({ plan: 1, key: 1 });
   });
 
   it('refuses the key pre-existing selection on a NEW admission object after a plan failure', async () => {

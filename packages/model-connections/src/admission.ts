@@ -67,18 +67,23 @@ export interface DispatchFailureReport {
   readonly principal: string;
   readonly workspace: string;
   readonly selectionId: string;
-  /** The generation of the selection the failed call ran under. */
+  /** Provenance: the generation of the selection the failed call ran under. */
   readonly selectionGeneration: number;
   /**
-   * The host's own `generation` in the snapshot that admitted the call. To spend every selection
-   * that existed when the call failed, the host raises `blockedThroughGeneration` to at least
-   * this value, not only to `selectionGeneration`.
+   * Provenance: the host's own `generation` in the snapshot that admitted the call. It is not
+   * the bound: the call may have run while the host recorded newer selections.
    */
   readonly observedGeneration: number;
   readonly code: ProviderFailureCode;
 }
 
-/** The host's durable failure record. Admission never keeps one. */
+/**
+ * The host's durable failure record. Admission never keeps one. On `recordFailure` the host
+ * raises `blockedThroughGeneration` for the report's principal and workspace scope to the host's
+ * own current generation at the moment it records the failure, which spends every selection that
+ * existed when the call failed, including one made while the call was running. A selection the
+ * host numbers after that moment is admitted again.
+ */
 export interface FailureRecorder {
   recordFailure(report: DispatchFailureReport): Promise<void>;
 }

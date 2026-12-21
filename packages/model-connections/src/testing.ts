@@ -79,11 +79,18 @@ export function exampleAdmissionRequest(
 }
 
 /**
- * An in-memory host failure record: reports raise the highest invalidated generation per scope,
- * and `blockedThrough` is what a host would put in `AdmissionSnapshot.blockedThroughGeneration`.
+ * An in-memory host failure record. Recording a failure raises the scope's blocked generation to
+ * the host's own current generation (`generation`, advanced with `advance`) at that moment, which
+ * spends every selection that existed when the call failed; the report's generations are
+ * provenance only. `blockedThrough` is what a host would put in
+ * `AdmissionSnapshot.blockedThroughGeneration`.
  */
-export function createFakeFailureRecorder(): {
+export function createFakeFailureRecorder(initialGeneration = 1): {
   readonly recorder: FailureRecorder;
+  /** The host's own current generation. */
+  generation(): number;
+  /** Move the host's generation forward, as when a person records a new selection. */
+  advance(generation: number): void;
   blockedThrough(principal: string, workspace: string): number;
   /** Raise the record directly, as a host that learned of a failure another way would. */
   block(principal: string, workspace: string, generation: number): void;
@@ -91,6 +98,7 @@ export function createFakeFailureRecorder(): {
 } {
   const through = new Map<string, number>();
   const reports: DispatchFailureReport[] = [];
+  let hostGeneration = initialGeneration;
   const key = (principal: string, workspace: string): string =>
     JSON.stringify([principal, workspace]);
   const blockedThrough = (principal: string, workspace: string): number =>
@@ -103,16 +111,17 @@ export function createFakeFailureRecorder(): {
   };
   return {
     reports,
+    generation: () => hostGeneration,
+    advance: (generation) => {
+      hostGeneration = Math.max(hostGeneration, generation);
+    },
     blockedThrough,
     block,
     recorder: {
       recordFailure: async (report) => {
         reports.push(report);
-        block(
-          report.principal,
-          report.workspace,
-          Math.max(report.selectionGeneration, report.observedGeneration),
-        );
+        // The bound is the host's own generation now, not anything the report carries.
+        block(report.principal, report.workspace, hostGeneration);
       },
     },
   };
