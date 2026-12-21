@@ -3222,6 +3222,26 @@
         "typescript": "catalog:",
       },
     },
+    "components/model-connection-picker": {
+      "name": "@lostgradient/model-connection-picker",
+      "dependencies": {
+        "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/model-connections": "workspace:*",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@playwright/test": "catalog:",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "components/multi-select": {
       "name": "@lostgradient/multi-select",
       "dependencies": {
@@ -7086,6 +7106,8 @@
     "@lostgradient/modal": ["@lostgradient/modal@workspace:components/modal"],
 
     "@lostgradient/modal-region": ["@lostgradient/modal-region@workspace:components/modal-region"],
+
+    "@lostgradient/model-connection-picker": ["@lostgradient/model-connection-picker@workspace:components/model-connection-picker"],
 
     "@lostgradient/model-connections": ["@lostgradient/model-connections@workspace:packages/model-connections"],
 
