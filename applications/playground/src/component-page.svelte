@@ -2411,9 +2411,16 @@
       display: none;
     }
 
-    /* In the bar, the dock's two children are items of the row itself. */
+    /* Keep the four shortcuts together. When they get a row of their own,
+       there is room to name the theme builder as well. */
     .dx-nav__dock {
-      display: contents;
+      position: static;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex: 1 0 10rem;
+      max-inline-size: 100%;
+      container-type: inline-size;
     }
 
     .dx-nav__action {
@@ -2444,6 +2451,16 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+
+    @container (min-width: 17rem) {
+      .dx-nav__action-label {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip-path: none;
+      }
     }
 
     .dx-nav__footer {

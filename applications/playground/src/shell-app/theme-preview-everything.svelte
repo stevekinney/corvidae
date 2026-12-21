@@ -8,7 +8,7 @@
     // The page header is composed below: each page-header example shows several headers.
     header: ['navigation-bar/basic'],
     overview: ['banner/basic', 'statistic-group/cards-variant', 'tabs/with-count'],
-    activity: ['line-chart/multi-series', 'data-table/roster', 'pagination/with-total'],
+    activity: ['line-chart/multi-series', 'data-table/roster'],
     // The details list and the meter are composed below: the examples show a run's identifiers
     // and dates, or bars with no visible label, which read as a demo beside a dashboard.
     aside: ['status-dot/statuses', 'avatar-group/basic'],
@@ -60,6 +60,7 @@
     Link,
     Meter,
     PageHeader,
+    Pagination,
     Select,
     Slider,
   } from '@lostgradient/cinder';
@@ -70,6 +71,7 @@
 
   let { chat }: { chat: Snippet } = $props();
   let filtered = $state(true);
+  let currentPage = $state(1);
 
   const prefixOf = (exampleId: string): string => `everything-${exampleId.replace('/', '-')}`;
 </script>
@@ -111,6 +113,7 @@
   <div class="everything__columns">
     <div class="everything__main">
       {@render examples(EVERYTHING_EXAMPLES.activity)}
+      <Pagination bind:currentPage totalPages={4} totalCount={20} />
     </div>
     <div class="everything__aside">
       <DescriptionList
@@ -262,6 +265,9 @@
     gap: var(--cinder-space-6);
     min-width: 0;
     padding: calc(var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px));
+    padding-inline: calc(
+      var(--cinder-ring-width) + var(--cinder-ring-offset) + var(--cinder-space-1)
+    );
     color: var(--cinder-text-default);
   }
   .everything__header,

@@ -3328,8 +3328,7 @@
         {@attach timelineScrollFadeAttachment}
       >
         <span class="chat-timeline-focus-label" data-label={chatLabels.messages} aria-hidden="true"
-          >{chatLabels.messages}</span
-        >
+        ></span>
         {#if showHistoryTrigger}
           <ChatHistoryTrigger
             bind:this={historyTriggerRef}

@@ -65,6 +65,7 @@ test('the Chat Playground can search, switch and restart a working example by ke
   await page.goto('/page/chat');
   const playground = page.locator('.dx-playground');
   const control = playground.locator('#chat-state');
+  await expect(playground.locator('[data-example-preview-ready]')).toBeVisible();
   await expect(control).toContainText('Basic chat');
   await control.press('Enter');
   const search = page.locator('#chat-state-search');
@@ -94,7 +95,9 @@ test('all discovered Chat states render individually at phone width', async ({ p
   await page.keyboard.press('Escape');
   const seen = new Set<string>();
   for (const label of labels) {
-    await chooseState(page, label.trim());
+    // Exercise every option directly. The keyboard test covers filtering the list.
+    await page.locator('#chat-state').press('Enter');
+    await page.getByRole('option', { name: label.trim(), exact: true }).click();
     const example = page.locator('[data-example^="chat/"]');
     await expect(example.locator(':scope > *').first(), label).toBeVisible();
     await expect(example.locator('.example__problem'), label).toHaveCount(0);
