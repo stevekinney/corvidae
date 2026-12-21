@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3362",
+  "branch": "steve/iw-weft-xml-0935",
+  "checkedAt": "91640f11022b85eabba86f1c22dcfe5058610bcb",
+  "briefVersion": "89a6d4972f39",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3362 AC1",
+      "status": "met-on-branch",
+      "evidence": "Removed the empty fast script and stale open-run README command. All other scripts, the workerd selector and integration source are unchanged. The workspace contract now recognizes isolated-only testing packages through Bun test discovery and a positive selection by the repository runner. All 269 architecture cases passed, and the contract rejected six deliberate wiring faults."
+    },
+    {
+      "id": "COR-3362 AC2",
+      "status": "met-on-branch",
+      "evidence": "On fresh detached Linux worktrees, the exact base and candidate each passed the same 42 workerd cases with no failures. All 30 duration-policy tests and frozen preflight passed on each."
+    },
+    {
+      "id": "COR-3362 AC3",
+      "status": "met-on-branch",
+      "evidence": "With no XML present on either checkout, the collector exited 1 on both and still named Bureau. Exactly one of 269 missing-report entries disappeared, the integration-only Weft Cloudflare workspace. The collector and budget are unchanged."
+    }
+  ]
+}
