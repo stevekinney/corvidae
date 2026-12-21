@@ -4,6 +4,7 @@
 
 <script lang="ts">
   import Input from '@lostgradient/input/components/input/input.svelte';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import TransferCurve from '../transfer-curve/transfer-curve.svelte';
   import type { MappingRangeProps } from './mapping-range.types.ts';
   let {
@@ -41,7 +42,7 @@
   }
 </script>
 
-<fieldset {...rest} {disabled} class={`cinder-mapping-range ${className}`}>
+<fieldset {...rest} {disabled} class={classNames('cinder-mapping-range', className)}>
   <legend>{label}</legend>
   {@render children?.()}
   <Input

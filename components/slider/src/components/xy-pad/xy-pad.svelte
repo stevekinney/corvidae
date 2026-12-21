@@ -17,7 +17,7 @@
     label,
     x,
     y,
-    value = $bindable({ x: x.min ?? 0, y: y.min ?? 0 }),
+    value = $bindable(),
     disabled: disabledProp = false,
     class: className,
     onValueChange,
@@ -61,8 +61,8 @@
   const minimum = (axis: XyPadAxis) => axis.min ?? 0;
   const maximum = (axis: XyPadAxis) => axis.max ?? 100;
   const current = $derived({
-    x: bounded(value.x, minimum(x), maximum(x)),
-    y: bounded(value.y, minimum(y), maximum(y)),
+    x: bounded(value?.x ?? minimum(x), minimum(x), maximum(x)),
+    y: bounded(value?.y ?? minimum(y), minimum(y), maximum(y)),
   });
   let surface = $state<HTMLDivElement>();
   let gesture = $state.raw<{

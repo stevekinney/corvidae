@@ -6,6 +6,13 @@ const { render, cleanup } = await import('@testing-library/svelte');
 afterEach(cleanup);
 const { default: TransferCurve } = await import('./transfer-curve.svelte');
 describe('TransferCurve', () => {
+  test('retains base and caller classes', () => {
+    const { container } = render(TransferCurve, { start: 0, end: 1, class: 'custom' });
+    expect(container.querySelector('figure')?.classList.contains('cinder-transfer-curve')).toBe(
+      true,
+    );
+    expect(container.querySelector('figure')?.classList.contains('custom')).toBe(true);
+  });
   test('names a reversed sweep and midpoint without sorting endpoints', () => {
     const { container } = render(TransferCurve, { start: 1, end: 0, unit: 'V' });
     expect(container.querySelector('strong')?.textContent).toBe('Reversed sweep');

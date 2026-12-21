@@ -15,6 +15,53 @@ const forbidden = [
   /^openid-client$/,
 ];
 
+/** Every source file reachable from an entry by static relative imports. */
+async function reachableFrom(entry: string): Promise<string[]> {
+  const transpiler = new Bun.Transpiler({ loader: 'ts' });
+  const seen = new Set<string>();
+  const queue = [entry];
+  const externals = new Set<string>();
+  for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const source = await Bun.file(new URL(file, import.meta.url)).text();
+    for (const { path } of transpiler.scanImports(source)) {
+      if (path.startsWith('./')) queue.push(path);
+      else externals.add(path);
+    }
+  }
+  return [...seen, ...[...externals].map((name) => `external:${name}`)].toSorted();
+}
+
+describe('the testing entry', () => {
+  it('is reachable from no production module, and the walker does see it from the testing entry', async () => {
+    const production = await reachableFrom('./index.ts');
+    expect(production.length).toBeGreaterThan(5);
+    expect(production.filter((name) => /testing|conformance/.test(name))).toEqual([]);
+    const testing = await reachableFrom('./testing.ts');
+    expect(testing).toContain('./conformance.ts');
+    expect(testing).toContain('./testing-fixtures.ts');
+  });
+
+  it('pulls no test runner and no workspace test package into either entry', async () => {
+    for (const entry of ['./index.ts', './testing.ts']) {
+      const reachable = await reachableFrom(entry);
+      const externals = reachable.filter((name) => name.startsWith('external:'));
+      expect(externals).toEqual([]);
+    }
+  });
+
+  it('imports cleanly by its package specifier and registers nothing', async () => {
+    const before = Object.keys(globalThis).toSorted();
+    const entry: Record<string, unknown> = await import('@lostgradient/model-connections/testing');
+    expect(Object.keys(globalThis).toSorted()).toEqual(before);
+    expect(typeof entry['runProviderConformance']).toBe('function');
+    const production: Record<string, unknown> = await import('@lostgradient/model-connections');
+    expect(Object.keys(production)).not.toContain('runProviderConformance');
+    expect(Object.keys(production)).not.toContain('createReferenceAdapter');
+  });
+});
+
 describe('the portable entry', () => {
   it('declares no runtime dependency on an engine, application or provider SDK', () => {
     const manifest = packageManifest as Record<string, unknown>;
