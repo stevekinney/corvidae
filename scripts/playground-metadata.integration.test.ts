@@ -68,7 +68,7 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
       "import { existsSync } from 'node:fs'; if (!existsSync('../terminal/.metadata/components.json')) throw new Error('metadata missing'); console.log('metadata ready');\n";
     writeFileSync(join(playground, 'src/playground-server.ts'), verifyMetadata);
     writeFileSync(join(playground, 'scripts/static-export.ts'), verifyMetadata);
-    writeFileSync(join(playground, 'scripts/serve-static-export.ts'), verifyMetadata);
+    writeFileSync(join(playground, 'scripts/static-playground-server.ts'), verifyMetadata);
     const installed = await runWithHangGuard(['bun', 'install', '--offline'], { cwd: root });
     expect(installed.exitCode, installed.stderr.toString()).toBe(0);
     // Reuse this checkout's installed Turbo, including its platform binary, without a network install.

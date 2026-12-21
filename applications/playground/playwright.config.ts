@@ -49,7 +49,7 @@ export default defineConfig({
     ...(includeStatic
       ? [
           {
-            command: `${prepareMetadata} && PLAYGROUND_BASE_URL=https://playground.test bun scripts/static-export.ts && bun scripts/serve-static-export.ts --port ${staticPort}`,
+            command: `${prepareMetadata} && PLAYGROUND_BASE_URL=https://playground.test bun scripts/static-export.ts && bun scripts/static-playground-server.ts --directory build --port ${staticPort}`,
             cwd: import.meta.dirname,
             url: `${staticOrigin}/ping`,
             reuseExistingServer: environment.browserReuse,

@@ -8,6 +8,7 @@ import {
   openChecks,
   previewFrame,
   showInPreview,
+  trackConsoleProblems,
   waitForPreviewApplied,
 } from './support/theme-builder.ts';
 import { offScaleText, typePairs } from './support/type-scale.ts';
@@ -41,6 +42,59 @@ async function signUpBackground(page: Page): Promise<string> {
     .first()
     .evaluate((element) => getComputedStyle(element).backgroundColor);
 }
+
+test('loads Cinder styles before the first contentful paint of a builder document', async ({
+  page,
+}) => {
+  const problems = trackConsoleProblems(page);
+  await page.goto('/theme-builder?filter=color');
+  await expect(page.getByTestId('draft-ready')).toBeAttached();
+  const order = await page.evaluate(() => {
+    const [paint] = performance.getEntriesByName('first-contentful-paint', 'paint');
+    const stylesheet = performance
+      .getEntriesByType('resource')
+      .find((entry) =>
+        new URL(entry.name).pathname.endsWith('/playground-styles/theme-builder.css'),
+      ) as PerformanceResourceTiming | undefined;
+    return {
+      loadedBeforePaint: !!(paint && stylesheet && stylesheet.responseEnd <= paint.startTime),
+      token: getComputedStyle(document.documentElement)
+        .getPropertyValue('--cinder-font-sans')
+        .trim(),
+    };
+  });
+  expect(order.loadedBeforePaint).toBe(true);
+  expect(order.token).not.toBe('');
+  expect(problems).toEqual([]);
+});
+
+test('waits for theme styles before navigating to the builder', async ({ page }) => {
+  let releaseStyles!: () => void;
+  const stylesReleased = new Promise<void>((resolve) => {
+    releaseStyles = resolve;
+  });
+  const problems = trackConsoleProblems(page);
+  await page.route('**/playground-styles/theme-builder.css', async (route) => {
+    await stylesReleased;
+    await route.continue();
+  });
+  await page.goto('/');
+  // Before hydration a click loads a new document. Exercise the in-app navigator here.
+  await expect(page.locator('#svelte-announcer')).toBeAttached();
+  const stylesheet = page.waitForRequest('**/playground-styles/theme-builder.css');
+  const navigation = page.getByRole('link', { name: 'Edit color tokens', exact: true }).click();
+  try {
+    await stylesheet;
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByTestId('theme-workbench')).toHaveCount(0);
+  } finally {
+    releaseStyles();
+  }
+  await navigation;
+  await expect(page).toHaveURL(/\/theme-builder\?filter=color$/);
+  await expect(page.getByTestId('draft-ready')).toBeAttached();
+  expect(problems).toEqual([]);
+});
 
 test.describe('a first visit', () => {
   test('says what the page is for and opens the editor on the brand color', async ({ page }) => {
