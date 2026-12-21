@@ -1,0 +1,79 @@
+{
+  "issue": "COR-3191",
+  "branch": "codex/cor-3191-engine-parity",
+  "checkedAt": "fa591f2191dce0b1c1c8b204499c57f489a7111d",
+  "briefVersion": "8205791c04f3",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Canonical integration: committed receipt recovery and one effect on both engines."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Canonical integration: governed recall for the owner and exclusion of another owner."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Canonical integration: guardrail refusal and zero blocked effects."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Canonical integration: pending approval and denial with one and zero effects respectively."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Canonical integration: human wait, authorized resumption, and lapsed tool approval with no effect."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Canonical integration: two schedule Runs, contexts, results, owner list entries, and shared-clock next occurrence."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "Canonical integration: failed then passed validator verdicts on distinct ordered attempt Runs."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "Canonical integration: child result and canceled child with exact parent and child references."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "Canonical integration: completed ordinary task visible only to its owner."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "Canonical integration: distinct second Run and ordered turns in the existing context."
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "Canonical integration: owner-scoped asset bytes, digest, length, and foreign-owner refusal."
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "Canonical integration: positive assertions and named comparisons on both engines."
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "README comparison table links integration evidence and records engine differences."
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "Process fixture remains in integration lane and advances by conditions or controlled schedule clock."
+    }
+  ]
+}

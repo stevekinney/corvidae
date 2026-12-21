@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  AssetNotFoundError,
   createAssetService,
   createBureau,
   createMemoryAssetStorage,
@@ -19,9 +20,22 @@ import { agentFileDirectory } from '@lostgradient/bureau/sources';
 import {
   createTemporalBureauExecution,
   createTemporalSessionActivities,
+  temporalScheduleRecorder,
 } from '@lostgradient/bureau/temporal';
 import {
+  createGovernedMemory,
+  createMemoryAuthority,
+  createMemoryGovernanceLedger,
+  createMemoryGovernancePolicy,
+  createMemoryVectorStore,
+} from '@lostgradient/memory';
+import {
+  createInMemoryMemoryRecordStorage,
+  createTestEmbedders,
+} from '@lostgradient/memory/testing';
+import {
   createAgent,
+  MEMORY_EVIDENCE_METADATA_KEY,
   RunAbortedEvent,
   RunCompletedEvent,
   RunErrorEvent,
@@ -29,9 +43,10 @@ import {
   type BackendDescriptor,
   type GenerateFunction,
   type GuardrailsOptions,
+  type Validator,
 } from '@lostgradient/operative';
 import { createScriptedGenerate, createScriptedTool } from '@lostgradient/operative/testing';
-import { MemoryStorage } from '@lostgradient/storage';
+import { MemoryStorage, textValueStore } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import type { Client } from '@temporalio/client';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
@@ -41,6 +56,7 @@ import {
   createProcessLocalApprovalStateStore,
   createTool,
   createToolbox,
+  createToolResultCache,
 } from 'armorer';
 import { z } from 'zod';
 
@@ -49,6 +65,7 @@ import { agentScenarioFixtures, matchesAgentScenario } from './agent-scenarios';
 const scope = agentScenarioFixtures.cancellation.input.pending.scope;
 const principal = 'fixture-owner';
 const mailboxText = 'Consume the admitted note once.';
+const scheduleClock = Date.now();
 
 /** The tool-call guardrail both engines apply to the guarded agent: it refuses every call. */
 const guardedGuardrails: GuardrailsOptions = {
@@ -63,7 +80,7 @@ const guardedGuardrails: GuardrailsOptions = {
   },
 };
 
-function scriptedAgents() {
+function scriptedAgents(preStartHuman = false) {
   const tool = createScriptedTool('record_boundary', [{ kind: 'resolve', result: 'recorded' }]);
   const guardedTool = createScriptedTool('guarded_effect', [{ kind: 'resolve', result: 'ran' }]);
   return {
@@ -71,6 +88,44 @@ function scriptedAgents() {
     toolbox: createToolbox([tool]),
     guardedTool,
     guardedToolbox: createToolbox([guardedTool]),
+    context: createScriptedGenerate([
+      { kind: 'respond', response: { content: 'First answer.', toolCalls: [] } },
+      { kind: 'respond', response: { content: 'Second answer.', toolCalls: [] } },
+    ]),
+    listed: createScriptedGenerate([
+      { kind: 'respond', response: { content: 'Listed task complete.', toolCalls: [] } },
+    ]),
+    scheduled: createScriptedGenerate([
+      { kind: 'respond', response: { content: 'Scheduled task complete.', toolCalls: [] } },
+      { kind: 'respond', response: { content: 'Scheduled task complete.', toolCalls: [] } },
+    ]),
+    rememberer: createScriptedGenerate([
+      { kind: 'respond', response: { content: 'Memory answered.', toolCalls: [] } },
+      { kind: 'respond', response: { content: 'Memory answered.', toolCalls: [] } },
+    ]),
+    goal: createScriptedGenerate([
+      { kind: 'respond', response: { content: 'nope', toolCalls: [] } },
+      { kind: 'respond', response: { content: 'done', toolCalls: [] } },
+    ]),
+    human: createScriptedGenerate([
+      ...(preStartHuman
+        ? []
+        : [
+            {
+              kind: 'respond' as const,
+              response: {
+                content: '',
+                toolCalls: [
+                  {
+                    name: 'requestHumanInput',
+                    arguments: { signalName: 'answer', prompt: 'May I continue?' },
+                  },
+                ],
+              },
+            },
+          ]),
+      { kind: 'respond', response: { content: 'Continued.', toolCalls: [] } },
+    ]),
     guarded: createScriptedGenerate([
       {
         kind: 'respond',
@@ -124,6 +179,152 @@ function scriptedAgents() {
 
 const artifact = agentScenarioFixtures['generated-artifact'].input;
 
+function recoveryAgent(block: boolean, temporal = false) {
+  const reached = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let calls = 0;
+  let retrying = false;
+  const tool = createTool({
+    name: 'record_receipt',
+    version: '1.0.0',
+    description: 'Records one receipt.',
+    input: z.object({}),
+    idempotencyKey: () => 'receipt-1',
+    execute: async () => {
+      calls += 1;
+      return 'receipt-1';
+    },
+  });
+  const steps: number[] = [];
+  const generate: GenerateFunction = async ({ step }) => {
+    const hasReceipt = step > 0 || (steps.length > 0 && (!temporal || !retrying));
+    steps.push(hasReceipt ? 1 : 0);
+    if (!hasReceipt) return { content: '', toolCalls: [{ name: tool.name, arguments: {} }] };
+    if (block) {
+      reached.resolve();
+      await release.promise;
+    }
+    return { content: 'Recovered receipt.', toolCalls: [] };
+  };
+  return {
+    reached,
+    release,
+    tool,
+    effects: () => calls,
+    setRetrying: (value: boolean) => {
+      retrying = value;
+    },
+    generate,
+    steps,
+    toolbox: createToolbox([tool]),
+  };
+}
+
+function recoveryProjection(
+  reading: Awaited<ReturnType<typeof terminal>>,
+  effects: number,
+  steps: number[],
+) {
+  assert.equal(reading.status, 'completed');
+  assert.equal(reading.result.content, 'Recovered receipt.');
+  const receipts = reading.result.conversation
+    .getMessages()
+    .flatMap((message) => (message.toolResult === undefined ? [] : [message.toolResult.content]));
+  assert.deepEqual(receipts, ['receipt-1']);
+  assert.equal(effects, 1);
+  assert(steps.includes(1));
+  return { content: reading.result.content, receipts, effects };
+}
+
+async function weftRecovery() {
+  const storage = new MemoryStorage();
+  const before = recoveryAgent(true);
+  const after = recoveryAgent(false);
+  const options = (agent: ReturnType<typeof recoveryAgent>) => ({
+    id: scope,
+    storage,
+    durable: true,
+    durableOwnership: { ownership: 'none' as const },
+    agents: {
+      recovery: createAgent({
+        generate: agent.generate,
+        toolbox: agent.toolbox,
+        stopWhen: stopWhen.noToolCalls(),
+      }),
+    },
+  });
+  const first = await createBureau(options(before));
+  let disposeSecond: (() => Promise<void>) | undefined;
+  try {
+    const reference = await start(
+      first.execution,
+      'recovery',
+      'recovery-start',
+      'Record a receipt.',
+    );
+    await before.reached.promise;
+    const engine = first.durableEngine();
+    assert(engine);
+    engine[Symbol.dispose]();
+    before.release.resolve();
+    const second = await createBureau(options(after));
+    disposeSecond = () => second.dispose();
+    const reading = await terminal(second.execution, reference);
+    assert.deepEqual(after.steps, [1]);
+    assert.equal(after.effects(), 0);
+    return recoveryProjection(reading, before.effects() + after.effects(), after.steps);
+  } finally {
+    before.release.resolve();
+    await disposeSecond?.();
+    await first.dispose();
+    storage[Symbol.dispose]();
+  }
+}
+
+const goalValidator: Validator = {
+  identity: { name: 'parity-checker', version: '1' },
+  determinism: 'deterministic',
+  validate: ({ result }) =>
+    result.content.includes('done')
+      ? { kind: 'pass', evidence: [] }
+      : { kind: 'fail', feedback: 'say done', evidence: [], retryable: true },
+};
+
+async function sameGoal(bureau: Pick<Bureau, 'goals'>, weft: boolean) {
+  const created = await bureau.goals.create({
+    goalRunId: 'parity-goal',
+    agentName: 'goal',
+    prompt: 'work',
+    identity: { name: 'parity-goal', version: '1' },
+    validator: goalValidator.identity,
+    bounds: { maximumAttempts: 2, ...(weft ? { maximumTotalSteps: 100 } : {}) },
+    retryPolicy: { retryOn: ['validator-fail-retryable'] },
+    principal,
+  } as never);
+  assert.equal(created.outcome, 'created', JSON.stringify(created));
+  let goal: Awaited<ReturnType<typeof bureau.goals.get>>;
+  await waitUntil(
+    async () => {
+      goal = await bureau.goals.get('parity-goal', { principal });
+      return (
+        goal !== undefined && ['succeeded', 'failed', 'exhausted', 'canceled'].includes(goal.status)
+      );
+    },
+    { message: 'the parity goal to finish' },
+  );
+  assert(goal);
+  assert.equal(goal.status, 'succeeded');
+  assert.deepEqual(
+    goal.attempts.map(({ status, validation }) => [status, validation?.outcome.kind]),
+    [
+      ['failed', 'fail'],
+      ['passed', 'pass'],
+    ],
+  );
+  assert.equal(new Set(goal.attempts.map(({ runId }) => runId)).size, 2);
+  return goal.attempts.map(({ status, validation }) => [status, validation?.outcome.kind]);
+}
+
 /**
  * The generated-artifact fixture as an engine observes it (COR-3190): the reference the tool
  * returned and the one the owner resolves through `bureau.assets`, named by the fixture's ID, with
@@ -143,6 +344,7 @@ async function sameArtifact(driver: AgentExecutionDriver, assets: AssetService |
   const assetId = assetIdOf(published);
   assert(assetId !== null && assets !== undefined);
   const resolved = await assets.resolve({ assetId }, { id: principal });
+  await assert.rejects(assets.resolve({ assetId }, { id: 'another-owner' }), AssetNotFoundError);
   assert(resolved.content.kind === 'bytes');
   const named = (id: string | null) => (id === assetId ? artifact.artifactId : id);
   return {
@@ -176,17 +378,216 @@ async function start(
   return started.reference;
 }
 
-async function terminal(driver: AgentExecutionDriver, reference: AgentExecutionReference) {
+async function terminal(
+  driver: AgentExecutionDriver,
+  reference: AgentExecutionReference,
+  owner = principal,
+) {
   let reading: Awaited<ReturnType<AgentExecutionDriver['result']>> | undefined;
   await waitUntil(
     async () => {
-      reading = await driver.result(reference, principal);
+      reading = await driver.result(reference, owner);
       return reading.status !== 'not-terminal';
     },
     { message: 'the owned run to settle' },
   );
   assert(reading?.status === 'completed' || reading?.status === 'ended');
   return reading;
+}
+
+async function sameContinuedContext(driver: AgentExecutionDriver) {
+  assert.equal(driver.capabilities.existingContext, 'supported');
+  const first = await start(driver, 'context', 'context-first', 'First question.');
+  await terminal(driver, first);
+  const second = await driver.start({
+    agentName: 'context',
+    input: 'Second question.',
+    principal,
+    commandId: 'context-second',
+    contextId: first.session.id,
+  });
+  assert.equal(second.status, 'admitted');
+  assert.equal(second.reference.session.id, first.session.id);
+  assert.notEqual(second.reference.run.id, first.run.id);
+  const completed = await terminal(driver, second.reference);
+  const messages = completed.result.conversation.getMessages();
+  const content = messages
+    .filter((message) => message.role === 'user' || message.role === 'assistant')
+    .map((message) => message.content)
+    .filter((value) => typeof value === 'string');
+  assert.deepEqual(content.slice(-4), [
+    'First question.',
+    'First answer.',
+    'Second question.',
+    'Second answer.',
+  ]);
+  return content.slice(-4);
+}
+
+async function sameTaskListing(bureau: Pick<Bureau, 'execution' | 'tasks'>) {
+  assert.equal(bureau.execution.capabilities.tasks, 'supported');
+  const started = await bureau.tasks.start('listed', 'List this task.', { principal });
+  let task: Awaited<ReturnType<typeof bureau.tasks.get>>;
+  await waitUntil(
+    async () => {
+      task = await bureau.tasks.get(started.id);
+      return task?.status === 'completed';
+    },
+    { message: 'the ordinary task to complete' },
+  );
+  const page = await bureau.tasks.list({ principal, owner: principal, limit: 100 });
+  const found = page.tasks.find((entry) => entry.id === started.id);
+  assert(found !== undefined, JSON.stringify(page));
+  assert.equal(found.contextId, started.contextId);
+  assert.equal(found.status, 'completed');
+  const other = await bureau.tasks.list({
+    principal: 'another-owner',
+    owner: 'another-owner',
+    limit: 100,
+  });
+  assert.equal(
+    other.tasks.some((entry) => entry.id === started.id),
+    false,
+  );
+  return { status: found.status, ownerSeesTask: true, otherSeesTask: false };
+}
+
+async function sameSchedule(bureau: Pick<Bureau, 'execution' | 'schedules' | 'tasks'>) {
+  assert.equal(bureau.execution.capabilities.recurringSchedule, 'supported');
+  const currentTime = Date.now;
+  Date.now = () => scheduleClock;
+  let created: Awaited<ReturnType<typeof bureau.schedules.create>>;
+  try {
+    created = await bureau.schedules.create({
+      agentName: 'scheduled',
+      input: 'Run the scheduled task.',
+      principal,
+      spec: '0 9 * * 1-5',
+      timeZone: 'UTC',
+    });
+  } finally {
+    Date.now = currentTime;
+  }
+  assert(created !== undefined && created.nextFireAt !== null);
+  const runs: string[] = [];
+  const contexts: string[] = [];
+  for (const occurrence of [0, 1]) {
+    const started = await bureau.schedules.runNow(created.id);
+    assert(started?.outcome === 'started');
+    runs.push(started.workflowId);
+    let task: Awaited<ReturnType<typeof bureau.tasks.get>>;
+    await waitUntil(
+      async () => {
+        task = await bureau.tasks.get(started.workflowId);
+        return task?.status === 'completed';
+      },
+      { message: `scheduled occurrence ${occurrence} to complete` },
+    );
+    assert(task !== undefined && task.contextId !== null);
+    contexts.push(task.contextId);
+    assert.equal(task.workflow.scheduleId, created.id);
+    const reference: AgentExecutionReference = {
+      version: 1,
+      run: { kind: 'agent-run', scope, id: started.workflowId },
+      session: { kind: 'session', scope, id: task.contextId },
+    };
+    const reading = await terminal(bureau.execution, reference);
+    assert.equal(reading.status, 'completed');
+    assert.equal(reading.result.content, 'Scheduled task complete.');
+  }
+  assert.notEqual(runs[0], runs[1]);
+  assert.notEqual(contexts[0], contexts[1]);
+  const listed = await bureau.tasks.list({ principal, owner: principal, limit: 100 });
+  for (const run of runs) assert(listed.tasks.some((task) => task.id === run));
+  const currentSchedule = await bureau.schedules.get(created.id);
+  assert.equal(currentSchedule?.nextFireAt, created.nextFireAt);
+  await bureau.schedules.cancel(created.id);
+  return {
+    count: runs.length,
+    distinctRuns: true,
+    distinctContexts: true,
+    nextFireAt: created.nextFireAt,
+  };
+}
+
+const seededMemory = 'The owner drives an electric automobile.';
+function memoryService() {
+  return createGovernedMemory({
+    storage: createInMemoryMemoryRecordStorage(),
+    ledger: createMemoryGovernanceLedger(new MemoryStorage()),
+    ...createTestEmbedders((texts) => texts.map(() => [1, 1]), 2),
+    vectors: createMemoryVectorStore(new MemoryStorage()),
+    policy: createMemoryGovernancePolicy({ revision: 'evaluation-memory' }),
+  });
+}
+
+async function sameMemory(bureau: Pick<Bureau, 'execution' | 'memory'>) {
+  assert.equal(bureau.execution.capabilities.memory, 'supported');
+  assert(bureau.memory);
+  const authority = createMemoryAuthority({
+    principal: { kind: 'user', id: principal },
+    tenantId: scope,
+    ownerId: principal,
+    purpose: 'test',
+    capabilities: ['memory:write', 'memory:list', 'memory:get'],
+    policyRevision: 'bureau:test',
+    projection: 'bureau',
+  });
+  await bureau.memory.write(authority, seededMemory, {
+    collection: 'rememberer',
+    source: 'operator',
+  });
+  const recall = async (owner: string, commandId: string) => {
+    const admitted = await bureau.execution.start({
+      agentName: 'rememberer',
+      input: 'Which automobile?',
+      principal: owner,
+      commandId,
+    });
+    assert.equal(admitted.status, 'admitted');
+    const result = await terminal(bureau.execution, admitted.reference, owner);
+    assert.equal(result.status, 'completed');
+    return result.result.conversation
+      .getMessages()
+      .flatMap((message) =>
+        message.metadata?.[MEMORY_EVIDENCE_METADATA_KEY] !== undefined &&
+        typeof message.content === 'string'
+          ? [message.content]
+          : [],
+      );
+  };
+  const own = await recall(principal, 'memory-owner');
+  const other = await recall('another-owner', 'memory-other');
+  assert(own.some((row) => row.includes(seededMemory)));
+  assert.deepEqual(other, []);
+  return { ownerRecall: true, otherRecall: false };
+}
+
+async function sameHumanWait(
+  bureau: Pick<Bureau, 'execution' | 'reviews'>,
+  agent: Agents,
+  beforeStart: boolean,
+) {
+  const reference = await start(bureau.execution, 'human', 'human-wait-start', 'Please continue.');
+  let reviewId: string | undefined;
+  await waitUntil(
+    async () => {
+      const reviews = await bureau.reviews.listPending();
+      const review = reviews.find(
+        (entry) => entry.runId === reference.run.id && entry.kind === 'human-wait',
+      );
+      reviewId = review?.id;
+      return reviewId !== undefined;
+    },
+    { message: 'the owner-facing human wait' },
+  );
+  assert(reviewId !== undefined);
+  assert.equal(agent.human.callCount, beforeStart ? 0 : 1);
+  await bureau.reviews.resolve({ id: reviewId, principal, decision: 'approve' });
+  const result = await terminal(bureau.execution, reference);
+  assert.equal(result.status, 'completed');
+  assert.equal(result.result.content, 'Continued.');
+  return { pending: true, decision: 'approve', result: result.result.content };
 }
 
 async function sameMailbox(driver: AgentExecutionDriver, agents: Agents) {
@@ -356,6 +757,37 @@ function expiringAgent() {
   return { generate, transfer, effects: () => effects };
 }
 
+async function sameApproval(
+  bureau: Pick<Bureau, 'execution' | 'reviews'>,
+  agent: ReturnType<typeof expiringAgent>,
+  name: string,
+  decision: 'approve' | 'deny',
+) {
+  const reference = await start(bureau.execution, name, `${name}-start`, 'Transfer if approved.');
+  let reviewId: string | undefined;
+  await waitUntil(
+    async () => {
+      const pending = await bureau.reviews.listPending();
+      const review = pending.find(
+        (entry) => entry.runId === reference.run.id && entry.kind === 'tool-approval',
+      );
+      reviewId = review?.id;
+      return reviewId !== undefined;
+    },
+    { message: `${name} approval to be pending` },
+  );
+  assert(reviewId);
+  assert.equal(agent.effects(), 0);
+  await bureau.reviews.resolve({ id: reviewId, principal, decision });
+  if (decision === 'approve') {
+    await waitUntil(async () => agent.effects() === 1, { message: 'the approved effect' });
+  } else {
+    await terminal(bureau.execution, reference);
+  }
+  assert.equal(agent.effects(), decision === 'approve' ? 1 : 0);
+  return { pending: true, decision, effects: agent.effects() };
+}
+
 /**
  * What an engine shows of an approval no one decides before its binding lapses (COR-3183): that
  * it was offered and then no longer was, what a decision after the lapse is answered, how the run
@@ -444,6 +876,8 @@ async function observed<Value>(observe: () => Promise<Value>): Promise<Value | u
 
 // COR-3187: the same parent dispatches the same child and waits for its answer on both engines.
 const CHILD_INPUT = 'Do the delegated task.';
+const CHILD_CANCEL_INPUT = 'Hold until canceled.';
+const PARENT_CANCEL_INPUT = 'Cancel the delegated task.';
 /**
  * The model the Weft half's agent files name, and its catalog row: Bureau holds no row of its own
  * (COR-2151), and no model is called, so the row is text-only and only lets the files validate.
@@ -489,8 +923,16 @@ const delegatingDefinition = { revision: 'engine-fixture-v1', maximumSteps: 4 } 
 
 /** One model for parent and child: the child answers its input, the parent dispatches and waits. */
 function delegationGenerate(): GenerateFunction {
-  return async ({ conversation }) => {
+  return async ({ conversation, signal }) => {
     const messages = conversation.getMessages();
+    const input = messages.find((message) => message.role === 'user')?.content;
+    if (input === CHILD_CANCEL_INPUT) {
+      await new Promise<void>((resolve) => {
+        if (signal?.aborted) resolve();
+        else signal?.addEventListener('abort', () => resolve(), { once: true });
+      });
+      throw new Error('Child canceled.');
+    }
     if (messages.find((message) => message.role === 'user')?.content === CHILD_INPUT) {
       return { content: 'The child did the task.', toolCalls: [] };
     }
@@ -503,12 +945,30 @@ function delegationGenerate(): GenerateFunction {
         toolCalls: [
           {
             name: 'bureau__child-runs-dispatch',
-            arguments: { agent: 'worker', input: CHILD_INPUT },
+            arguments: {
+              agent: 'worker',
+              input: input === PARENT_CANCEL_INPUT ? CHILD_CANCEL_INPUT : CHILD_INPUT,
+            },
           },
         ],
       };
     }
     if (answers.length === 1) {
+      const started = answers[0] as { child?: { childRunId?: string } };
+      return {
+        content: '',
+        toolCalls: [
+          {
+            name:
+              input === PARENT_CANCEL_INPUT
+                ? 'bureau__child-runs-cancel'
+                : 'bureau__child-runs-wait',
+            arguments: { childRunId: started.child?.childRunId ?? '' },
+          },
+        ],
+      };
+    }
+    if (input === PARENT_CANCEL_INPUT && answers.length === 2) {
       const started = answers[0] as { child?: { childRunId?: string } };
       return {
         content: '',
@@ -566,6 +1026,20 @@ async function sameDelegation(driver: AgentExecutionDriver) {
   const reference = await start(driver, 'delegating', 'delegation-start', 'Delegate the task.');
   const reading = await terminal(driver, reference);
   assert.equal(reading.status, 'completed');
+  const childAnswers = reading.result.conversation
+    .getMessages()
+    .flatMap((message) =>
+      message.toolResult === undefined ? [] : [parsed(message.toolResult.content)],
+    ) as Array<{
+    child: { childRunId: string; parentRunId: string; status: string; outcome?: unknown };
+  }>;
+  const [dispatched, waited] = childAnswers;
+  assert(dispatched && waited);
+  assert.equal(dispatched.child.parentRunId, reference.run.id);
+  assert.equal(waited.child.parentRunId, reference.run.id);
+  assert.equal(waited.child.childRunId, dispatched.child.childRunId);
+  assert.equal(waited.child.status, 'completed');
+  assert(waited.child.outcome);
   return {
     content: reading.result.content,
     finishReason: reading.result.finishReason,
@@ -590,6 +1064,30 @@ async function sameDelegation(driver: AgentExecutionDriver) {
           ],
     ),
   };
+}
+
+async function sameChildCancellation(driver: AgentExecutionDriver) {
+  const reference = await start(driver, 'cancelling', 'child-cancel-start', PARENT_CANCEL_INPUT);
+  const reading = await terminal(driver, reference);
+  assert.equal(reading.status, 'completed');
+  const answers = reading.result.conversation
+    .getMessages()
+    .flatMap((message) =>
+      message.toolResult === undefined ? [] : [parsed(message.toolResult.content)],
+    ) as Array<{
+    status: string;
+    child: { childRunId: string; parentRunId: string; status: string };
+  }>;
+  assert.equal(answers.length, 3);
+  const [started, canceled, waited] = answers;
+  assert(started && canceled && waited);
+  assert.equal(started.child.parentRunId, reference.run.id);
+  assert.equal(canceled.child.childRunId, started.child.childRunId);
+  assert.equal(waited.child.childRunId, started.child.childRunId);
+  assert.equal(waited.child.parentRunId, reference.run.id);
+  assert.equal(waited.status, 'settled');
+  assert.equal(waited.child.status, 'aborted');
+  return { status: waited.status, child: waited.child.status, sameReferences: true };
 }
 
 /**
@@ -660,14 +1158,18 @@ function temporalCounter(client: Client): CountTerminal {
 }
 
 const ordinary = scriptedAgents();
+const weftRecoveryObservation = await weftRecovery();
 const storage = new MemoryStorage();
 const weftAssetStorage = createMemoryAssetStorage();
+const weftMemory = memoryService();
 const openWeft = () =>
   createBureau({
     id: scope,
     storage,
     durable: true,
     assets: { storage: weftAssetStorage },
+    memory: weftMemory,
+    validators: [goalValidator],
     // An agent holds Bureau's asset tool as the built-in plugin contributes it.
     agentsWithBureauTools: {
       artifact: (tools) =>
@@ -685,6 +1187,16 @@ const openWeft = () =>
       }),
       pending: createAgent({ generate: ordinary.pending }),
       completed: createAgent({ generate: ordinary.completed }),
+      context: createAgent({ generate: ordinary.context }),
+      listed: createAgent({ generate: ordinary.listed }),
+      scheduled: createAgent({ generate: ordinary.scheduled }),
+      rememberer: createAgent({ generate: ordinary.rememberer }),
+      goal: createAgent({ generate: ordinary.goal }),
+      human: createAgent({
+        generate: ordinary.human,
+        toolbox: createToolbox([]),
+        stopWhen: stopWhen.some(stopWhen.toolCalled('requestHumanInput'), stopWhen.noToolCalls()),
+      }),
       guarded: createAgent({
         generate: ordinary.guarded,
         toolbox: ordinary.guardedToolbox,
@@ -695,6 +1207,12 @@ const openWeft = () =>
   });
 let weftGuardrail: Awaited<ReturnType<typeof sameGuardrail>> | undefined;
 let weftArtifact: Awaited<ReturnType<typeof sameArtifact>> | undefined;
+let weftContext: Awaited<ReturnType<typeof sameContinuedContext>> | undefined;
+let weftTask: Awaited<ReturnType<typeof sameTaskListing>> | undefined;
+let weftHuman: Awaited<ReturnType<typeof sameHumanWait>> | undefined;
+let weftSchedule: Awaited<ReturnType<typeof sameSchedule>> | undefined;
+let weftMemoryObservation: Awaited<ReturnType<typeof sameMemory>> | undefined;
+let weftGoal: Awaited<ReturnType<typeof sameGoal>> | undefined;
 try {
   const first = await openWeft();
   let reference: AgentExecutionReference;
@@ -714,6 +1232,12 @@ try {
     );
     weftGuardrail = await sameGuardrail(reopened.execution, ordinary);
     weftArtifact = await sameArtifact(reopened.execution, reopened.assets);
+    weftContext = await sameContinuedContext(reopened.execution);
+    weftTask = await sameTaskListing(reopened);
+    weftHuman = await sameHumanWait(reopened, ordinary, false);
+    weftSchedule = await sameSchedule(reopened);
+    weftMemoryObservation = await sameMemory(reopened);
+    weftGoal = await sameGoal(reopened, true);
   } finally {
     await reopened.dispose();
   }
@@ -725,6 +1249,7 @@ try {
 // as Weft's child-run tools serve only a file agent, so the Weft half above runs as it did.
 let weftDelegation: Awaited<ReturnType<typeof sameDelegation>> | undefined;
 let weftHold: Awaited<ReturnType<typeof sameHold>> | undefined;
+let weftChildCancellation: Awaited<ReturnType<typeof sameChildCancellation>> | undefined;
 const delegationDirectory = await mkdtemp(join(tmpdir(), 'corvidae-evaluation-delegation-'));
 const weftDelegationStorage = new MemoryStorage();
 try {
@@ -735,7 +1260,7 @@ try {
         [
           '---',
           `model: ${SCRIPTED_MODEL}`,
-          'tools: [bureau:child-runs-dispatch, bureau:child-runs-wait]',
+          'tools: [bureau:child-runs-dispatch, bureau:child-runs-wait, bureau:child-runs-cancel]',
           'children: [worker]',
           ...approvals,
           '---',
@@ -751,6 +1276,12 @@ try {
       'approvals:',
       "  'bureau:child-runs-dispatch': never",
       "  'bureau:child-runs-wait': never",
+    ]);
+    await delegatingFile('cancelling', [
+      'approvals:',
+      "  'bureau:child-runs-dispatch': never",
+      "  'bureau:child-runs-wait': never",
+      "  'bureau:child-runs-cancel': never",
     ]);
     // The same agent under the default `on-changes` policy, which holds its dispatch.
     await delegatingFile('holding', []);
@@ -772,6 +1303,7 @@ try {
     try {
       await bureau.agents.refresh();
       const delegation = await sameDelegation(bureau.execution);
+      weftChildCancellation = await observed(() => sameChildCancellation(bureau.execution));
       weftHold = await observed(() => sameHold(bureau));
       return delegation;
     } finally {
@@ -786,8 +1318,11 @@ try {
 // COR-3183: the same approval, unanswered, lapses on Weft. Its own Bureau, so the Weft half
 // above runs as it did.
 const weftExpiryAgent = expiringAgent();
+const weftApprovedAgent = expiringAgent();
+const weftDeniedAgent = expiringAgent();
 const weftExpiryStorage = new MemoryStorage();
 let weftExpiry: ExpiryObservation | undefined;
+let weftApprovals: unknown;
 try {
   weftExpiry = await observed(async () => {
     const bureau = await createBureau({
@@ -803,9 +1338,23 @@ try {
           }),
           stopWhen: stopWhen.some(stopWhen.pendingApproval(), stopWhen.noToolCalls()),
         }),
+        approved: createAgent({
+          generate: weftApprovedAgent.generate,
+          toolbox: createToolbox([weftApprovedAgent.transfer], { approvalSecret: APPROVAL_SECRET }),
+          stopWhen: stopWhen.some(stopWhen.pendingApproval(), stopWhen.noToolCalls()),
+        }),
+        denied: createAgent({
+          generate: weftDeniedAgent.generate,
+          toolbox: createToolbox([weftDeniedAgent.transfer], { approvalSecret: APPROVAL_SECRET }),
+          stopWhen: stopWhen.some(stopWhen.pendingApproval(), stopWhen.noToolCalls()),
+        }),
       },
     });
     try {
+      weftApprovals = [
+        await sameApproval(bureau, weftApprovedAgent, 'approved', 'approve'),
+        await sameApproval(bureau, weftDeniedAgent, 'denied', 'deny'),
+      ];
       return await sameExpiry(
         {
           driver: bureau.execution,
@@ -846,7 +1395,9 @@ assert(workflowsPath);
 Runtime.install({ logger: new DefaultLogger('ERROR') });
 const environment = await TestWorkflowEnvironment.createLocal();
 const taskQueue = 'corvidae-evaluation-engines';
-const native = scriptedAgents();
+const native = scriptedAgents(true);
+const temporalRecoveryAgent = recoveryAgent(false, true);
+let temporalRecoveryObservation: ReturnType<typeof recoveryProjection> | undefined;
 const definition = { revision: 'engine-fixture-v1', maximumSteps: 2 } as const;
 function generation(agentName: string) {
   if (agentName === 'mailbox') return native.mailbox;
@@ -854,51 +1405,104 @@ function generation(agentName: string) {
   if (agentName === 'completed') return native.completed;
   if (agentName === 'guarded') return native.guarded;
   if (agentName === 'artifact') return native.artifact;
+  if (agentName === 'context') return native.context;
+  if (agentName === 'listed') return native.listed;
+  if (agentName === 'scheduled') return native.scheduled;
+  if (agentName === 'rememberer') return native.rememberer;
+  if (agentName === 'goal') return native.goal;
+  if (agentName === 'recovery') return temporalRecoveryAgent.generate;
+  if (agentName === 'human') return native.human;
   return undefined;
 }
 let temporalGuardrail: Awaited<ReturnType<typeof sameGuardrail>> | undefined;
 let temporalArtifact: Awaited<ReturnType<typeof sameArtifact>> | undefined;
+let temporalContext: Awaited<ReturnType<typeof sameContinuedContext>> | undefined;
+let temporalTask: Awaited<ReturnType<typeof sameTaskListing>> | undefined;
+let temporalHuman: Awaited<ReturnType<typeof sameHumanWait>> | undefined;
+let temporalSchedule: Awaited<ReturnType<typeof sameSchedule>> | undefined;
+let temporalMemoryObservation: Awaited<ReturnType<typeof sameMemory>> | undefined;
+let temporalGoal: Awaited<ReturnType<typeof sameGoal>> | undefined;
+const temporalMemory = memoryService();
 const temporalExpiryAgent = expiringAgent();
+const temporalApprovedAgent = expiringAgent();
+const temporalDeniedAgent = expiringAgent();
+let temporalApprovals: unknown;
 let temporalExpiry: ExpiryObservation | undefined;
 let temporalDelegation: Awaited<ReturnType<typeof sameDelegation>> | undefined;
 let temporalHold: Awaited<ReturnType<typeof sameHold>> | undefined;
+let temporalChildCancellation: Awaited<ReturnType<typeof sameChildCancellation>> | undefined;
 // The Worker's host supplies the asset service, over storage its own `bureau.assets` reads.
 const temporalAssetStorage = createMemoryAssetStorage();
 const workerAssets = await createAssetService({ storage: temporalAssetStorage });
 
 try {
+  const execution = createTemporalBureauExecution({
+    client: environment.client,
+    taskQueue,
+    resolveAgent: (name) =>
+      generation(name) === undefined
+        ? undefined
+        : name === 'human'
+          ? { ...definition, reviewBeforeStart: true }
+          : definition,
+    authorizeGoalAttempt: () => goalValidator.identity,
+  });
+  let interrupted = false;
+  const activities = createTemporalSessionActivities({
+    savedResults: createToolResultCache({ store: textValueStore(new MemoryStorage()) }),
+    assets: workerAssets,
+    memory: temporalMemory,
+    schedules: { record: temporalScheduleRecorder(execution) },
+    resolveValidator: () => goalValidator,
+    authorizeGoalAttempt: () => goalValidator.identity,
+    resolveAgent(request) {
+      const generate = generation(request.agentName);
+      if (
+        request.scope !== scope ||
+        (request.principal !== principal && request.principal !== 'another-owner') ||
+        request.revision !== definition.revision ||
+        generate === undefined
+      )
+        return undefined;
+      if (request.agentName === 'guarded')
+        return { generate, toolbox: native.guardedToolbox, guardrails: guardedGuardrails };
+      if (request.agentName === 'artifact') return { generate };
+      if (request.agentName === 'recovery')
+        return { generate, toolbox: temporalRecoveryAgent.toolbox };
+      return { generate, toolbox: native.toolbox };
+    },
+  });
   const worker = await Worker.create({
     workflowsPath,
     taskQueue,
     connection: environment.nativeConnection,
-    activities: createTemporalSessionActivities({
-      assets: workerAssets,
-      resolveAgent(request) {
-        const generate = generation(request.agentName);
-        if (
-          request.scope !== scope ||
-          request.principal !== principal ||
-          request.revision !== definition.revision ||
-          generate === undefined
-        )
-          return undefined;
-        if (request.agentName === 'guarded') {
-          return { generate, toolbox: native.guardedToolbox, guardrails: guardedGuardrails };
+    activities: {
+      ...activities,
+      bureauDelegatingAgentStep: async (
+        request: Parameters<typeof activities.bureauDelegatingAgentStep>[0],
+      ) => {
+        if (request.agentName === 'recovery')
+          temporalRecoveryAgent.setRetrying(request.step === 1 && interrupted);
+        const result = await activities.bureauDelegatingAgentStep(request);
+        if (request.agentName === 'recovery' && request.step === 1 && !interrupted) {
+          interrupted = true;
+          throw new Error('Interrupted after the committed receipt.');
         }
-        if (request.agentName === 'artifact') return { generate };
-        return { generate, toolbox: native.toolbox };
+        return result;
       },
-    }),
+    },
   });
   const openTemporal = () =>
     createBureau({
       id: scope,
       assets: { storage: temporalAssetStorage },
-      execution: createTemporalBureauExecution({
-        client: environment.client,
-        taskQueue,
-        resolveAgent: (name) => (generation(name) === undefined ? undefined : definition),
-      }),
+      memory: temporalMemory,
+      validators: [goalValidator],
+      agents: {
+        listed: createAgent({ generate: native.listed }),
+        scheduled: createAgent({ generate: native.scheduled }),
+      },
+      execution,
     });
   await worker.runUntil(async () => {
     const first = await openTemporal();
@@ -915,6 +1519,31 @@ try {
       await sameCancellation(reopened.execution, native, temporalCounter(environment.client));
       temporalGuardrail = await sameGuardrail(reopened.execution, native);
       temporalArtifact = await sameArtifact(reopened.execution, reopened.assets);
+      temporalContext = await sameContinuedContext(reopened.execution);
+      temporalTask = await sameTaskListing(reopened);
+      temporalHuman = await sameHumanWait(reopened, native, true);
+      temporalSchedule = await sameSchedule(reopened);
+      temporalMemoryObservation = await sameMemory(reopened);
+      temporalGoal = await sameGoal(reopened, false);
+      const recovered = await start(
+        reopened.execution,
+        'recovery',
+        'recovery-start',
+        'Record a receipt.',
+      );
+      const recoveryResult = await terminal(reopened.execution, recovered);
+      if (recoveryResult.status !== 'completed') {
+        const [workflowId, runId] = recovered.run.id.split('@');
+        assert(workflowId && runId);
+        await environment.client.workflow.getHandle(workflowId, runId).result();
+      }
+      temporalRecoveryObservation = recoveryProjection(
+        recoveryResult,
+        temporalRecoveryAgent.effects(),
+        temporalRecoveryAgent.steps,
+      );
+      assert(interrupted);
+      assert.deepEqual(temporalRecoveryAgent.steps, [0, 0, 1]);
     } finally {
       await reopened.dispose();
     }
@@ -929,6 +1558,14 @@ try {
       approvalStateStore,
       approvalBindingTtlMs: APPROVAL_TTL_MILLISECONDS,
     });
+    const approvedToolbox = createToolbox([temporalApprovedAgent.transfer], {
+      approvalSecret: APPROVAL_SECRET,
+      approvalStateStore,
+    });
+    const deniedToolbox = createToolbox([temporalDeniedAgent.transfer], {
+      approvalSecret: APPROVAL_SECRET,
+      approvalStateStore,
+    });
     const expiryWorker = await Worker.create({
       workflowsPath,
       taskQueue: expiryQueue,
@@ -936,9 +1573,15 @@ try {
       activities: createTemporalSessionActivities({
         approvalStateStore,
         resolveAgent: (request) =>
-          request.agentName === 'expiring' && request.revision === definition.revision
-            ? { generate: temporalExpiryAgent.generate, toolbox }
-            : undefined,
+          request.revision !== definition.revision
+            ? undefined
+            : request.agentName === 'expiring'
+              ? { generate: temporalExpiryAgent.generate, toolbox }
+              : request.agentName === 'approved'
+                ? { generate: temporalApprovedAgent.generate, toolbox: approvedToolbox }
+                : request.agentName === 'denied'
+                  ? { generate: temporalDeniedAgent.generate, toolbox: deniedToolbox }
+                  : undefined,
       }),
     });
     return expiryWorker.runUntil(async () => {
@@ -947,12 +1590,17 @@ try {
         execution: createTemporalBureauExecution({
           client: environment.client,
           taskQueue: expiryQueue,
-          resolveAgent: (name) => (name === 'expiring' ? definition : undefined),
+          resolveAgent: (name) =>
+            ['expiring', 'approved', 'denied'].includes(name) ? definition : undefined,
         }),
       });
       const waitOf = (reference: AgentExecutionReference) =>
         bureau.execution.wait(reference, principal);
       try {
+        temporalApprovals = [
+          await sameApproval(bureau, temporalApprovedAgent, 'approved', 'approve'),
+          await sameApproval(bureau, temporalDeniedAgent, 'denied', 'deny'),
+        ];
         return await sameExpiry(
           {
             driver: bureau.execution,
@@ -1010,6 +1658,7 @@ try {
     const toolbox = approvingToolbox({
       'bureau:child-runs-dispatch': 'never',
       'bureau:child-runs-wait': 'never',
+      'bureau:child-runs-cancel': 'never',
     });
     const holdingToolbox = approvingToolbox();
     // The Worker's host writes the children's audit entries to the Bureau that reads them.
@@ -1023,7 +1672,7 @@ try {
         resolveAgent: (request) =>
           request.revision !== definition.revision
             ? undefined
-            : request.agentName === 'delegating'
+            : request.agentName === 'delegating' || request.agentName === 'cancelling'
               ? { generate, toolbox, children: ['worker'] }
               : request.agentName === 'holding'
                 ? { generate, toolbox: holdingToolbox, children: ['worker'] }
@@ -1049,12 +1698,15 @@ try {
           client: environment.client,
           taskQueue: delegationQueue,
           resolveAgent: (name) =>
-            name === 'delegating' || name === 'holding' ? delegatingDefinition : undefined,
+            name === 'delegating' || name === 'cancelling' || name === 'holding'
+              ? delegatingDefinition
+              : undefined,
         }),
       });
       auditing = bureau;
       try {
         const delegation = await sameDelegation(bureau.execution);
+        temporalChildCancellation = await observed(() => sameChildCancellation(bureau.execution));
         temporalHold = await observed(() => sameHold(bureau));
         return delegation;
       } finally {
@@ -1125,6 +1777,7 @@ assert.equal(
   true,
   JSON.stringify(weftArtifact),
 );
+process.stdout.write('Matched owned artifact publication on Weft and Temporal.\n');
 
 // The same agent and guardrail refuse the same call on both engines, and the tool never runs.
 assert.deepEqual(temporalGuardrail, weftGuardrail);
@@ -1132,5 +1785,26 @@ assert.deepEqual(weftGuardrail, {
   results: [{ toolName: 'guarded_effect', outcome: 'error', code: 'GUARDRAIL_BLOCKED' }],
   calls: 0,
 });
+process.stdout.write('Matched guardrail refusal on Weft and Temporal.\n');
+assert.deepEqual(temporalContext, weftContext);
+process.stdout.write('Matched continued context on Weft and Temporal.\n');
+assert.deepEqual(temporalHuman, weftHuman);
+process.stdout.write('Matched human wait and resumption on Weft and Temporal.\n');
+assert.deepEqual(temporalSchedule, weftSchedule);
+process.stdout.write('Matched repeating schedule on Weft and Temporal.\n');
+assert.deepEqual(temporalMemoryObservation, weftMemoryObservation);
+process.stdout.write('Matched owner memory recall on Weft and Temporal.\n');
+assert.deepEqual(temporalGoal, weftGoal);
+process.stdout.write('Matched goal attempts on Weft and Temporal.\n');
+assert(weftApprovals && temporalApprovals);
+assert.deepEqual(temporalApprovals, weftApprovals);
+process.stdout.write('Matched approval and denial on Weft and Temporal.\n');
+assert(weftChildCancellation && temporalChildCancellation);
+assert.deepEqual(temporalChildCancellation, weftChildCancellation);
+process.stdout.write('Matched canceled child on Weft and Temporal.\n');
+assert.deepEqual(temporalRecoveryObservation, weftRecoveryObservation);
+process.stdout.write('Matched interrupted tool recovery on Weft and Temporal.\n');
+assert.deepEqual(temporalTask, weftTask);
+process.stdout.write('Matched owned task listing on Weft and Temporal.\n');
 
 process.stdout.write('Matched owned mailbox and cancellation scenarios on Weft and Temporal.\n');
