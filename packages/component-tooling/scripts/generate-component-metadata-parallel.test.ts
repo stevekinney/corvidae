@@ -3,12 +3,20 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  generateComponentMetadataInWorkers,
   orderMetadataResults,
   partitionComponents,
   readWorkerResult,
 } from './generate-component-metadata-parallel.ts';
 
+test('empty input produces no results', async () => {
+  expect(await generateComponentMetadataInWorkers([])).toEqual([]);
+});
+
 test('partitions components into two disjoint ordered batches', () => {
+  expect(partitionComponents([])).toEqual([]);
+  expect(partitionComponents(['a'])).toEqual([['a']]);
+  expect(partitionComponents(['a', 'b'])).toEqual([['a'], ['b']]);
   const components = ['a', 'b', 'c', 'd', 'e'];
   expect(partitionComponents(components)).toEqual([
     ['a', 'c', 'e'],
@@ -23,6 +31,7 @@ test('returns results in source order and refuses missing or duplicate component
   expect(orderMetadataResults(expected, [b, a])).toEqual([a, b]);
   expect(() => orderMetadataResults(expected, [a, a])).toThrow();
   expect(() => orderMetadataResults(expected, [a])).toThrow();
+  expect(() => orderMetadataResults(expected, [a, { ...b, name: 'c' }])).toThrow();
 });
 
 test('a malformed result file names the worker, its size and its tail', async () => {
