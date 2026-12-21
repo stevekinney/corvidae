@@ -1,7 +1,7 @@
 /** Isolated schema generators for a component package's metadata task. */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import type { DiscoveredComponent } from './lib/component-meta.ts';
 
@@ -9,6 +9,39 @@ const resultSchema = z.object({
   name: z.string(),
   schema: z.record(z.string(), z.unknown()),
   variables: z.array(z.string()),
+  facts: z
+    .object({
+      bindings: z.array(
+        z.object({
+          name: z.string(),
+          localName: z.string().optional(),
+          bindable: z.boolean(),
+          defaultProvenance: z.enum([
+            'absent',
+            'static',
+            'raw-expression',
+            'contextual',
+            'bindable-empty',
+          ]),
+          defaultValue: z.unknown().optional(),
+        }),
+      ),
+      dependencies: z.array(
+        z
+          .string()
+          .refine(
+            (path) =>
+              path.length > 0 &&
+              !isAbsolute(path) &&
+              !path.split('/').includes('..') &&
+              !path.includes('\\'),
+          ),
+      ),
+      rawPlayground: z.record(z.string(), z.unknown()),
+      playground: z.record(z.string(), z.unknown()),
+      unsupportedProps: z.array(z.record(z.string(), z.unknown())),
+    })
+    .nullable(),
 });
 export type ComponentMetadataResult = z.infer<typeof resultSchema>;
 
@@ -81,9 +114,7 @@ export async function generateComponentMetadataInWorkers(
   try {
     // Results travel through a file, never a pipe: a large payload on a piped stdout was lost
     // or corrupted in CI under load (COR-2088).
-    const resultPaths = batches.map((_, index) =>
-      join(resultDirectory, `worker-${index}.json`),
-    );
+    const resultPaths = batches.map((_, index) => join(resultDirectory, `worker-${index}.json`));
     for (const [index, batch] of batches.entries()) {
       children.push(
         Bun.spawn(

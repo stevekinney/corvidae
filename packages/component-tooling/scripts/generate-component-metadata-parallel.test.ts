@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   orderMetadataResults,
@@ -8,6 +7,8 @@ import {
   readWorkerResult,
 } from './generate-component-metadata-parallel.ts';
 
+const scratch = join(import.meta.dir, '../../../tmp/chef/cinder-e');
+mkdirSync(scratch, { recursive: true });
 test('partitions components into two disjoint ordered batches', () => {
   expect(partitionComponents([])).toEqual([]);
   expect(partitionComponents(['a'])).toEqual([['a']]);
@@ -21,8 +22,8 @@ test('partitions components into two disjoint ordered batches', () => {
 
 test('returns results in source order and refuses missing or duplicate components', () => {
   const expected = ['a', 'b'];
-  const a = { name: 'a', schema: {}, variables: [] };
-  const b = { name: 'b', schema: {}, variables: [] };
+  const a = { name: 'a', schema: {}, variables: [], facts: null };
+  const b = { name: 'b', schema: {}, variables: [], facts: null };
   expect(orderMetadataResults(expected, [b, a])).toEqual([a, b]);
   expect(() => orderMetadataResults(expected, [a, a])).toThrow();
   expect(() => orderMetadataResults(expected, [a])).toThrow();
@@ -30,7 +31,7 @@ test('returns results in source order and refuses missing or duplicate component
 });
 
 test('a malformed result file names the worker, its size and its tail', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'metadata-result-'));
+  const directory = mkdtempSync(join(scratch, 'metadata-result-'));
   try {
     const path = join(directory, 'worker-1.json');
     const body = `[{"name":"a","schema":{${'x'.repeat(300)}`;
@@ -42,6 +43,51 @@ test('a malformed result file names the worker, its size and its tail', async ()
     expect(message).toContain(`${body.length} bytes`);
     expect(message).toContain(JSON.stringify(body.slice(-200)).slice(1, -1));
     expect(message).not.toContain('x'.repeat(201));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('rejects a worker result with invalid default provenance', async () => {
+  const directory = mkdtempSync(join(scratch, 'worker-result-'));
+  try {
+    const path = join(directory, 'worker.json');
+    writeFileSync(
+      path,
+      JSON.stringify([
+        {
+          name: 'example',
+          schema: {},
+          variables: [],
+          facts: {
+            bindings: [{ name: 'value', bindable: false, defaultProvenance: 'invented' }],
+            dependencies: [],
+            rawPlayground: {},
+            playground: {},
+            unsupportedProps: [],
+          },
+        },
+      ]),
+    );
+    await expect(readWorkerResult(path, 0)).rejects.toThrow('unreadable result');
+    writeFileSync(
+      path,
+      JSON.stringify([
+        {
+          name: 'example',
+          schema: {},
+          variables: [],
+          facts: {
+            bindings: [{ name: 'value', bindable: false, defaultProvenance: 'static' }],
+            dependencies: ['../outside.ts'],
+            rawPlayground: {},
+            playground: {},
+            unsupportedProps: [],
+          },
+        },
+      ]),
+    );
+    await expect(readWorkerResult(path, 0)).rejects.toThrow('unreadable result');
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
