@@ -5,7 +5,7 @@
  * watcher, prepared metadata, preview fixture compilation and Bun HTTP lifecycle.
  */
 
-import { type FSWatcher } from 'node:fs';
+import { existsSync, type FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import {
@@ -13,6 +13,7 @@ import {
   readExecutableExamples,
 } from '@lostgradient/component-tooling/scripts/lib/component-example-code.ts';
 import {
+  extractExampleMetadataFromSource,
   readExampleMetadata,
   requireExampleMetadata,
 } from '@lostgradient/component-tooling/scripts/lib/example-metadata.ts';
@@ -31,11 +32,15 @@ import type { ComponentDocumentationPayload, JsonValue } from './component-docum
 import {
   ComponentDocumentationError,
   buildComponentDocumentation,
+  loadPackageManifestForDocumentation,
 } from './component-documentation.ts';
+import { componentMatrix } from './component-matrix-axes.ts';
 import {
+  CINDER_COMPONENT_SOURCE,
   documentationComponentStylesheetUrl,
   documentationExampleStylesheetUrls,
   examplePath,
+  setComponentManifestOverride,
 } from './component-sources.ts';
 import {
   COMPOSE_ONLY_COMPONENTS,
@@ -45,6 +50,8 @@ import {
   discoverExampleOwner,
   discoverExamples,
   discoverSidebarComponents,
+  invalidateDiscoveryCache,
+  scanComponentDefinitions,
   type DiscoveredComponent,
 } from './discover.ts';
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
@@ -75,6 +82,7 @@ import { createNativeDocuments } from './native-documents.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 import { createHttpServerOnAvailablePort, resolvePreferredPort } from './port-scanner.ts';
 import {
+  affectedVariableOwners,
   classifyComponentChanges,
   componentDependencyIndex,
   readPreparedComponentFacts,
@@ -111,8 +119,12 @@ import type { ComponentManifest } from './types.ts';
 export const PORT = resolvePreferredPort();
 let startupReady = true;
 const liveSchemas = new Map<string, JsonValue>();
+const liveVariables = new Map<string, JsonValue>();
 const liveExamples = new Map<string, JsonValue>();
+const liveExampleSources = new Map<string, string>();
 const liveManifests = new Map<string, ComponentManifest>();
+let livePackageManifest:
+  Awaited<ReturnType<typeof loadPackageManifestForDocumentation>> | undefined;
 const liveExampleMetadata = new Map<
   string,
   Awaited<ReturnType<typeof loadExampleMetadataUncached>>
@@ -124,10 +136,16 @@ let viewEpoch = 0;
 function refreshChangedViews(
   change: { paths: ReadonlySet<string>; unknown: boolean },
   generation: number,
-): Promise<void> {
+  requiresDocumentBuild: boolean,
+) {
   const epoch = viewEpoch;
-  const refresh = refreshQueue.then(() => performRefreshChangedViews(change, generation, epoch));
-  refreshQueue = refresh.catch(() => {});
+  const refresh = refreshQueue.then(() =>
+    performRefreshChangedViews(change, generation, epoch, requiresDocumentBuild),
+  );
+  refreshQueue = refresh.then(
+    () => {},
+    () => {},
+  );
   return refresh;
 }
 
@@ -135,11 +153,30 @@ async function performRefreshChangedViews(
   change: { paths: ReadonlySet<string>; unknown: boolean },
   generation: number,
   epoch: number,
-): Promise<void> {
-  const definitions = await discoverComponentDefinitions();
+  requiresDocumentBuild: boolean,
+) {
+  let definitions = await discoverComponentDefinitions();
   dependencyIndex ??= await componentDependencyIndex(definitions, REPOSITORY_ROOT);
   const roots = [...new Set(definitions.flatMap((definition) => definition.source.exampleRoots()))];
   const affected = classifyComponentChanges(change.paths, change.unknown, dependencyIndex, roots);
+  let packageManifest = livePackageManifest;
+  const structural = [...change.paths].some(
+    (path) =>
+      path.endsWith('.meta.json') ||
+      path.endsWith('/package.json') ||
+      (path.endsWith('.svelte') &&
+        (!dependencyIndex!.has(path) || !existsSync(path)) &&
+        !path.endsWith('.example.svelte')),
+  );
+  if (structural) definitions = await scanComponentDefinitions();
+  if (structural) {
+    const { buildManifest } =
+      await import('@lostgradient/component-tooling/scripts/generate-manifest.ts');
+    packageManifest = await loadPackageManifestForDocumentation(
+      CINDER_COMPONENT_SOURCE,
+      await buildManifest(CINDER_COMPONENT_SOURCE.packageRoot),
+    );
+  }
   const syntaxChecker = new Bun.Transpiler({ loader: 'ts' });
   for (const path of change.paths) {
     if (!path.endsWith('.ts')) continue;
@@ -150,13 +187,40 @@ async function performRefreshChangedViews(
     process.stdout.write('[playground] Unknown change; refreshing all component facts.\n');
   const names = affected.unknown
     ? definitions.map((definition) => definition.name)
-    : [...affected.owners];
+    : [
+        ...new Set([
+          ...affected.owners,
+          ...definitions
+            .filter(
+              (definition) =>
+                !manifestCache?.some((manifest) => manifest.kebabName === definition.name),
+            )
+            .map((definition) => definition.name),
+        ]),
+      ];
   const schemas = new Map(liveSchemas);
+  let matrixChanged = false;
+  const variables = new Map(liveVariables);
+  const variableOwners = affectedVariableOwners(definitions, change.paths);
   const examples = new Map(liveExamples);
+  const exampleSources = new Map(liveExampleSources);
   const exampleMetadata = new Map(liveExampleMetadata);
   if ([...affected.other].some((path) => path.endsWith('.css'))) exampleMetadata.clear();
   const updated = new Map<string, ComponentManifest>();
   const nextIndex = new Map([...dependencyIndex].map(([path, owners]) => [path, new Set(owners)]));
+  if (structural) {
+    const active = new Set(definitions.map((definition) => definition.name));
+    for (const [path, owners] of nextIndex) {
+      for (const owner of owners) if (!active.has(owner)) owners.delete(owner);
+      if (owners.size === 0) nextIndex.delete(path);
+    }
+    for (const name of schemas.keys()) if (!active.has(name)) schemas.delete(name);
+    for (const name of variables.keys()) if (!active.has(name)) variables.delete(name);
+    for (const name of examples.keys()) if (!active.has(name)) examples.delete(name);
+    for (const name of exampleMetadata.keys()) if (!active.has(name)) exampleMetadata.delete(name);
+    for (const key of exampleSources.keys())
+      if (!active.has(key.split('/')[0]!)) exampleSources.delete(key);
+  }
   for (const name of names) {
     const definition = definitions.find((entry) => entry.name === name);
     if (!definition) continue;
@@ -166,7 +230,18 @@ async function performRefreshChangedViews(
       importPath: definition.importPath,
     });
     if (!isJsonValue(analysis.schema)) throw new Error(`Invalid schema for ${name}`);
+    const schemaFile = Bun.file(join(dirname(definition.source.manifestPath), name, 'schema.json'));
+    const previousSchema =
+      liveSchemas.get(name) ?? ((await schemaFile.exists()) ? await schemaFile.json() : null);
+    if (
+      JSON.stringify(componentMatrix(name, previousSchema)) !==
+      JSON.stringify(componentMatrix(name, analysis.schema))
+    )
+      matrixChanged = true;
     schemas.set(name, analysis.schema);
+    if (!manifestCache?.some((manifest) => manifest.kebabName === name)) {
+      variableOwners.add(name);
+    }
     updated.set(name, analysis.playground);
     for (const owners of nextIndex.values()) owners.delete(name);
     for (const path of analysis.facts.dependencies) {
@@ -176,10 +251,30 @@ async function performRefreshChangedViews(
       nextIndex.set(source, owners);
     }
   }
+  if (variableOwners.size > 0) {
+    const { generateVariablesForComponent } =
+      await import('@lostgradient/component-tooling/scripts/generate-component-variables.ts');
+    for (const name of variableOwners) {
+      const definition = definitions.find((entry) => entry.name === name);
+      if (!definition) continue;
+      const result = await generateVariablesForComponent({
+        componentDirectory: dirname(definition.filePath),
+        componentName: name,
+      });
+      if (!isJsonValue(result.variables)) throw new Error(`Invalid variables for ${name}`);
+      variables.set(name, result.variables);
+    }
+  }
   for (const [name, scenarios] of affected.examples) {
     const definition = definitions.find((entry) => entry.name === name);
     if (!definition) {
       throw new Error(`Unknown example owner ${name}`);
+    }
+    for (const scenario of scenarios) {
+      const file = Bun.file(examplePath(definition.source, name, scenario));
+      const key = `${name}/${scenario}`;
+      if (await file.exists()) exampleSources.set(key, await file.text());
+      else exampleSources.delete(key);
     }
     const previousMetadata = exampleMetadata.get(name);
     if (previousMetadata) {
@@ -192,7 +287,7 @@ async function performRefreshChangedViews(
         else
           entries.set(scenario, {
             scenario,
-            ...(await readExampleMetadata(examplePath(definition.source, name, scenario))),
+            ...extractExampleMetadataFromSource(exampleSources.get(`${name}/${scenario}`)!),
           });
       }
       const componentStylesheetUrl = documentationComponentStylesheetUrl(definition.source, name);
@@ -240,16 +335,15 @@ async function performRefreshChangedViews(
     const entries = [...current['examples']];
     let structural = false;
     for (const scenario of scenarios) {
-      const file = Bun.file(examplePath(definition.source, name, scenario));
+      const source = exampleSources.get(`${name}/${scenario}`);
       const position = entries.findIndex(
         (entry) =>
           entry && typeof entry === 'object' && !Array.isArray(entry) && entry['id'] === scenario,
       );
-      if (position < 0 || !(await file.exists())) {
+      if (position < 0 || source === undefined) {
         structural = true;
         break;
       }
-      const source = await file.text();
       entries[position] = {
         id: scenario,
         ...requireExampleMetadata(source, `${name}/${scenario}`),
@@ -268,12 +362,30 @@ async function performRefreshChangedViews(
     if (!isJsonValue(value)) throw new Error(`Invalid examples for ${name}`);
     examples.set(name, value);
   }
-  if (epoch !== viewEpoch || generation !== getRebuildGeneration() || hasPendingRebuild()) return;
+  const exportNames = new Map(
+    packageManifest?.components.map((entry) => [entry.id, entry.exportName]) ?? [],
+  );
+  const staged =
+    requiresDocumentBuild || matrixChanged
+      ? await nativeDocuments.stage({ definitions, schemas, exportNames })
+      : undefined;
+  if (epoch !== viewEpoch || generation !== getRebuildGeneration() || hasPendingRebuild()) {
+    await staged?.discard();
+    return;
+  }
+  if (structural || affected.examples.size > 0) invalidateDiscoveryCache();
   dependencyIndex = nextIndex;
   liveSchemas.clear();
   for (const [name, schema] of schemas) liveSchemas.set(name, schema);
+  liveVariables.clear();
+  for (const [name, value] of variables) liveVariables.set(name, value);
+  livePackageManifest = packageManifest;
+  if (packageManifest !== undefined)
+    setComponentManifestOverride(CINDER_COMPONENT_SOURCE, packageManifest);
   liveExamples.clear();
   for (const [name, value] of examples) liveExamples.set(name, value);
+  liveExampleSources.clear();
+  for (const [name, value] of exampleSources) liveExampleSources.set(name, value);
   liveExampleMetadata.clear();
   for (const [name, value] of exampleMetadata) liveExampleMetadata.set(name, value);
   if (manifestCache !== null) {
@@ -292,6 +404,7 @@ async function performRefreshChangedViews(
   }
   for (const [name, manifest] of updated) componentManifestCache.set(name, manifest);
   for (const [name, manifest] of updated) liveManifests.set(name, manifest);
+  return staged;
 }
 const SOCIAL_IMAGE_FILE = join(PLAYGROUND_ROOT, 'src', 'assets', 'social.png');
 const MEDIA_ROUTE_PATTERN = /^\/media\/([a-z0-9-]+\.(?:mp3|mp4|jpg))$/;
@@ -420,8 +533,24 @@ async function loadExampleMetadata(componentName: string) {
   if (cached) return cached;
   const generation = getRebuildGeneration();
   const result = await loadExampleMetadataUncached(componentName);
-  if (generation === getRebuildGeneration() && !hasPendingRebuild())
+  const definition = await discoverComponentDefinition(componentName);
+  const sources =
+    definition === undefined
+      ? []
+      : await Promise.all(
+          result.examples.map(
+            async ({ scenario }) =>
+              [
+                scenario,
+                await Bun.file(examplePath(definition.source, componentName, scenario)).text(),
+              ] as const,
+          ),
+        );
+  if (generation === getRebuildGeneration() && !hasPendingRebuild()) {
     liveExampleMetadata.set(componentName, result);
+    for (const [scenario, source] of sources)
+      liveExampleSources.set(`${componentName}/${scenario}`, source);
+  }
   return result;
 }
 
@@ -504,9 +633,13 @@ async function buildValidatedComponentDocumentation(
   const documentation = await buildComponentDocumentation(
     componentName,
     manifest,
-    undefined,
+    componentDefinition.source.id === 'cinder' ? livePackageManifest : undefined,
     componentDefinition.source,
-    { schema: liveSchemas.get(componentName), examples: liveExamples.get(componentName) },
+    {
+      schema: liveSchemas.get(componentName),
+      variables: liveVariables.get(componentName),
+      examples: liveExamples.get(componentName),
+    },
   );
   const validationErrors = validateComponentDocumentationPayload(documentation);
   if (validationErrors.length > 0) {
@@ -748,6 +881,11 @@ async function handleFixturePageRoute(url: URL, componentName: string): Promise<
 
 async function handleExampleSrcRoute(componentName: string, scenario: string): Promise<Response> {
   if (!isSafeSegment(componentName) || !isSafeSegment(scenario)) return notFound();
+  const cachedSource = isLiveReloadAdvertised()
+    ? liveExampleSources.get(`${componentName}/${scenario}`)
+    : undefined;
+  if (cachedSource !== undefined)
+    return exampleSnippetResponse(cachedSource, `${componentName}/${scenario}`);
   const definition = await discoverComponentDefinition(componentName);
   if (definition === undefined) return notFound(`Example "${componentName}/${scenario}" not found`);
   const exampleFile = Bun.file(examplePath(definition.source, componentName, scenario));
@@ -943,10 +1081,14 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
     viewEpoch += 1;
     setViewRefresher(null);
     liveSchemas.clear();
+    liveVariables.clear();
     liveExamples.clear();
+    liveExampleSources.clear();
     liveManifests.clear();
     liveExampleMetadata.clear();
     dependencyIndex = null;
+    livePackageManifest = undefined;
+    setComponentManifestOverride(CINDER_COMPONENT_SOURCE);
     advertiseLiveReload(false);
     for (const watcher of watchers) {
       watcher.close();

@@ -96,6 +96,19 @@ describe('buildComponentDocumentation', () => {
     expect(payload.rawArtifacts.variables).toEqual(['--cinder-avatar-group-overlap']);
   });
 
+  it('uses refreshed CSS variables in both the documentation and raw artifact', async () => {
+    const variables = ['--cinder-new-variable'];
+    const payload = await buildComponentDocumentation(
+      'avatar-group',
+      await componentManifest('avatar-group'),
+      undefined,
+      CINDER_COMPONENT_SOURCE,
+      { variables },
+    );
+    expect(payload.variables).toEqual(variables);
+    expect(payload.rawArtifacts.variables).toEqual(variables);
+  });
+
   it('rewrites component README links to playground component routes', async () => {
     const payload = await buildComponentDocumentation('modal', await componentManifest('modal'));
 

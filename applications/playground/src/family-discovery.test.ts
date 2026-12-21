@@ -7,6 +7,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 
 import { documentationComponentStylesheetUrl, exampleDirectory } from './component-sources.ts';
@@ -26,6 +27,35 @@ beforeAll(async () => {
 afterAll(() => synthetic.dispose());
 
 describe('playground discovery from core manifest', () => {
+  it('reflects a family added to and removed from core dependencies without regenerating metadata', async () => {
+    const manifestPath = join(synthetic.coreRoot, 'package.json');
+    const original = readFileSync(manifestPath, 'utf8');
+    const familyRoot = join(dirname(synthetic.coreRoot), 'new-family');
+    const componentRoot = join(familyRoot, 'src/components');
+    try {
+      mkdirSync(join(componentRoot, 'new-thing'), { recursive: true });
+      writeFileSync(
+        join(familyRoot, 'package.json'),
+        JSON.stringify({ name: '@lostgradient/new-family' }),
+      );
+      writeFileSync(join(componentRoot, 'new-thing/new-thing.svelte'), '<p>New</p>');
+      const manifest = JSON.parse(original);
+      manifest.dependencies['@lostgradient/new-family'] = 'workspace:*';
+      writeFileSync(manifestPath, JSON.stringify(manifest));
+      expect(synthetic.cinder.componentRoots()).toContain(componentRoot);
+      expect(await discoverComponentFilePaths(componentRoot)).toContain(
+        join(componentRoot, 'new-thing/new-thing.svelte'),
+      );
+      expect(synthetic.cinder.componentDirectory('new-thing')).toBe(
+        join(componentRoot, 'new-thing'),
+      );
+      writeFileSync(manifestPath, original);
+      expect(synthetic.cinder.componentRoots()).not.toContain(componentRoot);
+    } finally {
+      writeFileSync(manifestPath, original);
+      rmSync(familyRoot, { recursive: true, force: true });
+    }
+  });
   it('discovers a core component and a family component once each', async () => {
     const source = synthetic.cinder;
 

@@ -14,6 +14,7 @@
     "./scripts/css-fingerprint.ts": "./scripts/css-fingerprint.ts",
     "./scripts/environment-configuration.ts": "./scripts/environment-configuration.ts",
     "./scripts/generate-manifest.ts": "./scripts/generate-manifest.ts",
+    "./scripts/generate-component-variables.ts": "./scripts/generate-component-variables.ts",
     "./scripts/lib/component-families.ts": "./scripts/lib/component-families.ts",
     "./scripts/lib/component-meta.ts": "./scripts/lib/component-meta.ts",
     "./scripts/lib/component-example-code.ts": "./scripts/lib/component-example-code.ts",

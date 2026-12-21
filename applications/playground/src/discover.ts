@@ -122,7 +122,7 @@ export function assertUniqueComponentSlugs(components: readonly DiscoveredCompon
 
 /**
  * Every component of one source, found in each root the source keeps components in: for Cinder,
- * core's own root and the root of every family dependency its manifest lists a component from.
+ * core's own root and the root of every current family dependency.
  */
 async function discoverSourceDefinitions(source: ComponentSource): Promise<DiscoveredComponent[]> {
   const filePathsByRoot = await Promise.all(
@@ -134,7 +134,7 @@ async function discoverSourceDefinitions(source: ComponentSource): Promise<Disco
   });
 }
 
-async function scanComponentDefinitions(): Promise<DiscoveredComponent[]> {
+export async function scanComponentDefinitions(): Promise<DiscoveredComponent[]> {
   const definitionsBySource = await Promise.all(componentSources().map(discoverSourceDefinitions));
   const definitions = definitionsBySource.flat();
 
@@ -203,7 +203,13 @@ export async function discoverComponents(): Promise<string[]> {
 export async function discoverExamples(componentName: string): Promise<string[]> {
   const definition = await discoverComponentDefinition(componentName);
   if (definition === undefined) return [];
-  const directory = exampleDirectory(definition.source, componentName);
+  return discoverExamplesForDefinition(definition);
+}
+
+export async function discoverExamplesForDefinition(
+  definition: DiscoveredComponent,
+): Promise<string[]> {
+  const directory = exampleDirectory(definition.source, definition.name);
   if (!existsSync(directory)) return [];
   const scenarios: string[] = [];
 

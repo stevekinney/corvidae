@@ -61,9 +61,9 @@ export function createNativeDocuments(
     },
   };
 
-  async function buildDocuments() {
+  async function buildDocuments(loaderOptions?: Parameters<typeof exampleLoaderPlugin>[0]) {
     const [loaders, shippedValues] = await Promise.all([
-      exampleLoaderPlugin(),
+      exampleLoaderPlugin(loaderOptions),
       shippedThemeValuesPlugin(),
     ]);
     const generation = await buildProduction({
@@ -125,16 +125,30 @@ export function createNativeDocuments(
   let previous: Documents | undefined;
   let pending: Promise<void> | undefined;
 
+  function publish(documents: Documents, revision: number): Promise<void> | undefined {
+    const retired = previous;
+    previous = current?.documents;
+    current = { revision, documents };
+    return retired?.dispose();
+  }
+
+  /** Build a candidate without displacing the last working document graph. */
+  async function stage(loaderOptions?: Parameters<typeof exampleLoaderPlugin>[0]) {
+    const documents = await buildDocuments(loaderOptions);
+    return {
+      publish: () => publish(documents, getDocumentGeneration()),
+      discard: () => documents.dispose(),
+    };
+  }
+
   async function get(): Promise<Documents> {
     const revision = getDocumentGeneration();
     if (current?.revision === revision) return current.documents;
     if (pending === undefined) {
       pending = buildDocuments()
         .then((documents) => {
-          const retired = previous;
-          previous = current?.documents;
-          current = { revision, documents };
-          return retired?.dispose();
+          if (revision !== getDocumentGeneration()) return documents.dispose();
+          return publish(documents, revision);
         })
         .finally(() => {
           pending = undefined;
@@ -161,5 +175,5 @@ export function createNativeDocuments(
     previous = undefined;
   }
 
-  return { get, fetchAsset, dispose };
+  return { get, fetchAsset, dispose, stage };
 }

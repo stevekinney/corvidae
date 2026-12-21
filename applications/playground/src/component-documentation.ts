@@ -169,8 +169,9 @@ const DOCUMENTED_VERSION = 'workspace';
 
 export async function loadPackageManifestForDocumentation(
   componentSource: ComponentSource = CINDER_COMPONENT_SOURCE,
+  override?: unknown,
 ): Promise<PackageManifest> {
-  const raw: unknown = await Bun.file(componentSource.manifestPath).json();
+  const raw: unknown = override ?? (await Bun.file(componentSource.manifestPath).json());
   if (!isRawPackageManifest(raw)) {
     throw new ComponentDocumentationError(
       'malformed-components-manifest',
@@ -434,7 +435,11 @@ export async function buildComponentDocumentation(
   propsManifest: ComponentManifest,
   packageManifestOverride?: PackageManifest,
   componentSource: ComponentSource = CINDER_COMPONENT_SOURCE,
-  liveArtifacts?: { schema?: JsonValue | undefined; examples?: JsonValue | undefined },
+  liveArtifacts?: {
+    schema?: JsonValue | undefined;
+    variables?: JsonValue | undefined;
+    examples?: JsonValue | undefined;
+  },
 ): Promise<ComponentDocumentationPayload> {
   const packageManifest =
     packageManifestOverride ?? (await loadPackageManifestForDocumentation(componentSource));
@@ -478,10 +483,13 @@ export async function buildComponentDocumentation(
           artifactPath(componentSource, componentName, 'schema'),
           `${componentName} schema`,
         );
-  const variablesPromise = readRequiredJson(
-    artifactPath(componentSource, componentName, 'variables'),
-    `${componentName} variables`,
-  );
+  const variablesPromise =
+    liveArtifacts?.variables !== undefined
+      ? Promise.resolve(liveArtifacts.variables)
+      : readRequiredJson(
+          artifactPath(componentSource, componentName, 'variables'),
+          `${componentName} variables`,
+        );
   const constraintsPromise = entry.hasConstraints
     ? readRequiredJson(
         artifactPath(componentSource, componentName, 'constraints'),

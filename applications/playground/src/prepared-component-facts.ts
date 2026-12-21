@@ -59,6 +59,19 @@ export type ComponentChange = {
   unknown: boolean;
 };
 
+/** Variable generation reads CSS files directly inside a component's source directory. */
+export function affectedVariableOwners(
+  definitions: readonly DiscoveredComponent[],
+  paths: ReadonlySet<string>,
+): Set<string> {
+  const directories = new Set([...paths].filter((path) => path.endsWith('.css')).map(dirname));
+  return new Set(
+    definitions
+      .filter((definition) => directories.has(dirname(definition.filePath)))
+      .map((definition) => definition.name),
+  );
+}
+
 /** Build the reverse mapping from the private facts of the packages that own these definitions. */
 export async function componentDependencyIndex(
   definitions: readonly DiscoveredComponent[],
@@ -121,7 +134,11 @@ export function classifyComponentChanges(
       }
     }
     if (example) continue;
-    if (/\.(?:css|md)$/.test(path)) {
+    if (
+      /\.(?:css|md)$/.test(path) ||
+      path.endsWith('.meta.json') ||
+      path.endsWith('/package.json')
+    ) {
       result.other.add(path);
       continue;
     }

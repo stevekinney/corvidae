@@ -2,7 +2,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { cinderExampleRoots } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
+import {
+  cinderExampleRoots,
+  familyPackageRoots,
+} from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 
 import { COMPOUND_COMPONENT_PARENTS } from './shell-app/compound-families.generated.ts';
 import { resolveSafePath } from './traversal-guard.ts';
@@ -94,7 +97,7 @@ export type ComponentSource = {
   manifestPath: string;
   /**
    * Every directory that holds this source's component directories: `componentsRoot`, and for
-   * Cinder the `src/components` of each family dependency its manifest lists a component from.
+   * Cinder the `src/components` of each current family dependency.
    */
   componentRoots(): readonly string[];
   /**
@@ -150,11 +153,8 @@ function ownRootLocations(
 }
 
 /**
- * Cinder's source, locating each component through the `sourceDirectory` of its manifest entry:
- * core's manifest lists the components still inside core and those in its family dependencies, so a
- * family added to core's dependencies is found with no other edit. A name the manifest does not
- * list is looked for in core's own components root, where its page and examples fail to resolve
- * the way an unknown component's do. A test builds one over a synthetic repository's core.
+ * Cinder's source locates existing components through the manifest and discovers family roots
+ * from core's current dependencies, including families added since metadata was prepared.
  *
  * @public
  */
@@ -171,10 +171,10 @@ export function createCinderComponentSource(
     componentsRoot,
     manifestPath,
     componentRoots() {
-      const roots = new Set<string>([componentsRoot]);
-      for (const sourceDirectory of manifestSourceDirectories(source).values()) {
-        roots.add(dirname(join(repositoryRoot, sourceDirectory)));
-      }
+      const roots = new Set<string>([
+        componentsRoot,
+        ...familyPackageRoots(packageRoot).map((root) => join(root, 'src', 'components')),
+      ]);
       // Core holds no `src/components` once every family has moved out; a root that is not on
       // disk holds no component, and a caller that reads or watches each root would fail on it.
       return [...roots].filter((root) => existsSync(root));
@@ -182,16 +182,20 @@ export function createCinderComponentSource(
     exampleRoots: () => cinderExampleRoots(packageRoot),
     componentFile: (relativePath) => fileInRoots(source.componentRoots(), relativePath),
     componentDirectory(componentName) {
-      const sourceDirectory = manifestSourceDirectories(source).get(componentName);
-      return sourceDirectory === undefined
-        ? join(componentsRoot, componentName)
-        : join(repositoryRoot, sourceDirectory);
+      const known = manifestSourceDirectories(source).get(componentName);
+      if (known !== undefined && existsSync(join(repositoryRoot, known)))
+        return join(repositoryRoot, known);
+      return (
+        source
+          .componentRoots()
+          .map((root) => join(root, componentName))
+          .find(existsSync) ?? join(componentsRoot, componentName)
+      );
     },
     sourceDirectory(componentName) {
-      return (
-        manifestSourceDirectories(source).get(componentName) ??
-        relative(repositoryRoot, join(componentsRoot, componentName)).split(sep).join('/')
-      );
+      return relative(repositoryRoot, source.componentDirectory(componentName))
+        .split(sep)
+        .join('/');
     },
     // The Cinder set is discovered from its large, evolving source tree.
     componentNames: null,
@@ -238,31 +242,47 @@ function readManifestTables(manifestPath: string): ManifestTables {
       `${manifestPath} does not exist: run \`bunx turbo run metadata\` from the repository root first.`,
     );
   }
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ComponentManifestFile;
+  return tablesFromManifest(
+    JSON.parse(readFileSync(manifestPath, 'utf8')) as ComponentManifestFile,
+  );
+}
+
+function tablesFromManifest(manifest: ComponentManifestFile): ManifestTables {
   const exportNames = new Map<string, string>();
   const sourceDirectories = new Map<string, string>();
   if (!Array.isArray(manifest.components)) return { exportNames, sourceDirectories };
   for (const component of manifest.components as ManifestComponent[]) {
     if (typeof component.id !== 'string' || typeof component.exportName !== 'string') continue;
     exportNames.set(component.id, component.exportName);
-    if (typeof component.sourceDirectory === 'string') {
+    if (typeof component.sourceDirectory === 'string')
       sourceDirectories.set(component.id, component.sourceDirectory);
-    }
   }
   return { exportNames, sourceDirectories };
 }
 
 const manifestTablesByPath = new Map<string, ManifestTables>();
+const liveManifestTablesByPath = new Map<string, ManifestTables>();
 let cinderComponentNameByExport: ReadonlyMap<string, string> | undefined;
 let cinderNamesSource: ComponentSource | undefined;
 
 function manifestTables(source: ComponentSource): ManifestTables {
+  const live = liveManifestTablesByPath.get(source.manifestPath);
+  if (live) return live;
   let tables = manifestTablesByPath.get(source.manifestPath);
   if (tables === undefined) {
     tables = readManifestTables(source.manifestPath);
     manifestTablesByPath.set(source.manifestPath, tables);
   }
   return tables;
+}
+
+export function setComponentManifestOverride(
+  source: ComponentSource,
+  manifest?: ComponentManifestFile,
+): void {
+  if (manifest === undefined) liveManifestTablesByPath.delete(source.manifestPath);
+  else liveManifestTablesByPath.set(source.manifestPath, tablesFromManifest(manifest));
+  resetComponentExportNames();
 }
 
 function exportNamesByComponentId(source: ComponentSource): ReadonlyMap<string, string> {

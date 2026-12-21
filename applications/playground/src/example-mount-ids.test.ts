@@ -88,6 +88,7 @@ describe('featured example mounted twice', () => {
         cleanups.push(mountScenario(featured.scenario)(element));
         return element;
       });
+      await Promise.resolve();
       flushSync();
       await tick();
 

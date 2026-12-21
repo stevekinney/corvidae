@@ -3,23 +3,38 @@ import { dirname, join } from 'node:path';
 import { componentMatrix } from './component-matrix-axes.ts';
 
 import { componentExportNameFor, examplePath } from './component-sources.ts';
-import { discoverComponentDefinitions, discoverExamples } from './discover.ts';
+import {
+  discoverComponentDefinitions,
+  discoverExamplesForDefinition,
+  type DiscoveredComponent,
+} from './discover.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 
-export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
-  const definitions = await discoverComponentDefinitions();
+export async function exampleLoaderPlugin(
+  options: {
+    definitions?: readonly DiscoveredComponent[];
+    schemas?: ReadonlyMap<string, unknown>;
+    exportNames?: ReadonlyMap<string, string>;
+  } = {},
+): Promise<Bun.BunPlugin> {
+  const definitions = options.definitions ?? (await discoverComponentDefinitions());
   const entries = await Promise.all(
-    definitions.map(async ({ name: kebabName, source, importPath }) => {
-      const scenarios = await discoverExamples(kebabName);
+    definitions.map(async (definition) => {
+      const { name: kebabName, source, importPath } = definition;
+      const scenarios = await discoverExamplesForDefinition(definition);
       // The grid the theme builder draws above a component's examples (UX audit B13).
       const schema = Bun.file(join(dirname(source.manifestPath), kebabName, 'schema.json'));
-      const matrix = (await schema.exists())
-        ? componentMatrix(kebabName, await schema.json())
-        : null;
+      const liveSchema = options.schemas?.get(kebabName);
+      const matrix =
+        liveSchema !== undefined
+          ? componentMatrix(kebabName, liveSchema)
+          : (await schema.exists())
+            ? componentMatrix(kebabName, await schema.json())
+            : null;
       return {
         kebabName,
         matrix: JSON.stringify(matrix),
-        component: `export { ${componentExportNameFor(source, kebabName)} } from ${JSON.stringify(importPath)};`,
+        component: `export { ${options.exportNames?.get(kebabName) ?? componentExportNameFor(source, kebabName)} } from ${JSON.stringify(importPath)};`,
         scenarios: scenarios.map(
           (scenario) =>
             `${JSON.stringify(scenario)}: () => import(${JSON.stringify(examplePath(source, kebabName, scenario))})`,

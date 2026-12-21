@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { DiscoveredComponent } from './discover.ts';
 import {
+  affectedVariableOwners,
   classifyComponentChanges,
   componentDependencyIndex,
   readPreparedComponentFacts,
@@ -19,6 +20,16 @@ const definition = (name: string): DiscoveredComponent => ({
   filePath: join(root, 'src', name, `${name}.svelte`),
   importPath: '@example',
   source: {} as DiscoveredComponent['source'],
+});
+
+test('selects only components whose own CSS changed without selecting type analysis', () => {
+  const button = definition('button');
+  const chart = definition('chart');
+  const css = join(root, 'src/button/button.css');
+  expect(affectedVariableOwners([button, chart], new Set([css]))).toEqual(new Set(['button']));
+  const change = classifyComponentChanges(new Set([css]), false, new Map(), []);
+  expect(change.owners.size).toBe(0);
+  expect(change.unknown).toBe(false);
 });
 const manifest = (name: string) => ({
   name,

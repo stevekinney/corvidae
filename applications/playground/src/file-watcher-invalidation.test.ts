@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it, spyOn } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 
@@ -133,6 +133,88 @@ describe('startWatcher with watch events that carry no filename', () => {
   // there reaches, so a missing name must widen the invalidation, never drop the event.
   type WatchCallback = (event: string, filename: string | null) => void;
 
+  it('rebinds source watchers when a family joins or leaves core dependencies', async () => {
+    const watched: Array<{ path: string; callback: WatchCallback; closed: boolean }> = [];
+    const watchers = startWatcher(((path: string, ...rest: unknown[]) => {
+      const callback = rest.find((argument) => typeof argument === 'function') as WatchCallback;
+      const entry = { path, callback, closed: false };
+      watched.push(entry);
+      return {
+        close() {
+          entry.closed = true;
+        },
+      };
+    }) as unknown as Parameters<typeof startWatcher>[0]);
+    const packagePath = join(synthetic.cinder.packageRoot, 'package.json');
+    const original = readFileSync(packagePath, 'utf8');
+    const family = join(dirname(synthetic.cinder.packageRoot), 'watcher-family');
+    const source = join(family, 'src');
+    const callback = watched.find((entry) => entry.path === synthetic.cinder.packageRoot)!.callback;
+    try {
+      mkdirSync(join(source, 'components'), { recursive: true });
+      writeFileSync(
+        join(family, 'package.json'),
+        JSON.stringify({ name: '@lostgradient/watcher-family' }),
+      );
+      const manifest = JSON.parse(original);
+      manifest.dependencies['@lostgradient/watcher-family'] = 'workspace:*';
+      writeFileSync(packagePath, JSON.stringify(manifest));
+      callback('change', 'package.json');
+      await waitForPendingRebuild();
+      expect(watched.some((entry) => entry.path === source && !entry.closed)).toBe(true);
+      writeFileSync(packagePath, original);
+      callback('change', 'package.json');
+      await waitForPendingRebuild();
+      expect(watched.some((entry) => entry.path === source && !entry.closed)).toBe(false);
+    } finally {
+      writeFileSync(packagePath, original);
+      rmSync(family, { recursive: true, force: true });
+      for (const watcher of watchers) watcher.close();
+    }
+  });
+
+  it('discards an older staged document and publishes only the newest one', async () => {
+    let release!: () => void;
+    let started!: () => void;
+    const firstStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const firstFinished = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const published: number[] = [];
+    const discarded: number[] = [];
+    let calls = 0;
+    setViewRefresher(async (_change, _generation, requiresBuild) => {
+      expect(requiresBuild).toBe(true);
+      const call = ++calls;
+      if (call === 1) {
+        started();
+        await firstFinished;
+      }
+      return {
+        publish: () => {
+          published.push(call);
+          return undefined;
+        },
+        discard: async () => {
+          discarded.push(call);
+        },
+      };
+    });
+    try {
+      scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'first.svelte'));
+      await firstStarted;
+      scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'second.svelte'));
+      release();
+      await waitForPendingRebuild();
+      expect(discarded).toEqual([1]);
+      expect(published).toEqual([2]);
+    } finally {
+      setViewRefresher(null);
+    }
+  });
+
   it('reports a failed refresh and reloads when a valid edit repairs it', async () => {
     const messages: string[] = [];
     const controller = {
@@ -259,7 +341,7 @@ describe('startWatcher with watch events that carry no filename', () => {
     });
     expect(callbacks.length).toBeGreaterThan(0);
 
-    for (const callback of callbacks) {
+    for (const callback of [...callbacks]) {
       const before = await waitForPendingRebuild();
       callback('change', null);
       const after = await waitForPendingRebuild();

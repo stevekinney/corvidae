@@ -1,8 +1,46 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 
-import { routeStylesPlugin } from './example-loader-plugin.ts';
+import { exampleLoaderPlugin, routeStylesPlugin } from './example-loader-plugin.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
+import { createSyntheticSources } from './synthetic-component-sources.test-support.ts';
+
+test('builds a loader from the staged schema instead of stale prepared schema', async () => {
+  const synthetic = await createSyntheticSources();
+  try {
+    const source = synthetic.cinder;
+    const definition = {
+      name: 'alpha',
+      filePath: join(source.componentDirectory('alpha'), 'alpha.svelte'),
+      importPath: source.importPath('alpha'),
+      source,
+    };
+    const plugin = await exampleLoaderPlugin({
+      definitions: [definition],
+      exportNames: new Map([['alpha', 'Alpha']]),
+      schemas: new Map([
+        [
+          'alpha',
+          {
+            properties: { variant: { type: 'string', enum: ['new-choice', 'another'] } },
+            required: [],
+          },
+        ],
+      ]),
+    });
+    const loads: Array<(args: { path: string }) => unknown> = [];
+    await plugin.setup({
+      onLoad(_filter: unknown, callback: (args: { path: string }) => unknown) {
+        loads.push(callback);
+      },
+      onResolve() {},
+    } as unknown as Bun.PluginBuilder);
+    const result = await loads[0]!({ path: join(PLAYGROUND_ROOT, 'src/example-loaders.ts') });
+    expect(result).toMatchObject({ contents: expect.stringContaining('new-choice') });
+  } finally {
+    synthetic.dispose();
+  }
+});
 
 /** The path filter the plugin registers for its stub, read by running its `setup` against a recorder. */
 function registeredFilter(): RegExp {
