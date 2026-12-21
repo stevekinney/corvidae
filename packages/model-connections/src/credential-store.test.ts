@@ -1,5 +1,6 @@
 import { createOutboundCredentials } from '@lostgradient/credentials/outbound';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, test } from 'bun:test';
 
 import {
@@ -9,10 +10,11 @@ import {
 } from './credential-store-testing.ts';
 import { OLD_FIXTURE, oldFixtureKeys, textOf, valueOf } from './credential-store.test-support.ts';
 import {
-  CredentialStoreError,
   createSealedCredentialStore,
   credentialSecretName,
+  CredentialStoreError,
   legacySecretName,
+  MAXIMUM_RECORD_CHARACTERS,
   parseCredentialKey,
   sealRecord,
   type CredentialBinding,
@@ -175,6 +177,17 @@ describe('the store over a versioned record store', () => {
       expect(error).toBeInstanceOf(CredentialStoreError);
       expect((error as CredentialStoreError).code).toBe('invalid-value');
     }
+    expect(fake.writeCalls()).toBe(0);
+    expect(fake.texts()).toEqual([]);
+  });
+
+  test('refuses a value whose sealed record would pass the size cap, before any store call', async () => {
+    const { fake, store } = await setup();
+    const huge = { token: 'x'.repeat(MAXIMUM_RECORD_CHARACTERS) };
+
+    const error = await rejectionOf(store.write(keyOf(binding('owner-1')), huge, undefined));
+
+    expect((error as CredentialStoreError).code).toBe('record-too-large');
     expect(fake.writeCalls()).toBe(0);
     expect(fake.texts()).toEqual([]);
   });

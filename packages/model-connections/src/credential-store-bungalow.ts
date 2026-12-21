@@ -28,24 +28,47 @@ export type BungalowCredentialHome = {
   readConfiguration(): Promise<{ readonly text: string | undefined }>;
 };
 
-/** Serializes the conditional writes of every store over one home's secrets, whichever store made them. */
-const writeQueues = new WeakMap<object, Promise<unknown>>();
+/**
+ * Runs the work it is given one piece at a time, in order. A failed piece does not stall the ones
+ * queued behind it.
+ */
+export type WriteSerializer = <Result>(work: () => Promise<Result>) => Promise<Result>;
+
+/**
+ * A new {@link WriteSerializer}. A host creates exactly one per open home and passes it to every
+ * {@link createBungalowRecordStore} over that home: two serializers do not exclude each other, so
+ * the object identity of the home, or of a wrapper around it, is never what keeps writers apart.
+ */
+export function createWriteSerializer(): WriteSerializer {
+  let tail: Promise<unknown> = Promise.resolve();
+  return (work) => {
+    const turn = tail.then(work);
+    tail = turn.catch(() => undefined);
+    return turn;
+  };
+}
 
 /**
  * The record store over a home's deployment secrets, one secret file per record.
  *
- * It is `writable` and `versioned` only for a local home on a personal machine whose deployment
- * secrets can be written. A write there compares the revision of the stored text with the expected
- * one and replaces it inside one critical section shared by every store over the same handle, and
- * the home's exclusive lock means no other process holds a writable handle to the same root, so two
- * writers on one revision cannot both commit. A remote home, a read-only handle and a home that is
- * not on a personal machine are neither: reads work, and a write is refused by the store before any
- * mutation. A host whose deployment secrets are shared outside the home's lock supplies its own
- * {@link SealedRecordStore} with a conditional write instead.
+ * It is `writable` when the home is local, on a personal machine, with deployment secrets that can
+ * be written. It is `versioned` only when the host also injects the `serializer` that keeps this
+ * process's conditional writes apart: a write compares the revision of the stored text with the
+ * expected one and replaces it inside the serializer's turn, and the home's exclusive lock means no
+ * other process holds a writable handle to the same root, so two writers on one revision cannot
+ * both commit. Without a serializer, on a remote home, on a read-only handle or on a home that is
+ * not on a personal machine, the store is not versioned: reads work, and the credential store
+ * refuses a write before any mutation. A host whose deployment secrets are shared outside the home's
+ * lock supplies its own {@link SealedRecordStore} with a conditional write instead.
  */
-export function createBungalowRecordStore(home: BungalowCredentialHome): SealedRecordStore {
+export function createBungalowRecordStore(
+  home: BungalowCredentialHome,
+  options: { readonly serializer?: WriteSerializer } = {},
+): SealedRecordStore {
   const secrets = home.deploymentSecrets;
-  const guaranteed = home.mode === 'local' && home.capabilities.personalMachine && secrets.writable;
+  const serializer = options.serializer;
+  const writable = home.mode === 'local' && home.capabilities.personalMachine && secrets.writable;
+  const versioned = writable && typeof serializer === 'function';
 
   async function current(name: string) {
     const text = await secrets.read(name);
@@ -53,26 +76,20 @@ export function createBungalowRecordStore(home: BungalowCredentialHome): SealedR
   }
 
   return {
-    writable: guaranteed,
-    versioned: guaranteed,
+    writable,
+    versioned,
     read: current,
-    async write(name, text, expectedRevision) {
+    write(name, text, expectedRevision) {
       // The credential store refuses first; a direct caller must not read this as a lost race.
-      if (!guaranteed) throw new Error('This home cannot commit a conditional write.');
-      const previous = writeQueues.get(secrets) ?? Promise.resolve();
-      const turn = previous.then(async () => {
+      if (!versioned || serializer === undefined)
+        return Promise.reject(new Error('This home cannot commit a conditional write.'));
+      return serializer(async () => {
         const stored = await current(name);
         if ((stored === undefined ? null : stored.revision) !== expectedRevision)
           return { outcome: 'conflict' } as const;
         await secrets.write(name, text);
         return { outcome: 'committed', revision: textRevision(text) } as const;
       });
-      // A failed write must not stall the writes queued behind it.
-      writeQueues.set(
-        secrets,
-        turn.catch(() => undefined),
-      );
-      return turn;
     },
   };
 }

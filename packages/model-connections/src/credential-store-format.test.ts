@@ -4,6 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   credentialSecretName,
   legacySecretName,
+  MAXIMUM_RECORD_CHARACTERS,
   openLegacyRecord,
   openRecord,
   parseCredentialKey,
@@ -178,25 +179,34 @@ describe('the version 2 record', () => {
     });
   });
 
-  test('reads own properties only: an inherited or __proto__ field never stands in for one', async () => {
+  test('a __proto__ key in the text is an extra own property, never a prototype', async () => {
     const keys = { current: await generateEncryptionKey() };
     const text = await sealRecord(binding, '{"token":"x"}', keys);
-    const record = JSON.parse(text) as Record<string, unknown>;
-    // `__proto__` as a JSON key is an own property of the parsed object, so it is an extra field.
     const polluted = text.replace(
       '{"format"',
       '{"__proto__":{"format":"sealed-credential"},"format"',
     );
-    const withoutSealed = JSON.stringify({
-      format: record['format'],
-      version: 2,
-      binding,
-      __proto__: { sealed: record['sealed'] },
-    });
 
+    expect(polluted).not.toBe(text);
     expect(parseRecord(polluted, binding)).toEqual({ ok: false, reason: 'malformed' });
-    expect(parseRecord(withoutSealed, binding)).toEqual({ ok: false, reason: 'malformed' });
-    expect(({} as Record<string, unknown>)['format']).toBeUndefined();
+    expect(await openRecord(polluted, binding, keys)).toBeUndefined();
+  });
+
+  test('text over the size cap is malformed before it is parsed', async () => {
+    const keys = { current: await generateEncryptionKey() };
+    const text = await sealRecord(binding, '{"token":"x"}', keys);
+    // Padding after the closing brace: valid JSON up to the cap, so only the cap can refuse it.
+    const padded = `${text}${' '.repeat(MAXIMUM_RECORD_CHARACTERS)}`;
+
+    expect(parseRecord(text, binding).ok).toBe(true);
+    expect(parseRecord(padded, binding)).toEqual({ ok: false, reason: 'malformed' });
+    expect(await openRecord(padded, binding, keys)).toBeUndefined();
+    const legacyKeys = await oldFixtureKeys();
+    const legacyPadded = `${OLD_FIXTURE.text}${' '.repeat(MAXIMUM_RECORD_CHARACTERS)}`;
+    expect(
+      await openLegacyRecord(OLD_FIXTURE.text, OLD_FIXTURE.legacyKey, legacyKeys),
+    ).toBeDefined();
+    expect(await openLegacyRecord(legacyPadded, OLD_FIXTURE.legacyKey, legacyKeys)).toBeUndefined();
   });
 
   test('a plaintext that is not the exact envelope is unreadable', async () => {

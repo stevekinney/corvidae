@@ -123,7 +123,7 @@ The format is persisted, so it is versioned and strict. A record is the JSON tex
 
 `records` is a `SealedRecordStore`: `read(name)`, a conditional `write(name, text, expectedRevision)` that returns `committed` or `conflict`, and two booleans. `writable` says whether it can write at all, and `versioned` says the write is conditional on a revision the store itself assigned. The credential store keeps no flag of its own about authorization: the record store decides every race. `write` refuses before it reads, seals or calls the store, with `CredentialStoreError` code `read-only` or `unversioned`, unless both are true, and a read still works. Two writers holding one revision cannot both commit, a write from a stale revision never replaces a newer record, and a tombstone written with `write` wins over a renewal that read before it. Errors carry a fixed message and a `code`, never a key, a value or a stored text.
 
-`createBungalowRecordStore(home)` is the record store over an open home's deployment secrets, one file per record. It is `writable` and `versioned` only for a local home on a personal machine whose secrets can be written. A remote home, a read-only handle (`access: 'read'`) and a shared-machine home are neither. For the local home, the conditional write is one critical section shared by every store over the same handle, and the home's exclusive lock keeps any other process from holding a writable handle to the root. A host whose secrets are shared outside that lock passes its own `SealedRecordStore` instead. `BungalowCredentialHome` is the structural subset of an open `Bungalow` the adapters read.
+`createBungalowRecordStore(home, { serializer? })` is the record store over an open home's deployment secrets, one file per record. It is `writable` for a local home on a personal machine whose secrets can be written, and `versioned` only when the host also injects the `serializer`: a `WriteSerializer` that runs one conditional write at a time. The host creates exactly one with `createWriteSerializer()` per open home and passes it to every record store over that home, because two serializers do not exclude each other and no object identity, of the home or of a wrapper around it, is what keeps writers apart. A write compares the revision of the stored text with the expected one and replaces it inside the serializer's turn, and the home's exclusive lock keeps any other process from holding a writable handle to the root. Without a serializer, on a remote home, on a read-only handle (`access: 'read'`) and on a shared-machine home, the store is not versioned, so the credential store refuses every write before any mutation (`unversioned`, or `read-only` where it cannot write at all). A host whose secrets are shared outside that lock passes its own `SealedRecordStore` instead. `BungalowCredentialHome` is the structural subset of an open `Bungalow` the adapters read.
 
 ```ts
 import { createOutboundCredentials } from '@lostgradient/credentials/outbound';
@@ -131,6 +131,7 @@ import {
   createBungalowLegacyReader,
   createBungalowRecordStore,
   createSealedCredentialStore,
+  createWriteSerializer,
   type BungalowCredentialHome,
   type CredentialKeys,
 } from '@lostgradient/model-connections/credential-store';
@@ -139,12 +140,27 @@ declare const home: BungalowCredentialHome & { readonly workspaceId: string };
 declare const keys: CredentialKeys;
 declare const ownerId: string;
 
+// One serializer per open home, shared by every record store over it.
+const serializer = createWriteSerializer();
+
 const store = createSealedCredentialStore({
-  records: createBungalowRecordStore(home),
+  records: createBungalowRecordStore(home, { serializer }),
   keys,
   workspaceId: home.workspaceId,
   // Only for an existing single-user home: see the next section.
-  legacy: createBungalowLegacyReader(home, { ownerId, keyFor: () => 'chatgpt-account' }),
+  legacy: createBungalowLegacyReader(home, {
+    ownerId,
+    keyFor: () => 'chatgpt-account',
+    // The old value is the sign-in package's own state, not an outbound record.
+    translate: (value) => {
+      const old = value as { accessToken: string; refreshToken: string };
+      return {
+        version: 1,
+        state: 'active',
+        material: { secret: old.accessToken, refreshSecret: old.refreshToken },
+      };
+    },
+  }),
 });
 
 const outbound = createOutboundCredentials({
@@ -157,7 +173,9 @@ const outbound = createOutboundCredentials({
 
 An existing home holds the application's older ChatGPT records: version 1, `{ version, key, sealed }`, under the secret `chatgpt-sign-in-<sha256 hex of the store key>`, bound by the home's `secretBindings` configuration or left as a file in `secrets/`. They name no owner or workspace. `legacy` lets the store read them, and only for the one trusted installation: the lookup happens only for a key in the store's own `workspaceId` whose `ownerId` is the `legacy.ownerId` the host names, and for no other owner the legacy source is never read. A key that `keyFor` does not map reads nothing. `createBungalowLegacyReader(home, { ownerId, keyFor, translate? })` builds a `LegacyCredentialAccess` over an open home; it reads through the home's own secret provider and never writes. `openLegacyRecord(text, legacyKey, keys)` is its strict parser.
 
-Opening an old record needs no new sign-in and rewrites nothing. It reads as `{ value, revision: 'legacy:<sha256 of the old text>' }`. The first `write` that names that revision, checked against the old text again, creates a new record by an absence-conditional write and leaves the old secret untouched. From then on a connection with a record of its own, including a sign-out tombstone, never falls back to the old one, so neither a restart nor a stale renewal brings an old record back. A create that expects no record loses to an old record that exists. `translate(value, binding)` maps the old store's value to the value the new store returns; it defaults to the value itself.
+Opening an old record needs no new sign-in and rewrites nothing. It reads as `{ value, revision: 'legacy:<sha256 of the old text>' }`. The first `write` that names that revision, checked against the old text again, creates a new record by an absence-conditional write and leaves the old secret untouched. From then on a connection with a record of its own, including a sign-out tombstone, never falls back to the old one, so neither a restart nor a stale renewal brings an old record back. A create that expects no record loses to an old record that exists. `translate(value, binding)` maps the old store's value to the value the new store returns; it defaults to the value itself, and returning `undefined` makes the old record read as unreadable (`value: null`). The old value is the sign-in package's own state, not an outbound record, so a host that composes `legacy` with `createOutboundCredentials` supplies a `translate` to the outbound record shape, as the example above does. Without one, the outbound service reads the old value as not found, which is a new sign-in. The tests run an old fixture through the outbound service with a `translate`: a fresh token is used with no write, and an expired one renews once, leaves the old secret alone, and the renewal survives a reopen.
+
+The legacy parser is stricter than the application's: it requires exactly the properties the application writes (`version`, `key` and `sealed`, then `key` and `value` inside the seal). The application's store is the only writer of that format, and its history holds no earlier shape. The first write over an old record is not atomic with the check of the old text, because the old store is not a writer this package fences: it assumes the application's own store no longer writes for that owner, which holds until an application adopts this entry and stops writing the old secrets.
 
 The older store's format is pinned by one synthetic fixture (`OLD_FIXTURE` in `credential-store.test-support.ts`), read here and by `applications/interborough/src/host/chatgpt-credential-store-fixture.test.ts` through the real application store.
 

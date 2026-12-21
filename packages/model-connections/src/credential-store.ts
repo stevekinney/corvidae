@@ -33,7 +33,9 @@ import {
 export {
   createBungalowLegacyReader,
   createBungalowRecordStore,
+  createWriteSerializer,
   type BungalowCredentialHome,
+  type WriteSerializer,
 } from './credential-store-bungalow.ts';
 export {
   credentialSecretName,
