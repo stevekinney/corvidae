@@ -39,16 +39,16 @@ async function failedGeneration() {
 }
 
 const failure = await failedGeneration();
-async function successfulGeneration() {
+async function successfulGeneration(names: string[]) {
   const root = await mkdtemp(join(tmpdir(), 'metadata-workers-success-'));
   try {
     const components = [];
-    for (const name of ['alpha', 'beta']) {
+    for (const name of names) {
       const directory = join(root, name);
       await mkdir(directory, { recursive: true });
       await writeFile(
         join(directory, `${name}.types.ts`),
-        `export interface ${name === 'alpha' ? 'Alpha' : 'Beta'}Props { label: string }`,
+        `export interface ${name[0]!.toUpperCase() + name.slice(1)}Props { label: string }`,
       );
       components.push({ directory, name });
     }
@@ -68,7 +68,9 @@ async function successfulGeneration() {
     await rm(root, { recursive: true, force: true });
   }
 }
-const success = await successfulGeneration();
+const singleton = await successfulGeneration(['alpha']);
+const success = await successfulGeneration(['alpha', 'beta']);
+const odd = await successfulGeneration(['alpha', 'beta', 'gamma']);
 /** Two real workers each return well over a megabyte, which a piped stdout lost in CI. */
 async function largeGeneration() {
   const root = await mkdtemp(join(tmpdir(), 'metadata-workers-large-'));
@@ -173,6 +175,16 @@ test('two real workers return the complete component set in order', () => {
     'alpha',
     'beta',
   ]);
+});
+test('singleton and uneven batches return the complete set in order', () => {
+  for (const [result, names] of [
+    [singleton, ['alpha']],
+    [odd, ['alpha', 'beta', 'gamma']],
+  ] as const) {
+    expect(result.exit).toBe(0);
+    expect(result.stderr).toBe('');
+    expect((JSON.parse(result.stdout) as Array<{ name: string }>).map(({ name }) => name)).toEqual(names);
+  }
 });
 test('two real workers return a multi-megabyte payload intact', () => {
   expect(large.stderr).toBe('');
