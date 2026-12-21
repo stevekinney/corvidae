@@ -64,9 +64,9 @@ let temporary: string;
 let releaseSlow: (() => void) | undefined;
 let requests: string[] = [];
 beforeAll(async () => {
-  temporary = await mkdtemp(
-    join(process.cwd(), ".velveteen/build/client-test-"),
-  );
+  const parent = join(process.cwd(), ".velveteen/build");
+  await mkdir(parent, { recursive: true });
+  temporary = await mkdtemp(join(parent, "client-test-"));
   await mkdir(join(temporary, "src"), { recursive: true });
   await Bun.write(
     join(temporary, "src/Page.svelte"),
@@ -156,7 +156,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
   server?.stop();
-  await rm(temporary, { recursive: true, force: true });
+  if (temporary) await rm(temporary, { recursive: true, force: true });
 });
 
 test("commits streamed navigation before settlement", async () => {
