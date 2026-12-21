@@ -1,0 +1,74 @@
+{
+  "issue": "COR-3317_COR-3318_COR-3319_COR-3328",
+  "branch": "steve/chef-chat-stopped-codex-captures",
+  "checkedAt": "ec0a959824104b5219d9e01c29469a3a13798c22",
+  "briefVersion": "110a9ec59d15",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-3317/AC1",
+      "status": "met-on-branch",
+      "evidence": "container-query stack in chat-conversation.svelte; asserted at 375 and 320 in chat-tool-call-turn.spec.ts (not run here)"
+    },
+    {
+      "id": "COR-3317/AC2",
+      "status": "met-on-branch",
+      "evidence": "wide layout CSS unchanged"
+    },
+    {
+      "id": "COR-3317/AC3",
+      "status": "met-on-branch",
+      "evidence": "expectStoppedNoticeLayout; not run against main here"
+    },
+    {
+      "id": "COR-3317/AC4",
+      "status": "not-met",
+      "evidence": "needs design-review comparison on CI"
+    },
+    {
+      "id": "COR-3318/AC1",
+      "status": "met-on-branch",
+      "evidence": "outlet overflow-y:auto plus ::after spacer is scrollable; scrollIntoView on the last row scrolls it (artifact 50135669488 shows the whole page shifted)"
+    },
+    {
+      "id": "COR-3318/AC2",
+      "status": "met-on-branch",
+      "evidence": "overflow:clip on the chat panes outlet; asserted in spec"
+    },
+    {
+      "id": "COR-3318/AC3",
+      "status": "met-on-branch",
+      "evidence": "header against topbar assertion"
+    },
+    {
+      "id": "COR-3318/AC4",
+      "status": "not-met",
+      "evidence": "needs comparison on CI"
+    },
+    {
+      "id": "COR-3319/AC1",
+      "status": "not-met",
+      "evidence": "date and clock time pinned and folder fixed; real elapsed time between frames still varies (a held clock would stall leases)"
+    },
+    {
+      "id": "COR-3319/AC2",
+      "status": "not-met",
+      "evidence": "needs same-revision comparisons"
+    },
+    {
+      "id": "COR-3319/AC3",
+      "status": "met-on-branch",
+      "evidence": "tests/capture-host-clock.test.ts passes"
+    },
+    {
+      "id": "COR-3328/AC1",
+      "status": "not-met",
+      "evidence": "cause undetermined"
+    },
+    {
+      "id": "COR-3328/AC2",
+      "status": "not-met",
+      "evidence": "predicate now reports geometry; fix awaits the capture result"
+    }
+  ]
+}
