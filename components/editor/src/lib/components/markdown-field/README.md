@@ -38,15 +38,16 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns the Milkdown
 | `aria-describedby` | `string` \| `null` | no | — | Id list of elements that describe the field, added after the description and error. |
 | `class` | `string` | no | — | Extra class names merged with `.cinder-markdown-field`. |
 | `description` | `string` | no | — | Helper text displayed below the editor; wired via `aria-describedby`. |
-| `disabled` | `boolean` | no | — | Disables the field: the surface is read-only and the value is not submitted. |
+| `disabled` | `boolean` | no | — | Disables the field: the surface is read-only, nothing is submitted and nothing is required. |
 | `error` | `string` | no | — | Validation error message; sets `aria-invalid="true"` and `aria-describedby`. |
+| `form` | `string` | no | — | Id of the form the value submits with, when the field is not inside it. |
 | `id` | `string` | yes | — | Unique identifier — required for label association and ARIA wiring. |
 | `label` | `string` | no | — | Visible label. It is also the accessible name of the editable surface. |
 | `name` | `string` | no | — | Form field name. The Markdown submits with a native form under this name. |
 | `optional` | `boolean` | no | — | Appends "Optional" to the visible label. Do not combine with `required`; required wins. |
 | `placeholder` | `string` | no | — | Hint text shown while the field is empty. |
 | `readonly` | `boolean` | no | — | Makes the surface read-only. The formatting toolbar is hidden with it. |
-| `required` | `boolean` | no | — | Marks the field as required: `aria-required` on the surface and a required marker on the label. |
+| `required` | `boolean` | no | — | Marks the field as required: an empty field blocks its form's submission, as a `textarea` does. |
 | `toolbarVisible` | `boolean` | no | — | Whether the formatting toolbar shows. Bindable. Defaults to `true`. |
 | `value` | `string` | no | — | Bound Markdown source. Rich-text edits write Markdown here, and setting it renders it formatted. |
 | `onValueChange` | `(opaque)` | no | — | Called with the Markdown after each rich-text edit settles. Not expressible in JSON Schema; see the component types for the signature. |
@@ -55,11 +56,21 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns the Milkdown
 
 ## Value and forms
 
-`value` is the Markdown source and is bindable. Rich-text edits produce Markdown, and setting `value` renders it formatted; the editor normalises the Markdown it writes back (for example, it writes `_` for italics and `*` for bullet list items). A change reaches `value` shortly after the person stops typing.
+`value` is the Markdown source and is bindable. Rich-text edits produce Markdown, and setting `value` renders it formatted. A `value` the person has not edited is left exactly as it was given. Once they edit, the editor writes Markdown in its own spelling (for example `*` for new italics and bullet list items), and the change reaches `value` shortly after they stop typing.
 
-Pass `name` and the Markdown submits with a native form under that name. The field renders no control for it: it adds the current Markdown to the form's data through the form's `formdata` event, which fires whenever the browser builds that data (a submit, or `new FormData(form)`). A form that submits inside the typing delay therefore still receives the live document. A `disabled` field does not submit.
+Pass `name` and the Markdown submits with a native form under that name, through a hidden input, so it behaves as a `textarea` does:
 
-Inside a `FormField` the field reads its label, description, error, `required` and `disabled` state from the surrounding field, the same way `Textarea` does. `required` marks the surface with `aria-required`; it does not run native constraint validation, because a rich-text surface is not a form control the browser validates.
+- A form saved without touching the field submits `value` byte for byte.
+- An edit is in the form's data as soon as it is made, before `value` and `onValueChange` report it.
+- The `form` attribute ties the field to a form it is not inside.
+- A `disabled` field, or one in a disabled `fieldset`, is omitted and its surface cannot be edited. A `readonly` field submits.
+- Another control with the same `name` keeps its own entry.
+- Before the field hydrates, the server's markup submits the rendered `value`.
+- A form reset returns the value and the surface to the value the field mounted with.
+
+A `required` field that is empty blocks its form: `checkValidity()` returns `false`, a submit does not go through, a message appears under the editor and focus moves to the editing surface. Empty means the submitted value is the empty string, which is what an untouched `''` or a surface with nothing in it gives; as with a `textarea`, a `value` of whitespace only is not empty. A `disabled` or `readonly` field does not block, and `novalidate` and `formnovalidate` skip the check. A reset clears the message.
+
+Inside a `FormField` the field reads its label, description, error, `required` and `disabled` state from the surrounding field, the same way `Textarea` does. Clicking the label focuses the surface.
 
 ## The formatting toolbar
 

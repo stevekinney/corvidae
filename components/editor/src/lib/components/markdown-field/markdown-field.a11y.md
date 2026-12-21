@@ -12,11 +12,13 @@ Nearest neighbours: `Textarea`, `MarkdownEditor` and `Toolbar`. Textarea edits r
 
 ## Label and description
 
-A `contenteditable` cannot be named by `<label for>`, so the visible label is drawn as a caption and the editing surface points `aria-labelledby` at it. Inside a `FormField` the surface points at the field's label. The `label` prop is also the surface's `aria-label` fallback. `description` and `error` are wired into `aria-describedby`, and an error sets `aria-invalid="true"`, as Textarea does. `required` sets `aria-required="true"`.
+A `contenteditable` cannot be named by `<label for>`, so the visible label is drawn as a caption and the editing surface points `aria-labelledby` at it. Inside a `FormField` the surface points at the field's label. The `label` prop is also the surface's `aria-label` fallback. `description` and `error` are wired into `aria-describedby`, and an error sets `aria-invalid="true"`, as Textarea does. `required` sets `aria-required="true"`. Clicking the label focuses the editing surface.
+
+When a form refuses an empty required field, a message appears under the editor in a polite live region, the surface gets `aria-invalid="true"` with the message in `aria-describedby`, and focus moves to the surface. The proxy input that takes part in validation is `aria-hidden` and out of the Tab order.
 
 ## Keyboard and focus
 
-- Tab moves from the toggle button to the toolbar (a single Tab stop) and then into the editing surface.
+- Tab moves from the toggle button to the toolbar (a single Tab stop), then to the `MarkdownEditor` host and then into the editing surface. The host (`role="application"`, `tabindex="0"`) and the surface (`role="textbox"`) carry the same name, so the editor is two consecutive Tab stops. That is `MarkdownEditor`'s markup, shared with every host of it.
 - The toolbar's commands and their shortcuts (bold, italic, link, list) act on the selection in the surface.
 - The toggle button is a normal button: Enter or Space hides or shows the toolbar. Hiding it while focus is on the toggle leaves focus on the toggle.
 
@@ -24,12 +26,12 @@ A `contenteditable` cannot be named by `<label for>`, so the visible label is dr
 
 - The editing surface has `role="textbox"`, `aria-multiline="true"` and the field's label as its accessible name.
 - The toggle button is named "Hide formatting" while the toolbar shows and "Show formatting" while it is hidden, and exposes `aria-pressed` (true while the toolbar shows).
-- `readonly` and `disabled` make the surface read-only, hide the toolbar and the toggle, and `disabled` also sets `aria-disabled="true"` and stops the value submitting.
-- The value submits through the form's `formdata` event, so the field renders no extra control for it.
+- `readonly` and `disabled` make the surface read-only, hide the toolbar and the toggle. `disabled`, or a disabled `fieldset`, also sets `aria-disabled="true"` and stops the value submitting.
+- The value submits through a hidden input, which assistive technology does not see.
 
 ## Verification
 
-- Tab through the field and confirm the order: toggle button, toolbar, editing surface.
+- Tab through the field and confirm the order: toggle button, toolbar, editor host, editing surface.
 - With a screen reader, focus the surface and confirm it is announced as a multi-line text box named by the label, with the description and error read after it.
 - Apply bold, a link and a list by keyboard only and confirm the result is announced as formatted text.
 - Hide the toolbar, then show it again from the toggle, and confirm the toggle's state is announced.
