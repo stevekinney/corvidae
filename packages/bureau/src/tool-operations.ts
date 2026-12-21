@@ -24,25 +24,39 @@ const reviewedLayerMarker = Symbol('reviewed-tool-layer');
 
 /** Domain-owned durable intents. Admission must be idempotent for a run and command. */
 export interface ReviewedToolIntents {
+  /** Admit or recover the durable intent for this run and command. */
   prepare(input: {
     runId: string;
     commandId: string;
     arguments: Record<string, unknown>;
   }): Promise<Record<string, unknown>>;
+  /** Read a run's intent for the requesting principal. */
   readRun(input: { runId: string; principal: Principal }): Promise<unknown>;
+  /** Read an intent by domain identifier for the requesting principal. */
   read(input: { identifier: string; principal: Principal }): Promise<unknown>;
+  /** Project the public effect of a pending tool review. */
   effect(review: PendingToolApprovalReview): Promise<unknown>;
 }
 
+/** A pinned tool and its operation names, schemas, intents, and access policy. */
 export interface ReviewedToolSelection {
+  /** Name of the selected toolbox tool. */
   readonly tool: string;
+  /** Agent name used for the reviewed run. */
   readonly agent: string;
+  /** Operation name for submitting a request. */
   readonly request: string;
+  /** Operation name for reading the intent. */
   readonly get: string;
+  /** Argument field containing the domain intent identifier. */
   readonly intentId: string;
+  /** Schema for the tool's output. */
   readonly outputSchema: z.ZodObject;
+  /** Schema for the public review effect. */
   readonly effectSchema: z.ZodObject;
+  /** Durable intent operations owned by the domain. */
   readonly intents: ReviewedToolIntents;
+  /** Scope and principal checks for requests and review decisions. */
   readonly access: {
     readonly allowOtherOwners?: boolean;
     readonly recover?: (
@@ -59,6 +73,7 @@ export interface ReviewedToolSelection {
       principal: Principal,
     ) => boolean | Promise<boolean>;
   };
+  /** Whether the operations may be exposed through MCP. */
   readonly mcpExposable: boolean;
 }
 

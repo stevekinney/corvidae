@@ -202,6 +202,7 @@ export interface SupportReport {
   storageAdapter: string | null;
   /** The matching registry row's id. */
   configuration: string;
+  /** Support verdict for the selected configuration. */
   status: 'Supported' | 'Experimental' | 'Not claimed';
   /** The test files that are the row's evidence. */
   gates: string[];

@@ -49,6 +49,7 @@ export type MeterRemainder = {
 // fallback) rather than discarding them. See meter.svelte for the resolution.
 /** Consumer-owned sample source. Values use the same unit as min and max. */
 export type MeterLevel = {
+  /** Subscribe to samples and return a function that ends the subscription. */
   subscribe: (report: (value: number) => void) => () => void;
   /** Duration to retain a peak before accepting a lower sample. Default 1000 ms. */
   peakHoldMilliseconds?: number;
@@ -60,6 +61,7 @@ export type MeterLevel = {
   formatValue?: (value: number) => string;
 };
 
+/** Properties for a labeled measurement and its optional sampled level. */
 export type MeterProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
   /** Opt-in sampled level mode. Overrides value, verdict and segments. No subscription runs during SSR. */
   level?: MeterLevel;

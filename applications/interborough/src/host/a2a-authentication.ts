@@ -7,7 +7,9 @@ import { PUBLIC_A2A_PATH_PREFIX, PUBLIC_ASSETS_PATH_PREFIX, rawPathOf } from './
 /** Keep obsolete deployment credentials outside ordinary secret management. */
 export const A2A_API_KEY_SECRET_KEY = 'a2a-api-key';
 
+/** Subject of authenticated A2A requests. */
 export const A2A_SUBJECT = 'a2a';
+/** Asset scopes for the A2A service. */
 export const A2A_SCOPES = ['bureau.assets:read', 'bureau.assets:write'] as const;
 
 type A2aKeys = {
@@ -15,6 +17,7 @@ type A2aKeys = {
   verify(presented: string): Promise<ApiKeyAuthority | null>;
 };
 
+/** Resolve A2A exposure from issued keys and the public origin. */
 export async function resolveA2aExposure(
   keys: A2aKeys,
   publicOrigin: URL | undefined,
