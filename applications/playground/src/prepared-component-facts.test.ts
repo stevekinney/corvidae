@@ -7,7 +7,9 @@ import {
   affectedVariableOwners,
   classifyComponentChanges,
   componentDependencyIndex,
+  jsonTypeSurface,
   readPreparedComponentFacts,
+  tokenTypeInputs,
 } from './prepared-component-facts.ts';
 
 const scratch = resolve(import.meta.dir, '../../../tmp/chef/cinder-g');
@@ -31,6 +33,40 @@ test('selects only components whose own CSS changed without selecting type analy
   const change = classifyComponentChanges(new Set([css]), false, new Map(), []);
   expect(change.owners.size).toBe(0);
   expect(change.unknown).toBe(false);
+});
+
+test('token value edits keep the JSON type surface, while shape changes and mixed type edits select owners', () => {
+  const token = join(root, 'foundation.tokens.json');
+  const type = join(root, 'button.types.ts');
+  const index = new Map([
+    [token, new Set(['chat', 'terminal'])],
+    [type, new Set(['button'])],
+  ]);
+  const old = jsonTypeSurface({ space: { $value: { value: 0.125, unit: 'rem' } } });
+  const valueOnly = jsonTypeSurface({ space: { $value: { value: 0.126, unit: 'rem' } } });
+  const changedShape = jsonTypeSurface({ space: { $value: { value: '0.126', unit: 'rem' } } });
+  const previous = new Map([[token, old]]);
+  const unchanged = tokenTypeInputs(
+    new Set([token]),
+    index,
+    previous,
+    new Map([[token, valueOnly]]),
+  );
+  expect(unchanged.size).toBe(0);
+  const mixed = classifyComponentChanges(new Set([type, ...unchanged]), false, index, []);
+  expect(mixed.owners).toEqual(new Set(['button']));
+  const changed = tokenTypeInputs(
+    new Set([token]),
+    index,
+    previous,
+    new Map([[token, changedShape]]),
+  );
+  expect(classifyComponentChanges(changed, false, index, []).owners).toEqual(
+    new Set(['chat', 'terminal']),
+  );
+  expect(
+    tokenTypeInputs(new Set([token]), index, new Map(), new Map([[token, valueOnly]])),
+  ).toEqual(new Set([token]));
 });
 
 test('keeps atomic example saves and helper changes out of component type analysis', () => {

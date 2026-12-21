@@ -59,6 +59,40 @@ export type ComponentChange = {
   unknown: boolean;
 };
 
+/** JSON imports widen scalar values; preserve keys, kinds and array structure conservatively. */
+export function jsonTypeSurface(value: unknown): string {
+  function shapeOf(entry: unknown): unknown {
+    if (entry === null) return 'null';
+    if (Array.isArray(entry)) return ['array', entry.map(shapeOf)];
+    if (typeof entry === 'object') {
+      return [
+        'object',
+        Object.keys(entry)
+          .toSorted()
+          .map((key) => [key, shapeOf(Reflect.get(entry, key))]),
+      ];
+    }
+    return typeof entry;
+  }
+  return JSON.stringify(shapeOf(value));
+}
+
+/** Unknown or changed JSON shapes retain their recorded reverse dependents. */
+export function tokenTypeInputs(
+  paths: ReadonlySet<string>,
+  index: ReadonlyMap<string, ReadonlySet<string>>,
+  previous: ReadonlyMap<string, string>,
+  current: ReadonlyMap<string, string>,
+): Set<string> {
+  return new Set(
+    [...paths].filter(
+      (path) =>
+        index.has(path) &&
+        (!previous.has(path) || !current.has(path) || previous.get(path) !== current.get(path)),
+    ),
+  );
+}
+
 /** Variable generation reads CSS files directly inside a component's source directory. */
 export function affectedVariableOwners(
   definitions: readonly DiscoveredComponent[],

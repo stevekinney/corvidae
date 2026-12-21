@@ -93,7 +93,9 @@ import {
   affectedVariableOwners,
   classifyComponentChanges,
   componentDependencyIndex,
+  jsonTypeSurface,
   readPreparedComponentFacts,
+  tokenTypeInputs,
 } from './prepared-component-facts.ts';
 import { getRebuildGeneration } from './rebuild-generation.ts';
 import { FAVICON_HREF, PRE_PAINT_THEME_SCRIPT, escapeHtml } from './render-shell.ts';
@@ -139,6 +141,7 @@ const liveExampleMetadata = new Map<
   Awaited<ReturnType<typeof loadExampleMetadataUncached>>
 >();
 let dependencyIndex: Map<string, Set<string>> | null = null;
+let tokenTypeSurfaces = new Map<string, string>();
 let refreshQueue: Promise<void> = Promise.resolve();
 let viewEpoch = 0;
 
@@ -185,44 +188,64 @@ function refreshChangedViews(
     performRefreshChangedViews(change, generation, epoch, requiresDocumentBuild),
   );
   refreshQueue = refresh.then(
-    () => {},
-    () => {},
+    () => undefined,
+    () => undefined,
   );
   return refresh;
 }
 
-async function performRefreshChangedViews(
-  change: { paths: ReadonlySet<string>; unknown: boolean },
-  generation: number,
-  epoch: number,
-  requiresDocumentBuild: boolean,
+async function changedTokenSurfaces(
+  paths: ReadonlySet<string>,
+  index: ReadonlyMap<string, ReadonlySet<string>>,
 ) {
-  let definitions = await discoverComponentDefinitions();
-  dependencyIndex ??= await componentDependencyIndex(definitions, REPOSITORY_ROOT);
-  const sources = [...new Set(definitions.map((definition) => definition.source))];
-  const roots = [...new Set(sources.flatMap((source) => source.exampleRoots()))];
-  const tokenChanged = [...change.paths].some(isTokenSource);
-  const guidanceChanged = [...change.paths].some(isGuidanceSource);
-  const decisionsChanged = [...change.paths].some(isDecisionsSource);
-  const analysisPaths = new Set(
-    [...change.paths].filter(
-      (path) =>
-        !isGuidanceSource(path) &&
-        !isDecisionsSource(path) &&
-        (!isTokenSource(path) || dependencyIndex!.has(path)),
-    ),
+  const next = new Map(tokenTypeSurfaces);
+  for (const path of paths) {
+    if (!index.has(path)) continue;
+    const file = Bun.file(path);
+    if (await file.exists()) next.set(path, jsonTypeSurface(await file.json()));
+    else next.delete(path);
+  }
+  return { next, changed: tokenTypeInputs(paths, index, tokenTypeSurfaces, next) };
+}
+
+function hasStructuralChange(
+  paths: ReadonlySet<string>,
+  index: ReadonlyMap<string, ReadonlySet<string>>,
+  roots: readonly string[],
+): boolean {
+  return [...paths].some(
+    (path) =>
+      path.endsWith('.meta.json') ||
+      path.endsWith('/package.json') ||
+      (path.endsWith('.svelte') &&
+        (!index.has(path) || !existsSync(path)) &&
+        roots.some((root) => {
+          const parts = relative(root, path).split(sep);
+          return parts.length === 2 && parts[0] !== '..' && basename(path) === `${parts[0]}.svelte`;
+        })),
   );
-  const affected = classifyComponentChanges(analysisPaths, change.unknown, dependencyIndex, roots);
-  if (guidanceChanged) {
+}
+
+async function validateChangedSources(paths: ReadonlySet<string>): Promise<void> {
+  if ([...paths].some(isGuidanceSource)) {
     const { buildGuidance } =
       await import('@lostgradient/component-tooling/scripts/generate-guidance.ts');
     buildGuidance(CINDER_COMPONENT_SOURCE.packageRoot);
   }
-  if (decisionsChanged) {
+  if ([...paths].some(isDecisionsSource)) {
     const { readDecisionsLedger } =
       await import('@lostgradient/component-tooling/scripts/lib/decisions-ledger.ts');
     readDecisionsLedger(REPOSITORY_ROOT);
   }
+  const syntaxChecker = new Bun.Transpiler({ loader: 'ts' });
+  for (const path of paths) {
+    if (!path.endsWith('.ts')) continue;
+    const file = Bun.file(path);
+    if (await file.exists()) syntaxChecker.transformSync(await file.text());
+  }
+}
+
+async function prepareTokenCandidate(tokenChanged: boolean, generation: number) {
   let generated = new Map(liveGeneratedFiles);
   let shippedThemeValues = liveShippedThemeValues;
   const registryPath = join(
@@ -248,19 +271,40 @@ async function performRefreshChangedViews(
       if (previous.get(owner) !== next.get(owner)) changedTokenOwners.add(owner);
     }
   }
+  return { generated, shippedThemeValues, registryOverride, changedTokenOwners };
+}
+
+async function performRefreshChangedViews(
+  change: { paths: ReadonlySet<string>; unknown: boolean },
+  generation: number,
+  epoch: number,
+  requiresDocumentBuild: boolean,
+) {
+  let definitions = await discoverComponentDefinitions();
+  dependencyIndex ??= await componentDependencyIndex(definitions, REPOSITORY_ROOT);
+  const sources = [...new Set(definitions.map((definition) => definition.source))];
+  const roots = [...new Set(sources.flatMap((source) => source.exampleRoots()))];
+  const tokenChanged = [...change.paths].some(isTokenSource);
+  const tokenPaths = new Set([...change.paths].filter(isTokenSource));
+  const { next: nextTokenSurfaces, changed: changedTokenTypes } = await changedTokenSurfaces(
+    tokenPaths,
+    dependencyIndex,
+  );
+  const analysisPaths = new Set(
+    [...change.paths].filter(
+      (path) =>
+        !isGuidanceSource(path) &&
+        !isDecisionsSource(path) &&
+        (!isTokenSource(path) || changedTokenTypes.has(path)),
+    ),
+  );
+  const affected = classifyComponentChanges(analysisPaths, change.unknown, dependencyIndex, roots);
+  await validateChangedSources(change.paths);
+  const { generated, shippedThemeValues, registryOverride, changedTokenOwners } =
+    await prepareTokenCandidate(tokenChanged, generation);
   let packageManifest = livePackageManifest;
   const componentRoots = [...new Set(sources.flatMap((source) => source.componentRoots()))];
-  const structural = [...change.paths].some(
-    (path) =>
-      path.endsWith('.meta.json') ||
-      path.endsWith('/package.json') ||
-      (path.endsWith('.svelte') &&
-        (!dependencyIndex!.has(path) || !existsSync(path)) &&
-        componentRoots.some((root) => {
-          const parts = relative(root, path).split(sep);
-          return parts.length === 2 && parts[0] !== '..' && basename(path) === `${parts[0]}.svelte`;
-        })),
-  );
+  const structural = hasStructuralChange(change.paths, dependencyIndex, componentRoots);
   if (structural) definitions = await scanComponentDefinitions();
   if (structural) {
     const { buildManifest } =
@@ -269,12 +313,6 @@ async function performRefreshChangedViews(
       CINDER_COMPONENT_SOURCE,
       await buildManifest(CINDER_COMPONENT_SOURCE.packageRoot),
     );
-  }
-  const syntaxChecker = new Bun.Transpiler({ loader: 'ts' });
-  for (const path of change.paths) {
-    if (!path.endsWith('.ts')) continue;
-    const file = Bun.file(path);
-    if (await file.exists()) syntaxChecker.transformSync(await file.text());
   }
   if (affected.unknown)
     process.stdout.write('[playground] Unknown change; refreshing all component facts.\n');
@@ -428,7 +466,7 @@ async function performRefreshChangedViews(
     )
       throw new Error(`Invalid examples for ${name}`);
     const entries = [...current['examples']];
-    let structural = false;
+    let scenarioStructureChanged = false;
     for (const scenario of scenarios) {
       const source = exampleSources.get(`${name}/${scenario}`);
       const position = entries.findIndex(
@@ -436,7 +474,7 @@ async function performRefreshChangedViews(
           entry && typeof entry === 'object' && !Array.isArray(entry) && entry['id'] === scenario,
       );
       if (position < 0 || source === undefined) {
-        structural = true;
+        scenarioStructureChanged = true;
         break;
       }
       entries[position] = {
@@ -445,7 +483,7 @@ async function performRefreshChangedViews(
         code: exampleCodeFromSource(source, `${name}/${scenario}`),
       };
     }
-    const value = structural
+    const value = scenarioStructureChanged
       ? (readExecutableExamples(
           dirname(definition.filePath),
           name,
@@ -460,6 +498,11 @@ async function performRefreshChangedViews(
   const exportNames = new Map(
     packageManifest?.components.map((entry) => [entry.id, entry.exportName]) ?? [],
   );
+  for (const path of nextIndex.keys()) {
+    if (!isTokenSource(path) || nextTokenSurfaces.has(path)) continue;
+    const file = Bun.file(path);
+    if (await file.exists()) nextTokenSurfaces.set(path, jsonTypeSurface(await file.json()));
+  }
   const stylesChanged = tokenChanged || [...change.paths].some((path) => path.endsWith('.css'));
   const publishStyles = stylesChanged ? await stagePlaygroundStylesheets(generated) : undefined;
   const staged =
@@ -478,6 +521,7 @@ async function performRefreshChangedViews(
   }
   if (structural || affected.examples.size > 0) invalidateDiscoveryCache();
   dependencyIndex = nextIndex;
+  tokenTypeSurfaces = nextTokenSurfaces;
   if (tokenChanged) {
     liveGeneratedFiles.clear();
     for (const [path, contents] of generated) liveGeneratedFiles.set(path, contents);
@@ -1198,6 +1242,7 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
     liveGeneratedFiles.clear();
     liveExampleMetadata.clear();
     dependencyIndex = null;
+    tokenTypeSurfaces.clear();
     livePackageManifest = undefined;
     liveShippedThemeValues = undefined;
     setComponentManifestOverride(CINDER_COMPONENT_SOURCE);
@@ -1233,6 +1278,11 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
       await discoverComponentDefinitions(),
       REPOSITORY_ROOT,
     );
+    tokenTypeSurfaces = new Map();
+    for (const path of dependencyIndex.keys()) {
+      if (isTokenSource(path))
+        tokenTypeSurfaces.set(path, jsonTypeSurface(await Bun.file(path).json()));
+    }
     seedTypeSourceSnapshots(dependencyIndex.keys());
     setViewRefresher(refreshChangedViews);
     watchers = startWatcher();
