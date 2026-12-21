@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   createProviderAdmission,
+  parseProviderCapability,
   ProviderFailure,
   type AdmissionReason,
   type AdmissionRequest,
@@ -442,6 +443,17 @@ describe('supported combinations of environment, workload and provider (AC1)', (
       expect(credentials.reads).toEqual(expected === 'admitted' ? ['vault/key'] : []);
     });
   }
+
+  it('returns a record for a parsed capability whose grants is an own undefined', async () => {
+    const parsed = parseProviderCapability({ ...exampleCapability(), grants: undefined });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const { admission } = setup([keyConnection], {
+      snapshots: { key: { capability: parsed.value } },
+    });
+    const result = await admission.admit(keyConnection, exampleAdmissionRequest(keyConnection));
+    expect(result.record).toMatchObject({ outcome: 'admitted', reason: 'admitted' });
+  });
 
   it('admits a local-only plan connection on a user installation', async () => {
     const { admission } = setup([planConnection], {

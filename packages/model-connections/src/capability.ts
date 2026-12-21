@@ -230,7 +230,8 @@ export function parseProviderCapability(input: unknown): ParseCapabilityResult<P
       provenance: input['provenance'] as string,
       deployments: input['deployments'] as ExecutionEnvironment[],
       workloads: input['workloads'] as WorkloadKind[],
-      grants: Object.hasOwn(input, 'grants') ? (input['grants'] as string[]) : [],
+      // An absent grants list and an own `grants: undefined` both mean no required grants.
+      grants: input['grants'] === undefined ? [] : (input['grants'] as string[]),
       billing: input['billing'] as ConnectionBilling[],
       modes: input['modes'] as ConnectionAuth[],
     },

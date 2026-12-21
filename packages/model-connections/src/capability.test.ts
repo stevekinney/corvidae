@@ -108,6 +108,29 @@ describe('parseProviderCapability', () => {
     });
   });
 
+  it('treats an own undefined grants like an absent one', () => {
+    const parsed = parseProviderCapability({ ...exampleCapability(), grants: undefined });
+    expect(parsed.ok && parsed.value.grants).toEqual([]);
+  });
+
+  it('treats an own undefined required field as missing', () => {
+    for (const field of [
+      'provider',
+      'provenance',
+      'deployments',
+      'workloads',
+      'billing',
+      'modes',
+    ]) {
+      const result = parseProviderCapability({ ...exampleCapability(), [field]: undefined });
+      expect(issuesOf(result)).toContain(`"missing-field","path":"${field}"`);
+    }
+    for (const field of Object.keys(selection)) {
+      const result = parseBillingSelection({ ...selection, [field]: undefined });
+      expect(issuesOf(result)).toContain(`"missing-field","path":"${field}"`);
+    }
+  });
+
   it('rejects non-objects', () => {
     expect(parseProviderCapability(null).ok).toBe(false);
     expect(parseProviderCapability([exampleCapability()]).ok).toBe(false);
