@@ -345,8 +345,10 @@ describe('the evaluated matrix', () => {
         `${cell.name} | ${cell.environment ?? 'unconfirmed'} | ${cell.workload ?? 'direct'} | ${verdict} | gate ${result.gate.ok ? 'ran' : 'denied'} | provider calls ${result.providerCalls}`,
       );
       expect(verdict).toBe(cell.expected);
-      if (!result.decision.eligible) expect(result.decision.reason).toBe(cell.reason as string);
-      if (!result.gate.ok) expect(result.gate.reason).toBe(cell.reason as string);
+      if (!result.decision.eligible) {
+        expect(String(result.decision.reason)).toBe(cell.reason ?? '');
+      }
+      if (!result.gate.ok) expect(String(result.gate.reason)).toBe(cell.reason ?? '');
       // The list and the gate agree, and a refusal made no provider call.
       expect(result.gate.ok).toBe(result.decision.eligible);
       expect(result.providerCalls).toBe(result.decision.eligible ? 1 : 0);
