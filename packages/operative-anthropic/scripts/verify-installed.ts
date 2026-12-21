@@ -1,5 +1,6 @@
 import { $ } from 'bun';
 import { join, resolve } from 'node:path';
+import { catalog } from '../../../package.json';
 import { peerDependencies } from '../package.json';
 
 /** Verify the injected-client path without the optional SDK, then install it for the default client. */
@@ -52,15 +53,23 @@ export async function verifyInstalledAnthropic(consumer: string): Promise<void> 
   }
 
   const sdk = '@anthropic-ai/sdk@' + peerDependencies['@anthropic-ai/sdk'];
-  await $`npm install --ignore-scripts --no-audit --no-fund ${sdk}`.cwd(consumer);
+  await $`npm install --strict-peer-deps --ignore-scripts --no-audit --no-fund ${sdk} ${`@types/bun@${catalog['@types/bun']}`} ${`@types/node@${catalog['@types/node']}`}`.cwd(
+    consumer,
+  );
   const defaultClient = join(consumer, 'default-client.mjs');
   await Bun.write(
     defaultClient,
     `
     import assert from 'node:assert/strict';
     import { createAnthropicSdkClient, isAnthropicClient } from '@lostgradient/operative-anthropic';
+    import { fromAnthropicMessages } from 'conversationalist';
+    import { toAnthropicMessagesForSdk } from 'conversationalist/adapters/anthropic/sdk';
     const client = createAnthropicSdkClient({ apiKey: 'offline' }, isAnthropicClient);
     assert.equal(typeof client.messages.create, 'function');
+    assert.deepEqual(
+      toAnthropicMessagesForSdk(fromAnthropicMessages({ messages: [{ role: 'user', content: 'hello' }] })).messages,
+      [{ role: 'user', content: 'hello' }],
+    );
   `,
   );
   await $`node ${defaultClient}`.cwd(consumer);
@@ -72,9 +81,18 @@ export async function verifyInstalledAnthropic(consumer: string): Promise<void> 
     `
     import Anthropic from '@anthropic-ai/sdk';
     import { createAnthropicProvider, createAnthropicProviderStream } from '@lostgradient/operative-anthropic';
+    import { fromAnthropicMessages } from 'conversationalist';
+    import { toAnthropicMessagesForSdk } from 'conversationalist/adapters/anthropic/sdk';
+    import type { MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/messages';
     import { createMockAnthropicClient } from '@lostgradient/operative-anthropic/testing';
     const model = 'claude-sonnet-5';
     const client = new Anthropic({ apiKey: 'offline' });
+    const converted = toAnthropicMessagesForSdk(fromAnthropicMessages({ messages: [{ role: 'user', content: 'hello' }] }));
+    const request = {
+      model, max_tokens: 32, messages: converted.messages,
+      ...(converted.system === undefined ? {} : { system: converted.system }),
+    } satisfies MessageCreateParamsNonStreaming;
+    void request;
     createAnthropicProviderStream({ model, client });
     createAnthropicProvider({ model, client: createMockAnthropicClient([]) });
   `,
