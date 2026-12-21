@@ -470,6 +470,36 @@ describe('the box an arriving approval is placed against (COR-2327)', () => {
     expect(shift).toBe(177);
     expect(290 - shift!).toBeGreaterThanOrEqual(113);
     expect(580 - shift!).toBeLessThanOrEqual(425 - 12);
+
+    // Fractional layouts, rested by a browser that keeps whole scroll positions only and may round
+    // either way. The capture rested at 207 with the question at 112.5, half a pixel inside the fade
+    // (the second start here), because 206.5 was asked for; from there no pass moved it.
+    for (const start of [
+      { scrollTop: 177, questionTop: 142.5, rowBottom: 431 },
+      { scrollTop: 207, questionTop: 112.5, rowBottom: 401 },
+      { scrollTop: 0, questionTop: 289.75, rowBottom: 578.25 },
+      { scrollTop: 20.5, questionTop: 289.25, rowBottom: 577.75 },
+    ]) {
+      const place = (scrollTop: number): void => {
+        const moved = scrollTop - start.scrollTop;
+        timeline.scrollTop = scrollTop;
+        stubBox(label, start.questionTop - 50 - moved, start.questionTop - 28 - moved);
+        stubBox(card, start.questionTop - 20 - moved, start.rowBottom + 20 - moved);
+        stubBox(question, start.questionTop - moved, start.questionTop + 20 - moved);
+        stubBox(actionRow, start.rowBottom - 40 - moved, start.rowBottom - moved);
+      };
+      for (const round of [Math.floor, Math.ceil]) {
+        place(start.scrollTop);
+        const rested = round(start.scrollTop + approvalPlacementShift(timeline, card)!);
+        const moved = rested - start.scrollTop;
+        expect(start.questionTop - moved).toBeGreaterThanOrEqual(113);
+        expect(start.questionTop - moved).toBeLessThan(114);
+        expect(start.rowBottom - moved).toBeLessThanOrEqual(425 - 12);
+        // It rests there: a second pass moves nothing.
+        place(rested);
+        expect(approvalPlacementShift(timeline, card)).toBe(0);
+      }
+    }
     timeline.remove();
   });
 
