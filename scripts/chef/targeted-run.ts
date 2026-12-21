@@ -54,6 +54,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
+import { fixtureSlugsAtRevision } from '../../components/examples/browser/fixture-support/scripts/visual-diff-selection.ts';
 import { candidatePreflight } from './candidate-preflight.ts';
 import { bindCandidateDispatch } from './discretionary-ci-decision.ts';
 import { GitHubRateLimitError } from './github-rate-limit.ts';
@@ -66,6 +67,7 @@ import {
   preparedSlugs,
   REPOSITORY_ROOT,
   repositoryContext,
+  visualDiff,
 } from './evidence-plan.ts';
 import { changedPaths, landingPlan } from './landing-plan.ts';
 import {
@@ -85,8 +87,10 @@ import {
   validateInputs,
 } from './targeted-inputs.ts';
 import {
+  comparedFixtureSlugs,
   computeEvidencePlan,
   type MissingCapture,
+  needsFixtureInventory,
   oneWayDoorMatches,
   type VisualComparison,
   wholeSuiteMatches,
@@ -244,7 +248,11 @@ function targetedOptions(argv: string[]) {
   });
 }
 
-function localDependencies(worktree: string): TargetedDependencies {
+type BranchDependencies = TargetedDependencies & {
+  previousSlugs?: (base: string) => ReadonlySet<string>;
+};
+
+function localDependencies(worktree: string): BranchDependencies {
   return {
     runner: (command, options) =>
       defaultRunner(command, {
@@ -266,19 +274,20 @@ function localDependencies(worktree: string): TargetedDependencies {
       );
     },
     context: (known) => repositoryContext(worktree, known),
+    previousSlugs: (base) => fixtureSlugsAtRevision(defaultRunner, base, worktree),
   };
 }
 
 export function run(
   argv: string[],
-  dependencies: TargetedDependencies,
+  dependencies: BranchDependencies,
 ): { code: number; output: string; notes: string[] } {
   return runTargeted(targetedOptions(argv), dependencies);
 }
 
 function runTargeted(
   parsed: ReturnType<typeof targetedOptions>,
-  dependencies: TargetedDependencies,
+  dependencies: BranchDependencies,
 ): { code: number; output: string; notes: string[] } {
   if (parsed.positionals.length > 0)
     throw new UsageError('targeted-run.ts takes options only; see its header.');
@@ -385,7 +394,22 @@ function runTargeted(
   let requiresFullRun = [...oneWayDoorMatches(allChanged), ...wholeSuiteMatches(allChanged)];
   let fullDispatch = false;
   if (!given) {
-    const plan = computeEvidencePlan(changed, dependencies.context(dependencies.knownSlugs()));
+    const slugs = dependencies.knownSlugs();
+    const visual = visualDiff(runner, worktree, 'origin/main');
+    const previous = needsFixtureInventory(visual.paths)
+      ? (dependencies.previousSlugs?.(visual.base) ?? slugs)
+      : slugs;
+    const available = new Set([...slugs, ...previous]);
+    const compared = comparedFixtureSlugs(visual.paths, available, true);
+    const unavailable = compared.filter((slug) => !slugs.has(slug));
+    if (unavailable.length > 0)
+      notes.push(
+        `fixture comparison still requires base-only components: ${unavailable.join(', ')}`,
+      );
+    const plan = computeEvidencePlan(changed, dependencies.context(slugs), {
+      paths: visual.paths,
+      slugs: available,
+    });
     visualComparisons = plan.visual_comparisons;
     // A comparison needs a specification the hosted capture registry lists. Say so now, before any
     // hosted comparison is requested, rather than after the workflow rejects the name.
@@ -395,7 +419,10 @@ function runTargeted(
         `no registered capture renders ${route} (data ${data}): a hosted comparison cannot be planned for it; outside the registry: ${unregistered.join(' ') || 'none'}`,
       );
     requiresFullRun = [...requiresFullRun, ...plan.full_run_rules];
-    const mapped = inputsFromPlan(plan);
+    const mapped = inputsFromPlan({
+      ...plan,
+      fixture_slugs: plan.fixture_slugs.filter((slug) => slugs.has(slug)),
+    });
     // A plan that needs a one-way-door check, the whole Interborough suite or every fixture slug
     // does not fit the targeted workflow's single jobs: the sharded `main.yml` runs it. So does a
     // plan the dispatch would have to truncate: every lane is dispatched, or none is.

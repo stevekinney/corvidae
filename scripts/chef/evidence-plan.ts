@@ -111,6 +111,28 @@ export function changedFiles(runner: Runner, base: string): string[] {
   return result.stdout.split('\n').filter(Boolean);
 }
 
+/** The deletion-inclusive comparison scope at the actual merge base, with exact moves removed. */
+export function visualDiff(
+  runner: Runner,
+  cwd: string,
+  base: string,
+): { base: string; paths: string[] } {
+  const mergeBase = runner(['git', 'merge-base', base, 'HEAD'], { cwd });
+  if (mergeBase.code !== 0 || mergeBase.stdout.trim() === '')
+    throw new UsageError('git merge-base failed');
+  const revision = mergeBase.stdout.trim();
+  const moves = identicalMoves(runner, cwd, revision, 'HEAD');
+  if (typeof moves === 'string') throw new UsageError(moves);
+  const diff = runner(['git', 'diff', '--name-only', '-z', '--no-renames', revision, 'HEAD'], {
+    cwd,
+  });
+  if (diff.code !== 0) throw new UsageError('git diff for visual planning failed');
+  return {
+    base: revision,
+    paths: diff.stdout.split('\0').filter((path) => path !== '' && !moves.has(path)),
+  };
+}
+
 /** The plan as lines: what to run, then the full-run rules. */
 export function formatPlan(plan: EvidencePlan): string {
   const lines = [
@@ -170,25 +192,10 @@ export function run(
   let visualSlugs = slugs;
   const base = parsed.values['base'] ?? 'origin/main';
   if (from === undefined) {
-    const mergeBase = dependencies.runner(['git', 'merge-base', base, 'HEAD']);
-    if (mergeBase.code !== 0 || mergeBase.stdout.trim() === '')
-      throw new UsageError('git merge-base failed');
-    const revision = mergeBase.stdout.trim();
-    const moves = identicalMoves(dependencies.runner, REPOSITORY_ROOT, revision, 'HEAD');
-    if (typeof moves === 'string') throw new UsageError(moves);
-    const diff = dependencies.runner([
-      'git',
-      'diff',
-      '--name-only',
-      '-z',
-      '--no-renames',
-      revision,
-      'HEAD',
-    ]);
-    if (diff.code !== 0) throw new UsageError('git diff for visual planning failed');
-    visualPaths = diff.stdout.split('\0').filter((path) => path !== '' && !moves.has(path));
+    const diff = visualDiff(dependencies.runner, REPOSITORY_ROOT, base);
+    visualPaths = diff.paths;
     if (needsFixtureInventory(visualPaths))
-      visualSlugs = new Set([...slugs, ...dependencies.previousSlugs(revision)]);
+      visualSlugs = new Set([...slugs, ...dependencies.previousSlugs(diff.base)]);
   }
   const plan = computeEvidencePlan(changed, dependencies.context(slugs, base), {
     paths: visualPaths,
