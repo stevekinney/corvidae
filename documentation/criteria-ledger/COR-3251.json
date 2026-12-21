@@ -1,19 +1,19 @@
 {
   "issue": "COR-3251",
   "branch": "steve/cor-3251-codex-connection-binding",
-  "checkedAt": "a3e02f395a9d8b07ccd756dd3f3d2bdb8a964cd6",
+  "checkedAt": "32930d04a91c6a56e5eeb9ec00928cbf6d78c57d",
   "briefVersion": "6fe396d07620",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "bound-codex-binding.test.ts: account and mode, replaced and revoked connection, purpose claim mismatch, epoch changed between sends"
+      "evidence": "bound-codex-binding.test.ts: account and mode, replaced and revoked connection, purpose claim mismatch, epoch changed between sends and before the first send"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "bound-codex-lifecycle.test.ts: approval returns only to its turn after reconnect; one terminal outcome and one release for cancel, child exit, duplicate completion"
+      "evidence": "bound-codex-lifecycle.test.ts and codex-approval-router.test.ts: approval returns only to its turn after reconnect, late answers after cancel, finish and refusal deliver nothing, one terminal outcome and one release"
     },
     {
       "id": "AC3",
