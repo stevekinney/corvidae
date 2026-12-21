@@ -5,7 +5,9 @@ import { ToolCallParseError } from '@lostgradient/operative/provider-kit';
 
 /** A function tool call as a Chat Completions response carries it. */
 export interface FunctionToolCallEntry {
+  /** Provider-assigned call identifier. */
   readonly id: string;
+  /** Function name and its serialized arguments. */
   readonly function: { readonly name: string; readonly arguments: string };
 }
 

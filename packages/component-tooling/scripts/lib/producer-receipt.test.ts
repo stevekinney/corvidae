@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import {
   captureProducerFiles,
   captureStagedProducerFiles,
+  collectionProofFresh,
   createProducerSnapshot,
   invalidateProducerReceipt,
   producerReceiptFresh,
   publishProducerReceipt,
   writeProducerReceipt,
+  writeCollectionProof,
 } from './producer-receipt.ts';
 
 const scratch = join(import.meta.dir, '../../../../tmp/chef/cinder-b');
@@ -33,6 +35,21 @@ function fixture() {
     producerReceiptFresh(root, receipt, inputPaths, outputPaths);
   return { root, receipt, inputs, outputs, publish, fresh };
 }
+
+test('a collection proof binds membership, contents and the core receipt', () => {
+  const { root, receipt, publish, fresh } = fixture();
+  publish();
+  const paths = ['input', 'output'];
+  writeCollectionProof(root, receipt, paths);
+  expect(fresh()).toBe(true);
+  expect(collectionProofFresh(root, receipt, paths)).toBe(true);
+  expect(collectionProofFresh(root, receipt, ['input'])).toBe(false);
+  writeFileSync(join(root, 'input'), 'changed');
+  expect(collectionProofFresh(root, receipt, paths)).toBe(false);
+  writeFileSync(join(root, 'input'), 'first');
+  rmSync(join(root, 'output'));
+  expect(collectionProofFresh(root, receipt, paths)).toBe(false);
+});
 
 test('freshness follows bytes and inventory instead of timestamps', () => {
   const { root, receipt, publish, fresh } = fixture();

@@ -21,6 +21,50 @@ import { captureProducerFiles } from './producer-receipt.ts';
 
 const repositoryRoot = resolve(import.meta.dir, '../../../..');
 
+test('a later publication failure restores earlier metadata and receipts', () => {
+  const scratch = join(repositoryRoot, 'tmp/chef/cinder-d');
+  mkdirSync(scratch, { recursive: true });
+  const root = mkdtempSync(join(scratch, 'batch-rollback-'));
+  try {
+    const stage = join(root, 'stage');
+    const staged = join(stage, 'metadata');
+    const live = join(root, 'live');
+    const receipt = join(root, 'receipt');
+    mkdirSync(staged, { recursive: true });
+    mkdirSync(live);
+    writeFileSync(join(staged, 'result'), 'new');
+    writeFileSync(join(live, 'result'), 'old');
+    writeFileSync(receipt, 'old receipt');
+    expect(() =>
+      publishStagedMetadata(
+        [
+          { stage, stagedMetadata: staged, liveMetadata: live, receiptPath: receipt, inputs: [], outputs: [] },
+          { stage: root, stagedMetadata: join(root, 'missing'), liveMetadata: join(root, 'other'), outputs: [] },
+        ],
+        () => {},
+      ),
+    ).toThrow();
+    expect(readFileSync(join(live, 'result'), 'utf8')).toBe('old');
+    expect(readFileSync(receipt, 'utf8')).toBe('old receipt');
+    rmSync(live, { recursive: true });
+    rmSync(receipt);
+    mkdirSync(staged, { recursive: true });
+    expect(() =>
+      publishStagedMetadata(
+        [
+          { stage, stagedMetadata: staged, liveMetadata: live, receiptPath: receipt, inputs: [], outputs: [] },
+          { stage: root, stagedMetadata: join(root, 'missing'), liveMetadata: join(root, 'other'), outputs: [] },
+        ],
+        () => {},
+      ),
+    ).toThrow();
+    expect(existsSync(live)).toBe(false);
+    expect(existsSync(receipt)).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('failed input validation leaves the complete live generation untouched', () => {
   const scratch = join(repositoryRoot, 'tmp/chef/cinder-d');
   mkdirSync(scratch, { recursive: true });

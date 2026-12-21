@@ -20,11 +20,17 @@ const cachedModelCatalog = z.object({
   models: z.array(z.object({ model: z.string(), displayName: z.string() })),
 });
 
+/** Host services and credentials used to run Codex. */
 export interface CodexHostOptions {
+  /** Home directory for the managed installation. */
   readonly home: string | undefined;
+  /** Current ChatGPT plan status and access token. */
   readonly plan: Pick<ChatgptPlan, 'status' | 'accessToken'>;
+  /** Whether Codex is enabled now. */
   readonly enabled: () => boolean;
+  /** Read the current OpenAI API key. */
   readonly readOpenAIKey: () => Promise<string | undefined>;
+  /** Access Bureau for child approvals and peer calls. */
   readonly bureau: () => Pick<Bureau, 'childApprovals' | 'peerCalls'> | undefined;
 }
 

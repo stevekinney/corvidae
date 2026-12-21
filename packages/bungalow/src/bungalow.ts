@@ -70,7 +70,10 @@ export type DatabaseLocation =
   | { readonly kind: 'd1'; readonly binding: D1DatabaseBinding };
 
 /** The D1 surface Bungalow carries without taking a dependency on Worker runtime declarations. */
-export type D1DatabaseBinding = { readonly prepare: (query: string) => unknown };
+export type D1DatabaseBinding = {
+  /** Prepare a SQL query against the binding. */
+  readonly prepare: (query: string) => unknown;
+};
 
 /** Where a named body of content lives: a directory in local mode, an object-store prefix remotely. */
 export type ContentLocation =
@@ -261,12 +264,19 @@ export type OpenRemoteBungalowOptions = {
 
 /** What `openBindingBungalow` takes: Worker bindings and no process environment. */
 export type OpenBindingBungalowOptions = {
+  /** Configured home name. */
   readonly name: string;
+  /** Database, bucket, prefix and secret bindings for the home. */
   readonly descriptor: import('./remote-configuration.ts').BindingBungalowDescriptor;
+  /** Claims the workspace identity in the selected database. */
   readonly databaseWorkspaceClaim: DatabaseWorkspaceClaim;
+  /** Explicit workspace identifier, when configured. */
   readonly workspaceId?: string;
+  /** Enable configuration writes when supported by the home. */
   readonly writableConfiguration?: boolean;
+  /** Factory for the home's secret provider. */
   readonly secretProvider?: SecretProviderFactory;
+  /** Factory for deployment-level secrets. */
   readonly deploymentSecrets?: DeploymentSecretsFactory;
 };
 

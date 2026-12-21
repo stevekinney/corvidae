@@ -1,8 +1,38 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { TOKENS_GENERATED_OUTPUTS } from '../../../../components/tokens/scripts/tokens/generated-outputs.ts';
 import { cinderExampleRoots, familyPackageRoots } from './component-families.ts';
-import { createProducerSnapshot } from './producer-receipt.ts';
+import { createProducerSnapshot, type ProducerSnapshot } from './producer-receipt.ts';
+
+/** Return portable, deterministic observations for a completed producer snapshot. */
+export function producerDiscovery(root: string, snapshot: ProducerSnapshot) {
+  const portable = (path: string) => {
+    const name = relative(root, path);
+    if (!name || name === '..' || name.startsWith(`..${sep}`) || isAbsolute(name))
+      throw new Error(`Producer path is outside the repository: ${path}`);
+    return name.split(sep).join('/');
+  };
+  return {
+    directories: [...snapshot.directories]
+      .map(([path, members]) => ({
+        path: portable(path),
+        members: members.map(portable).toSorted(),
+      }))
+      .toSorted((a, b) => a.path.localeCompare(b.path)),
+    optionalPaths: [...snapshot.optionalPaths]
+      .map(([path, exists]) => ({
+        path: portable(path),
+        exists,
+      }))
+      .toSorted((a, b) => a.path.localeCompare(b.path)),
+    roots: [...snapshot.roots]
+      .map(([kind, paths]) => ({
+        kind,
+        paths: paths.map(portable).toSorted(),
+      }))
+      .toSorted((a, b) => a.kind.localeCompare(b.kind)),
+  };
+}
 
 const ignoredDirectories = new Set([
   'node_modules',
@@ -12,6 +42,73 @@ const ignoredDirectories = new Set([
   '.cache',
   'coverage',
 ]);
+
+export function discoveryPath(root: string, name: string): string {
+  if (typeof name !== 'string' || !name || isAbsolute(name))
+    throw new Error('Invalid discovery path');
+  const path = resolve(root, name);
+  const rel = relative(root, path);
+  if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || rel.split(sep).join('/') !== name)
+    throw new Error('Invalid discovery path');
+  if (existsSync(path)) {
+    const real = relative(realpathSync(root), realpathSync(path));
+    if (!real || real === '..' || real.startsWith(`..${sep}`) || isAbsolute(real))
+      throw new Error('Discovery path escapes repository');
+  }
+  return path;
+}
+
+export async function producerDiscoveryFresh(
+  root: string,
+  discovery: ReturnType<typeof producerDiscovery>,
+  roots: Record<string, string[]>,
+): Promise<boolean> {
+  try {
+    const expectedRoots = Object.entries(roots)
+      .map(([kind, paths]) => ({
+        kind,
+        paths: paths.map((path) => relative(root, path).split(sep).join('/')).toSorted(),
+      }))
+      .toSorted((a, b) => a.kind.localeCompare(b.kind));
+    if (JSON.stringify(discovery.roots) !== JSON.stringify(expectedRoots)) return false;
+    for (const entry of discovery.optionalPaths) {
+      if (existsSync(discoveryPath(root, entry.path)) !== entry.exists) return false;
+    }
+    const matches = await Promise.all(
+      discovery.directories.map(async ({ path: name, members }) => {
+        const path = discoveryPath(root, name);
+        let found: string[] = [];
+        if (existsSync(path)) {
+          if (name.endsWith('/.metadata')) {
+            found = readdirSync(path).map((entry) => join(path, entry));
+          } else if (!statSync(path).isDirectory()) {
+            found = [path];
+          } else {
+            for await (const item of new Bun.Glob('**/*').scan({
+              cwd: path,
+              onlyFiles: true,
+              dot: true,
+              followSymlinks: false,
+            })) {
+              if (
+                !item
+                  .split('/')
+                  .slice(0, -1)
+                  .some((part) => ignoredDirectories.has(part))
+              )
+                found.push(join(path, item));
+            }
+          }
+        }
+        const actual = found.map((item) => relative(root, item).split(sep).join('/')).toSorted();
+        return JSON.stringify(actual) === JSON.stringify(members);
+      }),
+    );
+    return matches.every(Boolean);
+  } catch {
+    return false;
+  }
+}
 
 function files(
   path: string,
@@ -25,12 +122,25 @@ function files(
       ? []
       : !statSync(directory).isDirectory()
         ? [directory]
-        : readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-            if (entry.isDirectory())
-              return ignoredDirectories.has(entry.name) ? [] : scan(join(directory, entry.name));
-            return entry.isFile() ? [join(directory, entry.name)] : [];
-          });
+        : Array.from(
+            new Bun.Glob('**/*').scanSync({
+              cwd: directory,
+              onlyFiles: true,
+              dot: true,
+              followSymlinks: false,
+            }),
+          )
+            .filter(
+              (name) =>
+                !name
+                  .split('/')
+                  .slice(0, -1)
+                  .some((part) => ignoredDirectories.has(part)),
+            )
+            .map((name) => join(directory, name));
     snapshot.files.set(directory, found);
+    snapshot.directories.set(directory, found);
+    snapshot.optionalPaths.set(directory, existsSync(directory));
     return found;
   };
   return scan(path).filter(include);
@@ -38,21 +148,31 @@ function files(
 
 const source = (path: string) =>
   !/\.(?:test|slow|integration|bench)\.[cm]?[jt]s$/.test(path) && !path.endsWith('.example.svelte');
-const existing = (paths: string[]) => paths.filter(existsSync);
+const existing = (paths: string[], snapshot: ProducerSnapshot) =>
+  paths.filter((path) => {
+    const exists = existsSync(path);
+    snapshot.optionalPaths.set(path, exists);
+    return exists;
+  });
 
-function componentDependencies(root: string, packageRoot: string): string[] {
+function componentDependencies(
+  root: string,
+  packageRoot: string,
+  snapshot: ProducerSnapshot,
+): string[] {
   const visited = new Set([packageRoot]);
   const dependencies: string[] = [];
   const visit = (directory: string) => {
     const manifest = join(directory, 'package.json');
-    if (!existsSync(manifest)) return;
+    if (!existing([manifest], snapshot).length) return;
     const parsed = JSON.parse(readFileSync(manifest, 'utf8')) as {
       dependencies?: Record<string, string>;
     };
     for (const [name, version] of Object.entries(parsed.dependencies ?? {})) {
       if (!name.startsWith('@lostgradient/') || !version.startsWith('workspace:')) continue;
       const dependency = join(root, 'components', name.slice('@lostgradient/'.length));
-      if (visited.has(dependency) || !existsSync(join(dependency, 'package.json'))) continue;
+      if (visited.has(dependency) || !existing([join(dependency, 'package.json')], snapshot).length)
+        continue;
       visited.add(dependency);
       dependencies.push(dependency);
       visit(dependency);
@@ -71,16 +191,29 @@ export function tokenProducerInputs(
   tokens: string,
   snapshot = createProducerSnapshot(),
 ): string[] {
+  snapshot.roots.set('tokens', [tokens]);
   const outputs = new Set(TOKENS_GENERATED_OUTPUTS.map((path) => join(tokens, path)));
   return [
     ...files(join(tokens, 'src/tokens'), (path) => source(path) && !outputs.has(path), snapshot),
     ...files(join(tokens, 'scripts/tokens'), source, snapshot),
-    ...existing([
-      join(tokens, 'package.json'),
-      join(root, 'package.json'),
-      join(root, 'bun.lock'),
-      join(root, 'packages/component-tooling/scripts/lib/prettier-resolution.ts'),
-    ]),
+    ...existing(
+      [
+        join(tokens, 'package.json'),
+        join(root, 'package.json'),
+        join(root, 'bun.lock'),
+        join(root, 'packages/component-tooling/scripts/lib/prettier-resolution.ts'),
+        join(root, 'packages/component-tooling/scripts/lib/component-families.ts'),
+        join(root, 'packages/component-tooling/scripts/lib/component-meta.ts'),
+        join(root, 'packages/component-tooling/scripts/lib/decisions-ledger.ts'),
+        join(root, 'packages/component-tooling/scripts/lib/rule-claims.ts'),
+        join(root, 'packages/component-tooling/scripts/lib/settable-variables.ts'),
+        join(root, 'packages/component-tooling/src/manifest.meta.ts'),
+        join(root, 'packages/component-tooling/src/loupe-rules.index.json'),
+        join(root, 'packages/component-tooling/scripts/lib/producer-inputs.ts'),
+        join(root, 'packages/component-tooling/scripts/lib/producer-receipt.ts'),
+      ],
+      snapshot,
+    ),
   ];
 }
 
@@ -96,9 +229,16 @@ export function componentProducerInputs(
   snapshot = createProducerSnapshot(),
 ): string[] {
   const familyRoots = core ? familyPackageRoots(packageRoot) : [];
+  const exampleRoots = core ? cinderExampleRoots(packageRoot) : [];
+  if (core) {
+    snapshot.roots.set('core', [packageRoot]);
+    snapshot.roots.set('families', familyRoots);
+    snapshot.roots.set('examples', exampleRoots);
+    snapshot.roots.set('tokens', [tokens]);
+  }
   const dependencies = core
     ? []
-    : componentDependencies(root, packageRoot).filter(
+    : componentDependencies(root, packageRoot, snapshot).filter(
         (dependency) => dependency !== tokens && dependency !== join(root, 'components/foundation'),
       );
   return [
@@ -113,17 +253,20 @@ export function componentProducerInputs(
     ...familyRoots.flatMap((family) => [
       ...files(join(family, 'src'), source, snapshot),
       ...metadataOutputs(family, snapshot),
-      ...existing([join(family, 'package.json'), join(family, 'rules.meta.json')]),
+      ...existing([join(family, 'package.json'), join(family, 'rules.meta.json')], snapshot),
     ]),
     ...(core
-      ? cinderExampleRoots(packageRoot).flatMap((directory) =>
+      ? exampleRoots.flatMap((directory) =>
           files(directory, (path) => path.endsWith('.example.svelte'), snapshot),
         )
       : []),
     ...(core
       ? [
           ...files(join(packageRoot, 'documentation'), undefined, snapshot),
-          ...existing([join(packageRoot, 'README.md'), join(root, 'components/ui.decisions.json')]),
+          ...existing(
+            [join(packageRoot, 'README.md'), join(root, 'components/ui.decisions.json')],
+            snapshot,
+          ),
         ]
       : []),
     ...tokenProducerOutputs(tokens),
@@ -139,6 +282,7 @@ export function componentProducerInputs(
         join(root, 'package.json'),
         join(root, 'bun.lock'),
       ].filter((path, index, paths) => paths.indexOf(path) === index),
+      snapshot,
     ),
   ];
 }
@@ -149,10 +293,17 @@ export function metadataOutputs(
 ): string[] {
   // Traverse the output itself, including every component sidecar, but not the receipt.
   const metadata = join(packageRoot, '.metadata');
-  if (!existsSync(metadata)) return [];
-  return readdirSync(metadata, { withFileTypes: true }).flatMap((entry) =>
-    files(join(metadata, entry.name), undefined, snapshot),
+  snapshot.optionalPaths.set(metadata, existsSync(metadata));
+  if (!existsSync(metadata)) {
+    snapshot.directories.set(metadata, []);
+    return [];
+  }
+  const entries = readdirSync(metadata, { withFileTypes: true });
+  snapshot.directories.set(
+    metadata,
+    entries.map((entry) => join(metadata, entry.name)),
   );
+  return entries.flatMap((entry) => files(join(metadata, entry.name), undefined, snapshot));
 }
 
 export function repositoryRoot(packageRoot: string): string {

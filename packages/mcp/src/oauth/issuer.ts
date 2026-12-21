@@ -4,6 +4,7 @@ import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { VerifiedGrant } from '../http.ts';
 import { OAuthStore, type OAuthClient } from '../oauth-store.ts';
+import type { OAuthAdmission } from './admission.ts';
 import {
   fetchClientIdMetadataDocument,
   type ClientMetadataDocumentFetchDependencies,
@@ -37,6 +38,8 @@ type Options = {
       tenant: string;
     }): Promise<{ delegableScopes: string[] } | null>;
   };
+  /** Shared endpoint budgets, checked before processing. */
+  admission?: OAuthAdmission;
   notifyGrantRevoked?: (grantId: string) => Promise<void>;
   /** Clock for recording grant use, in epoch milliseconds. Defaults to `Date.now`. */
   now?: () => number;
@@ -199,6 +202,8 @@ type HostedProfileOptions<T extends { delegableScopes: string[] }> = {
   stores: OAuthStore;
   defaultScopes: string[];
   scopeDescriptions: Record<string, string>;
+  /** Shared endpoint budgets, checked before processing. */
+  admission?: OAuthAdmission;
   notifyGrantRevoked?: (grantId: string) => Promise<void>;
   now?: () => number;
   clientMetadataDocumentFetch?: ClientMetadataDocumentFetchDependencies;
@@ -233,6 +238,7 @@ export function hostedOAuth<T extends { delegableScopes: string[] }>(
   const deviceAuthorization = parseDeviceAuthorization(configuration.deviceAuthorization);
   const profile = {
     stores: configuration.stores,
+    admission: configuration.admission,
     defaultScopes: [...configuration.defaultScopes],
     scopeDescriptions: { ...configuration.scopeDescriptions },
     ...(configuration.clientMetadataDocumentFetch === undefined
@@ -288,6 +294,7 @@ export function hostedOAuth<T extends { delegableScopes: string[] }>(
         startingScopes: profile.defaultScopes,
         scopeDescriptions: { ...profile.scopeDescriptions, ...additional },
         store: profile.stores,
+        ...(profile.admission === undefined ? {} : { admission: profile.admission }),
         identity: profile.identity,
         ...(profile.clientMetadataDocumentFetch === undefined
           ? {}
@@ -680,6 +687,11 @@ function createHostedOAuth(configuration: Options) {
     const text = await body(request, 'application/x-www-form-urlencoded');
     const form = text === null ? null : parameters(text);
     if (!form) return error('invalid_request');
+    const clientId = form.get('client_id');
+    if (clientId) {
+      const refusal = await options.admission?.check('tokenClient', request, clientId);
+      if (refusal) return refusal;
+    }
     const client = await authenticate(form);
     if (!client) return error('invalid_client', 401);
     const type = form.get('grant_type') ?? '';
@@ -797,6 +809,22 @@ function createHostedOAuth(configuration: Options) {
           client_id_metadata_document_supported: true,
           authorization_response_iss_parameter_supported: true,
         });
+      const category =
+        url.pathname === `${prefix}/oauth/authorize` && ['GET', 'POST'].includes(request.method)
+          ? 'authorize'
+          : request.method !== 'POST'
+            ? null
+            : url.pathname === `${prefix}/oauth/register`
+              ? 'register'
+              : url.pathname === `${prefix}/oauth/token`
+                ? 'tokenNetwork'
+                : url.pathname === `${prefix}/oauth/revoke`
+                  ? 'revoke'
+                  : null;
+      if (category) {
+        const refusal = await options.admission?.check(category, request);
+        if (refusal) return refusal;
+      }
       if (url.pathname === `${prefix}/oauth/register` && request.method === 'POST')
         return await register(request);
       if (url.pathname === `${prefix}/oauth/authorize` && request.method === 'GET')
@@ -817,7 +845,12 @@ function createHostedOAuth(configuration: Options) {
         if (!form) return error('invalid_request');
         const client = await authenticate(form);
         if (!client) return error('invalid_client', 401);
-        await options.store.revokeToken(form.get('token') ?? '', options.issuer, client.clientId);
+        const grantId = await options.store.revokeToken(
+          form.get('token') ?? '',
+          options.issuer,
+          client.clientId,
+        );
+        if (grantId) await options.notifyGrantRevoked?.(grantId);
         return json({});
       }
       return new Response(null, { status: 404 });

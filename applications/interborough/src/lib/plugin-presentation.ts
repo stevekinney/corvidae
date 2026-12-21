@@ -24,6 +24,7 @@ export const NAMED_RUNS = 5;
 
 /** One run in flight, as the disable question names it (`plugin-runs.ts` reads them). */
 export interface InFlightRun {
+  /** Run identifier. */
   readonly id: string;
   /** The run as a person reads it: its chat's title, or its identifier when it has none. */
   readonly name: string;
@@ -38,12 +39,21 @@ export type InFlightRuns =
 /** No run in flight: the question as it was before the read existed. */
 export const NO_RUNS: InFlightRuns = { kind: 'listed', runs: [] };
 
-export type PluginStatusView = { readonly label: string; readonly variant: BadgeVariant };
+/** Label and badge style for a plugin's current status. */
+export type PluginStatusView = {
+  /** Human-readable status. */
+  readonly label: string;
+  /** Badge style for the status. */
+  readonly variant: BadgeVariant;
+};
 
 /** How many of each thing name what a plugin adds. */
 export type PluginReferenceTotals = {
+  /** Agents referencing the plugin's contributions. */
   readonly agents: number;
+  /** Schedules referencing the plugin's contributions. */
   readonly schedules: number;
+  /** Waiting runs referencing the plugin's contributions. */
   readonly waitingRuns: number;
 };
 
@@ -136,12 +146,20 @@ export function sourceKind(source: PluginStanding['source']): string {
 }
 
 /** One thing a plugin adds: its name as a person reads it, and the identifier a file names it by. */
-export type ContributionItem = { readonly id: string; readonly title: string };
+export type ContributionItem = {
+  /** Contribution identifier. */
+  readonly id: string;
+  /** Human-readable contribution name. */
+  readonly title: string;
+};
 
 /** One kind of thing a plugin adds, with the heading it goes under. */
 export type ContributionGroup = {
+  /** Contribution kind. */
   readonly kind: string;
+  /** Heading displayed for this kind. */
   readonly label: string;
+  /** Contributions displayed under the heading. */
   readonly items: readonly ContributionItem[];
 };
 
@@ -268,8 +286,11 @@ export function inUseSentence(
 
 /** One line of the disable dialog: the count, and the sentence about what it means. */
 export type DisableImpact = {
+  /** Category of affected references. */
   readonly key: 'inFlightRuns' | 'agents' | 'schedules' | 'waitingRuns';
+  /** Formatted count of affected references. */
   readonly count: string;
+  /** Description of the impact. */
   readonly sentence: string;
 };
 
