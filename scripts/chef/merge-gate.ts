@@ -32,8 +32,8 @@
 //   7. confirm        the pull request is MERGED, and the merge commit's tree equals the tree
 //                     `git merge-tree --write-tree <mergeCommit>^1 <head>` computes: the head itself
 //                     when the merge commit's parent is contained in it, else the clean merge of the
-//                     two, and the coordinator-approved integration tree (`treesMatch`). Skipped
-//                     with --dry-run.
+//                     two, after verifying the approved and preflight trees and the actual parent
+//                     on main (`treesMatch`). Skipped with --dry-run.
 //
 // Cross-session merge lock: unless --dry-run, the command line holds one exclusive lock in the Git
 // common directory (`corvidae-merge-lock`, a lock of `scripts/directory-lock.ts`) from before
@@ -73,6 +73,7 @@ import {
   recordDeliveryMergeObservation,
   validateDeliveryApproval,
   validateDeliveryCiEvidence,
+  validateDeliveryMergeObservation,
   validateDeliveryVerification,
   withDeliveryAuthorityFences,
   type DeliveryVerification,
@@ -176,6 +177,81 @@ interface PullRequestView {
 
 function firstLine(text: string): string {
   return (text.split('\n').find((line) => line.trim() !== '') ?? '').trim().slice(0, 200);
+}
+
+/** Verify the provider's squash against both the approved and preflight identities. */
+function verifySquash(input: {
+  runner: Runner;
+  method: 'squash' | 'merge' | 'rebase';
+  worktree: string;
+  defaultBranch: string;
+  head: string;
+  mergeCommit: string;
+  predicted: { base: string; tree: string };
+  attested: { base: string; tree: string };
+}): { problem: string } | { base: string; tree: string } {
+  const git = remoteGit(input.runner, input.worktree);
+  const invalid = {
+    problem: 'the provider merge identity or its main history could not be verified',
+  };
+  if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(input.mergeCommit)) return invalid;
+  const head = git('rev-parse', 'HEAD');
+  const status = git('status', '--porcelain');
+  if (
+    head.code !== 0 ||
+    head.stdout.trim() !== input.head ||
+    status.code !== 0 ||
+    status.stdout.trim() !== ''
+  )
+    return invalid;
+  if (
+    git('fetch', 'origin', input.defaultBranch).code !== 0 ||
+    git('fetch', 'origin', input.mergeCommit).code !== 0
+  )
+    return invalid;
+  const parents = git('rev-list', '--parents', '-n', '1', input.mergeCommit);
+  const parts = parents.stdout.trim().split(/\s+/);
+  if (
+    parents.code !== 0 ||
+    parts.length !== (input.method === 'merge' ? 3 : 2) ||
+    (input.method === 'merge' && parts[2] !== input.head) ||
+    parts[0] !== input.mergeCommit ||
+    !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(parts[1] ?? '')
+  )
+    return invalid;
+  const base = parts[1]!;
+  if (
+    git('merge-base', '--is-ancestor', input.mergeCommit, `origin/${input.defaultBranch}`).code !==
+      0 ||
+    git('merge-base', '--is-ancestor', input.predicted.base, base).code !== 0
+  )
+    return invalid;
+  const treeResult = git('rev-parse', `${input.mergeCommit}^{tree}`);
+  const tree = treeResult.stdout.trim();
+  if (treeResult.code !== 0 || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(tree)) return invalid;
+  const predicted = acceptMovedBase({
+    runner: input.runner,
+    worktree: input.worktree,
+    head: input.head,
+    base: input.predicted.base,
+    tree: input.predicted.tree,
+    attested: input.attested,
+  });
+  if ('problem' in predicted) return predicted;
+  if (input.method === 'rebase') {
+    if (tree !== input.predicted.tree) return invalid;
+    return { base: input.predicted.base, tree };
+  }
+  const actual = acceptMovedBase({
+    runner: input.runner,
+    worktree: input.worktree,
+    head: input.head,
+    base,
+    tree,
+    attested: input.predicted,
+  });
+  if ('problem' in actual) return actual;
+  return { base, tree };
 }
 
 function viewPullRequest(
@@ -470,39 +546,33 @@ async function mergeGateCore(
   }
 
   // 7. confirm
-  const merged = viewPullRequest(runner, repository, options.pr, 'state,mergeCommit');
+  const merged = viewPullRequest(runner, repository, options.pr, 'headRefOid,state,mergeCommit');
   if (typeof merged === 'string') return fail('confirm', merged);
   if (merged.state !== 'MERGED')
     return fail('confirm', `the pull request is ${String(merged.state)} after the merge call.`);
   report.merged = true;
+  if (merged.headRefOid !== head)
+    return fail('confirm', 'the merged pull request does not report the reviewed head.');
   const mergeCommit = merged.mergeCommit?.oid;
   if (typeof mergeCommit !== 'string' || mergeCommit === '')
     return fail('confirm', 'the pull request is MERGED but reports no merge commit.');
   report.mergeCommit = mergeCommit;
-  const fetchedCommit = git('fetch', 'origin', mergeCommit);
-  if (fetchedCommit.code !== 0)
-    return fail(
-      'confirm',
-      `could not fetch merge commit ${mergeCommit.slice(0, 12)}: ${firstLine(fetchedCommit.stderr)}`,
-    );
-  // The squash commit's tree is the head merged into the parent it landed on: the head's own tree
-  // when that parent is contained in the head, the clean merge of the two when the base had moved.
-  const expected = git('merge-tree', '--write-tree', `${mergeCommit}^1`, head);
-  const expectedTree = expected.stdout.split('\n')[0]?.trim() ?? '';
-  if (expected.code !== 0 || !/^[0-9a-f]{40,64}$/.test(expectedTree))
-    return fail(
-      'confirm',
-      `could not compute the tree of ${head.slice(0, 12)} merged into ${mergeCommit.slice(0, 12)}^1 (git merge-tree exit ${expected.code}): ${firstLine(expected.stderr)}`,
-    );
-  const tree = git('rev-parse', `${mergeCommit}^{tree}`);
-  if (tree.code !== 0)
-    return fail('confirm', `could not read the merge commit's tree: ${firstLine(tree.stderr)}`);
-  report.treesMatch = tree.stdout.trim() === expectedTree && tree.stdout.trim() === integrationTree;
-  if (!report.treesMatch)
-    return fail(
-      'confirm',
-      `merged but the merge commit's tree differs from the approved integration tree or from ${head.slice(0, 12)} merged into the commit it landed on.`,
-    );
+  const checked = verifySquash({
+    runner,
+    method: config.mergeMethod,
+    worktree: options.worktree,
+    defaultBranch,
+    head,
+    mergeCommit,
+    predicted: { base: report.base ?? '', tree: integrationTree },
+    attested,
+  });
+  report.treesMatch = !('problem' in checked);
+  if ('problem' in checked) return fail('confirm', checked.problem);
+  landed =
+    checked.base === attested.base && checked.tree === attested.tree
+      ? undefined
+      : { landedBase: checked.base, landedTree: checked.tree };
   await recordDeliveryMergeObservation(
     verification,
     {
@@ -583,6 +653,11 @@ async function recoverPullRequestMerge(
   )
     return unresolved();
   const receipt = operation.observed;
+  try {
+    validateDeliveryMergeObservation(receipt, verification.request);
+  } catch {
+    return unresolved();
+  }
   const runner = partial.runner ?? defaultRunner;
   const config = loadRepositoryConfig(options.configPath);
   const view = viewPullRequest(
@@ -615,28 +690,47 @@ async function recoverPullRequestMerge(
   if (
     view.state !== 'MERGED' ||
     view.headRefOid !== receipt.reviewedHead ||
-    typeof view.mergeCommit?.oid !== 'string'
+    typeof view.mergeCommit?.oid !== 'string' ||
+    (receipt.mergeCommit !== undefined && receipt.mergeCommit !== view.mergeCommit.oid)
   )
     return unresolved();
   const mergeCommit = view.mergeCommit.oid;
-  const git = remoteGit(runner, options.worktree);
-  const fetched = git('fetch', 'origin', mergeCommit);
-  const expected = git('merge-tree', '--write-tree', `${mergeCommit}^1`, receipt.reviewedHead);
-  const expectedTree = expected.stdout.split('\n')[0]?.trim();
-  const tree = git('rev-parse', `${mergeCommit}^{tree}`).stdout.trim();
+  if ((receipt.landedBase === undefined) !== (receipt.landedTree === undefined))
+    return unresolved();
+  const checked = verifySquash({
+    runner,
+    method: config.mergeMethod,
+    worktree: options.worktree,
+    defaultBranch: config.defaultBranch,
+    head: receipt.reviewedHead,
+    mergeCommit,
+    predicted: {
+      base: receipt.landedBase ?? receipt.base,
+      tree: receipt.landedTree ?? receipt.integrationTree,
+    },
+    attested: { base: receipt.base, tree: receipt.integrationTree },
+  });
+  if ('problem' in checked) return unresolved(checked.problem);
   if (
-    fetched.code !== 0 ||
-    expected.code !== 0 ||
-    tree !== (receipt.landedTree ?? receipt.integrationTree) ||
-    expectedTree !== (receipt.landedTree ?? receipt.integrationTree)
+    receipt.state === 'confirmed-merge' &&
+    (checked.base !== (receipt.landedBase ?? receipt.base) ||
+      checked.tree !== (receipt.landedTree ?? receipt.integrationTree))
   )
     return unresolved();
-  await recordDeliveryMergeObservation(
-    verification,
-    { ...receipt, mergeCommit, state: 'confirmed-merge' },
-    'observed',
-    partial.verification,
-  );
+  if (receipt.state !== 'confirmed-merge')
+    await recordDeliveryMergeObservation(
+      verification,
+      {
+        ...receipt,
+        ...(checked.base === receipt.base && checked.tree === receipt.integrationTree
+          ? {}
+          : { landedBase: checked.base, landedTree: checked.tree }),
+        mergeCommit,
+        state: 'confirmed-merge',
+      },
+      'observed',
+      partial.verification,
+    );
   const report: MergeGateReport = {
     pr: options.pr,
     head: receipt.reviewedHead,
