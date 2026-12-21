@@ -279,6 +279,9 @@
     align-content: start;
     min-width: 0;
   }
+  .everything__band {
+    --cinder-statistic-value-font-size: var(--cinder-text-page-title);
+  }
   .everything__columns {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

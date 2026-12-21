@@ -335,9 +335,14 @@
         {/each}
       </SegmentedControl>
     {/if}
-    <label class="tokens__search-label" for="theme-builder-token-filter">Search tokens</label>
+    <label
+      id="theme-builder-token-filter-label"
+      class="tokens__search-label"
+      for="theme-builder-token-filter">Search tokens</label
+    >
     <SearchField
       id="theme-builder-token-filter"
+      aria-labelledby="theme-builder-token-filter-label"
       placeholder="Search by name or property"
       size="sm"
       value={workbench.filter}

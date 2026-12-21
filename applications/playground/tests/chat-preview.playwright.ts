@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Frame, type Page } from '@playwright/test';
 
 import { discoverExamples } from '../src/discover.ts';
@@ -20,7 +21,10 @@ test.afterEach(() => {
 async function chooseState(surface: Page | Frame, label: string) {
   await surface.locator('#chat-state').click();
   await surface.locator('#chat-state-search').fill(label);
-  await surface.getByRole('option', { name: label, exact: true }).click();
+  await surface
+    .locator('#chat-state-listbox')
+    .getByRole('option', { name: label, exact: true })
+    .click();
   await expect(surface.locator('#chat-state')).toContainText(label);
 }
 
@@ -88,10 +92,10 @@ test('the Chat Playground can search, switch and restart a working example by ke
 });
 
 test('all discovered Chat states render individually at phone width', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
+  await resizeAndSettle(page, { width: 375, height: 812 });
   await page.goto('/theme-builder/preview?scene=component:chat');
   await page.locator('#chat-state').click();
-  const choices = page.getByRole('option');
+  const choices = page.locator('#chat-state-listbox').getByRole('option');
   const scenarios = await discoverExamples('chat');
   await expect(choices).toHaveCount(scenarios.length);
   // The keyboard and pointer journeys above cover opening, filtering and focus.
@@ -116,7 +120,7 @@ test('all discovered Chat states render individually at phone width', async ({ p
 });
 
 test('expanded preview remains scrollable at 200% text in landscape', async ({ page }) => {
-  await page.setViewportSize({ width: 812, height: 375 });
+  await resizeAndSettle(page, { width: 812, height: 375 });
   await page.goto('/page/chat?focus=1');
   await expect(page.locator('.dx-playground .cinder-chat')).toBeVisible();
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
