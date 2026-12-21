@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3227",
+  "branch": "steve/cor-3227-model-discovery",
+  "checkedAt": "daf4a44ab2a1fa3c799495b8a9c5c79bd9e01fe4",
+  "briefVersion": "a3de5838e6b7",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/model-connections/src/discovery.test.ts 'quota readings (AC1)' and src/discovery-parser.test.ts; model-connections test exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "discovery.test.ts 'a failed refresh is never authorization (AC2)': replace, revoke, sign-out, invalidate, deployment loss and parked-completion-lookup barrier regressions; model-connections test exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "discovery.test.ts 'coalescing and cache keys (AC3)': one provider call for simultaneous readers, per-key-part isolation, malformed and truncated answers typed; model-connections test exit 0"
+    }
+  ]
+}
