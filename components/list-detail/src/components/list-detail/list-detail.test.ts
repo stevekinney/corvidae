@@ -310,7 +310,11 @@ describe('ListDetail', () => {
     expect(document.activeElement).toBe(primaryOf(container, 'beta'));
 
     expect(detailText(container)).toContain('Nothing selected');
-    await fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+    const activate = mock();
+    document.activeElement!.addEventListener('click', activate);
+    const uncancelled = await fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+    expect(uncancelled).toBe(false);
+    expect(activate).toHaveBeenCalledTimes(1);
     await tick();
 
     expect(detailText(container)).toBe('Beta chat detail');
