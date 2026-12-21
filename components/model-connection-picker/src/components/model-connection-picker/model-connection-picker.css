@@ -21,7 +21,6 @@
 
   .model-connection-picker__models {
     min-inline-size: 0;
-    padding-inline: var(--cinder-space-4);
     overflow-wrap: anywhere;
   }
 }
