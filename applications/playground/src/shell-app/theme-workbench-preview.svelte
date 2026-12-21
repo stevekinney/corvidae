@@ -487,7 +487,6 @@
       display: none;
     }
     .preview__frame {
-      /* The strip sets the frame's size, and the scaled frame below relies on it exactly. */
       flex: none;
       height: 11rem;
       min-height: 0;
@@ -509,22 +508,6 @@
       box-shadow: none;
       font-size: var(--cinder-text-xs);
       text-align: start;
-    }
-    /*
-     * At real size the strip shows only the top of a scene, often a form with no accent in
-     * view, so an edit seemed to change nothing. Collapsed, it shows the scene at half scale:
-     * twice the width and height laid out, drawn into the same strip, so the scene's controls
-     * are in view. Full preview shows it at real size.
-     */
-    .preview:not([data-expanded='true']) .preview__stage {
-      height: calc(11rem + 16px);
-      overflow: clip;
-    }
-    .preview:not([data-expanded='true']) .preview__frame {
-      width: 200%;
-      height: 22rem;
-      transform: scale(0.5);
-      transform-origin: 0 0;
     }
     /* The strip is pinned over the token list, so every part of it paints, this row included. */
     .preview__size {

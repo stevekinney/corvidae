@@ -29,6 +29,7 @@
   import CodeHighlighterRoot from './code-highlighter-root.svelte';
   import GithubMark from './github-mark.svelte';
   import { COMPOUND_COMPONENT_PARENTS } from './shell-app/compound-families.generated.ts';
+  import ChatPreview from './shell-app/chat-preview.svelte';
   import ComponentSearch from './shell-app/component-search.svelte';
   import { humanizeComponentName } from './shell-app/humanize.ts';
   import { buildComponentHref, readFocusModeFromSearch } from './shell-app/routing.ts';
@@ -1205,7 +1206,7 @@
                featured-example branch and the client the live branch on
                its hydration pass — a mismatch. The live preview swaps in
                immediately after mount. -->
-              {#if isHydrated && bareComponent !== undefined && !snapshotMode && canGenerateFromProps && (!liveMountFailed || overviewExample === undefined)}
+              {#if componentName !== 'chat' && isHydrated && bareComponent !== undefined && !snapshotMode && canGenerateFromProps && (!liveMountFailed || overviewExample === undefined)}
                 {#snippet previewChildren()}
                   {#if previewRecipe?.childrenHtml !== undefined}
                     <!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -1261,26 +1262,37 @@
                 <div class="dx-stage">
                   <div class="dx-stage__bar">
                     <span class="dx-stage__dot" aria-hidden="true"></span>
-                    <span class="dx-stage__label">Featured example</span>
+                    <span class="dx-stage__label"
+                      >{componentName === 'chat' ? 'Live preview' : 'Featured example'}</span
+                    >
                   </div>
                   <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
                   <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
-                    {#if mountErrors[`playground-mount-${overviewExample.scenario}`] !== undefined}
-                      {@const error = mountErrors[`playground-mount-${overviewExample.scenario}`]}
-                      <Callout variant="danger" title="This preview failed to render">
-                        <p>{error?.message}</p>
-                      </Callout>
+                    {#snippet mountedExample(scenario: string)}
+                      {#if mountErrors[`playground-mount-${scenario}`] !== undefined}
+                        {@const error = mountErrors[`playground-mount-${scenario}`]}
+                        <Callout variant="danger" title="This preview failed to render">
+                          <p>{error?.message}</p>
+                        </Callout>
+                      {/if}
+                      <div
+                        class="example-preview"
+                        id="playground-mount-{scenario}"
+                        {@attach mountScenario(scenario)}
+                      ></div>
+                    {/snippet}
+                    {#if componentName === 'chat'}
+                      <ChatPreview {examples} children={mountedExample} />
+                    {:else}
+                      {@render mountedExample(overviewExample.scenario)}
                     {/if}
-                    <div
-                      class="example-preview"
-                      id="playground-mount-{overviewExample.scenario}"
-                      {@attach mountScenario(overviewExample.scenario)}
-                    ></div>
                   </div>
                   <p class="dx-stage__note">
-                    {canGenerateFromProps
-                      ? 'Shows the featured example. Adjust the controls to update the snippet.'
-                      : 'Shows the featured example.'}
+                    {componentName === 'chat'
+                      ? 'Choose a conversation to try. Restart clears changes to this example.'
+                      : canGenerateFromProps
+                        ? 'Shows the featured example. Adjust the controls to update the snippet.'
+                        : 'Shows the featured example.'}
                   </p>
                 </div>
               {:else if !snapshotMode && composesInto !== undefined && !livePreviewPossible}
@@ -1344,131 +1356,133 @@
                 </div>
               {/if}
             </div>
-            <aside class="dx-playground__panel" aria-label="Props">
-              <!-- The snippet is the one piece a synthesis failure really
+            {#if componentName !== 'chat'}
+              <aside class="dx-playground__panel" aria-label="Props">
+                <!-- The snippet is the one piece a synthesis failure really
                          does invalidate: with an unsatisfiable required prop it
                          would not compile if pasted. Withhold IT, and say why
                          below — rather than withholding the whole section. -->
-              {#if canGenerateFromProps}
-                <CodeBlock
-                  highlighter={depictHighlighter}
-                  code={playgroundSnippet}
-                  language="svelte"
-                  copyable
-                />
-              {/if}
-              {#if playgroundNote !== null}
-                <p class="dx-play__note">
-                  {#if playgroundNote.kind === 'example-only'}
-                    {#if playgroundNote.reason === 'structured-children'}
-                      This component is documented through its examples — it requires structured
-                      child composition the playground can't synthesize.
-                    {:else}
-                      This component is documented through its examples — its behavior depends on
-                      data, callbacks, or an anchored interaction the playground can't synthesize.
-                    {/if}
-                  {:else if playgroundNote.kind === 'unsatisfied'}
-                    No generated snippet:
-                    <code>{playgroundNote.props.join(', ')}</code>
-                    {playgroundNote.props.length === 1
-                      ? "is a required prop the playground can't synthesize a value for."
-                      : "are required props the playground can't synthesize values for."}
-                    {playgroundNote.hasFallback
-                      ? 'The featured example above is a real, working instance.'
-                      : ''}
-                  {:else}
-                    This component has no adjustable props. See the examples for usage.
-                  {/if}
-                </p>
-              {/if}
-              {#if canGenerateFromProps && playgroundModel.skipped.length > 0}
-                <p class="dx-play__skipped">
-                  Not adjustable here: {playgroundModel.skipped.join(', ')}.
-                </p>
-              {/if}
-              {#if canGenerateFromProps && playgroundModel.seeds.length > 0}
-                <div class="dx-play__seeds">
-                  <div class="dx-play__controls-head">Supplied values</div>
-                  {#each playgroundModel.seeds as seed (seed.name)}
-                    <div class="dx-seed">
-                      <div class="dx-seed__name">{seed.name}</div>
-                      <code class="dx-seed__value">{seed.source}</code>
-                    </div>
-                  {/each}
+                {#if canGenerateFromProps}
+                  <CodeBlock
+                    highlighter={depictHighlighter}
+                    code={playgroundSnippet}
+                    language="svelte"
+                    copyable
+                  />
+                {/if}
+                {#if playgroundNote !== null}
                   <p class="dx-play__note">
-                    Placeholder data, so the preview renders a real instance. Not adjustable here —
-                    the snippet above copies with these values.
+                    {#if playgroundNote.kind === 'example-only'}
+                      {#if playgroundNote.reason === 'structured-children'}
+                        This component is documented through its examples — it requires structured
+                        child composition the playground can't synthesize.
+                      {:else}
+                        This component is documented through its examples — its behavior depends on
+                        data, callbacks, or an anchored interaction the playground can't synthesize.
+                      {/if}
+                    {:else if playgroundNote.kind === 'unsatisfied'}
+                      No generated snippet:
+                      <code>{playgroundNote.props.join(', ')}</code>
+                      {playgroundNote.props.length === 1
+                        ? "is a required prop the playground can't synthesize a value for."
+                        : "are required props the playground can't synthesize values for."}
+                      {playgroundNote.hasFallback
+                        ? 'The featured example above is a real, working instance.'
+                        : ''}
+                    {:else}
+                      This component has no adjustable props. See the examples for usage.
+                    {/if}
                   </p>
-                </div>
-              {/if}
-              {#if hasGeneratedControls}
-                <div class="dx-play__controls">
-                  <div class="dx-play__controls-head">
-                    <Sliders size={13} strokeWidth={1.5} aria-hidden="true" />
-                    Props
+                {/if}
+                {#if canGenerateFromProps && playgroundModel.skipped.length > 0}
+                  <p class="dx-play__skipped">
+                    Not adjustable here: {playgroundModel.skipped.join(', ')}.
+                  </p>
+                {/if}
+                {#if canGenerateFromProps && playgroundModel.seeds.length > 0}
+                  <div class="dx-play__seeds">
+                    <div class="dx-play__controls-head">Supplied values</div>
+                    {#each playgroundModel.seeds as seed (seed.name)}
+                      <div class="dx-seed">
+                        <div class="dx-seed__name">{seed.name}</div>
+                        <code class="dx-seed__value">{seed.source}</code>
+                      </div>
+                    {/each}
+                    <p class="dx-play__note">
+                      Placeholder data, so the preview renders a real instance. Not adjustable here
+                      — the snippet above copies with these values.
+                    </p>
                   </div>
-                  {#each playgroundModel.controls as control (control.name)}
-                    <div class={['dx-ctl', control.kind === 'boolean' && 'dx-ctl--inline']}>
-                      <div class="dx-ctl__text">
-                        <div class="dx-ctl__name" title={control.name}>{control.name}</div>
-                        {#if control.description !== undefined}
-                          <div class="dx-ctl__desc">
-                            {@html renderPropDescription(control.description)}
-                          </div>
+                {/if}
+                {#if hasGeneratedControls}
+                  <div class="dx-play__controls">
+                    <div class="dx-play__controls-head">
+                      <Sliders size={13} strokeWidth={1.5} aria-hidden="true" />
+                      Props
+                    </div>
+                    {#each playgroundModel.controls as control (control.name)}
+                      <div class={['dx-ctl', control.kind === 'boolean' && 'dx-ctl--inline']}>
+                        <div class="dx-ctl__text">
+                          <div class="dx-ctl__name" title={control.name}>{control.name}</div>
+                          {#if control.description !== undefined}
+                            <div class="dx-ctl__desc">
+                              {@html renderPropDescription(control.description)}
+                            </div>
+                          {/if}
+                        </div>
+                        {#if control.kind === 'boolean'}
+                          <Toggle
+                            id="pg-{control.name}"
+                            label={control.name}
+                            labelVisible={false}
+                            bind:checked={
+                              () => Boolean(playgroundValues[control.name]),
+                              (next) => (playgroundValues[control.name] = next)
+                            }
+                          />
+                        {:else if control.kind === 'select'}
+                          <select
+                            class="dx-ctl__select"
+                            aria-label={control.name}
+                            value={String(playgroundValues[control.name] ?? control.value)}
+                            onchange={(event) =>
+                              (playgroundValues[control.name] = (
+                                event.currentTarget as HTMLSelectElement
+                              ).value)}
+                          >
+                            {#each control.options as option (option)}
+                              <option value={option}>{option}</option>
+                            {/each}
+                          </select>
+                        {:else if control.kind === 'number'}
+                          <input
+                            class="dx-ctl__input"
+                            type="number"
+                            aria-label={control.name}
+                            value={Number(playgroundValues[control.name] ?? control.value)}
+                            oninput={(event) =>
+                              (playgroundValues[control.name] = Number(
+                                (event.currentTarget as HTMLInputElement).value,
+                              ))}
+                          />
+                        {:else}
+                          <input
+                            class="dx-ctl__input"
+                            type="text"
+                            aria-label={control.name}
+                            value={String(playgroundValues[control.name] ?? control.value)}
+                            oninput={(event) =>
+                              (playgroundValues[control.name] = (
+                                event.currentTarget as HTMLInputElement
+                              ).value)}
+                          />
                         {/if}
                       </div>
-                      {#if control.kind === 'boolean'}
-                        <Toggle
-                          id="pg-{control.name}"
-                          label={control.name}
-                          labelVisible={false}
-                          bind:checked={
-                            () => Boolean(playgroundValues[control.name]),
-                            (next) => (playgroundValues[control.name] = next)
-                          }
-                        />
-                      {:else if control.kind === 'select'}
-                        <select
-                          class="dx-ctl__select"
-                          aria-label={control.name}
-                          value={String(playgroundValues[control.name] ?? control.value)}
-                          onchange={(event) =>
-                            (playgroundValues[control.name] = (
-                              event.currentTarget as HTMLSelectElement
-                            ).value)}
-                        >
-                          {#each control.options as option (option)}
-                            <option value={option}>{option}</option>
-                          {/each}
-                        </select>
-                      {:else if control.kind === 'number'}
-                        <input
-                          class="dx-ctl__input"
-                          type="number"
-                          aria-label={control.name}
-                          value={Number(playgroundValues[control.name] ?? control.value)}
-                          oninput={(event) =>
-                            (playgroundValues[control.name] = Number(
-                              (event.currentTarget as HTMLInputElement).value,
-                            ))}
-                        />
-                      {:else}
-                        <input
-                          class="dx-ctl__input"
-                          type="text"
-                          aria-label={control.name}
-                          value={String(playgroundValues[control.name] ?? control.value)}
-                          oninput={(event) =>
-                            (playgroundValues[control.name] = (
-                              event.currentTarget as HTMLInputElement
-                            ).value)}
-                        />
-                      {/if}
-                    </div>
-                  {/each}
-                </div>
-              {/if}
-            </aside>
+                    {/each}
+                  </div>
+                {/if}
+              </aside>
+            {/if}
           </div>
           <div class="dx-layout">
             <nav class="dx-toc" aria-label="On this page">
@@ -2387,8 +2401,8 @@
     }
 
     .dx-nav :global(.dx-nav__search) {
-      flex: 1 1 5rem;
-      min-width: 0;
+      flex: 1 0 max-content;
+      max-inline-size: 100%;
       padding: 0;
     }
 
@@ -2663,6 +2677,9 @@
     padding-block: clamp(1.25rem, 2vw, 1.75rem) clamp(1rem, 2vw, 1.5rem);
     align-items: start;
   }
+  .dx-playground__stage:only-child {
+    grid-column: 1 / -1;
+  }
   .dx-playground__stage {
     display: flex;
     flex-direction: column;
@@ -2748,7 +2765,7 @@
   .dx-viewport__expand {
     padding: var(--cinder-space-1) var(--cinder-space-2);
     border: 1px solid transparent;
-    border-radius: var(--cinder-radius-sm);
+    border-radius: max(0px, calc(var(--cinder-radius-md) - var(--cinder-space-1) - 1px));
     background: transparent;
     color: var(--cinder-text-muted);
     font-family: var(--cinder-font-mono);
@@ -2820,6 +2837,7 @@
    * scrolls horizontally to it.
    */
   .dx-playground__stage .dx-stage {
+    margin-block-start: 0;
     width: var(--dx-stage-w, 100%);
     max-width: none;
     margin-inline: auto;
@@ -2838,8 +2856,12 @@
     min-width: 0;
     overflow-x: auto;
   }
+  .dx-stage__canvas:focus-visible {
+    outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
+    outline-offset: calc(-1 * var(--cinder-ring-width));
+  }
   .dx.is-focus-mode .dx-playground__stage .dx-stage {
-    flex: 1;
+    flex: 1 0 auto;
   }
 
   /* Synthesized structural values — shown read-only so the reader can see what
@@ -3153,6 +3175,13 @@
     border: 0;
     border-radius: 0;
     background: transparent;
+  }
+  @media (max-width: 720px) {
+    .readme-content :global(pre),
+    .readme-content :global(pre code) {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
   }
   /* Inline code in prose wraps rather than widening the page: an API name such as
    * `exportAggregateReviewJson()` in a README list item is wider than a phone column. */

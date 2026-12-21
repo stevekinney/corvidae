@@ -4,10 +4,22 @@ import { componentMatrix } from './component-matrix-axes.ts';
 
 import { componentExportNameFor, examplePath } from './component-sources.ts';
 import { discoverComponentDefinitions, discoverExamples } from './discover.ts';
+import { readExampleMetadata } from './example-metadata.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 
 export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
   const definitions = await discoverComponentDefinitions();
+  // Only the titles travel with the picker. The examples themselves stay lazy.
+  const chat = definitions.find(({ name }) => name === 'chat');
+  const chatStates =
+    chat === undefined
+      ? []
+      : await Promise.all(
+          (await discoverExamples(chat.name)).map(async (scenario) => ({
+            scenario,
+            title: (await readExampleMetadata(examplePath(chat.source, chat.name, scenario))).title,
+          })),
+        );
   const entries = await Promise.all(
     definitions.map(async ({ name: kebabName, source, importPath }) => {
       const scenarios = await discoverExamples(kebabName);
@@ -33,7 +45,8 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
     setup(build) {
       build.onLoad({ filter: /[/\\]example-loaders\.ts$/ }, () => ({
         loader: 'ts',
-        contents: `export const exampleLoaders = {
+        contents: `export const chatStates = ${JSON.stringify(chatStates)};
+        export const exampleLoaders = {
           ${entries
             .map(
               ({ kebabName, scenarios, matrix }) => `${JSON.stringify(kebabName)}: {

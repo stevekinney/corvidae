@@ -6,6 +6,9 @@
 
   .cinder-button {
     display: inline-flex;
+    /* Keep the label intact beside flexible content. Only a label wider than the
+       whole container needs to wrap, at the max-inline-size below. */
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     gap: var(--cinder-space-1-5);

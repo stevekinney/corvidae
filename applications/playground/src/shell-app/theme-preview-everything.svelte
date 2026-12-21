@@ -27,12 +27,12 @@
       'chip/variants',
       'badge/variants',
     ],
+    chat: ['chat/basic'],
     feedback: [
       'callout/variants',
       'progress/with-label',
       'steps/status',
       'skeleton/lines-and-card',
-      'empty-state/basic',
     ],
     // Not text/variants: its three heading steps alone would put the page over UI-024's
     // budget of 11 size and weight pairs; the page header and statistics already set headings.
@@ -54,6 +54,7 @@
     Breadcrumbs,
     Button,
     DescriptionList,
+    EmptyState,
     Input,
     Kbd,
     Link,
@@ -63,7 +64,12 @@
     Slider,
   } from '@lostgradient/cinder';
 
+  import type { Snippet } from 'svelte';
+
   import Example from './theme-preview-example.svelte';
+
+  let { chat }: { chat: Snippet } = $props();
+  let filtered = $state(true);
 
   const prefixOf = (exampleId: string): string => `everything-${exampleId.replace('/', '-')}`;
 </script>
@@ -116,9 +122,9 @@
       />
       <div class="usage">
         <p class="usage__label" id="everything-storage">
-          Storage <span class="usage__value">38 of 50 GB</span>
+          Storage <span class="usage__value">64 of 80 GB</span>
         </p>
-        <Meter value={38} max={50} high={45} ariaLabelledby="everything-storage" />
+        <Meter value={64} max={80} high={72} ariaLabelledby="everything-storage" />
       </div>
       {@render examples(EVERYTHING_EXAMPLES.aside)}
     </div>
@@ -139,6 +145,8 @@
           value="us-east"
           options={[
             { value: 'us-east', label: 'United States, east' },
+            { value: 'us-west', label: 'United States, west' },
+            { value: 'ca-central', label: 'Canada, central' },
             { value: 'eu-west', label: 'Europe, west' },
             { value: 'ap-south', label: 'Asia Pacific, south' },
           ]}
@@ -155,7 +163,11 @@
   <section class="everything__section" aria-labelledby="everything-controls">
     <h2 id="everything-controls">Actions</h2>
     <div class="everything__flow">
-      {@render examples(EVERYTHING_EXAMPLES.controls)}
+      {@render examples(EVERYTHING_EXAMPLES.controls.slice(0, 2))}
+    </div>
+    {@render examples(EVERYTHING_EXAMPLES.controls.slice(2, 3))}
+    <div class="everything__flow">
+      {@render examples(EVERYTHING_EXAMPLES.controls.slice(3))}
     </div>
   </section>
 
@@ -172,7 +184,34 @@
         {@render examples(EVERYTHING_EXAMPLES.feedback.slice(1, 3))}
       </div>
       {@render examples(EVERYTHING_EXAMPLES.feedback.slice(3))}
+      {#if filtered}
+        <EmptyState
+          kind="filtered"
+          title="No failed deployments"
+          description="Clear the status filter to see all deployments."
+          onClearFilters={() => (filtered = false)}
+        />
+      {:else}
+        <div class="everything__stack">
+          <DescriptionList
+            items={[
+              { term: 'Production', definition: 'Deployed' },
+              { term: 'Staging', definition: 'In progress' },
+            ]}
+          />
+          <Button
+            variant="secondary"
+            label="Show failed deployments"
+            onclick={() => (filtered = true)}
+          />
+        </div>
+      {/if}
     </div>
+  </section>
+
+  <section class="everything__section" aria-labelledby="everything-chat">
+    <h2 id="everything-chat">Chat</h2>
+    <div>{@render chat()}</div>
   </section>
 
   <section class="everything__section" aria-labelledby="everything-overlays">

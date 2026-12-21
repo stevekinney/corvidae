@@ -55,6 +55,18 @@
     padding: var(--_example-ring-room);
     margin: calc(-1 * var(--_example-ring-room));
   }
+  .example :global(.example-preview-row),
+  .example :global(.example-preview-column) {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--cinder-space-2);
+  }
+  .example :global(.example-preview-row) {
+    flex-wrap: wrap;
+  }
+  .example :global(.example-preview-column) {
+    flex-direction: column;
+  }
   .example__title {
     margin: 0;
     font-size: var(--cinder-text-sm);
