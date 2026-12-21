@@ -234,13 +234,47 @@ export function approvalPlacementShift(transcript: HTMLElement, card: HTMLElemen
       : { ...unit, bottom: Math.max(unit.top, actionRow.getBoundingClientRect().bottom) };
   if (placementUnit.bottom - placementUnit.top <= 0 || box.bottom - box.top <= 0) return null;
   const toEnd = transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop;
-  return approvalArrivalRestShift(
+  const shift = approvalArrivalRestShift(
     placementUnit,
     box,
     toEnd,
     APPROVAL_BOTTOM_CLEARANCE,
     approvalOverlayCovered(transcript) > 0,
   );
+  if (shift === null || placementUnit === unit || actionRow === null) return shift;
+  return keepFirstQuestionClear(card, actionRow, box, shift);
+}
+
+/** The text a pending approval row asks, which the person reads before deciding. */
+const APPROVAL_QUESTION_SELECTOR = '.cinder-approval-card__row-question';
+
+/**
+ * Where the placement rests when it is judged by the decision row alone (the card is taller than
+ * the box), kept from hiding the card's first question under the header. Resting the decision row
+ * on the end fade's clearance can leave the question a few pixels under the top edge of the box,
+ * where the header's fade washes it out: at 320 by 640 the first of two approvals rested with its
+ * question 8.5px above the box (COR-3328). The question is the one line the person must read, and
+ * the decision row needs only its normal clearance under it, so the shift is cut to bring the
+ * question to the box's top where the row then still clears the box's end by
+ * {@link APPROVAL_BOTTOM_CLEARANCE}. A card with no question, or no shift, is left as it was.
+ */
+function keepFirstQuestionClear(
+  card: HTMLElement,
+  actionRow: HTMLElement,
+  box: Pick<DOMRectReadOnly, 'top' | 'bottom'>,
+  shift: number,
+): number {
+  if (shift === 0) return shift;
+  const question = card.querySelector<HTMLElement>(APPROVAL_QUESTION_SELECTOR);
+  if (question === null) return shift;
+  // The shift that rests the question on the box's top, and the least the row can be shifted and
+  // still clear the box's end by the normal clearance; both are positions after the shift.
+  const questionShift = question.getBoundingClientRect().top - box.top;
+  if (questionShift >= shift) return shift;
+  const rowFloorShift =
+    actionRow.getBoundingClientRect().bottom - (box.bottom - APPROVAL_BOTTOM_CLEARANCE);
+  const kept = Math.max(questionShift, rowFloorShift);
+  return Math.abs(kept) <= 0.5 ? 0 : kept;
 }
 
 /**

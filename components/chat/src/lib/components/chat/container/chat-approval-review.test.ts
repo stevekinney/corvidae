@@ -436,6 +436,43 @@ describe('the box an arriving approval is placed against (COR-2327)', () => {
     timeline.remove();
   });
 
+  test('a card too tall for the box keeps its first question below the header, the decision row still clear of the end (COR-3328)', () => {
+    // The 320 by 640 reading of two approvals in one run: the transcript starts at 52 and ends at
+    // 425, the box under the header starts at 113. Resting the first decision row on the end fade's
+    // clearance (425 - 32 = 393) left the first question at 104.5, 8.5px inside the header's fade.
+    const timeline = document.createElement('div');
+    const item = document.createElement('div');
+    item.className = 'chat-tool-call-group';
+    const label = document.createElement('button');
+    label.className = 'chat-tool-call-row';
+    const card = document.createElement('div');
+    const question = document.createElement('p');
+    question.className = 'cinder-approval-card__row-question';
+    const actionRow = document.createElement('div');
+    actionRow.className = 'cinder-approval-card__action-row';
+    card.append(question, actionRow);
+    item.append(label, card);
+    timeline.append(item);
+    document.body.append(timeline);
+    stubBox(timeline, 52, 425);
+    timeline.style.setProperty('--cinder-chat-overlay-inset-start', '61px');
+    timeline.style.paddingTop = '61px';
+    Object.defineProperty(timeline, 'scrollHeight', { value: 904, configurable: true });
+    Object.defineProperty(timeline, 'clientHeight', { value: 373, configurable: true });
+    stubBox(label, 240, 262);
+    stubBox(card, 270, 600);
+    stubBox(question, 290, 310);
+    stubBox(actionRow, 540, 580);
+
+    const shift = approvalPlacementShift(timeline, card);
+    // The decision row alone would shift 580 - 393 = 187 and leave the question at 103. The question
+    // rests on the box's top (290 - 113 = 177), and the row (403) still clears the end by 22.
+    expect(shift).toBe(177);
+    expect(290 - shift!).toBeGreaterThanOrEqual(113);
+    expect(580 - shift!).toBeLessThanOrEqual(425 - 12);
+    timeline.remove();
+  });
+
   test('a card with a trailing deck trigger rests whole above the end fade, the tool row passing under the header (owner, 2026-12-02)', () => {
     const timeline = document.createElement('div');
     const item = document.createElement('div');
