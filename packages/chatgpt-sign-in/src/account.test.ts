@@ -1070,7 +1070,8 @@ describe('the answer is the host and the store of the moment it is given', () =>
     await parked.reached;
     host.authority.epoch = '2';
     parked.release();
-    expect((await renewal).reason).toBe('epoch_changed');
+    const refusal = await renewal;
+    expect(refusal.reason).toBe('epoch_changed');
     expect(refreshGrants(host)).toEqual([]);
   });
 
