@@ -256,12 +256,10 @@ function parseReceipt(value: unknown): Receipt {
 const MAX_RECEIPT_BYTES = 64 * 1024;
 /**
  * The `main.yml` jobs a dispatch may skip, by receipt key, with the name GitHub shows for the
- * skipped job: the scheduled visual capture, and the nightly-only suites a dispatch runs only with
- * `heavy_suites` (owner decision, 2026-12-01).
+ * skipped job: the scheduled visual capture and browser suites.
  */
 const SKIPPABLE_DISPATCH_JOBS: Readonly<Record<string, string>> = {
   'visual-fixture-nightly': 'Visual fixture nightly',
-  'tests-slow': 'Slow and integration tests',
   browser: 'Browser suites',
 };
 
@@ -543,8 +541,7 @@ export function createGitHubCiEvidenceProvider(
       const jobs = jobRecords.map((job) => text(job.name)).filter(Boolean);
       if (jobs.length === 0 || new Set(jobs).size !== jobs.length)
         throw new CiEvidenceError('authenticated CI run has invalid job inventory');
-      // Manual Main is delivery evidence. The full visual capture and the nightly-only suites are
-      // scheduled evidence, so a dispatch skips them and its receipt records them as not applicable.
+      // A dispatch may account for skipped visual capture and browser suites in its receipt.
       const dispatchedMain =
         request.event === 'workflow_dispatch' &&
         request.workflowPath === '.github/workflows/main.yml';
@@ -555,6 +552,8 @@ export function createGitHubCiEvidenceProvider(
               .map(([, name]) => name),
           )
         : new Set<string>();
+      if ([...skipped].some((name) => !jobs.includes(name)))
+        throw new CiEvidenceError('authenticated CI run is missing a receipt-declared skipped job');
       if (
         jobRecords.some((job) => {
           const expected = skipped.has(text(job.name)) ? 'skipped' : 'success';

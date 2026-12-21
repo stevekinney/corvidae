@@ -986,11 +986,7 @@ function familyManifest(name: string, lanes: { fast: boolean; slow: boolean }): 
       './*/variables': './.metadata/*/variables.json',
       './*/examples': './.metadata/*/examples.json',
       './*/constraints': './.metadata/*/constraints.json',
-      './components/*.ts': {
-        types: './.types/src/components/*.d.ts',
-        svelte: './src/components/*.ts',
-        default: './src/components/*.ts',
-      },
+      './components/*.ts': modulePattern('components'),
       './components/*': './src/components/*',
     },
     scripts: {
@@ -1357,13 +1353,26 @@ export function scaffoldDependencies(
   );
 }
 
+function modulePattern(directory: string) {
+  const source = `./src/${directory}/*.ts`;
+  return { types: `./.types/src/${directory}/*.d.ts`, svelte: source, default: source };
+}
+
 /** Adds the `./<dir>/*` subpath patterns other packages import a workspace's files through. */
 function addExportPatterns(plan: Plan, workspace: Workspace, manifest: Manifest): void {
   const patterns = plan.exportPatterns.get(workspace.name);
   if (patterns === undefined || patterns.size === 0) return;
   const exports = { ...manifest.exports };
+  const barrel = readFileSync(join(plan.root, CORE, 'src/index.ts'), 'utf8');
   for (const directory of [...patterns].toSorted()) {
     const key = `./${directory}/*`;
+    // A family can also supply modules outside components/ that Cinder reexports.
+    if (
+      plan.families.packages[workspace.name]?.kind === 'family' &&
+      barrel.includes(`${workspace.packageName}/${directory}/`)
+    ) {
+      exports[`${key}.ts`] = modulePattern(directory);
+    }
     if (!Object.hasOwn(exports, key)) exports[key] = `./src/${directory}/*`;
   }
   manifest.exports = exports;

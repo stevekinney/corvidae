@@ -5,9 +5,24 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./_internal/*.ts": {
+      "types": "./.types/src/_internal/*.d.ts",
+      "svelte": "./src/_internal/*.ts",
+      "default": "./src/_internal/*.ts"
+    },
     "./_internal/*": "./src/_internal/*",
+    "./utilities/*.ts": {
+      "types": "./.types/src/utilities/*.d.ts",
+      "svelte": "./src/utilities/*.ts",
+      "default": "./src/utilities/*.ts"
+    },
     "./utilities/*": "./src/utilities/*",
     "./components/_internal/*": "./src/components/_internal/*",
+    "./components/icons/*.ts": {
+      "types": "./.types/src/components/icons/*.d.ts",
+      "svelte": "./src/components/icons/*.ts",
+      "default": "./src/components/icons/*.ts"
+    },
     "./components/icons/*": "./src/components/icons/*",
     "./components/*.svelte": "./src/components/*.svelte",
     "./components/*.css": "./src/styles/components/*.css",

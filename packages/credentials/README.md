@@ -112,3 +112,58 @@ const identity = browser.oauthIdentity(
 ```
 
 For a cookie-authenticated write, call `browser.validWrite(request)` before changing state. It requires the configured origin and the `x-csrf-token` header returned by `currentSession`. Submit sign-out as `POST /auth/sign-out` with the same proof. The service revokes the session in shared storage and clears the cookie. Session credentials and upstream tokens do not belong in page data or diagnostics.
+
+## Outbound provider credentials
+
+`@lostgradient/credentials/outbound` holds the secrets a trusted provider adapter uses to call a provider for an owner. It is separate from `api-keys`, which issues keys to callers. Call `createOutboundCredentials` with a conditional `store`, a `resolveGrant` authority, and the adapter's `refresh`.
+
+- `store`: `read(key)` returns the value and an opaque revision, and `write(key, value, expectedRevision)` is compare-and-set. This is the `read` and `write` shape of the chatgpt-sign-in `CredentialStore`.
+- `resolveGrant(scope)`: returns the current grant, or `null`. The package calls it before reading a record and again as the last await before each provider-facing action, so a removed grant or another scope means zero provider calls. A throwing authority denies.
+- `refresh(current, scope)`: renews material. Throw `ReauthorizeRequired` when the provider says the authorization is gone; any other throw becomes `provider-rejected`.
+
+A scope names `ownerId`, `workspaceId`, `provider` and `connectionId`; each is compared exactly and there is no fallback to another connection. `withCredential(scope, use)` hands the secret only to `refresh` and `use`, and returns `{ ok: true, value }` or `{ ok: false, code, retryable }`. The codes are `not-found`, `forbidden`, `revoked`, `expired-reauthorize`, `provider-rejected`, `store-unavailable` and `conflict-lost`; only `store-unavailable` and `conflict-lost` are retryable. A failure carries no `cause`, message or secret. A record the package cannot parse reads as `not-found`.
+
+Renewal is a conditional write. When two clients renew one revision, the first write wins and the other adopts the winner's material if it is still fresh, otherwise returns `conflict-lost`. Overlapping calls on one instance for the same connection and revision share one `refresh`. Before each provider-facing action (`refresh`, the renewal write and `use`), the package re-reads the record, stopping with `revoked` on a tombstone and retrying or returning `conflict-lost` when the revision moved, then checks the grant and stops with `forbidden`, then starts the action with no other await between; a revoke that commits during that final grant check is linearized after the dispatch. `revoke(scope)` checks the grant, then writes a tombstone at a new revision, so a restart reads `revoked` and a write conditioned on an older revision fails. `save(scope, material)` stores material for a connection and never writes over a tombstone: a revoked connection returns `revoked`, so authorize again under a new `connectionId`. Malformed material passed to `save` returns `not-found`. `status(scope)` returns the state, revision and expiry with no secret.
+
+A host that cannot resolve a credential itself passes an opaque connection reference (the `connectionId`) and, if it caches one, the revision from `status`. It never passes the secret.
+
+```ts
+import {
+  createOutboundCredentials,
+  type OutboundCredentialStore,
+} from '@lostgradient/credentials/outbound';
+
+declare const store: OutboundCredentialStore;
+declare const grants: {
+  current(scope: {
+    ownerId: string;
+    workspaceId: string;
+    provider: string;
+    connectionId: string;
+  }): Promise<{
+    ownerId: string;
+    workspaceId: string;
+    provider: string;
+    connectionId: string;
+  } | null>;
+};
+declare function renewWithProvider(current: {
+  secret: string;
+  refreshSecret?: string;
+  expiresAt?: number;
+}): Promise<{ secret: string; refreshSecret?: string; expiresAt?: number }>;
+
+const outbound = createOutboundCredentials({
+  store,
+  resolveGrant: (scope) => grants.current(scope),
+  refresh: (current) => renewWithProvider(current),
+});
+
+const result = await outbound.withCredential(
+  { ownerId: 'owner', workspaceId: 'workspace', provider: 'example', connectionId: 'connection' },
+  async (secret) =>
+    fetch('https://provider.example/v1/me', {
+      headers: { authorization: `Bearer ${secret}` },
+    }),
+);
+```

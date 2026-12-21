@@ -5,6 +5,20 @@
  */
 export default [
   {
+    name: 'native-activation',
+    host: './list-detail.fixture.svelte',
+    props: {
+      items: [
+        { id: 'alpha', title: 'Alpha chat' },
+        { id: 'beta', title: 'Beta chat' },
+        { id: 'gamma', title: 'Gamma chat', href: '#gamma' },
+      ],
+      withSelectionCount: true,
+      selectionParameter: null,
+      listCollapsible: true,
+    },
+  },
+  {
     name: 'list-collapsible',
     host: './list-detail.fixture.svelte',
     props: {

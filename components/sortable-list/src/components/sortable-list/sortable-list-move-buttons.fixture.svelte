@@ -51,7 +51,7 @@
       <Button
         iconOnly
         size="sm"
-        variant="secondary"
+        variant="soft-danger"
         aria-label={`Delete ${step.title}`}
         onclick={() => {
           removed = [...removed, step.title];

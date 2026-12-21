@@ -45,7 +45,7 @@ gh pr create --label fast-track --title "<title>" --body "<body>"
 
 For a pull request that already exists, add it with `gh pr edit <number> --add-label fast-track`. Say in the pull request body that it was fast-tracked, so a reviewer knows the tests did not run on it.
 
-With `fast-track` and `ci`, CI runs `Format and root checks`, `Affected workspaces lint and type-check`, and `Evidence aggregate`; it skips `Affected fast-lane tests`, `Browser suites selection`, and `Browser suites`. Without `ci`, nothing runs. The full tier still runs in the nightly `main.yml` run after the merge, and a failure there is this change's to fix.
+With `fast-track` and `ci`, CI runs `Format and root checks`, `Affected workspaces lint and type-check` without the application build, and `Evidence aggregate`; it skips `Affected fast-lane tests`. With `ci` alone the tests include the root isolated lane. Without `ci`, nothing runs. The full tier still runs in the nightly `main.yml` run after the merge, and a failure there is this change's to fix.
 
 ## Report
 
