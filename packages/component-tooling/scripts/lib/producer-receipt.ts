@@ -13,7 +13,49 @@ export const createProducerSnapshot = (): ProducerSnapshot => ({
   hashes: new Map(),
   evidence: new Map(),
 });
-type Receipt = { version: 1; inputs: FileEvidence[]; outputs: FileEvidence[] };
+type Receipt = {
+  version: 1;
+  inputs: FileEvidence[];
+  outputs: FileEvidence[];
+  proof?: { receiptHash: string; files: FileEvidence[] };
+};
+
+function receiptHash(receipt: Receipt): string {
+  return createHash('sha256')
+    .update(JSON.stringify({ version: receipt.version, inputs: receipt.inputs, outputs: receipt.outputs }))
+    .digest('hex');
+}
+
+/** Bind an already verified collection to the core's success record. */
+export function writeCollectionProof(
+  root: string,
+  path: string,
+  paths: readonly string[],
+  snapshot = createProducerSnapshot(),
+): void {
+  const text = readFileSync(path, 'utf8');
+  const knownHash = snapshot.hashes.get(resolve(root, path));
+  if (knownHash !== undefined && createHash('sha256').update(text).digest('hex') !== knownHash)
+    throw new Error('Core receipt changed during proof generation');
+  const receipt = JSON.parse(text) as Receipt;
+  receipt.proof = { receiptHash: receiptHash(receipt), files: captureProducerFiles(root, paths, snapshot) };
+  publishProducerReceipt(path, receipt);
+}
+
+/** A missing or changed proof falls back to the individual producer checks. */
+export function collectionProofFresh(root: string, path: string, paths: readonly string[]): boolean {
+  try {
+    const text = readFileSync(path, 'utf8');
+    const receipt = JSON.parse(text) as Receipt;
+    return (
+      receipt.proof?.receiptHash === receiptHash(receipt) &&
+      JSON.stringify(receipt.proof.files) === JSON.stringify(captureProducerFiles(root, paths)) &&
+      text === readFileSync(path, 'utf8')
+    );
+  } catch {
+    return false;
+  }
+}
 
 /** Hash paths relative to the repository so evidence is portable between checkouts. */
 export function captureProducerFiles(
@@ -110,12 +152,20 @@ export function producerReceiptFresh(
 ): boolean {
   try {
     const recorded = readFileSync(path, 'utf8');
+    const recordedHash = snapshot.hashes.get(resolve(root, path));
+    if (recordedHash !== undefined && createHash('sha256').update(recorded).digest('hex') !== recordedHash)
+      return false;
     const expected: Receipt = {
       version: 1,
       inputs: captureProducerFiles(root, inputPaths, snapshot),
       outputs: captureProducerFiles(root, outputPaths, snapshot),
     };
-    return recorded === readFileSync(path, 'utf8') && recorded === JSON.stringify(expected);
+    const parsed = JSON.parse(recorded) as Receipt;
+    return (
+      recorded === readFileSync(path, 'utf8') &&
+      JSON.stringify({ version: parsed.version, inputs: parsed.inputs, outputs: parsed.outputs }) ===
+        JSON.stringify(expected)
+    );
   } catch {
     return false;
   }

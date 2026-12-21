@@ -44,12 +44,15 @@ import {
   metadataOutputs,
   producerReceiptPath,
   repositoryRoot,
+  tokenProducerInputs,
+  tokenProducerOutputs,
 } from './lib/producer-inputs.ts';
 import {
   captureProducerFiles,
   captureStagedProducerFiles,
   createProducerSnapshot,
   producerReceiptFresh,
+  writeCollectionProof,
 } from './lib/producer-receipt.ts';
 
 type CheckStage = { issues: string[] };
@@ -227,6 +230,56 @@ async function runMetadataMode(
         }
       },
     );
+    if (pkg.isCinder) {
+      try {
+        const families = familyPackageRoots(pkg.root);
+        const tokens = join(root, 'components/tokens');
+        const snapshot = createProducerSnapshot();
+        const tokenInputs = tokenProducerInputs(root, tokens, snapshot);
+        const tokenOutputs = tokenProducerOutputs(tokens);
+        const coreInputs = componentProducerInputs(root, pkg.root, true, tokens, snapshot);
+        const coreOutputs = metadataOutputs(pkg.root, snapshot);
+        const familyEvidence = families.map((family) => ({
+          family,
+          inputs: componentProducerInputs(root, family, false, tokens, snapshot),
+          outputs: metadataOutputs(family, snapshot),
+        }));
+        const receipts = [
+          producerReceiptPath(tokens),
+          producerReceiptPath(pkg.root),
+          ...families.map(producerReceiptPath),
+        ];
+        const initialReceipts = receipts.every(existsSync)
+          ? captureProducerFiles(root, receipts, snapshot)
+          : undefined;
+        if (
+          initialReceipts !== undefined &&
+          producerReceiptFresh(root, producerReceiptPath(tokens), tokenInputs, tokenOutputs, snapshot) &&
+          producerReceiptFresh(root, producerReceiptPath(pkg.root), coreInputs, coreOutputs, snapshot) &&
+          familyEvidence.every(({ family, inputs, outputs }) =>
+            producerReceiptFresh(root, producerReceiptPath(family), inputs, outputs, snapshot),
+          )
+        ) {
+          const paths = new Set([
+            ...tokenInputs,
+            ...tokenOutputs,
+            producerReceiptPath(tokens),
+            ...coreInputs,
+            ...coreOutputs,
+            ...familyEvidence.flatMap(({ family, inputs, outputs }) => [
+              ...inputs,
+              ...outputs,
+              producerReceiptPath(family),
+            ]),
+          ]);
+          if (JSON.stringify(captureProducerFiles(root, receipts)) !== JSON.stringify(initialReceipts))
+            throw new Error('Producer receipts changed during proof generation');
+          writeCollectionProof(root, producerReceiptPath(pkg.root), [...paths], snapshot);
+        }
+      } catch {
+        // The ordinary receipts remain authoritative when the optional proof cannot be built.
+      }
+    }
   } catch (error) {
     retainStages = error instanceof MetadataRollbackError;
     throw error;

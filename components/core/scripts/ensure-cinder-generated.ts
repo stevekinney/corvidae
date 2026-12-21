@@ -25,8 +25,8 @@ import {
 } from '../../../packages/component-tooling/scripts/lib/producer-inputs.ts';
 import {
   createProducerSnapshot,
+  collectionProofFresh,
   producerReceiptFresh,
-  type ProducerSnapshot,
 } from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';
 import {
   acquireOwnedProcessLease,
@@ -247,28 +247,25 @@ function checkedCinderGeneratedStaleness(
   return undefined;
 }
 
-async function warmCinderGeneratedStaleness(cinder: string): Promise<string | undefined> {
+function warmCinderGeneratedStaleness(cinder: string): string | undefined {
   try {
     const root = resolve(cinder, '..', '..');
     const tokens = findTokensDirectory(root);
     const families = findFamilyDirectories(root, cinder);
-    const snapshot: ProducerSnapshot = createProducerSnapshot();
+    const snapshot = createProducerSnapshot();
     const paths = new Set([
       ...tokenProducerInputs(root, tokens, snapshot),
       ...tokenProducerOutputs(tokens),
+      producerReceiptPath(tokens),
       ...families.flatMap((family) => [
         ...componentProducerInputs(root, family, false, tokens, snapshot),
         ...metadataOutputs(family, snapshot),
+        producerReceiptPath(family),
       ]),
       ...componentProducerInputs(root, cinder, true, tokens, snapshot),
       ...metadataOutputs(cinder, snapshot),
     ]);
-    await Promise.all(
-      [...paths].map(async (path) => {
-        const absolute = resolve(root, path);
-        snapshot.hashes.set(absolute, Bun.SHA256.hash(await Bun.file(absolute).bytes(), 'hex'));
-      }),
-    );
+    if (collectionProofFresh(root, producerReceiptPath(cinder), [...paths])) return undefined;
     return checkedCinderGeneratedStaleness(cinder, snapshot);
   } catch {
     return cinderGeneratedStaleness(cinder);
@@ -281,7 +278,7 @@ export async function ensureCinderGenerated(options: EnsureOptions = {}): Promis
   const root = options.root ?? REPOSITORY_ROOT;
   const environment = { ...rootScriptEnvironment() };
   const cinder = findCinderDirectory(root);
-  if ((await warmCinderGeneratedStaleness(cinder)) === undefined) return false;
+  if (warmCinderGeneratedStaleness(cinder) === undefined) return false;
   const lease = await acquireOwnedProcessLease(
     join(cinder, '.generate-lock'),
     root,

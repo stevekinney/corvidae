@@ -25,11 +25,18 @@ function files(
       ? []
       : !statSync(directory).isDirectory()
         ? [directory]
-        : readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-            if (entry.isDirectory())
-              return ignoredDirectories.has(entry.name) ? [] : scan(join(directory, entry.name));
-            return entry.isFile() ? [join(directory, entry.name)] : [];
-          });
+        : Array.from(
+            new Bun.Glob('**/*').scanSync({
+              cwd: directory,
+              onlyFiles: true,
+              dot: true,
+              followSymlinks: false,
+            }),
+          )
+            .filter(
+              (name) => !name.split('/').slice(0, -1).some((part) => ignoredDirectories.has(part)),
+            )
+            .map((name) => join(directory, name));
     snapshot.files.set(directory, found);
     return found;
   };
