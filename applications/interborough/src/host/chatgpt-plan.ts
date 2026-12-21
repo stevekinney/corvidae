@@ -827,8 +827,9 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
           lastAttempt = { id: attempt.id, outcome: completed ? 'completed' : 'failed' };
           pending = undefined;
         }
+        return completed;
       })
-      .catch(() => undefined);
+      .catch(() => false);
     changes.add(done);
     void done.finally(() => changes.delete(done));
     return { authorizationUrl: begun.authorizationUrl, attemptId: begun.attemptId };

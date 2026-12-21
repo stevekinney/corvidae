@@ -691,7 +691,7 @@ describe('a home with an API key alone', () => {
     expect(await recordNames(world.directory)).toEqual([]);
     // The key keeps its own secret. The only record the host adds is the registry, whose bytes a
     // restart leaves alone: the same connections, none twice.
-    expect(registries[1]).toBe(registries[0]!);
+    expect(registries[1]).toBe(registries[0]);
     expect(await sealedNames(world.directory)).toEqual([REGISTRY_NAME]);
     expect(blocked).toEqual([]);
   });
