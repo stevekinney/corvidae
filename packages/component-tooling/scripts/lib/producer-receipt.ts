@@ -1,7 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
-import { discoveryPath, producerDiscovery, producerDiscoveryFresh } from './producer-inputs.ts';
+import {
+  createDiscoveryResolver,
+  producerDiscovery,
+  producerDiscoveryFresh,
+} from './producer-inputs.ts';
 
 export type FileEvidence = { path: string; hash: string };
 export type ProducerSnapshot = {
@@ -128,6 +132,8 @@ export async function collectionProofFast(
     if (proof.proofHash !== createHash('sha256').update(JSON.stringify(content)).digest('hex'))
       return false;
     const names = new Set<string>();
+    const resolvePath = createDiscoveryResolver(root);
+    const paths: string[] = [];
     for (const entry of proof.files) {
       if (
         !entry ||
@@ -138,19 +144,22 @@ export async function collectionProofFast(
         names.has(entry.path)
       )
         return false;
-      discoveryPath(root, entry.path);
+      const resolved = resolvePath(entry.path);
+      if (!resolved.exists) return false;
+      paths.push(resolved.path);
       names.add(entry.path);
     }
     let index = 0;
     const readers = Array.from({ length: 8 }, async () => {
       while (index < proof.files.length) {
-        const entry = proof.files[index++]!;
-        const bytes = await Bun.file(discoveryPath(root, entry.path)).bytes();
+        const current = index++;
+        const entry = proof.files[current]!;
+        const bytes = await Bun.file(paths[current]!).bytes();
         if (Bun.SHA256.hash(bytes, 'hex') !== entry.hash) throw new Error('Producer file changed');
       }
     });
     const [membership] = await Promise.all([
-      producerDiscoveryFresh(root, proof.discovery, roots),
+      producerDiscoveryFresh(root, proof.discovery, roots, resolvePath),
       Promise.all(readers),
     ]);
     return membership && text === readFileSync(path, 'utf8');

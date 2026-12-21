@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path';
 import {
   componentProducerInputs,
+  createDiscoveryResolver,
   discoveryPath,
   metadataOutputs,
   producerDiscovery,
@@ -16,6 +17,22 @@ const directories: string[] = [];
 afterEach(() => {
   for (const directory of directories.splice(0))
     rmSync(directory, { recursive: true, force: true });
+});
+
+test('cached discovery rejects symlink ancestors and observes absent paths', () => {
+  const root = mkdtempSync(join(scratch, 'resolver-'));
+  directories.push(root);
+  mkdirSync(join(root, 'nested'));
+  writeFileSync(join(root, 'nested/file'), 'content');
+  symlinkSync(join(root, 'nested'), join(root, 'link'));
+  const resolvePath = createDiscoveryResolver(root);
+  expect(resolvePath('nested/file')).toEqual({ path: join(root, 'nested/file'), exists: true });
+  expect(resolvePath('nested/missing/child')).toEqual({
+    path: join(root, 'nested/missing/child'),
+    exists: false,
+  });
+  expect(() => resolvePath('link/file')).toThrow();
+  expect(() => resolvePath('../outside')).toThrow();
 });
 
 test('discovery paths cannot escape through a symlink or traversal', () => {

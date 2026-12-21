@@ -1,4 +1,11 @@
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  type Dirent,
+} from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { TOKENS_GENERATED_OUTPUTS } from '../../../../components/tokens/scripts/tokens/generated-outputs.ts';
 import { cinderExampleRoots, familyPackageRoots } from './component-families.ts';
@@ -58,10 +65,42 @@ export function discoveryPath(root: string, name: string): string {
   return path;
 }
 
+/** Resolve recorded paths using one directory listing per parent for this validation. */
+export function createDiscoveryResolver(root: string) {
+  const directories = new Map<string, Map<string, Dirent>>();
+  return (name: string): { path: string; exists: boolean } => {
+    if (typeof name !== 'string' || !name || isAbsolute(name))
+      throw new Error('Invalid discovery path');
+    const path = resolve(root, name);
+    const rel = relative(root, path);
+    if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || rel.split(sep).join('/') !== name)
+      throw new Error('Invalid discovery path');
+    let parent = root;
+    const parts = rel.split(sep);
+    for (const [index, part] of parts.entries()) {
+      let entries = directories.get(parent);
+      if (!entries) {
+        entries = new Map(
+          readdirSync(parent, { withFileTypes: true }).map((entry) => [entry.name, entry]),
+        );
+        directories.set(parent, entries);
+      }
+      const entry = entries.get(part);
+      if (!entry) return { path, exists: false };
+      if (entry.isSymbolicLink()) throw new Error('Discovery path contains a symlink');
+      if (index < parts.length - 1 && !entry.isDirectory())
+        throw new Error('Invalid discovery parent');
+      parent = join(parent, part);
+    }
+    return { path, exists: true };
+  };
+}
+
 export async function producerDiscoveryFresh(
   root: string,
   discovery: ReturnType<typeof producerDiscovery>,
   roots: Record<string, string[]>,
+  resolvePath = createDiscoveryResolver(root),
 ): Promise<boolean> {
   try {
     const expectedRoots = Object.entries(roots)
@@ -72,11 +111,11 @@ export async function producerDiscoveryFresh(
       .toSorted((a, b) => a.kind.localeCompare(b.kind));
     if (JSON.stringify(discovery.roots) !== JSON.stringify(expectedRoots)) return false;
     for (const entry of discovery.optionalPaths) {
-      if (existsSync(discoveryPath(root, entry.path)) !== entry.exists) return false;
+      if (resolvePath(entry.path).exists !== entry.exists) return false;
     }
     const matches = await Promise.all(
       discovery.directories.map(async ({ path: name, members }) => {
-        const path = discoveryPath(root, name);
+        const { path } = resolvePath(name);
         let found: string[] = [];
         if (existsSync(path)) {
           if (name.endsWith('/.metadata')) {
