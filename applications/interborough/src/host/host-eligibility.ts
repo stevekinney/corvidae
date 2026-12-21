@@ -42,6 +42,8 @@ import {
   type WorkloadKind,
 } from '@lostgradient/model-connections';
 
+import { keepsLocalCredential } from './locations.ts';
+
 /** Who started the call, as the host's own run record says: never a request field. */
 export type HostWorkload = 'direct' | 'harness' | 'delegated' | 'scheduled';
 
@@ -376,7 +378,8 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
    * Every judgement below starts here, so there is one place the static facts deny.
    */
   function confirmedEnvironment(record: HostConnectionRecord): ExecutionEnvironment | undefined {
-    if (record.connection.runtime === 'local' && !localCredentialStorage) return undefined;
+    if (keepsLocalCredential(record.connection.runtime) && !localCredentialStorage)
+      return undefined;
     return environment;
   }
 
