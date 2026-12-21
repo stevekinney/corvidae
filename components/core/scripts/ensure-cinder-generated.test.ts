@@ -13,7 +13,7 @@ import {
   captureProducerFiles,
   writeProducerReceipt,
 } from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';
-import { cinderGeneratedStaleness } from './ensure-cinder-generated.ts';
+import { cinderGeneratedStaleness, ensureCinderGenerated } from './ensure-cinder-generated.ts';
 
 const scratch = join(import.meta.dir, '../../../tmp/chef/cinder-b');
 mkdirSync(scratch, { recursive: true });
@@ -23,7 +23,7 @@ afterEach(() => {
     rmSync(directory, { recursive: true, force: true });
 });
 
-test('direct freshness verifies producer inputs and every generated sidecar by content', () => {
+test('direct freshness verifies producer inputs and every generated sidecar by content', async () => {
   const root = mkdtempSync(join(scratch, 'recovery-'));
   directories.push(root);
   const file = (path: string, contents = '') => {
@@ -78,6 +78,14 @@ test('direct freshness verifies producer inputs and every generated sidecar by c
   );
   receipt(core, () => componentProducerInputs(root, core, true, tokens), metadataOutputs(core));
   expect(cinderGeneratedStaleness(core)).toBeUndefined();
+  expect(
+    await ensureCinderGenerated({
+      root,
+      generate: () => {
+        throw new Error('unexpected generation');
+      },
+    }),
+  ).toBe(false);
   expect(staleFamilyRoots(root, [family])).toEqual([]);
   utimesSync(input, 1, 1);
   expect(cinderGeneratedStaleness(core)).toBeUndefined();

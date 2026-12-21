@@ -26,6 +26,7 @@ import {
 import {
   createProducerSnapshot,
   producerReceiptFresh,
+  type ProducerSnapshot,
 } from '../../../packages/component-tooling/scripts/lib/producer-receipt.ts';
 import {
   acquireOwnedProcessLease,
@@ -200,11 +201,13 @@ export function cinderGeneratedStaleness(cinder: string): string | undefined {
   }
 }
 
-function checkedCinderGeneratedStaleness(cinder: string): string | undefined {
+function checkedCinderGeneratedStaleness(
+  cinder: string,
+  snapshot = createProducerSnapshot(),
+): string | undefined {
   const root = resolve(cinder, '..', '..');
   const tokens = findTokensDirectory(root);
   const families = findFamilyDirectories(root, cinder);
-  const snapshot = createProducerSnapshot();
   const tokenInputs = tokenProducerInputs(root, tokens, snapshot);
   if (
     !producerReceiptFresh(
@@ -244,13 +247,41 @@ function checkedCinderGeneratedStaleness(cinder: string): string | undefined {
   return undefined;
 }
 
+async function warmCinderGeneratedStaleness(cinder: string): Promise<string | undefined> {
+  try {
+    const root = resolve(cinder, '..', '..');
+    const tokens = findTokensDirectory(root);
+    const families = findFamilyDirectories(root, cinder);
+    const snapshot: ProducerSnapshot = createProducerSnapshot();
+    const paths = new Set([
+      ...tokenProducerInputs(root, tokens, snapshot),
+      ...tokenProducerOutputs(tokens),
+      ...families.flatMap((family) => [
+        ...componentProducerInputs(root, family, false, tokens, snapshot),
+        ...metadataOutputs(family, snapshot),
+      ]),
+      ...componentProducerInputs(root, cinder, true, tokens, snapshot),
+      ...metadataOutputs(cinder, snapshot),
+    ]);
+    await Promise.all(
+      [...paths].map(async (path) => {
+        const absolute = resolve(root, path);
+        snapshot.hashes.set(absolute, Bun.SHA256.hash(await Bun.file(absolute).bytes(), 'hex'));
+      }),
+    );
+    return checkedCinderGeneratedStaleness(cinder, snapshot);
+  } catch {
+    return cinderGeneratedStaleness(cinder);
+  }
+}
+
 /** Generate Cinder's ignored files when one is missing or stale. Returns whether it generated. */
 export async function ensureCinderGenerated(options: EnsureOptions = {}): Promise<boolean> {
   const { generate, stdout, beforeRegistration, beforeLeasePublication } = options;
   const root = options.root ?? REPOSITORY_ROOT;
   const environment = { ...rootScriptEnvironment() };
   const cinder = findCinderDirectory(root);
-  if (cinderGeneratedStaleness(cinder) === undefined) return false;
+  if ((await warmCinderGeneratedStaleness(cinder)) === undefined) return false;
   const lease = await acquireOwnedProcessLease(
     join(cinder, '.generate-lock'),
     root,
