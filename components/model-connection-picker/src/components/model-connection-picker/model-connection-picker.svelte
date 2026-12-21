@@ -104,7 +104,6 @@
             <span class="model-connection-picker__text">{connection.providerName}</span>
           {/snippet}
           {#snippet subtitle()}
-            <span class="model-connection-picker__text">{connection.accountLabel}</span>
             {#if connection.status.kind === 'pending'}
               <InlineLoading status="active" description={copy.statusLabel(connection.status)} />
             {:else}
@@ -114,6 +113,7 @@
                 labelVisible
               />
             {/if}
+            <span class="model-connection-picker__text">{connection.accountLabel}</span>
             {#if detail !== undefined}
               <span class="model-connection-picker__text">{detail}</span>
             {/if}
@@ -143,7 +143,9 @@
           </RadioGroup>
         </div>
       {:else if connection.status.kind === 'connected'}
-        <Text as="p" variant="caption">{copy.noModels}</Text>
+        <div class="model-connection-picker__models">
+          <Text as="p" variant="caption">{copy.noModels}</Text>
+        </div>
       {/if}
     </div>
   {/each}
