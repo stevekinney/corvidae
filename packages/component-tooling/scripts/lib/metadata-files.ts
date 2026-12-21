@@ -47,6 +47,8 @@ type StagedPublication = {
   outputs: FileEvidence[];
 };
 
+export class MetadataRollbackError extends AggregateError {}
+
 /** Validate the entire batch before replacing any live directory. */
 export function publishStagedMetadata(
   publications: readonly StagedPublication[],
@@ -86,15 +88,25 @@ export function publishStagedMetadata(
         publishProducerReceipt(receiptPath, { version: 1, inputs, outputs });
     }
   } catch (error) {
+    const failures: unknown[] = [];
     for (const state of completed.reverse()) {
-      const { stage, liveMetadata, receiptPath } = state.publication;
-      if (state.installed) rmSync(liveMetadata, { recursive: true, force: true });
-      if (state.metadataBackedUp) renameSync(join(stage, 'previous'), liveMetadata);
-      if (receiptPath !== undefined && state.receiptReady) {
-        rmSync(receiptPath, { force: true });
-        if (state.receiptBackedUp) renameSync(join(stage, 'previous-receipt'), receiptPath);
+      try {
+        const { stage, liveMetadata, receiptPath } = state.publication;
+        if (state.installed) rmSync(liveMetadata, { recursive: true, force: true });
+        if (state.metadataBackedUp) renameSync(join(stage, 'previous'), liveMetadata);
+        if (receiptPath !== undefined && state.receiptReady) {
+          rmSync(receiptPath, { force: true });
+          if (state.receiptBackedUp) renameSync(join(stage, 'previous-receipt'), receiptPath);
+        }
+      } catch (rollbackError) {
+        failures.push(rollbackError);
       }
     }
+    if (failures.length)
+      throw new MetadataRollbackError(
+        [error, ...failures],
+        'Metadata rollback failed; staging backups were retained',
+      );
     throw error;
   }
 }

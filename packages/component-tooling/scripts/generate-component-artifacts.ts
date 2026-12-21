@@ -38,6 +38,7 @@ import {
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { componentPackage, type ComponentPackage } from './lib/component-package.ts';
+import { MetadataRollbackError } from './lib/metadata-files.ts';
 import {
   componentProducerInputs,
   metadataOutputs,
@@ -155,6 +156,7 @@ async function runMetadataMode(
     outputs: ReturnType<typeof captureProducerFiles>;
   }> = [];
   const stagedFamilies = new Map<string, string>();
+  let retainStages = false;
   try {
     for (const [index, entry] of packages.entries()) {
       const components = discovered[index]!;
@@ -225,8 +227,13 @@ async function runMetadataMode(
         }
       },
     );
+  } catch (error) {
+    retainStages = error instanceof MetadataRollbackError;
+    throw error;
   } finally {
-    for (const { stage } of completed) rmSync(stage, { recursive: true, force: true });
+    if (!retainStages) {
+      for (const { stage } of completed) rmSync(stage, { recursive: true, force: true });
+    }
   }
 }
 
