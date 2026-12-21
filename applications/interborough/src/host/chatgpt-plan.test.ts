@@ -23,10 +23,10 @@ import { createToolbox } from 'armorer';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
-import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
 import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import { CHATGPT_CONNECTION_ID, createChatgptPlan } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
+import { homeCredentialsOver } from './home-credentials.test-support.ts';
 import { createCredentialEligibilityStore, type HostWorkload } from './host-eligibility.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
@@ -85,6 +85,8 @@ function serialize(error: unknown): string {
   return parts.join('\n');
 }
 
+type HomeSignInStore = ReturnType<typeof homeCredentialsOver>['signInStore'];
+
 const harnesses: Array<{ close(): Promise<void> }> = [];
 afterEach(async () => {
   for (const harness of harnesses.splice(0)) await harness.close();
@@ -100,9 +102,7 @@ type HarnessOptions = {
   /** The models the plan lists. */
   readonly models?: ReadonlyArray<{ slug: string; display_name: string; visibility: string }>;
   /** Wraps the credential store, to make a write fail the way a test says. */
-  readonly wrapStore?: (
-    store: ReturnType<typeof createChatgptCredentialStore>,
-  ) => ReturnType<typeof createChatgptCredentialStore>;
+  readonly wrapStore?: (store: HomeSignInStore) => HomeSignInStore;
 };
 
 async function createHarness(options: HarnessOptions = {}) {
@@ -120,7 +120,7 @@ async function createHarness(options: HarnessOptions = {}) {
 
   // The sign-in package keeps a pending attempt in the store: the verifier is seen here.
   const verifiers: string[] = [];
-  const baseStore = createChatgptCredentialStore({ bungalow: home.bungalow, keys, now });
+  const baseStore = homeCredentialsOver(home, keys, now).signInStore;
   const recording = {
     ...baseStore,
     savePending: (state: string, value: unknown, expiresAt: number) => {
@@ -362,14 +362,16 @@ describe('signing in (AC3)', () => {
     expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).toEqual({
       version: 1,
       clientId: 'issued-client-1',
-      catalog: {
-        subject: 'subject-issued-client-1',
-        freshness: new Date(h.clock.time).toISOString(),
-        models: [
-          { slug: 'gpt-5', displayName: 'GPT-5' },
-          { slug: 'gpt-5-mini', displayName: 'GPT-5 mini' },
-        ],
-      },
+    });
+    // The list is the host's own record beside the account's, never part of the pointer.
+    expect(await h.valueOf('chatgpt-plan-catalog')).toEqual({
+      version: 1,
+      subject: 'subject-issued-client-1',
+      freshness: new Date(h.clock.time).toISOString(),
+      models: [
+        { slug: 'gpt-5', displayName: 'GPT-5' },
+        { slug: 'gpt-5-mini', displayName: 'GPT-5 mini' },
+      ],
     });
     const record = (await h.valueOf('issued-client-1')) as { tokens: unknown } | undefined;
     expect(record?.tokens).not.toBeNull();
@@ -420,7 +422,8 @@ describe('signing in (AC3)', () => {
     const second = await h.plan.startSignIn();
     await waitUntil(() => h.listenerClosures.length === 1);
 
-    expect(h.listenerClosures).toEqual(['listener_closed']);
+    // The workflow aborts the listener of the attempt it supersedes.
+    expect(h.listenerClosures).toEqual(['listener_aborted']);
     // The first window's browser finds nothing listening any more.
     expect(await h.browser(first.authorizationUrl).catch(() => 'refused')).toBe('refused');
     const delivered = await h.browser(second.authorizationUrl);
@@ -441,11 +444,7 @@ describe('signing in (AC3)', () => {
     await h.plan.close();
 
     // A new host process over the same home: the store, and the plan over it, start empty.
-    const restartedStore = createChatgptCredentialStore({
-      bungalow: h.home.bungalow,
-      keys: h.keys,
-      now: () => h.clock.time,
-    });
+    const restartedStore = homeCredentialsOver(h.home, h.keys, () => h.clock.time).signInStore;
     const restarted = h.makePlan(restartedStore);
     const refusal = await h.failure(
       createChatgptSignIn({
@@ -825,14 +824,16 @@ describe('a sign-in again (decision: one account per home)', () => {
     expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).toEqual({
       version: 1,
       clientId: 'issued-client-1',
-      catalog: {
-        subject: 'subject-issued-client-1',
-        freshness: new Date(h.clock.time).toISOString(),
-        models: [
-          { slug: 'gpt-5', displayName: 'GPT-5' },
-          { slug: 'gpt-5-mini', displayName: 'GPT-5 mini' },
-        ],
-      },
+    });
+    // The list is the host's own record beside the account's, never part of the pointer.
+    expect(await h.valueOf('chatgpt-plan-catalog')).toEqual({
+      version: 1,
+      subject: 'subject-issued-client-1',
+      freshness: new Date(h.clock.time).toISOString(),
+      models: [
+        { slug: 'gpt-5', displayName: 'GPT-5' },
+        { slug: 'gpt-5-mini', displayName: 'GPT-5 mini' },
+      ],
     });
     expect(await h.signedIn()).toBe(true);
     expect(h.chatgptRows().map((row) => row.availability)).toEqual(['available', 'available']);

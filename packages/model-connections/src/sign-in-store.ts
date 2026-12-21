@@ -11,9 +11,10 @@
  * | `chatgpt-account`      | `pointer`                          | `chatgpt-sign-in`  |
  * | `chatgpt-sign-in-host` | `host`                             | `chatgpt-sign-in`  |
  * | `eligibility-state`    | `eligibility`                      | `chatgpt-sign-in`  |
+ * | `chatgpt-plan-catalog` | `catalog`                          | `chatgpt-sign-in`  |
  * | any other key (a client identifier) | `account-<raw key>`   | `chatgpt-sign-in`  |
  *
- * The three fixed names never start with `account-`, so no client identifier can name one. Each
+ * The four fixed names never start with `account-`, so no client identifier can name one. Each
  * record is the sealed record of `credential-store.ts` under `outbound-credentials:<owner>:<workspace>:chatgpt-sign-in:<connectionId>`.
  *
  * Every slot has its own legacy source: the application's older record under the same raw key, which
@@ -45,6 +46,7 @@ export const SIGN_IN_FIXED_SLOTS = {
   'chatgpt-account': 'pointer',
   'chatgpt-sign-in-host': 'host',
   'eligibility-state': 'eligibility',
+  'chatgpt-plan-catalog': 'catalog',
 } as const satisfies Readonly<Record<string, string>>;
 
 /** The prefix of the connection of a client identifier. No fixed slot starts with it. */

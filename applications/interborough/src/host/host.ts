@@ -187,7 +187,6 @@ import {
 } from './api-key-settings.ts';
 import { apiRoutes, localApiPrincipal, type ApiPrincipal } from './api-routes.ts';
 import { publishedBrowserBuildDirectory } from './build-info.ts';
-import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
 import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import {
   CHATGPT_CONNECTION_ID,
@@ -223,6 +222,7 @@ import {
   PLUGIN_FOLDER_NAME,
   PLUGIN_RUNTIME_DIRECTORY_VARIABLE,
 } from './folder-plugins.ts';
+import { createHomeCredentials } from './home-credentials.ts';
 import { hookOptionsFor } from './hook-options.ts';
 import { buildDiagnostics, providerDiagnostics, type HostDiagnostics } from './host-diagnostics.ts';
 import {
@@ -1268,17 +1268,34 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const delegation = await delegationSecret(bungalow);
     // The key secret answers are sealed with (COR-1920), read or created the same way and as early.
     const answerKeys = await answerEncryptionKeys(bungalow);
-    // The ChatGPT plan (COR-3127): the credential is the host's, sealed with the answer key in the
-    // home's secrets, and the `chatgpt` provider reads it through this, so no plugin sees a token.
-    const chatgptStore = createChatgptCredentialStore({
+    // The ChatGPT plan (COR-3127, COR-3248): the credential is the host's, sealed with the answer
+    // key in the home's secrets, and the `chatgpt` provider reads it through this, so no plugin sees
+    // a token. The connection's identifier is the registry's, the same on every start.
+    const credentials = createHomeCredentials({
       bungalow,
       keys: answerKeys,
-      workspaceSecrets,
+      ownerId: ANONYMOUS_LOCAL_OWNER,
+      audience: bungalow.deploymentId,
     });
+    const chatgptStore = credentials.signInStore;
     const localCredentialStorage = canStoreLocalCredential(bungalow, databaseKinds);
+    const planSource = {
+      provider: 'chatgpt',
+      kind: 'plan',
+      reference: 'chatgpt-account',
+    } as const;
+    // A registry that cannot be written (an interruption, a home that cannot commit) never keeps
+    // the host from starting: the identifier is derived, and the next start writes it again.
+    const planConnection = await credentials.registry
+      .ensure(planSource)
+      .then((ensured) => ensured.connection)
+      .catch(() => ({ ...planSource, id: credentials.registry.idOf(planSource) }));
     const chatgptPlan = createChatgptPlan({
       available: localCredentialStorage,
       store: chatgptStore,
+      scope: { owner: ANONYMOUS_LOCAL_OWNER, installation: bungalow.deploymentId },
+      connectionId: planConnection.id,
+      describeConnection: (revision) => credentials.registry.describe(planConnection, revision),
       // The eligibility policy (COR-3221): the environment and the credential location are the
       // host's own, and the durable record lives beside the credential it governs.
       eligibility: (binding) =>
@@ -1294,10 +1311,12 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
             principal: ANONYMOUS_LOCAL_OWNER,
             workspace: bungalow.deploymentId,
             deployment: bungalow.deploymentId,
-            state: createCredentialEligibilityStore(chatgptStore),
+            state: createCredentialEligibilityStore(chatgptStore, {
+              renamed: { [CHATGPT_CONNECTION_ID]: planConnection.id },
+            }),
           },
           binding,
-          CHATGPT_CONNECTION_ID,
+          planConnection.id,
         ),
       // Who started a call is the host's own record of the run, read by the id the generate
       // context carries; a call with no run is a direct one.
@@ -1446,6 +1465,21 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       },
     });
     held.providers = providers;
+    /**
+     * Each provider key the home holds is a connection with an identifier of its own, the same on
+     * every start (COR-3248). The key stays where it is: the connection's reference names the
+     * secret, and nothing is copied. A registry that cannot be written is tried again at the next
+     * adoption, and the identifier is derived either way.
+     */
+    const registerKeyConnections = async (): Promise<void> => {
+      for (const { name, secretKey } of providers.current().providers) {
+        if (secretKey === undefined || (await workspaceSecrets.read(secretKey)) === undefined)
+          continue;
+        await credentials.registry
+          .ensure({ provider: name, kind: 'api-key', reference: secretKey })
+          .catch(() => undefined);
+      }
+    };
     // A change to the sign-in (completed, signed out, no longer usable) reaches the catalog.
     chatgptPlan.attach(() => providers.reload());
     // When signed in, the plan's models are listed before the catalog is first built; signed out,
@@ -1633,7 +1667,11 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       // A file's `model` is a row of this catalog, so it runs with the key in the secrets.
       // The catalog is built once the plugins have been set up, from the providers they contribute.
       models: {
-        catalog: (contributions) => providers.adopt(contributedProviders(contributions)),
+        catalog: async (contributions) => {
+          const adopted = await providers.adopt(contributedProviders(contributions));
+          await registerKeyConnections();
+          return adopted;
+        },
         // A stored allowlist the provider's rows do not match skips its plugin and starts the host.
         checkProviders: (check) => providers.checkProviders(check),
         generate: (row) => generateFor({ provider: row.provider, model: row.model }),

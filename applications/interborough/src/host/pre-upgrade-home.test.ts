@@ -10,7 +10,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
+import { homeCredentialsOver } from './home-credentials.test-support.ts';
 import {
   ACCOUNT,
   checkSeededHome,
@@ -78,10 +78,9 @@ describe('the pinned writer', () => {
   test('is read by the current store as the sign-in package’s own records', async () => {
     const home = memoryHome();
     for (const [name, text] of await planSecrets()) home.state.secrets.set(name, text);
-    const store = createChatgptCredentialStore({
-      bungalow: home.bungalow,
-      keys: { current: await importEncryptionKey(HOME_KEY.material) },
-    });
+    const store = homeCredentialsOver(home, {
+      current: await importEncryptionKey(HOME_KEY.material),
+    }).signInStore;
 
     const pointer = await store.read(STORE_KEYS.pointer);
     const account = await store.read(STORE_KEYS.account);
@@ -91,22 +90,29 @@ describe('the pinned writer', () => {
     expect(host?.value).toMatchObject({ hostId: ACCOUNT.hostId });
   });
 
-  test('has the layout the current store writes: the same fields, sealed under the same envelope', async () => {
+  test('is left as it is by the current store’s first write, which makes one record of its own', async () => {
     const home = memoryHome();
-    const store = createChatgptCredentialStore({
-      bungalow: home.bungalow,
-      keys: { current: await importEncryptionKey(HOME_KEY.material) },
-    });
-    await store.write(STORE_KEYS.pointer, POINTER, undefined);
-    // A write publishes a managed version, whose text is the stored secret.
-    const [text] = [...home.state.versions.values()];
-    const written = JSON.parse(text ?? '{}');
-    const secrets = await planSecrets();
-    const pinned = JSON.parse(secrets.get(secretNameOf(STORE_KEYS.pointer)) ?? '{}');
+    const pinned = await planSecrets();
+    for (const [name, text] of pinned) home.state.secrets.set(name, text);
+    const store = homeCredentialsOver(home, {
+      current: await importEncryptionKey(HOME_KEY.material),
+    }).signInStore;
+    const pointer = await store.read(STORE_KEYS.pointer);
 
-    expect(Object.keys(written).toSorted()).toEqual(Object.keys(pinned).toSorted());
-    expect(Object.keys(written.sealed).toSorted()).toEqual(Object.keys(pinned.sealed).toSorted());
-    expect(written.sealed.keyId).toBe(pinned.sealed.keyId);
+    const written = await store.write(
+      STORE_KEYS.pointer,
+      { ...POINTER, signedOut: true },
+      pointer?.revision,
+    );
+
+    expect(written.ok).toBe(true);
+    // Every pinned secret is byte for byte what it was, and the one new record sits beside them.
+    for (const [name, text] of pinned) expect(home.state.secrets.get(name)).toBe(text);
+    const added = [...home.state.secrets.keys()].filter((name) => !pinned.has(name));
+    expect(added).toHaveLength(1);
+    expect(added[0]).toStartWith('sealed-credential-');
+    expect(home.state.versions.size).toBe(0);
+    expect(home.state.configuration).toBeUndefined();
   });
 });
 

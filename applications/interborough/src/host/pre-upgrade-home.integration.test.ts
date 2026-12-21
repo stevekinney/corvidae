@@ -9,7 +9,13 @@
  * is written, so the credentials of every home are the pinned writer's bytes and nobody else's.
  */
 import { openBungalow, type Bungalow, type OpenBungalowOptions } from '@lostgradient/bungalow';
+import { ANONYMOUS_LOCAL_OWNER } from '@lostgradient/bureau';
 import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
+import { credentialSecretName } from '@lostgradient/model-connections/credential-store';
+import {
+  CONNECTION_REGISTRY_PROVIDER,
+  signInBindingOf,
+} from '@lostgradient/model-connections/sign-in-store';
 import { createAgent, stopWhen } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -391,6 +397,24 @@ async function recordNames(directory: string): Promise<string[]> {
   return [...names].toSorted();
 }
 
+/** The names of the sealed records the current host makes, which sit beside the older ones. */
+async function sealedNames(directory: string): Promise<string[]> {
+  const names = await readdir(join(directory, 'secrets'));
+  return names.filter((name) => name.startsWith('sealed-credential-')).toSorted();
+}
+
+/** The name of the sealed record of one raw key of the sign-in workflow, for the home's owner. */
+const sealedName = (rawKey: string) =>
+  credentialSecretName(signInBindingOf(ANONYMOUS_LOCAL_OWNER, HOME_IDENTITY.workspaceId, rawKey));
+
+/** The name of the connection registry's record. */
+const REGISTRY_NAME = credentialSecretName({
+  ownerId: ANONYMOUS_LOCAL_OWNER,
+  workspaceId: HOME_IDENTITY.workspaceId,
+  provider: CONNECTION_REGISTRY_PROVIDER,
+  connectionId: 'registry',
+});
+
 const PRE_UPGRADE_RECORDS = [STORE_KEYS.pointer, STORE_KEYS.host, STORE_KEYS.account]
   .map(secretNameOf)
   .toSorted();
@@ -427,6 +451,10 @@ describe('a home with a granted plan and an API key', () => {
     const first = await startAt(world);
     const one = await capture(world, first, 'first');
     await closeHost(world, first);
+    const registryAfterFirst = await readFile(
+      join(world.directory, 'secrets', REGISTRY_NAME),
+      'utf8',
+    );
     const second = await startAt(world);
     const two = await capture(world, second, 'restart');
 
@@ -450,9 +478,15 @@ describe('a home with a granted plan and an API key', () => {
       });
     }
     expect(blocked).toEqual([]);
-    // Opening reads the records and rewrites none: one record per name, byte for byte.
+    // Opening reads the older records and rewrites none: one record per name, byte for byte. The
+    // one record the host adds is the registry's, and a restart leaves it as it was: one
+    // connection, not two.
     expect(await snapshot(world.directory)).toEqual(before);
     expect(await recordNames(world.directory)).toEqual(PRE_UPGRADE_RECORDS);
+    expect(await sealedNames(world.directory)).toEqual([REGISTRY_NAME]);
+    expect(await readFile(join(world.directory, 'secrets', REGISTRY_NAME), 'utf8')).toBe(
+      registryAfterFirst,
+    );
     expect(
       tableOf([
         ['plan and key', one],
@@ -497,8 +531,20 @@ describe('a home with a granted plan and an API key', () => {
     expect(world.key.requests).toEqual([]);
     // The same account, not a second one: no new registration, one record per name, plus the
     // host's own record of the choice.
-    expect(await recordNames(world.directory)).toEqual(
-      [...PRE_UPGRADE_RECORDS, secretNameOf('eligibility-state')].toSorted(),
+    // The older records are byte for byte what they were: the new ones sit beside them.
+    expect(await recordNames(world.directory)).toEqual(PRE_UPGRADE_RECORDS);
+    for (const name of PRE_UPGRADE_RECORDS)
+      expect(await readFile(join(world.directory, 'secrets', name), 'utf8')).toBe(
+        exported.get(`secrets/${name}`),
+      );
+    expect(await sealedNames(world.directory)).toEqual(
+      [
+        REGISTRY_NAME,
+        sealedName('chatgpt-account'),
+        sealedName(ACCOUNT.clientId),
+        sealedName('eligibility-state'),
+        sealedName('chatgpt-plan-catalog'),
+      ].toSorted(),
     );
     expect(world.issuer.requestsTo('/api/accounts/oauth/token')).toHaveLength(1);
     expect(exported.has('secrets/openai-api-key')).toBe(true);
@@ -681,6 +727,7 @@ describe('a remote home', () => {
   test('refuses local sign-in and sign-out without a listener, a request or a write, on both starts', async () => {
     const world = await createWorld('plan-and-key');
     const before = await snapshot(world.directory);
+    const sealedBefore = await sealedNames(world.directory);
     const captures: Capture[] = [];
     for (const start of ['first', 'restart']) {
       const host = await startAt(world, { capabilities: SHARED_HOME });
@@ -710,6 +757,7 @@ describe('a remote home', () => {
     expect(world.listeners.started).toBe(0);
     expect(world.issuer.requests).toEqual([]);
     expect(await snapshot(world.directory)).toEqual(before);
+    expect(await sealedNames(world.directory)).toEqual(sealedBefore);
     expect(savedAgentFile('plan-and-key')).toBe(before.get('agents/assistant.md') ?? '');
   });
 });

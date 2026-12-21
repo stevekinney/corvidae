@@ -7,10 +7,10 @@ import { ChatgptSignInError } from '@lostgradient/chatgpt-sign-in';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
 import { describe, expect, test } from 'bun:test';
 
-import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
 import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import { CHATGPT_CONNECTION_ID, createChatgptPlan, type ChatgptPlan } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
+import { homeCredentialsOver } from './home-credentials.test-support.ts';
 import { createCredentialEligibilityStore } from './host-eligibility.ts';
 import { authorizeHostRoutes, inventoryHostRoutes } from './host-route-policy.ts';
 import { createProviderManager } from './provider-manager.ts';
@@ -226,10 +226,7 @@ describe('a remote home (AC7)', () => {
     let listenersStarted = 0;
     const plan = createChatgptPlan({
       available: false,
-      store: createChatgptCredentialStore({
-        bungalow: home.bungalow,
-        keys: { current: await generateEncryptionKey() },
-      }),
+      store: homeCredentialsOver(home, { current: await generateEncryptionKey() }).signInStore,
       issuerFetch: () => {
         throw new Error('the issuer must not be reached');
       },
@@ -292,10 +289,9 @@ describe('both hosted modes under the eligibility policy (COR-3221 AC1)', () => 
   for (const environment of ['customer-worker', 'saas'] as const) {
     test(`${environment}: 403 with reason deployment, no listener, no account detail, no secret written`, async () => {
       const home = memoryHome('remote');
-      const store = createChatgptCredentialStore({
-        bungalow: home.bungalow,
-        keys: { current: await generateEncryptionKey() },
-      });
+      const store = homeCredentialsOver(home, {
+        current: await generateEncryptionKey(),
+      }).signInStore;
       let listenersStarted = 0;
       const plan = createChatgptPlan({
         available: true,

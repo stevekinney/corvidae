@@ -9,7 +9,7 @@
  * Nothing here calls a production writer. A stored value is sealed by the function below, with
  * AES-256-GCM through WebCrypto under fixed key material and a fixed initialization vector, so the
  * bytes of every fixture file are the same on every run and a change to
- * `createChatgptCredentialStore().write`, the pointer writer or the answer-key generator cannot
+ * the sealed store's `write`, the pointer writer or the answer-key generator cannot
  * change what a test reads. Only the shape of the format is copied: the layout of a stored secret
  * is `{ "version": 1, "key": <store key>, "sealed": { version, ciphertext, iv, keyId } }`, which
  * opens to `{ "key": <store key>, "value": <what the package saved> }`.

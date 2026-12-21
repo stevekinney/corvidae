@@ -127,6 +127,7 @@ describe('the fixed key mapping', () => {
     expect(signInSlotOf('chatgpt-account')).toBe('pointer');
     expect(signInSlotOf('chatgpt-sign-in-host')).toBe('host');
     expect(signInSlotOf('eligibility-state')).toBe('eligibility');
+    expect(signInSlotOf('chatgpt-plan-catalog')).toBe('catalog');
     expect(signInSlotOf('client-1')).toBe('account-client-1');
     // A client identifier spelled like a fixed connection is still a client.
     expect(signInSlotOf('pointer')).toBe('account-pointer');

@@ -209,13 +209,38 @@ function serializeState(state: EligibilityState): unknown {
 /** The record over the host's credential store, whose write is conditioned on the key's revision. */
 export function createCredentialEligibilityStore(
   store: Pick<CredentialStore, 'read' | 'write'>,
+  options: {
+    /**
+     * Connections whose identifier changed, by older identifier: a selection saved under the old
+     * one is read as the new one's and is written under it with the next write. Nothing is
+     * rewritten by a read, so an interrupted upgrade leaves the saved selection as it was.
+     */
+    readonly renamed?: Readonly<Record<string, string>>;
+  } = {},
 ): EligibilityStateStore {
+  const renamed = Object.entries(options.renamed ?? {});
+  /** The selections of `state` with each older identifier read as its new one. */
+  function renameSelections(state: EligibilityState): EligibilityState {
+    let selections: Map<string, BillingSelection> | undefined;
+    for (const [older, current] of renamed) {
+      const held = (selections ?? state.selections).get(older);
+      if (held === undefined || (selections ?? state.selections).has(current)) continue;
+      selections ??= new Map(state.selections);
+      selections.delete(older);
+      selections.set(current, {
+        ...held,
+        connectionId: current,
+        selectionId: `${current}:${held.generation}`,
+      });
+    }
+    return selections === undefined ? state : { ...state, selections };
+  }
   return {
     async read() {
       const stored = await store.read(ELIGIBILITY_STATE_KEY);
       return stored === undefined
         ? { state: EMPTY_STATE, revision: undefined }
-        : { state: parseState(stored.value), revision: stored.revision };
+        : { state: renameSelections(parseState(stored.value)), revision: stored.revision };
     },
     async write(state, revision) {
       const written = await store.write(ELIGIBILITY_STATE_KEY, serializeState(state), revision);

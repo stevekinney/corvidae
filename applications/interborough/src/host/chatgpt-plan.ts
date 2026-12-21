@@ -1,8 +1,13 @@
 /**
- * The host's ChatGPT plan (COR-3127): signs a person in with ChatGPT, keeps the credential
+ * The host's ChatGPT plan (COR-3127, COR-3248): signs a person in with ChatGPT, keeps the credential
  * renewed in the home's storage, and contributes the plan's models as the `chatgpt` provider,
  * which asks for a fresh token on every request, so the plan, never an API key, pays for an agent
  * turn. The credential is the host's: the plugin contract is unchanged and no plugin sees a token.
+ *
+ * The lifecycle is the shared account workflow (`createChatgptAccount` of
+ * `@lostgradient/chatgpt-sign-in`) over the sealed store of `@lostgradient/model-connections`; this
+ * module keeps what is the host's own: the local callback listener, the route-facing status, the
+ * eligibility policy, the provider and its rows, and the reconciliation of overlapping operations.
  *
  * - **One account per home.** The store key `chatgpt-account` holds `{ "version": 1, "clientId":
  *   "<issued client identifier>" }`, written when a sign-in completes. A later sign-in passes that
@@ -14,22 +19,28 @@
  *   when signed in, and on a provider reload. Rows come from the last successful list: they are
  *   `unavailable` while no one is signed in, none exist before a list was fetched, and a failed
  *   fetch keeps the previous list. A usage limit never falls back to an API key.
+ * - **Authority is read fresh.** The host's epoch (`createChatgptAccountBridge`) advances on every
+ *   sign-in, sign-out and reauthorization. An operation that straddles an advance publishes
+ *   nothing: a late refresh cannot undo a sign-out, and a list fetched before one cannot make the
+ *   connection usable. What a row says is recomputed from the account after the last await.
  * - **A pending sign-in lives in memory,** with its loopback listener. A second start closes the
  *   first; a restart leaves nothing pending.
  * - **No token leaves.** A token is passed to the provider factory and nowhere else. A failure
- *   keeps only the sign-in package's own typed error, whose message holds no token, and nothing
- *   here logs one.
+ *   keeps only a typed error whose message holds no token, and nothing here logs one.
  *
  * @module chatgpt-plan
  */
 
 import {
+  ChatgptAccountError,
   ChatgptSignInError,
-  createChatgptSignIn,
-  type ChatgptSignIn,
+  createChatgptAccount,
+  type AccountSignInOutcome,
+  type AccountTransition,
+  type AccountView,
+  type ChatgptAccount,
   type CredentialStore,
   type FetchImplementation,
-  type Session,
   type SignOutResult,
 } from '@lostgradient/chatgpt-sign-in';
 import {
@@ -37,6 +48,11 @@ import {
   type LoopbackListener,
   type LoopbackListenerOptions,
 } from '@lostgradient/chatgpt-sign-in/loopback-listener';
+import { parseModelConnection, type ModelConnection } from '@lostgradient/model-connections';
+import {
+  createChatgptAccountBridge,
+  createMemoryAccountEpoch,
+} from '@lostgradient/model-connections/chatgpt-account';
 import {
   OPENAI_REASONING_MODELS,
   OpenAIPlanError,
@@ -70,11 +86,11 @@ import type { HostContributedProvider } from './provider-manager.ts';
 /** The provider's name, which a catalog row's `provider` and an agent file's `model` prefix use. */
 const CHATGPT_PROVIDER = 'chatgpt';
 
-/** The connection the host's eligibility policy names the plan by (COR-3221). */
+/** The connection the host's eligibility policy names the plan by when the host names no other (COR-3221). */
 export const CHATGPT_CONNECTION_ID = 'chatgpt-plan';
 
-/** The store key of the account pointer: the one ChatGPT account of the home. */
-const CHATGPT_ACCOUNT_KEY = 'chatgpt-account';
+/** The store key of the list of models: the host's own record, beside the account's. */
+const CATALOG_KEY = 'chatgpt-plan-catalog';
 
 /** The model whose limits every plan model takes: assumed at or under each plan model's own. */
 const LIMITS_MODEL = 'gpt-4o';
@@ -90,6 +106,14 @@ const REFUSED_PARAMETERS: ReadonlySet<string> = new Set([
 
 /** How long the list of models may take before the host serves without it. */
 const LIST_TIMEOUT_MILLISECONDS = 10_000;
+
+/** The account refusals after which the person signs in again. */
+const SIGN_IN_AGAIN_REASONS: ReadonlySet<string> = new Set([
+  'reauthorize',
+  'not_signed_in',
+  'signed_out',
+  'plan_not_granted',
+]);
 
 /** A sign-in or a sign-out on a home that cannot hold the credential. */
 export class ChatgptUnavailableError extends Error {
@@ -139,7 +163,7 @@ type ChatgptStatus = {
   /** The saved account's email address, when the issuer reported one. */
   readonly email?: string;
   /** Whether the saved account grants plan use; `not_granted` counts as not signed in. */
-  readonly planUse?: Session['planUse'];
+  readonly planUse?: 'granted' | 'not_granted';
   /** The plan's models from the last successful list. */
   readonly models: readonly OpenAIPlanModel[];
 };
@@ -148,8 +172,17 @@ type ChatgptStatus = {
 export type ChatgptPlanOptions = {
   /** Whether this host has a writable local home that can hold credentials. */
   readonly available: boolean;
-  /** Where the credential is kept (`chatgpt-credential-store.ts`). */
+  /** Where the credential is kept: the sealed sign-in store of `@lostgradient/model-connections`. */
   readonly store: CredentialStore;
+  /**
+   * Whose account it is: the host's owner and the installation it runs in. Every read of the
+   * host's authority names them, and the workflow refuses an answer that names others.
+   */
+  readonly scope?: { readonly owner: string; readonly installation: string };
+  /** The identifier the eligibility policy and the registry name this connection by. */
+  readonly connectionId?: string;
+  /** The canonical descriptor of the connection at a revision. Defaults to a local plan descriptor. */
+  readonly describeConnection?: (revision: number) => ModelConnection;
   /** Reaches the issuer. Defaults to the global `fetch`. */
   readonly issuerFetch?: FetchImplementation;
   /** Reaches the plan's model list. Defaults to the global `fetch`. */
@@ -237,29 +270,34 @@ export type ChatgptPlan = {
   close(): Promise<void>;
 };
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 type CachedPlanCatalog = {
   readonly subject: string;
   readonly freshness: string;
   readonly models: readonly OpenAIPlanModel[];
 };
 
+/** A stored list of models, own properties only, or `undefined` when it is anything else. */
 function cachedPlanCatalog(value: unknown): CachedPlanCatalog | undefined {
-  if (!isPlainObject(value)) return undefined;
-  const { subject, freshness, models } = value;
-  if (typeof subject !== 'string' || typeof freshness !== 'string' || !Array.isArray(models))
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const own = (name: string): unknown =>
+    Object.hasOwn(value, name) ? Reflect.get(value, name) : undefined;
+  const subject = own('subject');
+  const freshness = own('freshness');
+  const listed = own('models');
+  if (own('version') !== 1 || typeof subject !== 'string' || typeof freshness !== 'string')
     return undefined;
-  const rows = models.flatMap((model: unknown) => {
-    if (!isPlainObject(model)) return [];
-    const { slug, displayName } = model;
-    return typeof slug === 'string' && typeof displayName === 'string'
-      ? [{ slug, displayName }]
-      : [];
-  });
-  return rows.length === models.length ? { subject, freshness, models: rows } : undefined;
+  if (!Array.isArray(listed)) return undefined;
+  const rows: OpenAIPlanModel[] = [];
+  for (const model of listed as unknown[]) {
+    if (typeof model !== 'object' || model === null) return undefined;
+    const slug = Object.hasOwn(model, 'slug') ? Reflect.get(model, 'slug') : undefined;
+    const displayName = Object.hasOwn(model, 'displayName')
+      ? Reflect.get(model, 'displayName')
+      : undefined;
+    if (typeof slug !== 'string' || typeof displayName !== 'string') return undefined;
+    rows.push({ slug, displayName });
+  }
+  return { subject, freshness, models: rows };
 }
 
 /** The effort a plan row offers, from the same resolver the request uses, so no tier is promised twice. */
@@ -324,62 +362,73 @@ function planRow(
   });
 }
 
+/** The plan's descriptor when the host supplies none: a local plan connection of the given scope. */
+function defaultDescriptor(
+  id: string,
+  scope: { readonly owner: string; readonly installation: string },
+  revision: number,
+): ModelConnection {
+  const parsed = parseModelConnection({
+    version: 1,
+    id,
+    workspace: scope.installation,
+    owner: 'user',
+    ownerId: scope.owner,
+    audience: scope.installation,
+    runtime: 'local',
+    auth: 'plan',
+    billing: 'plan',
+    purpose: 'model-inference',
+    reference: 'chatgpt-account',
+    revision,
+  });
+  if (!parsed.ok) throw new Error('The plan connection is not a valid descriptor.');
+  return parsed.value;
+}
+
+/** What the sign-in and refresh errors of the account workflow surface as to a provider. */
+function asSignInError(error: unknown): unknown {
+  if (!(error instanceof ChatgptAccountError)) return error;
+  if (SIGN_IN_AGAIN_REASONS.has(error.reason))
+    return new ChatgptSignInError('sign_in_again', 'Sign in with ChatGPT first.', false, {
+      reason: error.reason === 'not_signed_in' ? 'account_unknown' : undefined,
+    });
+  return new ChatgptSignInError('retryable', 'The ChatGPT credential could not be read now.', true);
+}
+
 /** Create the plan of a home. */
 export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   const { available } = options;
   const now = options.now ?? (() => Date.now());
   const store = options.store;
+  const scope = options.scope ?? { owner: 'anonymous:local', installation: 'local' };
+  const connectionId = options.connectionId ?? CHATGPT_CONNECTION_ID;
+  const describeConnection =
+    options.describeConnection ??
+    ((revision: number) => defaultDescriptor(connectionId, scope, revision));
   const issuerFetch = options.issuerFetch ?? ((input, init) => fetch(input, init));
-  const signIn: ChatgptSignIn = createChatgptSignIn({
-    store,
-    fetch: (input, init) => {
-      const deadline = AbortSignal.timeout(LIST_TIMEOUT_MILLISECONDS);
-      const signal = init?.signal == null ? deadline : AbortSignal.any([init.signal, deadline]);
-      return issuerFetch(input, { ...init, signal });
-    },
-    applicationName: options.applicationName ?? 'Interborough',
-    now,
-    ...(options.renewalWindowMilliseconds === undefined
-      ? {}
-      : { renewalWindowMilliseconds: options.renewalWindowMilliseconds }),
-    ...(options.wait === undefined ? {} : { wait: options.wait }),
-  });
   const startListener = options.startListener ?? startLoopbackListener;
 
-  // What the host knows now, in memory: the saved account's session and the last list.
-  let session: Session | undefined;
-  let explicitlySignedOut = false;
+  // What the host knows now, in memory: the saved account's view, the last list and its freshness.
+  let view: AccountView | undefined;
   let models: readonly OpenAIPlanModel[] | undefined;
   let freshness = new Date(now()).toISOString();
-  type Pending = {
-    readonly id: string;
-    readonly authorizationUrl: string;
-    readonly wasSignedOut: boolean;
-    readonly listener: LoopbackListener;
-    readonly state: string;
-    readonly existingClientId: string | undefined;
-    completing: boolean;
-    done?: Promise<void>;
-  };
+  type Pending = { readonly id: string; readonly authorizationUrl: string };
   let pending: Pending | undefined;
   let lastAttempt: ChatgptStatus['attempt'];
   let issue: ChatgptStatus['issue'];
+  /** Changes whenever a sign-in, a sign-out or a reauthorization changes the credential. */
   let connectionRevision = 0;
+  /** Advances with the epoch: a list fetched under an earlier one is never published. */
+  let catalogGeneration = 0;
   let applyChange: (() => Promise<unknown>) | undefined;
   const changes = new Set<Promise<unknown>>();
-  let operations: Promise<unknown> = Promise.resolve();
-
-  function inOrder<T>(operation: () => Promise<T>): Promise<T> {
-    const running = operations.then(operation, operation);
-    operations = running.catch(() => undefined);
-    return running;
-  }
   let closed = false;
 
   // The host's eligibility policy over this plan (COR-3221). What it last decided is held for the
   // synchronous catalog; every call is judged again when it runs.
   const policy = options.eligibility?.({
-    account: () => session?.subject,
+    account: () => view?.accountId,
     revision: () => connectionRevision,
     readCredential: () => accessToken(),
   });
@@ -391,7 +440,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   async function refreshEligibility(): Promise<void> {
     if (policy === undefined) return;
     try {
-      const decision = await policy.decide(CHATGPT_CONNECTION_ID, 'direct');
+      const decision = await policy.decide(connectionId, 'direct');
       eligible = decision.eligible;
       denied = decision.eligible ? undefined : decision.explanation;
     } catch {
@@ -405,14 +454,26 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     if (!available) return false;
     if (policy === undefined) return true;
     try {
-      return await policy.canConnect(CHATGPT_CONNECTION_ID);
+      return await policy.canConnect(connectionId);
     } catch {
       return false;
     }
   }
 
-  const usable = (candidate: Session | undefined): boolean =>
-    candidate !== undefined && candidate.signedIn && candidate.planUse === 'granted';
+  const usable = (candidate: AccountView | undefined): boolean => candidate?.state === 'signed-in';
+
+  // The host's authority over the one connection: its epoch advances with every transition, and a
+  // transition also voids the list a fetch began under.
+  const bridge = createChatgptAccountBridge({
+    scope,
+    epoch: createMemoryAccountEpoch(),
+    facts: async () => ({ revoked: false, deploymentAvailable: await mayConnect() }),
+    connection: () => Promise.resolve(describeConnection(connectionRevision + 1)),
+    invalidate: () => {
+      catalogGeneration += 1;
+    },
+    discoveryScope: { workspace: scope.installation, principal: scope.owner, connectionId },
+  });
 
   /** Makes the host serve what changed, without making the caller wait for it. */
   function queueChange(): Promise<void> {
@@ -427,96 +488,124 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     return running;
   }
 
-  async function readPointer(): Promise<
-    | {
-        readonly clientId: string;
-        readonly signedOut: boolean;
-        readonly revision: string;
-        readonly catalog: CachedPlanCatalog | undefined;
-      }
-    | undefined
-  > {
-    const stored = await store.read(CHATGPT_ACCOUNT_KEY);
-    if (stored === undefined || !isPlainObject(stored.value)) return undefined;
-    const { version, clientId, signedOut, catalog } = stored.value;
-    return version === 1 && typeof clientId === 'string' && clientId !== ''
-      ? {
-          clientId,
-          signedOut: signedOut === true,
-          revision: stored.revision,
-          catalog: cachedPlanCatalog(catalog),
-        }
-      : undefined;
+  function onTransition(transition: AccountTransition): void {
+    if (
+      transition.kind === 'signed-in' ||
+      transition.kind === 'signed-out' ||
+      transition.kind === 'reauthorize'
+    ) {
+      // Synchronous, before any listener of the host can read the credential again.
+      connectionRevision += 1;
+      catalogGeneration += 1;
+    }
+    bridge.notify(transition);
   }
 
-  async function savePointer(clientId: string, signedOut = false): Promise<void> {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const stored = await store.read(CHATGPT_ACCOUNT_KEY);
-      const written = await store.write(
-        CHATGPT_ACCOUNT_KEY,
-        { version: 1, clientId, ...(signedOut ? { signedOut: true } : {}) },
+  /** The signal bounding the list being fetched now. */
+  let listSignal: AbortSignal | undefined;
+
+  const account: ChatgptAccount<readonly OpenAIPlanModel[]> = createChatgptAccount<
+    readonly OpenAIPlanModel[]
+  >({
+    scope,
+    store,
+    fetch: (input, init) => {
+      const deadline = AbortSignal.timeout(LIST_TIMEOUT_MILLISECONDS);
+      const signal = init?.signal == null ? deadline : AbortSignal.any([init.signal, deadline]);
+      return issuerFetch(input, { ...init, signal });
+    },
+    applicationName: options.applicationName ?? 'Interborough',
+    now,
+    ...(options.renewalWindowMilliseconds === undefined
+      ? {}
+      : { renewalWindowMilliseconds: options.renewalWindowMilliseconds }),
+    ...(options.wait === undefined ? {} : { wait: options.wait }),
+    authority: () => bridge.authority(),
+    listen: ({ signal }) => startListener({ ...options.listener, signal }),
+    notify: onTransition,
+    fetchCatalog: (token, signal) => {
+      const bound = listSignal === undefined ? signal : AbortSignal.any([signal, listSignal]);
+      // A refresh that was released while it waited for the token sends nothing.
+      bound.throwIfAborted();
+      return listOpenAIPlanModels({
+        token,
+        ...(options.planFetch === undefined ? {} : { fetch: options.planFetch }),
+        ...(options.planBaseURL === undefined ? {} : { baseURL: options.planBaseURL }),
+        signal: bound,
+      });
+    },
+  });
+  /**
+   * The list of models kept beside the credential, so the rows of the account that stopped working
+   * come back after a restart. It is the host's record of its own, never read as authority.
+   */
+  async function readCatalog(subject: string | undefined): Promise<void> {
+    try {
+      const stored = await store.read(CATALOG_KEY);
+      const cached = cachedPlanCatalog(stored?.value);
+      // An expired sign-in names no account: its own list is shown, and the next fetch replaces it.
+      if (cached === undefined || (subject !== undefined && cached.subject !== subject)) return;
+      models = cached.models;
+      freshness = cached.freshness;
+    } catch {
+      // No cached list: the next fetch makes one.
+    }
+  }
+
+  async function saveCatalog(
+    subject: string,
+    listed: readonly OpenAIPlanModel[],
+    at: string,
+    generation: number,
+  ): Promise<void> {
+    try {
+      const stored = await store.read(CATALOG_KEY);
+      const cached = cachedPlanCatalog(stored?.value);
+      if (cached?.subject === subject && JSON.stringify(cached.models) === JSON.stringify(listed))
+        return;
+      // A transition since the fetch began voids it: nothing is saved for an account that moved on.
+      if (generation !== catalogGeneration) return;
+      await store.write(
+        CATALOG_KEY,
+        { version: 1, subject, freshness: at, models: listed },
         stored?.revision,
       );
-      if (written.ok) return;
+    } catch {
+      // The list stays in memory; the next fetch saves it.
     }
-    throw new ChatgptSignInError('store_conflict', 'The account could not be saved.', true);
   }
 
-  /** The saved account's session, from storage alone. A record that cannot be read is no session. */
-  async function loadSession(): Promise<Session | undefined> {
+  /** The saved account's view, from storage alone. A record that cannot be read is no session. */
+  async function loadSession(): Promise<AccountView | undefined> {
     try {
-      const pointer = await readPointer();
-      const previous = session?.subject;
-      session = pointer === undefined ? undefined : await signIn.getSession(pointer.clientId);
-      explicitlySignedOut = pointer?.signedOut === true;
-      if (!explicitlySignedOut && session !== undefined && previous !== session.subject) {
-        const cached = pointer?.catalog;
-        models = cached?.subject === session.subject ? cached.models : undefined;
-        if (cached?.subject === session.subject) freshness = cached.freshness;
-      }
+      const next = await account.active();
+      const previous = view?.accountId;
+      view = next;
+      if (previous !== undefined && next.accountId !== undefined && previous !== next.accountId)
+        models = undefined;
+      if (models === undefined && (next.accountId !== undefined || next.state === 'reauthorize'))
+        await readCatalog(next.accountId);
     } catch {
-      session = undefined;
+      view = undefined;
     }
     await refreshEligibility();
-    return session;
+    return view;
   }
 
   /** The access token of the saved account, renewed first when it is in the renewal window. */
   async function accessToken(): Promise<string> {
-    const pointer = await readPointer();
-    if (pointer === undefined)
-      throw new ChatgptSignInError('sign_in_again', 'Sign in with ChatGPT first.', false, {
-        reason: 'account_unknown',
-      });
     try {
-      const token = await signIn.getAccessToken(pointer.clientId);
-      if (token.planUse !== 'granted')
-        throw new ChatgptSignInError(
-          'sign_in_again',
-          'This ChatGPT account does not grant plan use.',
-        );
-      return token.accessToken;
+      return await account.accessToken();
     } catch (error) {
-      if (error instanceof ChatgptSignInError && error.code === 'sign_in_again') {
+      if (error instanceof ChatgptAccountError && SIGN_IN_AGAIN_REASONS.has(error.reason)) {
         // The credential is no longer usable: the rows say so from the next load on. A call made
         // while the plan is already unusable changes nothing, so it does not touch the catalog.
-        const was = usable(session);
+        const was = usable(view);
         await loadSession();
-        if (usable(session) !== was) void queueChange();
+        if (usable(view) !== was) void queueChange();
       }
-      throw error;
+      throw asSignInError(error);
     }
-  }
-
-  /**
-   * The token the model list is fetched with. Under a policy the list is a call like any other:
-   * a denied plan reads no token and sends no request, and the previous list stands.
-   */
-  async function listingToken(): Promise<string> {
-    if (policy === undefined) return accessToken();
-    const granted = await policy.admit(CHATGPT_CONNECTION_ID, 'direct');
-    if (!granted.ok) throw new ChatgptEligibilityError(granted.explanation);
-    return granted.handle.reveal() ?? '';
   }
 
   async function fetchModels(): Promise<void> {
@@ -524,40 +613,33 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     const aborted = Promise.withResolvers<never>();
     const stop = () => aborted.reject(signal.reason);
     signal.addEventListener('abort', stop, { once: true });
+    listSignal = signal;
     try {
       signal.throwIfAborted();
-      const subject = session?.subject;
-      const pointer = await Promise.race([readPointer(), aborted.promise]);
-      if (subject === undefined || pointer === undefined || pointer.signedOut) return;
+      if (view?.state !== 'signed-in') return;
+      const generation = catalogGeneration;
       const revision = connectionRevision;
-      const token = await Promise.race([listingToken(), aborted.promise]);
-      const listed = await Promise.race([
-        listOpenAIPlanModels({
-          token,
-          ...(options.planFetch === undefined ? {} : { fetch: options.planFetch }),
-          ...(options.planBaseURL === undefined ? {} : { baseURL: options.planBaseURL }),
-          signal,
-        }),
-        aborted.promise,
-      ]);
-      if (revision !== connectionRevision || session?.subject !== subject) return;
-      const seen = new Set<string>();
-      models = listed.filter((model) => !seen.has(model.slug) && seen.add(model.slug));
-      freshness = new Date(now()).toISOString();
-      if (
-        pointer.catalog?.subject !== subject ||
-        JSON.stringify(pointer.catalog.models) !== JSON.stringify(models)
-      ) {
-        await store.write(
-          CHATGPT_ACCOUNT_KEY,
-          {
-            version: 1,
-            clientId: pointer.clientId,
-            catalog: { subject, freshness, models },
-          },
-          pointer.revision,
-        );
+      const subject = view.accountId;
+      // Under a policy the list is a call like any other: a denied plan sends no request, and the
+      // previous list stands.
+      if (policy !== undefined) {
+        const decision = await Promise.race([
+          policy.decide(connectionId, 'direct'),
+          aborted.promise,
+        ]);
+        if (!decision.eligible) return;
       }
+      const result = await Promise.race([account.refreshCatalog(), aborted.promise]);
+      // Everything read before the await is read again: the authority moved, or it did not.
+      if (!result.ok) return;
+      if (generation !== catalogGeneration || revision !== connectionRevision) return;
+      const current = await account.active();
+      if (current.state !== 'signed-in' || current.accountId !== subject) return;
+      if (generation !== catalogGeneration || revision !== connectionRevision) return;
+      const seen = new Set<string>();
+      models = result.catalog.filter((model) => !seen.has(model.slug) && seen.add(model.slug));
+      freshness = new Date(now()).toISOString();
+      await saveCatalog(subject, models, freshness, generation);
     } catch {
       // The previous list stands, and the error may name a request: nothing of it is kept.
     } finally {
@@ -643,7 +725,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     const signal = context.signal;
     type Ran = { readonly ran: Result } | { readonly abandoned: unknown };
     const outcome = await policy.dispatch(
-      CHATGPT_CONNECTION_ID,
+      connectionId,
       await workload(context.runId),
       async (handle): Promise<Ran> => {
         const token = handle.reveal();
@@ -660,8 +742,10 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       if ('abandoned' in outcome.value) throw outcome.value.abandoned;
       return outcome.value.ran;
     }
-    await refreshEligibility();
+    await loadSession();
     void queueChange();
+    // An account that is no longer signed in is told to sign in again, not that the call was refused.
+    if (!usable(view)) throw tokenFailure(asSignInError(new ChatgptAccountError('not_signed_in')));
     if ('thrown' in outcome) throw outcome.thrown;
     if (outcome.credentialError !== undefined) throw tokenFailure(outcome.credentialError);
     throw new ChatgptEligibilityError(outcome.explanation);
@@ -704,140 +788,66 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     },
   };
 
-  /** Ends a listener and forgets the attempt it waited for, so its state can never complete. */
-  async function discard(attempt: Pending): Promise<void> {
-    await attempt.listener.close();
-    await store.takePending(attempt.state);
-    if (pending === attempt) pending = undefined;
-  }
-
-  /** Waits for the callback of one attempt and completes it; any failure leaves the account as it was. */
-  async function finish(attempt: Pending): Promise<void> {
-    try {
-      const query = await attempt.listener.callback;
-      if (pending !== attempt || closed) return;
-      attempt.completing = true;
-      const completed = await signIn.complete(query);
-      if (completed.clientId !== attempt.existingClientId || attempt.wasSignedOut) {
-        try {
-          await savePointer(completed.clientId);
-        } catch (error) {
-          // The credential was saved by the exchange. Revoke and clear it if its pointer failed.
-          await signIn.signOut(completed.clientId);
-          throw error;
-        }
-      }
-      connectionRevision += 1;
-      issue = undefined;
-      await loadSession();
-      // Signing in is the person's explicit choice of the plan: the host numbers it, and a
-      // failure that spent an earlier choice stays spent until this one.
-      if (policy !== undefined) {
-        try {
-          await policy.select(CHATGPT_CONNECTION_ID);
-        } catch (error) {
-          // No selection was recorded, so the credential just saved could never be used: revoke
-          // and clear it, as a pointer that failed to save is.
-          await signIn.signOut(completed.clientId).catch(() => undefined);
-          await savePointer(completed.clientId, true).catch(() => undefined);
-          connectionRevision += 1;
-          await loadSession();
-          throw error;
-        }
-        await refreshEligibility();
-      }
-      await fetchModels();
-      await queueChange();
-      if (pending === attempt) lastAttempt = { id: attempt.id, outcome: 'completed' };
-    } catch {
-      if (pending === attempt) lastAttempt = { id: attempt.id, outcome: 'failed' };
-      // Abandoned, closed, refused or failed at the issuer: nothing was saved that was not before.
-    } finally {
-      await discard(attempt).catch(() => undefined);
-    }
-  }
-
-  async function start() {
-    if (closed) throw new ChatgptSignInError('listener_closed', 'The host is closing.');
-    if (pending?.completing === true) await pending.done;
-    const listener = await startListener(options.listener ?? {});
-    try {
-      const pointer = await readPointer();
-      const begin = (clientId: string | undefined) =>
-        signIn.begin({
-          redirectPort: listener.port,
-          ...(clientId === undefined ? {} : { clientId }),
-        });
-      let begun: Awaited<ReturnType<ChatgptSignIn['begin']>>;
+  /** What a settled sign-in leaves: the account loaded, the policy told, the list fetched. */
+  async function afterSignIn(outcome: AccountSignInOutcome): Promise<boolean> {
+    if (outcome.status !== 'completed') return false;
+    issue = undefined;
+    await loadSession();
+    // Signing in is the person's explicit choice of the plan: the host numbers it, and a
+    // failure that spent an earlier choice stays spent until this one.
+    if (policy !== undefined) {
       try {
-        begun = await begin(pointer?.clientId);
+        await policy.select(connectionId);
       } catch (error) {
-        // A pointer whose record is gone starts a new registration instead.
-        if (
-          pointer === undefined ||
-          !(error instanceof ChatgptSignInError) ||
-          error.code !== 'account_unknown'
-        )
-          throw error;
-        begun = await begin(undefined);
+        // No selection was recorded, so the credential just saved could never be used: revoke
+        // and clear it.
+        await account.signOut().catch(() => undefined);
+        await loadSession();
+        throw error;
       }
-      listener.expectState(begun.attempt.state);
-      const previous = pending;
-      if (previous?.completing === true) await previous.done;
-      const attempt: Pending = {
-        id: crypto.randomUUID(),
-        authorizationUrl: begun.authorizationUrl.toString(),
-        wasSignedOut: pointer?.signedOut === true,
-        listener,
-        state: begun.attempt.state,
-        existingClientId: begun.attempt.clientId,
-        completing: false,
-      };
-      pending = attempt;
-      if (previous !== undefined) await discard(previous);
-      if (closed) {
-        await discard(attempt);
-        throw new ChatgptSignInError('listener_closed', 'The host is closing.');
-      }
-      const done = finish(attempt);
-      attempt.done = done;
-      changes.add(done);
-      void done.finally(() => changes.delete(done));
-      return { authorizationUrl: attempt.authorizationUrl, attemptId: attempt.id };
-    } catch (error) {
-      await listener.close();
-      throw error;
+      await refreshEligibility();
     }
+    await fetchModels();
+    await queueChange();
+    return true;
+  }
+
+  async function startSignIn() {
+    if (closed) throw new ChatgptSignInError('listener_closed', 'The host is closing.');
+    let begun: Awaited<ReturnType<typeof account.begin>>;
+    try {
+      begun = await account.begin();
+    } catch (error) {
+      if (error instanceof ChatgptAccountError && error.reason === 'ineligible')
+        throw new ChatgptUnavailableError();
+      if (error instanceof ChatgptAccountError && error.reason === 'closed')
+        throw new ChatgptSignInError('listener_closed', 'The host is closing.');
+      throw new ChatgptSignInError('retryable', 'The sign-in could not be started.', true);
+    }
+    const attempt: Pending = { id: begun.attemptId, authorizationUrl: begun.authorizationUrl };
+    pending = attempt;
+    const done = begun.completion
+      .then(async (outcome) => {
+        let completed = false;
+        try {
+          completed = await afterSignIn(outcome);
+        } catch {
+          // Abandoned, closed, refused or failed: nothing was saved that was not before.
+        }
+        if (pending === attempt) {
+          lastAttempt = { id: attempt.id, outcome: completed ? 'completed' : 'failed' };
+          pending = undefined;
+        }
+      })
+      .catch(() => undefined);
+    changes.add(done);
+    void done.finally(() => changes.delete(done));
+    return { authorizationUrl: begun.authorizationUrl, attemptId: begun.attemptId };
   }
 
   async function idle(): Promise<void> {
+    await account.idle();
     while (changes.size > 0) await Promise.all(changes);
-  }
-
-  async function performSignOut(): Promise<SignOutResult> {
-    const waiting = pending;
-    if (waiting?.completing === true) await waiting.done;
-    else if (waiting !== undefined) {
-      pending = undefined;
-      await discard(waiting);
-    }
-    const pointer = await readPointer();
-    if (pointer === undefined) return { revocation: 'already_invalid', clearedLocally: true };
-    let result: SignOutResult;
-    try {
-      result = await signIn.signOut(pointer.clientId);
-    } catch (error) {
-      if (!(error instanceof ChatgptSignInError) || error.code !== 'account_unknown') throw error;
-      result = { revocation: 'already_invalid', clearedLocally: true };
-    }
-    if (result.clearedLocally) {
-      connectionRevision += 1;
-      issue = undefined;
-      await savePointer(pointer.clientId, true);
-    }
-    await loadSession();
-    await queueChange();
-    return result;
   }
 
   return {
@@ -845,7 +855,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       if (!(await mayConnect())) throw new ChatgptUnavailableError();
       if (policy === undefined) return accessToken();
       // Another local host-owned runtime asks: it is a harness, and the policy judges it too.
-      const granted = await policy.admit(CHATGPT_CONNECTION_ID, 'harness');
+      const granted = await policy.admit(connectionId, 'harness');
       if (granted.ok) return granted.handle.reveal() ?? '';
       if (granted.credentialError !== undefined) throw granted.credentialError;
       throw new ChatgptEligibilityError(granted.explanation);
@@ -860,7 +870,8 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
           models: [],
         };
       const current = await loadSession();
-      const visible = explicitlySignedOut ? undefined : current;
+      const signedOut = current?.state === 'signed-out';
+      const visible = signedOut ? undefined : current;
       const attempt =
         pending === undefined ? lastAttempt : { id: pending.id, outcome: 'pending' as const };
       return {
@@ -869,8 +880,9 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
         signedIn: usable(visible) && issue !== 'not-eligible' && eligible,
         ...(usable(visible) && !eligible && denied !== undefined ? { denied } : {}),
         ...(visible?.email === undefined ? {} : { email: visible.email }),
-        ...(visible === undefined ? {} : { planUse: visible.planUse }),
-        ...(visible?.signedIn === false ? { expired: true } : {}),
+        ...(visible?.state === 'signed-in' ? { planUse: 'granted' as const } : {}),
+        ...(visible?.state === 'plan-not-granted' ? { planUse: 'not_granted' as const } : {}),
+        ...(visible?.state === 'reauthorize' ? { expired: true } : {}),
         ...(issue === undefined || !usable(visible) ? {} : { issue }),
         ...(attempt === undefined ? {} : { attempt }),
         models: [...(models ?? [])],
@@ -878,30 +890,34 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     },
     async startSignIn() {
       if (!(await mayConnect())) throw new ChatgptUnavailableError();
-      // One start at a time, so a second window's start finds the first one's attempt to close.
-      return inOrder(start);
+      return startSignIn();
     },
     signInPage(attemptId) {
       const waiting = pending;
-      if (!available || waiting?.id !== attemptId || waiting.completing) return null;
+      if (!available || waiting?.id !== attemptId) return null;
       return { authorizationUrl: waiting.authorizationUrl, attemptId };
     },
     async cancelSignIn(attemptId) {
       if (!available) throw new ChatgptUnavailableError();
       const waiting = pending;
-      if (waiting?.id !== attemptId || waiting.completing) return;
-      pending = undefined;
+      if (waiting?.id !== attemptId) return;
       lastAttempt = { id: waiting.id, outcome: 'failed' };
-      await discard(waiting);
+      await account.cancel(attemptId);
     },
     async signOut() {
       if (!(await mayConnect())) throw new ChatgptUnavailableError();
-      return inOrder(performSignOut);
+      const result = await account.signOut();
+      if (result.clearedLocally) {
+        issue = undefined;
+      }
+      await loadSession();
+      await queueChange();
+      return result;
     },
     hostProviders() {
       if (!available || models === undefined) return [];
-      const signedIn = usable(session) && issue !== 'not-eligible' && eligible;
-      const expired = !explicitlySignedOut && session?.signedIn === false;
+      const signedIn = usable(view) && issue !== 'not-eligible' && eligible;
+      const expired = view?.state === 'reauthorize';
       return [
         {
           plugin: CHATGPT_PROVIDER,
@@ -925,9 +941,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     idle,
     async close() {
       closed = true;
-      await operations;
-      const waiting = pending;
-      if (waiting !== undefined) await discard(waiting);
+      await account.close();
       await idle();
     },
   };
