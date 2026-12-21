@@ -81,9 +81,7 @@ export async function generateComponentMetadataInWorkers(
   try {
     // Results travel through a file, never a pipe: a large payload on a piped stdout was lost
     // or corrupted in CI under load (COR-2088).
-    const resultPaths = batches.map((_, index) =>
-      join(resultDirectory, `worker-${index}.json`),
-    );
+    const resultPaths = batches.map((_, index) => join(resultDirectory, `worker-${index}.json`));
     for (const [index, batch] of batches.entries()) {
       children.push(
         Bun.spawn(
