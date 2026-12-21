@@ -95,13 +95,26 @@ try {
       return result;
     }),
   );
-  if (mathPluginBuilds.some((result) => !result.metafile)) {
+  const workerBuild = await Bun.build({
+    entrypoints: [join(workspaceRoot, 'src', workerSource)],
+    outdir: join(distribution, 'rendering'),
+    target: 'browser',
+    conditions: ['worker'],
+    format: 'esm',
+    splitting: true,
+    external: ['katex'],
+    metafile: true,
+  });
+  if (!workerBuild.success) throw new AggregateError(workerBuild.logs, 'Failed to bundle worker');
+  const builds = [...mathPluginBuilds, workerBuild];
+  if (builds.some((result) => !result.metafile)) {
     throw new Error('Expected math plugin build metadata');
   }
 
   const packageRoots = new Set<string>();
-  for (const build of mathPluginBuilds) {
+  for (const build of builds) {
     for (const input of Object.keys(build.metafile!.inputs)) {
+      if (resolve(repositoryRoot, input).startsWith(`${workspaceRoot}/src/`)) continue;
       let directory = dirname(resolve(repositoryRoot, input));
       while (!(await Bun.file(join(directory, 'package.json')).exists())) {
         const parent = dirname(directory);
