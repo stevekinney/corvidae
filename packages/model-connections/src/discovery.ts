@@ -239,7 +239,6 @@ type FlightOutcome =
 
 interface Flight {
   readonly scope: DiscoveryScope;
-  invalidated: boolean;
   promise: Promise<FlightOutcome>;
 }
 
@@ -248,6 +247,13 @@ const purgingFailures: ReadonlySet<DiscoveryFailureCode> = new Set([
   'reauthorize',
   'signed-out',
   'scope-changed',
+]);
+
+/** Refusals that mean the host no longer lets the principal use the connection. */
+const withdrawnAccess: ReadonlySet<RefusalReason> = new Set([
+  'unknown-connection',
+  'not-a-member',
+  'not-granted',
 ]);
 
 function sameScope(left: DiscoveryScope, right: DiscoveryScope): boolean {
@@ -321,8 +327,21 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
   const { authority, provider, cache, clock, freshForMilliseconds, quotaStaleAfterMilliseconds } =
     options;
   const flights = new Map<string, Flight>();
+  /**
+   * Per scope, a count of the times its access was voided (a disconnect or a purge after a
+   * refusal, a sign-out or a lost credential). A read compares it synchronously before it
+   * publishes, so a void that lands while its completion lookup is parked still wins. It fences
+   * this instance's cache only; the authority re-read is the durable protection.
+   */
+  const epochs = new Map<string, number>();
+  const epochOf = (scope: DiscoveryScope): number =>
+    epochs.get(JSON.stringify([scope.workspace, scope.principal, scope.connectionId])) ?? 0;
 
   function purgeScope(scope: DiscoveryScope, keep?: string): void {
+    if (keep === undefined) {
+      const scopeKey = JSON.stringify([scope.workspace, scope.principal, scope.connectionId]);
+      epochs.set(scopeKey, (epochs.get(scopeKey) ?? 0) + 1);
+    }
     for (const [key, entry] of cache.entries()) {
       if (key !== keep && sameScope(entry.scope, scope)) cache.delete(key);
     }
@@ -361,7 +380,10 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
     }
     const decision = judge(supplied, request, snapshot);
     if ('refusal' in decision) {
-      purgeScope(scope);
+      // Only a refusal that says the host withdrew access removes rows. A caller's wrong claim
+      // (a stale revision, a mismatched descriptor, a wrong workspace or deployment) is refused
+      // alone and must not void another reader's correct read of the same scope.
+      if (withdrawnAccess.has(decision.refusal)) purgeScope(scope);
       return { ok: false, failure: 'refused', reason: decision.refusal };
     }
     if (snapshot === null || typeof snapshot.accountId !== 'string' || snapshot.accountId === '') {
@@ -380,7 +402,6 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
   function startFlight(key: string, resolved: ResolvedScope, request: ResolutionRequest): Flight {
     const flight: Flight = {
       scope: resolved.scope,
-      invalidated: false,
       promise: Promise.resolve({ ok: false, failure: 'unreachable' }),
     };
     flight.promise = (async (): Promise<FlightOutcome> => {
@@ -440,7 +461,6 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
       purgeScope(scope);
       for (const [key, flight] of flights.entries()) {
         if (!sameScope(flight.scope, scope)) continue;
-        flight.invalidated = true;
         flights.delete(key);
       }
     },
@@ -449,16 +469,21 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
       // Snapshot both inputs before the first await: the caller may mutate them mid-read.
       const supplied: ModelConnection = Object.freeze({ ...connectionInput });
       const request: ResolutionRequest = Object.freeze({ ...requestInput });
+      const startEpoch = epochOf({
+        workspace: request.workspace,
+        principal: request.principal,
+        connectionId: supplied.id,
+      });
       const first = await resolveScope(supplied, request);
       if (!('resolved' in first)) return first;
-      const { key, snapshot } = first.resolved;
+      const { key, snapshot, scope } = first.resolved;
 
+      if (!snapshot.deploymentAvailable) {
+        return failureResult(first.resolved, { ok: false, failure: 'deployment-unavailable' });
+      }
       const cached = cache.get(key);
       if (cached !== undefined && clock.now() - cached.fetchedAt < freshForMilliseconds) {
         return { ok: true, catalog: catalogOf(cached, false) };
-      }
-      if (!snapshot.deploymentAvailable) {
-        return failureResult(first.resolved, { ok: false, failure: 'deployment-unavailable' });
       }
 
       const flight = flights.get(key) ?? startFlight(key, first.resolved, request);
@@ -468,7 +493,11 @@ export function createModelDiscovery(options: ModelDiscoveryOptions): ModelDisco
       const second = await resolveScope(supplied, request);
       if (!('resolved' in second)) return second;
       if (second.resolved.key !== key) return { ok: false, failure: 'scope-changed' };
-      if (flight.invalidated) return { ok: false, failure: 'invalidated' };
+      if (!second.resolved.snapshot.deploymentAvailable) {
+        return failureResult(second.resolved, { ok: false, failure: 'deployment-unavailable' });
+      }
+      // No await between this fence and the publish below.
+      if (epochOf(scope) !== startEpoch) return { ok: false, failure: 'invalidated' };
       if (!outcome.ok) return failureResult(second.resolved, outcome);
       cache.set(key, outcome.entry);
       return { ok: true, catalog: catalogOf(outcome.entry, false) };

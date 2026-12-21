@@ -334,6 +334,80 @@ describe('a failed refresh is never authorization (AC2)', () => {
     }
   });
 
+  it('does not serve a fresh cached catalog while the deployment is unavailable', async () => {
+    const context = setup();
+    catalogOf(await readOnce(context, answer()));
+    context.authority.set(
+      context.connection.id,
+      exampleDiscoverySnapshot(context.connection, { deploymentAvailable: false }),
+    );
+    const result = await context.discovery.read(context.connection, request);
+    expect(result).toMatchObject({ ok: false, failure: 'deployment-unavailable' });
+    if (!result.ok) expect(result.stale).toMatchObject({ status: 'stale', available: false });
+  });
+
+  it('does not publish an available catalog when the deployment goes down mid-flight', async () => {
+    const context = setup();
+    const pending = context.discovery.read(context.connection, request);
+    await settle();
+    context.authority.set(
+      context.connection.id,
+      exampleDiscoverySnapshot(context.connection, { deploymentAvailable: false }),
+    );
+    context.fake.respond(answer());
+    expect(await pending).toEqual({ ok: false, failure: 'deployment-unavailable' });
+    expect(context.cached()).toBe(0);
+  });
+
+  it('treats a snapshot without an account as unavailable authority', async () => {
+    const context = setup();
+    context.authority.set(
+      context.connection.id,
+      exampleDiscoverySnapshot(context.connection, { accountId: '' }),
+    );
+    expect(await context.discovery.read(context.connection, request)).toEqual({
+      ok: false,
+      failure: 'authority-unavailable',
+    });
+    expect(context.fake.calls).toHaveLength(0);
+  });
+
+  it('voids a read whose completion lookup is parked when the host disconnects', async () => {
+    const context = setup();
+    let lookups = 0;
+    let release: () => void = () => undefined;
+    const parked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const discovery = createModelDiscovery({
+      authority: {
+        lookup: async (lookupRequest, connectionId) => {
+          lookups += 1;
+          if (lookups === 2) await parked;
+          return context.authority.port.lookup(lookupRequest, connectionId);
+        },
+      },
+      provider: context.fake.provider,
+      cache: context.cache,
+      clock: context.clock,
+      freshForMilliseconds: freshFor,
+      quotaStaleAfterMilliseconds: quotaStaleAfter,
+    });
+    const pending = discovery.read(context.connection, request);
+    await settle();
+    context.fake.respond(answer(['disconnected-model']));
+    await settle();
+    expect(lookups).toBe(2);
+    discovery.invalidate({
+      workspace: request.workspace,
+      principal: request.principal,
+      connectionId: context.connection.id,
+    });
+    release();
+    expect(await pending).toEqual({ ok: false, failure: 'invalidated' });
+    expect(context.cached()).toBe(0);
+  });
+
   it('voids an in-flight read when the host disconnects the scope', async () => {
     const context = setup();
     const pending = context.discovery.read(context.connection, request);
@@ -424,6 +498,26 @@ describe('a failed refresh is never authorization (AC2)', () => {
       await context.discovery.read(context.connection, { ...request, workspace: 'workspace-2' }),
     ).toEqual({ ok: false, failure: 'refused', reason: 'foreign-workspace' });
     expect(context.fake.calls).toHaveLength(0);
+  });
+
+  it('lets a caller with a wrong claim fail alone, without voiding a correct reader', async () => {
+    const context = setup();
+    const correct = context.discovery.read(context.connection, request);
+    await settle();
+    const stale = { ...context.connection, revision: 0 };
+    expect(await context.discovery.read(stale, request)).toEqual({
+      ok: false,
+      failure: 'refused',
+      reason: 'stale-revision',
+    });
+    expect(
+      await context.discovery.read(context.connection, { ...request, deployment: 'elsewhere' }),
+    ).toEqual({ ok: false, failure: 'refused', reason: 'audience-mismatch' });
+    context.fake.respond(answer());
+    expect(catalogOf(await correct).models).toHaveLength(1);
+    expect(context.cached()).toBe(1);
+    expect(await context.discovery.read(stale, request)).toMatchObject({ ok: false });
+    expect(context.cached()).toBe(1);
   });
 
   it('refuses a descriptor that differs from the host canonical one', async () => {
@@ -559,6 +653,100 @@ describe('coalescing and cache keys (AC3)', () => {
       expect(catalogOf(await again).models[0]?.capabilities).toEqual(['third']);
     },
   );
+
+  it('never shares a request across the owner kind alone', async () => {
+    const asOrganization = exampleConnection({
+      id: 'connection-1',
+      owner: 'organization',
+      ownerId: request.workspace,
+    });
+    const asInstallation = { ...asOrganization, owner: 'installation' } as ModelConnection;
+    const context = setup({ connection: asOrganization });
+    const grants = { grantedOrganizations: [request.workspace] };
+    context.authority.set(asOrganization.id, exampleDiscoverySnapshot(asOrganization, grants));
+    const first = context.discovery.read(asOrganization, request);
+    await settle();
+    context.authority.set(asOrganization.id, exampleDiscoverySnapshot(asInstallation, grants));
+    const second = context.discovery.read(asInstallation, request);
+    await settle();
+    expect(context.fake.calls).toHaveLength(2);
+    context.fake.respond(answer());
+    context.fake.respond(answer());
+    await Promise.all([first, second]);
+  });
+
+  it('retires the entries of an older key, so switching back reads the provider again', async () => {
+    const context = setup({ freshForMilliseconds: 10 * 60_000 });
+    catalogOf(await readOnce(context, answer(['account-one-model'])));
+    context.authority.set(
+      context.connection.id,
+      exampleDiscoverySnapshot(context.connection, { accountId: 'account-2' }),
+    );
+    const second = context.discovery.read(context.connection, request);
+    await settle();
+    context.fake.respond(answer(['account-two-model']));
+    catalogOf(await second);
+    expect(context.cached()).toBe(1);
+    context.authority.set(context.connection.id, exampleDiscoverySnapshot(context.connection));
+    const third = context.discovery.read(context.connection, request);
+    await settle();
+    expect(context.fake.calls).toHaveLength(3);
+    context.fake.respond(answer(['account-one-again']));
+    expect(catalogOf(await third).models.map((model) => model.id)).toEqual(['account-one-again']);
+  });
+
+  it('keeps a voided flight from unregistering the flight that replaced it', async () => {
+    const context = setup();
+    const scope = {
+      workspace: request.workspace,
+      principal: request.principal,
+      connectionId: context.connection.id,
+    };
+    const old = context.discovery.read(context.connection, request);
+    await settle();
+    context.discovery.invalidate(scope);
+    const replacement = context.discovery.read(context.connection, request);
+    await settle();
+    expect(context.fake.calls).toHaveLength(2);
+    context.fake.respond(answer(['old-model']));
+    expect(await old).toEqual({ ok: false, failure: 'invalidated' });
+    const joiner = context.discovery.read(context.connection, request);
+    await settle();
+    expect(context.fake.calls).toHaveLength(2);
+    context.fake.respond(answer(['new-model']));
+    expect(catalogOf(await replacement).models.map((model) => model.id)).toEqual(['new-model']);
+    expect(catalogOf(await joiner).models.map((model) => model.id)).toEqual(['new-model']);
+  });
+
+  it('never shares a request between two workspaces that reuse one connection ID', async () => {
+    const context = setup();
+    const inWorkspace = (workspace: string): ModelConnection =>
+      exampleConnection({ id: 'connection-1', workspace });
+    const discovery = createModelDiscovery({
+      authority: {
+        lookup: async (lookupRequest) =>
+          exampleDiscoverySnapshot(inWorkspace(lookupRequest.workspace)),
+      },
+      provider: context.fake.provider,
+      cache: context.cache,
+      clock: context.clock,
+      freshForMilliseconds: freshFor,
+      quotaStaleAfterMilliseconds: quotaStaleAfter,
+    });
+    // Both workspaces share the connection ID, account, revision and billing: only the workspace differs.
+    const first = discovery.read(inWorkspace('workspace-1'), request);
+    const second = discovery.read(inWorkspace('workspace-2'), {
+      ...request,
+      workspace: 'workspace-2',
+    });
+    await settle();
+    expect(context.fake.calls).toHaveLength(2);
+    context.fake.respond(answer());
+    context.fake.respond(answer());
+    catalogOf(await first);
+    catalogOf(await second);
+    expect(context.cached()).toBe(2);
+  });
 
   it('keys readers of the same connection by principal and workspace', async () => {
     const organizationConnection = exampleConnection({
