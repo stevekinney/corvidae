@@ -9,7 +9,7 @@ import {
   CINDER_GENERATED_OUTPUTS,
   TOKENS_GENERATED_OUTPUTS,
 } from '../components/core/scripts/ensure-cinder-generated.ts';
-import { HangGuardProgress, spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+import { HangGuardProgress, runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 import { linkNodeModules } from './chef/text-guards.ts';
 import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
 
@@ -34,14 +34,9 @@ const root = join(import.meta.dir, '..');
 const progress = new HangGuardProgress();
 
 async function run(command: string[], cwd: string): Promise<{ code: number; output: string }> {
-  const child = spawnWithHangGuard(command, { cwd, stdout: 'pipe', stderr: 'pipe' });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
+  const child = await runWithHangGuard(command, { cwd, progress, outputIsProgress: true });
   progress.progressed();
-  return { code, output: `${stdout}${stderr}` };
+  return { code: child.exitCode ?? 1, output: child.stdout.toString() + child.stderr.toString() };
 }
 
 let setup: { code: number; output: string } | undefined;
@@ -66,7 +61,7 @@ async function verifyRecovery(): Promise<void> {
     freshMissing = missing();
     const output = join(scratch, 'build');
     const build = await run(
-      ['bun', 'scripts/build.ts', '--outdir', output],
+      ['env', 'INTERBOROUGH_STARTUP_PROFILE=1', 'bun', 'scripts/build.ts', '--outdir', output],
       join(copy, 'applications/interborough'),
     );
     const published = publishedBrowserBuildDirectory(output);
