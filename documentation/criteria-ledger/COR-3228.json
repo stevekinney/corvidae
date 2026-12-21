@@ -1,7 +1,7 @@
 {
   "issue": "COR-3228",
   "branch": "steve/cor-3228-worker-eligibility",
-  "checkedAt": "64867a5854f0d46d55c018f5f666fcc0015c11cc",
+  "checkedAt": "51ebb82027aadd366cfe8133f105cfb97b0f0448",
   "briefVersion": "232ed416efcd",
   "status": "READY",
   "criteria": [
