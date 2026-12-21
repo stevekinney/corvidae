@@ -14,6 +14,7 @@ import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
 import { credentialSecretName } from '@lostgradient/model-connections/credential-store';
 import {
   CONNECTION_REGISTRY_PROVIDER,
+  connectionForChoice,
   signInBindingOf,
 } from '@lostgradient/model-connections/sign-in-store';
 import { createAgent, stopWhen } from '@lostgradient/operative';
@@ -194,6 +195,10 @@ async function createWorld(kind: HomeKind) {
   await chat(seeding, THREAD);
   expect(await sessionKept(seeding)).toBe(true);
   await closeHost(world, seeding);
+  // The seeding start is the current host's, so what only it records is taken out again: the home
+  // the tests open is one an older host left.
+  for (const name of await sealedNames(directory)) await rm(join(directory, 'secrets', name));
+  expect(await sealedNames(directory)).toEqual([]);
   await writeCredentials(directory, kind);
   if (kind === 'plan-and-key') expect(await checkSeededHome(directory)).toEqual([]);
   return world;
@@ -204,7 +209,11 @@ async function closeHost(world: World, host: Host): Promise<void> {
   world.hosts.splice(world.hosts.indexOf(host), 1);
 }
 
-type StartOptions = { readonly capabilities?: Bungalow['capabilities'] };
+type StartOptions = {
+  readonly capabilities?: Bungalow['capabilities'];
+  /** Every write of the connection registry fails, as an interrupted upgrade leaves it. */
+  readonly failRegistryWrites?: boolean;
+};
 
 /** Starts the current host over the home, with the issuer's fake and the two loopback providers. */
 async function startAt(world: World, options: StartOptions = {}): Promise<Host> {
@@ -218,7 +227,7 @@ async function startAt(world: World, options: StartOptions = {}): Promise<Host> 
     port: 0,
     log: () => undefined,
     warn: (message) => logged.push(message),
-    ...(options.capabilities === undefined
+    ...(options.capabilities === undefined && options.failRegistryWrites !== true
       ? {}
       : {
           openHome: async (openOptions: OpenBungalowOptions): Promise<Bungalow> => {
@@ -226,7 +235,23 @@ async function startAt(world: World, options: StartOptions = {}): Promise<Host> 
               ...openOptions,
               environment: { INTERBOROUGH_HOME: world.directory },
             });
-            return { ...real, capabilities: options.capabilities as Bungalow['capabilities'] };
+            const secrets = real.deploymentSecrets;
+            return {
+              ...real,
+              ...(options.capabilities === undefined ? {} : { capabilities: options.capabilities }),
+              ...(options.failRegistryWrites !== true
+                ? {}
+                : {
+                    deploymentSecrets: {
+                      ...secrets,
+                      read: (name: string) => secrets.read(name),
+                      write: (name: string, value: string) =>
+                        name === REGISTRY_NAME
+                          ? Promise.reject(new Error('interrupted'))
+                          : secrets.write(name, value),
+                    },
+                  }),
+            };
           },
         }),
     extraAgents: {
@@ -377,6 +402,7 @@ async function snapshot(directory: string): Promise<Map<string, string>> {
     const path = relative(directory, join(entry.parentPath, entry.name));
     const owned =
       path.startsWith('secrets/chatgpt-sign-in-') ||
+      path.startsWith('secrets/sealed-credential-') ||
       path === 'secrets/openai-api-key' ||
       path === 'secrets/answer-encryption-key' ||
       path === 'configuration.json' ||
@@ -432,6 +458,13 @@ async function registeredConnections(directory: string) {
   const connections = await registry.list();
   bungalow.close();
   return connections;
+}
+
+/** The files added to the home since `before`, after asserting that none of those changed. */
+async function addedSince(directory: string, before: ReadonlyMap<string, string>) {
+  const after = await snapshot(directory);
+  for (const [path, text] of before) expect(after.get(path)).toBe(text);
+  return [...after.keys()].filter((path) => !before.has(path));
 }
 
 const PRE_UPGRADE_RECORDS = [STORE_KEYS.pointer, STORE_KEYS.host, STORE_KEYS.account]
@@ -497,10 +530,10 @@ describe('a home with a granted plan and an API key', () => {
       });
     }
     expect(blocked).toEqual([]);
-    // Opening reads the older records and rewrites none: one record per name, byte for byte. The
-    // one record the host adds is the registry's, and a restart leaves it as it was: one
-    // connection, not two.
-    expect(await snapshot(world.directory)).toEqual(before);
+    // Opening reads the older records and rewrites none: every file there was is byte for byte
+    // what it was. The one record the host adds is the registry's, and a restart leaves it as it
+    // was: one connection, not two.
+    expect(await addedSince(world.directory, before)).toEqual([`secrets/${REGISTRY_NAME}`]);
     expect(await recordNames(world.directory)).toEqual(PRE_UPGRADE_RECORDS);
     expect(await sealedNames(world.directory)).toEqual([REGISTRY_NAME]);
     expect(await readFile(join(world.directory, 'secrets', REGISTRY_NAME), 'utf8')).toBe(
@@ -568,6 +601,31 @@ describe('a home with a granted plan and an API key', () => {
     expect(world.issuer.requestsTo('/api/accounts/oauth/token')).toHaveLength(1);
     expect(exported.has('secrets/openai-api-key')).toBe(true);
     expect(blocked).toEqual([]);
+  });
+
+  test('an upgrade whose registry writes are interrupted still starts, and completes on the next start with one connection each', async () => {
+    const world = await createWorld('plan-and-key');
+    const warnings = logged.length;
+    const interrupted = await startAt(world, { failRegistryWrites: true });
+    await signInAgain(interrupted, world);
+    expect(await sealedNames(world.directory)).not.toContain(REGISTRY_NAME);
+    await closeHost(world, interrupted);
+    const said = logged.slice(warnings).join('\n');
+    expect(said).toContain('The connection of the "openai" key could not be recorded');
+    for (const secret of [SENTINELS.apiKey, SENTINELS.accessToken, SENTINELS.refreshToken])
+      expect(said).not.toContain(secret);
+
+    const again = await startAt(world);
+    // The selection made without a registry is under the identifier the registry derives.
+    expect((await statusOf(again)).signedIn).toBe(true);
+    await closeHost(world, again);
+    const connections = await registeredConnections(world.directory);
+    expect(connections.map((entry) => `${entry.provider}:${entry.kind}`).toSorted()).toEqual([
+      'chatgpt:plan',
+      'openai:api-key',
+    ]);
+    expect(connectionForChoice(connections, SAVED_MODEL['plan-and-key'])?.kind).toBe('plan');
+    expect(world.key.requests).toEqual([]);
   });
 
   test('sends no key request when the plan refuses, and refuses the next call before it reaches the plan', async () => {
@@ -669,8 +727,9 @@ describe('a home whose plan credential cannot be opened', () => {
     expect(await rejectionOf(call(second, { provider: 'chatgpt', model: 'gpt-5' }))).toBeDefined();
     expect(world.plan.requests).toEqual([]);
     expect(world.key.requests).toEqual([]);
-    expect(await snapshot(world.directory)).toEqual(before);
-    for (const [, text] of before) expect(text).not.toContain(SENTINELS.accessToken);
+    expect(await addedSince(world.directory, before)).toEqual([`secrets/${REGISTRY_NAME}`]);
+    for (const [, text] of await snapshot(world.directory))
+      expect(text).not.toContain(SENTINELS.accessToken);
     expect(blocked).toEqual([]);
   });
 });
@@ -712,9 +771,12 @@ describe('a home with an API key alone', () => {
     // restart leaves alone: the same connections, none twice.
     expect(registries[1]).toBe(registries[0]);
     expect(await sealedNames(world.directory)).toEqual([REGISTRY_NAME]);
-    expect(await registeredConnections(world.directory)).toContainEqual(
-      expect.objectContaining({ provider: 'openai', kind: 'api-key', reference: 'openai-api-key' }),
-    );
+    const connections = await registeredConnections(world.directory);
+    expect(connectionForChoice(connections, SAVED_MODEL['key-only'])).toMatchObject({
+      provider: 'openai',
+      kind: 'api-key',
+      reference: 'openai-api-key',
+    });
     expect(blocked).toEqual([]);
   });
 });

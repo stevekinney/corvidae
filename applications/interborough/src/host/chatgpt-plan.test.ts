@@ -320,6 +320,10 @@ async function createHarness(options: HarnessOptions = {}) {
       // Sealed at rest: the stored text names none of them either.
       home.state.configuration ?? '',
       ...home.state.versions.values(),
+      // Every record the host wrote. The API key's own secret is the key, by its format.
+      ...[...home.state.secrets]
+        .filter(([name]) => name !== 'openai-api-key')
+        .map(([, value]) => value),
     ];
     for (const secret of secrets) {
       for (const text of texts) expect(text).not.toContain(secret);
