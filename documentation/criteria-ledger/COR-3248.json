@@ -1,19 +1,19 @@
 {
   "issue": "COR-3248",
   "branch": "steve/cor-3248-shared-registry-adoption",
-  "checkedAt": "f8226d78625c",
+  "checkedAt": "35f9ef695a4cf5f156b406cfed4834529da5dbfe",
   "briefVersion": "f234af5f2672",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "pre-upgrade-home.integration.test.ts two restarts for plan+key, key-only, empty, unopenable, remote; interruption barriers in packages/model-connections sign-in-store.test.ts and connection-registry.test.ts"
+      "evidence": "pre-upgrade-home.integration.test.ts: two starts of plan+key, key-only, empty, unopenable and remote homes seeded without host records; interrupted registry writes then restart; record-write barriers in packages/model-connections sign-in-store.test.ts and connection-registry.test.ts"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "chatgpt-plan.test.ts overlapping host operations (COR-3248 AC2) and no-secret scan"
+      "evidence": "chatgpt-plan.test.ts overlapping host operations (COR-3248 AC2), secret scans over sealed records"
     },
     {
       "id": "AC3",
