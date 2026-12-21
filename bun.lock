@@ -62,6 +62,7 @@
         "@lostgradient/markdown": "workspace:*",
         "@lostgradient/mcp": "workspace:*",
         "@lostgradient/memory": "workspace:*",
+        "@lostgradient/model-connections": "workspace:*",
         "@lostgradient/operative": "workspace:*",
         "@lostgradient/operative-anthropic": "workspace:*",
         "@lostgradient/operative-codex": "workspace:*",

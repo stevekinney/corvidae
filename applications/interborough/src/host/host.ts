@@ -188,7 +188,13 @@ import {
 import { apiRoutes, localApiPrincipal, type ApiPrincipal } from './api-routes.ts';
 import { publishedBrowserBuildDirectory } from './build-info.ts';
 import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
-import { createChatgptPlan, type ChatgptPlan, type ChatgptPlanOptions } from './chatgpt-plan.ts';
+import { chatgptEligibility } from './chatgpt-eligibility.ts';
+import {
+  CHATGPT_CONNECTION_ID,
+  createChatgptPlan,
+  type ChatgptPlan,
+  type ChatgptPlanOptions,
+} from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
 import { createCodexHost } from './codex-host.ts';
 import { codexRoutes } from './codex-routes.ts';
@@ -219,6 +225,11 @@ import {
 } from './folder-plugins.ts';
 import { hookOptionsFor } from './hook-options.ts';
 import { buildDiagnostics, providerDiagnostics, type HostDiagnostics } from './host-diagnostics.ts';
+import {
+  createCredentialEligibilityStore,
+  installationEnvironment,
+  workloadOfRun,
+} from './host-eligibility.ts';
 import { createHostEvents } from './host-events.ts';
 import { HOST_STATUS_ROUTE, type HostStatus } from './host-status.ts';
 import { hostStorageReport, hostStorageSummary } from './host-storage.ts';
@@ -1259,9 +1270,38 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const answerKeys = await answerEncryptionKeys(bungalow);
     // The ChatGPT plan (COR-3127): the credential is the host's, sealed with the answer key in the
     // home's secrets, and the `chatgpt` provider reads it through this, so no plugin sees a token.
+    const chatgptStore = createChatgptCredentialStore({
+      bungalow,
+      keys: answerKeys,
+      workspaceSecrets,
+    });
+    const localCredentialStorage = canStoreLocalCredential(bungalow, databaseKinds);
     const chatgptPlan = createChatgptPlan({
-      available: canStoreLocalCredential(bungalow, databaseKinds),
-      store: createChatgptCredentialStore({ bungalow, keys: answerKeys, workspaceSecrets }),
+      available: localCredentialStorage,
+      store: chatgptStore,
+      // The eligibility policy (COR-3221): the environment and the credential location are the
+      // host's own, and the durable record lives beside the credential it governs.
+      eligibility: (binding) =>
+        chatgptEligibility(
+          {
+            // What the home says it is (never inferred from its mode) is the trusted deployment
+            // fact: only one person's own machine, held by one instance, that can also keep a
+            // local credential is the user's installation. A shared or hosted home with a
+            // writable local store is not, and names no environment, so the plan is refused as
+            // `deployment`.
+            environment: installationEnvironment(bungalow.capabilities, localCredentialStorage),
+            localCredentialStorage,
+            principal: ANONYMOUS_LOCAL_OWNER,
+            workspace: bungalow.deploymentId,
+            deployment: bungalow.deploymentId,
+            state: createCredentialEligibilityStore(chatgptStore),
+          },
+          binding,
+          CHATGPT_CONNECTION_ID,
+        ),
+      // Who started a call is the host's own record of the run, read by the id the generate
+      // context carries; a call with no run is a direct one.
+      workload: workloadOfRun(async (runId) => held.bureau?.tasks.get(runId)),
       ...options.chatgptPlan,
     });
     held.chatgptPlan = chatgptPlan;
