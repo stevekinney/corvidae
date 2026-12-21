@@ -10,13 +10,17 @@ import type { ReviewedToolProvenance } from '../task-origin';
 
 /** Trusted host policy for approvals whose authority and public effect are domain-specific. */
 export interface ReviewPolicy {
+  /** Whether this policy applies to a review. */
   matches(review: PendingReview): boolean;
+  /** Whether the principal may read the review. */
   mayRead(review: PendingReview, principal: Principal): boolean | Promise<boolean>;
+  /** Whether the principal may decide the review. */
   mayDecide(review: PendingReview, principal: Principal): boolean | Promise<boolean>;
   /** Permit policy-authorized reviewers of this verified operation to cross its run owner. */
   mayAccessOtherOwner?(review: PendingReview): boolean;
   /** Recover a proven completed reviewed effect without sending it again. */
   recover?(review: PendingToolApprovalReview): Promise<ToolExecutionResult | undefined>;
+  /** Whether recovery is permitted for this tool approval. */
   mayRecover?(review: PendingToolApprovalReview): boolean;
   /** Public arguments for a protected review; the original signed call remains private. */
   publicArguments?(review: PendingToolApprovalReview): unknown;
@@ -26,9 +30,11 @@ export interface ReviewPolicy {
     original: PendingToolApproval,
     provenance: ReviewedToolProvenance,
   ): boolean;
+  /** Project the public effect of this review. */
   effect(review: PendingReview): Promise<ReviewEffect | undefined>;
 }
 
+/** Domain-defined public effect identified by its kind. */
 export type ReviewEffect = Readonly<Record<string, unknown>> & { readonly kind: string };
 
 // ── Review queue (AB-20) ─────────────────────────────────────────────

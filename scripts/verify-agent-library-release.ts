@@ -1161,12 +1161,48 @@ try {
       `
       import { strictEqual } from 'node:assert';
       import { MemoryStorage } from '@lostgradient/storage';
-      import { createProtectedHttpHandler } from '@lostgradient/mcp/http';
-      import { OAuthStore, externalOAuth, hostedOAuth } from '@lostgradient/mcp/oauth';
+      import { createProtectedHttpHandler, createRequestAdmission, createMemoryAdmissionStore, createRedisAdmissionStore } from '@lostgradient/mcp/http';
+      import { OAuthStore, externalOAuth, hostedOAuth, createOAuthAdmission } from '@lostgradient/mcp/oauth';
 
       strictEqual(typeof hostedOAuth, 'function');
+      const admissionStore = createMemoryAdmissionStore();
+      const limits = { maximumRequests: 1, windowMilliseconds: 60_000 };
+      const admission = createRequestAdmission({
+        store: admissionStore, namespace: 'installed', onStoreFailure: () => { throw new Error('Unexpected admission failure'); },
+        network: { maximumRequests: 10, windowMilliseconds: 60_000 }, request: limits,
+        failedAuthentication: limits, maximumConcurrent: 1, leaseMilliseconds: 60_000,
+        clientKey: () => 'trusted-peer',
+      });
+      strictEqual(typeof createRedisAdmissionStore, 'function');
+      const protectedHandler = createProtectedHttpHandler({
+        origin: 'https://equipment.example.com', resourcePath: '/bounded', issuer: 'https://equipment.example.com', scopes: [], admission,
+        verifyAccessToken: async () => ({ issuer: 'https://equipment.example.com', audience: 'https://equipment.example.com/bounded', subject: 'owner', scopes: [], expiresAt: Date.now()+60_000 }),
+        resolvePrincipal: async () => ({ delegableScopes: [] }), dispatch: () => new Response('ok'),
+      });
+      const bounded = () => new Request('https://equipment.example.com/bounded', { headers: { authorization: 'Bearer valid' } });
+      strictEqual(await (await protectedHandler(bounded())).text(), 'ok');
+      strictEqual((await protectedHandler(bounded())).status, 429);
+      const oauthAdmission = createOAuthAdmission({
+        store: admissionStore, namespace: 'installed', onStoreFailure: () => { throw new Error('Unexpected OAuth admission failure'); }, clientKey: () => 'trusted-peer',
+        categories: { authorize: limits, register: limits, tokenNetwork: limits, tokenClient: limits, revoke: limits },
+      });
+      strictEqual(await oauthAdmission.check('register', bounded()), null);
+      strictEqual((await oauthAdmission.check('register', bounded())).status, 429);
+
       const store = new OAuthStore(new MemoryStorage());
       strictEqual(store instanceof OAuthStore, true);
+      strictEqual((await store.purgeExpired({ maximumEntries: 1 })).scanned, 0);
+      await store.createConsent('expired-cleanup-probe', {
+        issuer: 'https://equipment.example.com', client: 'probe-client', redirect: 'https://client.example.com/callback',
+        csrf: 'probe-csrf', binding: 'probe-binding', subject: 'probe-owner', challenge: 'a'.repeat(43),
+        expiresAt: Date.now()-1, tenant: 'probe-tenant', resource: 'https://equipment.example.com/bounded', scopes: [], state: '',
+      });
+      const purged = await store.purgeExpired({ maximumEntries: 1 });
+      strictEqual(purged.scanned, 1);
+      strictEqual(purged.deleted, 1);
+      strictEqual(typeof purged.cursor, 'string');
+      strictEqual((await store.purgeExpired({ maximumEntries: 1, cursor: purged.cursor })).scanned, 0);
+
       const authority = { issuer: 'https://login.example.com', verifyAccessToken: async () => null, resolvePrincipal: async () => null };
       strictEqual(externalOAuth(authority), authority);
       const handler = createProtectedHttpHandler({

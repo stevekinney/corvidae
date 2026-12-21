@@ -1,6 +1,7 @@
 import type { Action, RunState, Store, StoreOptions } from '../store';
 import { createStore } from '../store';
 
+/** Creates a store with helpers for inspecting actions and waiting for a run. */
 export function createTestStore(options?: StoreOptions): {
   store: Store;
   getActions(runId?: string): readonly Action[];

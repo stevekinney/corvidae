@@ -16,6 +16,21 @@ function primitiveFallback(value: unknown): string {
     : '[Unserializable value]';
 }
 
+function serialize(value: unknown, indent: number): string | undefined {
+  const ancestors: object[] = [];
+  return JSON.stringify(
+    value,
+    function (this: unknown, _key, current: unknown) {
+      if (typeof current !== 'object' || current === null) return current;
+      while (ancestors.length > 0 && ancestors.at(-1) !== this) ancestors.pop();
+      if (ancestors.includes(current)) throw new TypeError('Circular reference');
+      ancestors.push(current);
+      return current;
+    },
+    indent,
+  );
+}
+
 /**
  * Stringify a value with fallback for circular refs/BigInt/etc.
  *
@@ -41,7 +56,7 @@ export function stringify(value: unknown, indent: number = 2): string {
   if (value === null || value === undefined) return '';
 
   try {
-    const serializedValue = JSON.stringify(value, null, indent);
+    const serializedValue = serialize(value, indent);
     if (serializedValue !== undefined) return serializedValue;
     return primitiveFallback(value);
   } catch {
@@ -77,7 +92,7 @@ export function stringifyOrNull(value: unknown, indent: number = 2): string | nu
   if (typeof value === 'string') return value;
 
   try {
-    return JSON.stringify(value, null, indent) ?? null;
+    return serialize(value, indent) ?? null;
   } catch {
     return null;
   }

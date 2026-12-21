@@ -86,8 +86,11 @@ export type MediatedReservationReceipt = z.infer<typeof receipt>;
 
 /** The host owns policy and authenticates external receipts against the bound request and scope. */
 export type MediatedBudgetOptions = {
+  /** Storage used for atomic reservations. */
   storage: Storage;
+  /** Authority and budget scope for reservations. */
   scope: MediatedBudgetScope;
+  /** Authorizes a request to override the configured limit. */
   authorizeOverride?: (
     request: MediatedReservationRequest,
     scope: MediatedBudgetScope,

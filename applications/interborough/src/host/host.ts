@@ -461,6 +461,7 @@ type DocumentCandidate = {
   dispose(): Promise<void>;
 };
 
+/** Configuration and injected services for starting the host. */
 export type HostOptions = {
   /** Optional metadata-only observations for new Chat runs. The caller owns exporter shutdown. */
   readonly chatSemanticEventExporter?: BureauOptions['chatSemanticEventExporter'];

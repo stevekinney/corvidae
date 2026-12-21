@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3250",
+  "branch": "steve/cor-3250-responses-connection",
+  "checkedAt": "64f6d4a177ec623f24244413075c45fd4d3e715e",
+  "briefVersion": "cdda11612fa0",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "connection.test.ts AC1 blocks"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "connection.test.ts AC2 blocks, incl. descriptors, response-format snapshot, credential-bearing retry"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "connection.test.ts AC3 blocks"
+    }
+  ]
+}

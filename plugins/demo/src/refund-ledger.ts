@@ -1,4 +1,5 @@
 import { textValueStore, type Storage } from '@lostgradient/storage';
+/** Revision of the admitted refund tool. */
 export const REFUND_TOOL_REVISION = '1.1.0';
 
 export type Charge = {
@@ -22,6 +23,7 @@ export type RefundRequest = {
 };
 type RefundStatus =
   'admitted' | 'submitting' | 'provider-pending' | 'succeeded' | 'failed' | 'needs-reconciliation';
+/** Persisted refund request and its settlement state. */
 export type Refund = RefundRequest & {
   id: string;
   currency: string;
@@ -52,6 +54,7 @@ const digestKey = (merchant: string, id: string) => key('command-digest', mercha
 const parse = <T>(value: string | null): T | undefined =>
   value === null ? undefined : (JSON.parse(value) as T);
 
+/** Create the demo refund and charge ledger over the supplied storage. */
 export function createRefundLedger(storage: Storage) {
   const records = textValueStore(storage, { disposeUnderlyingStorage: false });
   async function addCharge(charge: Charge) {

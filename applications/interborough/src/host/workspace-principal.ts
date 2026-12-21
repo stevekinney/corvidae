@@ -7,6 +7,7 @@ import { A2A_SUBJECT } from './a2a-authentication.ts';
 
 const LOCAL_WORKSPACE_ACTOR = { actorId: 'local-owner', actorKind: 'local' } as const;
 
+/** Whether a membership belongs to the local workspace owner. */
 export function isLocalWorkspaceActor(member: WorkspaceMembership): boolean {
   return (
     member.actorId === LOCAL_WORKSPACE_ACTOR.actorId &&

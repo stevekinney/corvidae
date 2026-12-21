@@ -13,13 +13,21 @@ import {
  * `launch`/`abandon`, COR-297), each recorded by workflow id.
  */
 export interface EngineSpy {
+  /** Wrapped engine used by the caller. */
   engine: RegistryAgnosticEngine;
+  /** Workflow IDs passed to suspend. */
   suspends: string[];
+  /** Workflow IDs passed to resume. */
   resumes: string[];
+  /** Workflow IDs passed to cancel. */
   cancels: string[];
+  /** Workflow IDs passed to start. */
   starts: string[];
+  /** Workflow IDs passed to prepare. */
   prepares: string[];
+  /** Workflow IDs of prepared runs launched. */
   launches: string[];
+  /** Workflow IDs of prepared runs abandoned. */
   abandons: string[];
 }
 

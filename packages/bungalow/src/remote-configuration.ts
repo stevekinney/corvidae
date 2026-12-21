@@ -42,17 +42,23 @@ export type RemoteBungalowDescriptor = {
 
 /** A Worker home: bindings are explicit because their runtime objects do not carry stable tags. */
 export type BindingBungalowDescriptor = {
+  /** Identifies a home backed by Worker bindings. */
   readonly kind: 'binding';
+  /** Database binding or PostgreSQL URL for the home. */
   readonly database:
     | { readonly kind: 'd1'; readonly binding: D1DatabaseBinding }
     | { readonly kind: 'postgres'; readonly url: string };
+  /** Bucket used for content. */
   readonly bucket: R2Bucket;
   /** Stable configured account-and-bucket identity, never inferred from a binding handle. */
   readonly bucketId: string;
+  /** Content key prefix within the bucket. */
   readonly prefix: string;
+  /** Deployment secrets supplied by the host. */
   readonly secrets: ReadonlyMap<string, string>;
 };
 
+/** Worker environment values from which named bindings are resolved. */
 export type WorkerBungalowEnvironment = Readonly<Record<string, unknown>>;
 
 function workerBindingVariable(name: string, suffix: string): string {

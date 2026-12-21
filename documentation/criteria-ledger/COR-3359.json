@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3359",
+  "branch": "codex/cor-3359-release-docs",
+  "checkedAt": "bd2e63ef1fb46fa7fc9091c53aedb9eeb0b959f4",
+  "briefVersion": "dc818476e404",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Baseline: tmp/chef/cor-3359-current-baseline.log (15 failing workspaces). Combined candidate: bunx turbo run release:check --continue=always --force and bunx turbo run release:check --continue=always both exit 0; scratch combined-sweep.log and acceptance-sweep.log."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Diff review: allowlists only shrink, no checks disabled or runtime behavior changed. Coverage and Markdown checker fixtures passed red before the checker correction and green after; both test files pass (47 tests)."
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3354",
+  "branch": "steve/iw-cinder-budget-0935",
+  "checkedAt": "9732e740da0ea4ccb993ae540e3af5fbb784a678",
+  "briefVersion": "23bc210cdf1a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3354 AC1",
+      "status": "met-on-branch",
+      "evidence": "Chat cold processes fell from 15.193 to 12.155 seconds and Editor from 11.157 to 7.122. Both case and assertion inventories matched and all four measured cases passed under two seconds."
+    },
+    {
+      "id": "COR-3354 AC2",
+      "status": "met-on-branch",
+      "evidence": "The Foundation suite passed eight tests with 17 assertions. Both cycle cases finished in under a millisecond and custom serialization, shared references and property reads retained coverage."
+    },
+    {
+      "id": "COR-3354 AC3",
+      "status": "met-on-branch",
+      "evidence": "All 27 Chat consumer tests and four Chromium cases per revision passed. Rendered 375 and 1280 pixel captures matched byte for byte. The independent design review found no regression."
+    }
+  ]
+}

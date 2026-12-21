@@ -811,9 +811,13 @@ export interface PluginEventDeclaration {
 
 /** Durable cleanup for a terminally denied or rejected, signed tool call. */
 export interface PluginRelease {
+  /** Release contribution name. */
   readonly name: string;
+  /** Agent whose tool reservation is released. */
   readonly agent: string;
+  /** Tool whose reservation is released. */
   readonly tool: string;
+  /** Tool revision the release contribution applies to. */
   readonly toolRevision: string;
   /** Project only the domain identifier from the verified arguments. */
   readonly identifier: (arguments_: unknown) => string;
