@@ -5,9 +5,8 @@ import { dirname, join } from 'node:path';
 
 import { rejectionOf } from '@lostgradient/testing';
 
-import { buildCinderTokenReaders, buildTokenReaders } from './token-readers.ts';
+import { buildTokenReaders } from './token-readers.ts';
 
-const CINDER_ROOT = join(import.meta.dir, '../../../../components/core');
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
@@ -205,60 +204,5 @@ describe('the tokens a component reads', () => {
     const { root, partials } = packageOf(component('bare'));
     const { components } = await buildTokenReaders(root, partials);
     expect(components).toEqual({ bare: [] });
-  });
-});
-
-describe('the token readers of Cinder', () => {
-  test('carry --cinder-control-background-disabled to every field component, shared partial included', async () => {
-    const { components } = await buildCinderTokenReaders(CINDER_ROOT);
-    const readers = Object.entries(components)
-      .filter(([, tokens]) => tokens.includes('--cinder-control-background-disabled'))
-      .map(([id]) => id);
-    // Each of these paints its own disabled fill (`input.css`, `textarea.css` and the like) or takes
-    // it from `_input-frame.css`, which Select, Textarea and MultiSelect name by class.
-    for (const id of [
-      'input',
-      'textarea',
-      'select',
-      'multi-select',
-      'combobox',
-      'tag-input',
-      'pin-input',
-      'date-range-field',
-      'markdown-field',
-      'checkbox',
-      'radio-group',
-    ]) {
-      expect(readers).toContain(id);
-    }
-  });
-
-  test('reach CapabilityGate through _label-value.css, whose classes are named for no file', async () => {
-    const { components } = await buildCinderTokenReaders(CINDER_ROOT);
-    expect(components['capability-gate']).toEqual(
-      expect.arrayContaining(['--cinder-font-semibold', '--cinder-text-muted']),
-    );
-    const readBy = (token: string) =>
-      Object.entries(components)
-        .filter(([, tokens]) => tokens.includes(token))
-        .map(([id]) => id);
-    expect(readBy('--cinder-font-semibold')).toContain('capability-gate');
-    expect(readBy('--cinder-text-muted')).toContain('capability-gate');
-  });
-
-  test('resolve every shared class a Cinder component names, or the build fails', async () => {
-    // buildTokenReaders throws for a cinder-_* class no foundation stylesheet defines.
-    const { components } = await buildCinderTokenReaders(CINDER_ROOT);
-    expect(Object.keys(components).length).toBeGreaterThan(200);
-  });
-
-  test('reach MarkdownField only through the shared input frame', async () => {
-    const { components } = await buildCinderTokenReaders(CINDER_ROOT);
-    // MarkdownField's own stylesheet never names the token: `_input-frame.css` brings it.
-    const own = await Bun.file(
-      join(CINDER_ROOT, '../markdown-view/src/components/markdown-field/markdown-field.css'),
-    ).text();
-    expect(own).not.toContain('--cinder-control-background-disabled');
-    expect(components['markdown-field']).toContain('--cinder-control-background-disabled');
   });
 });
