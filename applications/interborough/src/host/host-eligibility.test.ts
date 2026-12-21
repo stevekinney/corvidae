@@ -22,8 +22,10 @@ import {
   createHostEligibility,
   type HostEligibility,
   type HostWorkload,
+  installationEnvironment,
   type SafeExplanation,
   workloadOfOrigin,
+  workloadOfRun,
 } from './host-eligibility.ts';
 
 /** A credential store whose writes are conditioned on a revision, like the host's. */
@@ -500,6 +502,7 @@ describe('what the host confirms', () => {
       'a null record': null,
       'an array record': [],
       'a missing generation': { ...valid, generation: undefined },
+      'a well-formed record of another version': { ...valid, version: 2 },
       'a negative generation': { ...valid, generation: -1 },
       'a fractional generation': { ...valid, generation: 1.5 },
       'a string generation': { ...valid, generation: '1' },
@@ -534,6 +537,57 @@ describe('what the host confirms', () => {
       written,
     );
     expect(await control.eligibility.decide('plan', 'direct')).toMatchObject({ eligible: true });
+  });
+});
+
+describe('the environment the host confirms from what its home reports', () => {
+  test('only one person’s machine held by one instance with a local credential store is a user installation, each flag alone deciding', async () => {
+    const mine = { personalMachine: true, sharedBetweenInstances: false };
+    expect(installationEnvironment(mine, true)).toBe('user-installation');
+    expect(installationEnvironment(mine, false)).toBeUndefined();
+    const denied = [
+      { personalMachine: true, sharedBetweenInstances: true },
+      { personalMachine: false, sharedBetweenInstances: false },
+      { personalMachine: false, sharedBetweenInstances: true },
+    ];
+    for (const capabilities of denied) {
+      const environment = installationEnvironment(capabilities, true);
+      expect(environment).toBeUndefined();
+      // The environment the host then confirms is none, which the policy refuses as deployment.
+      const { eligibility } = harness(
+        {
+          ...INSTALLED,
+          environment,
+          connection: planConnection,
+          capability: planCapability,
+        },
+        memoryStore(),
+      );
+      expect(await eligibility.decide('plan', 'direct')).toMatchObject({
+        eligible: false,
+        explanation: 'deployment',
+      });
+    }
+  });
+});
+
+describe('the workload of a model call, from the host’s task registry', () => {
+  const lookup = (kind: string | undefined) => async (runId: string) =>
+    runId === 'unknown-run' ? undefined : { origin: kind === undefined ? null : { kind } };
+
+  test('a recorded origin decides, an unknown run is unattended, no run is direct', async () => {
+    expect(await workloadOfRun(lookup('schedule'))('run-1')).toBe('scheduled');
+    expect(await workloadOfRun(lookup('agent'))('run-1')).toBe('delegated');
+    expect(await workloadOfRun(lookup('chat'))('run-1')).toBe('direct');
+    expect(await workloadOfRun(lookup('chat'))('unknown-run')).toBe('scheduled');
+    expect(await workloadOfRun(lookup('schedule'))(undefined)).toBe('direct');
+  });
+
+  test('a lookup that fails is not guessed: it throws', async () => {
+    const failing = workloadOfRun(async () => {
+      throw new Error('the registry is down');
+    });
+    expect(await rejectionOf(failing('run-1'))).toMatchObject({ message: 'the registry is down' });
   });
 });
 

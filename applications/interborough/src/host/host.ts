@@ -225,7 +225,11 @@ import {
 } from './folder-plugins.ts';
 import { hookOptionsFor } from './hook-options.ts';
 import { buildDiagnostics, providerDiagnostics, type HostDiagnostics } from './host-diagnostics.ts';
-import { createCredentialEligibilityStore, workloadOfOrigin } from './host-eligibility.ts';
+import {
+  createCredentialEligibilityStore,
+  installationEnvironment,
+  workloadOfRun,
+} from './host-eligibility.ts';
 import { createHostEvents } from './host-events.ts';
 import { HOST_STATUS_ROUTE, type HostStatus } from './host-status.ts';
 import { hostStorageReport, hostStorageSummary } from './host-storage.ts';
@@ -1285,12 +1289,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
             // local credential is the user's installation. A shared or hosted home with a
             // writable local store is not, and names no environment, so the plan is refused as
             // `deployment`.
-            environment:
-              bungalow.capabilities.personalMachine &&
-              !bungalow.capabilities.sharedBetweenInstances &&
-              localCredentialStorage
-                ? 'user-installation'
-                : undefined,
+            environment: installationEnvironment(bungalow.capabilities, localCredentialStorage),
             localCredentialStorage,
             principal: ANONYMOUS_LOCAL_OWNER,
             workspace: bungalow.deploymentId,
@@ -1302,11 +1301,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         ),
       // Who started a call is the host's own record of the run, read by the id the generate
       // context carries; a call with no run is a direct one.
-      workload: async (runId) => {
-        if (runId === undefined) return 'direct';
-        const record = await held.bureau?.tasks.get(runId);
-        return workloadOfOrigin(record?.origin?.kind);
-      },
+      workload: workloadOfRun(async (runId) => held.bureau?.tasks.get(runId)),
       ...options.chatgptPlan,
     });
     held.chatgptPlan = chatgptPlan;

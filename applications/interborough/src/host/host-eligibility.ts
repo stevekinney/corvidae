@@ -46,9 +46,23 @@ import {
 export type HostWorkload = 'direct' | 'harness' | 'delegated' | 'scheduled';
 
 /**
- * How the host's four workloads map to the contract's two: a person is present for a direct
- * call or a harness a person started, and absent for delegated and scheduled work.
+ * The environment the host confirms for the ChatGPT plan: `user-installation` only where the home
+ * reports one person's machine held by one instance and can keep a local credential, never from
+ * credential location alone. Residual limit: a hosted install that opens the local home type on a
+ * writable disk reads as a user installation, because the repository has no other
+ * deployment-mode source.
  */
+export function installationEnvironment(
+  capabilities: { readonly personalMachine: boolean; readonly sharedBetweenInstances: boolean },
+  localCredentialStorage: boolean,
+): 'user-installation' | undefined {
+  return capabilities.personalMachine &&
+    !capabilities.sharedBetweenInstances &&
+    localCredentialStorage
+    ? 'user-installation'
+    : undefined;
+}
+
 /**
  * What started a run, read from the origin the host's own task record keeps for it (never from a
  * caller). A person's chat, a person, or the API is a direct call; a child an agent started, a
@@ -72,6 +86,27 @@ export function workloadOfOrigin(kind: string | undefined): HostWorkload {
   }
 }
 
+/**
+ * The workload of a model call, from the host's own task record of the run the generate context
+ * names. No run is a direct call; a run the registry does not hold is unattended; a failed lookup
+ * throws, so the call is refused rather than guessed.
+ */
+export function workloadOfRun(
+  lookup: (
+    runId: string,
+  ) => Promise<{ readonly origin?: { readonly kind: string } | null } | undefined>,
+): (runId: string | undefined) => Promise<HostWorkload> {
+  return async (runId) => {
+    if (runId === undefined) return 'direct';
+    const record = await lookup(runId);
+    return workloadOfOrigin(record?.origin?.kind);
+  };
+}
+
+/**
+ * How the host's four workloads map to the contract's two: a person is present for a direct
+ * call or a harness a person started, and absent for delegated and scheduled work.
+ */
 const WORKLOAD_KINDS: Readonly<Record<HostWorkload, WorkloadKind>> = Object.freeze({
   direct: 'interactive',
   harness: 'interactive',
