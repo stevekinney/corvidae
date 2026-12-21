@@ -37,6 +37,17 @@ import {
 import { dirname, join, resolve } from 'node:path';
 
 import { componentPackage, type ComponentPackage } from './lib/component-package.ts';
+import {
+  componentProducerInputs,
+  metadataOutputs,
+  producerReceiptPath,
+  repositoryRoot,
+} from './lib/producer-inputs.ts';
+import {
+  captureProducerFiles,
+  invalidateProducerReceipt,
+  writeProducerReceipt,
+} from './lib/producer-receipt.ts';
 
 type CheckStage = { issues: string[] };
 
@@ -76,6 +87,15 @@ async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Pro
       ? [...familyPackageRoots(pkg.root).map((root) => componentPackage(root)), pkg]
       : [pkg];
   const discovered = packages.map((entry) => declaredComponentDirectories(entry.root));
+  const root = repositoryRoot(pkg.root);
+  const familyInputs = new Map(
+    packages
+      .filter((entry) => !entry.isCinder && entry.publicImport === '@lostgradient/cinder')
+      .map((entry) => [
+        entry.root,
+        captureProducerFiles(root, componentProducerInputs(root, entry.root, false)),
+      ]),
+  );
   // Core is the aggregator and holds no component: its `.metadata/` is its families' copied in.
   for (const [index, entry] of packages.entries()) {
     if (!entry.isCinder && discovered[index]!.length === 0)
@@ -90,11 +110,20 @@ async function runMetadataMode(pkg: ComponentPackage, withFamilies = false): Pro
   let offset = 0;
   for (const [index, entry] of packages.entries()) {
     const components = discovered[index]!;
+    const inputs = () => componentProducerInputs(root, entry.root, entry.isCinder);
+    const tracked = entry.isCinder || entry.publicImport === '@lostgradient/cinder';
+    const initial = tracked
+      ? (familyInputs.get(entry.root) ?? captureProducerFiles(root, inputs()))
+      : undefined;
+    const receipt = producerReceiptPath(entry.root);
+    if (tracked) invalidateProducerReceipt(receipt);
     await writePackageMetadata(
       entry,
       components,
       results.slice(offset, offset + components.length),
     );
+    if (initial !== undefined)
+      writeProducerReceipt(root, receipt, initial, inputs, metadataOutputs(entry.root));
     offset += components.length;
   }
 }

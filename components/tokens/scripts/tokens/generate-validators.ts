@@ -9,7 +9,7 @@
 
 import { mkdir } from 'node:fs/promises';
 
-import { runtimeDirectory } from './generator-configuration.ts';
+import { packageRoot, runtimeDirectory } from './generator-configuration.ts';
 import { buildSchemaValidatorOutputs } from './schema-validators.ts';
 
 export async function writeSchemaValidators(): Promise<string[]> {
@@ -19,4 +19,19 @@ export async function writeSchemaValidators(): Promise<string[]> {
   return [...outputs.keys()];
 }
 
-if (import.meta.main) await writeSchemaValidators();
+if (import.meta.main) {
+  const { tokenProducerInputs, tokenProducerOutputs, producerReceiptPath, repositoryRoot } =
+    await import('../../../../packages/component-tooling/scripts/lib/producer-inputs.ts');
+  const { captureProducerFiles, invalidateProducerReceipt, writeProducerReceipt } =
+    await import('../../../../packages/component-tooling/scripts/lib/producer-receipt.ts');
+  const tokens = packageRoot;
+  const root = repositoryRoot(tokens);
+  const receipt = producerReceiptPath(tokens);
+  const inputs = () => tokenProducerInputs(root, tokens);
+  const initial = captureProducerFiles(root, inputs());
+  invalidateProducerReceipt(receipt);
+  await writeSchemaValidators();
+  const { main } = await import('./generate-artifacts.ts');
+  await main(true);
+  writeProducerReceipt(root, receipt, initial, inputs, tokenProducerOutputs(tokens));
+}

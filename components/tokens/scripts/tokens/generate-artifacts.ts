@@ -226,7 +226,7 @@ async function buildAllGeneratedOutputs(): Promise<Map<string, string>> {
   return generated;
 }
 
-async function main(): Promise<void> {
+export async function main(ignoredOnly = process.argv.includes('--ignored-only')): Promise<void> {
   const check = process.argv.includes('--check');
   const generated = await buildAllGeneratedOutputs();
 
@@ -253,7 +253,6 @@ async function main(): Promise<void> {
   // `--ignored-only` (`tokens:seed`, run by the `metadata` task) writes just the outputs git
   // ignores. The version-controlled ones stay for `tokens:generate` and `--check`, so a stale
   // source still fails the drift check instead of being rewritten silently.
-  const ignoredOnly = process.argv.includes('--ignored-only');
   for (const [path, content] of generated)
     if (!ignoredOnly || !isVersionControlledOutput(path)) await Bun.write(path, content);
 }
