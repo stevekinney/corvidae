@@ -119,7 +119,13 @@ const familyRecovery = await outcomeOf(async () => {
   const component = join(family, 'src/components/button');
   mkdirSync(component, { recursive: true });
   writeFileSync(join(component, 'button.svelte'), 'one');
-  writeFileSync(join(family, 'package.json'), JSON.stringify({ name: '@lostgradient/button' }));
+  writeFileSync(
+    join(family, 'package.json'),
+    JSON.stringify({
+      name: '@lostgradient/button',
+      scripts: { metadata: 'generate-component-artifacts' },
+    }),
+  );
   writeFileSync(
     join(cinder, 'package.json'),
     JSON.stringify({
