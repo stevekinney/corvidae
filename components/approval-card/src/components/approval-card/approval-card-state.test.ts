@@ -7,6 +7,7 @@ import {
   describeDecisionTime,
   describeExpiry,
   describeInputRows,
+  formatEditableArguments,
   formatRemainingTime,
   INPUT_SUMMARY_ROWS,
   RISK_WORDS,
@@ -14,6 +15,28 @@ import {
   STATE_LABELS,
   summarizeInput,
 } from './approval-card-state.ts';
+
+describe('formatEditableArguments', () => {
+  test('preserves JSON serialization, indentation, and shared references', () => {
+    const shared = { name: 'Ada' };
+    const value = {
+      first: shared,
+      second: shared,
+      omitted: undefined,
+      list: [undefined, () => {}],
+      custom: { toJSON: () => 'custom' },
+    };
+    expect(formatEditableArguments(value)).toBe(JSON.stringify(value, null, 2));
+    expect(formatEditableArguments(undefined)).toBe('null');
+  });
+
+  test('falls back for cyclic or unsupported values', () => {
+    const cyclic: { self?: unknown } = {};
+    cyclic.self = cyclic;
+    expect(formatEditableArguments(cyclic)).toBe('{}');
+    expect(formatEditableArguments(1n)).toBe('{}');
+  });
+});
 
 describe('approval card vocabulary', () => {
   test('reads risk as Reads, Changes things and Dangerous', () => {

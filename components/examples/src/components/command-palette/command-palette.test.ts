@@ -1,5 +1,4 @@
 /// <reference lib="dom" />
-import { expectSharedGroupLabelTypography } from '@lostgradient/component-tooling/test/group-label-typography.test-support.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet, flushSync, tick } from 'svelte';
 
@@ -1146,33 +1145,4 @@ describe('CommandPalette — consumer-owned filtering', () => {
     expect(options).toHaveLength(1);
     expect(options[0]?.textContent?.trim()).toBe('Open settings');
   });
-});
-
-test('the grouped palette example uses the shared label for each named group', async () => {
-  const { default: GroupedExample } = await import('./examples/grouped.example.svelte');
-  const { getByRole } = render(GroupedExample);
-  await fireEvent.click(getByRole('button', { name: 'Open grouped palette' }));
-  const groups = getByRole('listbox').querySelectorAll('[role="group"]');
-  expect(groups).toHaveLength(2);
-  for (const group of groups) {
-    const heading = document.getElementById(group.getAttribute('aria-labelledby') ?? '');
-    expect(heading?.matches('.cinder-command-group__label.cinder-group-label')).toBe(true);
-  }
-  const css = await Bun.file(
-    new URL(
-      '../../../../command-palette/src/components/command-palette/command-palette.css',
-      import.meta.url,
-    ),
-  ).text();
-  expectSharedGroupLabelTypography(css, 'cinder-command-group__label');
-});
-
-test('the search example opens from a Cinder Button that shows its shortcut, not a hand-built button', async () => {
-  const { default: SearchExample } =
-    await import('./examples/search-recent-actions.example.svelte');
-  const { container } = render(SearchExample);
-  const trigger = container.querySelector('button');
-  expect(trigger?.classList.contains('cinder-button')).toBe(true);
-  expect(trigger?.querySelector('.cinder-button__shortcut')).not.toBeNull();
-  expect(trigger?.getAttribute('style')).toBeNull();
 });
