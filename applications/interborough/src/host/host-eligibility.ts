@@ -70,7 +70,7 @@ export function installationEnvironment(
  * is scheduled. A run whose record or origin the host cannot read is not guessed to be a person's:
  * it is treated as unattended.
  */
-export function workloadOfOrigin(kind: string | undefined): HostWorkload {
+function workloadOfOrigin(kind: string | undefined): HostWorkload {
   switch (kind) {
     case 'chat':
     case 'person':

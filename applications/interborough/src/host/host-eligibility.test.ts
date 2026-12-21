@@ -24,7 +24,6 @@ import {
   type HostWorkload,
   installationEnvironment,
   type SafeExplanation,
-  workloadOfOrigin,
   workloadOfRun,
 } from './host-eligibility.ts';
 
@@ -592,19 +591,15 @@ describe('the workload of a model call, from the host’s task registry', () => 
 });
 
 describe('the workload of a run, from the origin the host recorded', () => {
-  test('a person or the API is direct, an agent or goal child is delegated, and anything unattended or unreadable is scheduled', () => {
-    expect(['chat', 'person', 'api'].map(workloadOfOrigin)).toEqual(['direct', 'direct', 'direct']);
-    expect(['agent', 'agent-run', 'goal', 'parent'].map(workloadOfOrigin)).toEqual([
-      'delegated',
-      'delegated',
-      'delegated',
-      'delegated',
-    ]);
-    expect(
-      ['schedule', 'trigger', 'system', 'a-kind-from-a-newer-release', undefined].map(
-        workloadOfOrigin,
-      ),
-    ).toEqual(['scheduled', 'scheduled', 'scheduled', 'scheduled', 'scheduled']);
+  test('a person or the API is direct, an agent or goal child is delegated, and anything unattended or unreadable is scheduled', async () => {
+    const of = async (kind: string | undefined) =>
+      workloadOfRun(async () => ({ origin: kind === undefined ? null : { kind } }))('run-1');
+    const direct = ['chat', 'person', 'api'];
+    const delegated = ['agent', 'agent-run', 'goal', 'parent'];
+    const scheduled = ['schedule', 'trigger', 'system', 'a-kind-from-a-newer-release', undefined];
+    expect(await Promise.all(direct.map(of))).toEqual(direct.map(() => 'direct'));
+    expect(await Promise.all(delegated.map(of))).toEqual(delegated.map(() => 'delegated'));
+    expect(await Promise.all(scheduled.map(of))).toEqual(scheduled.map(() => 'scheduled'));
   });
 });
 
