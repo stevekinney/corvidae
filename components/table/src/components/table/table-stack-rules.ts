@@ -581,7 +581,13 @@ function cardSortRow(scope: StackScope, labelTitle = false): string {
 
 /** The tables that take the control layout: a filling control in a `fit` table, any control otherwise. */
 function controlTable(scope: StackScope): string {
-  return `.cinder-table${scopeAttribute(scope)}:is([${STACK_FORM_ATTRIBUTE}='control'], ${UNREAD}:is([data-cinder-fit]${bodyHas(FILL_CONTROL)}, :not([data-cinder-fit])${bodyHas(ANY_CONTROL)}))`;
+  // Both built-in control layouts stack at the same width. Each branch of :is()
+  // has the specificity of the single attribute selector it replaces.
+  const attribute =
+    scope.kind === 'default'
+      ? `:is(${scopeAttribute(scope)}, ${scopeAttribute({ kind: 'length', length: CONTROL_STACK_BELOW })})`
+      : scopeAttribute(scope);
+  return `.cinder-table${attribute}:is([${STACK_FORM_ATTRIBUTE}='control'], ${UNREAD}:is([data-cinder-fit]${bodyHas(FILL_CONTROL)}, :not([data-cinder-fit])${bodyHas(ANY_CONTROL)}))`;
 }
 
 function expand(rules: readonly StackRule[], table: string, scroll: string): string[] {
@@ -610,28 +616,18 @@ function block(length: string, rules: readonly string[]): string {
 const CARD_STACK_BELOW = '26rem';
 const CONTROL_STACK_BELOW = '640px';
 
-/**
- * Every stacking rule for one scope. For the default scope the control layout stacks below 640px
- * and the card form below 26rem; for a length, both forms stack below it.
- */
-function scopeRules(scope: StackScope): string[] {
-  const cardLength = scope.kind === 'default' ? CARD_STACK_BELOW : scope.length;
-  const controlLength = scope.kind === 'default' ? CONTROL_STACK_BELOW : scope.length;
+function cardRules(scope: StackScope): string {
   const card = cardTable(scope);
-  const control = controlTable(scope);
-  return [
-    block(controlLength, expand(STACKED_RULES, control, '')),
-    block(cardLength, [
-      ...expand(STACKED_RULES, card, cardScroll(scope)),
-      ...expand(CARD_RULES, card, cardScroll(scope)),
-      // The sort control, in every sortable `fit` table's HTML, is drawn only in the card form.
-      `${cardSortRow(scope)} { display: flex; }`,
-      `${cardSortRow(scope)} > .cinder-table__stack-sort-hit { position: relative; z-index: 1; }`,
-      // The lifted row can meet the sort picker's padding. Leave room for the extra label line
-      // and keep that padding's hit area above the row link.
-      `${cardSortRow(scope, true)} { padding-block-end: calc(var(--cinder-space-2) + ${TITLE_LABEL_LINE}); }`,
-    ]),
-  ];
+  return block(scope.kind === 'default' ? CARD_STACK_BELOW : scope.length, [
+    ...expand(STACKED_RULES, card, cardScroll(scope)),
+    ...expand(CARD_RULES, card, cardScroll(scope)),
+    // The sort control, in every sortable `fit` table's HTML, is drawn only in the card form.
+    `${cardSortRow(scope)} { display: flex; }`,
+    `${cardSortRow(scope)} > .cinder-table__stack-sort-hit { position: relative; z-index: 1; }`,
+    // The lifted row can meet the sort picker's padding. Leave room for the extra label line
+    // and keep that padding's hit area above the row link.
+    `${cardSortRow(scope, true)} { padding-block-end: calc(var(--cinder-space-2) + ${TITLE_LABEL_LINE}); }`,
+  ]);
 }
 
 /** Whether `table.css` already holds the rules for `stackBelow`, so no `<style>` is needed. */
@@ -642,10 +638,15 @@ export function stylesheetCoversLength(length: string): boolean {
 /**
  * The stacking rules for tables whose `stackBelow` is `length`, a length `readViewportBreakpoint`
  * has validated, in Cinder's component layer so they cascade as `table.css` does. With no length,
- * the rules for a table with no `stackBelow` (640px for the control layout, 26rem for flat rows),
- * which `table.css` holds with those for 640px (`scripts/generate-table-stack-css.ts`).
+ * emit all built-in rules for table.css. The card form needs two distinct breakpoints.
  */
 export function stackStyle(length?: string): string {
   const scope: StackScope = length === undefined ? { kind: 'default' } : { kind: 'length', length };
-  return `@layer cinder.components { ${scopeRules(scope).join(' ')} }`;
+  const rules = [
+    block(length ?? CONTROL_STACK_BELOW, expand(STACKED_RULES, controlTable(scope), '')),
+    cardRules(scope),
+  ];
+  if (scope.kind === 'default')
+    rules.push(cardRules({ kind: 'length', length: CONTROL_STACK_BELOW }));
+  return `@layer cinder.components { ${rules.join(' ')} }`;
 }
