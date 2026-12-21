@@ -7,7 +7,7 @@
 import { exampleAdmissionSnapshot } from '@lostgradient/model-connections/testing';
 import type { ExternalTurnInput } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
-import { waitUntil } from '@lostgradient/testing/wait-until';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import {
@@ -914,6 +914,83 @@ describe('AC1: a failure after the turn started reaches the host before the call
     await waitUntil(() => host.daemon.counters.resumes === 1, { message: 'the turn rejoined' });
     live.complete('failed', { message: 'failed' });
     await second;
+    expect(reported()).toEqual(['uncertain-completion']);
+  });
+
+  /** The host's record is slow: the failure is reported, but the host has not stored it yet. */
+  function slowRecord() {
+    const release = gate();
+    const recorder = host.failures.recorder;
+    const record = recorder.recordFailure.bind(recorder);
+    recorder.recordFailure = async (report) => {
+      await release.promise;
+      await record(report);
+    };
+    return release;
+  }
+
+  /** Whether `outcome` has settled by the time the host has been waited on for a quiet moment. */
+  async function settledWhileWaiting(outcome: Promise<unknown>): Promise<boolean> {
+    let settled = false;
+    void outcome.then(() => {
+      settled = true;
+    });
+    await quietFor(20);
+    return settled;
+  }
+
+  it('does not settle a failed turn for the runner until the host has stored the failure', async () => {
+    fresh();
+    const release = slowRecord();
+    const running = turn(host.session());
+    await started();
+    host.daemon.latest?.complete('failed', { message: 'failed' });
+    expect(await settledWhileWaiting(running)).toBe(false);
+    expect(reported()).toEqual([]);
+    release.resolve();
+    expect(await errorOf(running)).toBeDefined();
+    expect(reported()).toEqual(['uncertain-completion']);
+  });
+
+  it('does not settle a turn whose result failed until the host has stored the failure', async () => {
+    fresh();
+    const release = slowRecord();
+    const running = turn(host.session());
+    await started();
+    host.daemon.latest?.fail(new Error('boom'));
+    expect(await settledWhileWaiting(running)).toBe(false);
+    release.resolve();
+    expect(await errorOf(running)).toBeDefined();
+    expect(reported()).toEqual(['uncertain-completion']);
+  });
+
+  it('does not settle a turn whose stream ended cleanly but whose result failed until the host has stored it', async () => {
+    fresh();
+    const release = slowRecord();
+    const running = turn(host.session());
+    await started();
+    host.daemon.latest?.failResultAfterStream(new Error('boom'));
+    expect(await settledWhileWaiting(running)).toBe(false);
+    release.resolve();
+    expect(await errorOf(running)).toBeDefined();
+    expect(reported()).toEqual(['uncertain-completion']);
+  });
+
+  it('does not settle a delegated child until the host has stored the failure', async () => {
+    fresh();
+    const release = slowRecord();
+    const child = host
+      .delegation()
+      .call({ task: 'x', directory: 'app' })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    await started();
+    host.daemon.latest?.complete('failed', { message: 'failed' });
+    expect(await settledWhileWaiting(child)).toBe(false);
+    release.resolve();
+    await child;
     expect(reported()).toEqual(['uncertain-completion']);
   });
 

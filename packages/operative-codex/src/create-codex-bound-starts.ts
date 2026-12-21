@@ -230,15 +230,15 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
           return turn.steer(message, requestOptions);
         },
         async *[Symbol.asyncIterator]() {
-          // The stream ends for the runner only after the host has its failure record. A consumer that
-          // stops early is not held back by it: only an error or the end of the stream waits.
+          // A stream that fails reaches the runner only after the host has its failure record, since a
+          // runner that sees the failure here may never read the result. A consumer that stops early
+          // is not held back by it. A stream that ends cleanly is followed by the (gated) result.
           try {
             yield* turn;
           } catch (error) {
             await recorded;
             throw error;
           }
-          await recorded;
           if (refusal !== undefined) throw refused();
         },
       };
@@ -258,8 +258,8 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
 
     /**
      * The failure the provider gave a turn that has settled, or `undefined` when it gave none. A
-     * turn this call asked to stop, a call the host refused, and a client that went away are not the
-     * provider's failure: they are the person's cancel, the host's own decision, or its lifecycle.
+     * turn this call asked to stop (a person's cancel, or the host's refusal, which stops it) and a
+     * client that went away are not the provider's failure: they are a decision or the lifecycle.
      */
     async function failureOf(turn: BoundCodexTurn): Promise<ProviderFailureCode | undefined> {
       let failure: ProviderFailureCode | undefined;
@@ -273,7 +273,7 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
       } catch (error) {
         if (!isClientLoss(error)) failure = classifyProviderFailure(error);
       }
-      return interruptions.has(turn) || refusal !== undefined ? undefined : failure;
+      return interruptions.has(turn) ? undefined : failure;
     }
 
     /**

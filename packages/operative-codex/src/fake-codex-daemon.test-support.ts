@@ -95,6 +95,14 @@ class DaemonTurn {
     for (const view of this.views) view.lose(error);
   }
 
+  /** The stream ends cleanly, then the result fails: the client is lost after the last event. */
+  failResultAfterStream(error: unknown): void {
+    for (const view of this.views) {
+      view.queue.end();
+      view.lose(error, false);
+    }
+  }
+
   /** Ends the turn. A second call is delivered again, as a duplicated `turn/completed` is. */
   complete(status: TurnStatus, error: unknown = null): void {
     const turn = { id: this.id, status, error, items: [] };

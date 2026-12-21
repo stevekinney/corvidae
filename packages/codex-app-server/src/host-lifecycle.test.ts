@@ -326,6 +326,27 @@ test('recovering one turn rejoins that turn alone and leaves every other lost tu
   expect(asked).toEqual(['thread-1/turn-1']);
 });
 
+test('recovery hands back the tracked turn it rejoined, and only that one, so its new owner can end it', async () => {
+  const turns = createCodexActiveTurns();
+  const mine = turnOf('thread-1', 'turn-1');
+  const gone = turnOf('thread-2', 'turn-2');
+  const trackedMine = turns.track(mine);
+  const trackedGone = turns.track(gone);
+  mine.lose();
+  gone.lose();
+  await waitUntil(() => turns.active().length === 2, { message: 'both turns to be listed' });
+  const rejoined = await turns.recover({
+    resumeActiveTurn: async (threadId) =>
+      threadId === 'thread-1' ? turnOf('thread-1', 'turn-1') : undefined,
+  });
+  // The turn the server no longer has ended as not resumable and is not handed back.
+  expect(rejoined).toEqual([trackedMine]);
+  expect(await trackedGone.settled).toMatchObject({ kind: 'ended', reason: 'not-resumable' });
+  rejoined[0]?.end();
+  expect(await trackedMine.settled).toEqual({ kind: 'ended', reason: 'abandoned' });
+  expect(turns.active()).toEqual([]);
+});
+
 test('a turn the server no longer has, or one that answers as another thread, ends as not resumable', async () => {
   const turns = createCodexActiveTurns();
   const gone = turnOf('thread-1', 'turn-1');
