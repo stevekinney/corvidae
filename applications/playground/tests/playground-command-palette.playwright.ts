@@ -570,3 +570,35 @@ test('the sheet keeps its first result when it opens under a stationary mouse', 
   await second.hover();
   await expect(second).toHaveAttribute('aria-selected', 'true');
 });
+
+test('component search keeps one line and the landing page commands fit on phones', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const button = trigger(page);
+  await expect(button).toHaveAttribute('data-component-search-listening', '');
+  for (const width of [320, 375, 390, 414, 720]) {
+    await resizeAndSettle(page, { width, height: 844 });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    const lines = await button.evaluate((element) => {
+      const range = document.createRange();
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const tops = new Set<number>();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects())
+          if (rect.width > 0) tops.add(Math.round(rect.top));
+      }
+      return tops.size;
+    });
+    expect(lines, `search label at ${width}px`).toBe(1);
+    const samples = page.locator('.readme-content pre');
+    await expect(samples.first()).toBeVisible();
+    expect(
+      await samples.evaluateAll(
+        (blocks) => blocks.filter((block) => block.scrollWidth > block.clientWidth + 1).length,
+      ),
+    ).toBe(0);
+  }
+});

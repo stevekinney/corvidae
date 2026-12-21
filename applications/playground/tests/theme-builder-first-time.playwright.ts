@@ -302,3 +302,44 @@ test.describe('on a touch phone', () => {
     await expect(page.locator('#editor-heading')).toBeFocused();
   });
 });
+
+test('the preview stays at reading size and variant rows keep space between controls', async ({
+  page,
+}) => {
+  await openBuilder(page, PHONE);
+  const preview = page.getByTestId('theme-preview-frame');
+  expect(
+    await preview.evaluate(
+      (element) => element.getBoundingClientRect().width / element.offsetWidth,
+    ),
+  ).toBeCloseTo(1);
+  for (const width of [320, 375, 1280]) {
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto('/theme-builder/preview');
+    const actions = page.getByRole('region', { name: 'Actions' });
+    await expect(actions.getByRole('button', { name: 'Primary' })).toBeVisible();
+    for (const component of ['chip', 'badge', 'button']) {
+      const row = actions.locator(`[data-example="${component}/variants"] .example-preview-row`);
+      const collisions = await row.evaluate((element) => {
+        const boxes = [...element.children].map((node) => node.getBoundingClientRect());
+        return boxes.flatMap((box, index) =>
+          boxes
+            .slice(index + 1)
+            .filter(
+              (next) =>
+                Math.max(
+                  next.left - box.right,
+                  box.left - next.right,
+                  next.top - box.bottom,
+                  box.top - next.bottom,
+                ) < 4,
+            ),
+        );
+      });
+      expect(collisions, `${component} at ${width}px`).toEqual([]);
+    }
+    const status = await actions.locator('[data-example="segmented-control/counts"]').boundingBox();
+    const group = await actions.locator('[data-example="button-group/basic"]').boundingBox();
+    expect(status!.y).toBeGreaterThanOrEqual(group!.y + group!.height);
+  }
+});
