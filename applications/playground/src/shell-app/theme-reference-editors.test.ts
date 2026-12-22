@@ -21,7 +21,7 @@ import {
   proposeDetach,
   proposeRebind,
 } from './theme-reference-edits.ts';
-import { fixtureDraft } from './theme-reference-fixtures.ts';
+import { compactProjectionDraft, fixtureDraft } from './theme-reference-fixtures.ts';
 import ThemeReferencePanel from './theme-reference-panel.svelte';
 import {
   memoEvaluator,
@@ -124,6 +124,21 @@ describe('rejections carry a path-addressed diagnostic', () => {
 });
 
 describe('impact projection reuse', () => {
+  test('the compact corpus evaluates real source tokens in six distinct contexts', () => {
+    const evaluated = evaluatedThemeOf(compactProjectionDraft().envelope);
+    expect(evaluated).toMatchObject({ ok: true });
+    if (!evaluated.ok) return;
+    expect([...evaluated.index.keys()]).toEqual(THEME_CONTEXT_IDS);
+    expect(Object.keys(evaluated.properties)).toEqual(THEME_CONTEXT_IDS);
+    expect(
+      [...evaluated.index.values()].every((tokens) => tokens.has('fx.b') && tokens.has('fx.c')),
+    ).toBe(true);
+    expect(
+      new Set(Object.values(evaluated.properties).map((properties) => JSON.stringify(properties)))
+        .size,
+    ).toBe(6);
+  });
+
   const editFor = (value: number, extra: JsonObject = {}): DraftEdit => ({
     kind: 'set-override',
     scope: 'shared',
@@ -153,7 +168,7 @@ describe('impact projection reuse', () => {
   });
 
   test('distinguishes changed documents, their order and exact original envelope identity', () => {
-    const original = fixtureDraft();
+    const original = compactProjectionDraft();
     const projection = spyOn(tokenRuntime, 'evaluateThemeProperties');
     try {
       const first = computeImpact(original, 'fx.b', [editFor(6)]);
@@ -168,7 +183,7 @@ describe('impact projection reuse', () => {
         node: { $value: { value: 7, unit: 'px' }, $type: 'dimension' },
       };
       expect(computeImpact(original, 'fx.b', [reordered])).toEqual(changed);
-      expect(computeImpact(fixtureDraft(), 'fx.b', [editFor(6)])).toEqual(first);
+      expect(computeImpact(compactProjectionDraft(), 'fx.b', [editFor(6)])).toEqual(first);
       expect(projection).toHaveBeenCalledTimes(4);
     } finally {
       projection.mockRestore();
@@ -203,7 +218,7 @@ describe('impact projection reuse', () => {
   });
 
   test('retains only the two recent projections per original envelope', () => {
-    const original = fixtureDraft();
+    const original = compactProjectionDraft();
     const projection = spyOn(tokenRuntime, 'evaluateThemeProperties');
     try {
       const first = computeImpact(original, 'fx.b', [editFor(6)]);
@@ -236,7 +251,7 @@ describe('impact projection reuse', () => {
   });
 
   test('does not equate non-JSON metadata with its lossy serialization', () => {
-    const original = fixtureDraft();
+    const original = compactProjectionDraft();
     const projection = spyOn(tokenRuntime, 'evaluateThemeProperties');
     const metadata = (value: JsonValue) => ({ $extensions: { 'com.example.vendor': { value } } });
     try {
