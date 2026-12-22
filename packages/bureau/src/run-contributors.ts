@@ -424,10 +424,18 @@ export function createRunContributorStore(
       const combined = combineContributions(people);
       await recording(runId, () =>
         write(runId, (current) => {
-          if (current !== null) return undefined;
-          return combined === undefined
-            ? { state: 'unknown', generation: 0 }
-            : { state: 'pending', people: combined, generation: 0 };
+          if (current === null) {
+            return combined === undefined
+              ? { state: 'unknown', generation: 0 }
+              : { state: 'pending', people: combined, generation: 0 };
+          }
+          // Two starts under one idempotency key may both take the instance for their own, in
+          // either order: its people are both of theirs, never only the second's or the first's.
+          if (current?.state !== 'pending' && current?.state !== 'complete') return undefined;
+          const union = combineContributions(current.people, combined);
+          return union === undefined
+            ? { state: 'unknown', generation: current.generation }
+            : { ...current, people: union };
         }),
       );
     },

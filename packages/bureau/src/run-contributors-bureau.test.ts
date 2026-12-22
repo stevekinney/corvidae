@@ -3,7 +3,8 @@
  * says when a definition is edited between being read and the run being recorded.
  */
 import { definePlugin, type PluginTriggerContext } from '@lostgradient/interborough-plugin';
-import { createAgent } from '@lostgradient/operative';
+import { type BackendDescriptor, createAgent, type GenerateContext } from '@lostgradient/operative';
+import { createTool } from 'armorer';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { withBackendDescriptors } from '@lostgradient/operative';
 import { defineTrigger } from '@lostgradient/interborough-plugin';
@@ -87,6 +88,24 @@ async function overrideAgent(world: EditorWorld, name: string, by: string, text 
   );
 }
 
+/** Agents and models that answer with everything they were asked over. */
+function echoing() {
+  const echo = async (context: GenerateContext) => ({
+    content: JSON.stringify(context.conversation.getMessages().map((message) => message.content)),
+    toolCalls: [],
+  });
+  return {
+    agents: {
+      writer: createAgent({ name: 'writer', generate: echo }),
+      helper: createAgent({ name: 'helper', generate: echo }),
+    },
+    models: {
+      catalog: createVendorCatalog().descriptors,
+      generate: (descriptor: BackendDescriptor) => withBackendDescriptors(echo, [descriptor]),
+    },
+  };
+}
+
 /** Runs `agentName` for `principal` and answers who shaped that run once it ended. */
 async function ran(world: EditorWorld, agentName: string, principal?: string) {
   const task = await world.bureau.tasks.start(
@@ -155,9 +174,11 @@ describe('a chat run', () => {
     ['a file agent', 'researcher'],
   ])('names the editor of the %s revision it was resolved from', async (_kind, name) => {
     const storage = new BarrierStorage();
-    const world = await start({ storage });
+    const world = await start({ storage, overrides: echoing() });
     if (name === 'writer') await overrideAgent(world, name, BOB);
-    else await world.bureau.agents.create(name, agentDefinition(), { savedBy: BOB });
+    else {
+      await world.bureau.agents.create(name, agentDefinition('Original.\n'), { savedBy: BOB });
+    }
     // Between the definition being resolved and its editor being read, somebody else edits it.
     storage.beforeWriteOf('bureau-task', async () => {
       if (name === 'writer') return overrideAgent(world, name, CAROL);
@@ -167,19 +188,59 @@ describe('a chat run', () => {
         savedBy: CAROL,
       });
     });
-    const { answer } = await ran(world, name, ALICE);
+    const { answer, task } = await ran(world, name, ALICE);
     expect(storage.reached).toBe(1);
+    // What the run was asked over is the revision whose editor the record names.
+    const { content } = await task.result();
+    expect(content).toContain(name === 'writer' ? `by ${BOB}` : 'Original.');
+    expect(content).not.toContain(name === 'writer' ? `by ${CAROL}` : 'Changed.');
     expect(answer).toEqual(known(ALICE, BOB));
   });
 
-  it('continues an interrupted run’s people', async () => {
-    const world = await start();
-    const first = await ran(world, 'writer', ALICE);
-    await world.bureau.tasks.start('writer', 'again', {
-      principal: ALICE,
-      contextId: first.task.contextId,
+  it('that resumes a failed turn holds that turn’s people too', async () => {
+    const world = await start({
+      overrides: {
+        agents: {
+          writer: createAgent({
+            name: 'writer',
+            tools: {
+              noop: createTool({
+                name: 'noop',
+                description: 'Does nothing',
+                input: z.object({}),
+                execute: async () => 'ok',
+              }),
+            },
+            generate: async (context) => {
+              const messages = context.conversation.getMessages();
+              if (context.conversation.current.ids.at(-1)?.endsWith(':continuation')) {
+                return { content: 'and on.', toolCalls: [] };
+              }
+              if (messages.at(-1)?.toolResult !== undefined) throw new Error('the model failed');
+              return { content: '', toolCalls: [{ name: 'noop', arguments: {} }] };
+            },
+          }),
+        },
+      },
     });
-    expect(await world.bureau.contributorsOf(first.id)).toEqual(known(ALICE));
+    await overrideAgent(world, 'writer', BOB);
+    const failed = await world.bureau.tasks.start('writer', 'go', { principal: ALICE });
+    await waitUntil(async () => {
+      const session = await world.bureau.contexts.get(failed.contextId);
+      return session?.metadata['lastRunStatus'] === 'error';
+    });
+    // Only the failed turn ran on what Bob saved: the continuation holds him through that turn.
+    await overrideAgent(world, 'writer', CAROL);
+    const resumed = await world.bureau.contexts.resumeTurn(failed.contextId, {
+      owner: ALICE,
+      commandId: 'resume-1',
+      runId: failed.id,
+    });
+    await waitUntil(async () => {
+      const session = await world.bureau.contexts.get(failed.contextId);
+      return session?.metadata['lastRunStatus'] === 'completed';
+    });
+    expect(await world.bureau.contributorsOf(resumed.runId)).toEqual(known(ALICE, BOB, CAROL));
   });
 });
 
@@ -290,7 +351,7 @@ describe('a workflow instance', () => {
   });
 
   it('never names only an editor saved after the revision it is pinned to', async () => {
-    const world = await start();
+    const world = await start({ overrides: echoing() });
     await saveWorkflow(world, BOB);
     const engine = world.bureau.durableEngine()!;
     const startRun = engine.start.bind(engine);
@@ -314,8 +375,12 @@ describe('a workflow instance', () => {
     }) as typeof engine.start;
     const { runId } = await world.bureau.workflows!.start('digest', { owner: ALICE });
     expect(edited).toBe(true);
-    const answer = await answerOnceRecorded(world, runId);
-    expect([known(ALICE, BOB), UNKNOWN]).toContainEqual(answer);
+    expect(await answerOnceRecorded(world, runId)).toEqual(known(ALICE, BOB));
+    // The step ran the message of the revision the record names, not the later one.
+    const step = await stepRunOf(world);
+    const ended = JSON.stringify(await engine.getHandle(step).result());
+    expect(ended).toContain('Write the digest');
+    expect(ended).not.toContain('Changed');
   });
 
   it('of a schedule its own file holds names the file’s editor, through its step’s subagent', async () => {
@@ -464,6 +529,15 @@ describe('a hook’s instance', () => {
     const instance = await engineRun(world, 'digest');
     expect(edited).toBe(true);
     expect(await answerOnceRecorded(world, instance)).toEqual(known(BOB, DAVE));
+    // The editor carried with the delivery is in no answer about it, and in no event.
+    const published: unknown[] = [];
+    for await (const envelope of world.bureau.internals.eventFeed.feed.replay()) {
+      published.push(envelope);
+    }
+    const read = JSON.stringify([await world.bureau.hooks!.deliveries(hook.id), published]);
+    expect(read).toContain('start-workflow');
+    expect(read).not.toContain('definitionEditor');
+    expect(read).not.toContain(DAVE);
   });
 });
 
@@ -485,25 +559,21 @@ describe('a schedule’s fire', () => {
     expect(await answerOnceRecorded(world, fired)).toEqual(known(BOB, CAROL));
   });
 
-  it('never names only an editor who changed it after it fired', async () => {
+  it('is not fully known when another process edited it between the fire and the record', async () => {
     const storage = new BarrierStorage();
     const world = await start({ storage });
     const summary = await scheduled(world);
-    let update: Promise<unknown> | undefined;
-    // Only its timing changes, so the input it fired with says nothing about the edit. The fire
-    // may hold the schedule, so the barrier starts the edit and does not wait for it.
-    storage.beforeWriteOf('bureau-task', async () => {
-      update = world.bureau.schedules.update(
-        summary.id,
-        { spec: '2h' },
-        { actor: { principal: DAVE } },
-      );
-    });
+    // The firing Bureau holds the schedule while it launches the run, so only another process
+    // that shares the store can edit it then.
+    const other = await start({ storage });
+    // Only its timing changes, so the input it fired with says nothing about the edit.
+    storage.beforeWriteOf('bureau-task', () =>
+      other.bureau.schedules.update(summary.id, { spec: '2h' }, { actor: { principal: DAVE } }),
+    );
     await world.bureau.maintain(summary.nextFireAt!);
     const fired = await engineRun(world, 'agentRun');
-    expect([known(BOB), UNKNOWN]).toContainEqual(await answerOnceRecorded(world, fired));
+    expect(await answerOnceRecorded(world, fired)).toEqual(UNKNOWN);
     expect(storage.reached).toBe(1);
-    await update;
   });
 });
 
@@ -573,6 +643,34 @@ describe('a start repeated under one key', () => {
     expect(again.runId).toBe(runId);
     expect(await answerOnceRecorded(world, runId)).toEqual(known(ALICE, BOB));
     expect(await answerOnceRecorded(world, await stepRunOf(world))).toEqual(known(ALICE, BOB));
+  });
+});
+
+describe('two starts at once under one key', () => {
+  it('never leave out either starter', async () => {
+    const world = await start();
+    await saveWorkflow(world, BOB);
+    const [one, two] = await Promise.all(
+      [ALICE, DAVE].map((owner) =>
+        world.bureau.workflows!.start('digest', { owner, idempotencyKey: 'once' }),
+      ),
+    );
+    expect(two!.runId).toBe(one!.runId);
+    expect(await answerOnceRecorded(world, one!.runId)).toEqual(known(ALICE, BOB, DAVE));
+  });
+});
+
+describe('a record that cannot be read', () => {
+  it.each([
+    ['truncated', '{"version":1,"state":"comp'],
+    ['newer', '{"version":2,"state":"complete","people":["api-key:bob"],"generation":0}'],
+  ])('%s: reads as not fully known, and the run and its task still load', async (_kind, text) => {
+    const world = await start();
+    const { id, task } = await ran(world, 'writer', ALICE);
+    await world.storage.put(`${RECORDS}${id}`, new TextEncoder().encode(text));
+    expect(await world.bureau.contributorsOf(id)).toEqual(UNKNOWN);
+    expect(await world.bureau.tasks.get(id)).toMatchObject({ status: 'completed' });
+    expect(await world.bureau.contexts.get(task.contextId)).toBeDefined();
   });
 });
 

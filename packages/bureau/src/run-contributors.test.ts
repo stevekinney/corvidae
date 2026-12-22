@@ -274,6 +274,37 @@ describe('a workflow instance’s record', () => {
     expect(await answer(store, 'instance')).toEqual(known('alice', 'bob', 'carol'));
   });
 
+  it('holds both of two starts that took the instance for their own, in either order', async () => {
+    const { store } = open();
+    await store.beginPending('pending', ['alice']);
+    await store.beginPending('pending', ['dan']);
+    await store.complete('pending', async () => []);
+    expect(await answer(store, 'pending')).toEqual(known('alice', 'dan'));
+    await store.beginPending('pending', ['eve']);
+    expect(await answer(store, 'pending')).toEqual(known('alice', 'dan', 'eve'));
+  });
+
+  it('waits for a record still being written before it is read or inherited', async () => {
+    const { store } = open();
+    const people = Promise.withResolvers<readonly string[]>();
+    const begun = store.begin('parent', people.promise);
+    const child = store.begin('child', ['bob'], 'parent');
+    const read = store.contributorsOf('parent');
+    people.resolve(['alice']);
+    expect(await read).toEqual(known('alice'));
+    await Promise.all([begun, child]);
+    expect(await answer(store, 'child')).toEqual(known('alice', 'bob'));
+  });
+
+  it('keeps a run’s children known when recovery adds nobody to it', async () => {
+    const { store } = open();
+    await store.begin('parent', ['alice']);
+    await store.begin('child', ['bob'], 'parent');
+    await store.extend('parent', ['alice']);
+    await store.extend('parent', []);
+    expect(await answer(store, 'child')).toEqual(known('alice', 'bob'));
+  });
+
   it('is made by completion only for a run no start recorded', async () => {
     const { store } = open();
     await store.complete('fired', async () => ['alice']);
