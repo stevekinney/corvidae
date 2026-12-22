@@ -61,7 +61,11 @@
   .cinder-segmented-control-container[data-cinder-overflowing] {
     position: relative;
     inline-size: calc(100% + 2 * var(--_cinder-segmented-control-ring-room));
-    overflow: visible;
+    /* The strip is wider than this box by definition, and hidden is not enough to keep it out of
+       the page's scroll width (COR-3348). `clip` on the inline axis alone leaves the block axis
+       visible, and the ring room in the padding keeps the Select's focus ring inside the clip. */
+    overflow-x: clip;
+    overflow-y: visible;
   }
 
   .cinder-segmented-control[data-cinder-measuring] {
