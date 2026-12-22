@@ -659,7 +659,7 @@ export default definePlugin({
 
 ## Do work after Bureau starts
 
-`start` runs once, after Bureau has been built, with the host API and the same context `setup` received, `secrets` and `storage` included. It runs even when a secret is missing. A rejection marks the plugin with a `start-failed` problem and leaves its contributions registered.
+`start` runs once, after Bureau has been built, with a host API of its own and the same context `setup` received, `secrets` and `storage` included. It runs even when a secret is missing. A rejection marks the plugin with a `start-failed` problem and leaves its contributions registered. A schedule created through that host API before `start` settles records the deployment as its editor; one created through the context's `host`, which tools and callbacks hold, records none.
 
 ```ts
 import { definePlugin } from '@lostgradient/interborough-plugin';
