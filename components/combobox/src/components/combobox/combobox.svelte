@@ -888,13 +888,12 @@
     onmousedown={handlePanelMousedown}
   >
     {#if isPicker}
+      <label class="cinder-combobox__search-label" for="{id}-search">{searchPlaceholder}</label>
       <div class="cinder-combobox__search">
         <ComboboxSearch
           id="{id}-search"
           class="cinder-combobox__search-field"
           value={searchQuery}
-          placeholder={searchPlaceholder}
-          aria-label={searchPlaceholder}
           role="combobox"
           autocomplete="off"
           aria-autocomplete="list"

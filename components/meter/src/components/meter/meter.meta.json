@@ -18,5 +18,6 @@
   "related": ["progress", "statistic", "slider"],
   "a11y": {
     "pattern": "WAI-ARIA Meter"
-  }
+  },
+  "exampleOrder": ["basic", "custom-range", "segmented-thresholds", "segments", "sampled-level"]
 }

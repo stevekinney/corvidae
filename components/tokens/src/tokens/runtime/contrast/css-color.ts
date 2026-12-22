@@ -25,6 +25,10 @@ export type CssColorOptions = {
 
 const toOklch = converter('oklch');
 const MAX_DEPTH = 32;
+// Literal leaves do not depend on theme or the property map. Bound this shared cache because a
+// color search visits many distinct candidates, while its unchanged surfaces recur on every one.
+const MAX_LITERAL_COLORS = 256;
+const literalColors = new Map<string, CssColor>();
 
 const fail = (code: CssColorFailureCode, reason: string): CssColorResult => ({
   ok: false,
@@ -337,9 +341,20 @@ function evaluate(
   if (/\bfrom\b|\bvar\(|\bcalc\(|\bcolor-mix\(|\blight-dark\(/i.test(source)) {
     return fail('unsupported-syntax', `${value} uses syntax this evaluator does not support.`);
   }
-  const color = fromCulori(parse(source));
-  if (color === null) return fail('unsupported-syntax', `${value} is not a supported color.`);
-  return { ok: true, color };
+  let color = literalColors.get(source);
+  if (color === undefined) {
+    const parsed = fromCulori(parse(source));
+    if (parsed === null) return fail('unsupported-syntax', `${value} is not a supported color.`);
+    color = parsed;
+    if (literalColors.size >= MAX_LITERAL_COLORS)
+      literalColors.delete(literalColors.keys().next().value!);
+  } else {
+    // Keep frequently used surface literals when a search visits thousands of candidate colors.
+    literalColors.delete(source);
+  }
+  literalColors.set(source, color);
+  // The public result is mutable; a caller must not be able to alter the cached value.
+  return { ok: true, color: { ...color } };
 }
 
 /** Evaluate one CSS color value against a context's property map. */

@@ -11,7 +11,6 @@
     "./styles": "./src/styles/index.css",
     "./*/schema": "./.metadata/*/schema.json",
     "./*/variables": "./.metadata/*/variables.json",
-    "./*/examples": "./.metadata/*/examples.json",
     "./*/constraints": "./.metadata/*/constraints.json",
     "./_internal/*.ts": {
       "types": "./.types/src/_internal/*.d.ts",

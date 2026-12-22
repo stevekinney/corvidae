@@ -312,6 +312,7 @@
         {label}
         {labelVisible}
         {disabled}
+        size={effectiveSize}
         options={selectOptions}
         {...selectedValue === undefined ? {} : { value: selectedValue }}
         onValueChange={(next) => controller.toggle(next)}

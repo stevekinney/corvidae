@@ -6,8 +6,8 @@
  * and onto the portal container (Cinder's `Portal` appends to `document.body` by
  * default, and an element can opt in with `data-theme-preview-portal`). Every apply
  * REPLACES the whole variable map: anything this applier set before, and any other
- * inline `--cinder-*` property on a target, is removed first, so a reset or a frame
- * reload cannot leave a stale custom property behind.
+ * inline `--cinder-*` property absent from the new map, is removed, so a reset or a frame
+ * reload cannot leave a stale custom property behind. Unchanged values are left in place.
  *
  * The context (color mode and motion) is expressed as attributes the shipped Cinder
  * CSS already reads. The token VALUES a motion mode implies belong to the shared token
@@ -56,9 +56,17 @@ export class ThemePreviewApplier {
     // already switched, and the page showed colors neither mode has (UX audit C10).
     const still = this.#colorMode !== context.colorMode ? this.#holdTransitions() : null;
     this.#applyContext(context);
+    const next = new Map(properties.map(({ name, value }) => [name, value]));
     for (const target of this.targets()) {
-      this.#clear(target);
-      for (const { name, value } of properties) target.style.setProperty(name, value);
+      this.#removeAbsent(target, next);
+      for (const { name, value } of properties) {
+        if (
+          target.style.getPropertyValue(name) !== value ||
+          target.style.getPropertyPriority(name)
+        ) {
+          target.style.setProperty(name, value);
+        }
+      }
     }
     this.#applied = new Set(properties.map((property) => property.name));
     this.#colorMode = context.colorMode;
@@ -91,23 +99,30 @@ export class ThemePreviewApplier {
     this.apply(context, []);
   }
 
-  #clear(target: HTMLElement): void {
+  #removeAbsent(target: HTMLElement, next: ReadonlyMap<string, string>): void {
     const stale = new Set(this.#applied);
     for (let index = 0; index < target.style.length; index += 1) {
       const name = target.style.item(index);
       if (name.startsWith(PUBLIC_PREFIX)) stale.add(name);
     }
-    for (const name of stale) target.style.removeProperty(name);
+    for (const name of stale) {
+      if (!next.has(name)) target.style.removeProperty(name);
+    }
   }
 
   #applyContext(context: ThemePreviewContext): void {
     const root = this.#document.documentElement;
-    root.style.colorScheme = context.colorMode;
-    root.dataset['theme'] = context.colorMode;
-    root.dataset['cinderTheme'] = context.colorMode;
+    if (root.style.colorScheme !== context.colorMode) root.style.colorScheme = context.colorMode;
+    if (root.dataset['theme'] !== context.colorMode) root.dataset['theme'] = context.colorMode;
+    if (root.dataset['cinderTheme'] !== context.colorMode)
+      root.dataset['cinderTheme'] = context.colorMode;
     // `default` pins full motion even under an operating-system reduced-motion preference, so a
     // context means the same thing on every machine; both reduced contexts opt in explicitly.
-    root.dataset['reducedMotion'] = context.motion === 'default' ? 'off' : 'on';
-    root.setAttribute(MOTION_CONTEXT_ATTRIBUTE, context.motion);
+    const reducedMotion = context.motion === 'default' ? 'off' : 'on';
+    if (root.dataset['reducedMotion'] !== reducedMotion)
+      root.dataset['reducedMotion'] = reducedMotion;
+    if (root.getAttribute(MOTION_CONTEXT_ATTRIBUTE) !== context.motion) {
+      root.setAttribute(MOTION_CONTEXT_ATTRIBUTE, context.motion);
+    }
   }
 }

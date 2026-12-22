@@ -20,6 +20,8 @@ import { z } from 'zod';
 
 import { TOKEN_REGISTRY } from '@lostgradient/cinder/tokens/registry';
 import { CINDER_BASE, evaluateThemeProperties } from '@lostgradient/cinder/tokens/runtime';
+import { buildGuidance } from '@lostgradient/component-tooling/scripts/generate-guidance.ts';
+import { readDecisionsLedger } from '@lostgradient/component-tooling/scripts/lib/decisions-ledger.ts';
 
 import {
   ComponentKnowledge,
@@ -30,7 +32,6 @@ import {
   COMPONENT_SOURCES,
   componentKnowledge,
   DECISION_COMPONENTS,
-  DECISIONS_LEDGER,
 } from './component-packages.ts';
 import { decisionMappingProblems, decisionsLedgerSchema } from './decision-knowledge.ts';
 import {
@@ -71,8 +72,13 @@ export type WriteKnowledgeAssetsOptions = {
   readonly guidanceDocuments?: GuidanceDocuments;
 };
 
-/** The core export that carries the authored guidance, which core's `metadata` task writes. */
-const GUIDANCE_SPECIFIER = '@lostgradient/cinder/guidance';
+const REPOSITORY_ROOT = join(import.meta.dir, '../../../..');
+const CORE_ROOT = join(REPOSITORY_ROOT, 'components/core');
+
+/** Read the ledger at build time, so a build after a save sees the saved decisions. */
+export function readDecisionSource(repositoryRoot = REPOSITORY_ROOT) {
+  return decisionsLedgerSchema.parse(readDecisionsLedger(repositoryRoot));
+}
 
 /** What `./guidance` holds: each authored document's text, and each archetype page by file name. */
 const guidanceSourcesSchema = z.object({
@@ -87,14 +93,15 @@ const guidanceSourcesSchema = z.object({
     .refine((pages) => Object.keys(pages).length > 0, 'holds no page archetype'),
 });
 
-/** The authored guidance documents and archetype pages, read through core's `./guidance` export. */
-async function readGuidanceSources(): Promise<z.infer<typeof guidanceSourcesSchema>> {
+/** Project a fresh snapshot directly from the authored guidance sources. */
+async function readGuidanceSources(
+  packageRoot = CORE_ROOT,
+): Promise<z.infer<typeof guidanceSourcesSchema>> {
   try {
-    const text = await readFile(fileURLToPath(import.meta.resolve(GUIDANCE_SPECIFIER)), 'utf8');
-    return guidanceSourcesSchema.parse(JSON.parse(text));
+    return guidanceSourcesSchema.parse(buildGuidance(packageRoot));
   } catch (error) {
     throw new Error(
-      `Cannot read ${GUIDANCE_SPECIFIER}, which the guidance topics are projected from (\`bunx turbo run metadata --filter=@lostgradient/cinder\` writes it): ${
+      `Cannot read the authored Cinder guidance: ${
         error instanceof Error ? error.message : String(error)
       }`,
       { cause: error },
@@ -103,14 +110,14 @@ async function readGuidanceSources(): Promise<z.infer<typeof guidanceSourcesSche
 }
 
 /** The authored guidance documents, by name. */
-export async function readGuidanceDocuments(): Promise<GuidanceDocuments> {
-  const { documents } = await readGuidanceSources();
+export async function readGuidanceDocuments(packageRoot?: string): Promise<GuidanceDocuments> {
+  const { documents } = await readGuidanceSources(packageRoot);
   return documents;
 }
 
 /** The page archetype pages, by file name, so a page Cinder adds is read with no list here. */
-export async function readArchetypeSources(): Promise<ArchetypeSources> {
-  const { archetypes } = await readGuidanceSources();
+export async function readArchetypeSources(packageRoot?: string): Promise<ArchetypeSources> {
+  const { archetypes } = await readGuidanceSources(packageRoot);
   return archetypes;
 }
 
@@ -283,7 +290,7 @@ export async function writeKnowledgeAssets(
   // reaches no component or a row that reaches nothing.
   if (options.sources === undefined) {
     const problems = decisionMappingProblems(
-      decisionsLedgerSchema.parse(DECISIONS_LEDGER),
+      readDecisionSource(),
       DECISION_COMPONENTS,
       new Set(knowledge.components.map((component) => component.id)),
     );
@@ -329,10 +336,11 @@ export async function writeKnowledgeAssets(
 
   // The guidance is projected from the authored documents and the tokens from the corpus, so the
   // served text is never written in the server.
+  const guidanceSources = await readGuidanceSources();
   const guidance = projectGuidance(
-    options.guidanceDocuments ?? (await readGuidanceDocuments()),
+    options.guidanceDocuments ?? guidanceSources.documents,
     knowledge,
-    await readArchetypeSources(),
+    guidanceSources.archetypes,
   );
   await writeJson(
     outputDirectory,

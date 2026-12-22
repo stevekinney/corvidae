@@ -10,24 +10,25 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, sep } from 'node:path';
 
-import { analyzeComponent } from './analyze.ts';
 import { examplePath } from './component-sources.ts';
 import {
   assertUniqueComponentSlugs,
   discoverAll,
   discoverComponentDefinitions,
-  discoverComponentFilePaths,
   discoverComponents,
   discoverExamples,
   discoverSidebarComponents,
   invalidateDiscoveryCache,
+  refreshedComponentDefinitions,
 } from './discover.ts';
+import { readPreparedComponentFacts } from './prepared-component-facts.ts';
 import {
   SYNTHETIC_COMPONENT_NAMES,
   SYNTHETIC_COMPONENTS,
   useSyntheticSources,
+  withSourceFiles,
   type SyntheticSources,
 } from './synthetic-component-sources.test-support.ts';
 
@@ -177,13 +178,34 @@ describe('discoverSidebarComponents', () => {
 // Shared file-path scan
 //
 // `discoverComponentFilePaths` is the single source of truth backing both
-// `discoverComponents` (kebab names) and `analyzeAll` (file reads). These
-// tests pin that the three views agree, so the two callers cannot drift apart.
+// discovery and the prepared component view. These tests keep the views aligned.
 // ---------------------------------------------------------------------------
 
-describe('discoverComponentFilePaths', () => {
+describe('component file discovery', () => {
+  it('stages additions and removals after an unnamed edit while keeping the current inventory intact', async () => {
+    const current = await discoverComponentDefinitions();
+    const change = { paths: new Set<string>(), unknown: true };
+    const added = await withSourceFiles(
+      synthetic.cinder,
+      { 'added/added.svelte': '<p>New</p>' },
+      () => refreshedComponentDefinitions(current, change, new Map()),
+    );
+    expect(added.map(({ name }) => name)).toContain('added');
+    expect(await discoverComponentDefinitions()).toBe(current);
+    const removed = await refreshedComponentDefinitions(added, change, new Map());
+    expect(removed).toEqual(current);
+  });
+
+  async function coreFilePaths(): Promise<string[]> {
+    invalidateDiscoveryCache();
+    const definitions = await discoverComponentDefinitions();
+    return definitions
+      .map((component) => component.filePath)
+      .filter((path) => path.startsWith(synthetic.cinder.componentsRoot + sep));
+  }
+
   it('returns absolute .svelte file paths', async () => {
-    const filePaths = await discoverComponentFilePaths(synthetic.cinder.componentsRoot);
+    const filePaths = await coreFilePaths();
     expect(filePaths.length).toBeGreaterThan(0);
     for (const filePath of filePaths) {
       expect(filePath.startsWith('/')).toBe(true);
@@ -192,7 +214,7 @@ describe('discoverComponentFilePaths', () => {
   });
 
   it('yields the exact same name set as package-aware discovery', async () => {
-    const filePaths = await discoverComponentFilePaths(synthetic.cinder.componentsRoot);
+    const filePaths = await coreFilePaths();
     const namesFromPaths = [...new Set(filePaths.map((p) => basename(p, '.svelte')))].toSorted();
     const definitions = await discoverComponentDefinitions();
     const ownComponents = definitions
@@ -201,6 +223,7 @@ describe('discoverComponentFilePaths', () => {
           component.source.id === 'cinder' && component.filePath.startsWith(synthetic.coreRoot),
       )
       .map((component) => component.name);
+    expect(namesFromPaths).toEqual([...SYNTHETIC_COMPONENTS.cinder]);
     expect(namesFromPaths).toEqual(ownComponents);
   });
 
@@ -210,7 +233,7 @@ describe('discoverComponentFilePaths', () => {
       mkdirSync(join(componentsRoot, name), { recursive: true });
       writeFileSync(join(componentsRoot, name, `${name}.svelte`), '<div></div>\n');
     }
-    const filePaths = await discoverComponentFilePaths(componentsRoot);
+    const filePaths = await coreFilePaths();
     expect(filePaths.length).toBeGreaterThan(0);
     for (const filePath of filePaths) {
       expect(basename(filePath).startsWith('_')).toBe(false);
@@ -222,17 +245,13 @@ describe('discoverComponentFilePaths', () => {
     const componentsRoot = synthetic.cinder.componentsRoot;
     mkdirSync(join(componentsRoot, 'stray'), { recursive: true });
     writeFileSync(join(componentsRoot, 'stray', 'other.svelte'), '<div></div>\n');
-    const filePaths = await discoverComponentFilePaths(componentsRoot);
+    const filePaths = await coreFilePaths();
     expect(filePaths.map((path) => basename(path, '.svelte'))).not.toContain('stray');
   });
 
   it('matches the component set the analyzer resolves across packages', async () => {
     const definitions = await discoverComponentDefinitions();
-    const manifests = await Promise.all(
-      definitions.map((definition) =>
-        analyzeComponent(definition.filePath, { importPath: definition.importPath }),
-      ),
-    );
+    const manifests = await readPreparedComponentFacts(definitions);
     const fromAnalyze = manifests.map((m) => m.kebabName).toSorted();
     const fromDiscover = await discoverComponents();
     expect(fromAnalyze).toEqual(fromDiscover);

@@ -56,7 +56,7 @@
 </script>
 
 {#if controller.ready && controller.draftValues.size > 0}
-  <span data-testid="draft-ready" hidden></span>
+  <span data-testid="draft-ready" data-draft-revision={controller.draft?.revision} hidden></span>
 {/if}
 
 {#if visible}

@@ -96,7 +96,7 @@ export { setTreeContextRaw as setTreeContext };
  */
 export const getTreeContext: () => TreeContext = getTreeContextStrict;
 
-const [getTreeItemParentContextStrict, setTreeItemParentContextRaw] =
+const [getTreeItemParentContextStrict, setTreeItemParentContextRaw, hasTreeItemParentContext] =
   createContext<TreeItemParentContext>();
 
 export { setTreeItemParentContextRaw as setTreeItemParentContext };
@@ -107,4 +107,5 @@ export { setTreeItemParentContextRaw as setTreeItemParentContext };
  */
 export const tryGetTreeItemParentContext: () => TreeItemParentContext | undefined = optionalContext(
   getTreeItemParentContextStrict,
+  hasTreeItemParentContext,
 );

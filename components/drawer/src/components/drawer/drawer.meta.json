@@ -15,7 +15,17 @@
     {
       "reason": "Interrupting the user for a focused decision — use modal so the surface is centered and task-scoped."
     },
-    { "reason": "Anchoring a small surface to a trigger — use popover instead." }
+    {
+      "reason": "Anchoring a small surface to a trigger — use popover instead."
+    }
   ],
-  "related": ["modal", "popover"]
+  "related": ["modal", "popover"],
+  "exampleOrder": [
+    "review-details",
+    "basic",
+    "bottom-sheet",
+    "detents",
+    "overflowing",
+    "title-snippet"
+  ]
 }

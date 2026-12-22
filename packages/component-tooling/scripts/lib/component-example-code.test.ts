@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { validateExamplePairing } from '../check-component-examples.ts';
-import { exampleCodeFromSource, syncExampleCode } from './component-example-code.ts';
+import {
+  exampleCodeFromSource,
+  readExecutableExamples,
+  syncExampleCode,
+} from './component-example-code.ts';
 
 const MODULE_BLOCK = `<script lang="ts" module>
   export const title = 'Basic';
@@ -42,6 +46,65 @@ function component(files: Record<string, string>, entries: Array<Record<string, 
 describe('exampleCodeFromSource', () => {
   it('drops the module block and keeps the consumer-facing source', () => {
     expect(exampleCodeFromSource(MODULE_BLOCK + BODY, 'badge/basic')).toBe(BODY);
+  });
+});
+
+describe('readExecutableExamples', () => {
+  it('tracks additions, renames and removal of the last scenario and validates order', () => {
+    const directory = component({ basic: MODULE_BLOCK + BODY }, []);
+    const metadataPath = join(directory, 'badge.meta.json');
+    const metadata = JSON.parse(
+      readFileSync(
+        `${import.meta.dir}/../../../../components/badge/src/components/badge/badge.meta.json`,
+        'utf8',
+      ),
+    );
+    writeFileSync(metadataPath, JSON.stringify(metadata));
+    const read = () => readExecutableExamples(directory, 'badge', '@lostgradient/cinder', 'schema');
+    expect(read()?.examples.map((entry) => entry.id)).toEqual(['basic']);
+    writeFileSync(
+      join(directory, 'examples', 'basic.example.svelte'),
+      MODULE_BLOCK.replace(
+        '  export const title',
+        "  // export const title = 'Ignored';\n  export const title",
+      ) + BODY,
+    );
+    expect(read()?.examples[0]?.title).toBe('Basic');
+    writeFileSync(
+      join(directory, 'examples', 'basic.example.svelte'),
+      MODULE_BLOCK.replace("title = 'Basic'", "title = 'Updated'") + BODY,
+    );
+    expect(read()?.examples[0]?.title).toBe('Updated');
+    writeFileSync(join(directory, 'examples', 'basic.example.svelte'), BODY);
+    expect(read).toThrow('module script');
+    writeFileSync(
+      join(directory, 'examples', 'basic.example.svelte'),
+      MODULE_BLOCK.replace("title = 'Basic';", "title = 'Basic' + ' extra';") + BODY,
+    );
+    expect(read).toThrow('static string literal');
+    writeFileSync(
+      join(directory, 'examples', 'basic.example.svelte'),
+      MODULE_BLOCK.replace('</script>', '  export let featured = true;\n</script>') + BODY,
+    );
+    expect(read).toThrow('featured');
+    writeFileSync(join(directory, 'examples', 'basic.example.svelte'), MODULE_BLOCK + BODY);
+    writeFileSync(join(directory, 'examples', 'new.example.svelte'), MODULE_BLOCK + BODY);
+    expect(read()?.examples.map((entry) => entry.id)).toEqual(['basic', 'new']);
+    metadata.exampleOrder = ['new', 'basic'];
+    writeFileSync(metadataPath, JSON.stringify(metadata));
+    expect(read()?.examples.map((entry) => entry.id)).toEqual(['new', 'basic']);
+    metadata.exampleOrder = ['new', 'new'];
+    writeFileSync(metadataPath, JSON.stringify(metadata));
+    expect(read).toThrow('exampleOrder');
+    metadata.exampleOrder = ['new', 'basic'];
+    writeFileSync(metadataPath, JSON.stringify(metadata));
+    rmSync(join(directory, 'examples', 'basic.example.svelte'));
+    expect(read).toThrow('exampleOrder');
+    delete metadata.exampleOrder;
+    writeFileSync(metadataPath, JSON.stringify(metadata));
+    expect(read()?.examples.map((entry) => entry.id)).toEqual(['new']);
+    rmSync(join(directory, 'examples', 'new.example.svelte'));
+    expect(read()).toBeUndefined();
   });
 });
 

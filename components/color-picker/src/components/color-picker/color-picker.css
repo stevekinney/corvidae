@@ -303,7 +303,9 @@
      inside its column instead of being cut off, so what is copied can always be read. */
   .cinder-color-picker .cinder-color-picker__format .cinder-copy-button__icon {
     flex-shrink: 0;
-    margin-block-start: calc((var(--_cinder-color-picker-row-height) - var(--cinder-space-4)) / 2);
+    margin-block-start: calc(
+      (max(var(--_cinder-color-picker-row-height), 1lh) - var(--cinder-space-4)) / 2
+    );
   }
 
   .cinder-color-picker .cinder-color-picker__format .cinder-copy-button__words {

@@ -31,23 +31,22 @@ export function resolveRegistryPath(componentDirectory: string): string {
 export async function readCorpusVariables(
   componentDirectory: string,
   componentName: string,
+  registryOverride?: unknown,
 ): Promise<Set<string>> {
   const registryPath = resolveRegistryPath(componentDirectory);
-  let registryPromise = registryCache.get(registryPath);
-  if (!registryPromise) {
+  let registryPromise =
+    registryOverride === undefined ? registryCache.get(registryPath) : undefined;
+  if (registryOverride === undefined && !registryPromise) {
     registryPromise = (async () => {
       const registryFile = Bun.file(registryPath);
       if (!(await registryFile.exists())) return [];
       const parsed: unknown = JSON.parse(await registryFile.text());
-      if (typeof parsed !== 'object' || parsed === null || !('entries' in parsed)) return [];
-      if (!Array.isArray(parsed.entries)) return [];
-      return parsed.entries.filter(
-        (entry): entry is RegistryEntry => typeof entry === 'object' && entry !== null,
-      );
+      return registryEntries(parsed);
     })();
     registryCache.set(registryPath, registryPromise);
   }
-  const entries = await registryPromise;
+  const entries =
+    registryOverride === undefined ? await registryPromise! : registryEntries(registryOverride);
   return new Set(
     entries
       .filter((entry) => entry.component === componentName && entry.public === true)
@@ -56,6 +55,19 @@ export async function readCorpusVariables(
         (property): property is string =>
           typeof property === 'string' && property.startsWith(PREFIX),
       ),
+  );
+}
+
+function registryEntries(value: unknown): RegistryEntry[] {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('entries' in value) ||
+    !Array.isArray(value.entries)
+  )
+    return [];
+  return value.entries.filter(
+    (entry): entry is RegistryEntry => typeof entry === 'object' && entry !== null,
   );
 }
 
@@ -69,6 +81,8 @@ export interface GenerateVariablesOptions {
   componentDirectory: string;
   /** The component's directory name (used to derive sibling .css files). */
   componentName: string;
+  /** An in-memory registry produced with the source currently being refreshed. */
+  registry?: unknown;
 }
 
 /**
@@ -85,7 +99,11 @@ export async function generateVariablesForComponent(
   const entries = await readdir(componentDirectory);
   const cssFiles = entries.filter((name) => name.endsWith('.css')).toSorted();
 
-  const collected = await readCorpusVariables(componentDirectory, options.componentName);
+  const collected = await readCorpusVariables(
+    componentDirectory,
+    options.componentName,
+    options.registry,
+  );
 
   for (const cssFile of cssFiles) {
     const filePath = join(componentDirectory, cssFile);

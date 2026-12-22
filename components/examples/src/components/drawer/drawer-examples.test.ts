@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 // COR-2443 AC2: the detent bottom sheet COR-2322 shipped has a documented example, and the
 // playground shows it from a file of the same name.
 const examples = (await Bun.file(
-  new URL('../../../../drawer/src/components/drawer/drawer.examples.json', import.meta.url),
+  new URL('../../../../core/.metadata/drawer/examples.json', import.meta.url),
 ).json()) as {
   examples: { id: string; code: string }[];
 };

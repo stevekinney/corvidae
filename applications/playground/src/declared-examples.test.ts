@@ -36,7 +36,7 @@ describe('declared examples', () => {
     it(`${component} has a playground example for every id its examples.json declares`, () => {
       const artifact = JSON.parse(
         readFileSync(
-          join(CINDER_COMPONENT_SOURCE.componentDirectory(component), `${component}.examples.json`),
+          join(CINDER_COMPONENT_SOURCE.packageRoot, '.metadata', component, 'examples.json'),
           'utf8',
         ),
       ) as { examples: { id: string }[] };

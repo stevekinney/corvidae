@@ -16,11 +16,11 @@ import { DECISIONS_LEDGER_PATH, readDecisionsLedger } from './lib/decisions-ledg
 import { decisionsMetadataPath } from './lib/metadata-files.ts';
 
 /** Write the ledger of the repository that holds the package at `packageRoot` to its `.metadata/`. */
-export async function writeDecisionsMetadata(packageRoot: string): Promise<void> {
+export async function writeDecisionsMetadata(
+  packageRoot: string,
+  output = decisionsMetadataPath(packageRoot),
+): Promise<void> {
   const repositoryRoot = resolve(packageRoot, '..', '..');
   readDecisionsLedger(repositoryRoot);
-  await Bun.write(
-    decisionsMetadataPath(packageRoot),
-    readFileSync(join(repositoryRoot, DECISIONS_LEDGER_PATH), 'utf8'),
-  );
+  await Bun.write(output, readFileSync(join(repositoryRoot, DECISIONS_LEDGER_PATH), 'utf8'));
 }

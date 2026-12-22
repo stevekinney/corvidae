@@ -67,7 +67,16 @@ afterEach(() => {
 });
 
 describe('createExampleMountHelpers().mountScenario', () => {
-  it('mounts a registered scenario and records nothing in mountErrors on success', () => {
+  it('does not mount a registered scenario disposed before its queued mount', async () => {
+    (window as CinderWindow).__CINDER_SCENARIOS__ = { basic: Probe };
+    const element = document.createElement('div');
+    document.body.appendChild(element);
+    const cleanup = createExampleMountHelpers({ mountErrors: {} }).mountScenario('basic')(element);
+    cleanup();
+    await Promise.resolve();
+    expect(mountCount()).toBe(0);
+  });
+  it('mounts a registered scenario and records nothing in mountErrors on success', async () => {
     (window as CinderWindow).__CINDER_SCENARIOS__ = { basic: Probe };
     const mountErrors: Record<string, MountErrorDetail | undefined> = {};
     const { mountScenario } = createExampleMountHelpers({ mountErrors });
@@ -77,6 +86,7 @@ describe('createExampleMountHelpers().mountScenario', () => {
     document.body.appendChild(element);
 
     const cleanup = mountScenario('basic')(element);
+    await Promise.resolve();
     flushSync();
 
     expect(mountCount()).toBe(1);
@@ -86,7 +96,7 @@ describe('createExampleMountHelpers().mountScenario', () => {
     cleanup();
   });
 
-  it('atomically replaces an independently server-rendered overview fragment', () => {
+  it('atomically replaces an independently server-rendered overview fragment', async () => {
     (window as CinderWindow).__CINDER_SCENARIOS__ = { basic: Probe };
     const { mountScenario } = createExampleMountHelpers({ mountErrors: {} });
     const element = document.createElement('div');
@@ -96,6 +106,7 @@ describe('createExampleMountHelpers().mountScenario', () => {
     document.body.appendChild(element);
 
     const cleanup = mountScenario('basic')(element);
+    await Promise.resolve();
     flushSync();
 
     expect(element.querySelector('[data-server-fragment]')).toBeNull();
@@ -103,7 +114,7 @@ describe('createExampleMountHelpers().mountScenario', () => {
     cleanup();
   });
 
-  it('restores focus to the corresponding control after replacing the server fragment', () => {
+  it('restores focus to the corresponding control after replacing the server fragment', async () => {
     (window as CinderWindow).__CINDER_SCENARIOS__ = { basic: Probe };
     const { mountScenario } = createExampleMountHelpers({ mountErrors: {} });
     const element = document.createElement('div');
@@ -116,6 +127,7 @@ describe('createExampleMountHelpers().mountScenario', () => {
     expect(document.activeElement).toBe(serverButton);
 
     const cleanup = mountScenario('basic')(element);
+    await Promise.resolve();
     flushSync();
 
     const hydratedButton = element.querySelector('button');
@@ -124,7 +136,7 @@ describe('createExampleMountHelpers().mountScenario', () => {
     cleanup();
   });
 
-  it("records a MountErrorDetail under the mounted element's id when the registered scenario throws", () => {
+  it("records a MountErrorDetail under the mounted element's id when the registered scenario throws", async () => {
     const Throwing = function ThrowingComponent() {
       throw new Error('boom');
     };
@@ -137,6 +149,7 @@ describe('createExampleMountHelpers().mountScenario', () => {
     document.body.appendChild(element);
 
     mountScenario('broken')(element);
+    await Promise.resolve();
 
     expect(mountErrors['example-mount-broken']?.message).toContain('boom');
   });
@@ -184,7 +197,7 @@ describe('createExampleMountHelpers().mountScenario', () => {
     expect(unmountCount()).toBe(0);
   });
 
-  it('unmounts a successfully mounted app exactly once', () => {
+  it('unmounts a successfully mounted app exactly once', async () => {
     (window as CinderWindow).__CINDER_SCENARIOS__ = { basic: Probe };
     const mountErrors: Record<string, MountErrorDetail | undefined> = {};
     const { mountScenario } = createExampleMountHelpers({ mountErrors });
@@ -194,6 +207,7 @@ describe('createExampleMountHelpers().mountScenario', () => {
     document.body.appendChild(element);
 
     const cleanup = mountScenario('basic')(element);
+    await Promise.resolve();
     flushSync();
     cleanup();
 
@@ -327,6 +341,7 @@ describe('createExampleMountHelpers().mountScenario', () => {
     const cleanup = mountScenario('basic')(element);
 
     expect(mountCountsAtSettlement).toEqual([]);
+    await Promise.resolve();
     await tick();
     expect(mountCountsAtSettlement).toEqual([1]);
     expect(element.getAttribute('data-example-preview-ready')).toBe('');
@@ -342,6 +357,7 @@ describe('createExampleMountHelpers().mountScenario', () => {
     document.body.appendChild(element);
 
     const cleanup = mountScenario('basic')(element);
+    await Promise.resolve();
     flushSync();
     const pending = document.createElement('div');
     pending.setAttribute('data-state', 'pending');

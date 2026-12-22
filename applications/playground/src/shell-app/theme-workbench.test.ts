@@ -95,7 +95,17 @@ describe('the workbench shell', () => {
     expect(byTestId('back-to-components')?.getAttribute('href')).toBe('/');
     // A document navigation: a client-side one paints the next page before its stylesheet.
     expect(byTestId('back-to-components')?.hasAttribute('data-velveteen-reload')).toBe(true);
-    // A phone reaches the same way back through the menu, which renders its items once open.
+    expect(byTestId('open-checks')?.textContent?.trim()).toBe('Checks');
+    const exportButton = [...bar!.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Export',
+    );
+    expect(exportButton?.hasAttribute('disabled')).toBe(true);
+  });
+
+  test('the phone menu links back to a fully styled components document', async () => {
+    setViewport(390);
+    await render();
+    const bar = target.querySelector('header[aria-label="Theme builder toolbar"]');
     bar!.querySelector<HTMLButtonElement>('button[aria-label="More actions"]')!.click();
     flushSync();
     await tick();
@@ -103,11 +113,7 @@ describe('the workbench shell', () => {
       (item) => item.textContent?.trim() === 'Back to the components',
     );
     expect(inMenu?.hasAttribute('data-velveteen-reload')).toBe(true);
-    expect(byTestId('open-checks')?.textContent?.trim()).toBe('Checks');
-    const exportButton = [...bar!.querySelectorAll('button')].find(
-      (button) => button.textContent?.trim() === 'Export',
-    );
-    expect(exportButton?.hasAttribute('disabled')).toBe(true);
+    expect(inMenu?.getAttribute('href')).toBe('/');
   });
 
   test('keeps the reading order: app bar, token list, preview, inspector', async () => {

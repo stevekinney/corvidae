@@ -12,7 +12,18 @@
     {
       "reason": "Collecting a long form of many fields or sections: compose a modal instead. One or two labelled controls fit in options."
     },
-    { "reason": "Announcing a non-blocking result — use toast-region or banner." }
+    {
+      "reason": "Announcing a non-blocking result — use toast-region or banner."
+    }
   ],
-  "related": ["modal", "alert-dialog", "drawer"]
+  "related": ["modal", "alert-dialog", "drawer"],
+  "exampleOrder": [
+    "basic",
+    "delete-account",
+    "restart-now",
+    "options",
+    "in-flight-and-failed",
+    "pending",
+    "error-action"
+  ]
 }

@@ -15,7 +15,9 @@
  * effective inherited types, including `$extends` group references, so valid
  * lossless source documents do not need authored discriminator properties.
  */
+import { ownEntry } from '../../_internal/own-entry.ts';
 import validateFormat from './format-validator.generated.js';
+import { hasGroupExtension } from './resolve-shared.ts';
 import { mergeAndExpandExtends } from './resolve.ts';
 import validateResolver from './resolver-validator.generated.js';
 import {
@@ -97,33 +99,28 @@ function isTokenType(value: unknown): value is string {
   return typeof value === 'string' && TOKEN_TYPES.some((type) => type === value);
 }
 
-/**
- * Adds effective ancestor types to a validation-only copy of a token document.
- * The DTCG schema discriminates token values using each token's own `$type`,
- * while the format allows a token to inherit that type from its nearest group.
- * Keeping this projection private preserves authored source and its metadata.
- */
-type ProjectionIndex = {
-  groups: Map<string, Record<string, unknown>>;
-  tokenTypes: Map<string, string>;
-};
-
 function isTokenNode(value: Record<string, unknown>): boolean {
   return '$value' in value || '$ref' in value;
 }
 
-function collectProjectionMetadata(value: unknown, path: string, index: ProjectionIndex): void {
-  if (!isJsonSchemaDocument(value)) return;
-  if (isTokenNode(value)) {
-    if (isTokenType(value['$type'])) index.tokenTypes.set(path, value['$type']);
-    return;
+type Layers = readonly Record<string, unknown>[];
+
+/** Follow just the authored branch. Crossing a token/group boundary replaces the earlier
+ * subtree, whereas two groups or two tokens inherit an omitted type from the earlier layer. */
+function childLayers(layers: Layers, key: string): Layers {
+  const children: Record<string, unknown>[] = [];
+  for (const layer of layers) {
+    if (!Object.hasOwn(layer, key)) continue;
+    const child = ownEntry(layer, key);
+    if (!isJsonSchemaDocument(child)) {
+      children.length = 0;
+      continue;
+    }
+    const previous = children.at(-1);
+    if (previous && isTokenNode(previous) !== isTokenNode(child)) children.length = 0;
+    children.push(child);
   }
-  index.groups.set(path, value);
-  for (const [name, child] of Object.entries(value)) {
-    if (name === '$root') collectProjectionMetadata(child, path, index);
-    else if (!name.startsWith('$'))
-      collectProjectionMetadata(child, path ? `${path}.${name}` : name, index);
-  }
+  return children;
 }
 
 export function assertSafeExtensionMetadata(value: unknown, path: string, source: string): void {
@@ -155,7 +152,7 @@ function projectTokenDocumentForValidation(
   source = '$',
   sourceByDocument?: ReadonlyMap<object, string>,
 ): unknown {
-  const index: ProjectionIndex = { groups: new Map(), tokenTypes: new Map() };
+  let layers: Layers = [];
   if (isTokenDocument(value)) {
     assertSafeExtensionMetadata(value, '', source);
     const contextDocuments = lookupDocuments.filter(isTokenDocument);
@@ -172,15 +169,20 @@ function projectTokenDocumentForValidation(
       // source. Later ordinary overrides must not change how an earlier value
       // is validated. The complete context remains the lookup scope so a
       // source may refer forward through `$extends`.
-      const orderedPrefix =
+      const documents =
         candidatePosition >= 0 ? contextDocuments.slice(0, candidatePosition + 1) : [value];
-      const documents = orderedPrefix.length > 0 ? orderedPrefix : [value];
-      const expanded = mergeAndExpandExtends(
-        documents,
-        contextDocuments.length > 0 ? contextDocuments : documents,
-        sourceByDocument,
-      );
-      collectProjectionMetadata(expanded, '', index);
+      const lookup = contextDocuments.length > 0 ? contextDocuments : documents;
+      // Only extensions need a materialized lookup tree. For ordinary prefixes the
+      // schema needs the nearest type at each authored node, never other tokens' values.
+      if (candidatePosition >= 0 && !documents.some(hasGroupExtension)) {
+        // Lookup failures must surface even if no inheritance needs source locations.
+        if (sourceByDocument) {
+          for (const document of new Set(lookup)) sourceByDocument.get(document);
+        }
+        layers = documents;
+      } else {
+        layers = [mergeAndExpandExtends(documents, lookup, sourceByDocument)];
+      }
     } catch (error) {
       // A failed composition cannot be replaced with raw groups: a later
       // partial group would hide inherited extension edges and their cycles.
@@ -195,13 +197,12 @@ function projectTokenDocumentForValidation(
       throw error;
     }
   }
-  function project(node: unknown, path: string, inheritedType?: string): unknown {
-    if (Array.isArray(node)) return node.map((entry) => entry);
+  function project(node: unknown, stack: Layers, inheritedType?: string): unknown {
+    if (Array.isArray(node)) return node.slice();
     if (!isJsonSchemaDocument(node)) return node;
     const token = isTokenNode(node);
-    const tokenType = token ? index.tokenTypes.get(path) : undefined;
-    const ownType = token ? undefined : index.groups.get(path)?.['$type'];
-    const groupType = isTokenType(ownType) ? ownType : inheritedType;
+    const ownType = stack.findLast((layer) => layer['$type'] !== undefined)?.['$type'];
+    const effectiveType = isTokenType(ownType) ? ownType : inheritedType;
     const projected: Record<string, unknown> = {};
     const defineProjectedProperty = (key: string, entry: unknown): void => {
       Object.defineProperty(projected, key, {
@@ -212,20 +213,18 @@ function projectTokenDocumentForValidation(
       });
     };
     for (const [key, entry] of Object.entries(node)) {
-      if (key === '$root' && isJsonSchemaDocument(entry))
-        defineProjectedProperty(key, project(entry, path, groupType));
-      else if (!key.startsWith('$') && !token)
-        defineProjectedProperty(key, project(entry, path ? `${path}.${key}` : key, groupType));
+      if ((key === '$root' && isJsonSchemaDocument(entry)) || (!key.startsWith('$') && !token))
+        defineProjectedProperty(key, project(entry, childLayers(stack, key), effectiveType));
       else defineProjectedProperty(key, entry);
     }
     // `$ref` has no value discriminator. Leaving it untouched ensures that
     // unresolved or cyclic aliases cannot gain acceptance through the copy.
-    if (token && '$value' in node && node['$type'] === undefined && (tokenType ?? groupType))
-      defineProjectedProperty('$type', tokenType ?? groupType);
+    if (token && '$value' in node && node['$type'] === undefined && effectiveType)
+      defineProjectedProperty('$type', effectiveType);
     return projected;
   }
 
-  return project(value, '');
+  return project(value, layers);
 }
 
 function runSchemaValidation(

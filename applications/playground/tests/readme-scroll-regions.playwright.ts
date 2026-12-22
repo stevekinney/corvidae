@@ -10,6 +10,7 @@
  * workspace table widened the whole page at 390px. Each table now scrolls in its own focusable
  * region (`src/readme-tables.ts`).
  */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -49,6 +50,32 @@ test('the landing README fits a phone and its tables scroll in a focusable regio
     ).length,
   }));
 
+  const paths = page.locator('.readme-content td:first-child > code').filter({ hasText: '/' });
+  await expect(paths.first()).toBeVisible();
+  for (const width of [390, 375, 320]) {
+    await resizeAndSettle(page, { width, height: 844 });
+    const overflow = await page
+      .locator('.readme-table-scroll')
+      .evaluateAll((regions) =>
+        regions
+          .filter((region) => region.scrollWidth > region.clientWidth)
+          .map((region) => region.getAttribute('aria-label')),
+      );
+    expect(overflow, `Table columns at ${width}px`).toEqual([]);
+  }
+  const brokenSegments = await paths.evaluateAll((elements) =>
+    elements
+      .filter((element) => {
+        const text = element.lastChild;
+        if (!(text instanceof Text)) return true;
+        const range = document.createRange();
+        range.setStart(text, text.data.lastIndexOf('/') + 1);
+        range.setEnd(text, text.length);
+        return range.getClientRects().length > 1;
+      })
+      .map((element) => element.textContent),
+  );
+  expect(brokenSegments).toEqual([]);
   expect(layout.unwrappedTables).toBe(0);
   expect(layout.documentWidth).toBeLessThanOrEqual(layout.viewportWidth);
 });

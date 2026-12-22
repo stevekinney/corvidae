@@ -267,10 +267,19 @@
   function handleLiveReload(): void {
     window.location.reload();
   }
+  let refreshError = $state<string | null>(null);
+  function handleRefreshError(event: MessageEvent): void {
+    const message: unknown = JSON.parse(event.data);
+    refreshError = typeof message === 'string' ? message : 'The playground could not refresh.';
+  }
   // The dev server sends `reload` for example-only edits and `shell-reload` when component or
   // shell source changes. A named event reaches only a listener registered under that name, so
   // every surface listens for both.
-  const liveReloadEvents = { reload: handleLiveReload, 'shell-reload': handleLiveReload };
+  const liveReloadEvents = {
+    reload: handleLiveReload,
+    'shell-reload': handleLiveReload,
+    'refresh-error': handleRefreshError,
+  };
 
   // --- Theme toggle -----------------------------------------------------
   // Cinder's built tokens switch on `data-theme` (Bun lowers their `light-dark()`
@@ -809,7 +818,9 @@
    * module loads.
    */
   const livePreviewPossible = $derived(canGenerateFromProps && canMountBare);
-  const hasFocusablePreview = $derived(overviewExample !== undefined || livePreviewPossible);
+  const hasResizableStage = $derived(
+    hasGeneratedControls || overviewExample !== undefined || livePreviewPossible,
+  );
 
   const bareComponent = $derived(
     documentation === null || !canMountBare || previewRecipe?.prefersFeaturedExample === true
@@ -966,6 +977,7 @@
       events: liveReloadEvents,
     })}
   >
+    {#if refreshError}<p role="alert">Could not refresh: {refreshError}</p>{/if}
     {#if overviewExample === undefined}
       <h1 class="snapshot-empty-heading">{humanizeComponentName(componentName)}</h1>
     {:else}
@@ -1033,6 +1045,7 @@
       events: liveReloadEvents,
     })}
   >
+    {#if refreshError}<p role="alert">Could not refresh: {refreshError}</p>{/if}
     {@render overlays?.()}
     <div
       class={[
@@ -1058,9 +1071,7 @@
             </div>
             <h1 id="landing-title">cinder</h1>
             <p class="dx-hero__lede">
-              Components for product interfaces. Browse runnable examples, inspect component
-              contracts, and use the README as the starting point for installing and shipping
-              Cinder.
+              Try the components, explore their props, and learn how to install Cinder.
             </p>
             <p class="dx-hero__meta">
               <a class="dx-landing-cta" href={buildComponentHref(sidebarComponents[0] ?? 'button')}>
@@ -1143,13 +1154,13 @@
               <!-- Stage controls. Width simulation and focus mode used to live on
                      the shell's top bar and act on an iframe; they now sit with the
                      stage they resize, and work by constraining a plain container. -->
-              {#if hasGeneratedControls || hasFocusablePreview || isFocusMode}
+              {#if hasResizableStage || isFocusMode}
                 <div
                   class="dx-viewport"
                   role="group"
-                  aria-label={hasGeneratedControls ? 'Stage width' : 'Preview controls'}
+                  aria-label={hasResizableStage ? 'Stage width' : 'Preview controls'}
                 >
-                  {#if hasGeneratedControls}
+                  {#if hasResizableStage}
                     <div class="dx-viewport__sizes">
                       {#each PREVIEW_WIDTHS as option (option.label)}
                         <button
@@ -2044,12 +2055,16 @@
             bind:value={navFilter}
           />
         </div>
+        <span id="component-destination" class="cinder-sr-only"
+          >Component documentation and examples</span
+        >
         <ul class="dx-nav__list">
           {#each navigationGroups as group (group.name)}
             <li>
               <a
                 class="dx-nav__link"
                 href={buildComponentHref(group.name)}
+                aria-describedby="component-destination"
                 aria-current={group.name === componentName ? 'page' : undefined}
               >
                 {humanizeComponentName(group.name)}
@@ -2061,6 +2076,7 @@
                       <a
                         class="dx-nav__link dx-nav__link--child"
                         href={buildComponentHref(child)}
+                        aria-describedby="component-destination"
                         aria-current={child === componentName ? 'page' : undefined}
                       >
                         {humanizeComponentName(child)}
@@ -2166,9 +2182,24 @@
 {/snippet}
 
 <style>
-  :global(html:has(.dx-shell):not(:has(dialog:modal))) {
+  :global(html:has(.dx-shell)) {
     scrollbar-gutter: stable;
   }
+  /* A stable root gutter also clips the top layer. During scroll lock, reserve
+     that same space on the body so the sheet and its backdrop span the viewport.
+     Size the gutters from the reserved width in both states. */
+  :global(html:has(.dx-shell):has(dialog:modal)) {
+    overflow-y: hidden;
+    scrollbar-gutter: auto;
+  }
+  :global(html:has(.dx-shell):has(dialog:modal) body) {
+    scrollbar-gutter: stable;
+    container-type: inline-size;
+  }
+  :global(html:has(dialog:modal)) .dx {
+    --dx-gutter: clamp(1.25rem, 4cqi, 3.5rem);
+  }
+
   /* Page surface: pure white in light mode, the system surface in dark. Set
      LOCALLY on the page root via `light-dark()` (which follows `color-scheme`,
      the same switch cinder tokens use) so the global --cinder-surface-canvas token — and
@@ -3191,12 +3222,20 @@
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
+    .readme-content :global(:is(th, td)) {
+      padding-inline: var(--cinder-space-2);
+    }
   }
   /* Inline code in prose wraps rather than widening the page: an API name such as
    * `exportAggregateReviewJson()` in a README list item is wider than a phone column. */
   .readme-content :global(a),
   .readme-content :global(:not(pre) > code) {
     overflow-wrap: anywhere;
+  }
+  /* Let table columns budget for complete identifiers. The table already owns
+     a keyboard-scrollable region if a path cannot fit even at a slash. */
+  .readme-content :global(td > code) {
+    overflow-wrap: normal;
   }
   .readme-content :global(pre code) {
     font-family: var(--cinder-font-mono);

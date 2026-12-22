@@ -227,7 +227,9 @@
   });
   const portalAttachment = createPortalAttachment({
     target: () => document.body,
-    inheritAttributes: true,
+    // Track drags from mount, but only observe direction and theme while the panel
+    // can be seen. Keep both through its exit transition.
+    inheritAttributes: () => exitState.renderPanel,
   });
 
   $effect(() => {
@@ -513,7 +515,10 @@
   inert={exitState.isClosing ? true : undefined}
 >
   {#if actions}
-    <div class="cinder-selection-popover__custom-actions" {@attach rovingActionsSetup}>
+    <div
+      class="cinder-selection-popover__custom-actions"
+      {@attach exitState.renderPanel ? rovingActionsSetup : undefined}
+    >
       {@render actions({ close: closePopover })}
     </div>
   {:else if expanded}

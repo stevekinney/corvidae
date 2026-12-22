@@ -52,6 +52,21 @@ function renderListbox(props: Record<string, unknown> = {}) {
   } as never);
 }
 
+for (const presentation of ['native', 'listbox'] as const) {
+  test(`Select keeps the consumer class on the ${presentation} field`, () => {
+    const { container } = render(Select, {
+      props: {
+        id: 'agent',
+        label: 'Agent',
+        options: agents,
+        presentation,
+        class: 'consumer-field',
+      },
+    });
+    expect(container.querySelector('.cinder-select-field')).toHaveClass('consumer-field');
+  });
+}
+
 test('NativeSelect submits the new option through its labelled platform control', async () => {
   const changes: string[] = [];
   const view = render(NativeSelect, {

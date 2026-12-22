@@ -8,13 +8,14 @@ import { discoverSidebarComponents } from './discover.ts';
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
 import { exampleLoaderPlugin, routeStylesPlugin } from './example-loader-plugin.ts';
 import { renderLandingReadmeHtml } from './landing-readme.ts';
+import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
 import { documentHead, type DocumentServices } from './native-document-data.ts';
 import {
   PLAYGROUND_ROOT,
   PLAYGROUND_TEMP_ROOT,
   repositoryRelativePath,
 } from './playground-paths.ts';
-import { getRebuildGeneration } from './rebuild-generation.ts';
+import { getDocumentGeneration } from './rebuild-generation.ts';
 import { DEPICT_THEME_VARIABLES, FAVICON_HREF, PRE_PAINT_THEME_SCRIPT } from './render-shell.ts';
 import { isLiveReloadAdvertised } from './sse-broadcast.ts';
 import { stripInlineSourcemaps } from './strip-inline-sourcemaps.ts';
@@ -61,15 +62,29 @@ export function createNativeDocuments(
     },
   };
 
-  async function buildDocuments() {
+  type StageOptions = NonNullable<Parameters<typeof exampleLoaderPlugin>[0]> & {
+    generatedFiles?: ReadonlyMap<string, string>;
+    themeValues?: Record<string, Record<string, string>>;
+  };
+  async function buildDocuments(loaderOptions?: StageOptions) {
     const [loaders, shippedValues] = await Promise.all([
-      exampleLoaderPlugin(),
-      shippedThemeValuesPlugin(),
+      exampleLoaderPlugin(loaderOptions),
+      shippedThemeValuesPlugin(loaderOptions?.themeValues),
     ]);
     const generation = await buildProduction({
       projectDirectory: PLAYGROUND_ROOT,
-      browserPlugins: [loaders, shippedValues, routeStylesPlugin],
-      serverPlugins: [loaders, shippedValues, routeStylesPlugin],
+      browserPlugins: [
+        generatedFilesPlugin(loaderOptions?.generatedFiles ?? liveGeneratedFiles),
+        loaders,
+        shippedValues,
+        routeStylesPlugin,
+      ],
+      serverPlugins: [
+        generatedFilesPlugin(loaderOptions?.generatedFiles ?? liveGeneratedFiles),
+        loaders,
+        shippedValues,
+        routeStylesPlugin,
+      ],
       optimizeImports: PLAYGROUND_IMPORT_OPTIMIZATION,
       componentCss: 'injected',
       componentFilename: repositoryRelativePath,
@@ -125,16 +140,30 @@ export function createNativeDocuments(
   let previous: Documents | undefined;
   let pending: Promise<void> | undefined;
 
+  function publish(documents: Documents, revision: number): Promise<void> | undefined {
+    const retired = previous;
+    previous = current?.documents;
+    current = { revision, documents };
+    return retired?.dispose();
+  }
+
+  /** Build a candidate without displacing the last working document graph. */
+  async function stage(loaderOptions?: StageOptions) {
+    const documents = await buildDocuments(loaderOptions);
+    return {
+      publish: () => publish(documents, getDocumentGeneration()),
+      discard: () => documents.dispose(),
+    };
+  }
+
   async function get(): Promise<Documents> {
-    const revision = getRebuildGeneration();
+    const revision = getDocumentGeneration();
     if (current?.revision === revision) return current.documents;
     if (pending === undefined) {
       pending = buildDocuments()
         .then((documents) => {
-          const retired = previous;
-          previous = current?.documents;
-          current = { revision, documents };
-          return retired?.dispose();
+          if (revision !== getDocumentGeneration()) return documents.dispose();
+          return publish(documents, revision);
         })
         .finally(() => {
           pending = undefined;
@@ -161,5 +190,5 @@ export function createNativeDocuments(
     previous = undefined;
   }
 
-  return { get, fetchAsset, dispose };
+  return { get, fetchAsset, dispose, stage };
 }

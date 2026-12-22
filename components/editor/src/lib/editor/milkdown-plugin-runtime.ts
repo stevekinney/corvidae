@@ -1,5 +1,4 @@
 import type { Ctx, MilkdownPlugin } from '@milkdown/ctx';
-import type { InputRule } from '@milkdown/kit/prose/inputrules';
 import type { Plugin, PluginKey } from '@milkdown/kit/prose/state';
 
 /** Milkdown plugin wrapper that exposes the registered ProseMirror plugin lazily. */
@@ -8,13 +7,8 @@ export type LazyProsePlugin = MilkdownPlugin & {
   key: () => PluginKey | undefined;
 };
 
-/** Milkdown plugin wrapper that records the registered input rule after initialization. */
-export type LazyInputRulePlugin = MilkdownPlugin & {
-  inputRule?: InputRule;
-};
-
 /**
- * The Ctx primitives `createLazyProsePlugin`/`createLazyInputRule` need to
+ * The plugin factory `createLazyProsePlugin` needs to
  * register a timer that gates `EditorState.create()` — see
  * `resolveLazyPluginRuntime` below for why that registration has to happen
  * synchronously, which is the whole reason this cache exists.
@@ -23,7 +17,6 @@ type LazyPluginRuntime = {
   createTimer: typeof import('@milkdown/ctx').createTimer;
   SchemaReady: typeof import('@milkdown/kit/core').SchemaReady;
   prosePluginsCtx: typeof import('@milkdown/kit/core').prosePluginsCtx;
-  inputRulesCtx: typeof import('@milkdown/kit/core').inputRulesCtx;
   editorStateTimerCtx: typeof import('@milkdown/kit/core').editorStateTimerCtx;
 };
 
@@ -39,9 +32,9 @@ async function resolveLazyPluginRuntime(): Promise<LazyPluginRuntime> {
     // module's own no-static-@milkdown/-value-import contract (enforced by
     // ssr-import.test.ts's "keeps Milkdown runtime imports lazy" scan, which
     // checks the `@milkdown/` prefix generally, not just `@milkdown/kit/`).
-    const [{ createTimer }, { SchemaReady, prosePluginsCtx, inputRulesCtx, editorStateTimerCtx }] =
+    const [{ createTimer }, { SchemaReady, prosePluginsCtx, editorStateTimerCtx }] =
       await Promise.all([import('@milkdown/ctx'), import('@milkdown/kit/core')]);
-    return { createTimer, SchemaReady, prosePluginsCtx, inputRulesCtx, editorStateTimerCtx };
+    return { createTimer, SchemaReady, prosePluginsCtx, editorStateTimerCtx };
   })();
 
   lazyPluginRuntime = await lazyPluginRuntimePromise;
@@ -189,69 +182,5 @@ export function createLazyProsePlugin(
     key: (): PluginKey | undefined => prosePlugin?.spec.key,
   });
 
-  return lazyPlugin;
-}
-
-/**
- * Register a ProseMirror input rule without importing Milkdown runtime modules at package import time.
- *
- * Shares `createLazyProsePlugin`'s cinder#1306 fix: `EditorState.create()`
- * snapshots `ctx.get(inputRulesCtx)` the same way and at the same moment it
- * snapshots `prosePluginsCtx` (Milkdown's `editorState` internal plugin reads
- * both back to back), so an input rule registered here raced
- * `EditorState.create()` identically. See `createLazyProsePlugin`'s doc
- * comment for the full mechanism.
- */
-export function createLazyInputRule(
-  createInputRule: (context: Ctx) => InputRule | Promise<InputRule>,
-) {
-  const milkdownPlugin: MilkdownPlugin = (context) => {
-    const runtime = getLazyPluginRuntime();
-
-    if (runtime) {
-      const timer = runtime.createTimer('lazyInputRule');
-      context.record(timer);
-      context.update(runtime.editorStateTimerCtx, (timers) => [...timers, timer]);
-
-      return async () => {
-        let inputRule: InputRule | undefined;
-        try {
-          await context.wait(runtime.SchemaReady);
-          inputRule = await createInputRule(context);
-          context.update(runtime.inputRulesCtx, (inputRules) => [...inputRules, inputRule!]);
-          lazyPlugin.inputRule = inputRule;
-        } finally {
-          context.done(timer);
-        }
-
-        return () => {
-          context.update(runtime.inputRulesCtx, (inputRules) =>
-            inputRules.filter((registeredInputRule) => registeredInputRule !== inputRule),
-          );
-          context.update(runtime.editorStateTimerCtx, (timers) =>
-            timers.filter((t) => t !== timer),
-          );
-          context.clearTimer(timer);
-        };
-      };
-    }
-
-    return async () => {
-      const { SchemaReady, inputRulesCtx } = await import('@milkdown/kit/core');
-
-      await context.wait(SchemaReady);
-      const inputRule = await createInputRule(context);
-      context.update(inputRulesCtx, (inputRules) => [...inputRules, inputRule]);
-      lazyPlugin.inputRule = inputRule;
-
-      return () => {
-        context.update(inputRulesCtx, (inputRules) =>
-          inputRules.filter((registeredInputRule) => registeredInputRule !== inputRule),
-        );
-      };
-    };
-  };
-
-  const lazyPlugin: LazyInputRulePlugin = milkdownPlugin;
   return lazyPlugin;
 }

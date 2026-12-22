@@ -17,5 +17,6 @@
       "alternative": "code-block"
     }
   ],
-  "related": ["diff-statistics", "code-block"]
+  "related": ["diff-statistics", "code-block"],
+  "exampleOrder": ["basic", "bounded", "annotation-hooks", "inline"]
 }

@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'A row inserted while you watch';
   export const description =
-    'insertionAnnouncement makes the list live: a new run appears at the top of its group, a polite live region says "1 new run", and the page does not change size or lose its place.';
+    'insertionAnnouncement makes the list live: a new run appears at the top of its group, a polite live region says "1 new run" and draws it as a status strip above the first group, and the list keeps its place.';
 </script>
 
 <script lang="ts">

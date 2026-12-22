@@ -283,6 +283,17 @@ describe('the controls snippet is told when the composer is narrow', () => {
   const reading = (target: HTMLElement) =>
     target.querySelector('[data-testid="controls"]')?.textContent;
 
+  test('an empty footer has no controls to measure or fold', async () => {
+    composerWidth = 340;
+    const { container } = render(ChatInput, { id: 'surface-empty', allowAttachments: false });
+    await tick();
+    const footer = container.querySelector('.chat-input-footer-left')!;
+    expect(observers.some(({ element }) => element === footer)).toBe(false);
+    expect(container.querySelector('form.chat-input')!.hasAttribute('data-controls-folded')).toBe(
+      false,
+    );
+  });
+
   test('a wide composer gets the full row', async () => {
     composerWidth = COMPOSER_FOLD_WIDTH * 16 + 100;
     const { target } = mountWithControls();

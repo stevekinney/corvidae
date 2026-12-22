@@ -9,8 +9,13 @@
     "Switching the active view or section while signalling current location via aria-current."
   ],
   "avoidWhen": [
-    { "reason": "Showing a hierarchical trail of ancestors — use breadcrumbs instead." },
-    { "reason": "Triggering a generic action unrelated to navigation — use button instead." }
+    {
+      "reason": "Showing a hierarchical trail of ancestors — use breadcrumbs instead."
+    },
+    {
+      "reason": "Triggering a generic action unrelated to navigation — use button instead."
+    }
   ],
-  "related": ["navigation-bar", "side-navigation-item", "breadcrumbs", "tab"]
+  "related": ["navigation-bar", "side-navigation-item", "breadcrumbs", "tab"],
+  "exampleOrder": ["states", "vertical", "horizontal"]
 }

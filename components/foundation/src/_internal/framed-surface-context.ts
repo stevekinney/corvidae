@@ -8,7 +8,8 @@ import { createContext } from 'svelte';
 
 import { optionalContext } from './optional-context.ts';
 
-const [getFramedSurfaceContextStrict, setFramedSurfaceContextRaw] = createContext<true>();
+const [getFramedSurfaceContextStrict, setFramedSurfaceContextRaw, hasFramedSurfaceContext] =
+  createContext<true>();
 
 /** Mark every descendant Table as sitting in a framed surface. */
 export function setFramedSurfaceContext(): void {
@@ -18,4 +19,5 @@ export function setFramedSurfaceContext(): void {
 /** Whether a framed surface (a Card) is an ancestor. */
 export const getFramedSurfaceContext: () => true | undefined = optionalContext(
   getFramedSurfaceContextStrict,
+  hasFramedSurfaceContext,
 );

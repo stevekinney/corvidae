@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -18,6 +18,7 @@ import {
 import { createKnowledgeHandler } from './mcp-endpoint.ts';
 import type { KnowledgeHost } from './operations.ts';
 import { TokenKnowledge } from './token-knowledge.ts';
+import { readDecisionSource } from './write-knowledge-assets.ts';
 
 const REPOSITORY_ROOT = join(import.meta.dir, '../../../..');
 /** The ledger as the audit's flow keeps it: the file, not the export a build copied from it. */
@@ -29,6 +30,30 @@ const rawDecisions = (ledgerFile as { decisions: Record<string, unknown>[] }).de
 const componentIds = new Set(componentKnowledge().components.map((component) => component.id));
 
 describe('the settled decisions Cinder publishes', () => {
+  test('a fresh build consumer reads the saved ledger without metadata generation', () => {
+    const scratch = join(REPOSITORY_ROOT, 'tmp/chef/cinder-g');
+    mkdirSync(scratch, { recursive: true });
+    const root = mkdtempSync(join(scratch, 'decisions-'));
+    try {
+      mkdirSync(join(root, 'components'));
+      const path = join(root, 'components/ui.decisions.json');
+      const original = ledger.decisions[0]!;
+      writeFileSync(
+        path,
+        JSON.stringify({ version: 1, decisions: [{ ...original, decision: 'Before' }] }),
+      );
+      const first = new DecisionKnowledge(readDecisionSource(root), {});
+      writeFileSync(
+        path,
+        JSON.stringify({ version: 1, decisions: [{ ...original, decision: 'After' }] }),
+      );
+      const second = new DecisionKnowledge(readDecisionSource(root), {});
+      expect(first.all()[0]?.decision).toBe('Before');
+      expect(second.all()[0]?.decision).toBe('After');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
   test('are the ledger of this repository, as the export carries it', () => {
     expect(DECISIONS_LEDGER).toEqual(ledgerFile);
   });

@@ -129,6 +129,8 @@ export type ComponentMeta = ComponentMetadata & {
   compound?: { parts: string[] };
   /** A compound part with no standalone use: it is only ever rendered inside its root. */
   composeOnly?: true;
+  /** Explicit scenario order when lexical order is unsuitable. */
+  exampleOrder?: string[];
 };
 
 /** A structured read failure for one component. */
@@ -298,6 +300,7 @@ export function buildComponentMetaSchema(): Record<string, unknown> {
         description:
           'A compound part with no standalone use: only ever rendered inside its root, so the playground lists it under the root.',
       },
+      exampleOrder: { type: 'array', minItems: 1, uniqueItems: true, items: componentId },
       rules: {
         ...ruleClaimsSchema(false),
         description:
@@ -353,6 +356,7 @@ const KNOWN_FIELDS = new Set([
   'a11y',
   'compound',
   'composeOnly',
+  'exampleOrder',
   'rules',
   'settableVariables',
 ]);
@@ -508,6 +512,17 @@ export function parseComponentMeta(
     if (value['composeOnly'] !== true) return fail('composeOnly is either true or absent');
     metadata.composeOnly = true;
   }
+  if (value['exampleOrder'] !== undefined) {
+    const order = stringList(value['exampleOrder'], 'exampleOrder');
+    if (typeof order === 'string') return fail(order);
+    if (
+      order.length === 0 ||
+      new Set(order).size !== order.length ||
+      order.some((id) => !/^[a-z][a-z0-9-]*$/.test(id))
+    )
+      return fail('exampleOrder must list unique kebab-case scenario ids');
+    metadata.exampleOrder = order;
+  }
   if (value['rules'] !== undefined) {
     const rules = parseRuleClaims(value['rules'], 'rules');
     if (typeof rules === 'string') return fail(rules);
@@ -577,7 +592,13 @@ export function readComponentMeta(
 
 /** The manifest fields of a component's metadata, without the authoring-only ones. */
 export function manifestFields(meta: ComponentMeta): ComponentMetadata {
-  const { rationale: _rationale, compound: _compound, composeOnly: _composeOnly, ...fields } = meta;
+  const {
+    rationale: _rationale,
+    compound: _compound,
+    composeOnly: _composeOnly,
+    exampleOrder: _exampleOrder,
+    ...fields
+  } = meta;
   return fields;
 }
 

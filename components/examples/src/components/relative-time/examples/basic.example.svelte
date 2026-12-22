@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'RelativeTime';
   export const description =
-    'Displays a localized label for a timestamp relative to the current time. Set inSentence when the label sits mid-sentence, so a day word reads "yesterday" and not "Yesterday".';
+    'Displays a localized label for a timestamp relative to the current time, with the full dated reading in its tooltip. Set inSentence when the label sits mid-sentence, so a day word reads "yesterday" and not "Yesterday".';
 </script>
 
 <script lang="ts">

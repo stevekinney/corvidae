@@ -1,6 +1,7 @@
 <script lang="ts" module>
   export const title = 'Shortcut field';
-  export const description = 'Capture a keyboard shortcut in an accessible field.';
+  export const description =
+    'Capture a keyboard shortcut in an accessible field. The label renders as visible text by default.';
 </script>
 
 <script lang="ts">

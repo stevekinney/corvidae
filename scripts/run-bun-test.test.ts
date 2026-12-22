@@ -27,6 +27,18 @@ describe('defaultWorkerCount', () => {
 });
 
 describe('withDefaultWorkers', () => {
+  test('duration measurement keeps isolated workers but runs only one at a time', () => {
+    for (const flag of ['--parallel', '--parallel=4']) {
+      expect(withDefaultWorkers([flag, '--reporter=junit', './a.test.ts'], 6, true)).toEqual([
+        '--parallel=1',
+        '--isolate',
+        '--reporter=junit',
+        './a.test.ts',
+      ]);
+    }
+    expect(withDefaultWorkers(['./a.test.ts'], 6, true)).toEqual(['./a.test.ts']);
+  });
+
   test('gives a bare --parallel the machine default', () => {
     expect(withDefaultWorkers(['--parallel', './a.test.ts'], 6)).toEqual([
       '--parallel=6',

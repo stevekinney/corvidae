@@ -10,8 +10,13 @@
     "Pairing an Input with a trailing Button that shares its border, height and corners."
   ],
   "avoidWhen": [
-    { "reason": "Selecting exactly one option from a fixed set — use segmented-control instead." },
-    { "reason": "Rendering a single button — use button on its own." }
+    {
+      "reason": "Selecting exactly one option from a fixed set — use segmented-control instead."
+    },
+    {
+      "reason": "Rendering a single button — use button on its own."
+    }
   ],
-  "related": ["button", "segmented-control"]
+  "related": ["button", "segmented-control"],
+  "exampleOrder": ["basic", "rtl", "split-button", "vertical", "input-with-button"]
 }

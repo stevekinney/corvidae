@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Nested panes';
   export const description =
-    'Compose outer and inner splitters without cross-talk. A pane with no minSize keeps a 96px floor, so three panes still fit a phone.';
+    'Compose outer and inner splitters without cross-talk. A pane with no minSize uses a 96px floor when space permits; the floors shrink when needed to fit the available width.';
 </script>
 
 <script lang="ts">

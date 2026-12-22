@@ -20,6 +20,7 @@ import {
   findDanglingAlternatives,
   formatDanglingAlternativeMessage,
   formatExtractionErrorMessage,
+  joinManifestComponents,
 } from './generate-manifest.ts';
 import { discoverComponentEnhancements } from './lib/component-enhancements.ts';
 
@@ -28,6 +29,36 @@ import { discoverComponentEnhancements } from './lib/component-enhancements.ts';
 // ---------------------------------------------------------------------------
 
 import { SYNTHETIC_COMPONENTS } from './manifest.test-support.ts';
+describe('joining family manifests', () => {
+  it('sorts family entries and rejects missing, duplicate and undeclared components', () => {
+    const first = SYNTHETIC_COMPONENTS[0]!;
+    const second = SYNTHETIC_COMPONENTS[1]!;
+    const family = { ids: [first.id], components: [first] };
+    expect(
+      joinManifestComponents([family, { ids: [second.id], components: [second] }]).map(
+        ({ id }) => id,
+      ),
+    ).toEqual([first.id, second.id].toSorted((left, right) => left.localeCompare(right)));
+    expect(() => joinManifestComponents([family, family])).toThrow('Duplicate manifest component');
+    expect(() => joinManifestComponents([{ ids: [first.id], components: [] }])).toThrow(
+      'Missing manifest component',
+    );
+    expect(() => joinManifestComponents([{ ids: [], components: [first] }])).toThrow(
+      'Undeclared manifest component',
+    );
+  });
+
+  it('preserves the complete core manifest assembled from family output', async () => {
+    const core = join(import.meta.dir, '../../../components/core');
+    const direct = await buildManifest(core);
+    const joined = await buildManifest(core, {
+      joinFamilyManifests: true,
+      metadataDirectory: join(core, '.metadata'),
+    });
+    expect(joined).toEqual(direct);
+    expect(JSON.stringify(joined)).toBe(JSON.stringify(direct));
+  });
+});
 describe('kebab-to-PascalCase derivation', () => {
   // Test the kebabToPascal logic indirectly through the synthetic data shape.
   // The generator derives exportName from id — verify the naming convention holds.
@@ -84,6 +115,29 @@ describe('buildManifest() error formatting', () => {
 });
 
 describe('component-owned artifacts', () => {
+  it('uses staged examples for cold generation and removal', async () => {
+    const scratch = join(import.meta.dir, '../../../tmp/chef/cinder-d');
+    mkdirSync(scratch, { recursive: true });
+    const staged = mkdtempSync(join(scratch, 'manifest-'));
+    const example = join(staged, 'button', 'examples.json');
+    try {
+      mkdirSync(join(staged, 'button'), { recursive: true });
+      writeFileSync(example, '{}');
+      const cold = await buildManifest(undefined, { metadataDirectory: staged });
+      const button = cold.components.find((component) => component.id === 'button');
+      expect(button?.hasExamples).toBe(true);
+      expect(button?.artifacts.examples).toBe('.metadata/button/examples.json');
+
+      rmSync(example);
+      const removed = await buildManifest(undefined, { metadataDirectory: staged });
+      const withoutExamples = removed.components.find((component) => component.id === 'button');
+      expect(withoutExamples?.hasExamples).toBe(false);
+      expect(withoutExamples?.artifacts).not.toHaveProperty('examples');
+    } finally {
+      rmSync(staged, { recursive: true, force: true });
+    }
+  });
+
   it('detects an enhancement for any component with an enhancement source file', () => {
     const componentsRoot = mkdtempSync(join(tmpdir(), 'cinder-manifest-enhancement-'));
     const enhancementPath = join(componentsRoot, 'second-editor/second-editor-enhancement.ts');

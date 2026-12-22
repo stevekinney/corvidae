@@ -32,6 +32,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parse } from 'postcss';
 
 import { declaredComponentDirectories } from './component-meta.ts';
+import { tokenReadersMetadataPath } from './metadata-files.ts';
 
 /** What `.metadata/token-readers.json` holds: each component's tokens, sorted, by component id. */
 export type TokenReaders = { components: Record<string, string[]> };
@@ -238,17 +239,50 @@ export async function buildTokenReaders(
  * The token readers of every component Cinder answers for: core's and each family workspace's,
  * by component id and in id order, as one package listed them before the families were extracted.
  */
-export async function buildCinderTokenReaders(coreRoot: string): Promise<TokenReaders> {
-  const { familyPackageRoots } = await import('./component-families.ts');
-  const core = await buildTokenReaders(coreRoot);
-  const merged = new Map(Object.entries(core.components));
-  for (const familyRoot of familyPackageRoots(coreRoot)) {
-    const family = await buildTokenReaders(familyRoot);
-    for (const [name, tokens] of Object.entries(family.components)) merged.set(name, tokens);
+export function joinTokenReaders(
+  families: readonly { ids: readonly string[]; readers: TokenReaders }[],
+): TokenReaders {
+  const merged = new Map<string, string[]>();
+  for (const { ids, readers } of families) {
+    const declared = new Set(ids);
+    for (const id of ids) {
+      if (merged.has(id)) throw new Error(`Duplicate component id: ${id}`);
+      if (!Object.hasOwn(readers.components, id)) throw new Error(`Missing token readers: ${id}`);
+      const tokens = readers.components[id];
+      if (!Array.isArray(tokens) || !tokens.every((token) => typeof token === 'string'))
+        throw new Error(`Invalid token readers: ${id}`);
+      merged.set(id, tokens);
+    }
+    for (const id of Object.keys(readers.components)) {
+      if (!declared.has(id)) throw new Error(`Undeclared token readers: ${id}`);
+    }
   }
   return {
     components: Object.fromEntries(
       [...merged].toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)),
     ),
   };
+}
+
+export async function buildCinderTokenReaders(
+  coreRoot: string,
+  stagedFamilies: ReadonlyMap<string, string> = new Map(),
+): Promise<TokenReaders> {
+  const { familyPackageRoots } = await import('./component-families.ts');
+  const coreIds = declaredComponentDirectories(coreRoot).map(({ name }) => name);
+  const core = coreIds.length === 0 ? { components: {} } : await buildTokenReaders(coreRoot);
+  return joinTokenReaders([
+    { ids: coreIds, readers: core },
+    ...familyPackageRoots(coreRoot).map((root) => ({
+      ids: declaredComponentDirectories(root).map(({ name }) => name),
+      readers: JSON.parse(
+        readFileSync(
+          stagedFamilies.has(root)
+            ? join(stagedFamilies.get(root)!, 'token-readers.json')
+            : tokenReadersMetadataPath(root),
+          'utf8',
+        ),
+      ) as TokenReaders,
+    })),
+  ]);
 }

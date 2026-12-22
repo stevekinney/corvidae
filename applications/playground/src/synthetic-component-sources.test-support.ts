@@ -28,7 +28,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 
 import { renderManifest } from '@lostgradient/component-tooling/scripts/generate-manifest.ts';
 
@@ -40,7 +40,7 @@ import {
   type ComponentSource,
 } from './component-sources.ts';
 import { invalidateDiscoveryCache } from './discover.ts';
-import { PLAYGROUND_TEMP_ROOT } from './playground-paths.ts';
+import { PLAYGROUND_TEMP_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 
 /** The components each synthetic source owns, by the source that owns them. */
 export const SYNTHETIC_COMPONENTS = {
@@ -233,6 +233,51 @@ function writeComponent(
     );
   }
   write(join(metadataRoot, name, 'variables.json'), JSON.stringify({ variables: [] }));
+  let owner = directory;
+  while (!existsSync(join(owner, 'package.json'))) {
+    const parent = dirname(owner);
+    if (parent === owner) throw new Error(`No package for ${directory}`);
+    owner = parent;
+  }
+  const ownerName = (
+    JSON.parse(readFileSync(join(owner, 'package.json'), 'utf8')) as { name: string }
+  ).name;
+  const factsPath = join(owner, '.metadata', 'component-facts.json');
+  const facts: Record<string, unknown> = existsSync(factsPath)
+    ? (JSON.parse(readFileSync(factsPath, 'utf8')) as Record<string, unknown>)
+    : {};
+  facts[name] = {
+    playground: {
+      name: exportName,
+      kebabName: name,
+      file: relative(REPOSITORY_ROOT, join(directory, `${name}.svelte`))
+        .split(sep)
+        .join('/'),
+      importPath: metadataRoot !== join(owner, '.metadata') ? '@lostgradient/cinder' : ownerName,
+      props: [
+        {
+          name: 'label',
+          control: { kind: 'text' },
+          bindable: false,
+          optional: true,
+          defaultValue: exportName,
+          description: 'The text the component shows.',
+        },
+        {
+          name: 'count',
+          control: { kind: 'number' },
+          bindable: false,
+          optional: true,
+          ...(options.schemaCountDefault === undefined
+            ? {}
+            : { defaultValue: options.schemaCountDefault }),
+          description: 'How many to show.',
+        },
+      ],
+      ...(options.compound === true ? { isCompound: true } : {}),
+    },
+  };
+  write(factsPath, JSON.stringify(facts));
 }
 
 function writePackage(

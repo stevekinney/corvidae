@@ -1,9 +1,8 @@
-import { afterEach, describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 
-import { analyzeAll, analyzeComponent, getProjectCreationCount } from './analyze.ts';
 import { validateComponentDocumentationPayload } from './component-documentation-reference.ts';
 import {
   buildComponentDocumentation,
@@ -13,14 +12,19 @@ import {
 } from './component-documentation.ts';
 import { CHAT_COMPONENT_SOURCE, CINDER_COMPONENT_SOURCE } from './component-sources.ts';
 import { discoverComponentDefinitions } from './discover.ts';
+import { readPreparedComponentFacts } from './prepared-component-facts.ts';
 import type { ComponentManifest } from './types.ts';
 
 const BULK_VALIDATION_CHUNK_SIZE = 20;
 
-function componentManifest(componentName: string): Promise<ComponentManifest> {
-  return analyzeComponent(
-    join(CINDER_COMPONENT_SOURCE.componentDirectory(componentName), `${componentName}.svelte`),
+async function componentManifest(componentName: string): Promise<ComponentManifest> {
+  const definition = allDefinitions.find(
+    (entry) => entry.name === componentName && entry.source.id === 'cinder',
   );
+  if (!definition) throw new Error(`Missing component ${componentName}`);
+  const [manifest] = await readPreparedComponentFacts([definition]);
+  if (!manifest) throw new Error(`Missing facts for ${componentName}`);
+  return manifest;
 }
 
 function chunkManifests(
@@ -34,32 +38,17 @@ function chunkManifests(
   return chunks;
 }
 
-/*
- * Analysis is the expensive part of a documentation build. The first component a package
- * analyzes creates that package's ts-morph project, and each component then pays its own type
- * analysis: on a loaded host, the first Chat component took over four seconds and the six
- * together close to three, against Bun's 5-second budget for a test body or a `beforeAll` hook.
- * Module scope is untimed, so every package these tests document is analyzed here, one
- * component after another, and the tests read the results.
- */
-// Core and each family workspace, so a component that moved out of core is still documented.
-const bulkValidationManifests: ComponentManifest[] = [];
-for (const componentsRoot of CINDER_COMPONENT_SOURCE.componentRoots()) {
-  bulkValidationManifests.push(...(await analyzeAll(componentsRoot)));
-}
+const allDefinitions = await discoverComponentDefinitions();
+const bulkValidationManifests = await readPreparedComponentFacts(
+  allDefinitions.filter((definition) => definition.source.id === 'cinder'),
+);
 const bulkValidationPackageManifest = await loadPackageManifestForDocumentation();
 
-const allDefinitions = await discoverComponentDefinitions();
 const chatDefinitions = allDefinitions.filter(
   (definition) => definition.source.id === CHAT_COMPONENT_SOURCE.id,
 );
-const chatManifests = new Map<string, ComponentManifest>();
-for (const definition of chatDefinitions) {
-  chatManifests.set(
-    definition.name,
-    await analyzeComponent(definition.filePath, { importPath: definition.importPath }),
-  );
-}
+const chatFacts = await readPreparedComponentFacts(chatDefinitions);
+const chatManifests = new Map(chatFacts.map((manifest) => [manifest.kebabName, manifest]));
 const chatPackageManifest = await loadPackageManifestForDocumentation(CHAT_COMPONENT_SOURCE);
 
 function chatManifest(componentName: string): ComponentManifest {
@@ -67,19 +56,6 @@ function chatManifest(componentName: string): ComponentManifest {
   if (manifest === undefined) throw new Error(`Chat component ${componentName} was not analyzed`);
   return manifest;
 }
-
-/*
- * A test that analyzes a package nothing above warmed creates a new ts-morph project inside its
- * own clock, which is the cost these warmups exist to keep out. Fail it by name, on any host,
- * rather than leave it to time out only when the machine is busy.
- */
-const projectsCreatedAtModuleScope = getProjectCreationCount();
-afterEach(() => {
-  expect(
-    getProjectCreationCount(),
-    'a test created a ts-morph project; analyze its package at module scope instead',
-  ).toBe(projectsCreatedAtModuleScope);
-});
 
 describe('buildComponentDocumentation', () => {
   it('returns Button purpose, README HTML, schema, constraints, examples, and raw artifacts', async () => {
@@ -114,6 +90,19 @@ describe('buildComponentDocumentation', () => {
 
     expect(payload.variables).toEqual(['--cinder-avatar-group-overlap']);
     expect(payload.rawArtifacts.variables).toEqual(['--cinder-avatar-group-overlap']);
+  });
+
+  it('uses refreshed CSS variables in both the documentation and raw artifact', async () => {
+    const variables = ['--cinder-new-variable'];
+    const payload = await buildComponentDocumentation(
+      'avatar-group',
+      await componentManifest('avatar-group'),
+      undefined,
+      CINDER_COMPONENT_SOURCE,
+      { variables },
+    );
+    expect(payload.variables).toEqual(variables);
+    expect(payload.rawArtifacts.variables).toEqual(variables);
   });
 
   it('rewrites component README links to playground component routes', async () => {

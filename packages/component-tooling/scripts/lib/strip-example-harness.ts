@@ -50,6 +50,9 @@ const escapeForRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\
 /** The two fixed harness lines, removed verbatim (modulo surrounding whitespace). */
 const MOUNT_ID_PREFIX_PROP_LINE =
   /^[^\n]*let\s*\{\s*mountIdPrefix\s*\}\s*:\s*\{\s*mountIdPrefix\?\s*:\s*string\s*\}\s*=\s*\$props\(\)\s*;?[^\n]*\n/m;
+// When the example has its own inputs, remove just the first binding and its type.
+const MOUNT_ID_PREFIX_WITH_INPUTS =
+  /(let\s*\{\s*)mountIdPrefix\s*,\s*([^{}]+\}\s*:\s*\{\s*)mountIdPrefix\?\s*:\s*string\s*;\s*(?=[^{}]+\}\s*=\s*\$props\(\))/;
 const UID_LINE = /^[^\n]*const\s+uid\s*=\s*\$props\.id\(\)\s*;?[^\n]*\n/m;
 
 /**
@@ -119,7 +122,10 @@ export function stripExampleHarness(source: string, scenarioKey: string): string
   }
 
   // Remove the two fixed harness lines.
-  stripped = stripped.replace(MOUNT_ID_PREFIX_PROP_LINE, '').replace(UID_LINE, '');
+  stripped = stripped
+    .replace(MOUNT_ID_PREFIX_PROP_LINE, '')
+    .replace(MOUNT_ID_PREFIX_WITH_INPUTS, '$1$2')
+    .replace(UID_LINE, '');
 
   // Rewrite every binding site for each removed identifier. Replacements use
   // callbacks so the literal is inserted verbatim — a `$`-bearing suffix can

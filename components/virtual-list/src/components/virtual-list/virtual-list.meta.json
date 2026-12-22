@@ -15,8 +15,24 @@
       "reason": "Two-dimensional grids, which need column virtualization and grid semantics.",
       "alternative": "data-grid"
     },
-    { "reason": "A native table or a hierarchy — data-table and tree window those already." },
-    { "reason": "The collection is small enough to render in full." }
+    {
+      "reason": "A native table or a hierarchy — data-table and tree window those already."
+    },
+    {
+      "reason": "The collection is small enough to render in full."
+    }
   ],
-  "related": ["data-list", "data-table", "data-grid", "load-more"]
+  "related": ["data-list", "data-table", "data-grid", "load-more"],
+  "exampleOrder": [
+    "adaptive-overscan",
+    "dynamic-sizing",
+    "horizontal-rtl",
+    "horizontal-sticky-headers",
+    "horizontal",
+    "infinite-scroll",
+    "reverse-transcript",
+    "sticky-headers",
+    "ten-thousand",
+    "window-scroll"
+  ]
 }

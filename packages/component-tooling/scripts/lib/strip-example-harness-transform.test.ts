@@ -20,6 +20,19 @@ import { describe, expect, it } from 'bun:test';
 import { stripExampleHarness } from './strip-example-harness.ts';
 
 describe('stripExampleHarness — fixtures', () => {
+  it('keeps the example’s own typed inputs beside the mount prefix', () => {
+    const source = `<script lang="ts">
+  let { mountIdPrefix, loading = false }: { mountIdPrefix?: string; loading?: boolean } = $props();
+  const uid = $props.id();
+  const controlId = $derived(\`\${mountIdPrefix ?? uid}-control\`);
+</script>
+<Control id={controlId} {loading} />`;
+    expect(stripExampleHarness(source, 'control/loading')).toBe(`<script lang="ts">
+  let { loading = false }: { loading?: boolean } = $props();
+</script>
+<Control id="control" {loading} />`);
+  });
+
   it('strips the harness and rewrites a single suffix-form id (input/basic)', () => {
     const source = `<script lang="ts">
   import { Input } from '@lostgradient/cinder/input';

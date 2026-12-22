@@ -9,9 +9,24 @@
     "Building the WAI-ARIA tabs pattern with shared keyboard navigation and activation rules."
   ],
   "avoidWhen": [
-    { "reason": "Picking one of two to five short values inline — use segmented-control instead." },
-    { "reason": "Showing ordered progress through a wizard — use steps instead." }
+    {
+      "reason": "Picking one of two to five short values inline — use segmented-control instead."
+    },
+    {
+      "reason": "Showing ordered progress through a wizard — use steps instead."
+    }
   ],
   "related": ["tab", "tab-list", "tab-panel", "segmented-control"],
-  "compound": { "parts": ["tab-list", "tab", "tab-panel"] }
+  "compound": {
+    "parts": ["tab-list", "tab", "tab-panel"]
+  },
+  "exampleOrder": [
+    "basic",
+    "fill-pane",
+    "vertical",
+    "with-badge",
+    "with-keyboard",
+    "with-count",
+    "narrow-collapse"
+  ]
 }

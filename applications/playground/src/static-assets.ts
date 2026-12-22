@@ -7,6 +7,7 @@ import {
   type PlaygroundStylesheetName,
 } from './documentation-styles.ts';
 import { notFound } from './http-responses.ts';
+import { liveGeneratedFiles } from './manifest-cache.ts';
 import { allowedSourceRoots, isInsideRoots, resolveSafePath } from './traversal-guard.ts';
 
 const COMPONENTS_ROOT = CINDER_COMPONENT_SOURCE.packageRoot; // components/core/
@@ -107,7 +108,10 @@ export async function handleStylesRoute(relative: string): Promise<Response> {
   const cssPath = findOwnedFile('styles', relative);
   if (cssPath === null) return notFound(`${relative} not found`);
 
-  const css = rewritePackageComponentStyleImports(await Bun.file(cssPath).text(), cssPath);
+  const css = rewritePackageComponentStyleImports(
+    liveGeneratedFiles.get(cssPath) ?? (await Bun.file(cssPath).text()),
+    cssPath,
+  );
   return new Response(css, { headers: { 'Content-Type': 'text/css' } });
 }
 

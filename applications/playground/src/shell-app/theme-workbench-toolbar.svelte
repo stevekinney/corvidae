@@ -14,11 +14,16 @@
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import type { ExportReadiness } from './theme-check-types.ts';
   import ThemeInterchange from './theme-interchange.svelte';
+  import type { WorkbenchLayout } from './theme-workbench-layout.ts';
   import ThemeWorkbenchLibrary from './theme-workbench-library.svelte';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
-  type Props = { workbench: ThemeWorkbenchState; controller?: ThemeBuilderController | undefined };
-  let { workbench, controller }: Props = $props();
+  type Props = {
+    workbench: ThemeWorkbenchState;
+    layout: WorkbenchLayout;
+    controller?: ThemeBuilderController | undefined;
+  };
+  let { workbench, controller, layout }: Props = $props();
 
   /** What the checks button says about exporting the checked revision. */
   const READINESS_LABELS: Record<ExportReadiness, string> = {
@@ -81,7 +86,6 @@
           >
             <span class="theme-name" data-testid="theme-name">{workbench.themeName}</span>
           </Dropdown.Trigger>
-          <Dropdown.Menu></Dropdown.Menu>
         </Dropdown>
       </div>
     {/if}
@@ -187,22 +191,26 @@
         >
           <Ellipsis size={16} strokeWidth={1.75} aria-hidden="true" />
         </Dropdown.Trigger>
-        <Dropdown.Menu>
-          <Dropdown.Item disabled={!controller?.canUndo} onclick={() => void controller?.undo()}>
-            {controller?.undoLabel == null ? 'Undo' : `Undo ${controller.undoLabel}`}
-          </Dropdown.Item>
-          <Dropdown.Item disabled={!controller?.canRedo} onclick={() => void controller?.redo()}>
-            {controller?.redoLabel == null ? 'Redo' : `Redo ${controller.redoLabel}`}
-          </Dropdown.Item>
-          <Dropdown.Item
-            disabled={(controller?.draft ?? null) === null}
-            onclick={() => (importing = true)}
-          >
-            Import a theme
-          </Dropdown.Item>
-          <Dropdown.Separator />
-          <Dropdown.Item href="/" data-velveteen-reload>Back to the components</Dropdown.Item>
-        </Dropdown.Menu>
+        <!-- The trigger sets the phone bar's first-paint size. The closed menu has no
+             layout and is only reachable on a phone, including after a resize. -->
+        {#if layout === 'mobile'}
+          <Dropdown.Menu>
+            <Dropdown.Item disabled={!controller?.canUndo} onclick={() => void controller?.undo()}>
+              {controller?.undoLabel == null ? 'Undo' : `Undo ${controller.undoLabel}`}
+            </Dropdown.Item>
+            <Dropdown.Item disabled={!controller?.canRedo} onclick={() => void controller?.redo()}>
+              {controller?.redoLabel == null ? 'Redo' : `Redo ${controller.redoLabel}`}
+            </Dropdown.Item>
+            <Dropdown.Item
+              disabled={(controller?.draft ?? null) === null}
+              onclick={() => (importing = true)}
+            >
+              Import a theme
+            </Dropdown.Item>
+            <Dropdown.Separator />
+            <Dropdown.Item href="/" data-velveteen-reload>Back to the components</Dropdown.Item>
+          </Dropdown.Menu>
+        {/if}
       </Dropdown>
     </div>
   </div>
@@ -361,6 +369,17 @@
   }
   .app-bar__more {
     display: none;
+  }
+  @media (min-width: 768px) and (max-width: 959.98px) {
+    .app-bar {
+      padding-inline: 12px;
+      gap: 8px;
+    }
+    /* Reserve the width of the save state before deciding to wrap the toolbar. */
+    .app-bar__status {
+      flex-basis: 5rem;
+      min-width: 5rem;
+    }
   }
   /*
    * A phone keeps the bar to one row: the theme menu on the start side, the save state, Checks,

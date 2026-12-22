@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import './theme-preview.css';
 
   import ThemePreviewDocument from '../../../shell-app/theme-preview-document.svelte';
   import { startThemePreviewFrame } from '../../../shell-app/theme-preview-frame.ts';
@@ -14,11 +15,10 @@
    * its own there is no builder and no theme to wait for.
    */
   let themed = $state(false);
-  let examplesShown = $state(false);
-  const revealed = $derived(themed && examplesShown);
+  const revealed = $derived(themed && scene?.shown === true);
 
   onMount(() => {
-    const current = new ThemePreviewSceneState(
+    let current = new ThemePreviewSceneState(
       new URLSearchParams(window.location.search).get('scene'),
     );
     scene = current;
@@ -27,9 +27,13 @@
       window,
       allowedProperties: PUBLIC_THEME_PROPERTIES,
       onScene: (sceneId) => {
-        current.id = sceneId;
-        // Reported after the message's values were applied.
+        if (current.id !== sceneId) {
+          // Each selection owns its completion, even when it replaces another loading scene.
+          current = new ThemePreviewSceneState(sceneId);
+          scene = current;
+        }
         themed = true;
+        return current.whenShown();
       },
     });
     return frame.dispose;
@@ -44,7 +48,9 @@
 
 <div id="theme-preview-root" aria-busy={!revealed}>
   {#if scene !== undefined}
-    <ThemePreviewDocument sceneId={scene.id} onShown={() => (examplesShown = true)} />
+    {#key scene}
+      <ThemePreviewDocument sceneId={scene.id} onShown={scene.show} />
+    {/key}
   {/if}
   {#if !revealed}
     <!-- Over the page rather than in place of it, so the page lays out at its real width (a
@@ -58,6 +64,10 @@
 <style>
   #theme-preview-root {
     padding: 16px;
+  }
+  /* Charts measure their width while covered. Their initial layout must not animate into view. */
+  #theme-preview-root[aria-busy='true'] :global(*) {
+    transition: none !important;
   }
   .preview-cover {
     position: fixed;
