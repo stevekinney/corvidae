@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
 import { SAMPLE_NOW_MILLISECONDS } from '~/fixtures/sample-now.ts';
-import { createOffsetRuntime, storyDisplayClock } from '~/src/host/offset-runtime.ts';
+import { storyDisplayClock } from '~/fixtures/story-display-clock.ts';
+import { createOffsetRuntime } from '~/src/host/offset-runtime.ts';
 import {
   captureDisplayClock,
   createCodexHostHome,

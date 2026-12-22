@@ -42,11 +42,7 @@ import { Conversation } from 'conversationalist';
 
 import { setPluginsEnabled } from '~/src/host/demo-plugin-home.ts';
 import { startHost, type Host, type HostOptions } from '~/src/host/host.ts';
-import {
-  createOffsetRuntime,
-  storyDisplayClock,
-  type OffsetRuntime,
-} from '~/src/host/offset-runtime.ts';
+import { createOffsetRuntime, type OffsetRuntime } from '~/src/host/offset-runtime.ts';
 import type { ShowcasePacing } from '~/src/host/showcase-agents.ts';
 import { SHOWCASE_MODELS, showcaseHostOptions } from '~/src/host/showcase.ts';
 import { writeProviderHome } from '~/src/host/stub-provider.ts';
@@ -77,6 +73,7 @@ import {
 } from './sample-world-host.ts';
 import { createSampleWorldIdentifiers } from './sample-world-identifiers.ts';
 import { SAMPLE_WORLD_THREADS } from './sample-world-records.ts';
+import { storyDisplayClock } from './story-display-clock.ts';
 
 /**
  * The moments of the story (Central time; daylight time ends Nov 1 at 2:00 AM, so October is UTC-5
