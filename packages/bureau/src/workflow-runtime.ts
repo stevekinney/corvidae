@@ -3019,12 +3019,15 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
 
     create: async (id, definition, context) => {
       const writer = writerOf(context);
+      // The audit entry names who the editor does: a copy. A rename's admission and `writerOf`
+      // know the caller's object itself.
+      const asked = context && { ...context };
       const release = await options.admitAgentReferencesWrite?.(definition, context);
       try {
         return await recordingEditor(id, writer, true, (wrote) =>
           write(
             'workflow.created',
-            context,
+            asked,
             undefined,
             (onWritten) =>
               wrote(onWritten, (told) => catalog.create(id, definition, { onWritten: told })),
@@ -3037,16 +3040,17 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     },
     update: async (id, definition, update) => {
       const writer = writerOf(update);
+      const asked = { ...update };
       const release = await options.admitAgentReferencesWrite?.(definition, update);
       try {
         return await recordingEditor(id, writer, false, (wrote) =>
           write(
             'workflow.updated',
-            update,
-            update.expectedHash,
+            asked,
+            asked.expectedHash,
             (onWritten) =>
               wrote(onWritten, (told) =>
-                catalog.update(id, definition, { ...update, onWritten: told }),
+                catalog.update(id, definition, { ...asked, onWritten: told }),
               ),
             id,
           ),
@@ -3157,15 +3161,17 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
       }
       return answer;
     },
-    pause: (id, guard) =>
-      write(
+    pause: (id, providedGuard) => {
+      const guard = { ...providedGuard };
+      return write(
         'workflow.paused',
         guard,
         guard.expectedHash,
         (onWritten) => catalog.setPaused(id, true, { ...guard, onWritten }),
         undefined,
         id,
-      ),
+      );
+    },
     resume: async (id, providedGuard) => {
       const guard = { ...providedGuard };
       const workspace = options.workspace;
@@ -3241,10 +3247,11 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
         id,
       );
     },
-    delete: (id, guard) =>
+    delete: (id, providedGuard) => {
+      const guard = { ...providedGuard };
       // A dry run leaves the write pipeline out altogether: it records no audit entry, claims no
       // hook origin and applies nothing.
-      guard.dryRun === true
+      return guard.dryRun === true
         ? catalog.delete(id, guard)
         : write(
             'workflow.deleted',
@@ -3262,7 +3269,8 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
             },
             undefined,
             id,
-          ),
+          );
+    },
 
     async revisions(id, mayReadRun) {
       if (mayReadRun !== undefined) {

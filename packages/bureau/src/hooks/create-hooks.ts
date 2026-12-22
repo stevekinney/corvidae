@@ -1906,6 +1906,8 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
       });
     },
     async delete(hookId, options) {
+      // The caller owns `options`: read before the first await.
+      const principal = options?.principal;
       return exclusively(hookId, async () => {
         const stored = await store.getHook(hookId);
         if (stored === undefined) return false;
@@ -1926,7 +1928,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
             );
         }
         await store.deleteDeliveriesOf(hookId);
-        recordChange('hook.deleted', stored.record, options?.principal);
+        recordChange('hook.deleted', stored.record, principal);
         return true;
       });
     },
@@ -2023,6 +2025,8 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
       });
     },
     async test(hookId, options) {
+      // The caller owns `options`: read before the first await.
+      const principal = options?.principal;
       const stored = await store.getHook(hookId);
       if (stored === undefined) return undefined;
       const { action } = stored.record;
@@ -2065,7 +2069,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
         },
         true,
       );
-      recordChange('hook.tested', stored.record, options?.principal);
+      recordChange('hook.tested', stored.record, principal);
       const driving = deliveries.drive(id);
       engine.track(driving);
       await driving;
