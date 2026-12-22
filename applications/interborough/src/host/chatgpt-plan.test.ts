@@ -152,6 +152,24 @@ function readBarriers() {
   };
 }
 
+/**
+ * Looks at shared state while the next read of `key` is made, which is after whatever the
+ * operation published before it. Nothing waits for that read, so one never made samples nothing.
+ */
+function sampleAtNextRead<Value>(
+  reads: ReturnType<typeof readBarriers>,
+  key: string,
+  sample: () => Value,
+): Value[] {
+  const samples: Value[] = [];
+  const next = reads.hold(key);
+  void next.reached.then(() => {
+    samples.push(sample());
+    next.release();
+  });
+  return samples;
+}
+
 /** A removal of older records that a test can hold, to stop a sign-out after its transition. */
 function heldRemoval() {
   let armed:
@@ -897,6 +915,31 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
     await signedOut;
   });
 
+  test('a status read from before a sign-out, finishing after it, does not make the plan look signed in, available or eligible (COR-3428 AC2)', async () => {
+    const reads = readBarriers();
+    const h = await createHarness({ policy: {}, wrapStore: reads.wrapStore });
+    await h.signInThroughBrowser();
+    const session = reads.hold(CREDENTIAL_KEY);
+    const stale = h.plan.status();
+    await session.reached;
+    await h.plan.signOut();
+    // The overtaken read reads the account again: by then it has published what it will.
+    const published = sampleAtNextRead(
+      reads,
+      CHATGPT_ACCOUNT_KEY,
+      () => h.plan.hostProviders()[0]?.signedIn,
+    );
+
+    session.release();
+    const answer = await stale;
+
+    expect(answer.signedIn).toBe(false);
+    expect(answer.planUse).toBeUndefined();
+    expect(h.plan.hostProviders()[0]?.signedIn).toBe(false);
+    expect(h.chatgptRows().map((row) => row.availability)).toEqual(['unavailable', 'unavailable']);
+    expect(published).toEqual([false]);
+  });
+
   test('a status read straddling two credential changes reads once more and no further, and claims no session it cannot vouch for (COR-3428 AC2, AC4)', async () => {
     const reads = readBarriers();
     const removal = heldRemoval();
@@ -946,11 +989,18 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
     await decision.reached;
     await h.browser(authorizationUrl);
     await h.plan.idle();
+    // The overtaken read reads the account again: by then its decision has published or not.
+    const published = sampleAtNextRead(
+      reads,
+      CHATGPT_ACCOUNT_KEY,
+      () => h.plan.hostProviders()[0]?.signedIn,
+    );
 
     decision.release();
 
     expect(await stale).toMatchObject({ signedIn: true, planUse: 'granted' });
     expect(h.plan.hostProviders()[0]?.signedIn).toBe(true);
+    expect(published).toEqual([true]);
   });
 
   test('an eligibility decision answered late does not replace a later one under the same credential (COR-3428 AC3)', async () => {
