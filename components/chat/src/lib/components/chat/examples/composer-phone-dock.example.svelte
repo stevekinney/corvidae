@@ -7,7 +7,8 @@
 <script lang="ts">
   import { Chat, createConversation } from '@lostgradient/chat';
   import { Avatar, Button, Popover, Select } from '@lostgradient/cinder';
-  import { ChevronDown, SlidersHorizontal } from '@lucide/svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 
   const AGENTS = [
     {

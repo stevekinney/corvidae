@@ -298,7 +298,7 @@ export class ThemeBuilderCore {
   async #loadDraftValues(entry: ThemeEntry): Promise<void> {
     const { envelope, revision } = entry.draft;
     const context = this.workbench.context;
-    const result = await this.evaluator
+    const result = await this.#reusingPreview(envelope, contextId(context))
       .evaluate(envelope, revision, contextId(context))
       .catch((error) => {
         if (this.stopped) return null;
@@ -369,6 +369,15 @@ export class ThemeBuilderCore {
       overrides: state.overrides,
       cssOverrides: state.cssOverrides,
     };
+    const context = contextId(this.workbench.context);
+    const evaluation = this.#reusingPreview(envelope, context).evaluate(
+      envelope,
+      draft.revision,
+      context,
+    );
+    // Apply uses the same validated proposal, even while its evaluation is still in flight.
+    evaluation.catch(() => undefined);
+    this.#previewed = { base: envelope.base, context, state: evaluatedState(envelope), evaluation };
     const values = await this.#valuesFor(envelope, draft.revision, this.workbench.context);
     if (!values.ok) return false;
     this.workbench.setProperties(values.list);
