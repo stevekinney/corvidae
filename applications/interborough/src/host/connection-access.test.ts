@@ -503,6 +503,20 @@ describe('the record', () => {
     expect(await home.access.listGrants(await alice(home), home.plan)).toHaveLength(2);
   });
 
+  test('writes the grant as it was asked for, whatever the caller does with its input', async () => {
+    const home = await workspace();
+    const input = {
+      grantee: 'team:bob',
+      permissions: ['view'] as ('use' | 'view')[],
+      expiresAt: null,
+      expectedRevision: null,
+    };
+    const writing = home.access.createGrant(await alice(home), home.plan, input, async () => true);
+    input.grantee = 'team:carol';
+    input.permissions.push('use');
+    expect(await writing).toMatchObject({ grantee: 'team:bob', permissions: ['view'] });
+  });
+
   test('a revocation that lands during a replacement is not undone', async () => {
     const home = await workspace();
     const first = await make(home, 'bob');
