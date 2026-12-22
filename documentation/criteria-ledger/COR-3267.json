@@ -1,24 +1,24 @@
 {
   "issue": "COR-3267",
   "branch": "steve/cor-3267-worker-connect",
-  "checkedAt": "806b809ee46801df6f5767a94481e8413ce4b2ba",
+  "checkedAt": "2b22914c09209dbd45af04fc2939385d18df5cf4",
   "briefVersion": "f0d310aca5c2",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
-      "status": "needs-decision",
-      "evidence": "The only ProviderCapability declaration and installationEnvironment are in applications/interborough/src/host; no code classifies a containerized or remote Worker profile."
+      "status": "met-on-branch",
+      "evidence": "worker-connect.integration.test.ts (two temporary homes, two distinct synthetic credentials, fake issuer and provider: a connection survives a new process and neither home selects the other's account) and connection-commands.test.ts (each refused profile starts no sign-in, reads no key, makes no network call and advertises nothing); worker-pair and worker-connect integration 25 pass"
     },
     {
       "id": "AC2",
-      "status": "needs-decision",
-      "evidence": "Admission needs a host selection and failure record; the shared implementation of both is applications/interborough/src/host/host-eligibility.ts."
+      "status": "met-on-branch",
+      "evidence": "connection-commands.test.ts and worker-connect.integration.test.ts: late, replayed and cancelled callbacks leave the newer binding; not_connected (5), reauthorize_required (6), quota_exhausted (7), provider_unavailable (8) and ineligible (9) each with zero calls to another connection, counted at the fake provider"
     },
     {
       "id": "AC3",
-      "status": "needs-decision",
-      "evidence": "Not started; depends on the storage and eligibility design above."
+      "status": "met-on-branch",
+      "evidence": "Process test scans every output and every non-secret record for the synthetic key, refresh token, verifier and account identifier; disconnect removes availability and the capability summary; redacted transcript and call counts are in the pull request body"
     }
   ]
 }
