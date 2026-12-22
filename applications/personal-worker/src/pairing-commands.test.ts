@@ -898,7 +898,8 @@ describe('a claim that did not finish', () => {
   ): void {
     let claimed = false;
     world.state.respond = async (request) => {
-      const isClaim = (await request.clone().text()).includes('"kind":"claim"');
+      const sent = await request.clone().text();
+      const isClaim = sent.includes('"kind":"claim"');
       if (isClaim && claim) {
         claimed = true;
         return claim();
@@ -983,9 +984,11 @@ describe('files left behind', () => {
     expect(status.errors).toContain('is empty');
     expect(statSync(path).size).toBe(0);
     expect(existsSync(`${path}-wal`)).toBe(false);
-    expect((await world.run(['unpair'])).output).toContain('Not paired');
+    const removed = await world.run(['unpair']);
+    expect(removed.output).toContain('Not paired');
     expect(statSync(path).size).toBe(0);
-    expect((await world.pair()).code).toBe(0);
+    const paired = await world.pair();
+    expect(paired.code).toBe(0);
   });
 
   const staged = '20000000-0000-4000-8000-000000000001.30000000-0000-4000-8000-000000000002.tmp';
