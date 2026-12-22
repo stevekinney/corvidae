@@ -57,7 +57,8 @@ export async function buildBrowser(
   defer: boolean,
 ) {
   if (!defer) return { browserBuild: await Bun.build(config) };
-  const { outdir, ...probe } = config;
+  const probe = { ...config };
+  delete probe.outdir;
   const analysis = await Bun.build(probe);
   if (!analysis.success || analysis.logs.length)
     throw new AggregateError(
@@ -85,7 +86,6 @@ export async function buildBrowser(
   const deferred = await Bun.build({
     ...config,
     plugins: [virtual, ...(config.plugins ?? [])],
-    outdir,
     files,
     entrypoints: [...sources.keys()],
     naming: {
