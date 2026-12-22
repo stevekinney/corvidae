@@ -37,7 +37,9 @@ async function rowShapes(page: Page): Promise<{ headerTextEdge: number; rows: Ro
     const pane = root.querySelector('.cinder-list-detail__rows');
     const header = root.querySelector('.cinder-list-detail__header');
     if (pane === null || header === null) throw new Error('Missing list pane or header');
-    const paneRectangle = pane.getBoundingClientRect();
+    // The list's client edges exclude any scrollbar gutter on either side.
+    const paneLeft = pane.getBoundingClientRect().left + pane.clientLeft;
+    const paneRight = paneLeft + pane.clientWidth;
     const rowOf = (item: Element | null): Element | null =>
       item?.querySelector('.cinder-selectable-row') ?? null;
     const groupHeaderOf = (group: Element | null): Element | null =>
@@ -62,17 +64,17 @@ async function rowShapes(page: Page): Promise<{ headerTextEdge: number; rows: Ro
           style.borderBottomRightRadius,
           style.borderBottomLeftRadius,
         ],
-        insetStart: round(rectangle.left - paneRectangle.left),
-        insetEnd: round(paneRectangle.right - rectangle.right),
+        insetStart: round(rectangle.left - paneLeft),
+        insetEnd: round(paneRight - rectangle.right),
         gapAbove: round(rectangle.top - above.getBoundingClientRect().bottom),
         gapBelow:
           below === null ? null : round(below.getBoundingClientRect().top - rectangle.bottom),
-        textEdge: round(title.getBoundingClientRect().left - paneRectangle.left),
+        textEdge: round(title.getBoundingClientRect().left - paneLeft),
       };
     });
     const headerTextEdge = round(
       header.getBoundingClientRect().left -
-        paneRectangle.left +
+        paneLeft +
         Number.parseFloat(getComputedStyle(header).paddingLeft),
     );
     return { headerTextEdge, rows };
