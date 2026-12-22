@@ -62,10 +62,20 @@
     inline-size: var(--_cinder-rating-size);
     block-size: var(--_cinder-rating-size);
     background: transparent;
-    -webkit-mask: var(--_cinder-rating-mask) center / contain no-repeat;
-    mask: var(--_cinder-rating-mask) center / contain no-repeat;
-    --_cinder-rating-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l2.99 6.06 6.69.97-4.84 4.72 1.14 6.66L12 17.27l-5.98 3.14 1.14-6.66L2.32 9.03l6.69-.97L12 2z'/></svg>");
-    --_cinder-rating-outline: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='currentColor' stroke-width='3' stroke-linejoin='round' d='M12 2l2.99 6.06 6.69.97-4.84 4.72 1.14 6.66L12 17.27l-5.98 3.14 1.14-6.66L2.32 9.03l6.69-.97L12 2z'/></svg>");
+    /* The star is a clip shape, not an image: a policy of `default-src 'none'` would block an
+       image mask. It clips the fill and the outline alike. */
+    clip-path: polygon(
+      50% 8.333%,
+      62.458% 33.583%,
+      90.333% 37.625%,
+      70.167% 57.292%,
+      74.917% 85.042%,
+      50% 71.958%,
+      25.083% 85.042%,
+      29.833% 57.292%,
+      9.667% 37.625%,
+      37.542% 33.583%
+    );
   }
 
   .cinder-rating__star::before {
@@ -73,8 +83,32 @@
     position: absolute;
     inset: 0;
     background: var(--_cinder-rating-empty);
-    -webkit-mask: var(--_cinder-rating-outline) center / contain no-repeat;
-    mask: var(--_cinder-rating-outline) center / contain no-repeat;
+    /* The ring between the star and the same star inset by 1.5 of its 24 units. */
+    clip-path: polygon(
+      evenodd,
+      50% 8.333%,
+      62.458% 33.583%,
+      90.333% 37.625%,
+      70.167% 57.292%,
+      74.917% 85.042%,
+      50% 71.958%,
+      25.083% 85.042%,
+      29.833% 57.292%,
+      9.667% 37.625%,
+      37.542% 33.583%,
+      50% 8.333%,
+      50% 22.459%,
+      58.308% 39.297%,
+      76.902% 41.993%,
+      63.452% 55.11%,
+      66.622% 73.627%,
+      50% 64.899%,
+      33.378% 73.627%,
+      36.548% 55.11%,
+      23.098% 41.993%,
+      41.692% 39.297%,
+      50% 22.459%
+    );
   }
 
   .cinder-rating__star-fill {

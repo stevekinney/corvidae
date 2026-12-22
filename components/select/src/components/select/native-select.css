@@ -291,8 +291,6 @@
   .cinder-select.select-variant-ghost + .cinder-select-field__chevron {
     inline-size: 0.875rem;
     block-size: 0.875rem;
-    -webkit-mask-size: 0.875rem 0.875rem;
-    mask-size: 0.875rem 0.875rem;
     margin-inline-end: var(--cinder-pad-control);
   }
 
@@ -468,8 +466,7 @@
     border: 2px solid var(--cinder-text-muted);
     border-inline-end-color: transparent;
     border-radius: 50%;
-    -webkit-mask-image: none;
-    mask-image: none;
+    clip-path: none;
     animation: cinder-select-spin var(--cinder-duration-spin) linear infinite;
   }
 
