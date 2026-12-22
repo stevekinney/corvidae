@@ -174,6 +174,13 @@ test('B1: a token you changed ends on your value once your theme loads', async (
   await expect(
     page.locator('[data-token-path="accent.solid"]').getByTestId('row-value'),
   ).toHaveText('oklch(45% 0.2 20)');
+  const row = page.locator('[data-token-path="accent.solid"]');
+  await expect(row).toHaveAttribute('aria-label', /, changed$/);
+  await expect
+    .poll(() =>
+      row.locator('.row__name').evaluate((name) => getComputedStyle(name, '::after').content),
+    )
+    .toBe('""');
 });
 
 test('B2: a derived color shows the color it resolves to, and follows its source', async ({

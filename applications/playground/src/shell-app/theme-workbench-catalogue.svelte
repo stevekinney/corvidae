@@ -431,24 +431,21 @@
             {#each section.rows as entry (entry.row.path)}
               {@const row = entry.row}
               {@const value = draftOf(row)}
+              {@const rowChanged = isChanged(row)}
               <li>
                 <button
                   type="button"
                   class="row"
+                  class:row--changed={rowChanged}
                   data-token-row-button
                   data-token-path={row.path}
                   tabindex={row.path === tabStopPath ? 0 : -1}
                   aria-current={row.path === workbench.selectedTokenPath ? 'true' : undefined}
-                  aria-label={`${row.name}${isChanged(row) ? ', changed' : ''}`}
+                  aria-label={`${row.name}${rowChanged ? ', changed' : ''}`}
                   aria-describedby={`token-value-${row.path.replaceAll('.', '-')}`}
                   onclick={() => choose(row)}
                 >
-                  <span class="row__name">
-                    {entry.label}
-                    {#if isChanged(row)}
-                      <span class="row__changed" aria-hidden="true"></span>
-                    {/if}
-                  </span>
+                  <span class="row__name">{entry.label}</span>
                   <span class="row__value" id={`token-value-${row.path.replaceAll('.', '-')}`}>
                     {#if row.type === 'color'}
                       {@const swatch = swatchOf(row, value)}
@@ -468,7 +465,7 @@
                     <span class="row__text" data-testid="row-value"
                       >{value === undefined ? '…' : describeValue(value)}</span
                     >
-                    {#if isChanged(row) && shippedOf(row) !== undefined && shippedOf(row) !== value}
+                    {#if rowChanged && shippedOf(row) !== undefined && shippedOf(row) !== value}
                       <span class="sr-only">, shipped value {shippedOf(row)}</span>
                     {/if}
                   </span>
@@ -633,7 +630,8 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .row__changed {
+  .row--changed .row__name::after {
+    content: '';
     flex: none;
     width: 6px;
     height: 6px;
