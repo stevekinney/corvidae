@@ -256,7 +256,9 @@ const concurrentAndOffline = await outcomeOf(async () => {
       world.pairArguments(),
       new Blob([`${world.controller.issue('pair')}\n`]),
     );
-    await held.entered;
+    // A first command that stopped short never claims, and fails here on what it said.
+    await Promise.race([held.entered, first.finished]);
+    expect(first.child.exitCode).toBeNull();
     const during = await world.run(['pairing', 'status']);
     expect(during.code).toBe(0);
     expect(during.output).toContain('confirmed, not finished');
@@ -318,10 +320,12 @@ const twoHomes = await outcomeOf(async () => {
     const contenders = [racing.home, secondHome].map((home) =>
       racing.start(racing.pairArguments(), new Blob([`${shared}\n`]), home),
     );
+    const started = () => racing.controller.commands.filter(({ kind }) => kind === 'start').length;
     await waitUntil(
-      () => racing.controller.commands.filter(({ kind }) => kind === 'start').length === 2,
+      () => started() === 2 || contenders.some(({ child }) => child.exitCode !== null),
       { message: 'both start commands' },
     );
+    expect(started()).toBe(2);
     held.release();
     const results = await Promise.all(contenders.map(({ finished }) => finished));
     expect(results.map((result) => result.code).toSorted((left, right) => left - right)).toEqual([
