@@ -170,7 +170,7 @@ export function measureChange(root: Element, apply: () => void): Element[] {
   apply();
   settleTransitions(document);
   const after = read(elements);
-  return changedBetween(before, after).filter((element) => shownBox(element) !== null);
+  return changedBetween(before, after);
 }
 
 /** Outlines over changed elements, drawn in the frame's own document and gone after a moment. */
@@ -190,11 +190,20 @@ export class ChangeMarks {
     this.#layer = null;
   }
 
-  show(elements: readonly Element[], reducedMotion: boolean): void {
+  /** Measure each change once, counting every visible place even when the drawing limit is reached. */
+  show(elements: readonly Element[], reducedMotion: boolean): Element[] {
     this.clear();
-    if (elements.length === 0) return;
     const view = this.#document.defaultView;
-    if (view === null) return;
+    if (view === null) return [];
+    const visible: Element[] = [];
+    const boxes: DOMRect[] = [];
+    for (const element of elements) {
+      const box = shownBox(element);
+      if (box === null) continue;
+      visible.push(element);
+      if (boxes.length < MAXIMUM_MARKS) boxes.push(box);
+    }
+    if (visible.length === 0) return visible;
     const layer = this.#document.createElement('div');
     layer.setAttribute(MARKS_ATTRIBUTE, '');
     layer.setAttribute('aria-hidden', 'true');
@@ -206,10 +215,6 @@ export class ChangeMarks {
       pointerEvents: 'none',
       zIndex: '2147483647',
     });
-    const boxes = elements
-      .map(shownBox)
-      .filter((box) => box !== null)
-      .slice(0, MAXIMUM_MARKS);
     for (const box of boxes) {
       const mark = this.#document.createElement('div');
       Object.assign(mark.style, {
@@ -224,24 +229,26 @@ export class ChangeMarks {
         // A dark ring parts the pink from a pink or red surface; a white one would glow in dark mode.
         boxShadow: '0 0 0 2px oklch(0% 0 0 / 0.45)',
       });
-      if (!reducedMotion) {
-        mark.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], {
-          duration: MARK_MILLISECONDS,
-          fill: 'forwards',
-        });
-      }
       layer.append(mark);
+    }
+    // Every outline fades on the same schedule.
+    if (!reducedMotion) {
+      layer.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], {
+        duration: MARK_MILLISECONDS,
+        fill: 'forwards',
+      });
     }
     this.#document.body.append(layer);
     this.#layer = layer;
     // Nothing that changed is on screen: bring the first place into view.
     const inView = boxes.some((box) => box.bottom > 0 && box.top < view.innerHeight);
     if (!inView) {
-      elements[0]?.scrollIntoView({
+      visible[0]?.scrollIntoView({
         block: 'center',
         behavior: reducedMotion ? 'instant' : 'smooth',
       });
     }
     this.#timer = setTimeout(() => this.clear(), MARK_MILLISECONDS);
+    return visible;
   }
 }

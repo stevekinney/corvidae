@@ -130,9 +130,8 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
       shownChanged = shownChanged.filter((element) => element.isConnected);
       marks.show(shownChanged, message.context.motion !== 'default');
     } else if (measurable) {
-      shownChanged = measureChange(stage, apply);
+      shownChanged = marks.show(measureChange(stage, apply), message.context.motion !== 'default');
       changedPlaces = shownChanged.length;
-      marks.show(shownChanged, message.context.motion !== 'default');
     } else {
       shownChanged = [];
       marks.clear();
