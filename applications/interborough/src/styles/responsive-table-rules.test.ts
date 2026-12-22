@@ -56,7 +56,8 @@ describe('the tables that hold long values', () => {
     const table = await read('../routes/workflows/list/workflow-table.svelte');
     const columns = [...table.matchAll(/<col\b([^>]*)\/>/g)].map((match) => match[1] ?? '');
     // Eleven 0.75rem monospace glyphs need more than the 6.5rem column leaves after cell padding.
-    expect(columns).toContain(' style="width: 6.625rem" ');
+    expect(columns).toContain(' style="width: max(6.625rem, 12ch)" ');
+    expect(columns).toContain(' style="width: max(6rem, 12ch)" ');
     const stylesheet = await read('./workflows.css');
     const revisionTrigger = ruleOf(stylesheet, '.weft-workflows-table__revision-tooltip');
     expect(revisionTrigger).toMatch(/flex:\s*none/);

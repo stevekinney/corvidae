@@ -987,6 +987,42 @@ test.describe('the measurement', () => {
 });
 
 for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
+  test(`${pattern} keeps revision and updated readable at doubled text`, async ({ page }) => {
+    await settle(page, pattern, 1280);
+    const table = page.locator('table.weft-workflows-table');
+    await expect(table.locator('tbody time').first()).toBeVisible();
+    await table.evaluate((element) => {
+      const elements = [element, ...element.querySelectorAll('*')];
+      const sizes = elements.map((item) => Number.parseFloat(getComputedStyle(item).fontSize));
+      elements.forEach((item, index) => {
+        if (item instanceof HTMLElement) item.style.fontSize = `${(sizes[index] ?? 0) * 2}px`;
+      });
+    });
+    const result = await table.evaluate((element) => {
+      const headers = [...element.querySelectorAll('thead th')];
+      const revision = headers.find((header) => header.textContent?.trim() === 'Revision');
+      const updated = headers.find((header) => header.textContent?.trim() === 'Updated');
+      if (!revision || !updated) throw new Error('Workflow headers are missing');
+      const textBox = (node: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect();
+      };
+      return {
+        separation: textBox(updated).left - textBox(revision).right,
+        timesFit: [...element.querySelectorAll('tbody time')].every((time) => {
+          const cell = time.closest('td');
+          if (!cell) return false;
+          const text = textBox(time);
+          const bounds = cell.getBoundingClientRect();
+          return text.left >= bounds.left && text.right <= bounds.right;
+        }),
+      };
+    });
+    expect(result.separation).toBeGreaterThan(0);
+    expect(result.timesFit).toBe(true);
+  });
+
   test(`${pattern} at 768 pixels: one Updated column, a Type that tells runs apart, one line for the revision`, async ({
     page,
   }) => {

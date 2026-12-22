@@ -129,8 +129,8 @@
       <col style="width: 7rem" />
       <col />
       <col style="width: 10.25rem" />
-      <col style="width: 6.625rem" />
-      <col style="width: 6rem" />
+      <col style="width: max(6.625rem, 12ch)" />
+      <col style="width: max(6rem, 12ch)" />
     </colgroup>
     <Table.Header {allSelected} {someSelected} onSelectAll={toggleAll}>
       <Table.Row>

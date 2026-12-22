@@ -457,6 +457,8 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
 
     const stack = alert.locator('[data-explanation="stack"]');
     await expect(stack).toBeVisible();
+    await expect(stack).toHaveCSS('border-top-width', '1px');
+    await expect(stack).toHaveCSS('border-top-style', 'solid');
     const stackText = await stack.textContent();
     expect(stackText).toContain('GitHub didn’t answer');
     expect(stackText).toContain(SAFE_FAILURE_FRAME);
