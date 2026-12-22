@@ -169,21 +169,20 @@ function projectTokenDocumentForValidation(
       // source. Later ordinary overrides must not change how an earlier value
       // is validated. The complete context remains the lookup scope so a
       // source may refer forward through `$extends`.
-      const orderedPrefix =
+      const documents =
         candidatePosition >= 0 ? contextDocuments.slice(0, candidatePosition + 1) : [value];
-      const documents = orderedPrefix.length > 0 ? orderedPrefix : [value];
+      const lookup = contextDocuments.length > 0 ? contextDocuments : documents;
       // Only extensions need a materialized lookup tree. For ordinary prefixes the
       // schema needs the nearest type at each authored node, never other tokens' values.
-      layers =
-        candidatePosition >= 0 && !documents.some(hasGroupExtension)
-          ? documents
-          : [
-              mergeAndExpandExtends(
-                documents,
-                contextDocuments.length > 0 ? contextDocuments : documents,
-                sourceByDocument,
-              ),
-            ];
+      if (candidatePosition >= 0 && !documents.some(hasGroupExtension)) {
+        // Lookup failures must surface even if no inheritance needs source locations.
+        if (sourceByDocument) {
+          for (const document of new Set(lookup)) sourceByDocument.get(document);
+        }
+        layers = documents;
+      } else {
+        layers = [mergeAndExpandExtends(documents, lookup, sourceByDocument)];
+      }
     } catch (error) {
       // A failed composition cannot be replaced with raw groups: a later
       // partial group would hide inherited extension edges and their cycles.

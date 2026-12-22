@@ -275,12 +275,15 @@ describe('the schema gate over a failing lookup', () => {
     sources.get = () => {
       throw failure;
     };
-    let thrown: unknown;
-    try {
-      validateTokenDocumentSchema({ a: { $type: 'number', $value: 1 } }, 'doc.json', [], sources);
-    } catch (error) {
-      thrown = error;
+    const document = { a: { $type: 'number', $value: 1 } };
+    for (const context of [[], [document]]) {
+      let thrown: unknown;
+      try {
+        validateTokenDocumentSchema(document, 'doc.json', context, sources);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBe(failure);
     }
-    expect(thrown).toBe(failure);
   });
 });
