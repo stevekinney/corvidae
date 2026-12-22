@@ -1,4 +1,5 @@
 import type {
+  WorkerAuthorityCheck,
   WorkerPairingCommand,
   WorkerPairingStatus,
 } from '@lostgradient/backchannel/worker-contracts';
@@ -132,19 +133,12 @@ export type WorkerBindingStatus =
     }>;
 
 /**
- * The answer of a generation-bound authority check. It has the shape of the `currentAuthority`
- * callback an engine adapter receives (COR-3228), and uses only that contract's outcomes and
- * reasons: an expired or removed grant is `grant_revoked`, a superseded session is
- * `generation_changed`, and a controller not heard from in time is `heartbeat_stale`.
+ * The answer of a generation-bound authority check: the engine adapter contract's own type, so a
+ * session's `currentAuthority` is an adapter's `currentAuthority` callback. An expired or removed
+ * grant is `grant_revoked`, another principal `grant_principal_mismatch`, a superseded session
+ * `generation_changed`, and a controller not heard from in time `heartbeat_stale`.
  */
-export type WorkerHostAuthority =
-  | Readonly<{ ok: true }>
-  | Readonly<{
-      ok: false;
-      outcome: 'revoked' | 'changed' | 'offline';
-      reason:
-        'grant_revoked' | 'grant_principal_mismatch' | 'generation_changed' | 'heartbeat_stale';
-    }>;
+export type WorkerHostAuthority = WorkerAuthorityCheck;
 
 /** One admitted session. It is bound to a generation and can only close. */
 export type WorkerHostSession = Readonly<{
