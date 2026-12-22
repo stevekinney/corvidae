@@ -10,14 +10,20 @@ import type { StartDeadline } from './credential-input.ts';
 /** How a command reaches another service. */
 export type WorkerTransport = (request: Request) => Promise<Response>;
 
-/** The paths, under the controller's origin. */
+/**
+ * The paths, under the controller's origin.
+ *
+ * @internal Exported so the test controller serves the same ones.
+ */
 export const controllerPaths = {
   generation: '/worker-pairing/v1/generation',
   observe: '/worker-pairing/v1/observe',
   command: '/worker-pairing/v1/command',
 } as const;
 
+/** @internal Exported so the test controller reads the same header. */
 export const keyIdentifierHeader = 'x-corvidae-key-id';
+/** @internal Exported so the test controller reads the same header. */
 export const ownerCodeHeader = 'x-corvidae-owner-code';
 
 /** Why a controller may refuse a command. Any other word is read as `refused`. */
