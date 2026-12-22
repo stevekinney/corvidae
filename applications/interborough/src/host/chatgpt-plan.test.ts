@@ -8,6 +8,7 @@ import { resolveProviderGenerate } from '@lostgradient/bureau';
 import { ChatgptSignInError, createChatgptSignIn } from '@lostgradient/chatgpt-sign-in';
 import { startLoopbackListener } from '@lostgradient/chatgpt-sign-in/loopback-listener';
 import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
+import { PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
 import {
   isOpenAIPlanError,
@@ -32,6 +33,8 @@ import {
   createChatgptPlan,
 } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
+import { createCodexHost } from './codex-host.ts';
+import * as codexProcess from './codex-process.ts';
 import { homeCredentialsOver, TEST_OWNER } from './home-credentials.test-support.ts';
 import { callBound } from './host-eligibility.test-support.ts';
 import { createCredentialEligibilityStore, type HostWorkload } from './host-eligibility.ts';
@@ -116,11 +119,17 @@ function readBarriers() {
   };
   const armed = new Map<string, Barrier>();
   const counts = new Map<string, number>();
+  const broken = new Set<string>();
   return {
+    /** Every later read of `key` fails. */
+    breakReads(key: string): void {
+      broken.add(key);
+    },
     wrapStore: (inner: HomeSignInStore): HomeSignInStore => ({
       ...inner,
       read: async (key) => {
         counts.set(key, (counts.get(key) ?? 0) + 1);
+        if (broken.has(key)) throw new Error('the record cannot be read');
         const value = await inner.read(key);
         const barrier = armed.get(key);
         if (barrier === undefined) return value;
@@ -190,6 +199,90 @@ function heldRemoval() {
       armed = held;
       return { reached: held.reached.promise, release: () => held.done.resolve() };
     },
+  };
+}
+
+/** Runs `then` once, just after the next write of `key` lands. */
+function writeHooks() {
+  const hooks = new Map<string, () => void>();
+  return {
+    after(key: string, then: () => void): void {
+      hooks.set(key, then);
+    },
+    wrapStore: (inner: HomeSignInStore): HomeSignInStore => ({
+      ...inner,
+      write: async (key, value, expected) => {
+        const written = await inner.write(key, value, expected);
+        const then = hooks.get(key);
+        hooks.delete(key);
+        then?.();
+        return written;
+      },
+    }),
+  };
+}
+
+/**
+ * Codex over a plan, with its executable present and the start of its client replaced: `started`
+ * records the billing of every client that would have run.
+ */
+function codexOver(plan: Parameters<typeof createCodexHost>[0]['plan']) {
+  const started: string[] = [];
+  const spies = [
+    spyOn(codexProcess, 'executableVersion').mockResolvedValue(PINNED_CODEX_VERSION),
+    spyOn(codexProcess, 'startCodexClient').mockImplementation(async (configuration) => {
+      started.push(configuration.credential?.kind ?? 'none');
+      throw new Error('no client runs in this test');
+    }),
+  ];
+  codexSpies.push(...spies);
+  const codex = createCodexHost({
+    home: '/codex-test',
+    enabled: () => true,
+    plan,
+    readOpenAIKey: async () => 'sk-fixture-api-key',
+    bureau: () => undefined,
+  });
+  return { codex, started };
+}
+
+const codexSpies: Array<{ mockRestore(): void }> = [];
+afterEach(() => {
+  for (const spy of codexSpies.splice(0)) spy.mockRestore();
+});
+
+/** A status read that two credential changes overtake, the second still being reported. */
+async function overtakenTwice<Answer>(
+  h: Awaited<ReturnType<typeof createHarness>>,
+  reads: ReturnType<typeof readBarriers>,
+  removal: ReturnType<typeof heldRemoval>,
+  ask: () => Promise<Answer>,
+): Promise<{ answer: Answer; readsAfter: number; signedOut: Promise<unknown>; finish(): void }> {
+  await h.signInThroughBrowser();
+  await h.plan.signOut();
+  const first = reads.hold(CHATGPT_ACCOUNT_KEY);
+  const stale = ask();
+  await first.reached;
+  await h.signInThroughBrowser();
+  const second = reads.hold(CREDENTIAL_KEY);
+  first.release();
+  expect(
+    await Promise.race([
+      second.reached.then(() => 'read again'),
+      stale.then(() => 'answered from the first read'),
+    ]),
+  ).toBe('read again');
+  const removing = removal.hold();
+  const signedOut = h.plan.signOut();
+  await removing.reached;
+  const before = reads.count(CHATGPT_ACCOUNT_KEY);
+  second.release();
+  const answer = await stale;
+  return {
+    answer,
+    readsAfter: reads.count(CHATGPT_ACCOUNT_KEY) - before,
+    signedOut,
+    finish: removing.release,
   };
 }
 
@@ -947,34 +1040,183 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
       wrapStore: reads.wrapStore,
       removeSupersededRecords: removal.remove,
     });
-    await h.signInThroughBrowser();
-    await h.plan.signOut();
-    const first = reads.hold(CHATGPT_ACCOUNT_KEY);
-    const stale = h.plan.status();
-    await first.reached;
-    await h.signInThroughBrowser();
-    const second = reads.hold(CREDENTIAL_KEY);
-    first.release();
-    expect(
-      await Promise.race([
-        second.reached.then(() => 'read again'),
-        stale.then(() => 'answered from the first read'),
-      ]),
-    ).toBe('read again');
-    const removing = removal.hold();
-    const signedOut = h.plan.signOut();
-    await removing.reached;
-    const before = reads.count(CHATGPT_ACCOUNT_KEY);
-
-    second.release();
-    const answer = await stale;
+    const { answer, readsAfter, signedOut, finish } = await overtakenTwice(h, reads, removal, () =>
+      h.plan.status(),
+    );
 
     // No third read of the account, though the credential changed under the second too.
-    expect(reads.count(CHATGPT_ACCOUNT_KEY)).toBe(before);
-    expect(answer.signedIn).toBe(false);
+    expect(readsAfter).toBe(0);
+    expect(answer).toMatchObject({ signedIn: false, accountUnknown: true });
     expect(answer.planUse).toBeUndefined();
-    removing.release();
+    finish();
     await signedOut;
+  });
+
+  test('a Codex call that asks while two credential changes overtake it starts no API-key client (COR-3428)', async () => {
+    const reads = readBarriers();
+    const removal = heldRemoval();
+    const h = await createHarness({
+      wrapStore: reads.wrapStore,
+      removeSupersededRecords: removal.remove,
+    });
+    const { codex, started } = codexOver(h.plan);
+
+    const { signedOut, finish } = await overtakenTwice(h, reads, removal, () =>
+      codex.modelChoices().catch((error: unknown) => error),
+    );
+
+    expect(started).toEqual([]);
+    finish();
+    await signedOut;
+  });
+
+  test.each([
+    ['the account pointer', CHATGPT_ACCOUNT_KEY],
+    ['the credential record', CREDENTIAL_KEY],
+  ])(
+    'an account whose %s cannot be read is unknown, and Codex starts no API-key client (COR-3428)',
+    async (_record, key) => {
+      const reads = readBarriers();
+      const h = await createHarness({ wrapStore: reads.wrapStore });
+      await h.signInThroughBrowser();
+      const { codex, started } = codexOver(h.plan);
+      reads.breakReads(key);
+
+      await codex.modelChoices().catch((error: unknown) => error);
+
+      expect(started).toEqual([]);
+      expect(await codex.ready()).toBe(false);
+      expect(await codex.status()).toMatchObject({
+        billing: undefined,
+        planNeedsAttention: true,
+      });
+      const status = await h.plan.status();
+      expect(status).toMatchObject({ signedIn: false, accountUnknown: true });
+      expect(status.expired).toBeUndefined();
+      expect(status.models.map((model) => model.slug)).toEqual(['gpt-5', 'gpt-5-mini']);
+      expect(h.plan.hostProviders()[0]?.signedIn).toBe(false);
+    },
+  );
+
+  test('a saved account record that does not parse is unknown, not an account never connected (COR-3428)', async () => {
+    const h = await createHarness();
+    await h.store.write(CHATGPT_ACCOUNT_KEY, { version: 2 }, undefined);
+    const { codex, started } = codexOver(h.plan);
+
+    await codex.modelChoices().catch((error: unknown) => error);
+
+    expect(started).toEqual([]);
+    expect(await h.plan.status()).toMatchObject({ signedIn: false, accountUnknown: true });
+  });
+
+  test('an account never connected, or signed out, still bills the saved API key (COR-3428)', async () => {
+    const h = await createHarness();
+    const never = codexOver(h.plan);
+    await never.codex.modelChoices().catch((error: unknown) => error);
+    expect(never.started).toEqual(['api-key']);
+    expect((await h.plan.status()).accountUnknown).toBeUndefined();
+
+    await h.signInThroughBrowser();
+    await h.plan.signOut();
+    const out = codexOver(h.plan);
+    await out.codex.modelChoices().catch((error: unknown) => error);
+    expect(out.started).toEqual(['api-key']);
+  });
+
+  test.each([
+    ['the account pointer', CHATGPT_ACCOUNT_KEY],
+    ['the credential record', CREDENTIAL_KEY],
+  ])(
+    'a later read failing at %s before the sign-in has loaded does not revoke it (COR-3428)',
+    async (_record, key) => {
+      const reads = readBarriers();
+      const writes = writeHooks();
+      const h = await createHarness({
+        policy: {},
+        wrapStore: (inner) => writes.wrapStore(reads.wrapStore(inner)),
+      });
+      await h.signInThroughBrowser();
+      await h.plan.signOut();
+      const lists = h.modelRequests.length;
+      h.listed.models = [newModel];
+      const { authorizationUrl } = await h.plan.startSignIn();
+      const loading = Promise.withResolvers<ReturnType<typeof reads.hold>>();
+      writes.after(CHATGPT_ACCOUNT_KEY, () => loading.resolve(reads.hold(CHATGPT_ACCOUNT_KEY)));
+      await h.browser(authorizationUrl);
+      const load = await loading.promise;
+      await load.reached;
+
+      const failing = reads.hold(key);
+      const poll = h.plan.status();
+      await failing.reached;
+      failing.fail();
+      await poll;
+      load.release();
+      await h.plan.idle();
+
+      expect(await h.plan.status()).toMatchObject({
+        signedIn: true,
+        attempt: { outcome: 'completed' },
+      });
+      expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).not.toMatchObject({ signedOut: true });
+      expect(h.modelRequests.length - lists).toBe(1);
+    },
+  );
+
+  test('a read failing after the sign-in has loaded, before the selection, does not revoke it, and the models come back (COR-3428)', async () => {
+    const reads = readBarriers();
+    const writes = writeHooks();
+    const h = await createHarness({
+      policy: {},
+      wrapStore: (inner) => writes.wrapStore(reads.wrapStore(inner)),
+    });
+    await h.signInThroughBrowser();
+    await h.plan.signOut();
+    const { authorizationUrl } = await h.plan.startSignIn();
+    const loading = Promise.withResolvers<ReturnType<typeof reads.hold>>();
+    // The sign-in's own load has published its account once it asks the policy.
+    writes.after(CHATGPT_ACCOUNT_KEY, () => loading.resolve(reads.hold(ELIGIBILITY_KEY)));
+    await h.browser(authorizationUrl);
+    const load = await loading.promise;
+    await load.reached;
+
+    const failing = reads.hold(CHATGPT_ACCOUNT_KEY);
+    const poll = h.plan.status();
+    await failing.reached;
+    failing.fail();
+    await poll;
+    load.release();
+    await h.plan.idle();
+
+    expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).not.toMatchObject({ signedOut: true });
+    expect(await h.plan.status()).toMatchObject({
+      signedIn: true,
+      attempt: { outcome: 'completed' },
+    });
+    await h.plan.idle();
+    expect(h.chatgptRows().map((row) => row.availability)).toEqual(['available', 'available']);
+  });
+
+  test('an expiry a status poll notices first takes the models away, once (COR-3428)', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    h.clock.time += 56 * MINUTE;
+    h.issuer.state.onToken = (form) =>
+      form.get('grant_type') === 'refresh_token'
+        ? Response.json({ error: 'invalid_grant' }, { status: 400 })
+        : undefined;
+    // The list's renewal finds the expiry and tells nobody.
+    await h.plan.refresh();
+    await h.plan.idle();
+    const reloads = h.replaced.length;
+
+    await Promise.all([h.plan.status(), h.plan.status()]);
+    await h.plan.idle();
+    await h.plan.status();
+    await h.plan.idle();
+
+    expect(h.replaced.length - reloads).toBe(1);
+    expect(h.chatgptRows().map((row) => row.availability)).toEqual(['unavailable', 'unavailable']);
   });
 
   test('an eligibility decision begun while signed out does not replace the one from the sign-in after it (COR-3428 AC3)', async () => {
