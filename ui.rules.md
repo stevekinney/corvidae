@@ -4,6 +4,13 @@ Overrides to Loupe's interface rules for this repository, as its `ui-rules` skil
 
 ## Values
 
+```loupe
+{
+  "UI-022": { "minimum": 1.4, "maximum": 1.7, "largeMinimum": 1.3, "largeFrom": 18 },
+  "UI-024": { "maximumPairs": 11 }
+}
+```
+
 - UI-024, type hierarchy: at most 11 distinct font-size and font-weight pairs on a page, not 6. Cinder's type scale (its text sizes in regular, medium and semibold, plus heading sizes) is the design system's scale, and the card says to tune the budget to it. 11 is the most measured on any page: the playground's home and the theme builder.
 - UI-022, line height: Cinder's leading scale, not the card's 1.4 to 1.6 band. Running text uses `--cinder-leading-relaxed` (1.625, 0.025 over the band's top) and a large lede of 18px or more uses `--cinder-leading-snug` (1.3), since display sizes need less leading than body text. Text under 18px set below 1.4, or any text above 1.7, is a real finding.
 

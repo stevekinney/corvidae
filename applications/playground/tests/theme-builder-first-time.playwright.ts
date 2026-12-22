@@ -89,6 +89,14 @@ test.describe('a first visit', () => {
       'text-decoration-line',
       'underline',
     );
+    const code = everything
+      .getByRole('region', { name: 'Writing' })
+      .locator('.cinder-code-block')
+      .first();
+    await expect(code).toBeVisible();
+    const edge = await code.evaluate((block) => getComputedStyle(block, '::after').boxShadow);
+    expect(edge).toContain('inset');
+    expect(edge).not.toContain('rgba(0, 0, 0, 0)');
     expect(await offScaleText(everything)).toEqual([]);
     // The preview is a page of its own: UI-024 allows it 11 size and weight pairs.
     const pairs = await typePairs(frame.locator('body'));

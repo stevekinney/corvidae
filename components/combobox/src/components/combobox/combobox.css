@@ -299,6 +299,13 @@
   }
 
   /* The picker's search field sits above the options with its match count beside it. */
+  .cinder-combobox__search-label {
+    padding-inline: var(--cinder-space-1);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
+    line-height: var(--cinder-leading-normal);
+  }
+
   .cinder-combobox__search {
     flex: none;
     display: flex;

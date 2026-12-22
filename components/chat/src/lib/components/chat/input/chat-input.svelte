@@ -2450,10 +2450,8 @@
     grid-row: 1;
   }
 
-  /* The composer is elevated (COR-2327 AC2, owner decision 2026-11-13): it floats on a shadow, with
-   * a large radius and no outline. Its 1 px border stays, transparent, so a drag can dash it and
-   * forced colours can draw it. Focus in the box draws the focus ring around the whole composer;
-   * a draft that would send says so with Send filled with the accent, not with the box's edge. */
+  /* Keep the elevated composer legible on a matching background. Its field edge stays
+   * neutral until a draft is ready. Focus draws a ring around the entire composer. */
   .chat-input {
     --_chat-input-radius: calc(var(--cinder-radius-lg) * 2);
     position: relative;
@@ -2462,7 +2460,7 @@
     flex-direction: column;
     gap: var(--cinder-space-0-5, 0.125rem);
     background: var(--cinder-control-background);
-    border: 1px solid transparent;
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--_chat-input-radius);
     box-shadow: var(--cinder-shadow-md);
     padding: var(--cinder-space-0-5, 0.125rem) 0;

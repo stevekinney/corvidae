@@ -2044,12 +2044,16 @@
             bind:value={navFilter}
           />
         </div>
+        <span id="component-destination" class="cinder-sr-only"
+          >Component documentation and examples</span
+        >
         <ul class="dx-nav__list">
           {#each navigationGroups as group (group.name)}
             <li>
               <a
                 class="dx-nav__link"
                 href={buildComponentHref(group.name)}
+                aria-describedby="component-destination"
                 aria-current={group.name === componentName ? 'page' : undefined}
               >
                 {humanizeComponentName(group.name)}
@@ -2061,6 +2065,7 @@
                       <a
                         class="dx-nav__link dx-nav__link--child"
                         href={buildComponentHref(child)}
+                        aria-describedby="component-destination"
                         aria-current={child === componentName ? 'page' : undefined}
                       >
                         {humanizeComponentName(child)}
@@ -2166,7 +2171,7 @@
 {/snippet}
 
 <style>
-  :global(html:has(.dx-shell):not(:has(dialog:modal))) {
+  :global(html:has(.dx-shell)) {
     scrollbar-gutter: stable;
   }
   /* Page surface: pure white in light mode, the system surface in dark. Set

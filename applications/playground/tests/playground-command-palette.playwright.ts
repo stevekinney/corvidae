@@ -656,3 +656,38 @@ test('component search keeps one line and the landing page commands fit on phone
     expect(stranded, `punctuation at ${width}px`).toEqual([]);
   }
 });
+
+test.describe('classic scrollbars', () => {
+  test.use({
+    launchOptions: {
+      ignoreDefaultArgs: ['--hide-scrollbars'],
+      args: ['--disable-features=OverlayScrollbar,FluentOverlayScrollbar'],
+    },
+  });
+
+  test('component search keeps the page in place through open, typing and close', async ({
+    page,
+  }) => {
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await expect(trigger(page)).toHaveAttribute('data-component-search-listening', '');
+      const layout = () =>
+        page.locator('main').evaluate(async (main) => {
+          await document.fonts.ready;
+          const { left, width } = main.getBoundingClientRect();
+          return { left, width };
+        });
+      const initial = await layout();
+      await trigger(page).click();
+      await expect(searchInput(page)).toBeFocused();
+      expect(await layout()).toEqual(initial);
+      await searchInput(page).fill('chat');
+      await expect(palette(page).getByRole('option').first()).toBeVisible();
+      expect(await layout()).toEqual(initial);
+      await page.keyboard.press('Escape');
+      await expect(palette(page)).toBeHidden();
+      expect(await layout()).toEqual(initial);
+    }
+  });
+});

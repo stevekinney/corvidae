@@ -747,8 +747,8 @@ test('B12: Find a token lists what a clicked part reads, and opens one in the ed
   const frame = await previewFrame(page);
   const address = frame.url();
   // A link is named, not followed.
-  await frame.getByRole('link', { name: 'Projects' }).first().click();
-  await expect(bar).toContainText('Link “Projects” uses');
+  await frame.getByRole('link', { name: 'Theme builder', exact: true }).first().click();
+  await expect(bar).toContainText('Link “Theme builder” uses');
   expect(frame.url()).toBe(address);
 
   // The primary button reads the accent: colors come first, and the rest wait behind Show all.

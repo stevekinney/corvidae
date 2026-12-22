@@ -51,7 +51,7 @@
   bind:open
   bind:query
   label={COMPONENT_SEARCH_LABEL}
-  placeholder="Search components…"
+  placeholder="Button, Chat, Table…"
   triggerRef={returnFocusTo}
 >
   {#snippet items({ query })}

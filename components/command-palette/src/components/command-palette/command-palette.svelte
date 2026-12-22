@@ -209,6 +209,7 @@
         {#if sheet}
           <div class="cinder-command-palette__grabber" aria-hidden="true"></div>
         {/if}
+        <label for={inputId} class="cinder-command-palette__label">{label}</label>
         <div class="cinder-command-palette__search">
           <svg
             class="cinder-command-palette__search-icon"
@@ -223,7 +224,6 @@
               clip-rule="evenodd"
             />
           </svg>
-          <label for={inputId} class="cinder-sr-only">{label}</label>
           <input
             bind:this={inputElement}
             id={inputId}

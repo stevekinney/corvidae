@@ -68,7 +68,9 @@ describe('docked sheet and focus air', () => {
   });
 
   test("the trail line is the type scale's 20px line (COR-2438)", () => {
-    expect(declarations('.cinder-breadcrumbs__list').get('line-height')).toBe('1.25rem');
+    expect(declarations('.cinder-breadcrumbs__list').get('line-height')).toBe(
+      'max(1.25rem, 1.25em)',
+    );
   });
 
   test('a crumb link has inline padding, given back by a negative margin, so its ring does not hug the text', async () => {
