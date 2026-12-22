@@ -534,7 +534,7 @@ describe('the failure line under the strip', () => {
     unmount(instance);
   });
 
-  test('every worded action of the notice is the compact secondary Button, never a bare accent link', async () => {
+  test('compact upload actions distinguish discarding failed files from retrying them', async () => {
     for (const errors of [
       [new TypeError('offline'), new TypeError('offline')],
       [new TypeError('offline'), new ChatAttachmentUploadError('unsupported-type')],
@@ -549,7 +549,10 @@ describe('the failure line under the strip', () => {
       ];
       expect(buttons.length).toBeGreaterThan(0);
       for (const button of buttons) {
-        expect(button.classList.contains('button-variant-secondary')).toBe(true);
+        const variant = button.textContent?.trim().startsWith('Remove')
+          ? 'soft-danger'
+          : 'secondary';
+        expect(button.classList.contains(`button-variant-${variant}`)).toBe(true);
         expect(button.classList.contains('button-size-small')).toBe(true);
       }
       unmount(instance);

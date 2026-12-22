@@ -161,6 +161,37 @@ test('tool steps and file names leave room for their actions with enlarged text'
     .toBe(true);
 });
 
+for (const width of [320, 1280]) {
+  test(`expanded approval details keep the entire decision above the composer at ${width}px`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto('/theme-builder/preview?scene=component:chat');
+    await chooseState(page, 'With tool approval');
+    const approval = page.locator('[data-cinder-tool-approval]');
+    const approve = approval.getByRole('button', { name: 'Approve', exact: true });
+    const editor = page.getByRole('textbox');
+    const argumentsToggle = page.locator('.chat-tool-call-row');
+    const inputToggle = approval.getByRole('button', { name: 'Input', exact: true });
+    async function expectDecisionAboveComposer() {
+      const decision = (await approve.boundingBox())!;
+      const composer = (await editor.boundingBox())!;
+      expect(decision.y + decision.height).toBeLessThanOrEqual(composer.y);
+    }
+    await argumentsToggle.click();
+    const payload = page.locator('.tool-payload-code .cinder-code-block__viewport');
+    await expect(payload).toContainText('production');
+    expect(
+      await payload.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await expectDecisionAboveComposer();
+    await argumentsToggle.click();
+    await inputToggle.click();
+    await expect(inputToggle).toHaveAttribute('aria-expanded', 'true');
+    await expectDecisionAboveComposer();
+  });
+}
+
 test('expanded preview remains scrollable at 200% text in landscape', async ({ page }) => {
   await resizeAndSettle(page, { width: 812, height: 375 });
   await page.goto('/page/chat?focus=1');

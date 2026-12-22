@@ -2128,14 +2128,11 @@
                     {/if}
                   </Button>
                 {:else if failureLine.type === 'many'}
-                  <!-- Several files: the action is its words, drawn as every notice's worded
-                       action is, a compact secondary button. It offers only what can work: Retry
-                       all when every file can be tried again, Retry N with Remove failed for the
-                       rest when only some can, and Remove all failed when none can. -->
+                  <!-- Keep retrying a file visually distinct from removing it from the draft. -->
                   {#if failureLine.action === 'retry-some'}
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="soft-danger"
                       size="sm"
                       class="chat-input-attachment-reason-action"
                       label={labels.removeFailedAttachments}
@@ -2159,7 +2156,7 @@
                   {:else}
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="soft-danger"
                       size="sm"
                       class="chat-input-attachment-reason-action"
                       label={labels.removeAllFailedAttachments}

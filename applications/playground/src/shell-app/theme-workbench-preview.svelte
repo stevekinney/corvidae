@@ -455,9 +455,6 @@
     .preview {
       height: auto;
     }
-    .preview__bar {
-      padding: 8px;
-    }
     .preview__field {
       flex-basis: 100%;
       max-width: 100%;
@@ -474,7 +471,7 @@
       height: 70dvh;
     }
     .preview__stage {
-      padding: 8px;
+      padding-block: 8px;
     }
     /* In the bar under the strip: a line of text beside Full preview, not a floating card. */
     .preview :global(.preview__stale) {
@@ -492,9 +489,9 @@
     .preview__size {
       display: flex;
       align-items: center;
-      justify-content: center;
+      flex-wrap: wrap;
       gap: 8px;
-      padding: 0 8px 8px;
+      padding: 0 12px 8px;
       border-block-end: 1px solid var(--cinder-border);
       background: var(--cinder-surface-inset);
     }

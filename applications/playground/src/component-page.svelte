@@ -2551,7 +2551,7 @@
   .dx-hero__lede {
     margin: var(--cinder-space-5) 0 0;
     font-size: clamp(var(--cinder-text-lg), 2.2vw, var(--cinder-text-2xl));
-    line-height: var(--cinder-leading-snug);
+    line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
     max-width: 34ch;
     text-wrap: pretty;
@@ -3185,6 +3185,9 @@
   .readme-content :global(pre code) {
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
+  }
+  .readme-content :global(th) {
+    border-block-end-width: var(--cinder-border-width);
   }
   .readme-content :global(table) {
     width: 100%;

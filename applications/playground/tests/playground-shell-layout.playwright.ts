@@ -69,6 +69,24 @@ for (const viewport of viewports) {
       });
     }
 
+    test('the introduction has readable leading and table headings use a single hairline', async ({
+      page,
+    }) => {
+      await openDocumentation(page, '/');
+      const leading = await page.locator('.dx-hero__lede').evaluate((element) => {
+        const style = getComputedStyle(element);
+        return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+      });
+      expect(leading).toBeGreaterThanOrEqual(1.4);
+      const widths = await page
+        .locator('.readme-content th')
+        .evaluateAll((cells) =>
+          cells.map((cell) => parseFloat(getComputedStyle(cell).borderBottomWidth)),
+        );
+      expect(widths.length).toBeGreaterThan(0);
+      expect(Math.max(...widths)).toBeLessThanOrEqual(1);
+    });
+
     test('home and Action Row share the same outer canvas offsets', async ({ page }) => {
       await openDocumentation(page, '/');
       const home = await canvasOffsets(page);

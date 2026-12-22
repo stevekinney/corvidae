@@ -384,6 +384,19 @@ test.describe('responsive layout', () => {
     expect(overlaps).toBe(0);
   });
 
+  test('phone preview controls and actions share the token list gutter', async ({ page }) => {
+    await openBuilder(page, { width: 375, height: 667 });
+    const left = await Promise.all(
+      [
+        page.locator('#theme-builder-preview-show'),
+        page.locator('#theme-builder-color-mode'),
+        page.getByRole('button', { name: 'Find a token', exact: true }),
+        page.getByRole('radiogroup', { name: 'Token categories' }),
+      ].map(async (item) => (await item.boundingBox())!.x),
+    );
+    expect(Math.max(...left) - Math.min(...left)).toBeLessThanOrEqual(1);
+  });
+
   for (const width of [1280, 1024]) {
     test(`${width}px: the preview controls share the Show picker's row or start theirs at its edge`, async ({
       page,
