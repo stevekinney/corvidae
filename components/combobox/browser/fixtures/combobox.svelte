@@ -26,6 +26,8 @@
     : attributes;
   const loadError = { title: 'Could not load', description: 'Try again in a moment.' };
   function onRetry() {}
+  // Every field that draws the shared chevron, and a MultiSelect selection, opt-in by query.
+  const showMarks = new URLSearchParams(globalThis.location.search).has('marks');
   const showInSheet = new URLSearchParams(globalThis.location.search).has('inSheet');
 
   const fruits = [
@@ -77,6 +79,26 @@
     />
   </div>
 </section>
+
+{#if showMarks}
+  <section class="combobox-cases" data-testid="marks">
+    <div data-testid="native">
+      <Select id="mark-native" label="Native" options={operators} />
+    </div>
+    <div data-testid="loading">
+      <Select id="mark-loading" label="Loading" options={operators} loading />
+    </div>
+    <div data-testid="listbox">
+      <Select id="mark-listbox" label="Listbox" options={operators} presentation="listbox" />
+    </div>
+    <div data-testid="combobox">
+      <Combobox id="mark-combobox" label="Combobox" options={operators} />
+    </div>
+    <div data-testid="multi-select">
+      <MultiSelect id="mark-multi" label="Multi" items={kinds} selectedIds={['issue']} />
+    </div>
+  </section>
+{/if}
 
 {#if showTouchRows}
   <section class="combobox-cases" aria-label="Combobox option rows">
