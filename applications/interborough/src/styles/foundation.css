@@ -180,6 +180,9 @@
  * and keeps the standard outlet gutter. */
 .weft-shell-outlet[data-width='panes']:not(:has([data-chat-first-use])) {
   padding: 0;
+  /* Each pane owns its scroll. An unused outlet gutter makes the conversation
+   * header switch to its compact layout even when the full title would fit. */
+  scrollbar-gutter: auto;
 }
 
 /* The panes are a column with a definite height, each scrolling its own content, so at ordinary
