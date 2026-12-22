@@ -1,0 +1,421 @@
+/**
+ * Who in this home's workspace may list, manage and use its model connections (COR-3235). The
+ * record and the judgement are `@lostgradient/model-connections/sharing`; this module binds them to
+ * the home's sealed store and the host's member directory. Every route and every dispatch asks
+ * here, so there is one gate.
+ *
+ * - The signed-in plan is **personal**. In a workspace with members it belongs to the member whose
+ *   sign-in completed, and to nobody when none was recorded, when it was disconnected, or when that
+ *   member has left: an administrator may then manage it and no member may use it. On a one-person
+ *   host it belongs to that person.
+ * - A provider key is **shared**: every member's work already uses it, and administrators manage it.
+ *
+ * The record is stored sealed beside the connection registry, under
+ * `outbound-credentials:<home owner>:<workspace>:connection-sharing:sharing`, and is changed only by
+ * conditional writes. A record that cannot be read (damaged, or written by a newer version) grants
+ * nothing and is never replaced.
+ *
+ * @module connection-access
+ */
+
+import type { WorkspaceMembership } from '@lostgradient/bureau';
+import {
+  credentialKeyOf,
+  type SealedCredentialStore,
+} from '@lostgradient/model-connections/credential-store';
+import {
+  activeGrant,
+  claimConnection,
+  decideConnection,
+  EMPTY_CONNECTION_SHARING,
+  endConnection,
+  ownershipOf,
+  parseConnectionSharing,
+  putGrant,
+  removeGrant,
+  type ConnectionDecision,
+  type ConnectionGrant,
+  type ConnectionOperation,
+  type ConnectionPermission,
+  type ConnectionSharing,
+  type ConnectionStanding,
+} from '@lostgradient/model-connections/sharing';
+import type { RegisteredConnection } from '@lostgradient/model-connections/sign-in-store';
+
+const WRITE_ATTEMPTS = 5;
+
+/** Why a connection operation was refused. */
+export type ConnectionRefusal =
+  | Exclude<ConnectionDecision, 'allowed'>
+  | 'conflict'
+  | 'ended'
+  | 'limit'
+  | 'unknown-member'
+  | 'identity-changed'
+  | 'unreadable';
+
+/** A refused operation. It carries only its code, never an identity, a key or a cause's text. */
+export class ConnectionRefusedError extends Error {
+  readonly code: ConnectionRefusal;
+
+  constructor(code: ConnectionRefusal) {
+    super(code);
+    this.name = 'ConnectionRefusedError';
+    this.code = code;
+  }
+}
+
+/** What a caller may be told about a connection. No reference, account or person. */
+export type ConnectionSummary = {
+  readonly id: string;
+  readonly provider: string;
+  readonly kind: RegisteredConnection['kind'];
+  readonly ownership: ConnectionStanding['ownership'];
+  /** Why the caller sees it. */
+  readonly access: 'owner' | 'administrator' | 'grantee' | 'member';
+  readonly canUse: boolean;
+  readonly canManage: boolean;
+};
+
+/** One grant as its connection's owner sees it. */
+export type GrantSummary = Pick<
+  ConnectionGrant,
+  'grantee' | 'permissions' | 'expiresAt' | 'revision'
+>;
+
+/** What an owner asks a grant to say. */
+export type GrantInput = {
+  readonly grantee: string;
+  readonly permissions: readonly ConnectionPermission[];
+  readonly expiresAt: number | null;
+  readonly expectedRevision: number | null;
+};
+
+/** What {@link createConnectionAccess} reads. */
+export type ConnectionAccessOptions = {
+  readonly store: Pick<SealedCredentialStore, 'read' | 'write'>;
+  readonly workspaceId: string;
+  /** The home's own owner, which the record is stored under. */
+  readonly homeOwner: string;
+  /** Whether the host has a member directory: more than the home's one person. */
+  readonly shared: boolean;
+  /** The connections the home holds. It must read no credential. */
+  readonly connections: () => Promise<readonly RegisteredConnection[]>;
+  /** The member an owner identity names now, `null` when none; it throws when it cannot say. */
+  readonly member: (owner: string) => Promise<WorkspaceMembership | null>;
+  /** Milliseconds since the epoch. Defaults to `Date.now`. */
+  readonly now?: () => number;
+};
+
+/** The gate. */
+export type ConnectionAccess = ReturnType<typeof createConnectionAccess>;
+
+const administers = (actor: WorkspaceMembership) => actor.capabilities.includes('workspace:manage');
+
+/** Creates the gate of one home. */
+export function createConnectionAccess(options: ConnectionAccessOptions) {
+  const { store, workspaceId, homeOwner, shared, connections } = options;
+  const now = options.now ?? (() => Date.now());
+  const key = credentialKeyOf({
+    ownerId: homeOwner,
+    workspaceId,
+    provider: 'connection-sharing',
+    connectionId: 'sharing',
+  });
+
+  /** The member an owner names now, or `undefined`. */
+  async function member(owner: string): Promise<WorkspaceMembership | undefined> {
+    const found = await options.member(owner);
+    return found !== null &&
+      found.owner === owner &&
+      found.workspaceId === workspaceId &&
+      found.capabilities.includes('workspace:use')
+      ? found
+      : undefined;
+  }
+
+  async function load() {
+    let stored: Awaited<ReturnType<typeof store.read>>;
+    try {
+      stored = await store.read(key);
+    } catch {
+      throw new ConnectionRefusedError('unreadable');
+    }
+    if (stored === undefined) return { sharing: EMPTY_CONNECTION_SHARING, revision: undefined };
+    const parsed = parseConnectionSharing(stored.value, workspaceId);
+    if (!parsed.ok) throw new ConnectionRefusedError('unreadable');
+    return { sharing: parsed.sharing, revision: stored.revision };
+  }
+
+  /**
+   * One conditional write of what `change` makes of the record it reads, judged again after every
+   * lost race. A record left as it was is not written. A write that throws leaves the caller to
+   * repeat the request, which reads what happened.
+   */
+  async function update<Value>(
+    change: (sharing: ConnectionSharing) => Promise<{ next: ConnectionSharing; value: Value }>,
+  ): Promise<Value> {
+    for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt += 1) {
+      const { sharing, revision } = await load();
+      const { next, value } = await change(sharing);
+      if (next === sharing) return value;
+      const written = await store.write(key, next, revision);
+      if (written.ok) return value;
+    }
+    throw new ConnectionRefusedError('conflict');
+  }
+
+  /** Who holds `connection` now. */
+  async function standingOf(
+    sharing: ConnectionSharing,
+    connection: RegisteredConnection,
+  ): Promise<ConnectionStanding> {
+    if (connection.kind === 'api-key') return { ownership: 'shared' };
+    const entry = ownershipOf(sharing, connection.id);
+    const recorded = entry === undefined || entry.ended ? undefined : entry.owner;
+    if (!shared) return { ownership: 'personal', owner: recorded ?? homeOwner };
+    return {
+      ownership: 'personal',
+      owner:
+        recorded !== undefined && (await member(recorded)) !== undefined ? recorded : undefined,
+    };
+  }
+
+  function grantOf(
+    sharing: ConnectionSharing,
+    standing: ConnectionStanding,
+    connectionId: string,
+    grantee: string,
+  ) {
+    if (standing.ownership !== 'personal' || standing.owner === undefined) return undefined;
+    return activeGrant(sharing, {
+      connectionId,
+      workspace: workspaceId,
+      owner: standing.owner,
+      grantee,
+      now: now(),
+    });
+  }
+
+  /** The judgement of one actor on one connection over one read of the record. */
+  async function judge(
+    sharing: ConnectionSharing,
+    actor: WorkspaceMembership,
+    connection: RegisteredConnection,
+    operation: ConnectionOperation,
+  ) {
+    const standing = await standingOf(sharing, connection);
+    const grant = grantOf(sharing, standing, connection.id, actor.owner);
+    const decision = decideConnection(
+      operation,
+      { owner: actor.owner, administrator: administers(actor) },
+      standing,
+      grant,
+    );
+    return { standing, grant, decision };
+  }
+
+  /** A machine caller has no connection operation, and is refused before anything is read. */
+  function person(actor: WorkspaceMembership): void {
+    if (actor.actorKind === 'service') throw new ConnectionRefusedError('forbidden');
+  }
+
+  /**
+   * The connection `connectionId` names, when `actor` may do `operation` on it. An identifier that
+   * names nothing and one the actor may not learn of are refused alike.
+   */
+  async function allowed(
+    sharing: ConnectionSharing,
+    actor: WorkspaceMembership,
+    connectionId: string,
+    operation: ConnectionOperation,
+  ) {
+    const connection = (await connections()).find((entry) => entry.id === connectionId);
+    if (connection === undefined) throw new ConnectionRefusedError('unknown');
+    const judged = await judge(sharing, actor, connection, operation);
+    if (judged.decision !== 'allowed') throw new ConnectionRefusedError(judged.decision);
+    return { connection, ...judged };
+  }
+
+  async function summaryOf(
+    sharing: ConnectionSharing,
+    actor: WorkspaceMembership,
+    connection: RegisteredConnection,
+  ): Promise<ConnectionSummary | undefined> {
+    const { standing, grant, decision } = await judge(sharing, actor, connection, 'detail');
+    if (decision !== 'allowed') return undefined;
+    const identity = { owner: actor.owner, administrator: administers(actor) };
+    const owns = standing.ownership === 'personal' && standing.owner === actor.owner;
+    const access = owns
+      ? 'owner'
+      : grant !== undefined
+        ? 'grantee'
+        : identity.administrator
+          ? 'administrator'
+          : 'member';
+    return {
+      id: connection.id,
+      provider: connection.provider,
+      kind: connection.kind,
+      ownership: standing.ownership,
+      access,
+      canUse: decideConnection('use', identity, standing, grant) === 'allowed',
+      canManage: decideConnection('disconnect', identity, standing, grant) === 'allowed',
+    };
+  }
+
+  return {
+    /** Refuses unless `actor` may do `operation`; answers the connection. */
+    async require(
+      actor: WorkspaceMembership,
+      connectionId: string,
+      operation: ConnectionOperation,
+    ) {
+      person(actor);
+      const { sharing } = await load();
+      return (await allowed(sharing, actor, connectionId, operation)).connection;
+    },
+    async list(actor: WorkspaceMembership): Promise<readonly ConnectionSummary[]> {
+      person(actor);
+      const { sharing } = await load();
+      const summaries: ConnectionSummary[] = [];
+      for (const connection of await connections()) {
+        const summary = await summaryOf(sharing, actor, connection);
+        if (summary !== undefined) summaries.push(summary);
+      }
+      return summaries;
+    },
+    async detail(actor: WorkspaceMembership, connectionId: string): Promise<ConnectionSummary> {
+      person(actor);
+      const { sharing } = await load();
+      const { connection } = await allowed(sharing, actor, connectionId, 'detail');
+      const summary = await summaryOf(sharing, actor, connection);
+      if (summary === undefined) throw new ConnectionRefusedError('unknown');
+      return summary;
+    },
+    async listGrants(
+      actor: WorkspaceMembership,
+      connectionId: string,
+    ): Promise<readonly GrantSummary[]> {
+      person(actor);
+      const { sharing } = await load();
+      await allowed(sharing, actor, connectionId, 'grant.list');
+      return sharing.grants
+        .filter((grant) => grant.connectionId === connectionId && grant.owner === actor.owner)
+        .map(({ grantee, permissions, expiresAt, revision }) => ({
+          grantee,
+          permissions,
+          expiresAt,
+          revision,
+        }));
+    },
+    /**
+     * Creates or replaces a grant. `current` answers whether the caller is still the person who
+     * asked, and is read after every other await and before each write.
+     */
+    async createGrant(
+      actor: WorkspaceMembership,
+      connectionId: string,
+      input: GrantInput,
+      current: () => Promise<boolean>,
+    ): Promise<GrantSummary> {
+      person(actor);
+      // The caller may change `input` once this awaits.
+      const wanted = { ...input, permissions: [...input.permissions] };
+      return update(async (sharing) => {
+        await allowed(sharing, actor, connectionId, 'grant.create');
+        const grantee = await member(wanted.grantee);
+        if (
+          grantee === undefined ||
+          grantee.actorKind === 'service' ||
+          grantee.owner === actor.owner
+        )
+          throw new ConnectionRefusedError('unknown-member');
+        if (!(await current())) throw new ConnectionRefusedError('identity-changed');
+        const result = putGrant(sharing, {
+          connectionId,
+          workspace: workspaceId,
+          owner: actor.owner,
+          ...wanted,
+        });
+        if (!result.ok) throw new ConnectionRefusedError(result.reason);
+        const { grantee: named, permissions, expiresAt, revision } = result.grant;
+        return {
+          next: result.changed ? result.sharing : sharing,
+          value: { grantee: named, permissions, expiresAt, revision },
+        };
+      });
+    },
+    async revokeGrant(
+      actor: WorkspaceMembership,
+      connectionId: string,
+      grantee: string,
+      current: () => Promise<boolean>,
+    ): Promise<void> {
+      person(actor);
+      await update(async (sharing) => {
+        await allowed(sharing, actor, connectionId, 'grant.revoke');
+        if (!(await current())) throw new ConnectionRefusedError('identity-changed');
+        return { next: removeGrant(sharing, connectionId, grantee), value: undefined };
+      });
+    },
+    /**
+     * Refuses a member who is not the plan's holder while someone holds it, before the plan's own
+     * settings routes read anything. A plan nobody holds is left to their own admission.
+     */
+    async requirePlanManagement(actor: WorkspaceMembership, planId: string): Promise<void> {
+      person(actor);
+      const { sharing } = await load();
+      const standing = await standingOf(sharing, {
+        id: planId,
+        provider: 'chatgpt',
+        kind: 'plan',
+        reference: '',
+      });
+      if (
+        standing.ownership === 'personal' &&
+        standing.owner !== undefined &&
+        standing.owner !== actor.owner
+      )
+        throw new ConnectionRefusedError('forbidden');
+    },
+    /** Records whose sign-in completed, before the account is used. */
+    async claim(connectionId: string, owner: string): Promise<void> {
+      await update(async (sharing) => ({
+        next: claimConnection(sharing, connectionId, owner),
+        value: undefined,
+      }));
+    },
+    /** Ends every grant of a connection, before its credential is removed. */
+    async end(connectionId: string, owner: string): Promise<void> {
+      await update(async (sharing) => ({
+        next: endConnection(sharing, connectionId, owner),
+        value: undefined,
+      }));
+    },
+    /**
+     * Whether a run of `runOwner` may use the personal connection now, in a workspace with members.
+     * The record, the directory and the record again, so a grant, an expiry or an ownership that
+     * ended while the directory answered is seen.
+     */
+    async mayUse(connectionId: string, runOwner: string | undefined): Promise<boolean> {
+      if (runOwner === undefined) return false;
+      const holder = ownershipOf((await load()).sharing, connectionId);
+      if (holder === undefined || holder.ended) return false;
+      const [actor, owner] = await Promise.all([member(runOwner), member(holder.owner)]);
+      if (actor === undefined || actor.actorKind === 'service' || owner === undefined) return false;
+      const { sharing } = await load();
+      const held = ownershipOf(sharing, connectionId);
+      if (held === undefined || held.ended || held.owner !== holder.owner) return false;
+      const standing = { ownership: 'personal', owner: held.owner } as const;
+      return (
+        decideConnection(
+          'use',
+          { owner: actor.owner, administrator: false },
+          standing,
+          grantOf(sharing, standing, connectionId, actor.owner),
+        ) === 'allowed'
+      );
+    },
+  };
+}

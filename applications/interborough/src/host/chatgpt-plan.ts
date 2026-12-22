@@ -251,6 +251,16 @@ export type ChatgptPlanOptions = {
    * context's, never a caller's claim). Defaults to a direct call.
    */
   readonly workload?: (runId: string | undefined) => Promise<HostWorkload>;
+  /**
+   * Whether the member a call runs for may use this connection (COR-3235), read again at each
+   * judgement. Absent where the home has one person, who may.
+   */
+  readonly mayUse?: (runId: string | undefined) => Promise<boolean>;
+  /**
+   * Records whose sign-in this attempt was, before the account is used. A rejection revokes and
+   * clears the sign-in, as a selection that could not be recorded does.
+   */
+  readonly onSignedIn?: (attemptId: string) => Promise<void>;
 };
 
 /** What the plan lends the policy: the plan's current account, revision and credential read. */
@@ -894,8 +904,13 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   ): Promise<Result> {
     const workloadNow = await workload(context.runId);
     let bound: Awaited<ReturnType<typeof policy.bind>>;
+    const mayUse = options.mayUse;
     try {
-      bound = await policy.bind(connectionId, workloadNow);
+      bound = await policy.bind(
+        connectionId,
+        workloadNow,
+        mayUse === undefined ? undefined : () => mayUse(context.runId),
+      );
     } catch {
       // The host could not read its own state: nothing was judged and nothing is spent.
       throw retryLater();
@@ -914,6 +929,8 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       return await run(connection);
     } catch (error) {
       if (!(error instanceof OpenAIConnectionError)) throw error;
+      // The member may not use the plan: nothing about the sign-in or the catalog changed.
+      if (bound.notPermitted()) throw eligibilityError('permission');
       // The person's own cancellation is theirs, not the plan's: nothing was recorded.
       if (error.reason === 'cancelled') {
         context.signal?.throwIfAborted();
@@ -966,13 +983,14 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   };
 
   /** What a settled sign-in leaves: the account loaded, the policy told, the list fetched. */
-  async function afterSignIn(outcome: AccountSignInOutcome): Promise<boolean> {
+  async function afterSignIn(outcome: AccountSignInOutcome, attemptId: string): Promise<boolean> {
     if (outcome.status !== 'completed') return false;
     issue = undefined;
     await loadSession();
     // Signing in is the person's explicit choice of the plan: the host numbers it, and a
     // failure that spent an earlier choice stays spent until this one.
     try {
+      await options.onSignedIn?.(attemptId);
       await policy.select(connectionId);
     } catch (error) {
       // No selection was recorded, so the credential just saved could never be used: revoke
@@ -1005,7 +1023,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       .then(async (outcome) => {
         let completed = false;
         try {
-          completed = await afterSignIn(outcome);
+          completed = await afterSignIn(outcome, attempt.id);
         } catch {
           // Abandoned, closed, refused or failed: nothing was saved that was not before.
         }

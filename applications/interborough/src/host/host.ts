@@ -198,7 +198,6 @@ import {
   type ChatgptPlan,
   type ChatgptPlanOptions,
 } from './chatgpt-plan.ts';
-import { chatgptRoutes } from './chatgpt-routes.ts';
 import { createCodexHost } from './codex-host.ts';
 import { codexRoutes } from './codex-routes.ts';
 import {
@@ -207,6 +206,7 @@ import {
   serveComposedJsonRpc,
 } from './composed-json-rpc.ts';
 import { createConfigurationQueue, type ConfigurationQueue } from './configuration-queue.ts';
+import { createHostConnections } from './connection-host.ts';
 import { createDevReload, DEV_RELOAD_ROUTE, type DevReload } from './dev-reload.ts';
 import {
   createLocalAuthentication,
@@ -1295,7 +1295,19 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ...PLAN_CONNECTION_SOURCE,
       id: credentials.registry.idOf(PLAN_CONNECTION_SOURCE),
     };
-    const chatgptPlan = createChatgptPlan({
+    // Who may list, manage and use a connection (COR-3235): the plan's dispatch and the routes ask it.
+    const connectionGate = createHostConnections({
+      credentials,
+      workspaceId: bungalow.workspaceId,
+      shared: options.workspaceAuthentication !== undefined,
+      planAvailable: localCredentialStorage,
+      directory: () =>
+        hostWorkspaceWithA2a(bungalow.workspaceId, options.workspaceAuthentication?.workspace),
+      runOwner: async (runId) => (await held.bureau?.tasks.get(runId))?.owner,
+      plan: () => chatgptPlan,
+    });
+    const chatgptPlan: ChatgptPlan = createChatgptPlan({
+      ...connectionGate.planOptions,
       available: localCredentialStorage,
       store: chatgptStore,
       removeSupersededRecords: () => credentials.removeSupersededRecords(),
@@ -1347,7 +1359,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     };
     const codex = createCodexHost({
       home: localDatabaseHome(bungalow.database, databaseKinds),
-      plan: chatgptPlan,
+      plan: connectionGate.codexPlan(),
       enabled: () =>
         options.plugins === undefined && held.plugins?.settings()['codex']?.enabled !== false,
       readOpenAIKey: () => workspaceSecrets.read('openai-api-key'),
@@ -2111,14 +2123,14 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         authority,
         log,
       ),
-      ...chatgptRoutes(
-        {
-          ...chatgptPlan,
-          signOut: () => codex.disconnectPlan(() => chatgptPlan.signOut()),
-        },
-        refuseSettingsWrites,
+      ...connectionGate.routes({
+        authority,
+        signOut: () => codex.disconnectPlan(() => chatgptPlan.signOut()),
+        disconnectProvider: (provider) => providers.disconnect(provider),
+        refuse,
+        refuseWrites: refuseSettingsWrites,
         log,
-      ),
+      }),
       ...codexRoutes(codex, refuseSettingsWrites, log),
       ...pluginRoutes(pluginManager, refuseSettingsWrites, authority, log),
       // The nightly clean-up's standing, and "Clean up now" (COR-2009).

@@ -335,9 +335,17 @@ export type HostEligibility = {
   bind(
     connectionId: string,
     workload: HostWorkload,
+    /**
+     * Whether the member this call runs for may use the connection (COR-3235). Read with the
+     * host's authority before any credential and again after the last await before each send.
+     * Absent where the home has one person.
+     */
+    permit?: () => Promise<boolean>,
   ): Promise<
     | {
         readonly ok: true;
+        /** Whether a request was refused because the member may not use the connection. */
+        readonly notPermitted: () => boolean;
         readonly admission: ProviderAdmission;
         readonly connection: ModelConnection;
         readonly request: AdmissionRequest;
@@ -362,12 +370,31 @@ type CallState = {
   unread: boolean;
   /** Why a request was refused before it was sent. */
   refused: AdmissionReason | undefined;
+  /** Whether the member of this call was refused: the connection's selection is not theirs to spend. */
+  notPermitted: boolean;
 };
 
 /** A passing cause: something could not be read, or the credential changed under the call. */
 type Passing = 'unread' | 'changed';
 
-const newCall = (): CallState => ({ error: undefined, unread: false, refused: undefined });
+const newCall = (): CallState => ({
+  error: undefined,
+  unread: false,
+  refused: undefined,
+  notPermitted: false,
+});
+
+/** Asks `permit`; a member the host cannot check is refused. */
+async function permitted(permit: () => Promise<boolean>, call: CallState): Promise<boolean> {
+  let allowed = false;
+  try {
+    allowed = await permit();
+  } catch {
+    // Refused below.
+  }
+  if (!allowed) call.notPermitted = true;
+  return allowed;
+}
 
 /** The refusals that mean a sign-in or a sign-out landed between the admission and the send. */
 const CHANGED_UNDER_THE_CALL: ReadonlySet<string> = new Set([
@@ -503,7 +530,11 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
     throw new Error('The eligibility record kept changing.');
   }
 
-  function admissionOver(reader: CredentialReader, call: CallState = newCall()) {
+  function admissionOver(
+    reader: CredentialReader,
+    call: CallState = newCall(),
+    permit?: () => Promise<boolean>,
+  ) {
     /** Reads host state, remembering that a read failed: admission only says it was refused. */
     const read = async <Value>(work: () => Promise<Value>): Promise<Value> => {
       try {
@@ -520,7 +551,10 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
             const record = await connectionOf(connectionId);
             if (record === undefined) return null;
             return {
-              memberOfWorkspace: request.principal === principal && request.workspace === workspace,
+              memberOfWorkspace:
+                request.principal === principal &&
+                request.workspace === workspace &&
+                (permit === undefined || (await permitted(permit, call))),
               grantedOrganizations: [],
               connection: record.connection,
             };
@@ -531,7 +565,8 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
       },
       failures: {
         async recordFailure() {
-          if (passingCause(call) !== undefined) return;
+          // A refused member spends nothing: the selection is the owner's.
+          if (call.notPermitted || passingCause(call) !== undefined) return;
           // The bound is the host's own generation at the moment it records, read inside the swap.
           await update((current) => {
             const through = current.blocked.get(scope) ?? 0;
@@ -549,16 +584,20 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
   /** A credential reader that reads nothing: visibility judges without a secret in reach. */
   const visibility = admissionOver(async () => 'visibility');
   /** One admission per call, so concurrent calls never share a credential error. */
-  function executionFor(call: CallState) {
-    return admissionOver(async (reference) => {
-      try {
-        return await readCredential(reference);
-      } catch (error) {
-        // Held in this process for the caller's own typed handling, never put in a record.
-        call.error = error;
-        return null;
-      }
-    }, call);
+  function executionFor(call: CallState, permit?: () => Promise<boolean>) {
+    return admissionOver(
+      async (reference) => {
+        try {
+          return await readCredential(reference);
+        } catch (error) {
+          // Held in this process for the caller's own typed handling, never put in a record.
+          call.error = error;
+          return null;
+        }
+      },
+      call,
+      permit,
+    );
   }
 
   /** The request, built from host values and the caller's claims, before any await past the reads. */
@@ -652,20 +691,31 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
           : {}),
       };
     },
-    async bind(connectionId, workload) {
+    async bind(connectionId, workload, permit) {
       const built = await requestFor(connectionId, workload, undefined);
       if ('denied' in built) return { ok: false, ...refusal(built.denied) };
       const box = newCall();
-      const admission = executionFor(box);
+      const admission = executionFor(box, permit);
       return {
         ok: true,
+        notPermitted: () => box.notPermitted,
         // `admit` is what each request asks: a refusal there sent nothing.
         admission: {
           dispatch: (connection, request, run) => admission.dispatch(connection, request, run),
           async admit(connection, request) {
             const result = await admission.admit(connection, request);
-            if (!result.ok) box.refused = denialReason(result.record);
-            return result;
+            if (!result.ok) {
+              box.refused = denialReason(result.record);
+              return result;
+            }
+            // The last await before the send: a grant or a membership can have ended while the
+            // admission read the host's other state.
+            if (permit === undefined || (await permitted(permit, box))) return result;
+            box.refused = 'not-granted';
+            return {
+              ok: false,
+              record: { ...result.record, outcome: 'denied', reason: 'not-granted' },
+            };
           },
         },
         connection: built.connection,
