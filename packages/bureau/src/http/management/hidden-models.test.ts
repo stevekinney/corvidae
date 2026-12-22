@@ -127,6 +127,25 @@ describe('a handler that withholds rows from its caller', () => {
     const withoutTime = (answer: unknown) =>
       JSON.stringify(answer).replace(/"failedAt":"[^"]*"/, '"failedAt":""');
     expect(withoutTime(steered)).toBe(withoutTime(unknown));
+    // Both are recorded as commands: reusing either identifier answers the same way.
+    const reuse = async (commandId: string) =>
+      withoutTime(
+        await call('bureau.contexts.steer', {
+          contextId,
+          commandId,
+          override: { provider: openai.provider, model: openai.model },
+        }),
+      );
+    const alike = (answer: string, commandId: string, model: string) =>
+      answer.replaceAll(commandId, 'command').replaceAll(model, 'model');
+    const kept = alike(await reuse('switch'), 'switch', OPUS_5_5.model);
+    expect(kept).toContain('requested-value-mismatch');
+    expect(kept.replace(/"requestedAt":"[^"]*"/, '')).toBe(
+      alike(await reuse('unknown'), 'unknown', 'no-such-model').replace(
+        /"requestedAt":"[^"]*"/,
+        '',
+      ),
+    );
     expect((await bureau.contexts.steering(contextId))?.model).toBeNull();
   });
 
@@ -172,10 +191,13 @@ describe('a handler that withholds rows from its caller', () => {
           overrides: { model: `anthropic/${m}` },
         }),
       ],
-      ['bureau.settings.update', (m) => ({ expectedRevision: 0, patch: { 'decisions.model': m } })],
       [
         'bureau.settings.update',
-        (m) => ({ expectedRevision: 0, patch: { 'context.summarizerModel': m } }),
+        (m) => ({ expectedRevision: 0, patch: { 'decisions.model': `anthropic/${m}` } }),
+      ],
+      [
+        'bureau.settings.update',
+        (m) => ({ expectedRevision: 0, patch: { 'context.summarizerModel': `anthropic/${m}` } }),
       ],
     ];
     for (const [method, params] of writes) {

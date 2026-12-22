@@ -66,6 +66,22 @@ async function planOf(
 }
 
 describe('a caller without access to the plan', () => {
+  test('is not told of a sign-in under way, or that the first model provider arrived', async () => {
+    const workspace = await sharedWorkspace();
+    const attention = async () => (await readings(workspace, 'other-admin'))['attention'];
+    const status = async (actor: string) =>
+      (await workspace.call(actor, 'GET', '/host/chatgpt')).text;
+    const before = { attention: await attention(), status: await status('other-admin') };
+    expect(JSON.stringify(before.attention)).toContain('no-provider');
+
+    expect((await workspace.call('admin', 'POST', '/host/chatgpt/sign-in')).status).toBe(200);
+    expect(await status('admin')).toContain('"pending":true');
+    expect(await status('other-admin')).toBe(before.status);
+
+    await workspace.signIn('admin');
+    expect({ attention: await attention(), status: await status('other-admin') }).toEqual(before);
+  });
+
   test('reads the same before and after someone signs it in', async () => {
     const workspace = await sharedWorkspace();
     // A shared key, so that an agent with no list of models has a whole catalog to show.
@@ -83,10 +99,20 @@ describe('a caller without access to the plan', () => {
       member: await readings(workspace, 'bob'),
     };
     await workspace.signIn('admin');
+    const sent = workspace.requests.length;
     expect({
       administrator: await readings(workspace, 'other-admin'),
       member: await readings(workspace, 'bob'),
     }).toEqual(before);
+    // Which of an administrator's reads are refused outright: two equal refusals compare nothing.
+    const refused = Object.entries(before.administrator)
+      .filter(([, value]) =>
+        Array.isArray(value) ? value[0] !== 200 : 'error' in (value as object),
+      )
+      .map(([key]) => key);
+    expect(refused).toEqual(['diagnostics', 'events', 'create', 'delete', 'GET /host/status']);
+    // Nothing they read asked the plan for anything.
+    expect(workspace.requests.length).toBe(sent);
 
     // The same after the holder disconnects.
     const planId = await planOf(workspace, 'admin');

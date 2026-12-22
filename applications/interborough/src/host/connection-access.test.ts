@@ -823,7 +823,12 @@ describe('the record', () => {
       };
       const path = `/host/connections/${home.plan}${suffix}`;
       expect(await served.call('alice', method, path)).toMatchObject({ status: 403 });
-      expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0, cancels: 0 });
+      expect(served.effects).toEqual({
+        signIns: 0,
+        signOuts: 0,
+        providerDisconnects: 0,
+        cancels: 0,
+      });
     },
   );
 
@@ -858,6 +863,15 @@ describe('the record', () => {
     });
   });
 
+  test('a plan taken by its reader mid-read is not answered with what was read before', async () => {
+    const home = await workspace();
+    const served = serve(home);
+    served.session.reading = () => home.access.claim(home.plan, 'team:bob');
+    expect(await served.call('bob', 'GET', '/host/chatgpt')).toMatchObject({
+      text: '{"available":true,"pending":false,"signedIn":false,"models":[]}',
+    });
+  });
+
   test('a disconnected plan is told to no one but who disconnected it', async () => {
     const home = await workspace();
     const served = serve(home);
@@ -867,6 +881,9 @@ describe('the record', () => {
       expect(await served.call(actor, 'GET', at), actor).toMatchObject({ status: 404 });
       expect((await served.call(actor, 'GET', '/host/connections')).text).not.toContain(home.plan);
     }
+    // Disconnecting it answers as for a plan nobody signed in.
+    expect(await served.call('admin', 'DELETE', at)).toMatchObject({ status: 404 });
+    expect(served.effects.signOuts).toBe(0);
     // Alice repeats her own disconnect, whose sign-out may not have happened.
     expect(await served.call('alice', 'DELETE', at)).toMatchObject({ status: 200 });
     expect(served.effects.signOuts).toBe(1);
