@@ -90,6 +90,8 @@ export function createDiscoveryResolver(root: string) {
   const lookup = async (
     name: string,
   ): Promise<{ path: string; exists: boolean; entry: Dirent | undefined }> => {
+    const cached = resolved.get(name);
+    if (cached) return cached;
     if (
       typeof name !== 'string' ||
       !name ||
@@ -98,11 +100,11 @@ export function createDiscoveryResolver(root: string) {
       /\\|\0|(^|\/)\.{1,2}(\/|$)|(^\/|\/$|\/\/)/.test(name)
     )
       throw new Error('Invalid discovery path');
-    const cached = resolved.get(name);
-    if (cached) return cached;
     const separator = name.lastIndexOf('/');
     const parentName = separator < 0 ? '' : name.slice(0, separator);
-    const parent = parentName ? await lookup(parentName) : undefined;
+    const parent = parentName
+      ? (resolved.get(parentName) ?? (await lookup(parentName)))
+      : undefined;
     if (parent?.exists && !parent.entry?.isDirectory()) throw new Error('Invalid discovery parent');
     const siblings = !parent || parent.exists ? await list(parentName) : undefined;
     const entry = siblings?.get(name.slice(separator + 1));
@@ -133,10 +135,6 @@ export async function producerDiscoveryFresh(
       }))
       .toSorted((a, b) => a.kind.localeCompare(b.kind));
     if (JSON.stringify(discovery.roots) !== JSON.stringify(expectedRoots)) return false;
-    for (const entry of discovery.optionalPaths) {
-      const { exists } = await resolver.lookup(entry.path);
-      if (exists !== entry.exists) return false;
-    }
     const scanned = new Map<string, string[]>();
     const scan = async (name: string): Promise<string[]> => {
       const cached = scanned.get(name);
@@ -155,29 +153,44 @@ export async function producerDiscoveryFresh(
       scanned.set(name, found);
       return found;
     };
-    for (const { path: name, members } of discovery.directories) {
-      if (!Array.isArray(members)) return false;
-      const { exists, entry } = await resolver.lookup(name);
-      let found: string[] = [];
-      if (exists) {
-        if (name.endsWith('/.metadata')) {
-          const children = await resolver.list(name);
-          found = [...children.values()].map((child) => {
-            if (child.isSymbolicLink()) throw new Error('Discovery directory contains a symlink');
-            if (child.name.includes('\\')) throw new Error('Invalid discovery entry');
-            return `${name}/${child.name}`;
-          });
-        } else if (!entry?.isDirectory()) {
-          found = [name];
-        } else {
-          found = await scan(name);
-        }
+    // Independent roots can be checked while another listing is in flight. Iterators
+    // give each reader a distinct entry without opening every directory at once.
+    const optionalPaths = discovery.optionalPaths.values();
+    const directories = discovery.directories.values();
+    const readers = Array.from({ length: 8 }, async () => {
+      for (const entry of optionalPaths) {
+        const { exists } = await resolver.lookup(entry.path);
+        if (exists !== entry.exists) return false;
       }
-      const actual = found.toSorted();
-      if (actual.length !== members.length || actual.some((path, index) => path !== members[index]))
-        return false;
-    }
-    return true;
+      for (const { path: name, members } of directories) {
+        if (!Array.isArray(members)) return false;
+        const { exists, entry } = await resolver.lookup(name);
+        let found: string[] = [];
+        if (exists) {
+          if (name.endsWith('/.metadata')) {
+            const children = await resolver.list(name);
+            found = [...children.values()].map((child) => {
+              if (child.isSymbolicLink()) throw new Error('Discovery directory contains a symlink');
+              if (child.name.includes('\\')) throw new Error('Invalid discovery entry');
+              return `${name}/${child.name}`;
+            });
+          } else if (!entry?.isDirectory()) {
+            found = [name];
+          } else {
+            found = await scan(name);
+          }
+        }
+        const actual = found.toSorted();
+        if (
+          actual.length !== members.length ||
+          actual.some((path, index) => path !== members[index])
+        )
+          return false;
+      }
+      return true;
+    });
+    const results = await Promise.allSettled(readers);
+    return results.every((result) => result.status === 'fulfilled' && result.value);
   } catch {
     return false;
   }

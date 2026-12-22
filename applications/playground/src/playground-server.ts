@@ -1087,6 +1087,20 @@ export async function runGenerationCheckedWarmup<T>(
   };
 }
 
+async function initializeComponentIndex(read: ReturnType<typeof createPreparedFactsReader>) {
+  dependencyIndex = await componentDependencyIndex(
+    await discoverComponentDefinitions(),
+    REPOSITORY_ROOT,
+    read,
+  );
+  tokenTypeSurfaces = new Map();
+  for (const path of dependencyIndex.keys()) {
+    if (isTokenSource(path))
+      tokenTypeSurfaces.set(path, jsonTypeSurface(await Bun.file(path).json()));
+  }
+  seedTypeSourceSnapshots(dependencyIndex.keys());
+}
+
 /** Start the playground server on the given port. Returns a handle with dispose() to stop everything. */
 export async function startServer(port: number = PORT): Promise<PlaygroundServer> {
   startupReady = false;
@@ -1140,21 +1154,18 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
     viewEpoch += 1;
     const startupEpoch = viewEpoch;
     const startupGeneration = getRebuildGeneration();
+    watchers = startWatcher();
     const startupMtime = newestSourceMtimeMs(REPOSITORY_ROOT);
     const readStartupFacts = createPreparedFactsReader();
-    dependencyIndex = await componentDependencyIndex(
-      await discoverComponentDefinitions(),
-      REPOSITORY_ROOT,
-      readStartupFacts,
-    );
-    tokenTypeSurfaces = new Map();
-    for (const path of dependencyIndex.keys()) {
-      if (isTokenSource(path))
-        tokenTypeSurfaces.set(path, jsonTypeSurface(await Bun.file(path).json()));
-    }
-    seedTypeSourceSnapshots(dependencyIndex.keys());
-    setViewRefresher(refreshChangedViews);
-    watchers = startWatcher();
+    // Watch before taking the first fingerprint. A save during discovery must finish
+    // against the initialized dependency index before warmup can publish readiness.
+    const initialized = initializeComponentIndex(readStartupFacts);
+    setViewRefresher(async (...args) => {
+      await initialized;
+      if (viewEpoch !== startupEpoch) return;
+      return refreshChangedViews(...args);
+    });
+    await initialized;
     advertiseLiveReload(true);
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const warmup = await runGenerationCheckedWarmup((sourceMtimeAtStart) => {
