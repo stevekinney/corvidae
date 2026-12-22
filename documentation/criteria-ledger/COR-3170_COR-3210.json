@@ -1,7 +1,7 @@
 {
   "issue": "COR-3170_COR-3210",
   "branch": "HEAD",
-  "checkedAt": "f6604ed64f17716dde28a98f8b4053987cb491c2",
+  "checkedAt": "4cf794a0e04c4e83b4340b02a45870351b237887",
   "briefVersion": "8e1301742d6a",
   "status": "READY",
   "criteria": [
@@ -53,7 +53,7 @@
     {
       "id": "COR-3170 AC10",
       "status": "met-on-branch",
-      "evidence": "focused checks, editor and markdown-view package tests, 154/154 editor browser tests on a Sprite at f6604ed64f; pull request CI is read by the coordinator"
+      "evidence": "focused checks, editor and markdown-view package tests, 146/146 committed editor browser tests (plus 8 throwaway captures) on a Sprite running a bundle of f6604ed64f before it was pushed; pull request CI is read by the coordinator"
     },
     {
       "id": "COR-3210 AC1",
