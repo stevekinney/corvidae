@@ -147,7 +147,8 @@ describe('a superseded record in the shape the older store published it (COR-324
 
   test('keeps the sealed text of the older version on disk, which the binding no longer names', async () => {
     const { home, credentials } = await publishedHome();
-    const pinned = (await planSecrets()).get(secretNameOf(STORE_KEYS.account));
+    const secrets = await planSecrets();
+    const pinned = secrets.get(secretNameOf(STORE_KEYS.account));
     if (pinned === undefined) throw new Error('the fixture holds no client record');
     const account = await credentials.signInStore.read(STORE_KEYS.account);
 

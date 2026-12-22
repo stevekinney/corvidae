@@ -661,7 +661,7 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
         ok: true,
         // `admit` is what each request asks: a refusal there sent nothing.
         admission: {
-          dispatch: admission.dispatch,
+          dispatch: (connection, request, run) => admission.dispatch(connection, request, run),
           async admit(connection, request) {
             const result = await admission.admit(connection, request);
             if (!result.ok) box.refused = denialReason(result.record);

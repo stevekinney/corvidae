@@ -465,7 +465,8 @@ async function registeredConnections(directory: string) {
 
 /** Connects or disconnects the openai key through the host's own route. */
 async function changeKey(host: Host, method: 'PUT' | 'DELETE', body: object = {}): Promise<void> {
-  const snapshot = await (await fetch(new URL('/host/providers', host.url))).json();
+  const listed = await fetch(new URL('/host/providers', host.url));
+  const snapshot = await listed.json();
   const answer = await fetch(new URL('/host/providers/openai', host.url), {
     method,
     headers: { 'content-type': 'application/json' },

@@ -731,9 +731,15 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
     h.listed.models = [{ slug: 'gpt-6', display_name: 'GPT-6', visibility: 'list' }];
     const { authorizationUrl } = await h.plan.startSignIn();
     await h.browser(authorizationUrl);
-    const slugs = async () => (await h.plan.status()).models.map((model) => model.slug);
+    const slugs = async () => {
+      const status = await h.plan.status();
+      return status.models.map((model) => model.slug);
+    };
     // The new sign-in's own list is published while the older one is still unanswered.
-    await waitUntil(async () => (await slugs()).includes('gpt-6'));
+    await waitUntil(async () => {
+      const published = await slugs();
+      return published.includes('gpt-6');
+    });
 
     release.resolve();
     await before;
@@ -1179,7 +1185,8 @@ describe('a sign-in again (decision: one account per home)', () => {
     await h.plan.idle();
 
     expect(await h.signedIn()).toBe(false);
-    expect((await h.plan.status()).models.map((model) => model.slug)).not.toContain('gpt-6');
+    const status = await h.plan.status();
+    expect(status.models.map((model) => model.slug)).not.toContain('gpt-6');
   });
 
   test('after a sign-out, signing in reuses the saved account and brings the rows back', async () => {

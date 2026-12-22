@@ -94,11 +94,15 @@ function interruptibleHome() {
       ownerId: TEST_OWNER,
       audience: 'deployment-1',
     });
+  const reopened = async () => {
+    const credentials = await restart();
+    return credentials.signInStore;
+  };
   const sealedName = (key: string) =>
     credentialSecretName(signInBindingOf(TEST_OWNER, bungalow.workspaceId, key));
   const sealedCount = () =>
     [...home.state.secrets.keys()].filter((name) => name.startsWith('sealed-credential-')).length;
-  return { home, fault, restart, sealedName, sealedCount };
+  return { home, fault, restart, reopened, sealedName, sealedCount };
 }
 
 /** An older home holding the pointer and one more record, as the pinned writer wrote them. */
@@ -115,7 +119,7 @@ describe('an upgrade interrupted at a write of a sealed record', () => {
       test(`${step} the ${record.name} is written: both reads hold a secret, and the retry completes`, async () => {
         const world = await olderHome(record);
         const pinned = world.home.state.secrets.get(secretNameOf(record.key));
-        const store = (await world.restart()).signInStore;
+        const store = await world.reopened();
         const read = await store.read(record.key);
         Object.assign(world.fault, { name: world.sealedName(record.key), step });
 
@@ -123,13 +127,14 @@ describe('an upgrade interrupted at a write of a sealed record', () => {
 
         // Nothing is removed by a write that never said it committed.
         expect(world.home.state.secrets.get(secretNameOf(record.key))).toBe(pinned);
-        const again = (await world.restart()).signInStore;
+        const again = await world.reopened();
         const seen = await again.read(record.key);
         expect(seen?.value).toEqual(step === 'before' ? record.older : record.next);
         expect(await again.write(record.key, record.next, seen?.revision)).toMatchObject({
           ok: true,
         });
-        expect((await again.read(record.key))?.value).toEqual(record.next);
+        const kept = await again.read(record.key);
+        expect(kept?.value).toEqual(record.next);
         expect(world.sealedCount()).toBe(1);
         expect(world.home.state.secrets.get(secretNameOf(record.key))).toBe('');
       });
@@ -140,12 +145,12 @@ describe('an upgrade interrupted at a write of a sealed record', () => {
     test(`${step} the plan model list is written: there is one list or none, and the retry completes`, async () => {
       const world = interruptibleHome();
       const list = { version: 1, subject: ACCOUNT.subject, freshness: 'now', models: [] };
-      const store = (await world.restart()).signInStore;
+      const store = await world.reopened();
       Object.assign(world.fault, { name: world.sealedName('chatgpt-plan-catalog'), step });
 
       await rejectionOf(store.write('chatgpt-plan-catalog', list, undefined));
 
-      const again = (await world.restart()).signInStore;
+      const again = await world.reopened();
       const seen = await again.read('chatgpt-plan-catalog');
       expect(seen?.value).toEqual(step === 'before' ? undefined : list);
       expect(await again.write('chatgpt-plan-catalog', list, seen?.revision)).toMatchObject({
@@ -158,7 +163,7 @@ describe('an upgrade interrupted at a write of a sealed record', () => {
       const record = OLDER_RECORDS[2];
       const world = await olderHome(record);
       const eligibilityOver = async () =>
-        createCredentialEligibilityStore((await world.restart()).signInStore, {
+        createCredentialEligibilityStore(await world.reopened(), {
           renamed: { [CHATGPT_CONNECTION_ID]: RENAMED },
         });
       const first = await eligibilityOver();
@@ -172,8 +177,11 @@ describe('an upgrade interrupted at a write of a sealed record', () => {
       expect([...seen.state.selections.keys()]).toEqual([RENAMED]);
       expect(seen.state.selections.get(RENAMED)).toMatchObject({ generation: 1 });
       expect(await again.write(seen.state, seen.revision)).toBe(true);
-      const stored = await (await world.restart()).signInStore.read(record.key);
-      expect(Object.keys((stored?.value as typeof ELIGIBILITY).selections)).toEqual([RENAMED]);
+      const reread = await world.reopened();
+      const stored = await reread.read(record.key);
+      if (stored === undefined) throw new Error('no stored state');
+      const { selections } = stored.value as typeof ELIGIBILITY;
+      expect(Object.keys(selections)).toEqual([RENAMED]);
       expect(world.sealedCount()).toBe(1);
     });
 
@@ -189,7 +197,8 @@ describe('an upgrade interrupted at a write of a sealed record', () => {
       Object.assign(world.fault, { name: registryName, step });
 
       const interrupted = await credentials.reconcileConnections([]);
-      const retried = await (await world.restart()).reconcileConnections([]);
+      const restarted = await world.restart();
+      const retried = await restarted.reconcileConnections([]);
 
       expect(interrupted.failed).toEqual(['chatgpt']);
       expect(retried.failed).toEqual([]);
@@ -205,7 +214,7 @@ describe('an upgrade interrupted at the removal of a superseded record', () => {
     for (const step of STEPS) {
       test(`${step} the older ${record.name} is emptied: the new one stands, and the next start finishes`, async () => {
         const world = await olderHome(record);
-        const store = (await world.restart()).signInStore;
+        const store = await world.reopened();
         const read = await store.read(record.key);
         Object.assign(world.fault, { name: secretNameOf(record.key), step });
 
@@ -216,7 +225,8 @@ describe('an upgrade interrupted at the removal of a superseded record', () => {
         const again = await world.restart();
         await again.removeSupersededRecords();
         expect(world.home.state.secrets.get(secretNameOf(record.key))).toBe('');
-        expect((await again.signInStore.read(record.key))?.value).toEqual(record.next);
+        const kept = await again.signInStore.read(record.key);
+        expect(kept?.value).toEqual(record.next);
         expect(world.sealedCount()).toBe(1);
       });
     }
@@ -232,7 +242,7 @@ describe('an upgrade interrupted at the removal of a superseded record', () => {
         secretNameOf(STORE_KEYS.pointer),
         await sealedText(STORE_KEYS.pointer, POINTER, HOME_KEY),
       );
-      const store = (await world.restart()).signInStore;
+      const store = await world.reopened();
       const read = await store.read(STORE_KEYS.account);
       world.home.state.configurationFailure = failure;
 
@@ -244,7 +254,8 @@ describe('an upgrade interrupted at the removal of a superseded record', () => {
       const again = await world.restart();
       await again.removeSupersededRecords();
       expect(await older.read(name)).toBe('');
-      expect((await again.signInStore.read(STORE_KEYS.account))?.value).toEqual(PLAN_RECORD);
+      const kept = await again.signInStore.read(STORE_KEYS.account);
+      expect(kept?.value).toEqual(PLAN_RECORD);
       expect(world.sealedCount()).toBe(1);
     });
   }

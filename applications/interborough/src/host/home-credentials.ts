@@ -174,8 +174,10 @@ export function createHomeCredentials(options: HomeCredentialsOptions): HomeCred
         let holds = false;
         try {
           holds = await held();
-          if (holds) connections.push((await registry.ensure(source)).connection);
-          else await registry.remove(source);
+          if (holds) {
+            const ensured = await registry.ensure(source);
+            connections.push(ensured.connection);
+          } else await registry.remove(source);
         } catch {
           // The error may name a secret's value: only the provider is reported.
           failed.push(source.provider);
@@ -186,7 +188,8 @@ export function createHomeCredentials(options: HomeCredentialsOptions): HomeCred
       return { connections, failed };
     },
     async removeSupersededRecords() {
-      const pointer = (await signInStore.read(ACCOUNT_POINTER_KEY))?.value;
+      const stored = await signInStore.read(ACCOUNT_POINTER_KEY);
+      const pointer = stored?.value;
       const client: unknown =
         typeof pointer === 'object' && pointer !== null && Object.hasOwn(pointer, 'clientId')
           ? Reflect.get(pointer, 'clientId')
