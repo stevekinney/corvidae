@@ -417,6 +417,7 @@
   {:else}
     <div
       class="tokens__list"
+      class:starting={controller === undefined}
       data-scroll-region="catalogue"
       bind:this={listElement}
       {@attach rovingFocus}
@@ -590,11 +591,13 @@
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-semibold);
   }
-  .family ul {
-    /* Skip offscreen groups while keeping every button in keyboard and search order.
-       Estimate two lines per row until the browser has measured this group. */
+  /* Defer offscreen groups for the first paint only. Once the editor starts or a row
+     takes focus, use measured heights so a jump to another group stays in view. */
+  .tokens__list.starting:not(:focus-within) .family ul {
     content-visibility: auto;
     contain-intrinsic-block-size: auto calc(var(--row-count) * 3.25rem);
+  }
+  .family ul {
     margin: 0;
     padding: 0;
     list-style: none;
