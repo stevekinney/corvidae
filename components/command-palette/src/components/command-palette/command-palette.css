@@ -80,7 +80,24 @@
  * Search row
  * ---------------------------------------- */
 
+  .cinder-command-palette__label {
+    padding: var(--cinder-space-3) var(--cinder-space-3) var(--cinder-space-1);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
+    line-height: var(--cinder-leading-normal);
+  }
+
+  .cinder-command-palette[data-cinder-sheet='docked'] .cinder-command-palette__label {
+    padding: 0 var(--cinder-space-1) var(--cinder-space-1);
+  }
+
+  .cinder-command-palette:not([data-cinder-sheet]) .cinder-command-palette__search {
+    margin: 0 var(--cinder-space-3) var(--cinder-space-2);
+  }
+
   .cinder-command-palette__search {
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
+    border-radius: var(--cinder-radius-md);
     display: flex;
     align-items: center;
     gap: var(--cinder-space-3);
@@ -105,6 +122,7 @@
 
   .cinder-command-palette__input {
     flex: 1;
+    min-inline-size: 0;
     border: none;
     background: transparent;
     color: var(--cinder-text-default);
@@ -292,8 +310,6 @@
     gap: var(--cinder-space-2);
     padding-inline: var(--cinder-space-3) var(--cinder-space-1);
     margin-block-end: var(--cinder-space-1);
-    border: var(--cinder-border-width) solid var(--cinder-border-control);
-    border-radius: var(--cinder-radius-md);
   }
 
   .cinder-command-palette[data-cinder-sheet='docked'] .cinder-command-palette__search-icon {

@@ -655,7 +655,7 @@ describe('component-page single-scroll layout', () => {
 
     const note = document.querySelector('.dx-play__note');
     expect(note?.textContent).toContain('no adjustable props');
-    expect(screen.queryByRole('group', { name: 'Stage width' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Stage width' })).toBeTruthy();
 
     unmount();
     await tick();
@@ -709,6 +709,7 @@ describe('component-page single-scroll layout', () => {
     // Their controls would only mutate hidden local state: the featured example
     // remains authoritative, so the panel does not present inert inputs.
     expect(play?.querySelector('.dx-play__controls')).toBeNull();
+    // This fixture has neither a mountable preview nor any example to resize.
     expect(screen.queryByRole('group', { name: 'Stage width' })).toBeNull();
 
     unmount();

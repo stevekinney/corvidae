@@ -3,14 +3,11 @@
  */
 
 import { InputRule } from 'prosemirror-inputrules';
-
-import { createLazyInputRule } from './milkdown-plugin-runtime.js';
+import type { Schema } from 'prosemirror-model';
 
 const linkInputRuleRegex = /(^|[^!])\[([^\]]+)\]\(([^)\s]+)\)$/;
 
-export const linkInputRulePlugin = createLazyInputRule(async (ctx) => {
-  const { schemaCtx } = await import('@milkdown/kit/core');
-  const schema = ctx.get(schemaCtx);
+export function createLinkInputRule(schema: Schema): InputRule {
   const linkMark = schema.marks['link'];
 
   if (!linkMark) {
@@ -38,4 +35,4 @@ export const linkInputRulePlugin = createLazyInputRule(async (ctx) => {
     },
     { inCodeMark: false },
   );
-});
+}

@@ -467,7 +467,7 @@ describe('vertical navigation-item geometry lives on the item', () => {
     expect(rule).toBeDefined();
     // The row is a 6px-rounded control (COR-2010, row 02m), not a square flush edge.
     expect(declValue(rule!, 'border-radius')).toBe('var(--cinder-radius-sm)');
-    expect(declValue(rule!, 'border-bottom')).toBe('none');
+    expect(declValue(rule!, 'border-block')).toBe('none');
   });
 
   test('navigation-item.css declares the active vertical state on the item itself', () => {

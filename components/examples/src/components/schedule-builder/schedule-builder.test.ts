@@ -406,7 +406,7 @@ describe('ScheduleBuilder', () => {
       });
       const search = await openZones(container);
 
-      expect(search.getAttribute('placeholder')).toBe('Search time zones');
+      expect(search.labels?.[0]?.textContent).toBe('Search time zones');
       expect(rows()).toHaveLength(5);
       expect(rows()[0]).toContain('Central time, Chicago');
       expect(rows()[1]).toContain('Central time, Mexico City');

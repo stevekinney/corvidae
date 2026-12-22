@@ -158,6 +158,9 @@ for (const testCase of cases.filter((candidate) => candidate.view !== 'navigatio
       await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
       await expect(page.locator('.dx-layout')).toBeVisible();
       await expectMountedPlayground(page, testCase.route);
+      // A mounted example can still be loading its editor. Wait for every composer before
+      // running the accessibility scan and inspecting the page's final diagnostics.
+      await expect(page.locator('.chat-input-editor:not([data-ready])')).toHaveCount(0);
     } else if (testCase.route === THEME_BUILDER_PATH) {
       // The builder evaluates the draft in a worker. Its frame can still be rendering examples
       // when requests stop, and unrelated requests can keep going after the preview is ready.

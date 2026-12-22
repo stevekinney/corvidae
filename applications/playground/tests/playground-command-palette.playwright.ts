@@ -137,7 +137,7 @@ async function sidebarLabels(page: Page): Promise<string[]> {
 
 const consoleProblems = new WeakMap<Page, string[]>();
 
-test.beforeEach(async ({ page }) => {
+async function observePage(page: Page) {
   const problems: string[] = [];
   consoleProblems.set(page, problems);
   page.on('console', (message) => {
@@ -147,7 +147,9 @@ test.beforeEach(async ({ page }) => {
   });
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
   await instrument(page);
-});
+}
+
+test.beforeEach(({ page }) => observePage(page));
 
 // Any warning or error — a hydration mismatch, a failed showModal on a detached
 // dialog, a chunk that failed to load — fails the test that produced it.
@@ -655,4 +657,47 @@ test('component search keeps one line and the landing page commands fit on phone
     );
     expect(stranded, `punctuation at ${width}px`).toEqual([]);
   }
+});
+
+test('component search stays in place through open, typing and close with classic scrollbars', async ({
+  playwright,
+  baseURL,
+}) => {
+  await using browser = await playwright.chromium.launch({
+    headless: true,
+    ignoreDefaultArgs: ['--hide-scrollbars'],
+    args: ['--disable-features=OverlayScrollbar,FluentOverlayScrollbar'],
+  });
+  if (!baseURL) throw new Error('The Playground base URL is required.');
+  const page = await browser.newPage({ baseURL });
+  await observePage(page);
+  for (const width of [375, 1280]) {
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto('/');
+    await expect(trigger(page)).toHaveAttribute('data-component-search-listening', '');
+    const layout = () =>
+      page.locator('main').evaluate(async (main) => {
+        await document.fonts.ready;
+        const { left, width } = main.getBoundingClientRect();
+        return { left, width };
+      });
+    const initial = await layout();
+    await trigger(page).click();
+    await expect(searchInput(page)).toBeFocused();
+    expect(await layout()).toEqual(initial);
+    if (width === 375) {
+      const sheet = await palette(page).boundingBox();
+      expect(sheet?.x).toBe(0);
+      expect(sheet?.width).toBe(width);
+    }
+    await searchInput(page).fill('chat');
+    await expect(palette(page).locator('label')).toHaveText(TRIGGER_NAME);
+    await expect(palette(page).locator('label')).toBeVisible();
+    await expect(palette(page).getByRole('option').first()).toBeVisible();
+    expect(await layout()).toEqual(initial);
+    await page.keyboard.press('Escape');
+    await expect(palette(page)).toBeHidden();
+    expect(await layout()).toEqual(initial);
+  }
+  expect(consoleProblems.get(page)).toEqual([]);
 });

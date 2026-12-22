@@ -314,12 +314,14 @@ describe('Chat composer controls (COR-1552)', () => {
     }
   });
 
-  test('the composer is elevated on the control background, with no outline at rest (COR-2327 AC2)', () => {
+  test('the elevated composer keeps a field edge on a matching surface', () => {
     const frame = findRules(styles.input, '.chat-input').find((rule) => !isUnderForcedColors(rule));
     expect(declarationValue(frame!, 'background')).toBe('var(--cinder-control-background)');
-    expect(declarationValue(frame!, 'border')).toBe('1px solid transparent');
+    expect(declarationValue(frame!, 'border')).toBe(
+      'var(--cinder-border-width) solid var(--cinder-control-border)',
+    );
     expect(declarationValue(frame!, 'box-shadow')).toBe('var(--cinder-shadow-md)');
-    // Forced colours drop the shadow, so the edge is drawn there instead.
+    // Forced colours use the system edge.
     const forced = findRules(styles.input, '.chat-input').find((rule) => isUnderForcedColors(rule));
     expect(declarationValue(forced!, 'border-color')).toBe('CanvasText');
   });
