@@ -10,7 +10,7 @@
 
 <ToastRegion>
   {#snippet children()}
-    {@const toast = useToast()}
+    {const toast = useToast()}
     <p
       {@attach () => {
         // A region takes toasts once it has mounted, a moment after its children, so the first

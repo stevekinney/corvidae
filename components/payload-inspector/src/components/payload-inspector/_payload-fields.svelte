@@ -84,9 +84,9 @@
 </script>
 
 {#snippet keyLabel(key: string)}
-  {@const text = labelFor(key)}
+  {const text = $derived(labelFor(key))}
   {#if key.length > LONG_KEY_LENGTH}
-    {@const open = openKeys.get(key) === true}
+    {const open = $derived(openKeys.get(key) === true)}
     <!-- The label is cut to three lines. The button opens the whole key in place, for a pointer, a
          keyboard and a touch screen alike. Its native title states the length and never opens a
          floating panel that could cover the card's header. -->
@@ -111,7 +111,7 @@
   itemsCaption: string,
   itemsDepth: number,
 )}
-  {@const shape = classifyArray(items)}
+  {const shape = $derived(classifyArray(items))}
   {#if shape === 'empty'}
     <span class="cinder-payload-inspector__null">No items</span>
   {:else if itemsDepth > options.maxDepth}
@@ -210,9 +210,11 @@
 {:else}
   <dl class="cinder-payload-inspector__fields" data-cinder-layout={layout}>
     {#each entries.slice(0, ENTRY_LIMIT) as entry (entry.key)}
-      {@const patch = !entry.nested && isUnifiedPatch(entry.value) ? entry.value : undefined}
+      {const patch = $derived(
+        !entry.nested && isUnifiedPatch(entry.value) ? entry.value : undefined,
+      )}
       {#if entry.nested}
-        {@const open = isOpen(entry.key, entry.value)}
+        {const open = $derived(isOpen(entry.key, entry.value))}
         <div class="cinder-payload-inspector__field" data-cinder-block>
           <dt class="cinder-payload-inspector__field-label">
             {#if options.tree}
@@ -264,7 +266,7 @@
           <dt class="cinder-payload-inspector__field-label">
             {@render keyLabel(entry.key)}
             {#if patch !== undefined}
-              {@const changes = countPatchChanges(patch)}
+              {const changes = $derived(countPatchChanges(patch))}
               <span
                 class="cinder-payload-inspector__patch-count"
                 aria-label={`${changes.added} added, ${changes.removed} removed`}

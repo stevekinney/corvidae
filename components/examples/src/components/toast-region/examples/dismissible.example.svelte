@@ -9,7 +9,7 @@
 
 <ToastRegion>
   {#snippet children()}
-    {@const toast = useToast()}
+    {const toast = useToast()}
     <div class="example-preview-row">
       <Button
         label="Show sticky warning"

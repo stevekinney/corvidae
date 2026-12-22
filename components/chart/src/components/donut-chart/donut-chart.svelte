@@ -161,8 +161,9 @@
 >
   <figure aria-label={label}>
     <svg viewBox="0 0 200 200" role={onSeriesClick ? undefined : 'img'} aria-label={label}>
-      {#each arcs as arc (arc.datum.id)}{@const interactive =
-          isArcInteractive(arc)}<!-- svelte-ignore a11y_no_noninteractive_tabindex --><g
+      {#each arcs as arc (arc.datum.id)}{const interactive = $derived(
+          isArcInteractive(arc),
+        )}<!-- svelte-ignore a11y_no_noninteractive_tabindex --><g
           role={interactive ? 'button' : undefined}
           tabindex={interactive ? 0 : undefined}
           aria-label={interactive ? `${arc.datum.label}: ${arc.datum.value}` : undefined}

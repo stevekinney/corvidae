@@ -10,7 +10,7 @@
 
 <ToastRegion defaultDuration={2500}>
   {#snippet children()}
-    {@const toast = useToast()}
+    {const toast = useToast()}
     <Button
       label="Show timed toast"
       onclick={() =>

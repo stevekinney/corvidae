@@ -126,7 +126,7 @@
   onkeydown={handleKeydown}
   onblur={() => (armed = false)}
 >
-  {#if value.length}{#each value as key (key)}{@const shown = displayKey(key)}<Kbd
+  {#if value.length}{#each value as key (key)}{const shown = $derived(displayKey(key))}<Kbd
         label={shown.glyph}
         spokenLabel={shown.spoken === shown.glyph ? undefined : shown.spoken}
         size="sm"

@@ -163,10 +163,10 @@
     onkeydown={handleKeydown}
   >
     {#each renderableColors as swatch, index (swatch.color)}
-      {@const isSelected = index === selectedIndex}
-      {@const isDisabled = swatch.disabled === true}
-      {@const contrastColor = pickContrastColor(swatch.color)}
-      {@const alpha = hasAlpha(swatch.color)}
+      {const isSelected = $derived(index === selectedIndex)}
+      {const isDisabled = $derived(swatch.disabled === true)}
+      {const contrastColor = $derived(pickContrastColor(swatch.color))}
+      {const alpha = $derived(hasAlpha(swatch.color))}
       <!--
       Listbox pattern: keyboard activation (Enter/Space) and roving navigation
       are handled once on the role="listbox" container above, where the focused

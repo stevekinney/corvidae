@@ -438,8 +438,8 @@
   data-cinder-orientation={orientation}
 >
   {#each panes as pane, index (pane.id)}
-    {@const context = paneContext(index)}
-    {@const hiddenFromInteraction = isPaneHiddenFromInteraction(context)}
+    {const context = $derived(paneContext(index))}
+    {const hiddenFromInteraction = $derived(isPaneHiddenFromInteraction(context))}
     <section
       id={`${componentId}-${pane.id}`}
       class="cinder-resizable-panels__pane"
@@ -452,10 +452,11 @@
     </section>
 
     {#if index < panes.length - 1}
-      {@const ariaState =
+      {const ariaState = $derived(
         layoutState && availablePanePixels > 0
           ? getHandleAriaState(layoutState, panes, index)
-          : getUnmeasuredHandleAriaState(index)}
+          : getUnmeasuredHandleAriaState(index),
+      )}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <span

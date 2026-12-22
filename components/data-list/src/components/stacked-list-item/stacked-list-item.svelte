@@ -482,7 +482,7 @@
                 </Dropdown.Trigger>
                 <Dropdown.Menu>
                   {#each actions as action, index (index)}
-                    {@const reasonId = `${generatedId}-action-${index}-reason`}
+                    {const reasonId = $derived(`${generatedId}-action-${index}-reason`)}
                     <Dropdown.Item
                       {...action.href !== undefined ? { href: action.href } : {}}
                       data-changes={action.changes ? '' : undefined}
@@ -506,7 +506,7 @@
             {:else}
               <span class="cinder-stacked-list-item__actions">
                 {#each actions as action, index (index)}
-                  {@const reasonId = `${generatedId}-action-${index}-reason`}
+                  {const reasonId = $derived(`${generatedId}-action-${index}-reason`)}
                   {#if action.href !== undefined}
                     <Button
                       variant="secondary"

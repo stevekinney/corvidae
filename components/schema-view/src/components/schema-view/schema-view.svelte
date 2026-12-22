@@ -95,7 +95,7 @@
 {/snippet}
 
 {#snippet foldControl(field: SchemaViewField)}
-  {@const shown = !folded.has(field.path)}
+  {const shown = $derived(!folded.has(field.path))}
   <button
     type="button"
     class="cinder-schema-view__fold"
@@ -108,7 +108,7 @@
 {/snippet}
 
 {#snippet about(field: SchemaViewField, textId: string)}
-  {@const open = expanded.has(field.path)}
+  {const open = $derived(expanded.has(field.path))}
   {#if field.summary}
     <span class="cinder-schema-view__description">{field.summary}</span>
     {#if field.detail}
@@ -144,7 +144,7 @@
        plain words, and the description and rules on the line below. -->
   <ul class="cinder-schema-view__list" aria-label={label}>
     {#each rows as row, index (row.field.path)}
-      {@const field = row.field}
+      {const field = $derived(row.field)}
       <li
         class="cinder-schema-view__item"
         data-cinder-depth={row.depth}
@@ -203,7 +203,7 @@
         </div>
         <div class="cinder-schema-view__group" role="rowgroup">
           {#each rows as row, index (row.field.path)}
-            {@const field = row.field}
+            {const field = $derived(row.field)}
             <div
               class="cinder-schema-view__row"
               role="row"
