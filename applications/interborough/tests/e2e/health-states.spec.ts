@@ -593,6 +593,8 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   const main = page.locator('main');
   const rows = attentionRows(page);
   await expect(rows).toHaveCount(3);
+  const storageRow = main.locator('li[data-attention="alert:storage.size"]');
+  await expect(storageRow).toHaveCount(1);
   // Recent activity names each run by its chat's title, read after the audit trail. A read still in
   // flight when the host stops fails and names the run by its agent, so the capture would show
   // "Run started, tool-runner". Wait for the lines, which render only once the titles are in.
@@ -603,14 +605,32 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   await refocus(page);
 
   const connectProvider = main.getByRole('link', { name: 'Connect a provider' });
-  const changeRetention = main.getByRole('link', { name: 'Change retention' });
+  const checkStorageActions = async (menu: boolean, offline: boolean) => {
+    const more = storageRow.getByRole('button', { name: 'More actions' });
+    if (menu) await more.click();
+    else await expect(more).toHaveCount(0);
+    const actions = menu ? page.getByRole('menu') : storageRow;
+    const role = menu ? 'menuitem' : 'link';
+    const changeRetention = actions.getByRole(role, { name: 'Change retention' });
+    const viewStorage = actions.getByRole(role, { name: 'View storage' });
+    await expect(viewStorage).toHaveAttribute('href', /\/health\/storage$/);
+    await expect(viewStorage).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(changeRetention).toHaveAttribute('href', /\/settings\/data-and-retention$/);
+    if (offline) {
+      await expect(changeRetention).toHaveAttribute('aria-disabled', 'true');
+      await expect(changeRetention).toHaveAttribute('title', 'Off until it’s back');
+      await changeRetention.focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/health$/);
+    } else {
+      await expect(changeRetention).not.toHaveAttribute('aria-disabled');
+    }
+    if (menu) await page.keyboard.press('Escape');
+  };
   await page.clock.runFor(1_000);
   await expect(main.getByRole('status', { name: 'Connection: Reconnecting' })).toBeVisible();
   await expect(connectProvider).toHaveAttribute('aria-disabled', 'true');
-  await expect(changeRetention).toHaveAttribute('aria-disabled', 'true');
-  await expect(main.getByRole('link', { name: 'View storage' })).not.toHaveAttribute(
-    'aria-disabled',
-  );
+  await checkStorageActions(true, true);
   await expect(main.getByRole('link', { name: 'View schedule' })).not.toHaveAttribute(
     'aria-disabled',
   );
@@ -634,8 +654,10 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   await expect(rows.first()).toContainText('No model provider connected');
   await expect(connectProvider).toHaveAttribute('aria-disabled', 'true');
   await expect(connectProvider).toHaveAttribute('title', 'Off until it’s back');
-  await expect(changeRetention).toHaveAttribute('aria-disabled', 'true');
-  await expect(changeRetention).toHaveAttribute('title', 'Off until it’s back');
+  await checkStorageActions(true, true);
+  await resizeAndSettle(page, { width: 1920, height: 900 });
+  await checkStorageActions(false, true);
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await connectProvider.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/health$/);
@@ -660,9 +682,12 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   await expect(main.getByRole('status', { name: 'Connection: Live' })).toBeVisible();
   await expect(rows).toHaveCount(3);
   await expect(connectProvider).not.toHaveAttribute('aria-disabled');
-  await expect(changeRetention).not.toHaveAttribute('aria-disabled');
+  await checkStorageActions(true, false);
 
   declareOutage(pageErrors, outage, REFUSED);
+  await storageRow.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menu').getByRole('menuitem', { name: 'View storage' }).click();
+  await expect(page).toHaveURL(/\/health\/storage$/);
 });
 
 /** What a button on a row is called, and where it goes. */
