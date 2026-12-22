@@ -2,6 +2,7 @@ import {
   applyReservationTransition,
   MAXIMUM_ACCOUNTING_AMOUNT,
   type AccountingCommand,
+  type AccountingEvidence,
   type AccountingInput,
   type AccountingPolicy,
   type AccountingReceipt,
