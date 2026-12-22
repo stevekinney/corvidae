@@ -128,8 +128,8 @@ describe('impact projection reuse', () => {
     const evaluated = evaluatedThemeOf(compactProjectionDraft().envelope);
     expect(evaluated).toMatchObject({ ok: true });
     if (!evaluated.ok) return;
-    expect([...evaluated.index.keys()]).toEqual(THEME_CONTEXT_IDS);
-    expect(Object.keys(evaluated.properties)).toEqual(THEME_CONTEXT_IDS);
+    expect([...evaluated.index.keys()]).toEqual([...THEME_CONTEXT_IDS]);
+    expect(Object.keys(evaluated.properties)).toEqual([...THEME_CONTEXT_IDS]);
     expect(
       [...evaluated.index.values()].every((tokens) => tokens.has('fx.b') && tokens.has('fx.c')),
     ).toBe(true);
