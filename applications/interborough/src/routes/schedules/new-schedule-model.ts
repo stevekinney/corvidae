@@ -10,12 +10,16 @@
  * runs for itself are not listed at all. The schedule's name is the description the services keep.
  */
 import { humanizeIdentifier, type ComboboxOption, type ScheduleValue } from '@lostgradient/cinder';
-import type { ScheduleOverlapPolicy } from '@lostgradient/weft';
+import type { ScheduleOverlapPolicy, ScheduleStatus } from '@lostgradient/weft';
 
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
 import { bureauSpecOf, type AgentScheduleInput } from '~/src/lib/bureau-schedules.ts';
 import { AGENT_RUN_TYPE } from '~/src/lib/schedule-kinds.ts';
-import type { CatalogRow, WorkflowResolution } from '~/src/lib/workflow-catalog.ts';
+import {
+  startingSchedules,
+  type CatalogRow,
+  type WorkflowResolution,
+} from '~/src/lib/workflow-catalog.ts';
 import {
   runSetupTarget,
   type RunSetupTarget,
@@ -292,15 +296,19 @@ export function engineScheduleArgs(draft: NewScheduleDraft, input: unknown): Cre
   };
 }
 
-/** Whether a schedule already carries this name, ignoring case and the space around it; `except` is the schedule being edited, which may keep its own. */
+/** Active and paused schedules reserve their names. An edit may keep its own name. */
 export function takenNameOf(
   name: string,
-  schedules: readonly { readonly id: string; readonly description?: string | null | undefined }[],
+  schedules: readonly {
+    readonly id: string;
+    readonly status: ScheduleStatus;
+    readonly description?: string | null | undefined;
+  }[],
   except?: string,
 ): { readonly id: string; readonly name: string } | undefined {
   const wanted = name.trim().toLowerCase();
   if (wanted === '') return undefined;
-  for (const schedule of schedules) {
+  for (const schedule of startingSchedules(schedules)) {
     if (schedule.id === except) continue;
     const existing = schedule.description?.trim() ?? '';
     if (existing.toLowerCase() === wanted) return { id: schedule.id, name: existing };
