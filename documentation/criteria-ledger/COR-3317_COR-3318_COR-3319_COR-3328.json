@@ -1,7 +1,7 @@
 {
   "issue": "COR-3317_COR-3318_COR-3319_COR-3328",
   "branch": "steve/chef-chat-capture-clock",
-  "checkedAt": "025fcfdfad5223e5afb68f05a667f9f73a93c345",
+  "checkedAt": "1206ca04cb1ec78979162b3bb8d7e125846adcb4",
   "briefVersion": "110a9ec59d15",
   "status": "BLOCKED",
   "criteria": [
@@ -48,7 +48,7 @@
     {
       "id": "COR-3319/AC1",
       "status": "met-on-branch",
-      "evidence": "in a capture every time the four specs show reads a held display clock (BureauOptions.displayClock), while leases and timers keep the runtime clock; packages/bureau/src/display-clock.test.ts covers it with real time behind and ahead, and undoing each line fails its own test; checks on the merge with main 0fbaca3be0 are recorded in the next commit"
+      "evidence": "in a capture every time the four specs show reads a held display clock (BureauOptions.displayClock), while leases and timers keep the runtime clock; packages/bureau/src/display-clock.test.ts covers it with real time behind and ahead, and undoing each line fails its own test; at 1206ca04cb1ec78979162b3bb8d7e125846adcb4, the merge with main 0fbaca3be0, focused checks exit 0 locally, and the display clock tests, the host, Bureau and Operative integration files, the sample world files and the chat-tool-call-turn, chat-page, chat-states, chat-responsive, chat-archive and shell-navigation specs exit 0 on Sprites"
     },
     {
       "id": "COR-3319/AC2",
@@ -58,7 +58,7 @@
     {
       "id": "COR-3319/AC3",
       "status": "met-on-branch",
-      "evidence": "e2e-codex-chat-host.integration.test.ts: the timestamp cases fail on fdb4c0679a and the folder case fails on d020532601; all pass at 9017264f01; checks on the merge with main 0fbaca3be0 are recorded in the next commit"
+      "evidence": "e2e-codex-chat-host.integration.test.ts: the timestamp cases fail on fdb4c0679a and the folder case fails on d020532601; all pass at 9017264f01; at 1206ca04cb1ec78979162b3bb8d7e125846adcb4, the merge with main 0fbaca3be0, focused checks exit 0 locally, and the display clock tests, the host, Bureau and Operative integration files, the sample world files and the chat-tool-call-turn, chat-page, chat-states, chat-responsive, chat-archive and shell-navigation specs exit 0 on Sprites"
     },
     {
       "id": "COR-3328/AC1",
