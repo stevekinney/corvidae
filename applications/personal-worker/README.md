@@ -59,7 +59,7 @@ Pairing with a different controller or scope is refused until `unpair`.
 
 ## Unpairing
 
-`unpair` stops admission, asks the controller to revoke, and deletes the local credentials whether or not the controller answers. Only the owner may revoke, so when it is about to ask the controller it asks you for an owner revocation code (press Enter if you have none, or supply it with `--code-stdin` or `--code-fd`). By then admission has stopped and `unpair` finishes: a prompt that times out, or Ctrl-C there, removes the pairing without the code. It also confirms a revocation the owner already made on the controller. When neither applies, it says **revocation not confirmed** and exits 4. Revoke the installation on the controller before pairing with that controller again, which refuses while it holds the old pairing. `pairing status` keeps reporting the unconfirmed revocation until the installation pairs again.
+`unpair` stops admission, asks the controller to revoke, and deletes the local credentials whether or not the controller answers. Only the owner may revoke, so when it is about to ask the controller it asks you for an owner revocation code (press Enter if you have none, or supply it with `--code-stdin` or `--code-fd`). By then admission has stopped and `unpair` finishes: a prompt that times out, or Ctrl-C there, removes the pairing without the code. It also confirms a revocation the owner already made on the controller. When neither applies, it says that revocation is not confirmed and exits 4. Revoke the installation on the controller before pairing with that controller again, which refuses while it holds the old pairing. `pairing status` keeps reporting the unconfirmed revocation until the installation pairs again.
 
 `pair` and `unpair` hold the instance guard, so they are refused while a Worker runs, and `status` reports them as running.
 
@@ -68,7 +68,7 @@ Pairing with a different controller or scope is refused until `unpair`.
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. For `status`, installed with the Worker stopped or running. |
-| 1 | `status` found no installation. |
+| 1 | No installation: `status`, `pair`, `pairing status` and `unpair`. |
 | 2 | `status` found a stale instance guard: the process it names is gone. |
 | 3 | Refused or failed: an unsafe or unreadable home, malformed or newer data, a guard another process holds, or a pairing the controller or operator did not complete. |
 | 4 | `unpair`, or `pairing status` after it: removed here, but the controller never confirmed revocation. |
@@ -101,7 +101,7 @@ It holds no secret. A secret, or a reference to one, belongs in a file of its ow
 { "version": 1, "installationId": "…", "state": "stopped" }
 ```
 
-`version` is the format of this object. `state` is `stopped`, `running` or `stale`; `pid` is present for `running` and `stale`. When there is no installation the command prints nothing on standard output and exits 1: that is the unenrolled state, and the message on standard error says to run `init`. The text form of `status` also says that the installation is not enrolled.
+`version` is the format of this object. `state` is `stopped`, `running` or `stale`; `pid` is present for `running` and `stale`. When there is no installation the command prints nothing on standard output and exits 1: that is the unenrolled state, and the message on standard error says to run `init`. The text form of `status` points to `pairing status` for the pairing.
 
 ## `pairing status --json` and `unpair --json`
 

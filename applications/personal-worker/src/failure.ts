@@ -1,7 +1,7 @@
 /** The command's exit codes. They are a published contract; the README documents them. */
 export const exitCodes = {
   ok: 0,
-  /** `status` found no installation. */
+  /** `status`, `pair`, `pairing status` or `unpair` found no installation. */
   notInstalled: 1,
   /** `status` found a guard whose process is gone. */
   stale: 2,

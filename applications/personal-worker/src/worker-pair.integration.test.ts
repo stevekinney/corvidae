@@ -15,6 +15,7 @@ import { createPairingController, ownerId, scopeId } from './pairing-controller.
 import { freshDirectory, removeFreshDirectories, snapshot } from './worker.test-support.ts';
 
 const main = join(import.meta.dir, 'main.ts');
+const exchangeMarker = 'MARKER-exchange-response';
 const servers: { stop: (force?: boolean) => unknown }[] = [];
 
 function cleanUp(): void {
@@ -47,7 +48,16 @@ type World = ReturnType<typeof createWorld>;
 /** One controller and one temporary home, with every output of every command kept. */
 function createWorld() {
   const controller = createPairingController();
-  const origin = serve(controller.handle);
+  // Every answer to a command also carries a field and a header the client must not keep.
+  const origin = serve(async (request) => {
+    const response = await controller.handle(request);
+    if (!request.url.endsWith('/command')) return response;
+    const answer = (await response.json()) as object;
+    return Response.json(
+      { ...answer, token: exchangeMarker },
+      { headers: { 'x-note': exchangeMarker } },
+    );
+  });
   controller.identity.origin = origin;
   const userHome = freshDirectory('pair-user');
   const work = freshDirectory('pair-work');
@@ -148,7 +158,7 @@ function leaked(world: World, secrets: readonly string[]): string[] {
     ),
   ];
   return places.flatMap(([where, text]) =>
-    secrets.filter((secret) => text.includes(secret)).map(() => where),
+    [...secrets, exchangeMarker].filter((secret) => text.includes(secret)).map(() => where),
   );
 }
 
