@@ -152,9 +152,8 @@ for (const touch of [false, true]) {
         });
         const hit = await boxOf(page.locator(`[data-testid="${id}"] .cinder-checkbox-row`));
         expect(hit.bottom - hit.top).toBeGreaterThanOrEqual(touch ? 44 : 24);
-        expect(Math.abs((await boxOf(control)).center - firstLine)).toBeLessThanOrEqual(
-          ALIGNMENT_TOLERANCE,
-        );
+        const indicator = await boxOf(control);
+        expect(Math.abs(indicator.center - firstLine)).toBeLessThanOrEqual(ALIGNMENT_TOLERANCE);
       }
     } finally {
       await page.close();
