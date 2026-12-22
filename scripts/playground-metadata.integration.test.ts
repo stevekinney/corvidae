@@ -52,6 +52,8 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
           types: tasks.types,
           '@lostgradient/playground#typecheck': typecheck,
           '@lostgradient/playground#dev': tasks['@lostgradient/playground#dev'],
+          '@lostgradient/playground#prepare:metadata':
+            tasks['@lostgradient/playground#prepare:metadata'],
           metadata: {
             dependsOn: ['^metadata'],
             inputs: ['package.json', 'generate.ts'],
@@ -129,6 +131,18 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
       expect(existsSync(manifest)).toBe(true);
       rmSync(join(terminal, '.metadata'), { recursive: true });
     }
+    const standalonePreparation = await runWithHangGuard(
+      [
+        '../../node_modules/.bin/turbo',
+        'run',
+        'prepare:metadata',
+        '--filter=@lostgradient/playground',
+      ],
+      { cwd: playground, env: environment, outputIsProgress: true },
+    );
+    expect(standalonePreparation.exitCode, standalonePreparation.stderr.toString()).toBe(0);
+    expect(existsSync(manifest)).toBe(true);
+    rmSync(join(terminal, '.metadata'), { recursive: true });
     await preparePlaygroundMetadata(root, environment);
     expect(existsSync(manifest)).toBe(true);
     rmSync(join(terminal, '.metadata'), { recursive: true });
