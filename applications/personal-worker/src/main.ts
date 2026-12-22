@@ -1,17 +1,31 @@
-#!/usr/bin/env -S BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun
-// The setting above stops Bun caching these sources under HOME, so `help` and `version` create
-// nothing. It applies when this file is run as the `corvidae-worker` executable.
+#!/usr/bin/env -S BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun --no-env-file --config=/dev/null
+// The line above applies when this file is run as the `corvidae-worker` executable. The setting
+// stops Bun caching these sources under HOME, so `help` and `version` create nothing. The flags
+// stop Bun reading `.env` and `bunfig.toml` from the working directory, which could redirect the
+// command, turn certificate verification off or run other code.
 import { homedir } from 'node:os';
 
 import { runCommandLine } from './command-line.ts';
-import { readHomeEnvironment } from './environment-configuration.ts';
+import { createCredentialInput, startDeadline } from './credential-input.ts';
+import { bypassProxyForLoopback, readHomeEnvironment } from './environment-configuration.ts';
+
+bypassProxyForLoopback();
 
 // `exitCode` rather than `exit`, so piped output is not cut off.
 process.exitCode = await runCommandLine(Bun.argv.slice(2), {
   environment: readHomeEnvironment(),
   currentDirectory: process.cwd(),
   userHomeDirectory: homedir,
-  transport: (request) => fetch(request),
+  // Never verbose, whatever `BUN_CONFIG_VERBOSE_FETCH` says: a request carries the code and proof.
+  // Always verified, whatever `NODE_TLS_REJECT_UNAUTHORIZED` says, so a proxy cannot read them.
+  transport: (request) => fetch(request, { verbose: false, tls: { rejectUnauthorized: true } }),
+  input: createCredentialInput({
+    terminal: process.stdin,
+    signalSource: process,
+    write: (text) => process.stderr.write(text),
+    open: (source) => (source === 'stdin' ? Bun.stdin : Bun.file(source)).stream(),
+  }),
+  startDeadline,
   writeOutput: (text) => process.stdout.write(text),
   writeError: (text) => process.stderr.write(text),
 });
