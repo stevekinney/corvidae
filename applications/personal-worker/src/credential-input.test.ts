@@ -121,10 +121,19 @@ describe('a terminal read', () => {
     interrupt(terminal);
     // Restored at once, so an unhandled signal fails here rather than at the hang guard.
     expect(terminal.modes).toEqual([true, false]);
-    expect(await reasonOf(reading)).toBe('interrupted');
-    expect(terminal.listeners()).toBe(0);
     // The command handles an interrupted prompt itself.
     expect(terminal.raised).toEqual([]);
+    expect(await reasonOf(reading)).toBe('interrupted');
+    expect(terminal.listeners()).toBe(0);
+  });
+
+  test('shows no prompt once the input has ended', async () => {
+    const terminal = fakeTerminal();
+    const reading = terminal.input.readTerminal('Code: ', false, idle());
+    terminal.events.emit('end');
+    expect(await reasonOf(reading)).toBe('interrupted');
+    expect(terminal.screen()).toBe('');
+    expect(terminal.modes).toEqual([true, false]);
   });
 
   test.each([

@@ -55,6 +55,8 @@ async function createWorld() {
     protectedSources: [] as ('stdin' | number)[],
     offline: false,
     respond: controller.handle,
+    /** How many times a command gave the terminal back. */
+    ended: 0,
   };
   const input: CredentialInput = {
     get isTerminal() {
@@ -72,7 +74,9 @@ async function createWorld() {
       state.protectedSources.push(source);
       return state.protectedText;
     },
-    end: () => undefined,
+    end: () => {
+      state.ended += 1;
+    },
   };
 
   async function run(argumentList: readonly string[], pairing: Partial<PairingPorts> = {}) {
@@ -833,6 +837,17 @@ describe('a revocation that was never confirmed', () => {
     expect((await world.record())!.unpairedRevocation).toBeUndefined();
   });
 
+  test('a kept attempt at that controller is finished or unpaired before anything else', async () => {
+    const world = await unrevoked();
+    await world.controller.ownerRevokes((await world.record())!.installationId);
+    await world.pair([new InputFailure('timed_out')]);
+    expect(await world.bindingState()).toBe('pairing');
+    const refused = await world.run(elsewhere);
+    expect(refused.code).toBe(3);
+    expect(refused.errors).toContain('Run unpair first');
+    expect(refused.errors).not.toContain('--forget-unrevoked');
+  });
+
   test('--forget-unrevoked says what is given up and never blames the new controller', async () => {
     const world = await unrevoked();
     const { installationId } = (await world.record())!;
@@ -922,6 +937,8 @@ describe('a claim that did not finish', () => {
 
     const again = await world.resume();
     expect(again.code).toBe(3);
+    // No claim was sent by this run, and the stored attempt still says one may have been.
+    expect(again.errors).toContain('may have accepted');
     expect(await world.bindingState()).toBe('confirmed');
 
     world.answers.push('');
@@ -946,6 +963,17 @@ describe('a claim that did not finish', () => {
 });
 
 describe('files left behind', () => {
+  test('a command gives the terminal back, however it ends', async () => {
+    const world = await createWorld();
+    await world.pair([new InputFailure('interrupted')]);
+    expect(world.state.ended).toBe(1);
+    await world.resume('yes');
+    expect(world.state.ended).toBe(2);
+    world.answers.push('');
+    await world.run(['unpair']);
+    expect(world.state.ended).toBe(3);
+  });
+
   test('a status read leaves an empty database as it is and says so', async () => {
     const world = await createWorld();
     const path = join(world.home, 'enrollment.sqlite');
