@@ -32,12 +32,13 @@ describe('the top bar', () => {
     // The 20px line alone made the field 34px beside 32px icon buttons and select; the margin hands
     // 4px back so it keeps a medium Button's height.
     expect(label).toContain('margin-block: -0.125rem;');
+    expect(ruleOf(css, '.weft-shell-sidebar__name')).toContain('line-height: max(1.25rem, 1.4em);');
     const breadcrumbs = await read(
       '../../../../components/breadcrumbs/src/components/breadcrumbs/breadcrumbs.css',
     );
+    // The 20px minimum aligns the default scale. Enlarged text can grow beyond it.
     expect(ruleOf(breadcrumbs, '.cinder-breadcrumbs__list')).toContain(
       'line-height: max(1.25rem, 1.25em);',
     );
-    expect(ruleOf(css, '.weft-shell-sidebar__name')).toContain('line-height: max(1.25rem, 1.4em);');
   });
 });
