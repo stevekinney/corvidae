@@ -10,8 +10,13 @@
 
   let {
     data,
-  }: { data: { liveReload: boolean; exampleVersions: Readonly<Record<string, string>> } } =
-    $props();
+  }: {
+    data: {
+      liveReload: boolean;
+      liveRevision: number;
+      exampleVersions: Readonly<Record<string, string>>;
+    };
+  } = $props();
   let refreshError = $state<string | null>(null);
   const liveReloadEvents = {
     reload: () => window.location.reload(),
@@ -64,9 +69,12 @@
 <div
   id="theme-preview-root"
   aria-busy={!revealed}
-  {@attach createEventSource(() => (data.liveReload ? '/events' : null), {
-    events: liveReloadEvents,
-  })}
+  {@attach createEventSource(
+    () => (data.liveReload ? `/events?revision=${data.liveRevision}` : null),
+    {
+      events: liveReloadEvents,
+    },
+  )}
 >
   {#if refreshError}<p role="alert">Could not refresh: {refreshError}</p>{/if}
   {#if scene !== undefined}

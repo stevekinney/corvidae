@@ -1038,7 +1038,10 @@ const documentServices = {
     fixtureBundle: handleFixtureBundleRoute,
     themeWorker: handleThemeBuilderBundleRoute,
   },
-} satisfies Omit<DocumentServices, 'loadLanding' | 'liveReload' | 'exampleVersions'>;
+} satisfies Omit<
+  DocumentServices,
+  'loadLanding' | 'liveReload' | 'liveRevision' | 'exampleVersions'
+>;
 const nativeDocuments = createNativeDocuments(documentServices);
 const staticDocuments = createNativeDocuments(documentServices, true);
 export const getStaticDocuments = staticDocuments.get;

@@ -52,6 +52,10 @@
   {@html data.head.tags}
   {#if data.liveReload}
     <meta name="cinder-live-reload" content="/events" />
+    {#if data.liveRevision !== undefined}<meta
+        name="cinder-live-revision"
+        content={data.liveRevision}
+      />{/if}
   {/if}
   <link rel="stylesheet" href="/playground-styles/documentation.css" />
   {#each data.stylesheets as href (href)}

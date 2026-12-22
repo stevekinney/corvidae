@@ -22,7 +22,7 @@ import {
 } from './playground-paths.ts';
 import { getDocumentGeneration } from './rebuild-generation.ts';
 import { DEPICT_THEME_VARIABLES, FAVICON_HREF, PRE_PAINT_THEME_SCRIPT } from './render-shell.ts';
-import { isLiveReloadAdvertised } from './sse-broadcast.ts';
+import { getLiveRevision, isLiveReloadAdvertised } from './sse-broadcast.ts';
 import { stripInlineSourcemaps } from './strip-inline-sourcemaps.ts';
 import { shippedThemeValuesPlugin } from './theme-shipped-values-plugin.ts';
 
@@ -43,7 +43,10 @@ const template = `<!DOCTYPE html>
 </html>`;
 
 export function createNativeDocuments(
-  services: Omit<DocumentServices, 'loadLanding' | 'liveReload' | 'exampleVersions'>,
+  services: Omit<
+    DocumentServices,
+    'loadLanding' | 'liveReload' | 'liveRevision' | 'exampleVersions'
+  >,
   prerendering = false,
 ) {
   const compileCache: CompileCache = new Map();
@@ -166,16 +169,22 @@ export function createNativeDocuments(
     const platform: DocumentServices = {
       ...services,
       liveReload: () => !prerendering && isLiveReloadAdvertised(),
+      liveRevision: getLiveRevision,
       exampleVersions: updates.versions,
       loadComponent: async (url, name) => {
-        const data = await services.loadComponent(url, name);
-        return data === null
-          ? null
-          : {
-              ...data,
-              exampleVersions: updates.versions(),
-              ...(prerendering ? { liveReload: false } : {}),
-            };
+        for (;;) {
+          const liveRevision = getLiveRevision();
+          const data = await services.loadComponent(url, name);
+          if (liveRevision !== getLiveRevision()) continue;
+          return data === null
+            ? null
+            : {
+                ...data,
+                liveRevision,
+                exampleVersions: updates.versions(),
+                ...(prerendering ? { liveReload: false } : {}),
+              };
+        }
       },
       loadLanding: async (url) => {
         const [components, readmeHtml] = await Promise.all([

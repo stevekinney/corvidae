@@ -1,0 +1,36 @@
+import { expect, test } from 'bun:test';
+import { getLiveRevision, handleEventsRoute, triggerReload } from './sse-broadcast.ts';
+
+const text = (value: unknown) =>
+  value instanceof Uint8Array ? new TextDecoder().decode(value) : String(value);
+
+test('a late subscriber reloads if a publication happened after its document was rendered', async () => {
+  const before = getLiveRevision();
+  triggerReload();
+  const response = handleEventsRoute(new URL(`https://example.test/events?revision=${before}`));
+  const reader = response.body!.getReader();
+  try {
+    const handshake = await reader.read();
+    const reload = await reader.read();
+    expect(text(handshake.value)).toContain(': connected');
+    expect(text(reload.value)).toContain('event: reload');
+  } finally {
+    await reader.cancel();
+  }
+});
+
+test('a current subscriber waits for the next publication', async () => {
+  const response = handleEventsRoute(
+    new URL(`https://example.test/events?revision=${getLiveRevision()}`),
+  );
+  const reader = response.body!.getReader();
+  try {
+    const handshake = await reader.read();
+    expect(text(handshake.value)).toContain(': connected');
+    triggerReload('shell-reload');
+    const reload = await reader.read();
+    expect(text(reload.value)).toContain('event: shell-reload');
+  } finally {
+    await reader.cancel();
+  }
+});

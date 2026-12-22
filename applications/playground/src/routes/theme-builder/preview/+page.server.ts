@@ -3,5 +3,9 @@ import type { DocumentServices } from '../../../native-document-data.ts';
 
 export function load({ platform }: ServerLoadEvent) {
   const services = platform as DocumentServices;
-  return { liveReload: services.liveReload(), exampleVersions: services.exampleVersions() };
+  return {
+    liveReload: services.liveReload(),
+    liveRevision: services.liveRevision(),
+    exampleVersions: services.exampleVersions(),
+  };
 }
