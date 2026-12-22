@@ -1,7 +1,7 @@
 {
   "issue": "COR-3317_COR-3318_COR-3319_COR-3328",
-  "branch": "steve/chef-chat-stopped-codex-captures",
-  "checkedAt": "a64bb05cb3b40f7ab9709324f291641f1c9110d7",
+  "branch": "steve/chef-chat-capture-clock",
+  "checkedAt": "9017264f016aa3ffc7b64819c3c6c3e0432b1bca",
   "briefVersion": "110a9ec59d15",
   "status": "BLOCKED",
   "criteria": [
@@ -47,18 +47,18 @@
     },
     {
       "id": "COR-3319/AC1",
-      "status": "needs-decision",
-      "evidence": "the Codex folder is fixed; timestamps, step durations and expiry still run on the real clock, because every one of them reads the clock the leases read"
+      "status": "met-on-branch",
+      "evidence": "every time the four specs show reads a held display clock in a capture; e2e-codex-chat-host, e2e-capture-display-clock and sample-world-frozen-clock tests passed on Sprites at 9017264f01; the capture itself was not run"
     },
     {
       "id": "COR-3319/AC2",
-      "status": "needs-decision",
-      "evidence": "follows AC1; the capture server's slow start (attempt 2) is fixed by leaving the global Date alone"
+      "status": "not-met",
+      "evidence": "needs a same-revision design-review comparison of the four specs at this head, which the coordinator runs"
     },
     {
       "id": "COR-3319/AC3",
-      "status": "needs-decision",
-      "evidence": "tests/capture-host-clock.test.ts covers the folder name over two boots; the first timestamp follows AC1"
+      "status": "met-on-branch",
+      "evidence": "e2e-codex-chat-host.integration.test.ts: the timestamp cases fail on fdb4c0679a and the folder case fails on d020532601; all pass at 9017264f01"
     },
     {
       "id": "COR-3328/AC1",
