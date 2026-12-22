@@ -26,8 +26,8 @@ import { syncWebFontLinks } from './theme-web-fonts.ts';
 export type ThemePreviewFrameOptions = {
   window: Window;
   allowedProperties: ReadonlySet<string>;
-  /** Called with the scene the builder selected, once its message validated. */
-  onScene: (sceneId: string) => void;
+  /** A newly selected scene resolves once its examples are mounted. A visible scene is immediate. */
+  onScene: (sceneId: string) => void | Promise<void>;
   /** Called with a named error whenever a message was rejected and the last-valid preview kept. */
   onError?: (code: string, detail: string) => void;
 };
@@ -52,6 +52,7 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
   const applier = new ThemePreviewApplier(frameWindow.document);
   const marks = new ChangeMarks(frameWindow.document);
   let lastRevision = -1;
+  let disposed = false;
   let context: ThemePreviewContext | null = null;
   let lastSceneId: string | null = null;
   /** The values the frame shows, and how many places they changed when they arrived. */
@@ -142,16 +143,21 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     lastRevision = message.revision;
     context = message.context;
     lastSceneId = message.sceneId;
-    options.onScene(message.sceneId);
-    post(
-      createAppliedMessage({
-        revision: message.revision,
-        context: message.context,
-        sceneId: message.sceneId,
-        propertyCount: applier.appliedNames().length,
-        changedPlaces,
-      }),
-    );
+    const shown = options.onScene(message.sceneId);
+    const acknowledge = () => {
+      if (disposed || lastRevision !== message.revision) return;
+      post(
+        createAppliedMessage({
+          revision: message.revision,
+          context: message.context,
+          sceneId: message.sceneId,
+          propertyCount: applier.appliedNames().length,
+          changedPlaces,
+        }),
+      );
+    };
+    if (shown === undefined) acknowledge();
+    else void shown.then(acknowledge);
   };
 
   frameWindow.addEventListener('message', onMessage);
@@ -162,6 +168,7 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     lastRevision: () => lastRevision,
     context: () => context,
     dispose: () => {
+      disposed = true;
       frameWindow.removeEventListener('message', onMessage);
       marks.clear();
       picking.dispose();

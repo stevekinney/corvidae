@@ -472,7 +472,9 @@ describe('the frame controller', () => {
     const frame = startThemePreviewFrame({
       window: frameWindow,
       allowedProperties: PUBLIC_THEME_PROPERTIES,
-      onScene: (sceneId) => scenes.push(sceneId),
+      onScene: (sceneId) => {
+        scenes.push(sceneId);
+      },
     });
     expect(posted[0]).toMatchObject({ type: 'theme-preview:ready' });
     send(apply([{ name: '--cinder-space-0', value: '7px' }], 1));
@@ -485,6 +487,35 @@ describe('the frame controller', () => {
     });
     expect(frame.lastRevision()).toBe(1);
     frame.applier.reset(LIGHT);
+  });
+
+  it('only acknowledges the latest scene when its examples finish, never after disposal', async () => {
+    const { frameWindow, posted, send } = fakeWindows();
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    const final = Promise.withResolvers<void>();
+    const scenes = [first, second, final];
+    const frame = startThemePreviewFrame({
+      window: frameWindow,
+      allowedProperties: PUBLIC_THEME_PROPERTIES,
+      onScene: () => scenes.shift()!.promise,
+    });
+    send(apply([], 1));
+    send(apply([], 2));
+    expect(frame.lastRevision()).toBe(2);
+    expect(posted).toHaveLength(1);
+    first.resolve();
+    await first.promise;
+    expect(posted).toHaveLength(1);
+    second.resolve();
+    await second.promise;
+    expect(posted).toHaveLength(2);
+    expect(posted.at(-1)).toMatchObject({ type: 'theme-preview:applied', revision: 2 });
+    send(apply([], 3));
+    frame.dispose();
+    final.resolve();
+    await final.promise;
+    expect(posted).toHaveLength(2);
   });
 
   it('keeps the last-valid preview and names the error when a message is rejected', () => {

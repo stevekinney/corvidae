@@ -1,7 +1,12 @@
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 
-import { previewFrame, waitForPreviewApplied } from './support/theme-builder.ts';
+import {
+  openBuilder,
+  previewFrame,
+  showInPreview,
+  waitForPreviewApplied,
+} from './support/theme-builder.ts';
 
 /**
  * Loading the theme builder: the page has its final shape from the first paint, and the preview
@@ -86,6 +91,30 @@ test.describe('loading the theme builder', () => {
     const other = page.locator('[data-token-path="accent.text"]');
     await other.click();
     await expect(other).toHaveAttribute('aria-current', 'true');
+  });
+
+  test('a new scene is only applied once its examples are usable', async ({ page }) => {
+    await openBuilder(page, DESKTOP);
+    const frame = await previewFrame(page);
+    const release = Promise.withResolvers<void>();
+    await page.route('**/*.js', async (route) => {
+      if (route.request().frame() === frame) await release.promise;
+      await route.continue();
+    });
+    const changing = showInPreview(page, 'Button variants');
+    try {
+      await expect(frame.getByText('Loading the examples', { exact: true })).toBeAttached();
+      await expect(frame.getByTestId('preview-cover')).toBeVisible();
+      await expect(page.getByTestId('preview-pane')).toHaveAttribute(
+        'data-preview-applied',
+        'false',
+      );
+    } finally {
+      release.resolve();
+      await changing;
+    }
+    await expect(frame.getByTestId('preview-cover')).toBeHidden();
+    await expect(frame.locator('[data-example="button/sizes"] button').first()).toBeEnabled();
   });
 
   test('the preview waits for the theme instead of showing Cinder’s colors first', async ({
