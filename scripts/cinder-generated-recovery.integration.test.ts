@@ -10,7 +10,6 @@ import {
   TOKENS_GENERATED_OUTPUTS,
 } from '../components/core/scripts/ensure-cinder-generated.ts';
 import { HangGuardProgress, runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
-import { linkNodeModules } from './chef/text-guards.ts';
 import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
 
 // Cinder's generated files are not tracked, so a fresh checkout has none. Interborough's build
@@ -23,8 +22,8 @@ import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
 // The scenario runs in an isolated detached worktree of HEAD, never the shared checkout: another
 // test, a parallel Turbo task or another session reads the real files, and deleting them under it
 // would be a flake. The worktree has no generated files (they are untracked), which is the fresh
-// checkout under test. It borrows this checkout's installed `node_modules` rather than installing
-// its own, and is removed afterwards.
+// checkout under test. Install its own workspace links so imports resolve to the tokens generated
+// in this checkout, even when the parent checkout has never generated anything.
 
 const root = join(import.meta.dir, '..');
 const progress = new HangGuardProgress();
@@ -51,8 +50,8 @@ async function verifyRecovery(): Promise<void> {
   try {
     const added = await run(['git', 'worktree', 'add', '--detach', copy, 'HEAD'], root);
     if (added.code !== 0) return void (setup = added);
-    linkNodeModules(root, copy);
-    setup = { code: 0, output: '' };
+    setup = await run([process.execPath, 'install', '--frozen-lockfile'], copy);
+    if (setup.code !== 0) return;
     // Fresh checkout: nothing generated yet.
     freshMissing = missing();
     const output = join(scratch, 'build');

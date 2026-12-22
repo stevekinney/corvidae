@@ -11,6 +11,14 @@
 import type { ConditionalTextValueStore } from '@lostgradient/storage';
 import { z } from 'zod';
 
+import {
+  createDefinitionEditorStore,
+  definitionDigest,
+  definitionEditorKey,
+  definitionEditorOperation,
+  type StoredDefinitionEditor,
+} from './definition-editor.ts';
+
 const AGENT_ID_RENAME_KEY_PREFIX = 'bureau-agent-id-rename:v1:';
 const AGENT_ID_RENAME_COMPLETION_KEY_PREFIX = 'bureau-agent-id-rename-complete:v1:';
 const AGENT_ID_RENAME_SCHEDULE_WRITE_KEY_PREFIX = 'bureau-agent-id-rename-schedule-write:v1:';
@@ -132,15 +140,36 @@ function parse(text: string | null): AgentIdRenameRecord | undefined {
   }
 }
 
+/**
+ * COR-3421 — who asked for a change is kept beside its journal, which keeps its stored form: an
+ * older release advances it by comparing its text. The record is written and removed only in the
+ * batch that makes or ends the journal, so a caller that did not make the journal never writes it.
+ */
+function renamerKey(record: Pick<AgentIdRenameRecord, 'from'>): string {
+  return definitionEditorKey('rename', record.from);
+}
+
+/** The change a renamer was recorded for, its edited target included. */
+function renamerDigest(record: Omit<AgentIdRenameRecord, 'phase'>): string {
+  const { from, to, sourceHash, target } = record;
+  return definitionDigest({ from, to, sourceHash, target: target?.hash ?? null });
+}
+
 /** A durable, two-name reservation. */
 export interface AgentIdRenameStore {
   /** The intent that reserves `id`, if any. */
   get(id: string): Promise<AgentIdRenameRecord | undefined>;
   /**
    * Reserve both identifiers. A retry of the exact request returns its
-   * existing record; an overlapping request never overwrites it.
+   * existing record; an overlapping request never overwrites it. `renamer` is recorded only by
+   * the call that makes the record.
    */
-  reserve(record: Omit<AgentIdRenameRecord, 'phase'>): Promise<AgentIdRenameRecord>;
+  reserve(
+    record: Omit<AgentIdRenameRecord, 'phase'>,
+    renamer?: StoredDefinitionEditor,
+  ): Promise<AgentIdRenameRecord>;
+  /** Who made the reservation `record`, or `undefined` when that is not recorded. */
+  renamer(record: AgentIdRenameRecord): Promise<StoredDefinitionEditor | undefined>;
   /** Advance only the exact durable intent the caller read. */
   advance(record: AgentIdRenameRecord, phase: AgentIdRenamePhase): Promise<AgentIdRenameRecord>;
   /** Clear the exact finished intent from both keys. */
@@ -191,7 +220,12 @@ export function createAgentIdRenameStore(store: ConditionalTextValueStore): Agen
 
   return {
     get: entries,
-    async reserve(input) {
+    renamer: async (record) =>
+      createDefinitionEditorStore(store, () => undefined).read(
+        renamerKey(record),
+        renamerDigest(record),
+      ),
+    async reserve(input, renamer) {
       const record: AgentIdRenameRecord = {
         from: input.from,
         to: input.to,
@@ -234,6 +268,7 @@ export function createAgentIdRenameStore(store: ConditionalTextValueStore): Agen
             [
               { type: 'set', key: fromKey, value: serialized(record) },
               { type: 'set', key: toKey, value: serialized(record) },
+              definitionEditorOperation(renamerKey(record), renamerDigest(record), renamer),
             ],
           )
         )
@@ -281,6 +316,7 @@ export function createAgentIdRenameStore(store: ConditionalTextValueStore): Agen
         [
           { type: 'delete', key: agentIdRenameKey(record.from) },
           { type: 'delete', key: agentIdRenameKey(record.to) },
+          { type: 'delete', key: renamerKey(record) },
         ],
       ),
     complete: async (record) =>
@@ -293,6 +329,7 @@ export function createAgentIdRenameStore(store: ConditionalTextValueStore): Agen
         [
           { type: 'delete', key: agentIdRenameKey(record.from) },
           { type: 'delete', key: agentIdRenameKey(record.to) },
+          { type: 'delete', key: renamerKey(record) },
           {
             type: 'set',
             key: agentIdRenameCompletionKey(record.from, record.to),

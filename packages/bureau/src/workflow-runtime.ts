@@ -27,7 +27,12 @@ import type { WorkspaceRuntimeAuthority } from './http/workspace-principal.ts';
  */
 
 import type { RuntimeServices } from '@lostgradient/lifecycle';
-import { type ConditionalTextValueStore, MemoryStorage, type Storage } from '@lostgradient/storage';
+import {
+  type ConditionalTextValueStore,
+  MemoryStorage,
+  type Storage,
+  textValueStore,
+} from '@lostgradient/storage';
 import {
   buildWorkflowDocumentManifest,
   checkWorkflowCompatibility,
@@ -109,7 +114,12 @@ import type { ScheduleHookOrigins } from './hooks/schedule-hook-origins';
 import type { WorkflowRevisionSteps } from './workflow-review-waits';
 import { createWorkflowScheduleHolds, type WorkflowScheduleHolds } from './workflow-schedule-holds';
 import { toWeftDocument, validateBureauWorkflowDocument } from './workflow-document-handlers';
-import { bureauNameOf, isMappedWeftName, weftNameOf } from './namespaced-identifier';
+import {
+  bureauNameOf,
+  isMappedWeftName,
+  isNamespacedIdentifier,
+  weftNameOf,
+} from './namespaced-identifier';
 import { NO_WORKFLOW_CONTRIBUTIONS, type WorkflowContributions } from './workflow-contributions';
 import {
   createWorkflowTriggerSupervisor,
@@ -139,8 +149,19 @@ import {
   type DesiredWorkflowSchedule,
   parseWorkflowScheduleId,
   reconcileWorkflowSchedules,
+  workflowScheduleMatches,
   workflowScheduleOwnerOf,
 } from './workflow-schedule';
+import {
+  createDefinitionEditorStore,
+  type DefinitionEditor,
+  type DefinitionEditorStore,
+  DEPLOYMENT_EDITOR,
+  editorOfActor,
+  type StoredDefinitionEditor,
+  UNKNOWN_EDITOR,
+} from './definition-editor';
+import { createWorkflowEditors, workflowContentDigest } from './workflow-editor';
 import {
   errorCodeOf,
   finishReasonOf,
@@ -877,6 +898,13 @@ export interface WorkflowRuntime {
     type: string,
     workflowVersion: string,
   ) => Promise<WorkflowRevisionSteps | undefined>;
+  /** COR-3421 — who last edited workflow `id`, or its saved version at `workflowVersion`. */
+  readonly editorOf: (id: string, workflowVersion?: string) => Promise<DefinitionEditor>;
+  /** COR-3421 — the editor of a workflow file's schedule, as `state` stores it. */
+  readonly editorOfSchedule: (
+    scheduleId: string,
+    state: { readonly [field: string]: unknown },
+  ) => Promise<DefinitionEditor>;
   /** COR-2009 — the ids of every instance of a workflow file that has not finished. */
   readonly inFlightRunIds: () => Promise<string[]>;
   /**
@@ -891,6 +919,10 @@ export interface WorkflowRuntime {
 export interface WorkflowRuntimeOptions {
   /** Trusted current membership for every workflow start. */
   readonly workspace?: WorkspaceRuntimeAuthority | undefined;
+  /** Where the last editor of each file is kept (COR-3421). Omit for one that lasts this process. */
+  readonly definitionEditors?: DefinitionEditorStore | undefined;
+  /** Whether a write leaves the editor the file had: a rename cutover rewriting a reference. */
+  readonly keepsEditor?: ((context: WorkflowWriteContext) => boolean) | undefined;
   /** Resolve a trusted audit actor to its stable directory owner for explicit resume. */
   readonly resumeAdministrator?: ((actor: string | undefined) => Promise<boolean>) | undefined;
   /** Where the workflow files come from and are written back to. */
@@ -1055,6 +1087,13 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     options.revisionLedger ??
     createWorkflowRevisionLedger({ nowISO: () => options.runtime.clock.nowISO() });
   const retryReceipts = options.retryReceipts ?? createWorkflowRetryReceipts();
+  const workflowEditors = createWorkflowEditors(
+    revisionLedger,
+    options.definitionEditors ??
+      createDefinitionEditorStore(textValueStore(new MemoryStorage()), (message, cause) =>
+        options.diagnose(message, cause),
+      ),
+  );
   const scheduleHolds =
     options.scheduleHolds ??
     createWorkflowScheduleHolds({ nowISO: () => options.runtime.clock.nowISO() });
@@ -2273,8 +2312,19 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     // not hear of it until some other file changed. The scan the startup itself triggers queues one
     // redundant `applyChange` behind it; registering the same documents again changes nothing.
     engine.addEventListener('workflow:started', onStarted);
-    const unsubscribe = catalog.onChange(() => {
+    const unsubscribe = catalog.onChange((change) => {
       queueApply();
+      // COR-3421: a file that went has no editor. Queued with its writes, ahead of any that makes
+      // it again.
+      for (const id of change.removed) {
+        const forgotten = serializedPerWorkflow(id, async () => {
+          if (catalog.list().some((listing) => listing.id === id)) return;
+          await workflowEditors.forget(id);
+        }).catch((error: unknown) =>
+          options.diagnose(`Could not forget who saved "${id}".`, error),
+        );
+        track(forgotten, 'workflow-editor-forget');
+      }
     });
     stopListening = () => {
       engine.removeEventListener('workflow:started', onStarted);
@@ -2675,6 +2725,83 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     }
   }
 
+  function contentDigestOf(id: string): string | undefined {
+    const file = catalog.find(id);
+    return file === undefined ? undefined : workflowContentDigest(file);
+  }
+
+  /**
+   * COR-3421 — who a write is by, read before its first await: the caller owns `context`. A rename
+   * cutover's rewrite of a reference keeps the editor the file had.
+   */
+  function writerOf(context: WorkflowWriteContext | undefined) {
+    const keeps = context !== undefined && options.keepsEditor?.(context) === true;
+    return { keeps, editor: keeps ? undefined : editorOfActor(context?.actor) };
+  }
+
+  /**
+   * COR-3421 — runs a write of workflow `id` and records who made the content it put on disk. A
+   * write that changes nothing that makes a version keeps the editor. `work` wraps the file write
+   * in `wrote`, which reads the content it replaces and, once the source has taken the write, the
+   * hash it wrote.
+   */
+  async function recordingEditor<T>(
+    id: string,
+    writer: ReturnType<typeof writerOf>,
+    creating: boolean,
+    work: (
+      wrote: <R extends { readonly hash: string }>(
+        onWritten: (hash: string) => void,
+        run: (told: (hash: string) => void) => Promise<R>,
+      ) => Promise<R>,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const { keeps } = writer;
+    let editor: StoredDefinitionEditor | undefined = writer.editor;
+    let before: string | undefined;
+    let written: string | undefined;
+    try {
+      return await work(async (onWritten, run) => {
+        before = contentDigestOf(id);
+        // A file made again with the content of one that is gone is its maker's, not the last one's.
+        if (creating && before === undefined) await workflowEditors.forget(id);
+        if (keeps && before !== undefined) editor = await workflowEditors.read(id, before);
+        // The hash is told ahead of the source write, which may still be refused: only a write
+        // that was attempted and then answered is this caller's.
+        let attempted = false;
+        const result = await run((hash) => {
+          attempted = true;
+          onWritten(hash);
+        });
+        if (attempted) written = result.hash;
+        return result;
+      });
+    } finally {
+      // Also after a failed apply: the file changed. A file another hand changed since is not mine.
+      const file = catalog.find(id);
+      const after = contentDigestOf(id);
+      if (written !== undefined && file?.hash === written && after !== undefined) {
+        if (after !== before) {
+          await workflowEditors
+            .record(id, after, editor)
+            .catch((error: unknown) =>
+              options.diagnose(`Could not record who saved "${id}".`, error),
+            );
+        }
+      }
+    }
+  }
+
+  /** COR-3421 — who last edited workflow `id`, or its saved version at `workflowVersion`. */
+  async function editorOfWorkflow(id: string, workflowVersion?: string): Promise<DefinitionEditor> {
+    if (codeWorkflows.has(id)) return DEPLOYMENT_EDITOR;
+    const digest = contentDigestOf(id);
+    // Only a plugin's read-only layer holds a file named `plugin:name`.
+    if (digest !== undefined && isNamespacedIdentifier(id)) return DEPLOYMENT_EDITOR;
+    if (workflowVersion === undefined && digest === undefined) return UNKNOWN_EDITOR;
+    return (await workflowEditors.read(id, digest, workflowVersion)) ?? UNKNOWN_EDITOR;
+  }
+
   async function writeAttributed(
     type: WorkflowAuditType,
     context: WorkflowWriteContext | undefined,
@@ -2891,28 +3018,42 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     },
 
     create: async (id, definition, context) => {
+      const writer = writerOf(context);
+      // The audit entry names who the editor does: a copy. A rename's admission and `writerOf`
+      // know the caller's object itself.
+      const asked = context && { ...context };
       const release = await options.admitAgentReferencesWrite?.(definition, context);
       try {
-        return await write(
-          'workflow.created',
-          context,
-          undefined,
-          (onWritten) => catalog.create(id, definition, { onWritten }),
-          id,
+        return await recordingEditor(id, writer, true, (wrote) =>
+          write(
+            'workflow.created',
+            asked,
+            undefined,
+            (onWritten) =>
+              wrote(onWritten, (told) => catalog.create(id, definition, { onWritten: told })),
+            id,
+          ),
         );
       } finally {
         await release?.();
       }
     },
     update: async (id, definition, update) => {
+      const writer = writerOf(update);
+      const asked = { ...update };
       const release = await options.admitAgentReferencesWrite?.(definition, update);
       try {
-        return await write(
-          'workflow.updated',
-          update,
-          update.expectedHash,
-          (onWritten) => catalog.update(id, definition, { ...update, onWritten }),
-          id,
+        return await recordingEditor(id, writer, false, (wrote) =>
+          write(
+            'workflow.updated',
+            asked,
+            asked.expectedHash,
+            (onWritten) =>
+              wrote(onWritten, (told) =>
+                catalog.update(id, definition, { ...asked, onWritten: told }),
+              ),
+            id,
+          ),
         );
       } finally {
         await release?.();
@@ -3020,15 +3161,17 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
       }
       return answer;
     },
-    pause: (id, guard) =>
-      write(
+    pause: (id, providedGuard) => {
+      const guard = { ...providedGuard };
+      return write(
         'workflow.paused',
         guard,
         guard.expectedHash,
         (onWritten) => catalog.setPaused(id, true, { ...guard, onWritten }),
         undefined,
         id,
-      ),
+      );
+    },
     resume: async (id, providedGuard) => {
       const guard = { ...providedGuard };
       const workspace = options.workspace;
@@ -3104,19 +3247,30 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
         id,
       );
     },
-    delete: (id, guard) =>
+    delete: (id, providedGuard) => {
+      const guard = { ...providedGuard };
       // A dry run leaves the write pipeline out altogether: it records no audit entry, claims no
       // hook origin and applies nothing.
-      guard.dryRun === true
+      return guard.dryRun === true
         ? catalog.delete(id, guard)
         : write(
             'workflow.deleted',
             guard,
             undefined,
-            () => catalog.delete(id, guard),
+            async () => {
+              // COR-3421: dropped first, so a stop after the delete leaves none behind.
+              const restore = await workflowEditors.forget(id);
+              try {
+                return await catalog.delete(id, guard);
+              } catch (error) {
+                await restore();
+                throw error;
+              }
+            },
             undefined,
             id,
-          ),
+          );
+    },
 
     async revisions(id, mayReadRun) {
       if (mayReadRun !== undefined) {
@@ -3675,6 +3829,18 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
           throw error;
         }
       }),
+
+    editorOf: editorOfWorkflow,
+
+    async editorOfSchedule(scheduleId, state) {
+      const identifier = parseWorkflowScheduleId(scheduleId)?.identifier;
+      if (identifier === undefined) return UNKNOWN_EDITOR;
+      const want = desiredSchedules().get(identifier);
+      if (want === undefined || !workflowScheduleMatches(scheduleId, identifier, state, want)) {
+        return UNKNOWN_EDITOR;
+      }
+      return editorOfWorkflow(identifier);
+    },
 
     async revisionSteps(type, workflowVersion) {
       if (!(await isWorkflowType(type))) return undefined;

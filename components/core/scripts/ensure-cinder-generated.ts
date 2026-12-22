@@ -63,21 +63,26 @@ function readManifest(path: string): Record<string, unknown> | undefined {
 }
 
 /** Each workspace the root `package.json` lists, by package name. */
-function workspaceDirectories(root: string): Map<string, string> {
-  const listed = readManifest(join(root, 'package.json'))?.['workspaces'];
+function workspaceInventory(root: string) {
+  const manifests = new Map<string, Record<string, unknown> | undefined>();
+  const manifest = (path: string) => {
+    if (!manifests.has(path)) manifests.set(path, readManifest(path));
+    return manifests.get(path);
+  };
+  const listed = manifest(join(root, 'package.json'))?.['workspaces'];
   const patterns = Array.isArray(listed)
     ? listed.filter((pattern): pattern is string => typeof pattern === 'string')
     : [];
   const directories = new Map<string, string>();
   for (const pattern of patterns) {
-    for (const manifest of new Bun.Glob(`${pattern}/package.json`).scanSync({ cwd: root })) {
-      const name = readManifest(join(root, manifest))?.['name'];
+    for (const path of new Bun.Glob(`${pattern}/package.json`).scanSync({ cwd: root })) {
+      const name = manifest(join(root, path))?.['name'];
       if (typeof name === 'string' && !directories.has(name)) {
-        directories.set(name, dirname(join(root, manifest)));
+        directories.set(name, dirname(join(root, path)));
       }
     }
   }
-  return directories;
+  return { directories, manifest };
 }
 
 /**
@@ -87,7 +92,7 @@ function workspaceDirectories(root: string): Map<string, string> {
 function findWorkspaceDirectory(
   root: string,
   packageName: string,
-  workspaces = workspaceDirectories(root),
+  workspaces = workspaceInventory(root).directories,
 ): string {
   const directory = workspaces.get(packageName);
   if (directory !== undefined) return directory;
@@ -113,18 +118,18 @@ function findTokensDirectory(root: string): string {
 function findFamilyDirectories(
   root: string,
   cinder: string,
-  workspaces = workspaceDirectories(root),
+  inventory = workspaceInventory(root),
 ): string[] {
-  const dependencies = readManifest(join(cinder, 'package.json'))?.['dependencies'];
+  const dependencies = inventory.manifest(join(cinder, 'package.json'))?.['dependencies'];
   const names = Object.entries(
     typeof dependencies === 'object' && dependencies !== null ? dependencies : {},
   )
     .filter(([, range]) => typeof range === 'string' && range.startsWith('workspace:'))
     .map(([name]) => name);
   return names
-    .flatMap((name) => workspaces.get(name) ?? [])
+    .flatMap((name) => inventory.directories.get(name) ?? [])
     .filter((directory) => {
-      const scripts = readManifest(join(directory, 'package.json'))?.['scripts'];
+      const scripts = inventory.manifest(join(directory, 'package.json'))?.['scripts'];
       const metadata =
         typeof scripts === 'object' && scripts !== null
           ? (scripts as Record<string, unknown>)['metadata']
@@ -295,14 +300,14 @@ export async function ensureCinderGenerated(options: EnsureOptions = {}): Promis
   const { generate, stdout, beforeRegistration, beforeLeasePublication } = options;
   const root = options.root ?? REPOSITORY_ROOT;
   const environment = { ...rootScriptEnvironment() };
-  const workspaces = workspaceDirectories(root);
-  const cinder = findWorkspaceDirectory(root, CINDER_PACKAGE_NAME, workspaces);
+  const inventory = workspaceInventory(root);
+  const cinder = findWorkspaceDirectory(root, CINDER_PACKAGE_NAME, inventory.directories);
   try {
-    const tokens = findWorkspaceDirectory(root, TOKENS_PACKAGE_NAME, workspaces);
-    const families = familyPackageRoots(cinder);
+    const tokens = findWorkspaceDirectory(root, TOKENS_PACKAGE_NAME, inventory.directories);
+    const families = familyPackageRoots(cinder, undefined, inventory.manifest);
     if (
       JSON.stringify(families.toSorted()) ===
-        JSON.stringify(findFamilyDirectories(root, cinder, workspaces)) &&
+        JSON.stringify(findFamilyDirectories(root, cinder, inventory)) &&
       (await collectionProofFast(root, producerReceiptPath(cinder), {
         core: [cinder],
         tokens: [tokens],
@@ -368,3 +373,5 @@ export async function ensureCinderGenerated(options: EnsureOptions = {}): Promis
     if (safeToRelease) await lease.release();
   }
 }
+
+if (import.meta.main) await ensureCinderGenerated();

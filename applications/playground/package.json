@@ -6,6 +6,7 @@
     "build": "NODE_ENV=production PLAYGROUND_BASE_URL=https://cinder.website TZ=UTC LANG=en_US.UTF-8 bun scripts/static-export.ts",
     "clean": "bun scripts/clean.ts",
     "dev": "bun --watch src/playground-server.ts",
+    "prepare:metadata": "bun ../../testing/testing/src/browser/playground-metadata.ts",
     "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src scripts tests playwright.config.ts playwright-static.config.ts && bun scripts/check-raw-native-controls.ts && bun scripts/generate-compound-families.ts --check",
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src scripts tests playwright.config.ts playwright-static.config.ts",
     "test": "bun scripts/run-tests.ts",

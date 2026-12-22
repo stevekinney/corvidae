@@ -54,6 +54,11 @@ import {
   type AgentOverrideStore,
 } from './agent-override-store';
 import { type CodeAgentOverrides, createCodeAgentOverrides } from './code-agent-overrides';
+import {
+  type DefinitionEditor,
+  type DefinitionEditorStore,
+  UNKNOWN_EDITOR,
+} from './definition-editor';
 import { effectiveCodeAgent, type EffectiveCodeAgentDeployment } from './code-agent-effective';
 import type { AgentRevision, AgentSnapshotStore } from './agent-snapshot-store';
 import { ownerOrLocal } from './owner-of-record';
@@ -375,6 +380,8 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
       readonly expectedHash: string;
       readonly definition?: AgentFileDefinitionInput | undefined;
       readonly referenceDocuments?: readonly AgentReferenceDocument[] | undefined;
+      /** Who asks (COR-3421), recorded as the renamed agent's editor. */
+      readonly actor?: string | undefined;
     },
   ): Promise<AgentIdRenameRecord>;
   /**
@@ -465,6 +472,13 @@ export interface CodeAgentDetails {
  * implicit reflection over whether a selector happens to be configured
  * elsewhere.
  */
+/** Who last edited agent `id` as it is now, or its `revision` (COR-3421). */
+export type AgentEditorRead = (
+  id: string,
+  revision?: number,
+  hash?: string,
+) => Promise<DefinitionEditor>;
+
 export interface CreateAgentCatalogOptions {
   readonly selectorAvailable?: boolean;
   /** The agents loaded from `BureauOptions.agentSource` (COR-1524). */
@@ -479,8 +493,13 @@ export interface CreateAgentCatalogOptions {
         expectedHash: string,
         definition?: AgentFileDefinitionInput,
         referenceDocuments?: readonly AgentReferenceDocument[],
+        actor?: string,
       ) => Promise<AgentIdRenameRecord>)
     | undefined;
+  /** Where the last editor of each agent revision is kept (COR-3421). */
+  readonly definitionEditors?: DefinitionEditorStore | undefined;
+  /** Hands the composer the host-internal read of an agent's last editor (COR-3421). */
+  readonly publishEditorOf?: ((read: AgentEditorRead) => void) | undefined;
   /** Where file agents' run snapshots live. */
   readonly snapshots?: AgentSnapshotStore | undefined;
   /**
@@ -701,6 +720,14 @@ export function createAgentCatalog<D extends AgentDefinitions>(
     descriptors,
     modelPolicy,
     contributions: options?.codeAgentRuns?.contributions,
+    definitionEditors: options?.definitionEditors,
+  });
+  // A code agent's revision is its override version; a disabled plugin's agent cannot run.
+  options?.publishEditorOf?.(async (id, revision, hash) => {
+    const code = await overrides.editorOf(id, revision, hash);
+    if (code !== undefined) return code;
+    if (unavailable.has(id) || files === undefined) return UNKNOWN_EDITOR;
+    return files.editorOf(id, revision, hash);
   });
 
   /**
@@ -924,6 +951,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
         renameOptions.expectedHash,
         renameOptions.definition,
         renameOptions.referenceDocuments,
+        renameOptions.actor,
       );
     },
     duplicate: async (id, writeOptions) => {
