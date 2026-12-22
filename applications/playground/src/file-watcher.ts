@@ -15,7 +15,7 @@ import {
 } from './component-sources.ts';
 import { invalidateDiscoveryCache } from './discover.ts';
 import { resetPlaygroundStylesheetBuilds } from './documentation-styles.ts';
-import { clearFixtureBundleCaches } from './fixture-bundle.ts';
+import { clearFixtureBundleCaches, invalidateFixtureBundlesForExamples } from './fixture-bundle.ts';
 import { clearManifestCaches } from './manifest-cache.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 import {
@@ -24,7 +24,10 @@ import {
   incrementRebuildGeneration,
 } from './rebuild-generation.ts';
 import { reportRefreshError, triggerReload } from './sse-broadcast.ts';
-import { invalidateThemeBuilderBundles } from './theme-builder-bundle.ts';
+import {
+  invalidateThemeBuilderBundles,
+  invalidateThemeBuilderBundlesForExamples,
+} from './theme-builder-bundle.ts';
 
 /**
  * The blast radius of a watched change, computed once per debounce window.
@@ -246,12 +249,14 @@ export function scheduleRebuild(scope: ChangeScope, watchedPath?: string): void 
         ) {
           unsettledPaths.clear();
           unsettledUnknown = false;
-          const metadataOnly =
-            !unsettledDocumentChange &&
+          const examplesOnly =
             !snapshot.unknown &&
             snapshot.paths.size > 0 &&
             [...snapshot.paths].every((path) => path.endsWith('.example.svelte'));
-          if (!metadataOnly) invalidateDerivedBuilds();
+          if (examplesOnly) {
+            invalidateFixtureBundlesForExamples(snapshot.paths);
+            invalidateThemeBuilderBundlesForExamples(snapshot.paths);
+          } else invalidateDerivedBuilds();
           if (unsettledDocumentChange || staged) incrementDocumentGeneration();
           const retired = staged?.publish();
           unsettledDocumentChange = false;
