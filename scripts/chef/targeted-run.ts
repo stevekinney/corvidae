@@ -41,14 +41,11 @@
 // Repeat the same plan arguments with --decision <file> to dispatch.
 // Named required checks may instead use --required-check COR-<n>:<criterion> --head <full SHA>
 // with explicit lanes. Required full verification uses delivery-request.ts prepare.
-// A plan that sets `requires_full_run` (a one-way door, the whole Interborough suite, or every
-// fixture slug: none fits a targeted job's 30 minutes) dispatches `main.yml`, the sharded full run,
-// instead, and says so; this script is the one dispatcher of `main.yml` on a branch. Explicit
-// inputs always dispatch `targeted-checks.yml`. A newer dispatch on a ref cancels the older one.
-// With `--json` it prints
-// `{ ref, inputs, command, requiresFullRun }`; `requiresFullRun` is the plan's full-run flag
-// (one-way doors and whole-suite plans), computed the same way for explicit inputs. Exit codes: 0 dispatched (or printed), 2 invalid input,
-// with nothing dispatched; 1 a GitHub rate limit on the candidate preflight, with its retry time.
+// An automatic plan that requires the full run dispatches `main.yml`. Explicit inputs
+// dispatch `targeted-checks.yml` unless their unit paths exceed the input budget, in which
+// case the full workflow runs. A newer targeted dispatch on a ref cancels the older one.
+// With `--json`, `requiresFullRun` describes the plan. Read `command` for the actual workflow.
+// Exit codes are 0 for success, 2 for invalid input and 1 for a GitHub rate limit at preflight.
 
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
