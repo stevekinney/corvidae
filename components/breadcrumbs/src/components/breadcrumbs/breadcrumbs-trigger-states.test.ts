@@ -58,11 +58,13 @@ describe('docked sheet and focus air', () => {
 
   test('the list leaves room for the first crumb link padding as well as its ring, so the ring is not cut flat', () => {
     const list = declarations('.cinder-breadcrumbs__list');
-    expect(list.get('--_cinder-breadcrumbs-list-inline')).toContain(
+    expect(list.get('--_cinder-breadcrumbs-list-inline-start')).toContain(
       'var(--_cinder-breadcrumbs-focus-reach) + var(--cinder-space-1)',
     );
-    expect(list.get('padding')).toContain('var(--_cinder-breadcrumbs-list-inline)');
-    expect(list.get('margin')).toContain('calc(var(--_cinder-breadcrumbs-list-inline) * -1)');
+    expect(list.get('padding')).toContain('var(--_cinder-breadcrumbs-list-inline-start)');
+    expect(list.get('margin')).toContain('calc(var(--_cinder-breadcrumbs-list-inline-start) * -1)');
+    expect(list.get('padding-inline-end')).toBe('var(--_cinder-breadcrumbs-focus-reach)');
+    expect(list.get('margin-inline-end')).toBe('calc(var(--_cinder-breadcrumbs-focus-reach) * -1)');
   });
 
   test("the trail line is the type scale's 20px line (COR-2438)", () => {
