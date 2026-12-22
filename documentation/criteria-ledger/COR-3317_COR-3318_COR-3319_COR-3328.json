@@ -1,7 +1,7 @@
 {
   "issue": "COR-3317_COR-3318_COR-3319_COR-3328",
   "branch": "steve/chef-chat-capture-clock",
-  "checkedAt": "1206ca04cb1ec78979162b3bb8d7e125846adcb4",
+  "checkedAt": "acf11c858d6dcda2c3dc0e55ebd1b84d1d45752a",
   "briefVersion": "110a9ec59d15",
   "status": "BLOCKED",
   "criteria": [
@@ -53,7 +53,7 @@
     {
       "id": "COR-3319/AC2",
       "status": "not-met",
-      "evidence": "waits for the merge: the coordinator repeats the same-revision comparisons of the four specs on main. The doubled capture at f99980d656 found one real difference, chat-tool-call-turn direct codex review restored after restart. Cause: under reduced motion Cinder gives every element a 0.01ms transition on all properties, so the route outlet kept Chat’s zero padding for a frame and the Reviews panes measured 1090px instead of 1042px, which opened the list 363px wide in most runs and 380px in a few, on main too. Fix: transition-property: none on .weft-shell-outlet. The test in shell-navigation.spec.ts fails 6 of 6 on the old stylesheet and passes 6 of 6 on the new one, and at 2067ccbc2b six light captures of the case were identical with a 380px list"
+      "evidence": "waits for the merge: the coordinator repeats the same-revision comparisons of the four specs on main. The doubled capture at f99980d656 found one real difference, chat-tool-call-turn direct codex review restored after restart. Cause: under reduced motion Cinder gives every element a 0.01ms transition on all properties, so the route outlet kept Chat’s zero padding for a frame and the Reviews panes measured 1090px instead of 1042px, which opened the list 363px wide in most runs and 380px in a few, on main too. Fix: transition-property: none on .weft-shell-outlet. The test in shell-navigation.spec.ts fails 6 of 6 on the old stylesheet and passes 6 of 6 on the new one, and at 2067ccbc2b six light captures of the case were identical with a 380px list. The held clock also made one case of 31-reviews.spec.ts, a queue refresh, fail in captures from f17089f185: an answer equal to the last one left the shared inbox entry marked stale, and the page then ignored every later event. Traced runs at f17089f185 fail in 6 of 15, 12 at 0fbaca3be0 all pass, because a running clock ages each waiting review. An empty inbox does the same on a running clock, so main has the fault. The page now takes the mark off, also after a failed read; the event tests in reviews-page.test.ts fail without it"
     },
     {
       "id": "COR-3319/AC3",
@@ -62,8 +62,8 @@
     },
     {
       "id": "COR-3328/AC1",
-      "status": "not-met",
-      "evidence": "needs the A3 capture of chat-states.spec.ts at this head; the A3 test is skipped outside a capture"
+      "status": "met-on-branch",
+      "evidence": "design-review-capture run 50984991088 passed the exact A3 case of chat-states.spec.ts at e06f1bf2e8, the branch that merged as 0fbaca3be0: light and dark at 320, 375, 1280 and 1920, all 8 expected frames. The case keeps its assertions on the two rows, action labels, amounts and irreversible indicators"
     },
     {
       "id": "COR-3328/AC2",

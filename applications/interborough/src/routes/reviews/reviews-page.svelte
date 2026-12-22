@@ -184,20 +184,21 @@
     const timer = setInterval(() => {
       if (!bureauLive() || !fleetLive()) void refreshObservedReviews(waitingQuery.refetch);
     }, 5000);
-    const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-      if (
-        event.type !== 'updated' ||
-        event.action.type !== 'invalidate' ||
-        event.query.queryKey[0] !== 'reviews'
-      )
-        return;
-      // An entry already marked stale announces nothing when it is invalidated again. The shared
-      // inbox entry is only a copy of this page's list, so an answer equal to the last one (an empty
-      // inbox, say) never writes it, and the mark would silence every later event. The page takes
-      // the mark off as it takes the invalidation over.
-      if (event.query.queryHash === hashKey(waitingReviewsQueryKey(principalStore.principal)))
-        event.query.setState({ isInvalidated: false });
-      if (!forwardingApprovalInvalidation) host.invalidate(['bureau.reviews.list']);
+    // An entry already marked stale announces nothing when it is invalidated again. The shared inbox
+    // entry is only a copy of this page's list, so an answer equal to the last one (an empty inbox,
+    // say) never writes it, and the mark would silence every later event. The page takes the mark
+    // off when it finds it, and when an invalidation or a failed read from the page before sets it.
+    const cache = queryClient.getQueryCache();
+    const queryHash = hashKey(waitingReviewsQueryKey(principalStore.principal));
+    cache.get(queryHash)?.setState({ isInvalidated: false });
+    const unsubscribe = cache.subscribe((event) => {
+      if (event.type !== 'updated' || event.query.queryKey[0] !== 'reviews') return;
+      const { type } = event.action;
+      if (type !== 'invalidate' && type !== 'error') return;
+      if (event.query.queryHash === queryHash) event.query.setState({ isInvalidated: false });
+      // A failure only sets the mark: asking again for one would never stop while the Bureau fails.
+      if (type === 'invalidate' && !forwardingApprovalInvalidation)
+        host.invalidate(['bureau.reviews.list']);
     });
     return () => {
       clearInterval(timer);
