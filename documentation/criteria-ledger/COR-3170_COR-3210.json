@@ -1,7 +1,7 @@
 {
   "issue": "COR-3170_COR-3210",
   "branch": "HEAD",
-  "checkedAt": "4cf794a0e04c4e83b4340b02a45870351b237887",
+  "checkedAt": "ae6482f2dc7438ea95cb0f79bbe11e1f47828100",
   "briefVersion": "8e1301742d6a",
   "status": "READY",
   "criteria": [
@@ -23,12 +23,12 @@
     {
       "id": "COR-3170 AC4",
       "status": "met-on-branch",
-      "evidence": "native hidden input; unit rows, server-render test and browser/tests/markdown-field.playwright.ts on a Sprite at f6604ed64f; required blocks an empty field"
+      "evidence": "native hidden input; unit rows, server-render test and browser/tests/markdown-field.playwright.ts (31 pass) on a Sprite at ae6482f2dc; required blocks an empty field"
     },
     {
       "id": "COR-3170 AC5",
       "status": "met-on-branch",
-      "evidence": "unit and browser toggle tests, including toolbarVisible false; quiet face in both states, on the label row"
+      "evidence": "unit and browser toggle tests, including toolbarVisible false; quiet face in both states; the toggle box ends on the field end edge in ltr and rtl at 390 and 320 with no sideways scroll, on a Sprite at ae6482f2dc"
     },
     {
       "id": "COR-3170 AC6",
@@ -53,7 +53,7 @@
     {
       "id": "COR-3170 AC10",
       "status": "met-on-branch",
-      "evidence": "focused checks, editor and markdown-view package tests, 146/146 committed editor browser tests (plus 8 throwaway captures) on a Sprite running a bundle of f6604ed64f before it was pushed; pull request CI is read by the coordinator"
+      "evidence": "focused checks and the field browser spec at ae6482f2dc; editor and markdown-view package tests at 9da9fb9035; 146/146 editor browser tests at f6604ed64f, not rerun after the later styling and rows changes; pull request CI is read by the coordinator"
     },
     {
       "id": "COR-3210 AC1",
