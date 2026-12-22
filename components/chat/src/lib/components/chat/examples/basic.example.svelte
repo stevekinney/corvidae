@@ -36,11 +36,9 @@
   }
 </script>
 
-<div style="height: 34rem;">
-  <Chat
-    id={chatId}
-    conversation={loading ? empty : conversation}
-    capabilities={{ attachments: false }}
-    onSubmit={handleSubmit}
-  />
-</div>
+<Chat
+  id={chatId}
+  conversation={loading ? empty : conversation}
+  capabilities={{ attachments: false }}
+  onSubmit={handleSubmit}
+/>

@@ -661,7 +661,9 @@ describe('ToolCallRail on Timeline', () => {
       /@container cinder-tool-call-rail \(max-width: 28rem\) \{(.*)\n {2}\}\n/s.exec(
         cssText,
       )?.[1] ?? '';
-    expect(narrow).toMatch(/--cinder-timeline-row-marker-offset:\s*0\.5625rem/);
+    expect(narrow).toMatch(
+      /--cinder-timeline-row-marker-offset:\s*calc\([^;]*var\(--_cinder-tool-call-rail-marker-size\) \/ 2/,
+    );
     expect(narrow).toMatch(/--cinder-timeline-row-gap:\s*0px/);
     expect(narrow).toMatch(/\.cinder-timeline-item__event::before[^{]*\{[^}]*display:\s*none/s);
   });

@@ -1070,7 +1070,7 @@
    * shared DisclosureTrigger and owns its control, glyph, focus and touch contracts. */
   .chat-tool-call-row {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--cinder-space-2);
     inline-size: 100%;
     min-inline-size: 0;

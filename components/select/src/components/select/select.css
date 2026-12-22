@@ -13,6 +13,8 @@
     display: flex;
     align-items: center;
     font-family: inherit;
+    /* Keep the compact normal line, but let enlarged text grow past 20px. */
+    line-height: max(1.25em, min(calc(var(--cinder-leading-normal) * 1em), 1.25rem));
     text-align: start;
     white-space: nowrap;
   }
@@ -23,9 +25,7 @@
     align-items: center;
     column-gap: var(--cinder-space-1-5);
     min-inline-size: 0;
-    /* The prefix, leading mark and suffix never shrink, so at a large text size they can be wider
-       than the room the trigger has. Clipping here keeps the whole row inside the trigger, and the
-       value inside it ends in its ellipsis, instead of the content running past the border. */
+    /* Keep the leading mark and suffix inside the field at enlarged text sizes. */
     overflow-x: clip;
     /* Only the inline axis is clipped. At a large text size the row grows taller than the line
        box, and clipping that axis too cut the value off (UI-223). */
@@ -36,7 +36,11 @@
   }
 
   .cinder-select__prefix {
-    flex: none;
+    /* A long localized prefix must leave room for the selected value. */
+    flex: 0 1 auto;
+    max-inline-size: 50%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: var(--cinder-text-muted);
   }
 

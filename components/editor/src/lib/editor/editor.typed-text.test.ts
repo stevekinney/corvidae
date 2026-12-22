@@ -81,6 +81,17 @@ function type(view: EditorView, text: string): void {
   }
 }
 
+test('concurrent composers handle typed links and Markdown paste on the first edit', async () => {
+  const [typing, pasting] = await Promise.all([editorWith('', COMPOSER), editorWith('', COMPOSER)]);
+  type(typing.view, '[Review](https://example.org) now');
+  await pasteInto(pasting.view.dom, { text: '**Approved**' });
+  const link = typing.view.dom.querySelector('a');
+  expect(link?.getAttribute('href')).toBe('https://example.org');
+  expect(link?.textContent).toBe('Review');
+  expect(typing.view.state.doc.textContent).toBe('Review now');
+  expect(pasting.view.dom.querySelector('strong')?.textContent).toBe('Approved');
+});
+
 /** The text a rendered fragment shows, and whether it drew any formatting. */
 function rendered(markdown: string): { text: string; formatted: boolean } {
   const host = document.createElement('div');
