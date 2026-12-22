@@ -96,6 +96,19 @@ test.describe('a workflow built from cards', () => {
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     const root = creator(page);
     await expectTabOpen(root, BUILDER.builderTab);
+    await expect(root.getByRole('radio', { name: BUILDER.triggers.manual })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await checkA11y('the builder at 1280px');
+
+    await root.getByRole('textbox', { name: 'Title Optional', exact: true }).fill('E2E built');
+    await expect(root.getByTestId('workflow-builder-id-line')).toContainText(id);
+    await root.getByLabel(BUILDER.descriptionLabel, { exact: true }).fill('Built from cards.');
+    await root.getByRole('radio', { name: BUILDER.triggers.signal }).click();
+    await root.getByLabel(BUILDER.signalNameLabel).fill('e2e-built-go');
+    // The empty agent step goes, and a signal wait takes its place.
+    await addStep(root, BUILDER.add.signal);
     const remove = root.getByRole('button', { name: BUILDER.remove(step(1)) });
     const later = root.getByRole('button', { name: BUILDER.moveLater(step(1)) });
     const removeBox = await remove.boundingBox();
@@ -112,19 +125,6 @@ test.describe('a workflow built from cards', () => {
       ),
     );
     expect(colors[0]).not.toEqual(colors[1]);
-    await expect(root.getByRole('radio', { name: BUILDER.triggers.manual })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    await checkA11y('the builder at 1280px');
-
-    await root.getByRole('textbox', { name: 'Title Optional', exact: true }).fill('E2E built');
-    await expect(root.getByTestId('workflow-builder-id-line')).toContainText(id);
-    await root.getByLabel(BUILDER.descriptionLabel, { exact: true }).fill('Built from cards.');
-    await root.getByRole('radio', { name: BUILDER.triggers.signal }).click();
-    await root.getByLabel(BUILDER.signalNameLabel).fill('e2e-built-go');
-    // The empty agent step goes, and a signal wait takes its place.
-    await addStep(root, BUILDER.add.signal);
     await root.getByRole('button', { name: BUILDER.remove(step(1)) }).click();
     await root.getByLabel(BUILDER.signalLabel(step(1))).fill('e2e-built-wait');
     await root.getByLabel(BUILDER.stepName(step(1))).fill('Wait for the go-ahead');
