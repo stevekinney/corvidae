@@ -91,7 +91,6 @@
   "components/run-step-timeline/src/components/run-step-timeline/run-step-timeline.css": 1,
   "components/schema-view/src/components/schema-view/schema-view.css": 3,
   "components/segmented-control/src/components/segmented-control/segmented-control.css": 2,
-  "components/select/src/components/select/select.css": 1,
   "components/side-navigation/src/components/side-navigation-item/side-navigation-item.css": 3,
   "components/skeleton/src/components/skeleton/skeleton.css": 4,
   "components/chart/src/components/sparkbar/sparkbar.css": 2,

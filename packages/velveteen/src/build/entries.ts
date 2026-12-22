@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import type {
   RouteNode,
   ClientRouteManifest,
@@ -89,3 +89,36 @@ export const registry = (
     : "export const transport = undefined;";
   return `import Root from ${root};export {Root};${client}\n${runtime}\n${matchers}\n${transport}\nexport const manifest=${JSON.stringify(manifest)};\nexport const nodes=[${nodes.join(",")}];\n`;
 };
+
+type Entry = { file: string; css?: string | undefined };
+export function entryMap(
+  result: Bun.BuildOutput,
+  wrappers: Map<string, string>,
+  staging: string,
+  outputDirectory: string,
+  wrapperDirectory: string,
+): Map<string, Entry> {
+  if (!result.metafile)
+    throw new Error("Production build did not return a metafile");
+  const mapped = new Map<string, Entry>();
+  for (const [output, metadata] of Object.entries(result.metafile.outputs)) {
+    if (!metadata.entryPoint || !output.endsWith(".js")) continue;
+    const key = [...wrappers].find(
+      ([, source]) =>
+        resolve(metadata.entryPoint!) === join(wrapperDirectory, source),
+    )?.[0];
+    if (!key) continue;
+    mapped.set(key, {
+      file: relative(
+        staging,
+        join(outputDirectory, output.replace(/^\.\//, "")),
+      )
+        .split("\\")
+        .join("/"),
+      css: metadata.cssBundle,
+    });
+  }
+  for (const key of wrappers.keys())
+    if (!mapped.has(key)) throw new Error(`Missing emitted entry ${key}`);
+  return mapped;
+}

@@ -395,7 +395,7 @@ describe('field edges (COR-1814)', () => {
   const read = (path: string) => Bun.file(path).text();
   const fieldStylesheets = {
     input: cinderSource('components/input/input.css'),
-    select: cinderSource('components/select/select.css'),
+    select: cinderSource('components/select/native-select.css'),
     combobox: cinderSource('components/combobox/combobox.css'),
     multiSelect: cinderSource('components/multi-select/multi-select.css'),
     textarea: cinderSource('components/textarea/textarea.css'),
