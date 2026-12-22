@@ -271,7 +271,7 @@ describe('Chat queued follow-ups (COR-2284, row C3)', () => {
 
   test('a follow-up typed during a run waits under Up next, sent to neither the run nor a new turn', async () => {
     const { adapter, sent, runInput } = recordingAdapter();
-    const { container } = render(Chat, {
+    const { container, getByRole } = render(Chat, {
       id: 'queue-waits',
       conversation: workingConversation('queue-waits'),
       streaming: true,
@@ -305,6 +305,11 @@ describe('Chat queued follow-ups (COR-2284, row C3)', () => {
     expect(drawer.querySelector('.chat-follow-up-ghost-index')?.textContent).toBe('1');
     expect(buttonNamed(container, 'Edit queued follow-up 1')).toBeDefined();
     expect(buttonNamed(container, 'Remove queued follow-up 1')).toBeDefined();
+    const remove = getByRole('button', { name: 'Remove queued follow-up 1', exact: true });
+    expect(remove.classList.contains('button-variant-ghost-danger')).toBe(true);
+    expect(remove.classList.contains('button-variant-ghost')).toBe(false);
+    const edit = getByRole('button', { name: 'Edit queued follow-up 1', exact: true });
+    expect(edit.classList.contains('button-variant-ghost')).toBe(true);
     const sendNow = buttonNamed(container, 'Send now instead');
     expect(sendNow?.closest('.chat-follow-up-drawer-header')).not.toBeNull();
     expect(await composerText(container)).toBe('');
