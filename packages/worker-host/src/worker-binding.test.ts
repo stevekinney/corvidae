@@ -310,6 +310,26 @@ describe('replacing the controller or principal', () => {
     expect(operator.asked.map(({ principalId }) => principalId)).toEqual([OTHER_OWNER]);
   });
 
+  test('a replacement control plane starts its own generations after an unpair', async () => {
+    const installation = await enrolled();
+    await installation.first.rotate();
+    await installation.first.unpair();
+    const elsewhere = createControlPlane(() => installation.time.now, OTHER_ORIGIN);
+    const moved = createWorkerBinding(
+      { origin: OTHER_ORIGIN, scopeId: SCOPE },
+      {
+        storage: installation.storage,
+        secrets: installation.secrets.store,
+        controller: elsewhere.controller,
+        createCredential: async () => ({ keyId: identifier(1), secret: SECRET_MARKER }),
+        now: () => installation.time.now,
+      },
+    );
+    const operator = approving();
+    expect(await moved.enroll(operator)).toEqual({ ok: true, generation: 1, secrets: 'removed' });
+    expect(operator.asked.map(({ origin }) => origin)).toEqual([OTHER_ORIGIN]);
+  });
+
   test('a principal that changes after approval is refused', async () => {
     const installation = createInstallation();
     const result = await installation.host().enroll({

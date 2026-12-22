@@ -106,8 +106,10 @@ export function createWorkerBinding(
     live = undefined;
   }
 
-  function sameControlPlane(binding: { origin: string; scopeId: string }): boolean {
-    return binding.origin === config.origin && binding.scopeId === config.scopeId;
+  const configured = { origin: config.origin, scopeId: config.scopeId };
+
+  function sameControlPlane({ controlPlane }: EnrollmentRecord): boolean {
+    return controlPlane.origin === config.origin && controlPlane.scopeId === config.scopeId;
   }
 
   function destinationOf(record: EnrollmentRecord): WorkerDestination {
@@ -178,8 +180,6 @@ export function createWorkerBinding(
       discard: [...loaded.record.discard, ...references],
       binding: {
         state: 'revoked',
-        origin: binding.origin,
-        scopeId: binding.scopeId,
         attemptId: binding.attemptId,
         principalId: binding.principalId,
       },
@@ -197,8 +197,9 @@ export function createWorkerBinding(
   /** Records the intent to pair, then stores the new machine secret. */
   async function beginAttempt(loaded: LoadedEnrollment) {
     const installationId = loaded.record?.installationId ?? randomId();
-    const known = loaded.record?.generation ?? 0;
-    const destination = { origin: config.origin, scopeId: config.scopeId, installationId };
+    // Generations belong to one control plane. A replacement starts from what it reports.
+    const known = loaded.record && sameControlPlane(loaded.record) ? loaded.record.generation : 0;
+    const destination = { ...configured, installationId };
     const reported = generationSchema.safeParse(
       await port('controller_unavailable', () => controller.readGeneration(destination)),
     );
@@ -208,13 +209,12 @@ export function createWorkerBinding(
     const secretReference = `worker-host/${randomId()}`;
     const intent = await store.write(loaded, {
       installationId,
+      controlPlane: configured,
       generation: known,
       session: loaded.record?.session ?? 0,
       discard: loaded.record?.discard ?? [],
       binding: {
         state: 'pairing',
-        origin: config.origin,
-        scopeId: config.scopeId,
         attemptId: randomId(),
         previousGeneration: reported.data,
         keyId: credential.keyId,
@@ -358,7 +358,7 @@ export function createWorkerBinding(
       let loaded = await store.sweep(await store.load());
       const binding = loaded.record?.binding;
       if (binding && binding.state !== 'unpaired') {
-        if (!sameControlPlane(binding)) throw new Refusal('bound_elsewhere');
+        if (!sameControlPlane(loaded.record!)) throw new Refusal('bound_elsewhere');
         if (binding.state === 'active') throw new Refusal('already_bound');
         if (binding.state === 'revoked' || binding.state === 'unpairing') {
           throw new Refusal('unpair_required');
@@ -379,7 +379,7 @@ export function createWorkerBinding(
   /** The active binding for this control plane, or the refusal that says why there is none. */
   function requireActive(loaded: LoadedEnrollment): Loaded<'active'> {
     const binding = loaded.record?.binding;
-    if (binding && binding.state !== 'unpaired' && !sameControlPlane(binding)) {
+    if (binding && binding.state !== 'unpaired' && !sameControlPlane(loaded.record)) {
       throw new Refusal('bound_elsewhere');
     }
     if (binding?.state === 'revoked') throw new Refusal('revoked');
@@ -537,8 +537,6 @@ export function createWorkerBinding(
       ...loaded.record,
       binding: {
         state: 'unpairing',
-        origin: binding.origin,
-        scopeId: binding.scopeId,
         attemptId: binding.attemptId,
         keyId: binding.keyId,
         secretReference: binding.secretReference,
@@ -583,7 +581,9 @@ export function createWorkerBinding(
       const marked = await markUnpairing(loaded);
       const { binding } = marked.record;
       // A secret of one control plane is never sent to another.
-      const revoked = sameControlPlane(binding) ? await revokeRemotely(marked.record) : undefined;
+      const revoked = sameControlPlane(marked.record)
+        ? await revokeRemotely(marked.record)
+        : undefined;
       const references = [binding.secretReference, binding.staged?.secretReference].filter(
         (reference) => reference !== undefined,
       );
@@ -675,7 +675,7 @@ export function createWorkerBinding(
         ok: true,
         state: binding.state,
         installationId: record.installationId,
-        ...('origin' in binding ? { origin: binding.origin, scopeId: binding.scopeId } : {}),
+        ...record.controlPlane,
         ...('principalId' in binding ? { principalId: binding.principalId } : {}),
         generation: record.generation,
         pendingSecretDeletions: record.discard.length,

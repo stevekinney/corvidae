@@ -14,6 +14,7 @@ const reference = (value: number) => `worker-host/${identifier(value)}`;
 
 const contents = {
   installationId: identifier(1),
+  controlPlane: { origin: 'https://control.example.test', scopeId: identifier(2) },
   generation: 0,
   session: 0,
   discard: [] as string[],

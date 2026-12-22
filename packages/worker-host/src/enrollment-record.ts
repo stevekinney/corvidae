@@ -16,10 +16,12 @@ const counter = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
 const generation = z.int().min(0).max(MAXIMUM_GENERATION);
 const identifier = z.uuid();
 const reference = z.string().regex(/^worker-host\/[0-9a-f-]{36}$/);
-const destination = { origin: z.string().min(1).max(255), scopeId: identifier };
+const controlPlane = z.strictObject({
+  origin: z.string().min(1).max(255),
+  scopeId: identifier,
+});
 const credentialHandle = { keyId: identifier, secretReference: reference };
 const attempt = {
-  ...destination,
   ...credentialHandle,
   attemptId: identifier,
   previousGeneration: generation,
@@ -33,7 +35,6 @@ export const EnrollmentBindingSchema = z.discriminatedUnion('state', [
   z.strictObject({ state: z.literal('confirmed'), ...attempt, principalId: identifier }),
   z.strictObject({
     state: z.literal('active'),
-    ...destination,
     ...credentialHandle,
     attemptId: identifier,
     principalId: identifier,
@@ -41,13 +42,11 @@ export const EnrollmentBindingSchema = z.discriminatedUnion('state', [
   }),
   z.strictObject({
     state: z.literal('revoked'),
-    ...destination,
     attemptId: identifier,
     principalId: identifier,
   }),
   z.strictObject({
     state: z.literal('unpairing'),
-    ...destination,
     ...credentialHandle,
     attemptId: identifier,
     revokeGeneration: generation,
@@ -61,7 +60,9 @@ export const EnrollmentRecordSchema = z.strictObject({
   /** Grows with every write, so no two writes ever produce the same bytes. */
   revision: counter,
   installationId: identifier,
-  /** The highest pairing generation the controller has confirmed to this host. It never decreases. */
+  /** The one control plane the binding, or the last attempt at one, is with. */
+  controlPlane,
+  /** The highest pairing generation that control plane has confirmed. It never decreases for it. */
   generation,
   /** Grows with every admitted session, so a newer session fences every older one. */
   session: counter,

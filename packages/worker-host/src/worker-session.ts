@@ -87,11 +87,7 @@ export function createSessionAuthority(source: SessionSource) {
     if (secret === undefined) return undefined;
     const view = await observeAttempt(
       controller,
-      {
-        origin: binding.origin,
-        scopeId: binding.scopeId,
-        installationId: admitted.installationId,
-      },
+      { ...admitted.controlPlane, installationId: admitted.installationId },
       binding.attemptId,
       { keyId: binding.keyId, secret },
     );
@@ -117,12 +113,12 @@ export function createSessionAuthority(source: SessionSource) {
     const attempt = started;
     const startedAt = now();
     const verdict = await judge().catch(() => undefined);
-    // An answer that asked before the one already applied says nothing newer.
-    if (attempt < applied) return currentAuthority();
+    // A closing answer holds whenever it arrives. Any other one that asked before the answer
+    // already applied says nothing newer.
+    if (verdict && 'closed' in verdict) closed ??= verdict.closed;
+    if (closed || attempt < applied) return currentAuthority();
     applied = attempt;
-    if (verdict && 'closed' in verdict) {
-      closed ??= verdict.closed;
-    } else if (verdict) {
+    if (verdict && 'grantExpiresAt' in verdict) {
       reachable = true;
       grantExpiresAt = verdict.grantExpiresAt;
       validatedAt = startedAt;

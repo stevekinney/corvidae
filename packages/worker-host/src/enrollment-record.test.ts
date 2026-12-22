@@ -14,18 +14,16 @@ const base = {
   version: 1,
   revision: 7,
   installationId: id(1),
+  controlPlane: { origin: 'https://control.example.test', scopeId: id(2) },
   generation: 2,
   session: 3,
   discard: [reference(9)],
 } as const;
-const destination = { origin: 'https://control.example.test', scopeId: id(2) };
 const handle = { keyId: id(3), secretReference: reference(4) };
-const attempt = { ...destination, ...handle, attemptId: id(5), previousGeneration: 2 };
+const attempt = { ...handle, attemptId: id(5), previousGeneration: 2 };
 
 const HEAD =
-  '{"version":1,"revision":7,"installationId":"30000000-0000-4000-8000-000000000001","generation":2,"session":3,"discard":["worker-host/30000000-0000-4000-8000-000000000009"],"binding":';
-const DESTINATION =
-  '"origin":"https://control.example.test","scopeId":"30000000-0000-4000-8000-000000000002"';
+  '{"version":1,"revision":7,"installationId":"30000000-0000-4000-8000-000000000001","controlPlane":{"origin":"https://control.example.test","scopeId":"30000000-0000-4000-8000-000000000002"},"generation":2,"session":3,"discard":["worker-host/30000000-0000-4000-8000-000000000009"],"binding":';
 const HANDLE =
   '"keyId":"30000000-0000-4000-8000-000000000003","secretReference":"worker-host/30000000-0000-4000-8000-000000000004"';
 const ATTEMPT = '"attemptId":"30000000-0000-4000-8000-000000000005"';
@@ -36,34 +34,33 @@ const vectors: ReadonlyArray<readonly [EnrollmentRecord['binding'], string]> = [
   [{ state: 'unpaired' }, '{"state":"unpaired"}'],
   [
     { state: 'pairing', ...attempt },
-    `{"state":"pairing",${DESTINATION},${HANDLE},${ATTEMPT},"previousGeneration":2}`,
+    `{"state":"pairing",${HANDLE},${ATTEMPT},"previousGeneration":2}`,
   ],
   [
     { state: 'confirmed', ...attempt, principalId: id(6) },
-    `{"state":"confirmed",${DESTINATION},${HANDLE},${ATTEMPT},"previousGeneration":2,${PRINCIPAL}}`,
+    `{"state":"confirmed",${HANDLE},${ATTEMPT},"previousGeneration":2,${PRINCIPAL}}`,
   ],
   [
-    { state: 'active', ...destination, ...handle, attemptId: id(5), principalId: id(6) },
-    `{"state":"active",${DESTINATION},${HANDLE},${ATTEMPT},${PRINCIPAL}}`,
+    { state: 'active', ...handle, attemptId: id(5), principalId: id(6) },
+    `{"state":"active",${HANDLE},${ATTEMPT},${PRINCIPAL}}`,
   ],
   [
     {
       state: 'active',
-      ...destination,
       ...handle,
       attemptId: id(5),
       principalId: id(6),
       staged: { keyId: id(7), secretReference: reference(8) },
     },
-    `{"state":"active",${DESTINATION},${HANDLE},${ATTEMPT},${PRINCIPAL},"staged":{"keyId":"30000000-0000-4000-8000-000000000007","secretReference":"worker-host/30000000-0000-4000-8000-000000000008"}}`,
+    `{"state":"active",${HANDLE},${ATTEMPT},${PRINCIPAL},"staged":{"keyId":"30000000-0000-4000-8000-000000000007","secretReference":"worker-host/30000000-0000-4000-8000-000000000008"}}`,
   ],
   [
-    { state: 'revoked', ...destination, attemptId: id(5), principalId: id(6) },
-    `{"state":"revoked",${DESTINATION},${ATTEMPT},${PRINCIPAL}}`,
+    { state: 'revoked', attemptId: id(5), principalId: id(6) },
+    `{"state":"revoked",${ATTEMPT},${PRINCIPAL}}`,
   ],
   [
-    { state: 'unpairing', ...destination, ...handle, attemptId: id(5), revokeGeneration: 2 },
-    `{"state":"unpairing",${DESTINATION},${HANDLE},${ATTEMPT},"revokeGeneration":2}`,
+    { state: 'unpairing', ...handle, attemptId: id(5), revokeGeneration: 2 },
+    `{"state":"unpairing",${HANDLE},${ATTEMPT},"revokeGeneration":2}`,
   ],
 ];
 

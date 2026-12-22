@@ -145,6 +145,21 @@ describe('a session', () => {
     expect(await slow).toEqual(closed('revoked', 'grant_expired'));
   });
 
+  test('an older answer that closes the session still closes it', async () => {
+    const { installation, admitted } = await session();
+    const record = controlRecord(installation);
+    const before = record.record;
+    record.record = { ...before, generation: 2 };
+    const held = installation.control.faults.hold('observe');
+    const slow = admitted.revalidate();
+    await held.entered;
+    record.record = before;
+    expect(await admitted.revalidate()).toEqual(open);
+    held.release();
+    expect(await slow).toEqual(closed('changed', 'generation_changed'));
+    expect(admitted.currentAuthority()).toEqual(closed('changed', 'generation_changed'));
+  });
+
   test('stays closed when recording a revocation fails', async () => {
     const { installation, admitted } = await session();
     await installation.control.ownerRevokes(await installationIdOf(installation));
