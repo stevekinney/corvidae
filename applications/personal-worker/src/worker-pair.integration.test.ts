@@ -156,7 +156,7 @@ function storedSecrets(world: World): string[] {
 const lifecycle = await outcomeOf(async () => {
   try {
     const world = createWorld();
-    expect((await world.run(['init'])).code).toBe(0);
+    expect(await world.exitOf(['init'])).toBe(0);
     const code = world.controller.issue('pair', 'MARKER-pairing-code');
     const paired = await world.run(world.pairArguments(), `${code}\n`);
     expect({ code: paired.code, errors: paired.errors }).toMatchObject({ code: 0 });
@@ -176,7 +176,8 @@ const lifecycle = await outcomeOf(async () => {
     expect(paired.errors).toContain(`Controller:   ${world.origin}`);
     expect(paired.errors).toContain(`Installation: ${status.report.installationId}`);
     expect([...world.controller.bindings.keys()]).toEqual([status.report.installationId!]);
-    expect((await world.run(['status'])).output).toContain('pairing status');
+    const installationStatus = await world.run(['status']);
+    expect(installationStatus.output).toContain('pairing status');
 
     const replayed = await world.run(world.pairArguments(), `${code}\n`);
     expect(replayed.code).toBe(3);
@@ -195,7 +196,8 @@ const lifecycle = await outcomeOf(async () => {
     expect([...world.controller.bindings.values()].map(({ record }) => record.state)).toEqual([
       'revoked',
     ]);
-    expect((await world.pairingStatus()).report).toMatchObject({
+    const afterwards = await world.pairingStatus();
+    expect(afterwards.report).toMatchObject({
       state: 'unpaired',
       remoteRevocation: 'confirmed',
     });
@@ -225,10 +227,11 @@ const codes = await outcomeOf(async () => {
     expect(late.errors).toContain('expired');
     expect(world.controller.bindings.size).toBe(0);
     expect(storedSecrets(world)).toEqual([]);
-    expect((await world.pairingStatus()).report.state).toBe('unpaired');
+    const between = await world.pairingStatus();
+    expect(between.report.state).toBe('unpaired');
 
     const fresh = world.controller.issue('pair', 'MARKER-fresh-code');
-    expect((await world.run(world.pairArguments(), `${fresh}\n`)).code).toBe(0);
+    expect(await world.exitOf(world.pairArguments(), `${fresh}\n`)).toBe(0);
     expect(world.controller.bindings.size).toBe(1);
     expect(leaked(world, [used, expired, fresh, ...storedSecrets(world)])).toEqual([]);
   } finally {
@@ -253,7 +256,8 @@ const concurrentAndOffline = await outcomeOf(async () => {
     const meanwhile = await world.run(['unpair']);
     expect(meanwhile.code).toBe(3);
     held.release();
-    expect((await first.finished).code).toBe(0);
+    const won = await first.finished;
+    expect(won.code).toBe(0);
     expect(world.controller.bindings.size).toBe(1);
     expect(world.controller.commands.filter(({ kind }) => kind === 'claim')).toHaveLength(1);
 
