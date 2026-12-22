@@ -554,7 +554,7 @@ describe('attachments', () => {
     await tick();
 
     expect(target.querySelector('.chat-input-attachment-reason-text')?.textContent).toBe(
-      '2 files are over the 1\u00a0KB limit.',
+      '2\u00a0files are over the 1\u00a0KB limit.',
     );
     expect(target.querySelectorAll('.chat-input-attachment-reason')).toHaveLength(1);
     expect(target.textContent).not.toContain('3 files');

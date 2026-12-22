@@ -525,7 +525,7 @@ describe('the failure line under the strip', () => {
       new TypeError('offline'),
       new TypeError('offline'),
     ]);
-    expect(lineText(target)).toBe('2 files didn’t upload. Check your connection.');
+    expect(lineText(target)).toBe('2\u00a0files didn’t upload. Check your connection.');
     expect(lineActions(target)).toEqual([{ text: 'Retry all', name: 'Retry all' }]);
     await fireEvent.click(lineAction(target)!);
     await tick();
@@ -563,7 +563,7 @@ describe('the failure line under the strip', () => {
       new TypeError('offline'),
     ]);
     expect(lineText(target)).toBe(
-      '2 files didn’t upload. Check your connection. 1 file is over the 1\u00a0KB limit.',
+      '2\u00a0files didn’t upload. Check your connection. 1\u00a0file is over the 1\u00a0KB limit.',
     );
     unmount(instance);
   });
@@ -614,7 +614,7 @@ describe('the failure line under the strip', () => {
       new Error('boom'),
     ]);
     const several =
-      '1 file didn’t upload. Check your connection. 1 file is over the 1\u00a0KB limit. 1 file didn’t upload.';
+      '1\u00a0file didn’t upload. Check your connection. 1\u00a0file is over the 1\u00a0KB limit. 1\u00a0file didn’t upload.';
     expect(lineText(target)).toBe(several);
     const notice = () => target.querySelector('[data-chat-attachment-failure]')?.textContent;
     const hint = 'Select a failed file to see why.';
@@ -654,7 +654,7 @@ describe('the failure line under the strip', () => {
       new ChatAttachmentUploadError('too-large'),
     ]);
     // Several files: one short sentence for each reason; only a single file is told what to attach.
-    expect(lineText(target)).toBe('1 file is over the limit. 1 file can’t be attached.');
+    expect(lineText(target)).toBe('1\u00a0file is over the limit. 1\u00a0file can’t be attached.');
     expect(lineActions(target)).toEqual([{ text: 'Remove all failed', name: 'Remove all failed' }]);
     await fireEvent.click(lineAction(target)!);
     await tick();
