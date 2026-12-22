@@ -192,7 +192,7 @@ function checkTools(
   }
 }
 
-function checkModels(
+export function checkModels(
   overrides: AgentOverrides,
   descriptors: readonly BackendDescriptor[],
   policy: BureauModelPolicyOptions | undefined,

@@ -89,6 +89,7 @@ import {
   createAgentCatalog,
   type CreateAgentCatalogOptions,
 } from './agent-catalog';
+import { rowsSeenBy } from './agent-models';
 import { definitionDrift } from './agent-definition-pin';
 import { AgentSnapshotError, guardrailIdOf, type AgentFileDefinitionInput } from './agent-file';
 import type { AgentReferenceDocument } from './agent-file-writer';
@@ -3121,11 +3122,11 @@ async function constructBureau<const D extends AgentDefinitions>(
       decisionModels: decisionModelNames(options.decisions),
       // A summarizer must name a row of the catalog as it is at the write (COR-1899), and an
       // embedder one memory can switch to now (COR-1898).
-      checkPatch: async (values) => [
-        ...summarizerFailures(values, models.catalog().descriptors),
+      checkPatch: async (values, hides) => [
+        ...summarizerFailures(values, rowsSeenBy(hides, models.catalog().descriptors)),
         ...decisionModelFailures(
           values,
-          models.catalog().descriptors,
+          rowsSeenBy(hides, models.catalog().descriptors),
           decisionModelNames(options.decisions),
         ),
         ...(await embedderSetting.failures(values)),
@@ -5489,7 +5490,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     id: bureauId,
     plugins: pluginRegistry.plugins,
     // COR-2009: what needs attention, read now from the parts this Bureau has.
-    attention: () =>
+    attention: (hides) =>
       readAttention({
         // The Bureau's clock, which the engine stamps the missed occurrences it compares with by.
         now: runtimeServices.clock.now,
@@ -5500,7 +5501,9 @@ async function constructBureau<const D extends AgentDefinitions>(
         plugins: () => pluginRegistry.plugins.list(),
         pluginsComposedAt: constructedAtMilliseconds,
         runs: () => tasks.attentionRuns(),
-        ...(options.attention === undefined ? {} : { contributed: options.attention }),
+        ...(options.attention === undefined
+          ? {}
+          : { contributed: () => options.attention!(hides) }),
       }),
     reviews,
     schedules,

@@ -11,6 +11,7 @@ import {
 import { isStandardSchema, isZodSchema } from 'armorer';
 import { z } from 'zod';
 
+import type { HiddenModel } from '../agent-models.ts';
 import { canonicalJson } from '../command-ledger.ts';
 import { DecisionMadeEvent } from '../events.ts';
 import { ModelPolicyDeniedError } from '../file-agent-generate.ts';
@@ -316,13 +317,14 @@ export function createDecisions(dependencies: DecisionsDependencies): DecisionsC
    * forbidden row is skipped when choosing, so the policy narrows the fallback and does not end it
    * while another row can answer.
    */
-  function fallbackNow(): {
+  function fallbackNow(hides?: HiddenModel): {
     readonly descriptors: readonly BackendDescriptor[];
     readonly permitted: readonly BackendDescriptor[];
     readonly policy: BureauModelPolicyOptions | undefined;
     readonly row: BackendDescriptor | undefined;
   } {
-    const descriptors = dependencies.models.catalog().descriptors;
+    const rows = dependencies.models.catalog().descriptors;
+    const descriptors = hides === undefined ? rows : rows.filter((row) => !hides(row));
     const policy = dependencies.modelPolicy?.();
     const permitted = descriptors.filter(
       (candidate) => modelPolicyDenialOf(candidate, policy) === undefined,
@@ -504,8 +506,8 @@ export function createDecisions(dependencies: DecisionsDependencies): DecisionsC
   }
 
   const decisions: BureauDecisions = {
-    models() {
-      const { descriptors, permitted, policy, row: fallbackRow } = fallbackNow();
+    models(hides) {
+      const { descriptors, permitted, policy, row: fallbackRow } = fallbackNow(hides);
       const configuredName = dependencies.settings()['decisions.model'];
       const fallbackName = fallbackModelNow();
       const configured = configuredRow(configuredName, descriptors);

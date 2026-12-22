@@ -207,6 +207,29 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
     });
   }
 
+  /**
+   * Whether the plan was disconnected and `actor` is not who disconnected it: there is nothing of
+   * it to tell them, as before anyone signed in.
+   */
+  function disconnected(
+    sharing: ConnectionSharing,
+    actor: WorkspaceMembership,
+    connection: RegisteredConnection,
+  ): boolean {
+    if (!shared || connection.kind !== 'plan') return false;
+    const entry = ownershipOf(sharing, connection.id);
+    return entry?.ended === true && entry.owner !== actor.owner;
+  }
+
+  /**
+   * Whether `actor`'s own disconnect already ended the plan's grants. They may repeat it: the
+   * sign-out that follows may not have happened.
+   */
+  function repeats(sharing: ConnectionSharing, actor: WorkspaceMembership, connectionId: string) {
+    const held = ownershipOf(sharing, connectionId);
+    return held?.ended === true && held.owner === actor.owner;
+  }
+
   /** The judgement of one actor on one connection over one read of the record. */
   async function judge(
     sharing: ConnectionSharing,
@@ -242,9 +265,14 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
   ) {
     const held = await connections();
     const connection = held.find((entry) => entry.id === connectionId);
-    if (connection === undefined) throw new ConnectionRefusedError('unknown');
+    if (connection === undefined || disconnected(sharing, actor, connection))
+      throw new ConnectionRefusedError('unknown');
     const judged = await judge(sharing, actor, connection, operation);
-    if (judged.decision !== 'allowed') throw new ConnectionRefusedError(judged.decision);
+    const again =
+      operation === 'disconnect' &&
+      connection.kind === 'plan' &&
+      repeats(sharing, actor, connectionId);
+    if (judged.decision !== 'allowed' && !again) throw new ConnectionRefusedError(judged.decision);
     return { connection, ...judged };
   }
 
@@ -253,6 +281,7 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
     actor: WorkspaceMembership,
     connection: RegisteredConnection,
   ): Promise<ConnectionSummary | undefined> {
+    if (disconnected(sharing, actor, connection)) return undefined;
     const { standing, grant, decision } = await judge(sharing, actor, connection, 'detail');
     if (decision !== 'allowed') return undefined;
     const identity = { owner: actor.owner, administrator: administers(actor) };
@@ -386,6 +415,13 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
       )
         throw new ConnectionRefusedError('forbidden');
     },
+    /** Whether `actor` is who holds the signed-in plan now. */
+    async holds(actor: WorkspaceMembership, planId: string): Promise<boolean> {
+      person(actor);
+      const { sharing } = await load();
+      const standing = await standingOf(sharing, planConnection(planId));
+      return standing.ownership === 'personal' && standing.owner === actor.owner;
+    },
     /** Records whose sign-in completed, before the account is used. */
     async claim(connectionId: string, owner: string): Promise<void> {
       await update(async (sharing) => ({
@@ -405,10 +441,7 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
           if (actor === undefined) throw new ConnectionRefusedError('forbidden');
           if ((await this.current(actor)) === undefined)
             throw new ConnectionRefusedError('identity-changed');
-          // The one whose disconnect already ended the grants may repeat it: the sign-out that
-          // follows may not have happened.
-          const held = ownershipOf(sharing, planId);
-          if (!(held?.ended && held.owner === actor.owner)) {
+          if (!repeats(sharing, actor, planId)) {
             const { decision } = await judge(sharing, actor, planConnection(planId), 'disconnect');
             if (decision !== 'allowed') throw new ConnectionRefusedError(decision);
           }

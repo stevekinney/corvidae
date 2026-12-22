@@ -54,6 +54,8 @@ export function createPlanSignIns(start: ChatgptPlan['startSignIn']) {
 
 type Handler = (request: Request) => Response | Promise<Response>;
 
+const PLAN_ROUTE = '/host/chatgpt';
+
 /** What {@link guardPlanRoutes} reads. */
 export type PlanRouteGuardOptions = {
   readonly access: ConnectionAccess;
@@ -63,15 +65,19 @@ export type PlanRouteGuardOptions = {
   readonly member: (request: Request) => Promise<WorkspaceMembership | Response>;
   /** Starts the plan's sign-in as `owner`. */
   readonly startSignIn: (owner: string) => ReturnType<ChatgptPlan['startSignIn']>;
+  /** The plan's status as someone who does not hold it reads it. */
+  readonly withoutAccess: (actor: WorkspaceMembership) => ReturnType<ChatgptPlan['status']>;
   readonly refuseWrites: Refuse;
   readonly log?: ((message: string) => void) | undefined;
 };
 
 /**
- * The plan's settings routes (`chatgpt-routes.ts`) behind the gate, for a workspace with members:
- * while one member holds the plan, no other reads it, signs it in again or signs it out, an
- * administrator included. A sign-in is recorded as its starter's. A sign-out is judged again by the
- * write that ends the grants (`connection-host.ts`).
+ * The plan's settings routes (`chatgpt-routes.ts`) behind the gate, for a workspace with members.
+ * Only the holder reads the plan's account. Anyone else is answered as though nobody had signed in:
+ * its status is empty, and a sign-out of another's plan answers as a sign-out of none does and
+ * changes nothing. Starting a sign-in over another's plan is refused. A sign-in is recorded as its
+ * starter's, and a sign-out is judged again by the write that ends the grants
+ * (`connection-host.ts`).
  */
 export function guardPlanRoutes<Routes extends Record<string, Record<string, Handler>>>(
   routes: Routes,
@@ -91,24 +97,48 @@ export function guardPlanRoutes<Routes extends Record<string, Record<string, Han
     }
   };
 
+  const answered = async (body: unknown) =>
+    Response.json(body, { headers: { 'cache-control': 'no-store' } });
+
+  /** The status: the account's for its holder, and nothing of it for anyone else. */
+  const status = async (request: Request, actor: WorkspaceMembership, handler: Handler) => {
+    if (await options.access.holds(actor, options.planId)) {
+      const response = await handler(request);
+      // The holder may have changed while the answer was made.
+      if (await options.access.holds(actor, options.planId)) return response;
+    }
+    return answered(await options.withoutAccess(actor));
+  };
+
   const guard =
     (method: string, path: string, handler: Handler): Handler =>
     async (request) => {
       const actor = await options.member(request);
       if (actor instanceof Response) return actor;
       try {
-        await require(actor, method);
-        if (method === 'POST')
+        if (path === PLAN_ROUTE && method === 'GET') return await status(request, actor, handler);
+        try {
+          await require(actor, method);
+        } catch (error) {
+          // Another member holds the plan: there is none of the caller's to read or end. Only
+          // starting a sign-in is refused, since it would take the plan over.
+          const another =
+            actor.actorKind !== 'service' &&
+            method !== 'POST' &&
+            error instanceof ConnectionRefusedError &&
+            error.code === 'forbidden';
+          if (!another) throw error;
+          if (method === 'GET') return answered(null);
           return (
             options.refuseWrites(request) ??
-            Response.json(await options.startSignIn(actor.owner), {
-              headers: { 'cache-control': 'no-store' },
-            })
+            answered(
+              path === PLAN_ROUTE ? { revocation: 'already_invalid', clearedLocally: true } : {},
+            )
           );
-        const response = await handler(request);
-        // The holder may have changed while the answer was made.
-        if (method === 'GET') await require(actor, method);
-        return response;
+        }
+        if (method === 'POST')
+          return options.refuseWrites(request) ?? answered(await options.startSignIn(actor.owner));
+        return await handler(request);
       } catch (error) {
         if (error instanceof ConnectionRefusedError) return refusal(error.code);
         if (error instanceof ChatgptUnavailableError)

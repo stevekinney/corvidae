@@ -23,6 +23,7 @@ import type {
 import type { PeerCallJournal } from '@lostgradient/operative/a2a';
 import type { SkillCatalogRevision } from '../skills';
 import type { ToolPolicy } from 'armorer/protocol';
+import type { HiddenModel } from '../agent-models';
 import type { BureauAttentionItem } from '../attention-feed';
 import type {
   AgentSource,
@@ -954,7 +955,9 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * model provider is connected. Read on every {@link Bureau.attention} call and merged into the one
    * list, most recent first; a plugin the Bureau already reports as not loaded is listed once.
    */
-  attention?: () => Promise<readonly BureauAttentionItem[]> | readonly BureauAttentionItem[];
+  attention?: (
+    hides?: HiddenModel,
+  ) => Promise<readonly BureauAttentionItem[]> | readonly BureauAttentionItem[];
   /**
    * Multi-process ownership posture for the durable engine (AB-178). Omit for
    * the default `ownership: 'workflow-lease'`. Pass `{ ownership: 'none' }` to

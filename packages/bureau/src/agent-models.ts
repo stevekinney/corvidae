@@ -20,6 +20,7 @@
  * @module agent-models
  */
 
+import type { Principal } from '@lostgradient/backchannel';
 import { type BackendDescriptor, readGenerationProfile } from '@lostgradient/operative';
 
 import type { AgentFileProblem } from './agent-file';
@@ -111,6 +112,92 @@ function distinct(choices: readonly AgentModelChoice[]): AgentModelChoice[] {
     seen.add(key);
     return true;
   });
+}
+
+/**
+ * Whether a catalog row is withheld from the caller being answered. The host decides, per caller
+ * (`BureauHandlerOptions.hiddenModels`); a withheld row is answered as a row the catalog lacks.
+ */
+export type HiddenModel = (row: { readonly provider: string; readonly model: string }) => boolean;
+
+/**
+ * The rows a caller's own write is judged against: the catalog without what `hides` withholds, so a
+ * model named from it is refused as one the catalog lacks.
+ */
+export function rowsSeenBy<Row extends { readonly provider: string; readonly model: string }>(
+  hides: HiddenModel | undefined,
+  rows: readonly Row[],
+): readonly Row[] {
+  return hides === undefined ? rows : rows.filter((row) => !hides(row));
+}
+
+/** What an operation that lists models asks its handler's `host`. */
+export interface ModelVisibilityHost {
+  /** The rows withheld from `principal`, or `undefined` when it reads every row. */
+  readonly hiddenModels: (principal: Principal) => Promise<HiddenModel | undefined>;
+}
+
+/** A model the agent itself names that the caller may not read: unavailable, with nothing else. */
+function withheldChoice(row: { readonly provider: string; readonly model: string }) {
+  return {
+    provider: row.provider,
+    model: row.model,
+    displayName: row.model,
+    unavailable: true as const,
+  };
+}
+
+/** The rows `agent` names itself, which its answer keeps however little the caller may read. */
+function namedRows(
+  agent: object,
+  descriptors: readonly BackendDescriptor[],
+): readonly { readonly provider: string; readonly model: string }[] {
+  const binding = readFileAgentBinding(agent);
+  if (binding !== undefined) {
+    const own = resolveModelDescriptor(binding.definition.model, descriptors);
+    const listed =
+      binding.definition.models === undefined
+        ? []
+        : allowedDescriptorsOfFileAgent(binding.definition.models, descriptors);
+    return [...(isDescriptor(own) ? [own] : []), ...listed];
+  }
+  const profile = readGenerationProfile(agent);
+  if (profile.mode === 'selectable') return profile.allowedCandidates ?? profile.descriptors;
+  return profile.descriptors;
+}
+
+/**
+ * {@link describeAgentModels} for a caller from whom `hides` withholds rows: the answer over the
+ * rows they may read, with each withheld row the agent names itself listed as unavailable.
+ */
+export function describeAgentModelsFor(
+  hides: HiddenModel,
+  agent: object,
+  descriptors: readonly BackendDescriptor[],
+  policy?: BureauModelPolicyOptions,
+  includeUnavailable = false,
+): AgentModels {
+  const described = describeAgentModels(
+    agent,
+    descriptors.filter((row) => !hides(row)),
+    policy,
+    includeUnavailable,
+  );
+  // A code agent names the model its own generate attaches, which no catalog filter removes.
+  const read = described.models.filter((choice) => !hides(choice));
+  const withheld = namedRows(agent, descriptors).filter(hides);
+  if (withheld.length === 0 && read.length === described.models.length) return described;
+  const own = describeAgentModels(agent, descriptors, policy, includeUnavailable).default;
+  return {
+    ...described,
+    models: distinct([...read, ...withheld.map(withheldChoice)]),
+    default:
+      own !== null && hides(own)
+        ? withheldChoice(own)
+        : described.default !== null && hides(described.default)
+          ? null
+          : described.default,
+  };
 }
 
 /**

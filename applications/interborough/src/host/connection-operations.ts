@@ -227,11 +227,12 @@ export function connectionOperations(host: () => ConnectionOperationsHost) {
       invoke: ({ input, principal }) =>
         answering(async () => {
           const actor = memberOf(principal);
-          if (input.connectionId === host().planId) {
+          // Judged before anything is done, so a caller learns of no connection by disconnecting.
+          const connection = await host().access.require(actor, input.connectionId, 'disconnect');
+          if (connection.id === host().planId) {
             await host().disconnectPlan(actor);
             return { disconnected: true as const };
           }
-          const connection = await host().access.require(actor, input.connectionId, 'disconnect');
           const { operationId, expectedRevision } = input;
           if (operationId === undefined || expectedRevision === undefined)
             throw invalid('operationId', 'A shared key needs operationId and expectedRevision');

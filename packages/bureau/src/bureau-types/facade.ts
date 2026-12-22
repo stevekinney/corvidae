@@ -20,6 +20,7 @@ import type {
 import type { PeerCallJournal } from '@lostgradient/operative/a2a';
 import type { TaskRegistry } from '../task-registry';
 import type { InteractiveSurfaces } from '../interactive-surface/store';
+import type { HiddenModel } from '../agent-models';
 import type { BureauAttention } from '../attention-feed';
 import type { ConditionalTextValueStore } from '@lostgradient/storage';
 import type { RegistryAgnosticEngine } from '@lostgradient/weft';
@@ -511,7 +512,7 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
    * adds, as one list, most recent first, with the same items counted by area as its checks.
    * Reviews waiting on a person are never on it. See {@link BureauAttention}.
    */
-  attention(): Promise<BureauAttention>;
+  attention(hides?: HiddenModel): Promise<BureauAttention>;
   /**
    * COR-1876 — an event as a person reads it: a contributed formatter's sentence for its kind, or
    * the raw kind and the run link for an event no formatter claims. Pure; it never throws for a

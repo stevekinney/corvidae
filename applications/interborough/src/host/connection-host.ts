@@ -10,6 +10,7 @@
  * @module connection-host
  */
 
+import type { Principal } from '@lostgradient/backchannel';
 import {
   ANONYMOUS_LOCAL_OWNER,
   type WorkspaceMembership,
@@ -30,6 +31,15 @@ import type { HostAuthority } from './host-authority.ts';
 import type { HostMutationContext } from './host-mutation-context.ts';
 
 type Refuse = (request: Request) => Response | undefined;
+
+/** The plan's provider name in the model catalog. */
+const PLAN_PROVIDER = 'chatgpt';
+
+/** The parts of the provider settings that name a provider. */
+type ProviderRows = {
+  readonly providers: readonly { readonly name: string }[];
+  readonly models: readonly { readonly provider: string }[];
+};
 
 /** What {@link createHostConnections} reads. */
 export type HostConnectionsOptions = {
@@ -90,9 +100,46 @@ export function createHostConnections(options: HostConnectionsOptions) {
 
   let served: ConnectionOperationsHost | undefined;
 
+  const planRow = (row: { readonly provider: string }) => row.provider === PLAN_PROVIDER;
+
+  /** Whether `actor` may use the plan now, which is who may read anything about it. */
+  const mayRead = async (actor: WorkspaceMembership | undefined) => {
+    if (actor === undefined) return false;
+    try {
+      return await access.mayUse(planId, actor.owner);
+    } catch {
+      return false;
+    }
+  };
+
   return {
     access,
     planOptions,
+    /**
+     * The catalog rows withheld from a caller: the plan's, from everyone who may not use it. A
+     * home with one person withholds nothing.
+     */
+    hiddenModels: async (principal: Principal) => {
+      if (!shared) return undefined;
+      const actor = principal.method === 'unauthenticated' ? undefined : principal.workspace;
+      return (await mayRead(actor)) ? undefined : planRow;
+    },
+    /** The provider settings as `request`'s caller reads them: without a plan it may not use. */
+    async providersSeenBy<Snapshot extends ProviderRows>(
+      request: Request,
+      snapshot: Snapshot,
+      authority: Pick<HostAuthority, 'authenticate'>,
+    ): Promise<Snapshot> {
+      if (!shared) return snapshot;
+      const context = await authority.authenticate(request);
+      const actor = context instanceof Response ? undefined : context.principal?.workspace;
+      if (await mayRead(actor)) return snapshot;
+      return {
+        ...snapshot,
+        providers: snapshot.providers.filter((provider) => provider.name !== PLAN_PROVIDER),
+        models: snapshot.models.filter((row) => !planRow(row)),
+      };
+    },
     /**
      * The plan as Codex sees it. Codex asks for a token outside any run, so in a workspace with
      * members nothing says whose work it is, and it uses an API key or nothing.
@@ -171,6 +218,21 @@ export function createHostConnections(options: HostConnectionsOptions) {
             planId,
             member,
             startSignIn: (owner) => signIns.start(owner),
+            withoutAccess: async (actor) => {
+              const status = await plan().status();
+              // A home the plan is not offered on says so to everyone, and holds no account.
+              if (!status.available) return status;
+              // The caller's own sign-in under way, and nothing of anyone else's.
+              const own =
+                status.attempt !== undefined && signIns.ownerOf(status.attempt.id) === actor.owner;
+              return {
+                available: true,
+                pending: own && status.pending,
+                signedIn: false,
+                ...(own ? { attempt: status.attempt } : {}),
+                models: [],
+              };
+            },
             refuseWrites,
             log,
           })

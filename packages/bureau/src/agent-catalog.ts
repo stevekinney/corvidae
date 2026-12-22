@@ -28,7 +28,12 @@ import type { Tool } from 'armorer';
 import { AgentFileError, type AgentFileDefinitionInput } from './agent-file';
 import type { AgentIdRenameRecord } from './agent-id-rename-store';
 import { agentSkillNames } from './agent-skills';
-import { type AgentModels, describeAgentModels } from './agent-models';
+import {
+  type AgentModels,
+  describeAgentModels,
+  describeAgentModelsFor,
+  type HiddenModel,
+} from './agent-models';
 import { modelPolicyDenialOf, type BureauModelPolicyOptions } from './model-policy';
 import type {
   AgentCatalogChange,
@@ -269,7 +274,7 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
    * `undefined` when no agent has that name. A file agent is selectable within its `models` list;
    * a code-defined agent reports what its generation profile says.
    */
-  models(name: string): AgentModels | undefined;
+  models(name: string, hides?: HiddenModel): AgentModels | undefined;
   /** The tools an agent file may name: the deployment's tool catalog, by name. */
   tools(): readonly AgentToolDescription[];
   /**
@@ -857,12 +862,13 @@ export function createAgentCatalog<D extends AgentDefinitions>(
     isDisabled(id) {
       return gate.isDisabled(id);
     },
-    models(name) {
+    models(name, hides) {
       const code = byName.get(name);
       const agent = code === undefined ? files?.find(name) : effectiveOf(name, code.agent);
-      return agent === undefined
-        ? undefined
-        : describeAgentModels(agent, descriptors(), modelPolicy(), true);
+      if (agent === undefined) return undefined;
+      return hides === undefined
+        ? describeAgentModels(agent, descriptors(), modelPolicy(), true)
+        : describeAgentModelsFor(hides, agent, descriptors(), modelPolicy(), true);
     },
     tools() {
       // A code-defined agent that names a catalog tool uses it too. Its `toolNames` come from

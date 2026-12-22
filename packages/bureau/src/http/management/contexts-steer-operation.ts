@@ -47,6 +47,7 @@ import { z } from 'zod';
 import { BureauShuttingDownError, ContextArchivedError } from '../../bureau-errors.ts';
 import { bureauFaultOf } from '../bureau-fault-policy.ts';
 import { contextArchivedFault } from './contexts-archive-operation.ts';
+import type { ModelVisibilityHost } from '../../agent-models.ts';
 import type { SteeringCommandAdmissionOutcome, SteeringCommandSnapshot } from '../../steering.ts';
 import type { BureauContexts } from '../../bureau-types/contexts.ts';
 import type { BureauInternals } from '../../bureau-types/facade.ts';
@@ -58,11 +59,12 @@ import {
 } from './management-schemas.ts';
 
 /** What `bureau.contexts.steer` reads from the handler's `host`. */
-export type BureauContextsSteerOperationHost = BureauOwnershipHost & {
-  readonly contexts: Pick<BureauContexts, 'get' | 'steer'> & {
-    readonly internals: Pick<BureauInternals, 'sessionStore'>;
+export type BureauContextsSteerOperationHost = BureauOwnershipHost &
+  ModelVisibilityHost & {
+    readonly contexts: Pick<BureauContexts, 'get' | 'steer'> & {
+      readonly internals: Pick<BureauInternals, 'sessionStore'>;
+    };
   };
-};
 
 /** The reasoning efforts a request may name, as Operative's `Effort` spells them. */
 const effortSchema = z.enum(['low', 'medium', 'high', 'xhigh', 'max']);
@@ -350,6 +352,14 @@ export const contextsSteerOperation = defineOperation<
       })
     ) {
       throw resourceNotFound('context', contextId);
+    }
+    // A model withheld from the caller is answered as one the catalog does not hold.
+    const hides = input.override === undefined ? undefined : await host.hiddenModels(principal);
+    if (input.override !== undefined && hides?.(input.override) === true) {
+      return {
+        outcome: 'rejected' as const,
+        failure: { failedAt: new Date().toISOString(), reason: 'policy-denied' as const },
+      };
     }
     // The schema holds that exactly one setting is named.
     const requestedValue = requestedValueOf(input);

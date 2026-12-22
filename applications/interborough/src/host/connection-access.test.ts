@@ -168,7 +168,7 @@ function serve(
   home: Awaited<ReturnType<typeof workspace>>,
   guards: { refuseWrites?: () => Response } = {},
 ) {
-  const effects = { signIns: 0, signOuts: 0, providerDisconnects: 0 };
+  const effects = { signIns: 0, signOuts: 0, providerDisconnects: 0, cancels: 0 };
   const removedBy: string[] = [];
   const session: {
     after: (() => void) | undefined;
@@ -223,7 +223,14 @@ function serve(
       },
       DELETE: () => Response.json({}),
     },
-    '/host/chatgpt/sign-in': { POST: () => Response.json({}) },
+    '/host/chatgpt/sign-in': {
+      POST: () => Response.json({}),
+      GET: () => Response.json({ page: 'signing-in' }),
+      DELETE: () => {
+        effects.cancels += 1;
+        return Response.json({});
+      },
+    },
   };
   const server = Bun.serve({
     port: 0,
@@ -233,6 +240,12 @@ function serve(
       planId: home.plan,
       member,
       startSignIn,
+      withoutAccess: async () => ({
+        available: true,
+        pending: false,
+        signedIn: false,
+        models: [],
+      }),
       refuseWrites: guards.refuseWrites ?? (() => undefined),
     }),
     fetch: () => new Response('Not found', { status: 404 }),
@@ -329,7 +342,29 @@ describe('caller by operation', () => {
       expect(await cells(served, actor, home.plan), actor).toBe('hidden 404 404 404 404 404 404');
     expect(await cells(served, 'machine', home.plan)).toBe('403 403 403 403 403 403 403');
     expect(await cells(served, 'removed', home.plan)).toBe('403 403 403 403 403 403 403');
-    for (const actor of ['bob', 'carol', 'admin', 'machine', 'removed']) {
+    for (const actor of ['bob', 'carol', 'admin']) {
+      expect(await served.call(actor, 'GET', '/host/chatgpt'), actor).toMatchObject({
+        status: 200,
+        text: '{"available":true,"pending":false,"signedIn":false,"models":[]}',
+      });
+      expect(await served.call(actor, 'DELETE', '/host/chatgpt'), actor).toMatchObject({
+        status: 200,
+        text: '{"revocation":"already_invalid","clearedLocally":true}',
+      });
+      // Another's sign-in is neither read nor cancelled.
+      expect(await served.call(actor, 'GET', '/host/chatgpt/sign-in'), actor).toMatchObject({
+        status: 200,
+        text: 'null',
+      });
+      expect(await served.call(actor, 'DELETE', '/host/chatgpt/sign-in'), actor).toMatchObject({
+        status: 200,
+        text: '{}',
+      });
+      expect(await served.call(actor, 'POST', '/host/chatgpt/sign-in'), actor).toMatchObject({
+        status: 403,
+      });
+    }
+    for (const actor of ['machine', 'removed']) {
       for (const [method, path] of [
         ['GET', '/host/chatgpt'],
         ['DELETE', '/host/chatgpt'],
@@ -340,7 +375,7 @@ describe('caller by operation', () => {
         });
     }
     // Denied cells: no sign-in, no sign-out, no provider request and no write.
-    expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0 });
+    expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0, cancels: 0 });
     expect(home.fault.writes).toBe(0);
     expect(JSON.stringify(await stored(home))).toBe(before);
   });
@@ -351,9 +386,9 @@ describe('caller by operation', () => {
     home.fault.writes = 0;
     for (const actor of ['alice', 'bob', 'carol'])
       expect(await cells(served, actor, home.key), actor).toBe('200 200 403 403 403 403 403');
-    expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0 });
+    expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0, cancels: 0 });
     expect(await cells(served, 'admin', home.key)).toBe('200 200 409 200 409 409 409');
-    expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 1 });
+    expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 1, cancels: 0 });
     expect(home.fault.writes).toBe(0);
   });
 
@@ -374,7 +409,7 @@ describe('caller by operation', () => {
     expect(await served.call('alice', 'GET', '/host/chatgpt')).toMatchObject(ok);
     expect(await served.call('alice', 'POST', '/host/chatgpt/sign-in')).toMatchObject(ok);
     expect(await served.call('alice', 'DELETE', at)).toMatchObject(ok);
-    expect(served.effects).toEqual({ signIns: 2, signOuts: 1, providerDisconnects: 0 });
+    expect(served.effects).toEqual({ signIns: 2, signOuts: 1, providerDisconnects: 0, cancels: 0 });
   });
 
   test('a guessed identifier and one that names nothing answer alike', async () => {
@@ -770,7 +805,7 @@ describe('the record', () => {
     expect(await served.call('alice', 'POST', '/host/chatgpt/sign-in')).toMatchObject({
       status: 418,
     });
-    expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0 });
+    expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0, cancels: 0 });
     expect(home.fault.writes).toBe(0);
   });
 
@@ -788,7 +823,7 @@ describe('the record', () => {
       };
       const path = `/host/connections/${home.plan}${suffix}`;
       expect(await served.call('alice', method, path)).toMatchObject({ status: 403 });
-      expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0 });
+      expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0, cancels: 0 });
     },
   );
 
@@ -809,7 +844,32 @@ describe('the record', () => {
     home.directory.delete('alice');
     const served = serve(home);
     served.session.reading = () => home.access.claim(home.plan, 'team:bob');
-    expect(await served.call('admin', 'GET', '/host/chatgpt')).toMatchObject({ status: 403 });
+    expect(await served.call('admin', 'GET', '/host/chatgpt')).toMatchObject({
+      text: '{"available":true,"pending":false,"signedIn":false,"models":[]}',
+    });
+  });
+
+  test('a plan lost by its holder while its settings are read is not answered', async () => {
+    const home = await workspace();
+    const served = serve(home);
+    served.session.reading = () => home.access.claim(home.plan, 'team:bob');
+    expect(await served.call('alice', 'GET', '/host/chatgpt')).toMatchObject({
+      text: '{"available":true,"pending":false,"signedIn":false,"models":[]}',
+    });
+  });
+
+  test('a disconnected plan is told to no one but who disconnected it', async () => {
+    const home = await workspace();
+    const served = serve(home);
+    const at = `/host/connections/${home.plan}`;
+    await home.access.end(home.directory.get('alice')!, home.plan);
+    for (const actor of ['admin', 'bob']) {
+      expect(await served.call(actor, 'GET', at), actor).toMatchObject({ status: 404 });
+      expect((await served.call(actor, 'GET', '/host/connections')).text).not.toContain(home.plan);
+    }
+    // Alice repeats her own disconnect, whose sign-out may not have happened.
+    expect(await served.call('alice', 'DELETE', at)).toMatchObject({ status: 200 });
+    expect(served.effects.signOuts).toBe(1);
   });
 
   test.each([

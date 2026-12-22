@@ -1817,9 +1817,9 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         : { storageSizeReportIntervalMs: options.storageSizeReportIntervalMilliseconds }),
       // Needs attention (COR-2009): no model provider connected is the host's to see, and so is a
       // plugin the host skipped before the Bureau composed the rest.
-      attention: async () => [
+      attention: async (hides) => [
         ...(await providerAttention({
-          rows: () => providers.current().rows,
+          rows: () => providers.current().rows.filter((row) => hides?.(row) !== true),
           auditTrail: () => held.bureau?.internals.auditTrail,
         })),
         ...pluginAttention(await pluginManager.snapshot(), pluginsLoadedAt),
@@ -2116,6 +2116,11 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ...providerRoutes(
         {
           ...providers,
+          // The plan's provider and rows, only for who may use the plan (COR-3235).
+          snapshot: (request: Request) =>
+            providers
+              .snapshot()
+              .then((snapshot) => connectionGate.providersSeenBy(request, snapshot, authority)),
           reload: async () => {
             // In a workspace with members the plan is one of them's: another's reload reads none
             // of it. Its list is read again at a sign-in and at a start.
@@ -2350,6 +2355,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     });
     bureauHandler = createBureauHandler(bureau, {
       workspace,
+      hiddenModels: connectionGate.hiddenModels,
       operations: [
         ...connectionGate.operations(),
         ...(options.reviewedOperations?.operations ?? []),

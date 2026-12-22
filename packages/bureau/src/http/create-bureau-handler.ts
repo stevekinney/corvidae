@@ -77,6 +77,7 @@ import {
   defineBureauEventsSubscriptionOperation,
 } from '../bureau-events-operation.ts';
 import { type AgentDefinitions, mediaCapabilitiesOf } from '../agent-catalog.ts';
+import type { HiddenModel } from '../agent-models.ts';
 import { agentExamplesSchema } from '../agent-examples.ts';
 import { readFileAgentBinding } from '../agent-file-catalog.ts';
 import { AGENT_IDENTIFIER_PATTERN } from '../agent-file.ts';
@@ -624,6 +625,12 @@ export type BureauHandlerOptions = {
   readonly operations?: readonly RegistrableOperation<BureauHandlerHost>[];
   /** Public effect schemas contributed to this deployment's Reviews responses. */
   readonly reviewEffects?: readonly z.ZodObject[];
+  /**
+   * The model catalog rows withheld from a caller, or `undefined` when it reads every row. Every
+   * operation that lists models answers that caller as for a catalog without them. Omitted, every
+   * caller reads every row.
+   */
+  readonly hiddenModels?: (principal: Principal) => Promise<HiddenModel | undefined>;
   /** Server-supplied current membership for this runtime's workspace, resolved after authentication. */
   readonly workspace?: WorkspaceMembershipOptions;
   /**
@@ -709,6 +716,7 @@ const OPTION_NAMES: ReadonlySet<string> = new Set([
   'authenticateRequest',
   'operations',
   'reviewEffects',
+  'hiddenModels',
   'workspace',
   'unauthenticatedAccess',
   'mounts',
@@ -1426,6 +1434,7 @@ export function buildBureauHandlerHost(
   workspace?: WorkspaceMembershipOptions,
   contributions: readonly RegistrableOperation<BureauHandlerHost>[] = [],
   effects: readonly z.ZodObject[] = [],
+  hiddenModels?: BureauHandlerOptions['hiddenModels'],
 ): BureauHandlerHost {
   const operations = describeOperations(composeBureauOperations(contributions, effects));
   return {
@@ -1529,8 +1538,9 @@ export function buildBureauHandlerHost(
       },
       internals: bureau.internals,
     },
+    hiddenModels: async (principal) => hiddenModels?.(principal),
     agentModels: {
-      describe: (agentName) => bureau.agents.models(agentName),
+      describe: (agentName, hides) => bureau.agents.models(agentName, hides),
     },
     agentReferences: {
       has: (agentName) => bureau.agents.list().some((agent) => agent.id === agentName),
@@ -1629,7 +1639,7 @@ export function buildBureauHandlerHost(
     settings: bureau.settings,
     respond: (request) => bureau.tasks.respond(request),
     diagnostics: { snapshot: () => bureau.internals.diagnostics() },
-    attention: () => bureau.attention(),
+    attention: (hides) => bureau.attention(hides),
     deployment: {
       id: bureau.id,
       state: () => bureau.lifecycle,
@@ -1711,6 +1721,7 @@ export function createBureauHandler(
     options.workspace,
     options.operations,
     options.reviewEffects,
+    options.hiddenModels,
   );
   const authenticate =
     options.authenticateRequest ??
