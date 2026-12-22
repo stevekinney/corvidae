@@ -243,6 +243,7 @@ export function createNativeDocuments(
       const documents = current?.documents;
       const previous = documents?.exampleSources.get(path);
       return (
+        documents !== undefined &&
         previous !== undefined &&
         documents.metadataOnlyExamples.has(path) &&
         exampleMetadataOnlyEdit(previous, source)
