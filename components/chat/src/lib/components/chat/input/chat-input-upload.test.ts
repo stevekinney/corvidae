@@ -361,7 +361,7 @@ describe('a file the composer refuses', () => {
       'photo.png. Over the limit.',
     );
     expect(target.querySelector('.chat-input-attachment-reason-text')?.textContent).toBe(
-      'photo.png is over the 4 B limit.',
+      'photo.png is over the 4\u00a0B limit.',
     );
     // A file the composer refused is removed, never retried.
     const action = target.querySelector('.chat-input-attachment-reason button');
@@ -475,7 +475,7 @@ describe('the failure line under the strip', () => {
       new ChatAttachmentUploadError('too-large', { maxFileSize: 25 * 1024 * 1024 }),
     ]);
     const editor = await composerEditor(target);
-    expect(lineText(target)).toBe('file-1.png is over the 25 MB limit.');
+    expect(lineText(target)).toBe('file-1.png is over the 25\u00a0MB limit.');
     expectGlyphAction(target, 'Remove file-1.png');
     expect(
       target.querySelector('.chat-attachment-preview-glyph svg')?.getAttribute('class'),
@@ -563,7 +563,7 @@ describe('the failure line under the strip', () => {
       new TypeError('offline'),
     ]);
     expect(lineText(target)).toBe(
-      '2 files didn’t upload. Check your connection. 1 file is over the 1 KB limit.',
+      '2 files didn’t upload. Check your connection. 1 file is over the 1\u00a0KB limit.',
     );
     unmount(instance);
   });
@@ -614,7 +614,7 @@ describe('the failure line under the strip', () => {
       new Error('boom'),
     ]);
     const several =
-      '1 file didn’t upload. Check your connection. 1 file is over the 1 KB limit. 1 file didn’t upload.';
+      '1 file didn’t upload. Check your connection. 1 file is over the 1\u00a0KB limit. 1 file didn’t upload.';
     expect(lineText(target)).toBe(several);
     expect(lineActions(target).map((action) => action.text)).toEqual(['Remove failed', 'Retry 2']);
     // Activating a failed chip makes the line speak of that file alone, and again goes back.
@@ -625,7 +625,7 @@ describe('the failure line under the strip', () => {
     expect(second.getAttribute('aria-label')).toBe('Why file-2.png failed');
     await fireEvent.click(second);
     await tick();
-    expect(lineText(target)).toBe('file-2.png is over the 1 KB limit.');
+    expect(lineText(target)).toBe('file-2.png is over the 1\u00a0KB limit.');
     expectGlyphAction(target, 'Remove file-2.png');
     await fireEvent.click(second);
     await tick();
@@ -639,7 +639,7 @@ describe('the failure line under the strip', () => {
     // Only the two that can be tried again are; the one over the limit stays failed.
     expect(calls).toHaveLength(5);
     expect(stateOf(target)).toEqual(['uploading', 'error', 'uploading']);
-    expect(lineText(target)).toBe('file-2.png is over the 1 KB limit.');
+    expect(lineText(target)).toBe('file-2.png is over the 1\u00a0KB limit.');
     unmount(instance);
   });
 

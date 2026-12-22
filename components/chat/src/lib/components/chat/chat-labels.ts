@@ -308,7 +308,9 @@ export const DEFAULT_CHAT_LABELS: ChatLabels = {
   attachedFiles: 'Attached files',
   attachmentFailureNetwork: (name) => `${name} didn’t upload. Check your connection.`,
   attachmentFailureTooLarge: (name, limit) =>
-    limit === undefined ? `${name} is over the limit.` : `${name} is over the ${limit} limit.`,
+    limit === undefined
+      ? `${name} is over the limit.`
+      : `${name} is over the ${limit.replace(' ', '\u00a0')} limit.`,
   attachmentFailureUnsupported: (name, accepted) =>
     accepted === ''
       ? `${name} can’t be attached.`
@@ -318,7 +320,7 @@ export const DEFAULT_CHAT_LABELS: ChatLabels = {
   attachmentFailureNetworkMany: (count) =>
     `${count} ${count === 1 ? 'file' : 'files'} didn’t upload. Check your connection.`,
   attachmentFailureTooLargeMany: (count, limit) =>
-    `${count} ${count === 1 ? 'file is' : 'files are'} over the ${limit === undefined ? '' : `${limit} `}limit.`,
+    `${count} ${count === 1 ? 'file is' : 'files are'} over the ${limit === undefined ? '' : `${limit.replace(' ', '\u00a0')} `}limit.`,
   attachmentFailureUnsupportedMany: (count) =>
     `${count} ${count === 1 ? 'file' : 'files'} can’t be attached.`,
   attachmentFailureUnknownMany: (count) =>
