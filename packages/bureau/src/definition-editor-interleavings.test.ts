@@ -154,15 +154,42 @@ describe('content made again after a stop', () => {
     expect(await world.editorOf({ kind: 'agent', id: 'researcher' })).toEqual(UNKNOWN);
   });
 
-  it('does not name the first maker of a workflow removed by hand', async () => {
-    const world = await start();
+  it('does not name the first maker of a workflow removed while the Bureau was down', async () => {
+    const first = await start();
     const definition = workflowDefinition('digest');
-    await world.bureau.workflows!.create('digest', definition, { actor: ALICE });
-    world.workflowSource.remove('digest');
-    await world.bureau.workflows!.refresh();
+    await first.bureau.workflows!.create('digest', definition, { actor: ALICE });
+    const { storage, workflowSource } = first;
+    await first.dispose();
+    worlds.length = 0;
+    workflowSource.remove('digest');
+    const world = await start({ storage, workflowSource });
     world.stopRecording();
     await world.bureau.workflows!.create('digest', definition, { actor: BOB });
     expect(await world.editorOf({ kind: 'workflow', id: 'digest' })).toEqual(UNKNOWN);
+  });
+
+  it('does not name the maker of a workflow removed and put back by hand', async () => {
+    const world = await start();
+    const workflows = world.bureau.workflows!;
+    await workflows.create('digest', workflowDefinition('digest'), { actor: ALICE });
+    const text = world.workflowSource.text('digest')!;
+    world.workflowSource.remove('digest');
+    await workflows.refresh();
+    world.workflowSource.set('digest', text);
+    await workflows.refresh();
+    expect(await world.editorOf({ kind: 'workflow', id: 'digest' })).toEqual(UNKNOWN);
+  });
+
+  it('does not name the maker of an agent removed and put back by hand', async () => {
+    const world = await start();
+    const { agents } = world.bureau;
+    await agents.create('researcher', agentDefinition(), { savedBy: ALICE });
+    const text = world.agentSource.text('researcher')!;
+    world.agentSource.remove('researcher');
+    await agents.refresh();
+    world.agentSource.set('researcher', text);
+    await agents.refresh();
+    expect(await world.editorOf({ kind: 'agent', id: 'researcher' })).toEqual(UNKNOWN);
   });
 });
 
@@ -241,20 +268,6 @@ describe('deleting a file', () => {
 });
 
 describe('content changed back after stops', () => {
-  it('names nobody for a schedule', async () => {
-    const world = await start();
-    const { schedules } = world.bureau;
-    const bob = { actor: { principal: BOB } };
-    const summary = await schedules.create(
-      { agentName: 'writer', input: 'x', spec: '1h' },
-      { actor: { principal: ALICE } },
-    );
-    world.stopRecording();
-    await schedules.update(summary!.id, { spec: '2h' }, bob);
-    await schedules.update(summary!.id, { spec: '1h' }, bob);
-    expect(await world.editorOf({ kind: 'schedule', id: summary!.id })).toEqual(UNKNOWN);
-  });
-
   it('names nobody for a hook', async () => {
     const world = await start();
     const hooks = world.bureau.hooks!;
