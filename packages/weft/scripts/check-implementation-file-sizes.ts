@@ -255,14 +255,6 @@ export const CLASSIFIED_OVERSIZED_IMPLEMENTATION_FILES = [
       'parameters on every call.',
   },
   {
-    path: 'src/core/engine/lifecycle/prepare-and-launch.ts',
-    classification: 'justified-exception',
-    rationale:
-      'COR-75s two-phase prepare()/launch() surface is deliberately one file so it stays visibly ' +
-      'derived from startWorkflow()s existing commit/begin boundary rather than reimplementing ' +
-      'admission, reservation, and ownership semantics separately.',
-  },
-  {
     path: 'src/core/engine/lifecycle/start.ts',
     classification: 'justified-exception',
     rationale:
