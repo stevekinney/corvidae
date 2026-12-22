@@ -398,6 +398,34 @@ describe('the exported boundary', () => {
       'invalid-input',
       reserving({ requestId: 'q'.repeat(1025), transitionId: 1 }),
     ],
+    // Each of these characters is two UTF-16 code units and one code point.
+    ['512 wide characters', 'applied', reserving({ requestId: '😀'.repeat(512) })],
+    ['513 wide characters', 'size-limit-exceeded', reserving({ requestId: '😀'.repeat(513) })],
+    ['the longest binding key', 'applied', reserving({ binding: { ['k'.repeat(1024)]: 'value' } })],
+    [
+      'a longer binding key',
+      'size-limit-exceeded',
+      reserving({ binding: { ['k'.repeat(1025)]: 'value' } }),
+    ],
+    [
+      'a longer binding key whose value is no text',
+      'invalid-input',
+      reserving({ binding: { ['k'.repeat(1025)]: 1 } }),
+    ],
+    ['an empty binding key', 'invalid-input', reserving({ binding: { '': 'value' } })],
+    ['a long negative amount', 'invalid-amount', reserving({ amount: `-${'1'.repeat(38)}` })],
+    ['a long padded amount', 'invalid-amount', reserving({ amount: '0'.repeat(39) })],
+    ['a long amount that is no number', 'invalid-amount', reserving({ amount: 'x'.repeat(39) })],
+    [
+      'a longer identifier beside a malformed amount',
+      'invalid-amount',
+      reserving({ requestId: 'q'.repeat(1025), amount: '-1' }),
+    ],
+    [
+      'a longer limit beside a malformed amount',
+      'invalid-amount',
+      { ...reserving({ amount: '-1' }), limit: '1'.repeat(39) },
+    ],
     [
       'a revision that could not be incremented exactly',
       'size-limit-exceeded',

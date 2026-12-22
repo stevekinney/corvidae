@@ -26,8 +26,8 @@ import {
   evidenceSchema,
   inputAmountProblem,
   inputSchema,
+  isOnlyOversized,
   MAXIMUM_ACCOUNTING_AMOUNT,
-  shapeRefusal,
 } from './accounting-schemas.ts';
 
 export {
@@ -376,7 +376,13 @@ export function applyReservationTransition(
   const copy = copyAccountingData(input);
   if (!verdict.success || copy === undefined) return refused('invalid-input', 'none');
   const parsed = inputSchema.safeParse(copy.value);
-  if (!parsed.success) return refused(shapeRefusal(parsed.error), 'none');
+  if (!parsed.success) {
+    if (!isOnlyOversized(parsed.error)) return refused('invalid-input', 'none');
+    // Every value has its declared type here, so a malformed amount can still be named first.
+    const oversized = copy.value as AccountingInput;
+    const reason = inputAmountProblem(oversized) ?? 'size-limit-exceeded';
+    return refused(reason, requiredReceipt(oversized.command));
+  }
   const problem = inputAmountProblem(parsed.data);
   return problem === undefined
     ? decide({ ...parsed.data, evidence: verdict.data })

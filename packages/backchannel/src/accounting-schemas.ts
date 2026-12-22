@@ -16,7 +16,9 @@ const MAXIMUM_BINDINGS = 16;
 const CANONICAL_AMOUNT = /^(?:0|[1-9][0-9]*)$/;
 const PAST_LIMIT = 'past-limit';
 
-const identifier = z.string().min(1).max(MAXIMUM_TEXT);
+// Counted in UTF-16 code units, where `z.string().max` counts code points.
+const fitsText = (value: string): boolean => value.length <= MAXIMUM_TEXT;
+const identifier = z.string().min(1).refine(fitsText, { message: PAST_LIMIT });
 // An amount is any string here. `amountProblem` judges it, so a bad one has its own reason.
 const amount = z.string();
 const revision = z
@@ -44,8 +46,15 @@ const commandSchema = z.discriminatedUnion('action', [
     amount,
     unit: unitSchema,
     binding: z
-      .record(identifier, identifier)
-      .refine((value) => Object.keys(value).length <= MAXIMUM_BINDINGS, { message: PAST_LIMIT })
+      // A key's length is judged on the record: a refused key hides its value from the check.
+      .record(z.string().min(1), identifier)
+      .refine(
+        (value) => {
+          const keys = Object.keys(value);
+          return keys.length <= MAXIMUM_BINDINGS && keys.every(fitsText);
+        },
+        { message: PAST_LIMIT },
+      )
       .optional(),
     override: z
       .strictObject({ actor: identifier, reason: identifier, evidenceRef: identifier })
@@ -137,20 +146,12 @@ export type AccountingInput = z.infer<typeof inputSchema>;
  */
 export type AccountingEvidence = z.infer<typeof evidenceSchema>;
 
-/** A size limit is its own answer, so a caller can tell an oversized value from a malformed one. */
-export function shapeRefusal(error: z.ZodError): 'invalid-input' | 'size-limit-exceeded' {
-  const onlySize = error.issues.every(
+/** Whether every value has its declared type and some are only past a size limit. */
+export function isOnlyOversized(error: z.ZodError): boolean {
+  return error.issues.every(
     (issue) =>
       issue.code === 'too_big' || (issue.code === 'custom' && issue.message === PAST_LIMIT),
   );
-  return onlySize ? 'size-limit-exceeded' : 'invalid-input';
-}
-
-/** Why one amount string cannot be used, checked before any of it reaches `BigInt`. */
-function amountProblem(value: string): 'invalid-amount' | 'size-limit-exceeded' | undefined {
-  // Length first, so an enormous string costs neither a pattern match nor a conversion.
-  if (value.length > MAXIMUM_ACCOUNTING_AMOUNT.length) return 'size-limit-exceeded';
-  return CANONICAL_AMOUNT.test(value) ? undefined : 'invalid-amount';
 }
 
 function commandAmounts(command: AccountingCommand): string[] {
@@ -166,7 +167,10 @@ function receiptAmounts(receipt: AccountingReceipt | null): string[] {
   return [...decided, ...commandAmounts(receipt.command)];
 }
 
-/** The first problem among the amounts the input states, including the balance's total. */
+/**
+ * Why the amounts the input states cannot be used, judged before any of them reaches `BigInt`. A
+ * malformed one is named ahead of an oversized one. The balance's total is judged last.
+ */
 export function inputAmountProblem(
   input: AccountingInput,
 ): 'invalid-amount' | 'size-limit-exceeded' | undefined {
@@ -180,9 +184,9 @@ export function inputAmountProblem(
     ...commandAmounts(input.command),
     ...receiptAmounts(input.priorReceipt),
   ];
-  for (const value of values) {
-    const problem = amountProblem(value);
-    if (problem !== undefined) return problem;
+  if (!values.every((value) => CANONICAL_AMOUNT.test(value))) return 'invalid-amount';
+  if (values.some((value) => value.length > MAXIMUM_ACCOUNTING_AMOUNT.length)) {
+    return 'size-limit-exceeded';
   }
   const total = BigInt(balance.held) + BigInt(balance.debited);
   return total > BigInt(MAXIMUM_ACCOUNTING_AMOUNT) ? 'size-limit-exceeded' : undefined;

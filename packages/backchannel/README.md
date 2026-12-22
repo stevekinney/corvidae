@@ -82,7 +82,7 @@ The size limits are:
 | `binding` entries | 16 |
 | `expectedRevision` and a reservation's `revision` | `Number.MAX_SAFE_INTEGER - 1` |
 
-A value past one is refused as `size-limit-exceeded`, apart from malformed input. A ledger that holds older rows past a limit must keep its own path for them.
+A value past one is refused as `size-limit-exceeded`. Input that is also malformed is refused as `invalid-input` or `invalid-amount` instead. A ledger that holds older rows past a limit must keep its own path for them.
 
 The `policy` has no default. Under `terminal-release`, settled and released are final, so usage that arrives after a release is refused. `late-settlement` also lets a verified `settle` apply to a released reservation: it charges once, sets `late` and leaves the held total unchanged. `reservationOverrun` is how far a charge passes the reservation's amount, including a late one.
 
