@@ -857,7 +857,56 @@ try {
     await $`node ${semanticVerificationFile}`.cwd(consumer);
     await $`bun ${semanticVerificationFile}`.cwd(consumer);
 
-    for (const browserSpecifier of [packageName, packageName + '/client', semanticSpecifier]) {
+    const workerSpecifier = packageName + '/worker-contracts';
+    const workerVerificationFile = join(consumer, 'verify-worker-pairing.mjs');
+    await Bun.write(
+      workerVerificationFile,
+      `
+      import { deepStrictEqual, ok, strictEqual } from 'node:assert';
+      import { readFile } from 'node:fs/promises';
+      import {
+        authorizeWorkerPairing,
+        decideWorkerPairing,
+        observeWorkerPairing,
+        parseWorkerPairingCommand,
+        WorkerPairingStatusSchema,
+      } from ${JSON.stringify(workerSpecifier)};
+
+      const packageDirectory = new URL('./node_modules/' + ${JSON.stringify(packageName)} + '/', import.meta.url);
+      const fixturePath = 'src/__fixtures__/worker-pairing-v1.json';
+      const readme = await readFile(new URL('README.md', packageDirectory), 'utf8');
+      ok(readme.includes('](' + fixturePath + ')'), 'Missing installed README link to pairing fixture');
+      const commands = JSON.parse(await readFile(new URL(fixturePath, packageDirectory), 'utf8'));
+      for (const command of Object.values(commands)) {
+        deepStrictEqual(parseWorkerPairingCommand(command), { ok: true, value: command });
+      }
+      const { scopeId, installationId, origin, attemptId } = commands.start;
+      const owner = { kind: 'owner', scopeId, installationId, origin, attemptId, ownerId: '10000000-0000-4000-8000-000000000004' };
+      const machine = { ...owner, kind: 'machine', keyId: '10000000-0000-4000-8000-000000000005' };
+      const now = 1_700_000_000_000;
+      const pending = decideWorkerPairing(undefined, commands.start, machine, now);
+      ok(pending.ok);
+      const confirmed = decideWorkerPairing(pending.record, commands.confirm, owner, now);
+      ok(confirmed.ok);
+      const active = decideWorkerPairing(confirmed.record, commands.claim, machine, now);
+      ok(active.ok);
+      strictEqual(authorizeWorkerPairing(active.record, machine, 1), true);
+      strictEqual(authorizeWorkerPairing(active.record, machine, 2), false);
+      strictEqual(decideWorkerPairing(active.record, commands.claim, machine, now).ok, false);
+      const status = WorkerPairingStatusSchema.parse(observeWorkerPairing(active.record, machine));
+      strictEqual(status.state, 'active');
+      strictEqual('keyId' in status, false);
+    `,
+    );
+    await $`node ${workerVerificationFile}`.cwd(consumer);
+    await $`bun ${workerVerificationFile}`.cwd(consumer);
+
+    for (const browserSpecifier of [
+      packageName,
+      packageName + '/client',
+      semanticSpecifier,
+      workerSpecifier,
+    ]) {
       const browserEntry = join(consumer, 'browser.js');
       await Bun.write(browserEntry, `export * from ${JSON.stringify(browserSpecifier)};`);
       const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
