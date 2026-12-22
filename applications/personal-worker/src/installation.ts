@@ -58,6 +58,11 @@ export function selectHome(
   return { kind: 'default', root: resolve(currentDirectory, userHome, '.corvidae', 'worker') };
 }
 
+/**
+ * The exact bytes of a version 1 `installation.json`.
+ *
+ * @internal Exported for the golden-fixture test.
+ */
 export function serializeInstallation(installation: Installation): string {
   const { version, installationId, createdAt, home } = installation;
   return `${JSON.stringify({ version, installationId, createdAt, home }, null, 2)}\n`;
@@ -71,7 +76,11 @@ function isCanonicalInstant(value: string): boolean {
   return !Number.isNaN(time) && new Date(time).toISOString() === value;
 }
 
-/** Reads a version 1 record, refusing anything else. Only the file's own fields are read. */
+/**
+ * Reads a version 1 record, refusing anything else. Only the file's own fields are read.
+ *
+ * @internal Exported for the golden-fixture test.
+ */
 export function parseInstallation(path: string, text: string): Installation {
   const invalid = (reason: string) =>
     new CommandFailure(`${path} ${reason}. It was left as it is.`);

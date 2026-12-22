@@ -26,6 +26,8 @@ type WorkerTransport = (request: Request) => Promise<Response>;
 /**
  * A command added to the foundation, such as login, connection setup, foreground start or
  * diagnostics. It runs against an existing installation and takes no arguments beyond `--home`.
+ *
+ * @internal No shipped command uses it yet; the tests do.
  */
 export type CommandExtension = {
   readonly name: string;
@@ -50,7 +52,11 @@ export type CommandLineDependencies = {
   readonly guard?: GuardOptions & InitializeOptions;
 };
 
-/** `status --json`. `version` is the format of this object. */
+/**
+ * `status --json`. `version` is the format of this object.
+ *
+ * @internal Exported so tests take the shape from here.
+ */
 export type StatusReport = {
   readonly version: 1;
   readonly installationId: string;

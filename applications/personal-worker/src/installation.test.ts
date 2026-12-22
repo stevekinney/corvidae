@@ -52,6 +52,7 @@ describe('installation.json', () => {
   const refused: readonly [string, string, string][] = [
     ['text that is not JSON', 'SECRET-MARKER {', 'is not valid JSON'],
     ['a list', '[]', 'is not a JSON object'],
+    ['a null', 'null', 'is not a JSON object'],
     ['a newer version', JSON.stringify({ ...golden, version: 2, added: true }), 'newer version'],
     ['version zero', JSON.stringify({ ...golden, version: 0 }), 'not a valid version 1'],
     ['an unknown field', JSON.stringify({ ...golden, token: 'x' }), 'not a valid version 1'],

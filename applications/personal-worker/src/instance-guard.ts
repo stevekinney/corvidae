@@ -9,7 +9,11 @@ import { linkSync, renameSync, unlinkSync } from 'node:fs';
 import { CommandFailure, errorCode } from './failure.ts';
 import { publishExclusively, readPrivateFile } from './private-file.ts';
 
-/** How the guard asks about processes. Tests supply their own. */
+/**
+ * How the guard asks about processes. Tests supply their own.
+ *
+ * @internal
+ */
 export type ProcessTable = {
   readonly isAlive: (processIdentifier: number) => boolean;
   /** The process's start time, or `undefined` when it cannot be read. */
@@ -22,6 +26,11 @@ export type GuardOptions = {
   readonly beforeRemove?: () => void | Promise<void>;
 };
 
+/**
+ * What `instance.lock` holds.
+ *
+ * @internal Exported so tests take the shape from here.
+ */
 export type GuardRecord = {
   readonly version: 1;
   readonly pid: number;

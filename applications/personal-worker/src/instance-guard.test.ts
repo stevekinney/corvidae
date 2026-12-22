@@ -126,6 +126,16 @@ describe('instance guard', () => {
     expect(readFileSync(path, 'utf8')).toBe(record());
   });
 
+  test('takes no guard when its own start cannot be read', async () => {
+    const path = lockPath();
+    const blind = { isAlive: () => true, startTime: () => undefined };
+
+    expect(await throwingRejectionOf(acquireGuard(path, { processTable: blind }))).toThrow(
+      'Cannot read when this process started',
+    );
+    expect(readdirSync(join(path, '..'))).toEqual([]);
+  });
+
   test('calls stale a holder that exits while its start is being read', async () => {
     const path = lockPath();
     writeFileSync(path, record());
@@ -209,7 +219,7 @@ describe('instance guard', () => {
     ['a missing field', '{"version":1,"pid":1,"token":"t"}'],
     ['a newer version', record().replace('"version":1', '"version":2')],
     ['an unknown field', record().replace('{', '{"added":true,')],
-    ['no object', '7'],
+    ['a null', 'null'],
     ['a zero process identifier', record({ pid: 0 })],
     ['a fractional process identifier', record({ pid: 1.5 })],
     ['an empty start time', record({ startedAt: '' })],

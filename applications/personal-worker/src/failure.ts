@@ -14,8 +14,9 @@ export const exitCodes = {
 export type ExitCode = (typeof exitCodes)[keyof typeof exitCodes];
 
 /**
- * A refusal the command reports. Its message is written to standard error, so it names paths and
- * reasons and never file contents, environment values or argument values.
+ * A refusal the command reports. Its message is written to standard error. It may name paths,
+ * including a home given by `--home` or `CORVIDAE_WORKER_HOME`, and reasons; it never quotes a
+ * file's contents or repeats an unrecognized argument.
  */
 export class CommandFailure extends Error {
   readonly exitCode: ExitCode;
