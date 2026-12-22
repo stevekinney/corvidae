@@ -6,6 +6,7 @@
  *
  * @module access-assertion
  */
+import { createPublicKey, verify as verifySignature, type KeyObject } from 'node:crypto';
 
 /** How long a fetched key set is trusted before it is fetched again. */
 export const ACCESS_KEYS_MAXIMUM_AGE_MILLISECONDS = 60 * 60 * 1000;
@@ -59,7 +60,7 @@ export type AccessKeysFetch = (url: string, init: RequestInit) => Promise<Respon
 
 /** What looking a key up found: the key, no such key, or no current key set to look in. */
 export type AccessKeyLookup =
-  | { readonly outcome: 'found'; readonly key: CryptoKey }
+  | { readonly outcome: 'found'; readonly key: KeyObject }
   | { readonly outcome: 'unknown' }
   | { readonly outcome: 'unavailable' };
 
@@ -79,10 +80,10 @@ function own(value: Record<string, unknown>, name: string): unknown {
   return Object.hasOwn(value, name) ? value[name] : undefined;
 }
 
-async function importKeySet(document: unknown): Promise<ReadonlyMap<string, CryptoKey>> {
+function importKeySet(document: unknown): ReadonlyMap<string, KeyObject> {
   const listed = isRecord(document) ? own(document, 'keys') : undefined;
   if (!Array.isArray(listed) || listed.length > MAXIMUM_KEYS) throw new Error('Not a key set.');
-  const keys = new Map<string, CryptoKey>();
+  const keys = new Map<string, KeyObject>();
   for (const entry of listed) {
     if (!isRecord(entry)) throw new Error('Not a key.');
     const identifier = own(entry, 'kid');
@@ -107,13 +108,7 @@ async function importKeySet(document: unknown): Promise<ReadonlyMap<string, Cryp
       throw new Error('Not a usable key.');
     keys.set(
       identifier,
-      await crypto.subtle.importKey(
-        'jwk',
-        { kty: 'RSA', n: modulus, e: exponent },
-        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
-        false,
-        ['verify'],
-      ),
+      createPublicKey({ key: { kty: 'RSA', n: modulus, e: exponent }, format: 'jwk' }),
     );
   }
   if (keys.size === 0) throw new Error('No usable key.');
@@ -136,7 +131,7 @@ export function createAccessSigningKeys(options: {
   const address = `${accessIssuer(options.team)}/cdn-cgi/access/certs`;
   const send: AccessKeysFetch = options.fetch ?? ((url, init) => fetch(url, init));
   const { now } = options;
-  let held: { readonly keys: ReadonlyMap<string, CryptoKey>; readonly fetchedAt: number } | null =
+  let held: { readonly keys: ReadonlyMap<string, KeyObject>; readonly fetchedAt: number } | null =
     null;
   let attemptedAt: number | undefined;
   let pending: Promise<boolean> | undefined;
@@ -154,7 +149,7 @@ export function createAccessSigningKeys(options: {
         signal: AbortSignal.timeout(ACCESS_KEYS_FETCH_TIMEOUT_MILLISECONDS),
       });
       if (response.status !== 200) throw new Error('The key set was not served.');
-      held = { keys: await importKeySet(await response.json()), fetchedAt: now() };
+      held = { keys: importKeySet(await response.json()), fetchedAt: now() };
       return true;
     } catch {
       options.warn?.('The Cloudflare Access signing keys could not be fetched.');
@@ -276,11 +271,11 @@ export async function verifyAccessAssertion(
   const found = await expected.keys.find(identifier);
   if (found.outcome === 'unavailable') return { outcome: 'unavailable' };
   if (found.outcome === 'unknown') return INVALID;
-  const verified = await crypto.subtle.verify(
-    'RSASSA-PKCS1-v1_5',
+  const verified = verifySignature(
+    'RSA-SHA256',
+    Buffer.from(`${encodedHeader}.${encodedPayload}`),
     found.key,
     Buffer.from(encodedSignature, 'base64url'),
-    new TextEncoder().encode(`${encodedHeader}.${encodedPayload}`),
   );
   if (!verified) return INVALID;
   return claimsOf(payload, {
