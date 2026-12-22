@@ -93,6 +93,7 @@ Arrows run from consumer to provider. Every manifest edge appears below, includi
 | `@lostgradient/worker-host` | `@lostgradient/backchannel`, `@lostgradient/storage` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/backchannel-svelte` | `@lostgradient/backchannel` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/model-connection-picker` | `@lostgradient/cinder`, `@lostgradient/model-connections` | `@lostgradient/component-tooling`, `@lostgradient/testing`, `@lostgradient/typescript` |
+| `@lostgradient/host-eligibility` | `@lostgradient/chatgpt-sign-in`, `@lostgradient/model-connections` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/mcp` | `@lostgradient/storage`, `@lostgradient/storage-postgres` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/weft` | `@lostgradient/backchannel` | `@lostgradient/typescript` |
 | Repository root | None | `@lostgradient/chat`, `@lostgradient/cinder`, `conversationalist`, `@lostgradient/editor`, `@lostgradient/testing`, `@lostgradient/typescript` |

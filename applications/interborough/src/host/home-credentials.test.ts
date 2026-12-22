@@ -4,6 +4,7 @@
  * secret, makes no second record or connection, and completes when it is tried again.
  */
 import { importEncryptionKey } from '@lostgradient/cryptography';
+import { createCredentialEligibilityStore } from '@lostgradient/host-eligibility';
 import { credentialSecretName } from '@lostgradient/model-connections/credential-store';
 import { signInBindingOf } from '@lostgradient/model-connections/sign-in-store';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
@@ -12,7 +13,6 @@ import { describe, expect, test } from 'bun:test';
 import { CHATGPT_CONNECTION_ID } from './chatgpt-plan.ts';
 import { TEST_OWNER } from './home-credentials.test-support.ts';
 import { createHomeCredentials } from './home-credentials.ts';
-import { createCredentialEligibilityStore } from './host-eligibility.ts';
 import {
   ACCOUNT,
   HOME_KEY,

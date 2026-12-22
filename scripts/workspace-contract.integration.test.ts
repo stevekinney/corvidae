@@ -252,6 +252,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/lifecycle',
   '@lostgradient/model-connections',
   '@lostgradient/model-connection-picker',
+  '@lostgradient/host-eligibility',
   '@lostgradient/bungalow',
   '@lostgradient/bureau',
   '@lostgradient/bureau-sdk',

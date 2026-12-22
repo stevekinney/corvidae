@@ -160,6 +160,12 @@ import {
 import type { SkillCatalogChange } from '@lostgradient/bureau/skills';
 import { sha256HexSync } from '@lostgradient/cryptography';
 import {
+  chatgptEligibility,
+  createCredentialEligibilityStore,
+  installationEnvironment,
+  workloadOfRun,
+} from '@lostgradient/host-eligibility';
+import {
   type GenerateFunction,
   type RuntimeServices,
   type Validator,
@@ -198,7 +204,6 @@ import {
 } from './api-key-settings.ts';
 import { apiRoutes, localApiPrincipal, type ApiPrincipal } from './api-routes.ts';
 import { publishedBrowserBuildDirectory } from './build-info.ts';
-import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import {
   CHATGPT_CONNECTION_ID,
   createChatgptPlan,
@@ -238,11 +243,6 @@ import {
 import { createHomeCredentials, PLAN_CONNECTION_SOURCE } from './home-credentials.ts';
 import { hookOptionsFor } from './hook-options.ts';
 import { buildDiagnostics, providerDiagnostics, type HostDiagnostics } from './host-diagnostics.ts';
-import {
-  createCredentialEligibilityStore,
-  installationEnvironment,
-  workloadOfRun,
-} from './host-eligibility.ts';
 import { createHostEvents } from './host-events.ts';
 import { HOST_STATUS_ROUTE, type HostStatus } from './host-status.ts';
 import { hostStorageReport, hostStorageSummary } from './host-storage.ts';

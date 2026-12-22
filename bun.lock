@@ -58,6 +58,7 @@
         "@lostgradient/editor": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
         "@lostgradient/hoard": "workspace:*",
+        "@lostgradient/host-eligibility": "workspace:*",
         "@lostgradient/interborough-plugin": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
         "@lostgradient/mcp": "workspace:*",
@@ -5503,6 +5504,20 @@
         "typescript": "catalog:",
       },
     },
+    "packages/host-eligibility": {
+      "name": "@lostgradient/host-eligibility",
+      "dependencies": {
+        "@lostgradient/chatgpt-sign-in": "workspace:*",
+        "@lostgradient/model-connections": "workspace:*",
+      },
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/interborough-plugin": {
       "name": "@lostgradient/interborough-plugin",
       "dependencies": {
@@ -7085,6 +7100,8 @@
     "@lostgradient/hero": ["@lostgradient/hero@workspace:components/hero"],
 
     "@lostgradient/hoard": ["@lostgradient/hoard@workspace:packages/hoard"],
+
+    "@lostgradient/host-eligibility": ["@lostgradient/host-eligibility@workspace:packages/host-eligibility"],
 
     "@lostgradient/hover-card": ["@lostgradient/hover-card@workspace:components/hover-card"],
 

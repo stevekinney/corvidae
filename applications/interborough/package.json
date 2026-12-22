@@ -28,6 +28,7 @@
     "@lostgradient/bureau": "workspace:*",
     "@lostgradient/bureau-sdk": "workspace:*",
     "@lostgradient/hoard": "workspace:*",
+    "@lostgradient/host-eligibility": "workspace:*",
     "@lostgradient/chat": "workspace:*",
     "@lostgradient/chatgpt-sign-in": "workspace:*",
     "@lostgradient/codex-app-server": "workspace:*",
