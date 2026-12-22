@@ -259,3 +259,63 @@ Use UUIDs assigned by the host for scope, installation, owner and credential han
 An adapter can use the Credentials service to verify the dedicated machine identity, then compare the verified key with the current binding and generation using `authorizeWorkerPairing`. On an authenticated management request, obtain current standing and the binding in a transaction, call `decideWorkerPairing`, and persist the decision and associated registration or credential change before committing. For stores using conditional writes, `applyWorkerPairing` passes the read revision and optional exclusive expiry to the commit callback. That callback rechecks current authority, revision and expiry atomically with the write. Use current primary reads. A package-level success is returned only after the callback confirms the write.
 
 The host should collapse refusals for untrusted callers to a generic status to prevent attempt enumeration. The portable layer uses `invalid` for invalid metadata, `denied` for mismatched authority, `expired` for deadline, `state` for incorrect phase, `generation` for a stale or exhausted generation, `conflict` for a failed conditional commit, and `unavailable` when the result of storage is unknown. After a lost response, the same machine can use `observeWorkerPairing` with freshly verified proof to read the committed phase. An active reply references the existing binding. It does not issue another credential. If the binding is pending or the proof cannot be recovered, follow the host's expiry and re-enrollment flow.
+
+## Conformance
+
+`@lostgradient/backchannel/worker-testing` runs the rules above against a host you supply. It imports `zod` and its sibling modules only, so a Node or Bun consumer needs no engine, database or test runner for it. A passing run shows that your host answers these calls correctly. It does not prove your engine integration, your proof of possession or your deployment.
+
+### Plugging in a host
+
+Implement `WorkerConformanceSubject` over your host and control plane, and return a fresh one for each scenario. `runWorkerConformance` never throws for a failing subject. It returns one result per scenario, so assert on the results with whatever runner you use.
+
+```ts
+import {
+  runWorkerConformance,
+  type WorkerConformanceEnvironment,
+  type WorkerConformanceSubject,
+} from '@lostgradient/backchannel/worker-testing';
+
+export async function conformanceFailures(
+  createSubject: (environment: WorkerConformanceEnvironment) => WorkerConformanceSubject,
+) {
+  const results = await runWorkerConformance(createSubject, {
+    signal: AbortSignal.timeout(60_000),
+  });
+  return results.filter((result) => !result.passed);
+}
+```
+
+The environment carries what your subject must be provisioned with:
+
+- `now` is the only clock to read. Scenarios move it, and never sleep.
+- `installations` are two installations in separate scopes. Each owner is the only principal for its installation, may run `sendEmail` there and has local permission enabled. Registrations echo the installation's `bindingId`.
+- `heartbeatPolicy` is the policy to assign to every registration.
+- `adapterFor` returns the `WorkerEngineAdapter` to dispatch to. Ask its `admit`, read authority again once it answers and only then call `start`, as `dispatchWorkerActivity` does. Every `start` is counted as an effect.
+
+`pair` and `register` receive what you would parse from the wire, so parse it with the production parsers. Each caller has a verified `authority` and a made-up secret `proof`. `publicRecord` returns the summaries, errors and activity traces your host shows. Summaries must name each installation, errors must hold something after a refusal and traces must name each dispatched operation. The kit reads them, every answer and every rejection for the secrets it planted, and reads summaries for the credential handle.
+
+### Hangs
+
+The kit keeps no deadline of its own. A call that never settles is reported, by the name of the step that made it, only when the `signal` you pass aborts. Without a signal, your test runner's limit is the only one, and it cannot name the step.
+
+### Scenarios
+
+`workerConformanceScenarios` lists each scenario's name, expected final state, effect count and safe refusal. An effect is one call to the engine's `start`.
+
+| Scenario | Effects | Expected final state | Safe refusal |
+| --- | --- | --- | --- |
+| `pairing-once` | 1 | One active binding at pairing generation 1 | A repeated claim or start is not ok and changes nothing |
+| `simultaneous-claims` | 1 | One identity holds the active binding | The other identity is not ok, sees no status and cannot register |
+| `session-replacement` | 1 | The replacement is live at the next generation | Old-generation heartbeats are rejected and its dispatch is `changed` |
+| `stale-heartbeat` | 1 | The Worker is live again after a newer heartbeat | A replay is `stale_sequence`, and past the freshness window dispatch is `offline` |
+| `lost-response` | 1 | The lost claim is active and the retried registration is live | A retried claim is `state` and a retransmitted heartbeat is `stale_sequence` |
+| `transient-disconnection` | 1 | The same generation resumes with its sequence | Past the freshness window dispatch is `offline` |
+| `exact-reconnection-identity` | 1 | Only the live Worker echoing the live generation resumed | Dispatch to a replaced generation is `changed` |
+| `revocation-during-admission` | 0 | The binding is revoked and nothing started | Dispatch is `revoked`, and registration and heartbeat are rejected |
+| `revocation-during-execution` | 1 | The binding is revoked while one attempt had started | The running attempt reads its authority as `revoked` |
+| `cross-principal-refusal` | 1 | The first installation is untouched by the second owner and machine | Another principal dispatches as `revoked`, `grant_principal_mismatch` |
+| `redaction` | 1 | Summaries, errors and traces describe the work and hold no planted secret | Malformed and secret-shaped input is refused without being echoed |
+
+A lost dispatch response has no scenario, because the contract owns no queue, lease or retry and so requires no idempotent redelivery.
+
+`workerConformanceVectors` holds one sample payload of each kind the scenarios send or receive. Each passes its production parser.
