@@ -42,6 +42,7 @@ type ComponentPage = {
     theme: 'light';
     viewport: Viewport;
     fixtureName: string;
+    hasTouch?: boolean;
   }): Promise<Page>;
 };
 
@@ -55,6 +56,51 @@ async function openFixture(componentPage: ComponentPage): Promise<Page> {
   await expect(page.locator('.markdown-editor-wrapper[data-ready="true"]')).toHaveCount(9);
   return page;
 }
+
+/** Every state at rest, with a Textarea in each of them below the fold to compare against. */
+async function openStates(componentPage: ComponentPage, hasTouch = false): Promise<Page> {
+  const page = await componentPage.open({
+    entry,
+    theme: 'light',
+    viewport: VIEWPORT,
+    fixtureName: 'states',
+    hasTouch,
+  });
+  await expect(page.locator('.markdown-editor-wrapper[data-ready="true"]')).toHaveCount(5);
+  await expect(page.locator('#state-required-required-error')).not.toBeEmpty();
+  return page;
+}
+
+/** The frame a field draws around its toolbar and surface. */
+const frame = (page: Page, id: string) => page.locator(`.markdown-editor-wrapper:has(#${id})`);
+
+/** What a field's box looks like, as the browser computes it. */
+const FRAME_PROPERTIES = [
+  'border-top-color',
+  'border-top-style',
+  'border-top-width',
+  'border-top-left-radius',
+  'background-color',
+  'box-shadow',
+] as const;
+
+const computed = (page: Page, selector: string, properties: readonly string[]) =>
+  page.locator(selector).evaluate((element, names) => {
+    const style = getComputedStyle(element);
+    return Object.fromEntries(names.map((name) => [name, style.getPropertyValue(name)]));
+  }, properties);
+
+/** The surface's height, and the height its `lines` of text plus its padding would take. */
+const heightInLines = (page: Page, id: string, lines: number) =>
+  page.locator(`#${id}`).evaluate((element, count) => {
+    const content = getComputedStyle(element.querySelector('.ProseMirror')!);
+    const padding =
+      Number.parseFloat(content.paddingTop) + Number.parseFloat(content.paddingBottom);
+    return {
+      height: element.getBoundingClientRect().height,
+      lines: count * Number.parseFloat(getComputedStyle(element).lineHeight) + padding,
+    };
+  }, lines);
 
 const surface = (page: Page, id: string) => page.locator(`#${id} .ProseMirror`);
 
@@ -86,39 +132,147 @@ async function boldThenRead(page: Page, id: string, form: string): Promise<strin
 }
 
 for (const width of [320, 240]) {
-  test(`the control row and editor fit ${width}px without horizontal overflow`, async ({
+  test(`the label row and editor fit ${width}px without horizontal overflow`, async ({
     componentPage,
   }) => {
     const page = await openFixture(componentPage);
     const metrics = await page.locator(`.fixture-markdown-field-${width}`).evaluate((container) => {
-      const field = container.querySelector('.cinder-markdown-field')!;
-      const bar = field.querySelector('.cinder-markdown-field__bar')!;
-      const editor = field.querySelector('.markdown-editor-wrapper')!;
-      const probe = document.createElement('span');
-      probe.style.display = 'block';
-      probe.style.blockSize = 'var(--cinder-space-2)';
-      container.append(probe);
-      const gap = probe.getBoundingClientRect().height;
-      probe.remove();
+      const row = container.querySelector('.cinder-form-field__label-row')!;
+      const label = row.firstElementChild!.getBoundingClientRect();
+      const toggle = row.querySelector('button')!.getBoundingClientRect();
+      const editor = container.querySelector('.markdown-editor-wrapper')!;
       const box = container.getBoundingClientRect();
       return {
         width: box.width,
-        gap,
-        between: editor.getBoundingClientRect().top - bar.getBoundingClientRect().bottom,
+        sameRow: label.top < toggle.bottom && toggle.top < label.bottom,
         overflow: container.scrollWidth - container.clientWidth,
-        right: Math.max(
-          ...Array.from(bar.querySelectorAll('button'), (b) => b.getBoundingClientRect().right),
-          editor.getBoundingClientRect().right,
-        ),
+        right: Math.max(toggle.right, editor.getBoundingClientRect().right),
         containerRight: box.right,
       };
     });
     expect(metrics.width).toBeCloseTo(width, 0);
-    expect(Math.abs(metrics.between - metrics.gap)).toBeLessThanOrEqual(TOLERANCE);
+    expect(metrics.sameRow).toBe(true);
     expect(metrics.overflow).toBeLessThanOrEqual(0);
     expect(metrics.right).toBeLessThanOrEqual(metrics.containerRight + TOLERANCE);
   });
 }
+
+test('Bold and Italic stay in a narrow toolbar while the rest of their group folds', async ({
+  componentPage,
+}) => {
+  const page = await openFixture(componentPage);
+  const toolbar = page.locator('.fixture-markdown-field-320').getByRole('toolbar');
+  await expect(toolbar.locator('[data-testid="toolbar-bold"]')).toBeVisible();
+  await expect(toolbar.locator('[data-testid="toolbar-italic"]')).toBeVisible();
+  await expect(toolbar.locator('[data-testid="toolbar-code"]')).toHaveCount(0);
+});
+
+test('the toggle keeps a quiet face in both states', async ({ componentPage }) => {
+  const page = await openFixture(componentPage);
+  const toggle = page
+    .locator('.fixture-markdown-field-320')
+    .getByRole('button', { name: /formatting$/ });
+  for (const pressed of ['true', 'false']) {
+    await expect(toggle).toHaveAttribute('aria-pressed', pressed);
+    await page.mouse.move(0, 0);
+    await expect(toggle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(toggle).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+    if (pressed === 'true') await toggle.click();
+  }
+});
+
+for (const [state, id] of [
+  ['rest', 'state-hidden'],
+  ['invalid', 'state-error'],
+  ['invalid', 'state-required'],
+  ['disabled', 'state-disabled'],
+  ['readonly', 'state-readonly'],
+] as const) {
+  test(`${id} draws the box a ${state} Textarea draws`, async ({ componentPage }) => {
+    const page = await openStates(componentPage);
+    const reference = await computed(page, `#reference-${state}`, FRAME_PROPERTIES);
+    for (const property of FRAME_PROPERTIES)
+      await expect(frame(page, id)).toHaveCSS(property, reference[property]!);
+  });
+}
+
+for (const [state, id] of [
+  ['rest', 'state-hidden'],
+  ['invalid', 'state-error'],
+] as const) {
+  test(`${id} draws one focus ring, the one a ${state} Textarea draws`, async ({
+    componentPage,
+  }) => {
+    const page = await openStates(componentPage);
+    await page.locator(`#reference-${state}`).focus();
+    await expect(page.locator(`#reference-${state}`)).not.toHaveCSS('box-shadow', 'none');
+    // Read it once it has finished easing in.
+    await page.waitForTimeout(SETTLED_MILLISECONDS);
+    const ring = await computed(page, `#reference-${state}`, ['box-shadow']);
+    await surface(page, id).click();
+    await expect(frame(page, id)).toHaveCSS('box-shadow', ring['box-shadow']!);
+    await expect(page.locator(`#${id}`)).toHaveCSS('box-shadow', 'none');
+  });
+}
+
+test('a focused toolbar button draws its own ring and no second one', async ({ componentPage }) => {
+  const page = await openFixture(componentPage);
+  const field = page.locator('.fixture-markdown-field-320');
+  await field.locator('[data-testid="toolbar-bold"]').focus();
+  await expect(frame(page, 'wide')).toHaveCSS('box-shadow', 'none');
+});
+
+test('the surface reads the touch floor and keeps its heading scale', async ({ componentPage }) => {
+  const sizes = async (hasTouch: boolean) => {
+    const page = await openStates(componentPage, hasTouch);
+    return page.evaluate(() => {
+      const size = (selector: string) =>
+        Number.parseFloat(getComputedStyle(document.querySelector(selector)!).fontSize);
+      return {
+        coarse: matchMedia('(pointer: coarse)').matches,
+        surface: size('#state-readonly'),
+        heading: size('#state-readonly h2'),
+        textarea: size('#reference-rest'),
+      };
+    });
+  };
+  const fine = await sizes(false);
+  const coarse = await sizes(true);
+  expect(coarse.coarse).toBe(true);
+  expect(coarse.textarea).toBe(16);
+  expect(coarse.surface).toBe(16);
+  expect(coarse.heading / coarse.surface).toBeCloseTo(fine.heading / fine.surface, 2);
+});
+
+test('rows is the least height of the surface, and content grows past it', async ({
+  componentPage,
+}) => {
+  const page = await openStates(componentPage);
+  const two = await heightInLines(page, 'state-required', 2);
+  expect(Math.abs(two.height - two.lines)).toBeLessThanOrEqual(TOLERANCE);
+  const grown = await heightInLines(page, 'state-readonly', 1);
+  expect(grown.height).toBeGreaterThan(grown.lines);
+  const empty = await openFixture(componentPage);
+  const eight = await heightInLines(empty, 'narrow', 8);
+  expect(Math.abs(eight.height - eight.lines)).toBeLessThanOrEqual(TOLERANCE);
+});
+
+test('an empty field with no placeholder shows none', async ({ componentPage }) => {
+  const page = await openFixture(componentPage);
+  const content = await page
+    .locator('#narrow .ProseMirror p')
+    .evaluate((element) => getComputedStyle(element, '::before').content);
+  expect(['""', 'none']).toContain(content);
+});
+
+test('the states page shows every state in one viewport', async ({ componentPage }) => {
+  const page = await openStates(componentPage);
+  await expect(frame(page, 'state-disabled')).toBeInViewport({ ratio: 1 });
+  await expect(frame(page, 'state-readonly')).toBeInViewport({ ratio: 1 });
+  await expect(frame(page, 'state-hidden')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#state-required-required-error')).toBeInViewport({ ratio: 1 });
+  await expect(frame(page, 'state-hidden').getByRole('toolbar')).toHaveCount(0);
+});
 
 test('the toggle hides and shows the toolbar', async ({ componentPage }) => {
   const page = await openFixture(componentPage);
@@ -137,7 +291,10 @@ test('the toggle hides and shows the toolbar', async ({ componentPage }) => {
 test('Tab goes from the toggle through the toolbar into the surface', async ({ componentPage }) => {
   const page = await openFixture(componentPage);
   await page.locator('#wide').evaluate((element) => {
-    element.closest('.cinder-markdown-field')!.querySelector('button')!.focus();
+    element
+      .closest('.cinder-markdown-field-field')!
+      .querySelector<HTMLButtonElement>('.cinder-markdown-field__toggle')!
+      .focus();
   });
   const stops: string[] = [];
   for (let press = 0; press < 3; press += 1) {

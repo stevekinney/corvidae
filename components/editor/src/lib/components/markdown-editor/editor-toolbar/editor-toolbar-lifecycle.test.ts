@@ -390,8 +390,7 @@ describe('EditorToolbar lifecycle', () => {
     for (const name of ['code', 'strikethrough'])
       setMeasuredWidth(toolbar.querySelector(`[data-testid="toolbar-${name}"]`), 28);
     const record = observedToolbar();
-    const overflows = () =>
-      toolbar.querySelector('button[aria-label="More formatting"]') !== null;
+    const overflows = () => toolbar.querySelector('button[aria-label="More formatting"]') !== null;
     // Five groups of 80, with no gap in happy-dom.
     emitResize(record, toolbar, 400);
     await tick();

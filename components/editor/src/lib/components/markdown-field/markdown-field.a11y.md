@@ -2,7 +2,7 @@
 
 ## Pattern
 
-MarkdownField is a labelled multi-line rich-text field. The editing surface is the `MarkdownEditor` ProseMirror element: a `contenteditable` with `role="textbox"` and `aria-multiline="true"`. A toggle button above it hides and shows the formatting toolbar.
+MarkdownField is a labelled multi-line rich-text field. The editing surface is the `MarkdownEditor` ProseMirror element: a `contenteditable` with `role="textbox"` and `aria-multiline="true"`. A toggle button on the label's row (on its own row inside a `FormField` or with no label) hides and shows the formatting toolbar.
 
 Purpose: Edit formatted text whose stored value is Markdown, without showing Markdown syntax.
 
@@ -19,6 +19,7 @@ When a form refuses an empty required field, a message appears under the editor 
 ## Keyboard and focus
 
 - Tab moves from the toggle button to the toolbar (a single Tab stop), then to the `MarkdownEditor` host and then into the editing surface. The host (`role="application"`, `tabindex="0"`) and the surface (`role="textbox"`) carry the same name, so the editor is two consecutive Tab stops. That is `MarkdownEditor`'s markup, shared with every host of it.
+- The focus ring is drawn around the whole frame while the surface has focus. A focused toolbar button draws its own ring, and the frame draws none.
 - The toolbar's commands and their shortcuts (bold, italic, link, list) act on the selection in the surface.
 - The toggle button is a normal button: Enter or Space hides or shows the toolbar. Hiding it while focus is on the toggle leaves focus on the toggle.
 

@@ -1,4 +1,7 @@
 <script lang="ts" module>
+  // The frame every Cinder text field draws: control edge, focus ring, invalid and disabled states.
+  import '@lostgradient/foundation/components/_input-frame.css';
+
   export type { MarkdownFieldProps } from './markdown-field.types.ts';
 </script>
 
@@ -23,6 +26,7 @@
     description,
     error,
     placeholder,
+    rows = 8,
     required,
     optional = false,
     readonly = false,
@@ -74,6 +78,10 @@
   // A contenteditable is not labelable, so a `<label for>` cannot name it: the surface is named by
   // pointing `aria-labelledby` at the label the frame (or the surrounding FormField) draws.
   const labelId = $derived(context?.labelId ?? (label ? `${field.id}-label` : undefined));
+
+  // The toggle sits on the label's row. Inside a surrounding FormField, or with no label, the
+  // frame draws no label here, so it takes a row of its own.
+  const onLabelRow = $derived(!!label && !context?.labelId);
 
   // The editor's own props accept no explicit `undefined`, so this is passed only when it is set.
   const optionalProps = $derived(
@@ -196,24 +204,28 @@
   });
 </script>
 
+{#snippet toolbarToggle()}
+  <Button
+    variant="ghost"
+    size="sm"
+    class="cinder-markdown-field__toggle"
+    aria-pressed={toolbarVisible}
+    onclick={() => (toolbarVisible = !toolbarVisible)}
+  >
+    {toolbarVisible ? 'Hide formatting' : 'Show formatting'}
+  </Button>
+{/snippet}
+
 {#snippet editorControl()}
   <div
     {...rest}
     bind:this={container}
     class={classNames('cinder-markdown-field', customClassName)}
     data-cinder-disabled={disabledHere || undefined}
+    style:--_cinder-markdown-field-rows={rows}
   >
-    {#if editable}
-      <div class="cinder-markdown-field__bar">
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-pressed={toolbarVisible}
-          onclick={() => (toolbarVisible = !toolbarVisible)}
-        >
-          {toolbarVisible ? 'Hide formatting' : 'Show formatting'}
-        </Button>
-      </div>
+    {#if editable && !onLabelRow}
+      <div class="cinder-markdown-field__bar">{@render toolbarToggle()}</div>
     {/if}
     <MarkdownEditor
       bind:this={editor}
@@ -228,6 +240,10 @@
       onReady={() => (ready = true)}
       placeholder={placeholder ?? ''}
       {...optionalProps}
+      class="cinder-_input-frame cinder-markdown-field__frame"
+      data-invalid={field.ariaInvalid || requiredMessage ? '' : undefined}
+      data-disabled={disabledHere ? '' : undefined}
+      data-field-readonly={readonly && !disabledHere ? '' : undefined}
     />
     <FormValueInput
       bind:this={formValue}
@@ -259,6 +275,7 @@
   errorClass="cinder-markdown-field-error"
   descriptionId={context ? field.ownDescriptionId : undefined}
   errorId={field.ownErrorId ?? requiredErrorId}
+  labelSuffix={editable && onLabelRow ? toolbarToggle : undefined}
   control={editorControl}
 />
 
@@ -273,5 +290,96 @@
   .cinder-markdown-field__bar {
     display: flex;
     justify-content: flex-end;
+  }
+
+  :global(.cinder-markdown-field-field > .cinder-form-field__label-row) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cinder-space-2);
+  }
+
+  /* A quiet toggle in both states: the label says which way it goes, so it takes none of the filled
+     face a pressed Button otherwise wears. These rules are unlayered, so they replace that face's
+     hover, focus and forced-colors rules too, and restate the ghost ones. */
+  :global(.cinder-button.cinder-markdown-field__toggle) {
+    background: transparent;
+    border-color: transparent;
+    color: var(--cinder-text-muted);
+  }
+
+  @media (hover: hover) {
+    :global(.cinder-button.cinder-markdown-field__toggle:hover) {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
+  :global(.cinder-button.cinder-markdown-field__toggle:active) {
+    background: var(--cinder-surface-pressed);
+  }
+
+  :global(.cinder-button.cinder-markdown-field__toggle:focus-visible) {
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  @media (forced-colors: active) {
+    :global(.cinder-button.cinder-markdown-field__toggle) {
+      background: ButtonFace;
+      border-color: ButtonBorder;
+      color: ButtonText;
+    }
+  }
+
+  /* The frame hugs its content, and the surface holds the least height, in its own lines. */
+  .cinder-markdown-field :global(.markdown-editor-wrapper) {
+    min-height: 0;
+  }
+
+  .cinder-markdown-field :global(.markdown-editor.surface) {
+    min-height: calc(var(--_cinder-markdown-field-rows) * 1lh + 2 * var(--cinder-space-5));
+    /* A touch screen's field floor keeps the text at 16px, so focusing it never zooms the page. */
+    font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-base));
+  }
+
+  /* The frame draws the field's fill and its one focus ring, so the surface draws neither. */
+  .cinder-markdown-field :global(.markdown-editor.surface[data-readonly]) {
+    background: transparent;
+  }
+
+  .cinder-markdown-field :global(.markdown-editor.surface:focus-visible) {
+    outline: none;
+    box-shadow: none;
+  }
+
+  /* The ring belongs to the surface. A focused toolbar button draws its own. */
+  .cinder-markdown-field
+    :global(
+      .cinder-markdown-field__frame:focus-within:not(:has(.markdown-editor.surface:focus-within))
+    ) {
+    outline: none;
+    border-color: var(--cinder-control-border);
+    box-shadow: none;
+  }
+
+  .cinder-markdown-field
+    :global(
+      .cinder-markdown-field__frame[data-invalid]:focus-within:not(
+          :has(.markdown-editor.surface:focus-within)
+        )
+    ) {
+    border-color: var(--cinder-control-border-invalid);
+  }
+
+  /* Read-only, as Textarea draws it: a recessed fill, a dashed edge, the text in full colour. */
+  .cinder-markdown-field :global(.cinder-markdown-field__frame[data-field-readonly]) {
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm pick between two surface tokens, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-surface-inset), var(--cinder-border-ink) 6%),
+      var(--cinder-surface-raised)
+    );
+    border-style: dashed;
+    cursor: default;
+    caret-color: transparent;
   }
 </style>

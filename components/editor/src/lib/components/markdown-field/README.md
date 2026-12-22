@@ -45,9 +45,10 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns the Milkdown
 | `label` | `string` | no | — | Visible label. It is also the accessible name of the editable surface. |
 | `name` | `string` | no | — | Form field name. The Markdown submits with a native form under this name. |
 | `optional` | `boolean` | no | — | Appends "Optional" to the visible label. Do not combine with `required`; required wins. |
-| `placeholder` | `string` | no | — | Hint text shown while the field is empty. |
+| `placeholder` | `string` | no | — | Hint text shown while the field is empty. There is none unless it is given. |
 | `readonly` | `boolean` | no | — | Makes the surface read-only. The formatting toolbar is hidden with it. |
 | `required` | `boolean` | no | — | Marks the field as required: an empty field blocks its form's submission, as a `textarea` does. |
+| `rows` | `number` | no | — | Least height of the editable surface, in lines of its text. It grows with its content. Defaults to `8`. |
 | `toolbarVisible` | `boolean` | no | — | Whether the formatting toolbar shows. Bindable. Defaults to `true`. |
 | `value` | `string` | no | — | Bound Markdown source. Rich-text edits write Markdown here, and setting it renders it formatted. |
 | `onValueChange` | `(opaque)` | no | — | Called with the Markdown after each rich-text edit settles. Not expressible in JSON Schema; see the component types for the signature. |
@@ -72,6 +73,12 @@ A `required` field that is empty blocks its form: `checkValidity()` returns `fal
 
 Inside a `FormField` the field reads its label, description, error, `required` and `disabled` state from the surrounding field, the same way `Textarea` does. Clicking the label focuses the surface.
 
+## Size and frame
+
+The field draws the frame other Cinder text fields draw: the control edge, one focus ring, the invalid edge and ring for `error` or a refused empty field, a dashed edge when disabled, and a recessed fill with a dashed edge when read-only. Its text is at least 16px on a touch screen.
+
+`rows` is the least height of the editable surface, in lines of its text (`8` by default). The surface grows with its content. No placeholder shows unless `placeholder` is given.
+
 ## The formatting toolbar
 
-The toolbar offers bold, italic, link and list commands, with keyboard shortcuts, and acts on the selection in the surface. A toggle button above the editor hides it ("Hide formatting") and shows it again ("Show formatting"); it exposes `aria-pressed`. `toolbarVisible` sets the initial state (`true` by default) and is bindable. A `readonly` or `disabled` field shows neither the toolbar nor the toggle.
+The toolbar offers bold, italic, link and list commands, with keyboard shortcuts, and acts on the selection in the surface. In a narrow field the commands that do not fit move behind "More formatting". A toggle button on the label's row hides the toolbar ("Hide formatting") and shows it again ("Show formatting"); it exposes `aria-pressed`. Inside a `FormField`, or with no `label`, the toggle sits on its own row above the editor. `toolbarVisible` sets the initial state (`true` by default) and is bindable. A `readonly` or `disabled` field shows neither the toolbar nor the toggle.

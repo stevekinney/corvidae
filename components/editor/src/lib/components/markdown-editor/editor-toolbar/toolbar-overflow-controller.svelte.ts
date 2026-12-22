@@ -3,12 +3,7 @@ import { on } from 'svelte/events';
 import { computeToolbarOverflow, resolveFocusPinnedOverflow } from './toolbar-overflow.ts';
 
 export type FlexGroupId =
-  | 'leading'
-  | 'text-formatting'
-  | 'text-formatting-more'
-  | 'links'
-  | 'lists'
-  | 'block-operations';
+  'leading' | 'text-formatting' | 'text-formatting-more' | 'links' | 'lists' | 'block-operations';
 
 type ToolbarElements = {
   leading: HTMLDivElement | null;

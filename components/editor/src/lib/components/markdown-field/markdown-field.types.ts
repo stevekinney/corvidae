@@ -19,8 +19,10 @@ export type MarkdownFieldProps = Omit<
   description?: string | undefined;
   /** Validation error message; sets `aria-invalid="true"` and `aria-describedby`. */
   error?: string | undefined;
-  /** Hint text shown while the field is empty. */
+  /** Hint text shown while the field is empty. There is none unless it is given. */
   placeholder?: string | undefined;
+  /** Least height of the editable surface, in lines of its text. It grows with its content. Defaults to `8`. */
+  rows?: number | undefined;
   /** Marks the field as required: an empty field blocks its form's submission, as a `textarea` does. */
   required?: boolean | undefined;
   /** Appends "Optional" to the visible label. Do not combine with `required`; required wins. */

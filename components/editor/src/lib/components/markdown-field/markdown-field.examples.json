@@ -19,7 +19,7 @@
       "id": "toolbar-hidden",
       "title": "Markdown field with the toolbar hidden",
       "description": "The formatting toolbar starts hidden. The person can show it again with the \"Show formatting\" button, and the field reports the choice through a bindable prop.",
-      "code": "<script lang=\"ts\">\n  import { MarkdownField } from '@lostgradient/editor';\n\n  let note = $state('Keep it **short**.');\n  let toolbarVisible = $state(false);\n</script>\n\n<MarkdownField id=\"field\" bind:value={note} bind:toolbarVisible label=\"Quick note\" />\n"
+      "code": "<script lang=\"ts\">\n  import { MarkdownField } from '@lostgradient/editor';\n\n  let note = $state('Keep it **short**.');\n  let toolbarVisible = $state(false);\n</script>\n\n<MarkdownField id=\"field\" bind:value={note} bind:toolbarVisible label=\"Quick note\" rows={3} />\n"
     }
   ]
 }

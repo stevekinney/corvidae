@@ -15,4 +15,4 @@
   let toolbarVisible = $state(false);
 </script>
 
-<MarkdownField id={fieldId} bind:value={note} bind:toolbarVisible label="Quick note" />
+<MarkdownField id={fieldId} bind:value={note} bind:toolbarVisible label="Quick note" rows={3} />
