@@ -1142,8 +1142,8 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * Every audit and event entry is stamped on the runtime's clock, and so is when the review in one
    * was asked and decided, as in the resolved review kept beside it. The one display time an entry
    * holds is the expiry an approval was signed with. A pending review is put on this clock only as
-   * `bureau.reviews` hands it out, and a chat's runs only as `bureau.tasks.list` answers for that
-   * chat, so neither changes the review's or the run's own record.
+   * `bureau.reviews` hands it out, and the end of a chat's run only as `bureau.tasks.list`
+   * answers for that chat, so neither changes the review's or the run's own record.
    */
   displayClock?: RuntimeClock;
   /**

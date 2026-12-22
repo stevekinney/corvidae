@@ -9,6 +9,7 @@
 import type { CompletableEventTarget, RuntimeClock } from '@lostgradient/lifecycle';
 
 import type { BureauReviews, PendingReview } from '../bureau-types/reviews';
+import { type SavedAsks, shownTime } from '../display-clock';
 import {
   type BureauEventMap,
   ReviewApprovedEvent,
@@ -18,7 +19,6 @@ import {
   ReviewRejectedEvent,
   ReviewRequestedEvent,
   ReviewRevokedEvent,
-  ReviewSupersededEvent,
 } from '../events';
 
 /** Both clocks when a review was announced, and the display time it was given then. */
@@ -28,6 +28,7 @@ type Asked = {
   readonly runtimeNow: number;
 };
 
+/** What ends a review. A superseded approval waits on under its id, and is not announced again. */
 const CLOSED = [
   ReviewApprovedEvent,
   ReviewCanceledEvent,
@@ -35,7 +36,6 @@ const CLOSED = [
   ReviewExpiredEvent,
   ReviewRejectedEvent,
   ReviewRevokedEvent,
-  ReviewSupersededEvent,
 ] as const;
 
 /** Reviews asked at one held reading are a millisecond apart, all inside the minute a page shows. */
@@ -46,8 +46,9 @@ export function displayReviews(
   reviews: BureauReviews,
   events: Pick<CompletableEventTarget<BureauEventMap>, 'addEventListener'>,
   runtimeClock: RuntimeClock,
-  displayClock: RuntimeClock | undefined,
+  clocks: { readonly displayClock: RuntimeClock | undefined; readonly savedAsks: SavedAsks },
 ): BureauReviews {
+  const { displayClock, savedAsks } = clocks;
   if (displayClock === undefined) return reviews;
   const asked = new Map<string, Asked>();
   let latest = Number.NEGATIVE_INFINITY;
@@ -71,10 +72,17 @@ export function displayReviews(
       displayNow: now,
       runtimeNow: runtimeClock.now(),
     };
-    // A review asked before the display clock stopped, such as one restored at a boot, keeps its own
-    // time. One asked since, or on a runtime the display clock is ahead of, has the time it was given.
+    // An approval restored from a saved chat has the time that chat shows. Any other review asked
+    // before the display clock stopped keeps its own time, and one asked since, or on a runtime the
+    // display clock is ahead of, has the time it was given.
+    const savedAt = savedAsks.savedAt(review);
+    const keepsItsOwn = runtimeNow >= displayNow && review.requestedAt < displayNow;
     const requestedAt =
-      runtimeNow >= displayNow && review.requestedAt < displayNow ? review.requestedAt : shownAt;
+      savedAt === undefined
+        ? keepsItsOwn
+          ? review.requestedAt
+          : shownAt
+        : shownTime(savedAt, displayClock);
     return { ...review, requestedAt, ageMilliseconds: Math.max(0, now - requestedAt) };
   }
 

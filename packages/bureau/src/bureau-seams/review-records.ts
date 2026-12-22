@@ -7,7 +7,6 @@
 import { ANONYMOUS_LOCAL_OWNER, EXPIRY_ACTOR } from '../owner-of-record';
 import type { ActiveRun, AgentSession, JSONValue, PermissionMode } from '@lostgradient/operative';
 import type { AgentDefinitions } from '../agent-catalog';
-import { askedWhenSaved } from '../display-clock';
 import type { AgentFileDefinitionInput } from '../agent-file';
 import type {
   ApprovalDecisionSurface,
@@ -242,7 +241,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
           Object.hasOwn(rounds, id)
             ? (rounds as Record<string, JSONValue>)[id]
             : undefined;
-        const requestedAt = askedWhenSaved(session.updatedAt, core);
+        const requestedAt = core.savedAsks.askedAt(session);
         result.push({
           kind: 'tool-approval',
           id,

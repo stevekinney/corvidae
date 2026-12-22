@@ -215,7 +215,11 @@ type ListedReviews = {
   readonly reviews: readonly { readonly id: string; readonly requestedAt: number }[];
 };
 type ListedTasks = {
-  readonly tasks: readonly { readonly status: string; readonly updatedAt: string }[];
+  readonly tasks: readonly {
+    readonly status: string;
+    readonly createdAt: string;
+    readonly updatedAt: string;
+  }[];
 };
 
 /** One chat from its question to its archive, and every time the pages read of it. */
@@ -458,6 +462,48 @@ describe('a review on a display clock', () => {
       );
     });
 
+    it(`shows its chat's saved time once restored, and is recorded in real time with real time ${name}`, async () => {
+      const display = heldClock();
+      await withWorld({ origin, display: display.clock }, async (world) => {
+        const { review } = await askToCharge(world);
+        // Each save is stamped a millisecond after the one before while the clock is held.
+        const chat = await world.harness.bureau.contexts.get('thread-1');
+        const savedAt = Date.parse(chat!.updatedAt);
+        expect(Math.floor(savedAt / MINUTE)).toBe(HELD / MINUTE);
+        const sinceSaved = HELD + MINUTE - savedAt;
+        display.at(HELD + MINUTE);
+        const restored = await world.harness.restart([]);
+        try {
+          const bootedAt = world.runtime.clock.now();
+          await waitUntil(() => restored.bureau.reviews.list().length === 1, {
+            message: 'the approval to be restored',
+          });
+          // However long the host runs on, the chat reads the time it was saved with.
+          world.runtime.setTime(bootedAt + 30_000);
+          const [shown] = restored.bureau.reviews.list();
+          expect([shown?.id, shown?.requestedAt]).toEqual([review.id, savedAt]);
+          expect(shown?.ageMilliseconds).toBe(sinceSaved);
+          await restored.bureau.reviews.resolve({
+            id: review.id,
+            decision: 'deny',
+            principal: 'api-key:me',
+            decisionSurface: 'reviews',
+          });
+          const { audited, recorded } = await keptTimes(
+            { ...world, harness: restored },
+            review.id,
+            review.runId,
+          );
+          // It was asked as long before the boot, on the runtime's clock.
+          expect(audited.at(-1)).toBe(bootedAt - sinceSaved);
+          expect(recorded?.review.requestedAt).toBe(bootedAt - sinceSaved);
+          expect(recorded?.decidedAt).toBe(bootedAt + 30_000);
+        } finally {
+          await restored.dispose();
+        }
+      });
+    });
+
     it(`is listed with every other kind in the order they were asked with real time ${name}`, async () => {
       await withWorld(
         {
@@ -521,6 +567,8 @@ describe('a run a chat was left with', () => {
       // Every other listing, and the record, has the runtime's.
       const [everywhere] = await runs({});
       expect(Date.parse(everywhere!.updatedAt)).toBeGreaterThanOrEqual(real);
+      // A chat tells a run from the one after it by when each began, which a held clock would hide.
+      expect(ofChat!.createdAt).toBe(everywhere!.createdAt);
     });
   });
 });

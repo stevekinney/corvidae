@@ -69,7 +69,7 @@ import { type Engine, KEYS, Mailbox, type RecoveredWorkflowInfo } from '@lostgra
 import { type Tool, type ToolRequestContext } from 'armorer';
 import type { PluginHost } from '@lostgradient/interborough-plugin';
 import { shutdownThenRethrow } from './composition-failure';
-import { askedWhenSaved, bureauClocks } from './display-clock';
+import { bureauClocks } from './display-clock';
 import {
   BUREAU_PLUGIN_NAME,
   validateBuiltInPluginOptions,
@@ -825,7 +825,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   const runtimeServices: RuntimeServices = options.runtime ?? createDefaultRuntimeServices();
   // COR-3319 — a stamp a chat shows, and whatever compares one, reads `shownClock`; everything else
   // reads `runtimeServices.clock`.
-  const { displayClock, shownClock, approvalNow } = bureauClocks(
+  const { displayClock, shownClock, approvalNow, savedAsks } = bureauClocks(
     options.displayClock,
     runtimeServices,
   );
@@ -1663,6 +1663,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     runtimeServices,
     displayClock,
     shownClock,
+    savedAsks,
     constructedAtMilliseconds,
     store,
     emitter,
@@ -5159,7 +5160,10 @@ async function constructBureau<const D extends AgentDefinitions>(
         message: `[bureau] Could not read review "${reviewId}" back to record its decision`,
       }),
   });
-  const reviews = displayReviews(routedReviews, emitter, runtimeServices.clock, displayClock);
+  const reviews = displayReviews(routedReviews, emitter, runtimeServices.clock, {
+    displayClock,
+    savedAsks,
+  });
 
   // COR-1704: the schedule operations stay private implementations that share the durable engine,
   // the emitter, and the transition outbox; `events` reads the `schedule` owner of the history the
@@ -6329,7 +6333,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             terminalReviewSessions.set(restoredRunId, {
               sessionId: session.id,
               agentName: session.agentName,
-              requestedAt: askedWhenSaved(session.updatedAt, { displayClock, runtimeServices }),
+              requestedAt: savedAsks.askedAt(session),
             });
             await restoreTerminalReviewSession(session, restoredRunId, committed);
           }
