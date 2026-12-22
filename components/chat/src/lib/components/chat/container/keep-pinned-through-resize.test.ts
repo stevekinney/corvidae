@@ -465,6 +465,70 @@ describe('keepPinnedThroughResize', () => {
     expect(opened.state.scrollTop).toBe(360);
   });
 
+  /** A transcript that fits its box, where a person has pressed the control `markup` draws. */
+  const pressedWhileFitting = (
+    markup = '<button aria-expanded="false"></button>',
+    held?: () => boolean,
+  ) => {
+    const page = transcriptOf({ rowsEnd: 240, clientHeight: 400 }, held);
+    const holder = document.createElement('div');
+    holder.innerHTML = markup;
+    page.row.append(holder);
+    const control = holder.querySelector('button, summary');
+    control?.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    /** The rows end `rowsEnd` from the start, and the observer says so. */
+    const grow = (rowsEnd: number): void => {
+      page.state.rowsEnd = rowsEnd;
+      changed(page.row);
+    };
+    return { ...page, control, grow };
+  };
+
+  // Held at its start instead, a chat whose approval waits under two opened rows lost the approval's
+  // action when the window went from 375 by 900 to 320 by 640 (COR-3318).
+  test('rows a press opened that still fit leave the transcript followed: a box that then shrinks rests it on its last row', () => {
+    const page = pressedWhileFitting();
+    page.grow(300);
+    page.state.clientHeight = 200;
+    changed(page.transcript);
+    expect(page.state.scrollTop).toBe(100);
+    expect(page.kept.following()).toBe(true);
+    expect(page.kept.latestHidden()).toBe(false);
+  });
+
+  test.each([
+    ['closes a row', '<button aria-expanded="true"></button>'],
+    ['closes a summary', '<details open><summary></summary></details>'],
+    ['opens a popup', '<button aria-expanded="false" aria-haspopup="menu"></button>'],
+  ])(
+    'a press that %s leaves a transcript that fits followed as it grows later',
+    (_press, markup) => {
+      const page = pressedWhileFitting(markup);
+      page.grow(240);
+      page.grow(700);
+      expect(page.state.scrollTop).toBe(300);
+    },
+  );
+
+  test('Jump to latest ends a press: the rows that grow after it are followed', () => {
+    const page = pressedWhileFitting();
+    page.kept.pageScrolled();
+    page.grow(700);
+    expect(page.state.scrollTop).toBe(300);
+  });
+
+  test('a press does not stop a waiting approval from being placed', () => {
+    let waiting = false;
+    const page = pressedWhileFitting(undefined, () => {
+      if (waiting) page.state.scrollTop = 120;
+      return waiting;
+    });
+    waiting = true;
+    page.grow(700);
+    expect(page.state.scrollTop).toBe(120);
+    expect(page.asked()).toBe(0);
+  });
+
   test('a press on a disclosure is never rested away from, however the rows it opens grow, and the latest row is offered instead (COR-3314)', () => {
     /** A disclosure pressed in a transcript resting at 300, after a wheel that took it to `from` if given. */
     const pressed = (left: () => void, from?: number) => {

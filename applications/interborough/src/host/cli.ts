@@ -11,11 +11,17 @@ import { z } from 'zod';
 import { BUILD_INFO_FILE, publishedBrowserBuildDirectory } from './build-info.ts';
 import { executeCli } from './cli-client.ts';
 import {
+  ACCESS_ACTORS_VARIABLE,
+  ACCESS_AUDIENCE_VARIABLE,
+  ACCESS_TEAM_DOMAIN_VARIABLE,
   BUILD_DIRECTORY_VARIABLE,
   DEFAULT_PORT,
+  HOSTED_ORIGIN_VARIABLE,
+  HOSTED_VARIABLE,
   PORT_VARIABLE,
   processEnvironment,
   PUBLIC_ORIGIN_VARIABLE,
+  resolveHostedSettings,
   resolvePort,
   resolvePublicOrigin,
 } from './environment-configuration.ts';
@@ -42,8 +48,51 @@ const HELP = `Usage: interborough start [options]
   --home <directory>            State directory (default: ~/.interborough)
   --a2a-public-origin <origin>  HTTPS origin a reverse proxy serves A2A and triggers at
                                 (INTERBOROUGH_PUBLIC_ORIGIN)
+  --hosted                      Serve one HTTPS origin behind Cloudflare Access; every request
+                                needs a verified identity (INTERBOROUGH_HOSTED=1). Needs:
+  --public-origin <origin>      The HTTPS origin (INTERBOROUGH_HOSTED_ORIGIN)
+  --access-team-domain <team>   Access team (INTERBOROUGH_ACCESS_TEAM_DOMAIN)
+  --access-audience <tag>       Access application AUD tag (INTERBOROUGH_ACCESS_AUDIENCE)
+  --access-actors <path>        Actor mapping file (INTERBOROUGH_ACCESS_ACTORS)
   --help                        Show this help
   --version                     Show the release version`;
+
+/** The hosted mode flags and the variable each sets; a flag wins over the exported variable. */
+const HOSTED_FLAGS = [
+  ['public-origin', HOSTED_ORIGIN_VARIABLE],
+  ['access-team-domain', ACCESS_TEAM_DOMAIN_VARIABLE],
+  ['access-audience', ACCESS_AUDIENCE_VARIABLE],
+  ['access-actors', ACCESS_ACTORS_VARIABLE],
+] as const;
+
+/**
+ * Add hosted mode's flags to the environment the host is given, and refuse a setting it could not
+ * start with. Without the flags, the environment is returned as it was.
+ */
+function withHostedFlags(
+  environment: BungalowEnvironment,
+  values: { readonly [name: string]: string | boolean | undefined },
+  cwd: string,
+): BungalowEnvironment {
+  const configured = { ...environment };
+  if (values['hosted'] === true) configured[HOSTED_VARIABLE] = '1';
+  const given = HOSTED_FLAGS.flatMap(([flag, variable]) => {
+    const value = values[flag];
+    return typeof value === 'string' ? [{ flag, variable, value }] : [];
+  });
+  for (const { variable, value } of given) configured[variable] = value;
+  const actors = configured[ACCESS_ACTORS_VARIABLE];
+  if (values['access-actors'] !== undefined && actors)
+    configured[ACCESS_ACTORS_VARIABLE] = resolve(cwd, actors);
+  const hosted = resolveHostedSettings(configured);
+  if (hosted === undefined && given[0] !== undefined)
+    throw new Error(`--${given[0].flag} requires --hosted.`);
+  if (hosted !== undefined && configured[PUBLIC_ORIGIN_VARIABLE])
+    throw new Error(
+      `Hosted mode serves one origin: unset ${PUBLIC_ORIGIN_VARIABLE} (--a2a-public-origin).`,
+    );
+  return configured;
+}
 
 function configurationSource(id: string, values: Record<string, string | undefined>): Source {
   const read = () => ({
@@ -85,6 +134,11 @@ function startEnvironment(arguments_: string[], cwd: string) {
       port: { type: 'string' },
       home: { type: 'string' },
       'a2a-public-origin': { type: 'string' },
+      hosted: { type: 'boolean' },
+      'public-origin': { type: 'string' },
+      'access-team-domain': { type: 'string' },
+      'access-audience': { type: 'string' },
+      'access-actors': { type: 'string' },
       help: { type: 'boolean' },
       version: { type: 'boolean' },
     },
@@ -131,7 +185,7 @@ function startEnvironment(arguments_: string[], cwd: string) {
   };
   resolvePort(environment);
   resolvePublicOrigin(environment);
-  return { environment };
+  return { environment: withHostedFlags(environment, values, cwd) };
 }
 
 async function run(arguments_: string[]): Promise<number> {
