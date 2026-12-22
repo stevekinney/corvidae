@@ -1540,7 +1540,9 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
         trigger,
         { tags: [taskOriginTag(origin), ...(keyTag === undefined ? [] : [keyTag])] },
         startedBy(undefined),
-        () => workflows.assertStartable(id),
+        // Judged by the applied file above, under the lock every apply takes, so it still holds.
+        // The catalog may already show a queued change, which is not this fire's to obey.
+        () => {},
       );
       return { outcome: 'started', runId: handle.id };
     });

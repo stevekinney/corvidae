@@ -693,6 +693,29 @@ describe('a signal whose sender is slow to record', () => {
   });
 });
 
+describe('a workflow paused while its starter is being recorded', () => {
+  it('is not started', async () => {
+    const storage = new MemoryStorage();
+    const world = await start({ storage });
+    await saveWaiter(world.bureau);
+    const saved = await world.bureau.workflows!.get('waiter');
+    const batch = storage.conditionalBatch.bind(storage);
+    let paused = false;
+    storage.conditionalBatch = async (...parameters) => {
+      if (!paused && parameters[1].some(({ key }) => key.startsWith(RECORDS))) {
+        paused = true;
+        await world.bureau.workflows!.pause('waiter', { actor: BOB, expectedHash: saved!.hash! });
+      }
+      return batch(...parameters);
+    };
+    expect(await rejectionOf(startWaiter(world.bureau, ALICE))).toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    const { items } = await world.bureau.durableEngine()!.list();
+    expect(items).toEqual([]);
+  });
+});
+
 describe('an origin the caller changes while the signal is on its way', () => {
   it('names the run that sent it on what it starts', async () => {
     const world = await start();
