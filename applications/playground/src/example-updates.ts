@@ -66,6 +66,7 @@ export function createExampleUpdates(options: {
   async function stage(changes: readonly Change[]) {
     if (!options.facades || changes.length === 0) return undefined;
     const compiled: Version[] = [];
+    let completed = false;
     try {
       for (const change of changes) {
         const original = options.sources.get(change.path);
@@ -127,7 +128,6 @@ export function createExampleUpdates(options: {
         const id = randomUUID().replaceAll('-', '');
         const serverFile = join(options.directory, `${id}.js`);
         await mkdir(options.directory, { recursive: true });
-        await Bun.write(serverFile, output.server);
         compiled.push({
           id,
           key: change.key,
@@ -136,7 +136,9 @@ export function createExampleUpdates(options: {
           browser: output.browser,
           serverFile,
         });
+        await Bun.write(serverFile, output.server);
       }
+      completed = true;
       return {
         async discard() {
           await Promise.all(compiled.map((version) => rm(version.serverFile, { force: true })));
@@ -160,7 +162,7 @@ export function createExampleUpdates(options: {
         },
       };
     } finally {
-      if (compiled.length !== changes.length)
+      if (!completed)
         await Promise.all(compiled.map((version) => rm(version.serverFile, { force: true })));
     }
   }

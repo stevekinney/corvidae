@@ -54,7 +54,7 @@
     <meta name="cinder-live-reload" content="/events" />
     {#if data.liveRevision !== undefined}<meta
         name="cinder-live-revision"
-        content={data.liveRevision}
+        content={String(data.liveRevision)}
       />{/if}
   {/if}
   <link rel="stylesheet" href="/playground-styles/documentation.css" />

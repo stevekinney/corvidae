@@ -1,6 +1,6 @@
 import { createSveltePlugin } from '@lostgradient/velveteen/compiler';
-import { expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { expect, spyOn, test } from 'bun:test';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createExampleUpdates } from './example-updates.ts';
@@ -119,6 +119,25 @@ test('publishes browser and SSR replacements and keeps the last good versions af
       ).rejects.toThrow();
       expect(updates.versions()['example/basic']).toBe(first);
       expect(await updates.asset(`/_assets/live-examples/${first}.js`)?.text()).toContain('After');
+      const filesBefore = await readdir(directory);
+      filesBefore.sort();
+      const write = spyOn(Bun, 'write').mockImplementation(async (destination) => {
+        if (typeof destination !== 'string') throw new Error('Unexpected destination');
+        await writeFile(destination, 'partial');
+        throw new Error('Interrupted write');
+      });
+      try {
+        await expect(
+          updates.stage([
+            { key: 'example/basic', path: sourcePath, source: source.replace('Before', 'Later') },
+          ]),
+        ).rejects.toThrow('Interrupted write');
+      } finally {
+        write.mockRestore();
+      }
+      const filesAfter = await readdir(directory);
+      expect(filesAfter.toSorted()).toEqual(filesBefore);
+      expect(updates.versions()['example/basic']).toBe(first);
     } finally {
       await updates.dispose();
     }
