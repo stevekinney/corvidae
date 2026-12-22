@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, opendirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { browserChildEnvironment } from '../environment-configuration.ts';
 
@@ -26,14 +26,32 @@ export function coldCatalog(plan: unknown): boolean {
   return core;
 }
 
-async function needsBatch(root: string, environment: NodeJS.ProcessEnv): Promise<boolean> {
-  // A missing catalog may still be a cheap restore. Never probe on prepared launches.
+/** Only consider a batch for an empty checkout and cache. Turbo owns any existing entries. */
+export function mayNeedColdCatalog(root: string, environment: NodeJS.ProcessEnv): boolean {
   if (
     environment['TURBO_FORCE'] ||
+    environment['TURBO_REMOTE_ONLY'] ||
+    (environment['TURBO_CACHE'] !== 'local:rw' && environment['TURBO_TOKEN']) ||
     existsSync(join(root, 'components/core/.metadata/components.json')) ||
     !existsSync(join(root, 'components/core/scripts/ensure-cinder-generated.ts'))
   )
     return false;
+  const path = resolve(root, environment['TURBO_CACHE_DIR'] || '.turbo/cache');
+  try {
+    const cache = opendirSync(path);
+    try {
+      return cache.readSync() === null;
+    } finally {
+      cache.closeSync();
+    }
+  } catch (error) {
+    return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+  }
+}
+
+async function needsBatch(root: string, environment: NodeJS.ProcessEnv): Promise<boolean> {
+  // A checkout with no local cache can still have remote hits. Confirm every miss.
+  if (!mayNeedColdCatalog(root, environment)) return false;
   const dry = Bun.spawn([...PLAYGROUND_METADATA_COMMAND, '--dry=json'], {
     cwd: root,
     env: environment,

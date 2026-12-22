@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
-import { coldCatalog } from './playground-metadata.ts';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { coldCatalog, mayNeedColdCatalog } from './playground-metadata.ts';
 
 const core = {
   task: 'metadata',
@@ -26,4 +29,26 @@ test('unknown plan data never establishes a cold catalog', () => {
     { tasks: [{ ...core, cache: {} }] },
   ])
     expect(coldCatalog(plan)).toBe(false);
+});
+
+test('plan only when the checkout has no local catalog or cache entries to restore', () => {
+  const root = mkdtempSync(join(tmpdir(), 'catalog-cache-'));
+  try {
+    const owner = join(root, 'components/core');
+    mkdirSync(join(owner, 'scripts'), { recursive: true });
+    writeFileSync(join(owner, 'scripts/ensure-cinder-generated.ts'), '');
+    const environment = { TURBO_CACHE_DIR: 'custom-cache' };
+    expect(mayNeedColdCatalog(root, environment)).toBe(true);
+    expect(mayNeedColdCatalog(root, { ...environment, TURBO_FORCE: 'true' })).toBe(false);
+    const cache = join(root, environment.TURBO_CACHE_DIR);
+    mkdirSync(cache);
+    expect(mayNeedColdCatalog(root, environment)).toBe(true);
+    writeFileSync(join(cache, 'entry'), '');
+    expect(mayNeedColdCatalog(root, environment)).toBe(false);
+    mkdirSync(join(owner, '.metadata'));
+    writeFileSync(join(owner, '.metadata/components.json'), '{}');
+    expect(mayNeedColdCatalog(root, {})).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
