@@ -1,3 +1,4 @@
+import NativeSelect from './native-select.svelte';
 import './select.css';
 import Select from './select.svelte';
 
@@ -11,4 +12,4 @@ export type {
   SelectVariant,
   SelectWidth,
 } from './select.types.ts';
-export { Select };
+export { NativeSelect, Select };

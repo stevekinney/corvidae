@@ -32,12 +32,14 @@ import {
 
 export {
   createBungalowLegacyReader,
+  createBungalowLegacyTextReader,
   createBungalowRecordStore,
   createWriteSerializer,
   type BungalowCredentialHome,
   type WriteSerializer,
 } from './credential-store-bungalow.ts';
 export {
+  credentialKeyOf,
   credentialSecretName,
   legacySecretName,
   MAXIMUM_RECORD_CHARACTERS,
@@ -116,10 +118,11 @@ export type SealedRecordStore = {
 };
 
 /**
- * Read-only access to an existing home's older ChatGPT records, for the one trusted installation.
- * The store consults it only for a connection owned by `ownerId` in the store's own workspace, and
- * never writes through it: the first write for the connection creates a new record, which then
- * shadows the older one, so a sign-out or a renewal is never undone by the old record.
+ * Access to an existing home's older ChatGPT records, for the one trusted installation. The store
+ * consults it only for a connection owned by `ownerId` in the store's own workspace. Until the
+ * first write for the connection the older record is left as it is. That write creates a new record,
+ * which shadows the older one, so a sign-out or a renewal is never undone by the old record; only
+ * then, with the new record durable, is the older one removed through `remove`.
  */
 export type LegacyCredentialAccess = {
   /** The one owner of the existing single-user home. Every other owner gets no legacy lookup. */
@@ -138,6 +141,12 @@ export type LegacyCredentialAccess = {
   readonly writerQuiesced?: boolean;
   /** The older record's text under its secret name, or `undefined`. It must not write. */
   read(secretName: string): Promise<string | undefined>;
+  /**
+   * Removes the older record, so no older build reads a credential a newer record superseded. It
+   * must be idempotent and must throw when the record is still readable afterwards. Without it the
+   * older record is left in place.
+   */
+  remove?(secretName: string): Promise<void>;
   /**
    * Turns what the older store held into the value the new store returns. Defaults to the value
    * itself; return `undefined` to say it cannot be used.
@@ -181,6 +190,12 @@ export type SealedCredentialStore = {
   savePending(state: string, value: unknown, expiresAt: number): Promise<void>;
   /** Returns a pending sign-in once, then never again, and never an expired one. */
   takePending(state: string): Promise<unknown>;
+  /**
+   * Removes the older record of a connection that has a readable record of its own, and does
+   * nothing otherwise. A write does this itself and ignores a failure, because its record is
+   * committed; this reports one, for a host to call at a start and at a sign-out.
+   */
+  removeSupersededLegacy(key: string): Promise<void>;
 };
 
 /** The prefix of a revision that names a legacy record rather than a new one. */
@@ -233,6 +248,19 @@ export function createSealedCredentialStore(
     };
   }
 
+  /** Removes the older record of `binding`, only once a record that supersedes it is durable. */
+  async function removeSuperseded(binding: CredentialBinding): Promise<void> {
+    if (!legacyApplies(binding) || legacy?.writerQuiesced !== true) return;
+    if (legacy.remove === undefined) return;
+    const stored = await records.read(credentialSecretName(binding));
+    if (stored === undefined) return;
+    if ((await openRecord(stored.text, binding, keys)) === undefined) return;
+    const secretName = legacySecretName(legacy.legacyKey);
+    const older = await legacy.read(secretName);
+    if (older === undefined || older === '') return;
+    await legacy.remove(secretName);
+  }
+
   async function read(key: string): Promise<StoredCredential | undefined> {
     const binding = bindingOf(key, workspaceId);
     const stored = await records.read(credentialSecretName(binding));
@@ -279,14 +307,17 @@ export function createSealedCredentialStore(
     if (text.length > MAXIMUM_RECORD_CHARACTERS) throw new CredentialStoreError('record-too-large');
     // The store's own conditional write decides the race against the revision it read above.
     const result = await records.write(name, text, current === undefined ? null : current.revision);
-    return result.outcome === 'committed'
-      ? { ok: true, revision: result.revision }
-      : { ok: false, reason: 'conflict' };
+    if (result.outcome !== 'committed') return { ok: false, reason: 'conflict' };
+    // The new record is durable. A failure to remove the older one must not read as a lost write:
+    // `removeSupersededLegacy` reports it and tries again.
+    await removeSuperseded(binding).catch(() => undefined);
+    return { ok: true, revision: result.revision };
   }
 
   return {
     read,
     write,
+    removeSupersededLegacy: async (key) => removeSuperseded(bindingOf(key, workspaceId)),
     savePending(state, value, expiresAt) {
       const moment = now();
       const snapshot = structuredClone(value);
