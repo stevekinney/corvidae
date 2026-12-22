@@ -57,6 +57,7 @@ import {
   searchForeground,
   type RemediationCandidate,
 } from './theme-remediation.ts';
+import { defaultThemeEvaluator } from './theme-runtime-evaluator.ts';
 import { editorMode, literalValueOf } from './theme-token-edit.ts';
 
 /** Recorded in the proposal beside the generation algorithm's version. */
@@ -235,14 +236,19 @@ async function fitMode(
     await pause(isCurrent);
     const [property, pairings] = failing;
     const finding = pairings.find((pairing) => !passes(pairing, properties, input.mode))!;
-    const search = searchForeground({
+    const searchInput = {
       property,
       properties,
       pairings: CONTRAST_PAIRINGS,
       findingPairingId: finding.id,
       theme: input.mode,
       gamut: input.gamut,
-    });
+    };
+    const background = defaultThemeEvaluator();
+    const search = background.searchForeground
+      ? await background.searchForeground(searchInput)
+      : searchForeground(searchInput);
+    if (!isCurrent()) throw new PaletteFitCancelled('A newer palette proposal replaced this one.');
     if (!search.ok) {
       unrepairable.add(property);
       continue;
@@ -312,6 +318,7 @@ export async function fitPaletteToContrast(input: {
   const modes = { ...proposal.modes };
   for (const mode of PALETTE_COLOR_MODES) {
     const evaluation = await input.evaluator.evaluate(applied, input.revision, `${mode}/default`);
+    if (!isCurrent()) throw new PaletteFitCancelled('A newer palette proposal replaced this one.');
     if (!evaluation.ok) continue;
     const anchorRole = proposal.modes[mode].find((role) => role.anchor);
     if (anchorRole === undefined) continue;

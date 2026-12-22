@@ -3,9 +3,8 @@
    * The theme builder workbench. One app bar, any draft notices, then the work itself, arranged
    * so a person can pick a token, change it, and see the effect without scrolling:
    *
-   * - 1200px and wider: three full-height columns, each scrolling on its own: the token list,
-   *   the preview, and the editor for the selected token.
-   * - 768px through 1199px: the token list beside a column holding the preview above the editor.
+   * - Wide and short landscape windows: three columns that scroll independently.
+   * - Taller tablets: the token list beside the preview and editor, stacked.
    * - Below 768px: the page scrolls. The preview is a strip pinned to the top (it can expand),
    *   the token list follows, and choosing a token opens its editor in a sheet from the bottom.
    *
@@ -37,7 +36,7 @@
     /** Where the preview iframe loads from; tests point it at a static fixture. */
     previewPath?: string;
     /** The draft, history and storage controller (COR-490); without it the shell is inert. */
-    controller?: ThemeBuilderController;
+    controller?: ThemeBuilderController | undefined;
   };
   let { workbench = new ThemeWorkbenchState(), editor, previewPath, controller }: Props = $props();
 
@@ -87,11 +86,10 @@
     {controller?.announcement || announcement}
   </div>
 
-  <ThemeWorkbenchToolbar {workbench} {controller} />
+  <ThemeWorkbenchToolbar {workbench} {controller} {layout} />
   <!-- What the page is for and the order to work in, for someone who has never seen it. -->
   <p class="lede" data-testid="theme-builder-lede">
-    Every Cinder component is drawn from tokens: named colors, type and spacing. Pick one, change
-    it, and watch the preview. Export gives you a CSS file.
+    Edit color, type and spacing tokens. Preview your changes, then export your theme as CSS.
   </p>
   {#if controller !== undefined}
     <ThemeWorkbenchDraftBar {controller} {workbench} />
@@ -236,15 +234,17 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  /* The body becomes the screen: every column scrolls on its own and the page does not. */
+  /* Each column scrolls independently. With enlarged text or notices, let the toolbar
+     scroll away before the pinned actions can crowd the fields out of the editor. */
   @media (min-width: 768px) {
     .workbench {
       height: 100dvh;
       min-height: 0;
-      /* Clip, not hide: a hidden box is still a scroll container that scrollIntoView can move. */
-      overflow: clip;
+      grid-template-rows: auto auto auto minmax(min(100dvh, 18rem), 1fr);
+      overflow: auto;
     }
     .body {
+      grid-row: 4;
       grid-template-columns: 280px minmax(0, 1fr);
     }
     .column--tokens {
@@ -275,9 +275,11 @@
       border-block-start: 1px solid var(--cinder-border);
     }
   }
-  @media (min-width: 1200px) {
+  /* On a short tablet, stacking would leave only a heading or a sliver of the scene.
+     Keep the same three scroll areas as a desktop, with narrower side columns. */
+  @media (min-width: 1200px), (min-width: 768px) and (max-height: 680px) {
     .body {
-      grid-template-columns: 300px minmax(0, 1fr) 380px;
+      grid-template-columns: min(28%, 300px) minmax(0, 1fr) min(34%, 380px);
     }
     .stack {
       display: contents;

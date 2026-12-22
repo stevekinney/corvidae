@@ -35,6 +35,7 @@ import { assertPrettierResolvesToRoot } from '@lostgradient/component-tooling/sc
 import { join } from 'node:path';
 import { format } from 'prettier';
 import { validateLoadedTokenDocuments } from '../../src/tokens/runtime/corpus-documents.ts';
+import { evaluateThemeProperties } from '../../src/tokens/runtime/evaluate.ts';
 import { normalizedDocumentsByPath } from '../../src/tokens/runtime/resolver-order.ts';
 import type { ResolverDocument, TokenDocument } from '../../src/tokens/runtime/types.ts';
 import { buildTokensBaseCss } from './css-generator.ts';
@@ -71,6 +72,25 @@ export async function loadCorpus(): Promise<{
   );
   const documentsByPath = materializeDerivedValues(resolver, sourceDocumentsByPath);
   return { resolver, documentsByPath, sourceDocumentsByPath };
+}
+
+/** Evaluate the live source corpus for the playground's server-rendered shipped theme. */
+export async function evaluateShippedTokenValues(
+  revision: number | string = 0,
+): Promise<Record<string, Record<string, string>>> {
+  const corpus = await loadCorpus();
+  const evaluated = evaluateThemeProperties(
+    { revision, resolver: corpus.resolver, documents: Object.fromEntries(corpus.documentsByPath) },
+    { contexts: ['light/default', 'dark/default'] },
+  );
+  if (!evaluated.ok)
+    throw new Error(
+      `Unable to evaluate changed token corpus: ${evaluated.diagnostics.map((diagnostic) => diagnostic.reason).join('; ')}`,
+    );
+  return {
+    light: { ...evaluated.properties['light/default'] },
+    dark: { ...evaluated.properties['dark/default'] },
+  };
 }
 
 /** The source documents whose derived values the generator recomputed, as formatted text. */

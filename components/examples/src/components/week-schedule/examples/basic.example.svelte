@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'A week of windows';
   export const description =
-    'One row per day. Today sits on the surface, a live window carries an inverted On now pill, and a time range never breaks inside.';
+    'One row per day. Today carries a tonal fill and a stronger day name, a live window carries an inverted On now pill, and a time range never breaks inside.';
 </script>
 
 <script lang="ts">

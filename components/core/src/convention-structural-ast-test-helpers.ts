@@ -112,21 +112,3 @@ function isNativeOrDynamicElement(node: Record<string, unknown>): boolean {
 function isSpreadAttribute(value: unknown): boolean {
   return isObjectRecord(value) && value['type'] === 'SpreadAttribute';
 }
-
-/**
- * Whether a wrapper hands the consumer's `class` to a sibling component that merges it: `class`
- * stays in the rest props, and the rest props are spread onto a `./*.svelte` import that calls
- * `classNames()`.
- */
-export function delegatesClassMerging(
-  source: string,
-  restName: string | undefined,
-  readSibling: (sibling: string) => string,
-): boolean {
-  if (restName === undefined || /\bclass\s*:/.test(source)) return false;
-  return [...source.matchAll(/import\s+(\w+)\s+from\s+'\.\/([\w-]+\.svelte)'/g)].some(
-    ([, component, sibling]) =>
-      new RegExp(`<${component}\\s[^>]*\\{\\.\\.\\.${restName}\\}`).test(source) &&
-      readSibling(sibling ?? '').includes('classNames('),
-  );
-}

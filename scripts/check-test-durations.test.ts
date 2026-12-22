@@ -331,6 +331,16 @@ describe('the on-demand check measures before it enforces', () => {
     expect(check).toStartWith('bun run measure:test-durations && ');
     const measure = scripts['measure:test-durations'] ?? '';
     expect(measure).toContain('--force');
+    expect(measure).toStartWith('CORVIDAE_MEASURE_TEST_DURATIONS=1 ');
+    expect(scripts['test']).not.toContain('CORVIDAE_MEASURE_TEST_DURATIONS');
+    const { tasks } = (await Bun.file(join(root, 'turbo.json')).json()) as {
+      tasks: Record<string, { env?: string[] }>;
+    };
+    for (const [name, task] of Object.entries(tasks)) {
+      if (/(^|#)test$|^\/\/#test:(self|browser-fixtures)$/.test(name)) {
+        expect(task.env, name).toContain('CORVIDAE_MEASURE_TEST_DURATIONS');
+      }
+    }
     // Every root script that writes a JUnit report is a turbo task the measurement must run:
     // `test:self` and `test:browser-fixtures` write the root reports, and the package `test`
     // tasks write the rest.

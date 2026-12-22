@@ -12,7 +12,9 @@
     "Keep options anchored inside modal dialogs and sheets."
   ],
   "avoidWhen": [
-    { "reason": "Picking from a short fixed list with no need to filter — use select instead." },
+    {
+      "reason": "Picking from a short fixed list with no need to filter — use select instead."
+    },
     {
       "reason": "Querying remote data or accepting free-text submissions — use search-field instead."
     }
@@ -20,5 +22,15 @@
   "related": ["select", "search-field", "dropdown"],
   "a11y": {
     "notes": ["Option rows are at least 44px tall under a coarse pointer."]
-  }
+  },
+  "exampleOrder": [
+    "basic",
+    "disabled",
+    "filled",
+    "typed-options",
+    "grouped",
+    "picker",
+    "event-picker",
+    "loading-and-error"
+  ]
 }

@@ -11,7 +11,6 @@
 import { describe, expect, it } from 'bun:test';
 import { join } from 'node:path';
 
-import { analyzeComponent } from './analyze.ts';
 import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
 import {
   COMPOSE_ONLY_COMPONENTS,
@@ -23,6 +22,7 @@ import {
   discoverSidebarComponents,
 } from './discover.ts';
 import { listExampleFiles } from './example-files.test-support.ts';
+import { readPreparedComponentFacts } from './prepared-component-facts.ts';
 
 describe('discoverAll over the real packages', () => {
   // The move of the examples beside their components dropped nothing: discovery counts every
@@ -142,11 +142,7 @@ describe('discoverExampleOwner over the real packages', () => {
 describe('discoverComponentFilePaths over the real packages', () => {
   it('matches the component set the analyzer resolves across packages', async () => {
     const definitions = await discoverComponentDefinitions();
-    const manifests = await Promise.all(
-      definitions.map((definition) =>
-        analyzeComponent(definition.filePath, { importPath: definition.importPath }),
-      ),
-    );
+    const manifests = await readPreparedComponentFacts(definitions);
     const fromAnalyze = manifests.map((m) => m.kebabName).toSorted();
     const fromDiscover = await discoverComponents();
     expect(fromAnalyze).toEqual(fromDiscover);

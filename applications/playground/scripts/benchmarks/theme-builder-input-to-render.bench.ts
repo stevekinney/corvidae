@@ -15,16 +15,14 @@
 // rows, the frame took the property) still throws: a measurement of a broken page is no
 // measurement.
 
+import { preparePlaygroundMetadata } from '@lostgradient/testing/browser/playground-metadata';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { resolve as resolvePath } from 'node:path';
 
-import { ensureCinderGenerated } from '../../../../components/core/scripts/ensure-cinder-generated.ts';
-
 const WARMUPS = 3;
 const SAMPLES = 20;
 const TARGET_MILLISECONDS = 200;
-const playgroundRoot = resolvePath(import.meta.dirname, '..', '..');
 
 function nearestRankP95(samples: readonly number[]): number {
   const sorted = samples.toSorted((left, right) => left - right);
@@ -53,8 +51,10 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function startPlayground(): Promise<{ origin: string; stop: () => Promise<void> }> {
-  await ensureCinderGenerated();
+export async function startPlayground(
+  playgroundRoot: string,
+): Promise<{ origin: string; stop: () => Promise<void> }> {
+  await preparePlaygroundMetadata(resolvePath(playgroundRoot, '../..'));
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   const server = Bun.spawn(['bun', 'src/playground-server.ts'], {
@@ -66,6 +66,11 @@ async function startPlayground(): Promise<{ origin: string; stop: () => Promise<
   // The server warms every documentation bundle before it answers /ready, which takes minutes on
   // a cold start.
   for (let attempt = 0; attempt < 720; attempt += 1) {
+    if (server.exitCode !== null || server.signalCode !== null) {
+      throw new Error(
+        `The playground exited before /ready (${server.signalCode ?? server.exitCode}).`,
+      );
+    }
     const ready = await fetch(`${origin}/ready`).then(
       (response) => response.ok,
       () => false,
@@ -85,6 +90,19 @@ async function startPlayground(): Promise<{ origin: string; stop: () => Promise<
   throw new Error('The playground never answered /ready.');
 }
 
+async function waitForPaintedPreview(page: Page): Promise<void> {
+  // A theme acknowledgement can arrive while the example components are still loading.
+  const preview = page.getByTestId('theme-preview-frame').contentFrame();
+  const revealed = preview.locator('#theme-preview-root[aria-busy="false"]');
+  await revealed.waitFor({ state: 'visible' });
+  await revealed.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+}
+
 async function openBuilder(page: Page, origin: string): Promise<void> {
   await resizeAndSettle(page, { width: 1440, height: 900 });
   await page.goto(`${origin}/theme-builder`);
@@ -94,6 +112,7 @@ async function openBuilder(page: Page, origin: string): Promise<void> {
   await page
     .locator('[data-testid="preview-pane"][data-preview-applied="true"]')
     .waitFor({ state: 'attached' });
+  await waitForPaintedPreview(page);
 }
 
 async function chooseCategory(page: Page, category: string): Promise<void> {
@@ -166,38 +185,40 @@ async function switchColorMode(page: Page, target: 'light' | 'dark'): Promise<nu
 }
 
 /**
- * Type a value into the token's value field (the generic editor or the color editor), press Apply,
- * and time the click until the preview frame has the new property and has painted twice. With
- * `expected: null` the value must merely differ from the one before the click.
+ * Measure input through Apply and the first painted result in one browser task. The live
+ * preview can already show the new color by the time a second Playwright call arrives.
+ * A palette fit can then adjust that color. Wait for the committed row and frame to agree
+ * before the next input, even when Apply kept the exact color the preview already showed.
  */
 async function commitEdit(
   page: Page,
   edit: { field: string; text: string; unit?: string; property: string; expected: string | null },
 ): Promise<number> {
-  await page.evaluate(
-    ({ field, text, unit }) => {
-      const input = document.querySelector(field) as HTMLInputElement;
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      if (unit !== undefined) {
-        const select = document.querySelector(
-          field.replace(/-amount$/, '-unit'),
-        ) as HTMLSelectElement;
-        select.value = unit;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-    },
-    { field: edit.field, text: edit.text, unit: edit.unit },
-  );
-  return page.evaluate(async ({ property, expected }) => {
-    const root = (document.querySelector('iframe') as HTMLIFrameElement).contentDocument!
-      .documentElement;
-    const read = () => root.style.getPropertyValue(property);
+  return page.evaluate(async ({ field, text, unit, property, expected }) => {
+    const pane = document.querySelector<HTMLElement>('[data-testid="preview-pane"]')!;
+    const root = pane.querySelector('iframe')!.contentDocument!.documentElement;
+    const read = () => root.style.getPropertyValue(property).trim();
     const before = read();
+    const revision = pane.dataset['previewRevision'];
+    const draft = document.querySelector<HTMLElement>('[data-testid="draft-ready"]')!;
+    const committed = Number(draft.dataset['draftRevision']);
+    const path = document.querySelector('[data-testid="selected-token-path"]')!.textContent.trim();
+    const row = document.querySelector(`[data-token-path="${path}"] [data-testid="row-value"]`)!;
+    const input = document.querySelector<HTMLInputElement>(field)!;
     const apply = [...document.querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === 'Apply',
-    ) as HTMLButtonElement;
+    )!;
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
     const start = performance.now();
+    descriptor.set!.call(input, text);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    if (unit !== undefined) {
+      const select = document.querySelector<HTMLSelectElement>(field.replace(/-amount$/, '-unit'))!;
+      select.value = unit;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    await Promise.resolve();
+    if (apply.disabled) throw new Error(`Cannot apply ${path} = ${text}`);
     apply.click();
     const deadline = start + 5000;
     while (expected === null ? read() === before : read() !== expected) {
@@ -205,7 +226,26 @@ async function commitEdit(
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    return performance.now() - start;
+    const elapsed = performance.now() - start;
+    // A fitted palette can repeat the preceding solid. Completion is a committed draft,
+    // not another change to that one CSS property.
+    while (
+      !apply.disabled ||
+      document.querySelector('[data-testid="palette-drawing"]') ||
+      pane.dataset['previewRevision'] === revision ||
+      pane.dataset['previewApplied'] !== 'true' ||
+      document.querySelector('[data-testid="live-preview"]') ||
+      Number(draft.dataset['draftRevision']) !== committed + 1 ||
+      row.textContent?.trim() !== read()
+    ) {
+      if (performance.now() > deadline) {
+        throw new Error(
+          `Did not commit ${path} = ${text}: draft ${committed} → ${draft.dataset['draftRevision']}, row ${row.textContent}, preview ${read()}`,
+        );
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    return elapsed;
   }, edit);
 }
 
@@ -243,92 +283,101 @@ async function longestColdStartTask(
   await page
     .locator('[data-testid="export-readiness"][data-readiness="ready"]')
     .waitFor({ state: 'attached', timeout: 120_000 });
-  const longTasks = await page.evaluate(
-    () => (window as unknown as { recordedLongTasks: number[] }).recordedLongTasks,
-  );
+  await waitForPaintedPreview(page);
+  // addInitScript registers the observer in both documents. Keep the longest task
+  // from either, including work done before the preview's first visible frame.
+  const longTasks = await page
+    .getByTestId('theme-preview-frame')
+    .evaluate((frame: HTMLIFrameElement) => {
+      const read = (source: Window) =>
+        (source as unknown as { recordedLongTasks: number[] }).recordedLongTasks;
+      return [...read(window), ...read(frame.contentWindow!)];
+    });
   await page.close();
   return Math.max(0, ...longTasks);
 }
 
-const playground = await startPlayground();
-let browser: Browser | undefined;
-try {
-  browser = await chromium.launch();
-  for (const [name, slowdown, target] of [
-    ['unthrottled', 1, COLD_START_TARGETS_MILLISECONDS.unthrottled],
-    [
-      `${COLD_START_SLOWDOWN}x slowdown`,
-      COLD_START_SLOWDOWN,
-      COLD_START_TARGETS_MILLISECONDS.slowed,
-    ],
-  ] as const) {
-    const longest = await longestColdStartTask(browser, playground.origin, slowdown);
-    const verdict = longest <= target ? 'within' : 'over';
-    process.stdout.write(
-      `  longest main-thread task during cold start (${name}): ${longest.toFixed(0)}ms (${verdict} the ${target}ms target)\n`,
-    );
+if (import.meta.main) {
+  const playground = await startPlayground(resolvePath(import.meta.dirname, '..', '..'));
+  let browser: Browser | undefined;
+  try {
+    browser = await chromium.launch();
+    for (const [name, slowdown, target] of [
+      ['unthrottled', 1, COLD_START_TARGETS_MILLISECONDS.unthrottled],
+      [
+        `${COLD_START_SLOWDOWN}x slowdown`,
+        COLD_START_SLOWDOWN,
+        COLD_START_TARGETS_MILLISECONDS.slowed,
+      ],
+    ] as const) {
+      const longest = await longestColdStartTask(browser, playground.origin, slowdown);
+      const verdict = longest <= target ? 'within' : 'over';
+      process.stdout.write(
+        `  longest main-thread task during cold start (${name}): ${longest.toFixed(0)}ms (${verdict} the ${target}ms target)\n`,
+      );
+    }
+    const cases: [string, (page: Page) => Promise<number[]>][] = [
+      [
+        'open category',
+        (page) => {
+          const categories = ['Components', 'Foundations', 'Colors'] as const;
+          return collect((index) => openCategory(page, categories[index % categories.length]!));
+        },
+      ],
+      [
+        'filter radius',
+        async (page) => {
+          await openCategory(page, 'Foundations');
+          return collect(async () => {
+            const elapsed = await setFilter(page, 'radius', true);
+            await setFilter(page, '', false);
+            return elapsed;
+          });
+        },
+      ],
+      [
+        'switch light/dark',
+        (page) => collect((index) => switchColorMode(page, index % 2 === 0 ? 'dark' : 'light')),
+      ],
+      [
+        'commit radius edit',
+        async (page) => {
+          await selectToken(page, 'Foundations', 'radius.medium');
+          return collect((index) =>
+            commitEdit(page, {
+              field: '#theme-builder-foundation-radius-medium-amount',
+              text: `${2 + (index % 9)}`,
+              unit: 'px',
+              property: '--cinder-radius-md',
+              expected: `${2 + (index % 9)}px`,
+            }),
+          );
+        },
+      ],
+      [
+        'commit accent edit',
+        async (page) => {
+          await selectToken(page, 'Colors', 'accent.solid');
+          return collect((index) =>
+            commitEdit(page, {
+              field: '#theme-builder-color-accent-solid-text',
+              text: `oklch(${(0.4 + (index % 8) * 0.05).toFixed(2)} 0.1 250)`,
+              property: '--cinder-accent-solid',
+              expected: null,
+            }),
+          );
+        },
+      ],
+    ];
+    for (const [name, run] of cases) {
+      // A fresh page per case, as each Playwright test had one.
+      const page = await browser.newPage();
+      await openBuilder(page, playground.origin);
+      report(name, await run(page));
+      await page.close();
+    }
+  } finally {
+    await browser?.close();
+    await playground.stop();
   }
-  const cases: [string, (page: Page) => Promise<number[]>][] = [
-    [
-      'open category',
-      (page) => {
-        const categories = ['Components', 'Foundations', 'Colors'] as const;
-        return collect((index) => openCategory(page, categories[index % categories.length]!));
-      },
-    ],
-    [
-      'filter radius',
-      async (page) => {
-        await openCategory(page, 'Foundations');
-        return collect(async () => {
-          const elapsed = await setFilter(page, 'radius', true);
-          await setFilter(page, '', false);
-          return elapsed;
-        });
-      },
-    ],
-    [
-      'switch light/dark',
-      (page) => collect((index) => switchColorMode(page, index % 2 === 0 ? 'dark' : 'light')),
-    ],
-    [
-      'commit radius edit',
-      async (page) => {
-        await selectToken(page, 'Foundations', 'radius.medium');
-        return collect((index) =>
-          commitEdit(page, {
-            field: '#theme-builder-foundation-radius-medium-amount',
-            text: `${2 + (index % 9)}`,
-            unit: 'px',
-            property: '--cinder-radius-md',
-            expected: `${2 + (index % 9)}px`,
-          }),
-        );
-      },
-    ],
-    [
-      'commit accent edit',
-      async (page) => {
-        await selectToken(page, 'Colors', 'accent.solid');
-        return collect((index) =>
-          commitEdit(page, {
-            field: '#theme-builder-color-accent-solid-text',
-            text: `oklch(${(0.4 + (index % 8) * 0.05).toFixed(2)} 0.1 250)`,
-            property: '--cinder-accent-solid',
-            expected: null,
-          }),
-        );
-      },
-    ],
-  ];
-  for (const [name, run] of cases) {
-    // A fresh page per case, as each Playwright test had one.
-    const page = await browser.newPage();
-    await openBuilder(page, playground.origin);
-    report(name, await run(page));
-    await page.close();
-  }
-} finally {
-  await browser?.close();
-  await playground.stop();
 }

@@ -9,8 +9,12 @@
     "Building a custom dropdown layout from dropdown-trigger, dropdown-menu, dropdown-item, dropdown-label, and dropdown-separator parts."
   ],
   "avoidWhen": [
-    { "reason": "Selecting a value from a list of options — use select or combobox instead." },
-    { "reason": "Showing supplementary content rather than a menu of choices — use popover." }
+    {
+      "reason": "Selecting a value from a list of options — use select or combobox instead."
+    },
+    {
+      "reason": "Showing supplementary content rather than a menu of choices — use popover."
+    }
   ],
   "related": [
     "dropdown-trigger",
@@ -28,5 +32,6 @@
       "dropdown-separator",
       "dropdown-group"
     ]
-  }
+  },
+  "exampleOrder": ["open-menu", "basic", "placement", "with-items", "with-label", "with-separator"]
 }

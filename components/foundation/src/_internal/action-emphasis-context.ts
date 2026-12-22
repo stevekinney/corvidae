@@ -25,7 +25,7 @@ export type ActionEmphasisContextValue = {
   readonly compact?: boolean;
 };
 
-const [getActionEmphasisContextStrict, setActionEmphasisContextRaw] =
+const [getActionEmphasisContextStrict, setActionEmphasisContextRaw, hasActionEmphasisContext] =
   createContext<ActionEmphasisContextValue>();
 
 /** Publish the action-emphasis context for descendant buttons. */
@@ -38,7 +38,7 @@ export function setActionEmphasisContext(context: ActionEmphasisContextValue): v
  * which is a supported state: a standalone button renders as asked.
  */
 export const getActionEmphasisContext: () => ActionEmphasisContextValue | undefined =
-  optionalContext(getActionEmphasisContextStrict);
+  optionalContext(getActionEmphasisContextStrict, hasActionEmphasisContext);
 
 /** The variant a button draws as: `primary` becomes `secondary` while the context demotes it. */
 export function resolveActionVariant<Variant extends string>(

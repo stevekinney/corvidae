@@ -4,6 +4,7 @@
  * to core's dependencies appears with no other edit.
  */
 
+import { throwingRejectionOf } from '@lostgradient/testing';
 import { afterEach, describe, expect, it } from 'bun:test';
 import {
   existsSync,
@@ -165,6 +166,42 @@ describe('core component enumeration', () => {
     const { coreRoot } = repository(['fixture']);
 
     expect(familyPackageRoots(coreRoot).map((root) => root.split('/').at(-1))).toEqual(['fixture']);
+  });
+
+  it('filters family discovery to a candidate without changing membership', () => {
+    const { repositoryRoot, coreRoot } = repository(['fixture', 'second']);
+    const roots = familyPackageRoots(coreRoot);
+    for (const candidate of [
+      ...roots,
+      join(realpathSync(repositoryRoot), 'components', 'foundation'),
+      join(realpathSync(repositoryRoot), 'components', 'missing'),
+    ]) {
+      expect(familyPackageRoots(coreRoot, candidate)).toEqual(
+        roots.filter((root) => root === candidate),
+      );
+    }
+  });
+
+  it('validates family guidance against sibling components', async () => {
+    const { repositoryRoot } = repository(['fixture', 'second']);
+    const family = join(repositoryRoot, 'components', 'fixture');
+    const metadata = join(family, 'src/components/fixture-thing/fixture-thing.meta.json');
+    const setAlternative = (alternative: string) => {
+      writeFileSync(
+        metadata,
+        JSON.stringify({
+          ...JSON.parse(META),
+          avoidWhen: [{ reason: 'Alternative', alternative }],
+        }),
+      );
+    };
+    setAlternative('second-thing');
+    const manifest = await buildManifest(family, { repositoryRoot });
+    expect(manifest.components[0]?.avoidWhen[0]?.alternative).toBe('second-thing');
+    setAlternative('missing-thing');
+    expect(await throwingRejectionOf(buildManifest(family, { repositoryRoot }))).toThrow(
+      'missing-thing',
+    );
   });
 
   it('lists only the package own components unless families are asked for', () => {

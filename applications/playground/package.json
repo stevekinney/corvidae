@@ -33,7 +33,6 @@
     "@shikijs/themes": "catalog:",
     "culori": "catalog:",
     "svelte": "catalog:",
-    "ts-morph": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -45,7 +44,6 @@
     "@testing-library/svelte": "catalog:",
     "@types/bun": "catalog:",
     "@types/culori": "catalog:",
-    "@types/estree": "catalog:",
     "happy-dom": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",

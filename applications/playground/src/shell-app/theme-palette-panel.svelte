@@ -239,7 +239,8 @@
   <h3 id="palette-heading" class:sr-only={inSheet}>Create a palette from one color</h3>
   <p class="note">
     Pick one color and get a matching family for light and dark mode. It starts from Cinder’s own
-    colors, so what you have already changed does not shift it. Nothing changes until you apply.
+    colors, so what you have already changed does not shift it. Apply saves these changes to your
+    theme.
   </p>
 
   <div class="inputs-frame">

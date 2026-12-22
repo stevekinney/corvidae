@@ -1,6 +1,7 @@
 <script lang="ts" module>
   export const title = 'Basic segmented control';
-  export const description = 'A compact radio-group control with keyboard navigation.';
+  export const description =
+    "A compact radio-group control with keyboard navigation. Under a coarse pointer each option's 44px hit area stays inside the control's scroll box.";
 </script>
 
 <script lang="ts">

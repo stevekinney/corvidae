@@ -10,11 +10,14 @@
     "Opening an overview page with a full-bleed hero band: an eyebrow, a display title, facts and one focal value."
   ],
   "avoidWhen": [
-    { "reason": "Rendering section-scoped headings within page content — use section-heading." },
+    {
+      "reason": "Rendering section-scoped headings within page content — use section-heading."
+    },
     {
       "reason": "Opening a marketing page with an announcement, calls to action and a screenshot or photo.",
       "alternative": "hero"
     }
   ],
-  "related": ["section-heading", "container", "app-bar", "hero"]
+  "related": ["section-heading", "container", "app-bar", "hero"],
+  "exampleOrder": ["basic", "create-action", "large-title", "hero"]
 }

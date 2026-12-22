@@ -655,6 +655,11 @@
   $effect(() => {
     const element = formElement;
     const footerLeft = footerLeftElement;
+    // With only the screen reader shortcut in this row, there is nothing to fold.
+    if (!allowAttachments && !toolbar && !controls) {
+      folded = false;
+      return;
+    }
     if (element === null || typeof ResizeObserver === 'undefined') return;
     const remInPixels =
       Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;

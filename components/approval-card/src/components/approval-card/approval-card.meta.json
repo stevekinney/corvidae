@@ -22,5 +22,34 @@
       "Renders as an article with native button controls so approval actions are discoverable without polluting the landmark list.",
       "Expiration changes update the visible state but do not fire approval callbacks automatically."
     ]
-  }
+  },
+  "exampleOrder": [
+    "basic",
+    "expired",
+    "patch",
+    "row",
+    "row-remember",
+    "row-unavailable",
+    "row-denied",
+    "row-elsewhere",
+    "row-approving",
+    "row-failed",
+    "row-expired",
+    "row-done",
+    "detail",
+    "decision",
+    "decision-receipt",
+    "card-answered-elsewhere",
+    "card-elsewhere",
+    "card-failed",
+    "card-refund",
+    "card-remember",
+    "card-shared-view",
+    "detail-done",
+    "detail-expired",
+    "detail-failed",
+    "detail-remember",
+    "row-context",
+    "row-unreachable"
+  ]
 }

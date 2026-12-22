@@ -2,9 +2,23 @@ import { describe, expect, it } from 'bun:test';
 import { join } from 'node:path';
 
 import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
-import { rewritePackageComponentStyleImports } from './static-assets.ts';
+import { liveGeneratedFiles } from './manifest-cache.ts';
+import { REPOSITORY_ROOT } from './playground-paths.ts';
+import { handleStylesRoute, rewritePackageComponentStyleImports } from './static-assets.ts';
 
 const CORE_STYLESHEET = join(CINDER_COMPONENT_SOURCE.packageRoot, 'src', 'styles', 'probe.css');
+
+it('serves the published token candidate through the existing styles route', async () => {
+  const path = join(REPOSITORY_ROOT, 'components/tokens/src/styles/tokens-base.css');
+  liveGeneratedFiles.set(path, ':root { --cinder-probe: candidate; }');
+  try {
+    const response = await handleStylesRoute('tokens-base.css');
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('--cinder-probe: candidate');
+  } finally {
+    liveGeneratedFiles.delete(path);
+  }
+});
 
 describe('rewritePackageComponentStyleImports', () => {
   it('rewrites a tokens package specifier to the URL of the owning package file', () => {

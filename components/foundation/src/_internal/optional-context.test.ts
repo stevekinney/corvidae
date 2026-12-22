@@ -3,45 +3,43 @@ import { describe, expect, test } from 'bun:test';
 import { optionalContext } from './optional-context.ts';
 
 describe('optionalContext', () => {
-  test('returns the value when the strict getter succeeds', () => {
-    const value = { tone: 'raised' };
-    const get = optionalContext(() => value);
-    expect(get()).toBe(value);
-  });
-
-  test('returns undefined when the strict getter throws (no provider)', () => {
-    const get = optionalContext<{ tone: string }>(() => {
-      throw new Error('Context not found');
-    });
+  test('a standalone control never enters the strict getter', () => {
+    let reads = 0;
+    const get = optionalContext(
+      () => ++reads,
+      () => false,
+    );
     expect(get()).toBeUndefined();
+    expect(reads).toBe(0);
   });
 
-  test('does not swallow legitimately falsy values', () => {
-    expect(optionalContext(() => 0)()).toBe(0);
-    expect(optionalContext(() => '')()).toBe('');
-    expect(optionalContext(() => false)()).toBe(false);
-    expect(optionalContext<null>(() => null)()).toBeNull();
-  });
-
-  test('re-reads the strict getter on every call (no caching)', () => {
-    let calls = 0;
-    const get = optionalContext(() => {
-      calls += 1;
-      return calls;
-    });
-    expect(get()).toBe(1);
-    expect(get()).toBe(2);
-    expect(get()).toBe(3);
-  });
-
-  test('catches a throw on one call and recovers on the next', () => {
+  test('reads the current provider and its current value on every call', () => {
     let provided = false;
-    const get = optionalContext(() => {
-      if (!provided) throw new Error('no provider yet');
-      return 'ready';
-    });
+    let value: string | false | null = 'ready';
+    const get = optionalContext(
+      () => value,
+      () => provided,
+    );
     expect(get()).toBeUndefined();
     provided = true;
     expect(get()).toBe('ready');
+    value = false;
+    expect(get()).toBe(false);
+    value = '';
+    expect(get()).toBe('');
+    value = null;
+    expect(get()).toBeNull();
+    provided = false;
+    expect(get()).toBeUndefined();
+  });
+
+  test('a failing provider is not mistaken for a missing provider', () => {
+    const get = optionalContext(
+      () => {
+        throw new Error('provider failed');
+      },
+      () => true,
+    );
+    expect(get).toThrow('provider failed');
   });
 });

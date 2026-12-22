@@ -2,7 +2,6 @@ import type { Component } from 'svelte';
 
 import type { ComponentMatrix } from '../component-matrix-axes.ts';
 import { exampleLoaders } from '../example-loaders.ts';
-import { humanizeComponentName } from './humanize.ts';
 import { DRAWS_NOTHING } from './theme-preview-draws-nothing.ts';
 
 /**
@@ -18,7 +17,7 @@ import { DRAWS_NOTHING } from './theme-preview-draws-nothing.ts';
  * Each import is its own chunk, fetched when an example is first shown.
  */
 
-type PreviewExample = Component<{ mountIdPrefix?: string }>;
+type PreviewExample = Component<{ mountIdPrefix?: string; loading?: boolean }>;
 
 export type PreviewExampleComponent = {
   /** Kebab-case component name, as in `components/<name>/`. */
@@ -58,11 +57,10 @@ export function exampleComponentsIn(
     .filter(([name]) => !DRAWS_NOTHING.has(name))
     .map(([name, entry]) => ({
       name,
-      label: humanizeComponentName(name),
+      label: entry.label,
       scenarios: Object.keys(entry.scenarios).toSorted(),
     }))
-    .filter((component) => component.scenarios.length > 0)
-    .toSorted((first, second) => first.label.localeCompare(second.label));
+    .filter((component) => component.scenarios.length > 0);
 }
 
 let componentsCache: readonly PreviewExampleComponent[] | undefined;

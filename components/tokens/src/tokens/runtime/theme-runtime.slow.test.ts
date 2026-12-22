@@ -8,7 +8,7 @@ import {
   loadProfileCorpus,
 } from '../../../scripts/tokens/authoring-test-support.ts';
 import { buildTokensBaseCss } from '../../../scripts/tokens/css-generator.ts';
-import { loadCorpus } from '../../../scripts/tokens/generate.ts';
+import { evaluateShippedTokenValues, loadCorpus } from '../../../scripts/tokens/generate.ts';
 import {
   resolvedDirectory,
   tokensBaseCssPath,
@@ -22,7 +22,13 @@ import { CINDER_BASE } from './base-corpus.ts';
 import { authoringContexts, authoringLayerStack } from './context-stack.ts';
 import { cinderExtensions } from './corpus.ts';
 import { isRootDeclaredEntry } from './css-support.ts';
-import { evaluateTheme, type ThemeEvaluation, type ThemeSources } from './evaluate.ts';
+import {
+  evaluateTheme,
+  evaluateThemeProperties,
+  type ThemeEvaluation,
+  type ThemeSources,
+} from './evaluate.ts';
+
 import { buildBaseIndex } from './registry.ts';
 import { resolveDocuments } from './resolve.ts';
 import { computeSourceDigest } from './source-digest.ts';
@@ -32,6 +38,19 @@ import {
   type CascadeContext,
 } from './theme-runtime.test-support.ts';
 import type { ResolverDocument, TokenDocument } from './types.ts';
+
+test('the live shipped-theme projection matches the bundled corpus', async () => {
+  const expected = evaluateThemeProperties(
+    { revision: 0, resolver: CINDER_BASE.resolver, documents: CINDER_BASE.documents },
+    { contexts: ['light/default', 'dark/default'] },
+  );
+  expect(expected.ok).toBe(true);
+  if (!expected.ok) throw new Error('Bundled corpus is invalid');
+  const light = expected.properties['light/default'];
+  const dark = expected.properties['dark/default'];
+  if (!light || !dark) throw new Error('Both default color contexts must be present');
+  expect(await evaluateShippedTokenValues()).toEqual({ light, dark });
+});
 
 const SIX_CONTEXTS = [
   'light/default',

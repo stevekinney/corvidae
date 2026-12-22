@@ -267,10 +267,19 @@
   function handleLiveReload(): void {
     window.location.reload();
   }
+  let refreshError = $state<string | null>(null);
+  function handleRefreshError(event: MessageEvent): void {
+    const message: unknown = JSON.parse(event.data);
+    refreshError = typeof message === 'string' ? message : 'The playground could not refresh.';
+  }
   // The dev server sends `reload` for example-only edits and `shell-reload` when component or
   // shell source changes. A named event reaches only a listener registered under that name, so
   // every surface listens for both.
-  const liveReloadEvents = { reload: handleLiveReload, 'shell-reload': handleLiveReload };
+  const liveReloadEvents = {
+    reload: handleLiveReload,
+    'shell-reload': handleLiveReload,
+    'refresh-error': handleRefreshError,
+  };
 
   // --- Theme toggle -----------------------------------------------------
   // Cinder's built tokens switch on `data-theme` (Bun lowers their `light-dark()`
@@ -966,6 +975,7 @@
       events: liveReloadEvents,
     })}
   >
+    {#if refreshError}<p role="alert">Could not refresh: {refreshError}</p>{/if}
     {#if overviewExample === undefined}
       <h1 class="snapshot-empty-heading">{humanizeComponentName(componentName)}</h1>
     {:else}
@@ -1033,6 +1043,7 @@
       events: liveReloadEvents,
     })}
   >
+    {#if refreshError}<p role="alert">Could not refresh: {refreshError}</p>{/if}
     {@render overlays?.()}
     <div
       class={[

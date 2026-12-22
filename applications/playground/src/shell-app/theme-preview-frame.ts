@@ -21,13 +21,14 @@ import {
   type ThemePreviewContext,
 } from './theme-preview-message.ts';
 import { startPickMode } from './theme-preview-pick.ts';
+import { previewChange } from './theme-preview-properties.ts';
 import { syncWebFontLinks } from './theme-web-fonts.ts';
 
 export type ThemePreviewFrameOptions = {
   window: Window;
   allowedProperties: ReadonlySet<string>;
-  /** Called with the scene the builder selected, once its message validated. */
-  onScene: (sceneId: string) => void;
+  /** A newly selected scene resolves once its examples are mounted. A visible scene is immediate. */
+  onScene: (sceneId: string) => void | Promise<void>;
   /** Called with a named error whenever a message was rejected and the last-valid preview kept. */
   onError?: (code: string, detail: string) => void;
 };
@@ -52,10 +53,11 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
   const applier = new ThemePreviewApplier(frameWindow.document);
   const marks = new ChangeMarks(frameWindow.document);
   let lastRevision = -1;
+  let disposed = false;
   let context: ThemePreviewContext | null = null;
   let lastSceneId: string | null = null;
   /** The values the frame shows, and how many places they changed when they arrived. */
-  let shownValues: string | null = null;
+  let shownValues: ReadonlyMap<string, string> | null = null;
   let shownChangedPlaces: number | null = null;
   let shownChanged: Element[] = [];
   const parent = frameWindow.parent === frameWindow ? null : frameWindow.parent;
@@ -120,38 +122,46 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     // places again, since the outlines drawn while typing have faded by the time Apply is chosen.
     const values =
       message.type === THEME_PREVIEW_MESSAGE_TYPES.apply
-        ? JSON.stringify(message.properties.map(({ name, value }) => [name, value]))
+        ? new Map(message.properties.map(({ name, value }) => [name, value]))
         : null;
+    const change = previewChange(shownValues, values);
     let changedPlaces: number | null = null;
-    if (measurable && values !== null && values === shownValues) {
+    if (!measurable) {
+      shownChanged = [];
+      marks.clear();
+      apply();
+    } else if (change === 'unchanged') {
       apply();
       changedPlaces = shownChangedPlaces;
       shownChanged = shownChanged.filter((element) => element.isConnected);
       marks.show(shownChanged, message.context.motion !== 'default');
-    } else if (measurable) {
-      shownChanged = measureChange(stage, apply);
-      changedPlaces = shownChanged.length;
-      marks.show(shownChanged, message.context.motion !== 'default');
     } else {
-      shownChanged = [];
-      marks.clear();
-      apply();
+      shownChanged = marks.show(
+        measureChange(stage, apply, change),
+        message.context.motion !== 'default',
+      );
+      changedPlaces = shownChanged.length;
     }
     shownValues = values;
     shownChangedPlaces = changedPlaces;
     lastRevision = message.revision;
     context = message.context;
     lastSceneId = message.sceneId;
-    options.onScene(message.sceneId);
-    post(
-      createAppliedMessage({
-        revision: message.revision,
-        context: message.context,
-        sceneId: message.sceneId,
-        propertyCount: applier.appliedNames().length,
-        changedPlaces,
-      }),
-    );
+    const shown = options.onScene(message.sceneId);
+    const acknowledge = () => {
+      if (disposed || lastRevision !== message.revision) return;
+      post(
+        createAppliedMessage({
+          revision: message.revision,
+          context: message.context,
+          sceneId: message.sceneId,
+          propertyCount: applier.appliedNames().length,
+          changedPlaces,
+        }),
+      );
+    };
+    if (shown === undefined) acknowledge();
+    else void shown.then(acknowledge);
   };
 
   frameWindow.addEventListener('message', onMessage);
@@ -162,6 +172,7 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     lastRevision: () => lastRevision,
     context: () => context,
     dispose: () => {
+      disposed = true;
       frameWindow.removeEventListener('message', onMessage);
       marks.clear();
       picking.dispose();

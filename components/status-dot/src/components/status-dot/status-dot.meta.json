@@ -11,10 +11,20 @@
     "Giving operators an at-a-glance health signal for a long-lived transport."
   ],
   "avoidWhen": [
-    { "reason": "Counting items or showing a numeric value — use badge instead." },
+    {
+      "reason": "Counting items or showing a numeric value — use badge instead."
+    },
     {
       "reason": "Announcing a transient status change — use toast-region or alert so assistive tech reads it."
     }
   ],
-  "related": ["badge"]
+  "related": ["badge"],
+  "exampleOrder": [
+    "label-and-size",
+    "statuses",
+    "default-word",
+    "source-status",
+    "result-sentence",
+    "word-table"
+  ]
 }

@@ -69,9 +69,9 @@ export function buildGuidance(packageRoot: string): GuidanceMetadata {
 }
 
 /** Write the guidance of the package at `packageRoot` to its `.metadata/guidance.json`. */
-export async function writeGuidanceMetadata(packageRoot: string): Promise<void> {
-  await Bun.write(
-    guidanceMetadataPath(packageRoot),
-    `${JSON.stringify(buildGuidance(packageRoot), null, 2)}\n`,
-  );
+export async function writeGuidanceMetadata(
+  packageRoot: string,
+  output = guidanceMetadataPath(packageRoot),
+): Promise<void> {
+  await Bun.write(output, `${JSON.stringify(buildGuidance(packageRoot), null, 2)}\n`);
 }

@@ -41,7 +41,7 @@ export type ResolvedComponent = {
  * dependency of the package at `coreRoot` that sits beside it under `components/` and owns at least
  * one component directory.
  */
-export function familyPackageRoots(coreRoot: string): string[] {
+export function familyPackageRoots(coreRoot: string, candidate?: string): string[] {
   const root = realpathSync(coreRoot);
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
     dependencies?: Record<string, string>;
@@ -53,6 +53,7 @@ export function familyPackageRoots(coreRoot: string): string[] {
     // `components/card`). Found by name, never through `node_modules`, whose workspace links may
     // lead to another checkout (a worktree that borrows this one's install).
     const packageRoot = join(dirname(root), name.slice('@lostgradient/'.length));
+    if (candidate !== undefined && packageRoot !== candidate) continue;
     if (packageRoot === root || !existsSync(join(packageRoot, 'package.json'))) continue;
     const { name: packageName } = JSON.parse(
       readFileSync(join(packageRoot, 'package.json'), 'utf8'),
