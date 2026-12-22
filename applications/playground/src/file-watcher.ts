@@ -15,7 +15,7 @@ import {
 } from './component-sources.ts';
 import { invalidateDiscoveryCache } from './discover.ts';
 import { resetPlaygroundStylesheetBuilds } from './documentation-styles.ts';
-import { clearFixtureBundleCaches } from './fixture-bundle.ts';
+import { clearFixtureBundleCaches, invalidateFixtureBundlesForExamples } from './fixture-bundle.ts';
 import { clearManifestCaches } from './manifest-cache.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 import {
@@ -24,7 +24,10 @@ import {
   incrementRebuildGeneration,
 } from './rebuild-generation.ts';
 import { reportRefreshError, triggerReload } from './sse-broadcast.ts';
-import { invalidateThemeBuilderBundles } from './theme-builder-bundle.ts';
+import {
+  invalidateThemeBuilderBundles,
+  invalidateThemeBuilderBundlesForExamples,
+} from './theme-builder-bundle.ts';
 
 /**
  * The blast radius of a watched change, computed once per debounce window.
@@ -112,6 +115,13 @@ let unsettledUnknown = false;
 let unsettledDocumentChange = false;
 const activeRefreshes = new Set<Promise<void>>();
 const typeSourceSnapshots = new Map<string, string>();
+let canUpdateExampleMetadata: ((path: string, source: string) => boolean) | undefined;
+
+export function setExampleMetadataCheck(
+  check: ((path: string, source: string) => boolean) | undefined,
+): void {
+  canUpdateExampleMetadata = check;
+}
 const typeTranspiler = new Bun.Transpiler({ loader: 'ts', minifyWhitespace: true });
 
 /** Seed pre-edit source bytes so removing a runtime export is never mistaken for a type-only edit. */
@@ -135,6 +145,15 @@ function preservesDocumentBuild(change: InvalidatedChange): boolean {
   let equivalent = change.paths.size > 0;
   for (const path of change.paths) {
     if (isGuidanceSource(path) || isDecisionsSource(path)) continue;
+    if (path.endsWith('.example.svelte')) {
+      try {
+        const current = readFileSync(path, 'utf8');
+        if (!canUpdateExampleMetadata?.(path, current)) equivalent = false;
+      } catch {
+        equivalent = false;
+      }
+      continue;
+    }
     if (!path.endsWith('.types.ts')) {
       equivalent = false;
       continue;
@@ -179,9 +198,9 @@ export function hasPendingRebuild(): boolean {
  * (OR the booleans, union the example names) so the final invalidation
  * reflects everything touched during the window, not just the last call.
  */
-export function scheduleRebuild(scope: ChangeScope, path?: string): void {
-  if (path === undefined) pendingUnknownChange = true;
-  else pendingPaths.add(resolve(path));
+export function scheduleRebuild(scope: ChangeScope, watchedPath?: string): void {
+  if (watchedPath === undefined) pendingUnknownChange = true;
+  else pendingPaths.add(resolve(watchedPath));
   if (scope.kind === 'shell') pendingShellChanged = true;
   else if (scope.kind === 'components') pendingComponentsChanged = true;
   else for (const name of scope.names) pendingExampleNames.add(name);
@@ -230,7 +249,14 @@ export function scheduleRebuild(scope: ChangeScope, path?: string): void {
         ) {
           unsettledPaths.clear();
           unsettledUnknown = false;
-          invalidateDerivedBuilds();
+          const examplesOnly =
+            !snapshot.unknown &&
+            snapshot.paths.size > 0 &&
+            [...snapshot.paths].every((path) => path.endsWith('.example.svelte'));
+          if (examplesOnly) {
+            invalidateFixtureBundlesForExamples(snapshot.paths);
+            invalidateThemeBuilderBundlesForExamples(snapshot.paths);
+          } else invalidateDerivedBuilds();
           if (unsettledDocumentChange || staged) incrementDocumentGeneration();
           const retired = staged?.publish();
           unsettledDocumentChange = false;

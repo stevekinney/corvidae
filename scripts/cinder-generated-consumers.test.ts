@@ -70,8 +70,8 @@ test('every task of a workspace that reaches Cinder waits for Cinder metadata', 
         continue;
       }
       if (workspace.name === '@lostgradient/playground' && task === 'dev') {
-        // The isolated launch test exercises the actual preparation script and its full closure.
-        expect(effective(workspace.name, task)).toContain('prepare:metadata');
+        // The launch integration test exercises both workspace and Turbo entry points.
+        expect(scripts['dev']).toContain('bun run prepare:metadata &&');
         expect(scripts['prepare:metadata']).toBeDefined();
         continue;
       }

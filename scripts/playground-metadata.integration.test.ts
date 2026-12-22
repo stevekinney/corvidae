@@ -75,7 +75,10 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
         name: '@lostgradient/playground',
         scripts: {
           typecheck: 'bun scripts/verify-manifest.ts',
-          dev: 'bun scripts/verify-manifest.ts',
+          dev: scripts.dev.replace(
+            'bun --watch src/playground-server.ts',
+            'bun scripts/verify-manifest.ts',
+          ),
           'prepare:metadata': scripts['prepare:metadata'],
         },
         dependencies: { '@lostgradient/terminal': 'workspace:*' },
@@ -115,6 +118,7 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     };
     expect(existsSync(manifest)).toBe(false);
     for (const command of [
+      'bun run dev',
       '../../node_modules/.bin/turbo run dev --filter=@lostgradient/playground',
       '../../node_modules/.bin/turbo run typecheck --filter=@lostgradient/playground',
       ...commands,
@@ -129,6 +133,18 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
       expect(existsSync(manifest)).toBe(true);
       rmSync(join(terminal, '.metadata'), { recursive: true });
     }
+    const standalonePreparation = await runWithHangGuard(
+      [
+        '../../node_modules/.bin/turbo',
+        'run',
+        'prepare:metadata',
+        '--filter=@lostgradient/playground',
+      ],
+      { cwd: playground, env: environment, outputIsProgress: true },
+    );
+    expect(standalonePreparation.exitCode, standalonePreparation.stderr.toString()).toBe(0);
+    expect(existsSync(manifest)).toBe(true);
+    rmSync(join(terminal, '.metadata'), { recursive: true });
     await preparePlaygroundMetadata(root, environment);
     expect(existsSync(manifest)).toBe(true);
     rmSync(join(terminal, '.metadata'), { recursive: true });
@@ -171,14 +187,23 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
       "import { appendFileSync } from 'node:fs'; appendFileSync('../../runs', 'dev started\\n');\n" +
         verifyMetadata,
     );
-    const failed = await runWithHangGuard(
+    for (const command of [
+      ['bun', 'run', 'dev'],
       ['../../node_modules/.bin/turbo', 'run', 'dev', '--filter=@lostgradient/playground'],
-      { cwd: playground, env: environment, outputIsProgress: true },
+    ]) {
+      const failed = await runWithHangGuard(command, {
+        cwd: playground,
+        env: environment,
+        outputIsProgress: true,
+      });
+      expect(failed.exitCode).not.toBe(0);
+      const log = failed.stdout.toString() + failed.stderr.toString();
+      expect(readFileSync(join(root, 'runs'), 'utf8'), log).not.toContain('dev started');
+      expect(log).not.toContain('metadata ready');
+    }
+    expect(readFileSync(join(root, 'runs'), 'utf8')).toBe(
+      'run\nexpected metadata failure\nexpected metadata failure\n',
     );
-    expect(failed.exitCode).not.toBe(0);
-    const log = failed.stdout.toString() + failed.stderr.toString();
-    expect(readFileSync(join(root, 'runs'), 'utf8'), log).toBe('run\nexpected metadata failure\n');
-    expect(log).not.toContain('metadata ready');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

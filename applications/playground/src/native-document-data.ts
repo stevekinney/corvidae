@@ -24,6 +24,7 @@ export type ComponentDocumentData = {
   componentName: string;
   documentation: ComponentDocumentationPayload | null;
   examples: { scenario: string; title: string; description?: string; featured?: boolean }[];
+  exampleVersions?: Readonly<Record<string, string>>;
   /**
    * Set on a snapshot of a compound part that has no example of its own: the root whose examples
    * `examples` lists, so the page shows the part in use.
@@ -33,6 +34,7 @@ export type ComponentDocumentData = {
   stylesheets: string[];
   head: ReturnType<typeof documentHead>;
   liveReload: boolean;
+  liveRevision?: number;
   snapshot: boolean;
   preview: boolean;
 };
@@ -48,7 +50,7 @@ type PlaygroundEndpoints = {
   media: Endpoint<[string]>;
   socialImage: Endpoint;
   ready: Endpoint;
-  events: Endpoint;
+  events: Endpoint<[URL]>;
   stylesEntry: Endpoint;
   styles: Endpoint<[string]>;
   playgroundStyles: Endpoint<[string]>;
@@ -59,6 +61,9 @@ type PlaygroundEndpoints = {
 };
 
 export type DocumentServices = {
+  liveReload: () => boolean;
+  liveRevision: () => number;
+  exampleVersions: () => Record<string, string>;
   endpoints: PlaygroundEndpoints;
   renderFixture: (url: URL, componentName: string) => Promise<Response>;
   loadComponent: (url: URL, name: string) => Promise<ComponentDocumentData | null>;
