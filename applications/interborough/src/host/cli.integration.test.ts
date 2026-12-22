@@ -1077,8 +1077,10 @@ async function exerciseHostedStart() {
       message: 'the hosted host to report its listening URL',
       yieldTurn: () => Bun.sleep(25),
     });
-    for (const headers of [{}, { host: 'agents.example.com' }])
-      statuses.push((await fetch(new URL('/', url()), { headers })).status);
+    for (const headers of [{}, { host: 'agents.example.com' }]) {
+      const response = await fetch(new URL('/', url()), { headers });
+      statuses.push(response.status);
+    }
   } finally {
     running.kill('SIGTERM');
     await running.exited;

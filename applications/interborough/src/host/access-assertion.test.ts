@@ -39,8 +39,12 @@ function verifier(options: { fetch?: AccessKeysFetch; now?: () => number } = {})
   };
 }
 
-const outcome = async (token: string, options?: Parameters<typeof verifier>[0]) =>
-  (await verifier(options).verify(token)).outcome;
+const settled = async (verification: Promise<{ readonly outcome: string }>) => {
+  const { outcome: reached } = await verification;
+  return reached;
+};
+const outcome = (token: string, options?: Parameters<typeof verifier>[0]) =>
+  settled(verifier(options).verify(token));
 
 describe('an Access token', () => {
   test('that the team signed for this application is verified', async () => {
@@ -54,7 +58,8 @@ describe('an Access token', () => {
   test('is refused when another key signed it, or its payload was changed', async () => {
     const forged = await signToken(other, claims(), { kid: key.identifier });
     expect(await outcome(forged)).toBe('invalid');
-    const [header, , signature] = (await signToken(key, claims())).split('.');
+    const signed = await signToken(key, claims());
+    const [header, , signature] = signed.split('.');
     const payload = Buffer.from(JSON.stringify(claims('someone-else'))).toString('base64url');
     expect(await outcome(`${header}.${payload}.${signature}`)).toBe('invalid');
   });
@@ -63,7 +68,7 @@ describe('an Access token', () => {
     'is refused when its header names the algorithm %s, without a key fetch',
     async (alg) => {
       const { verify, server } = verifier();
-      expect((await verify(await signToken(key, claims(), { alg }))).outcome).toBe('invalid');
+      expect(await settled(verify(await signToken(key, claims(), { alg })))).toBe('invalid');
       expect(server.calls).toHaveLength(0);
     },
   );
@@ -137,7 +142,7 @@ describe('an Access token', () => {
     ['bytes that are not UTF-8', '_w.e30.abc'],
   ])('that is malformed (%s) is refused without a key fetch', async (_name, token) => {
     const { verify, server } = verifier();
-    expect((await verify(token)).outcome).toBe('invalid');
+    expect(await settled(verify(token))).toBe('invalid');
     expect(server.calls).toHaveLength(0);
   });
 
@@ -155,9 +160,8 @@ describe('an Access token', () => {
 
   test('without a key identifier is refused without a key fetch', async () => {
     const { verify, server } = verifier();
-    expect((await verify(await signToken(key, claims(), { kid: undefined }))).outcome).toBe(
-      'invalid',
-    );
+    const unnamed = await signToken(key, claims(), { kid: undefined });
+    expect(await settled(verify(unnamed))).toBe('invalid');
     expect(server.calls).toHaveLength(0);
   });
 });
@@ -187,8 +191,7 @@ describe("the team's key set", () => {
       },
     };
   };
-  const found = async (lookup: ReturnType<ReturnType<typeof createAccessSigningKeys>['find']>) =>
-    (await lookup).outcome;
+  const found = settled;
 
   test('is fetched once from the team address, refusing redirects, and then cached', async () => {
     const { store, server } = clocked();
@@ -242,6 +245,21 @@ describe("the team's key set", () => {
     expect(server.calls).toHaveLength(2);
   });
 
+  test('calls no missing key unknown while the last fetch for it failed', async () => {
+    const { store, server, fail, clock } = clocked();
+    await store.find(key.identifier);
+    fail(true);
+    clock.time += ACCESS_KEYS_MINIMUM_FETCH_INTERVAL_MILLISECONDS;
+    expect(await found(store.find(other.identifier))).toBe('unavailable');
+    expect(await found(store.find(other.identifier))).toBe('unavailable');
+    expect(await found(store.find(key.identifier))).toBe('found');
+    fail(false);
+    clock.time += ACCESS_KEYS_MINIMUM_FETCH_INTERVAL_MILLISECONDS;
+    expect(await found(store.find('made-up'))).toBe('unknown');
+    expect(await found(store.find('made-up-again'))).toBe('unknown');
+    expect(server.calls).toHaveLength(3);
+  });
+
   test('shares one fetch between callers that miss together', async () => {
     const release = Promise.withResolvers<void>();
     const server = keyServer([key]);
@@ -256,11 +274,8 @@ describe("the team's key set", () => {
     });
     const together = [key.identifier, key.identifier, 'made-up'].map((kid) => store.find(kid));
     release.resolve();
-    expect((await Promise.all(together)).map((lookup) => lookup.outcome)).toEqual([
-      'found',
-      'found',
-      'unknown',
-    ]);
+    const lookups = await Promise.all(together);
+    expect(lookups.map((lookup) => lookup.outcome)).toEqual(['found', 'found', 'unknown']);
     expect(server.calls).toHaveLength(1);
   });
 

@@ -293,7 +293,8 @@ describe('hosted mode refuses to listen (COR-2273)', () => {
     });
     hosts.push(host);
     expect(host.url.hostname).toBe('127.0.0.1');
-    expect((await fetch(host.url)).status).toBe(403);
+    const answered = await fetch(host.url);
+    expect(answered.status).toBe(403);
   });
 });
 

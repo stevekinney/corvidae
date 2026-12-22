@@ -203,6 +203,7 @@ Who an actor is, and what it may do, is the workspace directory's answer on ever
 
 - Every request needs a valid `Cf-Access-Jwt-Assertion`: documents, assets, A2A and trigger deliveries included. A token that is missing, malformed, expired or signed by another key is a 401, an unmapped identity is a 403, and a key set that cannot be fetched is a 503.
 - A member is revoked by removing its membership or its `workspace:use` capability. The next request, a stream reconnection included, is a 403. Keep a revoked actor in the directory without `workspace:use` while its line stays in the actors file; an actor the directory no longer returns must leave the file before the next start.
+- A request other than a `GET`, `HEAD` or `OPTIONS` must carry the public origin as its `Origin`.
 - A request carrying another identity header, such as `X-Forwarded-User`, is refused. `Cf-Access-Authenticated-User-Email` must match the token's address.
 - Deployment operations (the engine console, `/api/runs`, restart, storage) are the local operator's, so hosted members are refused them, and a CLI on the same machine is refused too.
 - Trigger senders and remote A2A agents cannot reach a hosted host: an Access service token carries no subject, so no actor can be mapped to it.

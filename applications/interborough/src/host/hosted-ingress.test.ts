@@ -23,6 +23,7 @@ import {
   signingKey,
   signToken,
   startHostedHost,
+  statusOf,
 } from './hosted-access.test-support.ts';
 import { REFUSED_IDENTITY_HEADERS } from './hosted-ingress.ts';
 
@@ -65,6 +66,15 @@ const callers: readonly [string, number, (fixture: Fixture) => Promise<Caller>][
     },
   ],
   [
+    'a token whose key cannot be fetched',
+    503,
+    async ({ keys, clock }) => {
+      keys.down = true;
+      clock.time += 30_000;
+      return { assertion: await signToken(await signingKey('rotated'), claims()) };
+    },
+  ],
+  [
     'a spoofed header beside a valid token',
     403,
     async ({ token }) => ({
@@ -98,7 +108,10 @@ describe('the outcome of each identity on each way in', () => {
         headers: caller.headers ?? {},
       });
       expect(http.status).toBe(status);
-      const reconnected = await stream.attach(caller.assertion, caller.headers);
+      const reconnected = await stream.attach(caller.assertion, {
+        ...caller.headers,
+        'last-event-id': '1',
+      });
       expect(reconnected.status).toBe(status);
       await reconnected.body?.cancel();
     } finally {
@@ -219,19 +232,33 @@ describe('the request a token arrives on', () => {
     const { request, token, host } = await startHostedHost();
     const sent =
       'host' in headers && headers.host === '127.0.0.1' ? { host: host.url.host } : headers;
-    expect((await request('/api/v1/principal', await token(), { headers: sent })).status).toBe(403);
+    const answered = request('/api/v1/principal', await token(), { headers: sent });
+    expect(await statusOf(answered)).toBe(403);
   });
 
-  test.each([...REFUSED_IDENTITY_HEADERS].flatMap((name) => [[name], [name.toUpperCase()]]))(
-    'is refused with the header %s',
-    async (name) => {
-      const { request, token } = await startHostedHost();
-      const response = await request('/api/v1/principal', await token(), {
-        headers: { [name]: 'member' },
-      });
-      expect(response.status).toBe(403);
-    },
-  );
+  test('is refused with any header claiming an identity, in any letter case', async () => {
+    const { request, token } = await startHostedHost();
+    const assertion = await token();
+    for (const name of REFUSED_IDENTITY_HEADERS.flatMap((name) => [name, name.toUpperCase()])) {
+      const answered = request('/api/v1/principal', assertion, { headers: { [name]: 'member' } });
+      expect({ name, status: await statusOf(answered) }).toEqual({ name, status: 403 });
+    }
+  });
+
+  test('that would change something is refused without the public Origin', async () => {
+    const { request, token } = await startHostedHost();
+    const assertion = await token();
+    const call = (headers: Record<string, string>) =>
+      statusOf(
+        request('/bureau/jsonrpc', assertion, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...headers },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'bureau.agents.list' }),
+        }),
+      );
+    expect(await call({})).toBe(403);
+    expect(await call({ origin: PUBLIC_ORIGIN })).toBe(200);
+  });
 
   test("is admitted with the token holder's own address, in any letter case", async () => {
     const { request, token } = await startHostedHost();
@@ -297,7 +324,7 @@ describe('the member a token maps to', () => {
   test('is never another actor, whatever the directory answers', async () => {
     const { request, token, members } = await startHostedHost();
     members.set('member', members.get('administrator')!);
-    expect((await request('/api/v1/principal', await token())).status).toBe(403);
+    expect(await statusOf(request('/api/v1/principal', await token()))).toBe(403);
   });
 
   test('is named by its actor, not by the subject or address of the token', async () => {
@@ -317,7 +344,7 @@ describe('the member a token maps to', () => {
       },
       warn: () => {},
     });
-    expect((await request('/api/v1/principal', await token())).status).toBe(503);
+    expect(await statusOf(request('/api/v1/principal', await token()))).toBe(503);
   });
 
   test('is never written with its token, subject or address to a log or a response', async () => {
@@ -341,7 +368,8 @@ describe('the member a token maps to', () => {
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'bureau.agents.list' }),
       });
       members.delete('member');
-      written.push(await (await request('/api/v1/principal', valid)).text());
+      const revoked = await request('/api/v1/principal', valid);
+      written.push(await revoked.text());
     } finally {
       for (const spy of spies) spy.mockRestore();
     }

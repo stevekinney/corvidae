@@ -25,10 +25,10 @@ import type { HostedSettings } from './environment-configuration.ts';
 import { createSharedWebGuard } from './request-guard.ts';
 
 /** The header Access puts its signed token in. */
-export const ACCESS_ASSERTION_HEADER = 'cf-access-jwt-assertion';
+const ACCESS_ASSERTION_HEADER = 'cf-access-jwt-assertion';
 
 /** The header Access puts the holder's address in, beside the token. */
-export const ACCESS_EMAIL_HEADER = 'cf-access-authenticated-user-email';
+const ACCESS_EMAIL_HEADER = 'cf-access-authenticated-user-email';
 
 /**
  * Headers that claim who a caller is without proving it. Hosted mode refuses a request carrying
@@ -63,7 +63,7 @@ export type HostedScopes = (membership: WorkspaceMembership) => Promise<readonly
  * The directory with one rule added: a browser session's subject is its actor identifier, so a
  * directory that answers with another actor's membership is answering with none.
  */
-export function hostedWorkspaceDirectory(
+function hostedWorkspaceDirectory(
   workspace: WorkspaceMembershipOptions,
 ): WorkspaceMembershipOptions {
   return {
@@ -121,7 +121,7 @@ export type HostedIngress = {
    * What can be refused without awaiting: a `Host` that is not the public origin's, a foreign
    * `Origin`, and a header claiming an identity.
    */
-  refuse(request: Request): Response | undefined;
+  readonly refuse: (request: Request) => Response | undefined;
   /** Verify the token, map the identity, and read the member's current membership and scopes. */
   readonly authenticate: OperationHandlerAuthenticate;
   /** Every request is a hosted one. */
@@ -204,6 +204,13 @@ export function createHostedIngress(options: {
     refuse(request) {
       const guarded = guard(request);
       if (guarded !== undefined) return guarded;
+      // The token is as ambient as a cookie, so a request that can change something must say it
+      // comes from this origin, as shared browser sign-in requires.
+      if (
+        !['GET', 'HEAD', 'OPTIONS'].includes(request.method) &&
+        request.headers.get('origin') !== settings.publicOrigin.origin
+      )
+        return refusal('Forbidden', 403);
       return REFUSED_IDENTITY_HEADERS.some((name) => request.headers.has(name))
         ? refusal('Forbidden', 403)
         : undefined;

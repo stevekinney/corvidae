@@ -59,7 +59,7 @@ export function accessIssuer(team: string): string {
 export type AccessKeysFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 /** What looking a key up found: the key, no such key, or no current key set to look in. */
-export type AccessKeyLookup =
+type AccessKeyLookup =
   | { readonly outcome: 'found'; readonly key: KeyObject }
   | { readonly outcome: 'unknown' }
   | { readonly outcome: 'unavailable' };
@@ -134,6 +134,7 @@ export function createAccessSigningKeys(options: {
   let held: { readonly keys: ReadonlyMap<string, KeyObject>; readonly fetchedAt: number } | null =
     null;
   let attemptedAt: number | undefined;
+  let failed = false;
   let pending: Promise<boolean> | undefined;
 
   const current = () =>
@@ -150,8 +151,10 @@ export function createAccessSigningKeys(options: {
       });
       if (response.status !== 200) throw new Error('The key set was not served.');
       held = { keys: importKeySet(await response.json()), fetchedAt: now() };
+      failed = false;
       return true;
     } catch {
+      failed = true;
       options.warn?.('The Cloudflare Access signing keys could not be fetched.');
       return false;
     }
@@ -166,7 +169,8 @@ export function createAccessSigningKeys(options: {
           attemptedAt !== undefined &&
           now() - attemptedAt < ACCESS_KEYS_MINIMUM_FETCH_INTERVAL_MILLISECONDS
         )
-          return current() === undefined ? UNAVAILABLE : UNKNOWN;
+          // Until a fetch succeeds again, a key the set lacks cannot be called unknown.
+          return failed || current() === undefined ? UNAVAILABLE : UNKNOWN;
         pending = refresh().finally(() => {
           pending = undefined;
         });
@@ -179,7 +183,7 @@ export function createAccessSigningKeys(options: {
 }
 
 /** What a verified token says about its holder. */
-export type AccessClaims = {
+type AccessClaims = {
   readonly subject: string;
   /** The address the identity provider verified, when the token carries one. */
   readonly email: string | undefined;
@@ -256,7 +260,7 @@ export async function verifyAccessAssertion(
   if (token.length > MAXIMUM_TOKEN_LENGTH) return INVALID;
   const parts = token.split('.');
   if (parts.length !== 3 || !parts.every((part) => BASE64URL_PATTERN.test(part))) return INVALID;
-  const [encodedHeader, encodedPayload, encodedSignature] = parts as [string, string, string];
+  const [encodedHeader = '', encodedPayload = '', encodedSignature = ''] = parts;
   const header = decodeObject(encodedHeader);
   const payload = decodeObject(encodedPayload);
   if (header === undefined || payload === undefined) return INVALID;

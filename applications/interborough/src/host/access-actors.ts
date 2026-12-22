@@ -39,7 +39,7 @@ function ownEntries(value: unknown, names: readonly string[]): Record<string, un
   const keys = Object.keys(value);
   if (keys.length !== names.length || !names.every((name) => Object.hasOwn(value, name)))
     return undefined;
-  return value as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(value));
 }
 
 function text(value: unknown): string | undefined {

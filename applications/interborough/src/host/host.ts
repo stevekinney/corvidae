@@ -935,6 +935,46 @@ function hostedIngressForHost(
   });
 }
 
+/** The operator's member directory: in hosted mode, the one read before the host opened. */
+function directoryOption(
+  options: HostOptions,
+  hosted: HostedIngress | undefined,
+): { readonly workspace?: WorkspaceMembershipOptions } {
+  const workspace = hosted?.workspace ?? options.workspaceAuthentication?.workspace;
+  return workspace === undefined ? {} : { workspace };
+}
+
+/**
+ * Who the public listener admits: the host's authority over its configured credentials. Hosted
+ * mode admits an Access token and nothing else, the A2A key included.
+ */
+async function createListenerAuthority(listener: {
+  readonly options: HostOptions;
+  readonly workspace: WorkspaceMembershipOptions;
+  readonly hosted: HostedIngress | undefined;
+  readonly sharedBrowser: ReturnType<typeof createSharedBrowserSignIn> | undefined;
+  readonly a2a: Parameters<typeof createHostAuthority>[1];
+  readonly managedA2aKeys: { hasIssued(): Promise<boolean> };
+}) {
+  const { options, workspace, hosted, sharedBrowser, a2a, managedA2aKeys } = listener;
+  const sharedWeb = options.sharedBrowserSignIn !== undefined;
+  const injected = options.workspaceAuthentication;
+  const authentication = hosted
+    ? undefined
+    : await combineHostAuthentication(injected?.authentication, sharedWeb ? undefined : a2a);
+  const authority = await createHostAuthority(
+    workspace,
+    authentication,
+    injected === undefined,
+    hosted ?? sharedBrowser,
+    sharedWeb ? a2a : undefined,
+    !sharedWeb && injected === undefined
+      ? async () => !(await managedA2aKeys.hasIssued())
+      : undefined,
+  );
+  return { authentication, authority };
+}
+
 function validateWorkspaceConfiguration(
   options: HostOptions,
   workspaceId: string,
@@ -1576,11 +1616,10 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     // it fills the redirect URL of a source that already holds tokens, which starts no sign-in.
     let hostOrigin: string | undefined;
     const startPort = options.port ?? resolvePort(environment);
+    const directory = directoryOption(options, hosted);
     const toolSources = createToolSourceManager({
       workspaceSecrets,
-      ...(options.workspaceAuthentication === undefined
-        ? {}
-        : { workspace: options.workspaceAuthentication.workspace }),
+      ...directory,
       bungalow,
       keys: answerKeys,
       configurationQueue,
@@ -1691,34 +1730,22 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     }
     const sharedWeb = options.sharedBrowserSignIn !== undefined;
     const memorySharingAvailable = memorySharingAvailableOf(options);
-    const baseWorkspace = hostWorkspaceWithA2a(
-      bungalow.workspaceId,
-      hosted?.workspace ?? options.workspaceAuthentication?.workspace,
-    );
+    const baseWorkspace = hostWorkspaceWithA2a(bungalow.workspaceId, directory.workspace);
     const workspace = sharedConnectorDirectory(baseWorkspace, sharedWeb);
-    // Hosted mode admits an Access token and nothing else, the A2A key included.
-    const authentication = hosted
-      ? undefined
-      : await combineHostAuthentication(
-          options.workspaceAuthentication?.authentication,
-          sharedWeb ? undefined : a2aExposure.authentication,
-        );
     const sharedBrowser = sharedBrowserForHost(
       options,
       workspace,
       storage,
       a2aExposure.publicOrigin,
     );
-    const authority = await createHostAuthority(
+    const { authentication, authority } = await createListenerAuthority({
+      options,
       workspace,
-      authentication,
-      options.workspaceAuthentication === undefined,
-      hosted ?? sharedBrowser,
-      sharedWeb ? a2aExposure.authentication : undefined,
-      !sharedWeb && options.workspaceAuthentication === undefined
-        ? async () => !(await managedA2aKeys.hasIssued())
-        : undefined,
-    );
+      hosted,
+      sharedBrowser,
+      a2a: a2aExposure.authentication,
+      managedA2aKeys,
+    });
     const bureau = await createBureau({
       // A local Bungalow holds the kernel home lock from before this host
       // starts until after Bureau shuts down. A crashed holder loses it, so a

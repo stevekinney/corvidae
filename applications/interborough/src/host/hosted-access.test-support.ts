@@ -117,8 +117,11 @@ export function keyServer(keys: readonly SigningKey[]) {
   const server = {
     keys: [...keys],
     calls: [] as { url: string; init: RequestInit }[],
+    /** Set to make every later call fail. */
+    down: false,
     fetch: async (url: string, init: RequestInit): Promise<Response> => {
       server.calls.push({ url, init });
+      if (server.down) return new Response('down', { status: 500 });
       return Response.json({ keys: server.keys.map((key) => key.published) });
     },
   };
@@ -181,6 +184,13 @@ export async function closeHostedFixtures(): Promise<void> {
 }
 
 export const PRIVATE_SENTINEL = 'PRIVATE-HOSTED-SENTINEL';
+
+/** The status a request was answered with; its body is cancelled. */
+export async function statusOf(response: Promise<Response>): Promise<number> {
+  const answered = await response;
+  await answered.body?.cancel();
+  return answered.status;
+}
 
 /**
  * A running hosted host with a member and an administrator, a signing key of its own, a clock the

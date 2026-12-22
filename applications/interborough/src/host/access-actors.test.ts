@@ -49,7 +49,8 @@ describe('the Access actors file', () => {
     try {
       parseAccessActors(source, ISSUER);
     } catch (error) {
-      message = `${(error as Error).message} ${String((error as Error).cause ?? '')}`;
+      const { message: reason, cause } = error as Error;
+      message = `${reason} ${Bun.inspect(cause)}`;
     }
     expect(message).toContain('Access actors file');
     expect(message).not.toContain('SECRET');

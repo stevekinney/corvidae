@@ -16,6 +16,7 @@ import {
   closeHostedFixtures,
   PRIVATE_SENTINEL,
   startHostedHost,
+  statusOf,
 } from './hosted-access.test-support.ts';
 import { TEST_ANSWER_ENCRYPTION_KEY } from './remote-backends.test-support.ts';
 
@@ -211,15 +212,17 @@ describe('local mode', () => {
 describe('a hosted member, administrator and revoked identity (COR-2273)', () => {
   afterEach(closeHostedFixtures);
 
-  const workspaceActor = async (response: Response) =>
-    ((await response.json()) as { workspace: { actorId: string } }).workspace.actorId;
+  const workspaceActor = async (response: Response) => {
+    const { workspace } = (await response.json()) as { workspace: { actorId: string } };
+    return workspace.actorId;
+  };
 
   test('serves a member its own principal and refuses administration, over HTTP', async () => {
     const { request, token } = await startHostedHost();
     const principal = await request('/api/v1/principal', await token('member'));
     expect(principal.status).toBe(200);
     expect(await workspaceActor(principal)).toBe('member');
-    expect((await request('/host/providers', await token('member'))).status).toBe(403);
+    expect(await statusOf(request('/host/providers', await token('member')))).toBe(403);
   });
 
   test('serves an administrator both, and stops at the request after its role is removed', async () => {
@@ -228,12 +231,12 @@ describe('a hosted member, administrator and revoked identity (COR-2273)', () =>
     expect(await workspaceActor(await request('/api/v1/principal', assertion))).toBe(
       'administrator',
     );
-    expect((await request('/host/providers', assertion)).status).toBe(200);
+    expect(await statusOf(request('/host/providers', assertion))).toBe(200);
     members.set('administrator', {
       ...members.get('administrator')!,
       capabilities: ['workspace:use'],
     });
-    expect((await request('/host/providers', assertion)).status).toBe(403);
+    expect(await statusOf(request('/host/providers', assertion))).toBe(403);
   });
 
   const revocations = [
@@ -248,9 +251,9 @@ describe('a hosted member, administrator and revoked identity (COR-2273)', () =>
   test.each(revocations)('refuses a member who is %s, over HTTP', async (_name, revoke) => {
     const { request, token, members } = await startHostedHost();
     const assertion = await token('member');
-    expect((await request('/api/v1/principal', assertion)).status).toBe(200);
+    expect(await statusOf(request('/api/v1/principal', assertion))).toBe(200);
     revoke(members);
-    expect((await request('/api/v1/principal', assertion)).status).toBe(403);
+    expect(await statusOf(request('/api/v1/principal', assertion))).toBe(403);
   });
 
   test.each(['member', 'administrator'] as const)(
@@ -259,8 +262,9 @@ describe('a hosted member, administrator and revoked identity (COR-2273)', () =>
       const { token, run } = await startHostedHost();
       const stream = await run(actorId);
       try {
-        for (const _connection of ['open', 'reconnect']) {
-          const response = await stream.attach(await token(actorId));
+        // A client resumes a stream it held with the last event it saw (COR-1727).
+        for (const resume of [{}, { 'last-event-id': '1' }]) {
+          const response = await stream.attach(await token(actorId), resume);
           expect(response.status).toBe(200);
           await response.body!.cancel();
         }
@@ -282,7 +286,7 @@ describe('a hosted member, administrator and revoked identity (COR-2273)', () =>
         const reader = open.body!.getReader();
         await reader.read();
         revoke(members);
-        expect((await stream.attach(assertion)).status).toBe(403);
+        expect(await statusOf(stream.attach(assertion, { 'last-event-id': '1' }))).toBe(403);
         await stream.finish();
         const decoder = new TextDecoder();
         let after = '';
