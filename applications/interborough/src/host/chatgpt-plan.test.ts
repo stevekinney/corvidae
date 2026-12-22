@@ -1729,29 +1729,40 @@ describe('a request refused before it was sent (COR-3248 AC3)', () => {
 
 describe('a call for a member (COR-3235)', () => {
   test('a refusal at the send is a permission refusal: nothing sent, spent or republished', async () => {
-    const permit = { asked: 0, until: Number.POSITIVE_INFINITY };
+    const permit = { allowed: true };
+    let hold: Promise<void> | undefined;
+    let held = 0;
     const h = await createHarness({
       policy: {},
-      mayUse: async () => {
-        permit.asked += 1;
-        return permit.asked <= permit.until;
-      },
+      mayUse: async () => permit.allowed,
+      wrapStore: (inner) => ({
+        ...inner,
+        read: async (key) => {
+          if (key === CHATGPT_ACCOUNT_KEY && hold !== undefined && held === 0) {
+            held += 1;
+            await hold;
+          }
+          return inner.read(key);
+        },
+      }),
     });
     await h.signInThroughBrowser();
     const generate = h.generate();
-    await generate(context());
-    // How often one admitted call asks: everything up to the send asks the first half.
-    const perCall = permit.asked;
-    permit.asked = 0;
-    permit.until = Math.floor(perCall / 2);
+    const release = Promise.withResolvers<void>();
+    hold = release.promise;
 
-    const error = await h.failure(generate(context()));
+    // The permit ends while the admitted call waits at the token read.
+    const inFlight = h.failure(generate(context()));
+    await waitUntil(() => held === 1, { message: 'the token read to start' });
+    permit.allowed = false;
+    release.resolve();
+    const error = await inFlight;
 
     expect(error).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'permission' });
-    expect(h.client.calls).toHaveLength(1);
-    permit.until = Number.POSITIVE_INFINITY;
+    expect(h.client.calls).toEqual([]);
+    permit.allowed = true;
     await generate(context());
-    expect(h.client.calls).toHaveLength(2);
+    expect(h.client.calls).toHaveLength(1);
   });
 
   test('a sign-in the gate cannot record is revoked and leaves nobody signed in', async () => {

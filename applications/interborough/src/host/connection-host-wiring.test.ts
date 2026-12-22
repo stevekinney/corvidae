@@ -213,6 +213,10 @@ describe('a workspace with members', () => {
     const codex = await call('other-admin', 'GET', '/host/codex');
     expect(codex.status).toBe(200);
     expect(JSON.parse(codex.text)).not.toHaveProperty('billing');
+    // Another administrator's reload asks the plan nothing.
+    const asked = workspace.requests.length;
+    expect((await call('other-admin', 'POST', '/host/providers/reload')).status).toBe(200);
+    expect(workspace.requests).toHaveLength(asked);
 
     await run('bob');
     await run('other-admin');

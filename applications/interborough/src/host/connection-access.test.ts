@@ -375,6 +375,44 @@ describe('use at dispatch', () => {
     expect(await may(home, 'bob')).toBe(false);
   });
 
+  test('refuses a grantee the directory now names as a machine', async () => {
+    const home = await sharedWith();
+    home.directory.set('bob', { ...home.directory.get('bob')!, actorKind: 'service' });
+    expect(await may(home, 'bob')).toBe(false);
+  });
+
+  test('refuses a grant of a holder whose membership was not the one read', async () => {
+    const home = await sharedWith();
+    home.lookups.hold = async (owner) => {
+      if (owner !== 'team:bob') return;
+      home.lookups.hold = undefined;
+      // Carol signs in, grants bob and leaves while the directory answers about bob.
+      await home.access.claim(home.plan, 'team:carol');
+      await home.access.createGrant(
+        home.directory.get('carol')!,
+        home.plan,
+        { grantee: 'team:bob', permissions: ['use'], expiresAt: null, expectedRevision: null },
+        async () => true,
+      );
+      home.directory.delete('carol');
+    };
+    expect(await may(home, 'bob')).toBe(false);
+  });
+
+  test('lets an unshared home signed in before there was a record sign out and in again', async () => {
+    const home = await workspace({ shared: false });
+    await home.store.write(
+      home.sharingKey,
+      { version: 1, sequence: 0, owners: [], grants: [] },
+      (await home.store.read(home.sharingKey))?.revision,
+    );
+    await home.access.end(home.plan, HOME);
+    await home.access.claim(home.plan, HOME);
+    expect(await stored(home)).toMatchObject({
+      owners: [{ connectionId: home.plan, owner: HOME, ended: false }],
+    });
+  });
+
   test('refuses a run of the holder after a disconnect', async () => {
     const home = await sharedWith();
     await home.access.end(home.plan, HOME);

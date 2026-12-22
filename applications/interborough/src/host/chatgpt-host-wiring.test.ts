@@ -130,6 +130,8 @@ describe('a hosted home that can still keep a local credential', () => {
     const signedOut = await fetch(new URL('/host/chatgpt', host.url), { method: 'DELETE' });
     expect(signedOut.status).toBe(403);
     expect(await signedOut.json()).toMatchObject({ reason: 'deployment' });
+    const listed = await fetch(new URL('/host/connections', host.url));
+    expect([listed.status, await listed.text()]).toEqual([200, '{"connections":[]}']);
     const rows = host.bureau.models
       .catalog()
       .descriptors.filter((row) => row.provider === 'chatgpt');

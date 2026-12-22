@@ -2114,7 +2114,9 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         {
           ...providers,
           reload: async () => {
-            await chatgptPlan.refresh();
+            // In a workspace with members the plan is one of them's: another's reload reads none
+            // of it. Its list is read again at a sign-in and at a start.
+            if (options.workspaceAuthentication === undefined) await chatgptPlan.refresh();
             return providers.reload();
           },
         },
