@@ -5166,6 +5166,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/model-connections": "workspace:*",
         "@lostgradient/node-host": "workspace:*",
         "@lostgradient/storage": "workspace:*",
         "@lostgradient/testing": "workspace:*",
@@ -5697,6 +5698,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/backchannel": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
