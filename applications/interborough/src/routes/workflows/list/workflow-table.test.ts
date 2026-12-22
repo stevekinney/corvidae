@@ -202,15 +202,32 @@ describe('WorkflowTable', () => {
   });
 
   test('a table that gains selection after mounting gives every row its checkbox cell', async () => {
-    const rows = [summary()];
+    const rows = [summary(), summary({ id: 'wf_second' })];
     const { container, rerender } = render(WorkflowTable, { props: { rows } });
 
-    await rerender({ rows, selectedIds: new Set<string>(), onSelectionChange: () => {} });
+    const assertColumns = (selectable: boolean) => {
+      const headers = [...container.querySelectorAll('thead th')];
+      expect(headers.slice(selectable ? 1 : 0).map((header) => header.textContent?.trim())).toEqual(
+        ['Status', 'Type', 'Workflow ID', 'Revision', 'Updated'],
+      );
+      expect(headers).toHaveLength(selectable ? 6 : 5);
+      if (selectable) expect(headers[0]?.querySelector('input[type="checkbox"]')).not.toBeNull();
+      const renderedRows = [...container.querySelectorAll('tbody tr')];
+      expect(renderedRows).toHaveLength(2);
+      for (const row of renderedRows) {
+        expect(row.children).toHaveLength(headers.length);
+        if (selectable) {
+          expect(row.children[0]?.querySelector('input[type="checkbox"]')).not.toBeNull();
+        }
+        expect(row.children[selectable ? 2 : 1]?.getAttribute('scope')).toBe('row');
+      }
+    };
 
-    // A column with no cell in it shifts every column's width one place along.
-    const columns = container.querySelectorAll('col').length;
-    expect(container.querySelectorAll('thead th')).toHaveLength(columns);
-    expect(container.querySelectorAll('tbody tr > *')).toHaveLength(columns);
+    assertColumns(false);
+    await rerender({ rows, selectedIds: new Set<string>(), onSelectionChange: () => {} });
+    assertColumns(true);
+    await rerender({ rows, selectedIds: undefined, onSelectionChange: undefined });
+    assertColumns(false);
   });
 
   test('selection checkboxes call onSelectionChange with the updated set', async () => {
