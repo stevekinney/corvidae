@@ -44,6 +44,7 @@ const configurationSchema = z.strictObject({
   reconnectBaseMilliseconds: delay.default(1000),
   reconnectMaximumMilliseconds: delay.default(30_000),
   acknowledgementTimeoutMilliseconds: delay.default(30_000),
+  maximumHeartbeatMilliseconds: delay.default(30_000),
 });
 
 /** The binding codes a later attempt can clear. Every other one stops the host. */
@@ -340,7 +341,12 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
       // A lost heartbeat is tried again; the freshness deadline decides when it has been too long.
     }
     if (mine !== epoch) return;
-    const wait = Math.min(intervalMilliseconds, Math.floor(freshnessMilliseconds / 2));
+    // Each tick also revalidates the session, which refuses once its own window has passed.
+    const wait = Math.min(
+      intervalMilliseconds,
+      Math.floor(freshnessMilliseconds / 2),
+      config.maximumHeartbeatMilliseconds,
+    );
     arm('tick', wait, () => void beat(accepted));
   }
 
@@ -423,10 +429,9 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
     };
     try {
       const admission = await adapter.admit(request, context);
-      // Cancelled, drained or stopped while the adapter was asked: the slot is already free.
-      if (attempts.get(attempt.operationId) !== attempt) return;
       if (!admission.admitted) return finish(attempt, refused(admission));
       const authority = await session!.revalidate();
+      // Cancelled, drained or stopped while either was asked: the slot is already free.
       if (attempts.get(attempt.operationId) !== attempt) return;
       // Nothing may await between these checks and the invocation.
       const why = refusalOf(request);
@@ -503,7 +508,8 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
    * the rest as `unknown`. Resolves once the host is stopped.
    */
   function drain(deadlineMilliseconds: number): Promise<void> {
-    if (ended || state === 'draining') return drained.promise;
+    // A drain after a stop finds nothing to do and resolves with the same promise.
+    if (state === 'draining') return drained.promise;
     const deadline = delay.parse(deadlineMilliseconds);
     // A connection that never registered has nothing to report while draining.
     if (!registration) dropConnection();

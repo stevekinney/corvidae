@@ -307,6 +307,59 @@ describe('AC2: slots', () => {
     expect(rig.host.status().inFlight).toBe(1);
   });
 
+  test('a cancelled admission that later fails cannot free its replacement', async () => {
+    const rig = await createRig();
+    await rig.launch();
+    const first = barrier();
+    let admissions = 0;
+    rig.engine.behaviour.admit = async () => {
+      admissions += 1;
+      if (admissions > 1) return { admitted: true };
+      await first.pause();
+      throw new Error('engine');
+    };
+    void rig.deliver();
+    await first.entered;
+    rig.host.cancel('operation-1');
+    void rig.deliver();
+    await flush();
+    first.release();
+    await flush();
+    expect(rig.host.status().inFlight).toBe(1);
+  });
+
+  test('cancel and duplicate delivery reach a live attempt while connecting and draining', async () => {
+    const rig = await createRig();
+    await rig.launch();
+    const first = await rig.running('a');
+    const second = await rig.running('b');
+    rig.connection(0).events.disconnected();
+    expect(rig.deliver({ operationId: 'a' })).toBe(first.result);
+    rig.host.cancel('a');
+    expect(first.context.signal.aborted).toBe(true);
+    void rig.host.drain(5000);
+    expect(rig.deliver({ operationId: 'b' })).toBe(second.result);
+    rig.host.cancel('b');
+    expect(second.context.signal.aborted).toBe(true);
+    expect(rig.engine.calls).toMatchObject({ cancel: 2, admit: 2, start: 2 });
+  });
+
+  test('a drain before the first heartbeat answer stops an idle host', async () => {
+    const rig = await createRig();
+    const gate = barrier();
+    rig.link.behaviour.heartbeat = async (report) => {
+      await gate.pause();
+      return accepted(report);
+    };
+    rig.host.start();
+    await gate.entered;
+    expect(rig.host.status().state).toBe('registered');
+    await rig.host.drain(5000);
+    gate.release();
+    await flush();
+    expectReleased(rig);
+  });
+
   test('a cancel during the last authority read never starts', async () => {
     const rig = await createRig();
     await rig.launch();
@@ -677,8 +730,41 @@ describe('registration and heartbeats', () => {
         heartbeat: { intervalMilliseconds: 60_000, freshnessMilliseconds: FRESHNESS },
       });
     await rig.launch();
-    await rig.advance(FRESHNESS * 3);
+    // Half a window at a time, so each heartbeat answers before the clock moves on.
+    for (let halves = 0; halves < 6; halves += 1) await rig.advance(FRESHNESS / 2);
     expect(rig.host.status().state).toBe('admitting');
+    expect(rig.link.connections).toHaveLength(1);
+  });
+
+  test('each accepted heartbeat renews the freshness window', async () => {
+    const rig = await createRig();
+    await rig.launch();
+    for (let beats = 0; beats < 5; beats += 1) await rig.advance(INTERVAL);
+    expect(rig.link.connections).toHaveLength(1);
+    expect(rig.connection(0).heartbeats).toHaveLength(6);
+  });
+
+  test('a long assigned interval never outlives the session window', async () => {
+    const rig = await createRig();
+    rig.link.behaviour.register = async (request) =>
+      acceptedRegistration(request, 1, {
+        heartbeat: { intervalMilliseconds: 120_000, freshnessMilliseconds: 300_000 },
+      });
+    await rig.launch();
+    await rig.advance(61_000);
+    expect(rig.host.status()).toMatchObject({ state: 'admitting', ready: true });
+    void rig.deliver();
+    await flush();
+    expect(invocations(rig)).toEqual({ admit: 1, start: 1 });
+  });
+
+  test('a stop cancels a pending reconnect', async () => {
+    const rig = await createRig();
+    await rig.launch();
+    rig.connection(0).events.disconnected();
+    expect(rig.timers()).toBe(1);
+    rig.host.stop();
+    expect(rig.timers()).toBe(0);
   });
 
   test.each([
@@ -822,6 +908,8 @@ describe('AC3: drain, stop and restart', () => {
     expect(await rig.deliver({ operationId: 'c' })).toEqual(
       refused('unavailable', 'worker_draining'),
     );
+    // The adapter is told to stop taking work now, not at the deadline.
+    expect(rig.engine.calls.drain).toBe(1);
     expect(overdue.context.signal.aborted).toBe(false);
     expect(overdue.context.currentAuthority()).toEqual({ ok: true });
     finishing.done.resolve();
@@ -973,6 +1061,15 @@ describe('AC3: drain, stop and restart', () => {
     await flush();
     expect(rig.host.status().state).toBe('stopped');
     expect(await rig.deliver()).toEqual(refused('unavailable', 'worker_not_active'));
+  });
+
+  test('a host stopped before it started never connects', async () => {
+    const rig = await createRig();
+    rig.host.stop();
+    rig.host.start();
+    await flush();
+    expect(rig.link.connections).toHaveLength(0);
+    expect(rig.host.status().state).toBe('stopped');
   });
 
   test('a stop while connecting leaves nothing open', async () => {

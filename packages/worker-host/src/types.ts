@@ -186,6 +186,11 @@ export type WorkerHostConfiguration = Readonly<{
   reconnectMaximumMilliseconds?: number;
   /** How long one connect and registration may take. Defaults to 30 seconds. */
   acknowledgementTimeoutMilliseconds?: number;
+  /**
+   * The longest gap between heartbeats, whatever the control plane assigns. Keep it below the
+   * binding's revalidation window. Defaults to 30 seconds.
+   */
+  maximumHeartbeatMilliseconds?: number;
 }>;
 
 export type WorkerHostPorts = Readonly<{

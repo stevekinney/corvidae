@@ -36,6 +36,7 @@ export const INTERVAL = 10_000;
 export const FRESHNESS = 30_000;
 
 /** Runs every queued microtask. All the fakes here settle through microtasks only. */
+// load-proof: the fakes, memory storage and manual clock leave only microtasks pending, which all run before the next macrotask on any host.
 export function flush(): Promise<void> {
   return new Promise<void>((resolve) => setImmediate(resolve));
 }

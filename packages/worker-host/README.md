@@ -26,6 +26,20 @@ The host side of one personal Worker installation. It enrolls the installation w
 
 Every operation returns a closed code and is safe to call again. Replacing the control plane or principal needs `unpair()` and then a new, approved enrollment.
 
+## Running the Worker
+
+`createWorkerHost(configuration, ports)` runs one enrolled Worker over the binding above, an engine's [`WorkerEngineAdapter`](../backchannel/documentation/worker-contracts.md), a `WorkerControlLink` that carries registration and heartbeats, and injected timers. It persists nothing and keeps no task ledger.
+
+- `start()` opens one session, registers the Activities the adapter hosts that `configuration.activities` also permits, and takes work once a heartbeat is accepted. A stopped host never starts again, so a restart asks for new authority.
+- `deliver(request, attempt)` checks the request, holds one of at most `slots` slots, asks the adapter to admit it, reads authority again and then calls `start`. The promise `start` returns is the attempt: the slot is held until it settles. A repeat delivery of a live attempt returns the same result.
+- `cancel(operationId)` stops an admission before it runs, or aborts a running Activity's signal.
+- `drain(milliseconds)` refuses new and pending work, lets running Activities finish, and at the deadline aborts the rest. `stop()` does that at once.
+- `status()` reports the state (`connecting`, `registered`, `admitting`, `draining`, `stopped`) with health and readiness kept apart.
+
+A delivery ends `refused`, `cancelled`, `completed`, `failed` or `unknown`. `unknown` means the Activity was invoked and then aborted or abandoned, so it may have taken effect. Revocation, a replaced session or registration, a refused registration and an expired grant stop the host. A lost link or heartbeat does not: it reconnects with a doubling delay up to a bound, and running Activities keep their slots. The host calls the adapter's `drain` once, as its stop.
+
+Each heartbeat also revalidates the session, so `maximumHeartbeatMilliseconds` (30 seconds by default) caps the gap however long an interval the control plane assigns. Keep it below the binding's `revalidationWindowMilliseconds`.
+
 ## The stored record
 
 One record, under `worker-host:enrollment`, is a persisted format with `version: 1`. It holds no secret, only opaque references. A record from a newer version, or one that is not the canonical encoding, is refused by every operation and never overwritten. Every write is conditional on the exact bytes that were read, and a reference is written before its secret, so an interrupted operation leaves its secret named. A writer whose put or following write fails deletes the secret unless the record still names it. A reference leaves the record only in a later operation than the one that discarded it; if another host sweeps a reference while its put is still running and that writer then stops before it can clean up, the secret is left unnamed.
