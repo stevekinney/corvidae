@@ -4506,7 +4506,8 @@
         var(--cinder-chat-narrow-padding) + var(--_cinder-chat-overlay-inset-start)
       );
       padding-block-end: calc(
-        var(--cinder-chat-narrow-padding) + var(--_chat-timeline-clear-end, 0px)
+        var(--cinder-chat-narrow-padding) + var(--_chat-timeline-clear-end, 0px) +
+          var(--_chat-trailing-actions, 0px)
       );
       --_cinder-chat-row-gap: var(--cinder-chat-narrow-gap);
     }
