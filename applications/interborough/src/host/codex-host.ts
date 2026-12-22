@@ -67,7 +67,11 @@ export function createCodexHost(options: CodexHostOptions) {
     const plan = await options.plan.status();
     const key = await options.readOpenAIKey();
     const hasApiKey = key !== undefined && key.length > 0;
-    const planNeedsAttention = !plan.signedIn && plan.planUse !== undefined;
+    // An account nobody could read, or whose sign-in expired, is not a signed-out one: the saved
+    // key waits for a sign-out.
+    const accountUnknown = plan.accountUnknown === true;
+    const planNeedsAttention =
+      accountUnknown || (!plan.signedIn && (plan.expired === true || plan.planUse !== undefined));
     const credential: CodexCredential | undefined = plan.signedIn
       ? { kind: 'plan-token', token: options.plan.accessToken }
       : hasApiKey && !planNeedsAttention
@@ -78,11 +82,16 @@ export function createCodexHost(options: CodexHostOptions) {
       email: plan.signedIn ? plan.email : undefined,
       hasApiKey,
       planNeedsAttention,
+      accountUnknown,
     };
   }
 
   async function codexIdentity(billingExpected?: CodexCredential['kind']) {
-    const [executable, { credential }] = await Promise.all([binary(), credentials()]);
+    const [executable, { credential, accountUnknown }] = await Promise.all([
+      binary(),
+      credentials(),
+    ]);
+    if (accountUnknown) throw new Error('Couldn’t check your ChatGPT account. Try again.');
     if (
       !options.enabled() ||
       executable?.version !== PINNED_CODEX_VERSION ||
@@ -182,8 +191,9 @@ export function createCodexHost(options: CodexHostOptions) {
     try {
       const cache = cachedModelCatalog.safeParse(JSON.parse(saved));
       const credential = account.credential?.kind;
-      if (cache.success && credential === cache.data.billing) {
-        billing = credential;
+      // An unknown account keeps its list: every start asks for the credential again.
+      if (cache.success && (account.accountUnknown || credential === cache.data.billing)) {
+        billing = cache.data.billing;
         models = cache.data.models;
       }
     } catch {
@@ -209,6 +219,7 @@ export function createCodexHost(options: CodexHostOptions) {
   async function loadModels(): Promise<void> {
     if (directory === undefined || !options.enabled()) return;
     const account = await credentials();
+    if (account.accountUnknown) return;
     const credential = account.credential?.kind;
     if (credential !== billing) models = [];
     billing = credential;

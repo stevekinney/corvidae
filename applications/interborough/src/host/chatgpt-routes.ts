@@ -1,7 +1,7 @@
 /**
  * The host's routes for the ChatGPT plan (`chatgpt-plan.ts`, COR-3127):
  *
- * - `GET /host/chatgpt` answers `{ available, reason?, pending, signedIn, email?, planUse?,
+ * - `GET /host/chatgpt` answers `{ available, reason?, accountUnknown?, pending, signedIn, email?, planUse?,
  *   models: [{ slug, displayName }] }`. On a remote home `available` is false and `reason` is
  *   `"deployment"`.
  * - `POST /host/chatgpt/sign-in` starts a listener on 127.0.0.1 and answers `{ authorizationUrl }`.
