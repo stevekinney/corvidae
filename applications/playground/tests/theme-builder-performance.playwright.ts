@@ -175,39 +175,38 @@ async function selectToken(
 }
 
 /**
- * Type a value into the token's value field (the generic editor or the color editor), press Apply, and time the click until the preview
- * frame has the new property and has painted twice. With `expected: null` the value must
- * merely differ from the one before the click.
+ * Measure input through Apply and the first painted result in one browser task. The live
+ * preview can already show the new color by the time a second Playwright call arrives.
+ * A palette fit can then adjust that color. Wait for the committed row and frame to agree
+ * before the next input, even when Apply kept the exact color the preview already showed.
  */
 async function commitEdit(
   page: Page,
   edit: { field: string; text: string; unit?: string; property: string; expected: string | null },
 ): Promise<number> {
-  await page.evaluate(
-    ({ field, text, unit }) => {
-      const input = document.querySelector(field) as HTMLInputElement;
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-      setter.call(input, text);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      if (unit !== undefined) {
-        const select = document.querySelector(
-          field.replace(/-amount$/, '-unit'),
-        ) as HTMLSelectElement;
-        select.value = unit;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-    },
-    { field: edit.field, text: edit.text, unit: edit.unit },
-  );
-  return page.evaluate(async ({ property, expected }) => {
-    const root = (document.querySelector('iframe') as HTMLIFrameElement).contentDocument!
-      .documentElement;
-    const read = () => root.style.getPropertyValue(property);
+  return page.evaluate(async ({ field, text, unit, property, expected }) => {
+    const pane = document.querySelector<HTMLElement>('[data-testid="preview-pane"]')!;
+    const root = pane.querySelector('iframe')!.contentDocument!.documentElement;
+    const read = () => root.style.getPropertyValue(property).trim();
     const before = read();
+    const revision = pane.dataset.previewRevision;
+    const path = document.querySelector('[data-testid="selected-token-path"]')!.textContent!.trim();
+    const row = document.querySelector(`[data-token-path="${path}"] [data-testid="row-value"]`)!;
+    const input = document.querySelector<HTMLInputElement>(field)!;
     const apply = [...document.querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === 'Apply',
-    ) as HTMLButtonElement;
+    )!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
     const start = performance.now();
+    setter.call(input, text);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    if (unit !== undefined) {
+      const select = document.querySelector<HTMLSelectElement>(field.replace(/-amount$/, '-unit'))!;
+      select.value = unit;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    await Promise.resolve();
+    if (apply.disabled) throw new Error(`Cannot apply ${path} = ${text}`);
     apply.click();
     const deadline = start + 5000;
     while (expected === null ? read() === before : read() !== expected) {
@@ -215,6 +214,22 @@ async function commitEdit(
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    return performance.now() - start;
+    const elapsed = performance.now() - start;
+    while (
+      !apply.disabled ||
+      document.querySelector('[data-testid="palette-drawing"]') ||
+      pane.dataset.previewRevision === revision ||
+      pane.dataset.previewApplied !== 'true' ||
+      read() === before ||
+      row.textContent?.trim() !== read()
+    ) {
+      if (performance.now() > deadline) {
+        throw new Error(
+          `Did not commit ${path} = ${text}: row ${row.textContent}, preview ${read()}`,
+        );
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    return elapsed;
   }, edit);
 }
