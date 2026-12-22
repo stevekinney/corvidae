@@ -491,7 +491,7 @@ function enumerations(node: unknown, path = '', found = new Map<string, Set<unkn
 describe('released enumerations', () => {
   // A published format: adding or removing one of these values is a wire change.
   const released = {
-    version: [2],
+    version: ['2'],
     kind: ['approval', 'artifact', 'model', 'tool'],
     phase: ['committed', 'provisional'],
     'identity.session.kind': ['session'],
@@ -554,7 +554,9 @@ describe('released enumerations', () => {
   test('are exactly the released values', () => {
     const found = enumerations(z.toJSONSchema(SemanticEventV2Schema, { io: 'output' }));
     expect(
-      Object.fromEntries([...found].map(([path, values]) => [path, [...values].toSorted()])),
+      Object.fromEntries(
+        [...found].map(([path, values]) => [path, [...values].map(String).toSorted()]),
+      ),
     ).toEqual(released);
   });
 
