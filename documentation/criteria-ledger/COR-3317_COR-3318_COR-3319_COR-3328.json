@@ -1,7 +1,7 @@
 {
   "issue": "COR-3317_COR-3318_COR-3319_COR-3328",
   "branch": "steve/chef-chat-capture-clock",
-  "checkedAt": "3273bcdfffeb28a1c37634466717806bd360653f",
+  "checkedAt": "29176da0450d20fa0f72e4f3a721743c850ee36c",
   "briefVersion": "110a9ec59d15",
   "status": "BLOCKED",
   "criteria": [
@@ -48,7 +48,7 @@
     {
       "id": "COR-3319/AC1",
       "status": "met-on-branch",
-      "evidence": "every time the four specs show reads a held display clock in a capture; packages/bureau/src/display-clock.test.ts covers it with real time behind and ahead; the host integration and slow tests run on Sprites after this push; the capture itself was not run"
+      "evidence": "every time the four specs show reads a held display clock in a capture; packages/bureau/src/display-clock.test.ts covers it with real time behind and ahead; the host integration, sample-world, selected and isolated lanes passed on Sprites at f99980d656 and were not rerun at this head, which since then changes one JSDoc, removes the child-result change and adds tests; the capture itself was not run"
     },
     {
       "id": "COR-3319/AC2",
@@ -58,7 +58,7 @@
     {
       "id": "COR-3319/AC3",
       "status": "met-on-branch",
-      "evidence": "e2e-codex-chat-host.integration.test.ts: the timestamp cases fail on fdb4c0679a and the folder case fails on d020532601; all pass at 9017264f01; the host integration and slow tests run on Sprites after this push"
+      "evidence": "e2e-codex-chat-host.integration.test.ts: the timestamp cases fail on fdb4c0679a and the folder case fails on d020532601; all pass at 9017264f01; the host integration, sample-world, selected and isolated lanes passed on Sprites at f99980d656 and were not rerun at this head, which since then changes one JSDoc, removes the child-result change and adds tests"
     },
     {
       "id": "COR-3328/AC1",
