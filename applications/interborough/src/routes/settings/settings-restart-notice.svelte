@@ -113,16 +113,20 @@
         if (document.activeElement !== target || notice === undefined) return;
         const outletBox = scrollOutlet.getBoundingClientRect();
         let noticeBottom = notice.getBoundingClientRect().bottom;
-        const targetBox = target.getBoundingClientRect();
+        let targetBox = target.getBoundingClientRect();
         if (noticeBottom + targetBox.height > outletBox.bottom) {
           const details = notice.querySelector('details');
           if (details?.open) details.open = false;
           noticeBottom = notice.getBoundingClientRect().bottom;
+          targetBox = target.getBoundingClientRect();
         }
         const settingTop = setting.getBoundingClientRect().top;
         const desired = Math.min(0, settingTop - noticeBottom);
-        const maxScroll = targetBox.bottom - outletBox.bottom;
-        scrollOutlet.scrollBy({ top: Math.max(desired, maxScroll) });
+        const minimumScroll = Math.ceil(targetBox.bottom - outletBox.bottom);
+        const maximumScroll = Math.floor(targetBox.top - noticeBottom);
+        scrollOutlet.scrollBy({
+          top: Math.min(maximumScroll, Math.max(Math.floor(desired), minimumScroll)),
+        });
       });
     }
     outlet.addEventListener('focusin', revealSetting);

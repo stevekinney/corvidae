@@ -51,6 +51,7 @@ test('the sticky restart notice leaves reverse-tabbed settings visible', async (
     { width: 375, height: 640 },
     { width: 320, height: 400 },
     { width: 320, height: 320 },
+    { width: 320, height: 256 },
   ]) {
     await resizeAndSettle(page, { width, height });
     const banner = page.getByTestId('settings-restart-summary');
@@ -81,6 +82,9 @@ test('the sticky restart notice leaves reverse-tabbed settings visible', async (
       expect(visibility.top).toBeGreaterThanOrEqual(visibility.noticeBottom);
       expect(visibility.bottom).toBeLessThanOrEqual(visibility.outletBottom);
       expect(visibility.reachable).toBe(true);
+      await expect(banner).toContainText('1 change waits for a restart');
+      await expect(banner.getByRole('button', { name: 'Revert 1 change' })).toBeVisible();
+      await expect(banner.getByRole('button', { name: 'Restart now' })).toBeVisible();
       const label = page.locator('label[for="weft-setting-engine-workflowClaimRenewInterval"]');
       const boxes = await readBoxes(page, { label, banner });
       if (height >= 640) {
@@ -102,7 +106,9 @@ test('the sticky restart notice leaves reverse-tabbed settings visible', async (
         });
         expect(covered).toBe(true);
       }
-      if (expanded) await banner.locator('summary').click();
+      if (expanded && (await banner.locator('details').evaluate((details) => details.open))) {
+        await banner.locator('summary').click();
+      }
     }
   }
 });
