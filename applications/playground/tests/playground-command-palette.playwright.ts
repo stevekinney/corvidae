@@ -624,5 +624,21 @@ test('component search keeps one line and the landing page commands fit on phone
         (blocks) => blocks.filter((block) => block.scrollWidth > block.clientWidth + 1).length,
       ),
     ).toBe(0);
+    const imports = samples.locator('code .line').filter({ hasText: /^import .*\/.*';$/ });
+    expect(await imports.count()).toBeGreaterThan(0);
+    const stranded = await imports.evaluateAll((lines) =>
+      lines
+        .filter((line) => {
+          const end = line.lastElementChild;
+          const quote = end?.previousElementSibling;
+          return (
+            end?.textContent === ';' &&
+            quote &&
+            end.getBoundingClientRect().top > quote.getBoundingClientRect().bottom
+          );
+        })
+        .map((line) => line.textContent),
+    );
+    expect(stranded, `punctuation at ${width}px`).toEqual([]);
   }
 });
