@@ -1,5 +1,13 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -198,7 +206,41 @@ const ignoredCurated = await runWithHangGuard(
   { cwd: repositoryRoot },
 );
 
+// Exercise Bun's path matching itself. A bare "scripts/" also matches packages/other/scripts/.
+const selectionRoot = join(temporaryDirectory, 'workspace');
+mkdirSync(join(selectionRoot, 'scripts', 'chef'), { recursive: true });
+mkdirSync(join(selectionRoot, 'packages', 'other', 'scripts'), { recursive: true });
+symlinkSync(
+  join(repositoryRoot, 'scripts', 'bun-test.ts'),
+  join(selectionRoot, 'scripts', 'bun-test.ts'),
+);
+for (const path of ['scripts/root', 'scripts/chef/local', 'packages/other/scripts/foreign']) {
+  writeFileSync(
+    join(selectionRoot, `${path}.test.ts`),
+    `import {test} from 'bun:test'; test('${path}', () => {});\n`,
+  );
+}
+const folderSelection = await runWithHangGuard(['bash', scriptPath], {
+  cwd: selectionRoot,
+  env: {
+    PATH: environment['PATH'] ?? '',
+    HOME: environment['HOME'] ?? '',
+    RUNNER_TEMP: selectionRoot,
+    UNIT_WORKSPACE: '.',
+    UNIT_PATHS: 'scripts/ ./scripts/chef/',
+    UNIT_CONFIG: '',
+  },
+});
+
 describe('targeted-unit.sh', () => {
+  test('folded folders run their tests without matching another workspace’s scripts', () => {
+    expect(folderSelection.exitCode).toBe(0);
+    const report = readFileSync(join(selectionRoot, 'ci-replay-junit-raw.xml'), 'utf8');
+    expect(report).toContain('scripts/root');
+    expect(report).toContain('scripts/chef/local');
+    expect(report).not.toContain('packages/other/scripts/foreign');
+  });
+
   test('the root lane runs from the root with the deadline, the JUnit reporter and the paths', () => {
     expect(rootLane.exitCode).toBe(0);
     const [call, ...rest] = testCalls(rootLane.calls);
