@@ -9,7 +9,9 @@
  * line. It lives beside the source it scans, so a change to the host re-runs it.
  *
  * What stays direct is none of it a comparison or a digest: `randomUUID` and `randomBytes`, taken
- * from `node:crypto`, make random identifiers and tokens, which the package does not offer. Two
+ * from `node:crypto`, make random identifiers and tokens, which the package does not offer, and
+ * `createPublicKey` and `verify` check an Access token's RSA signature (`access-assertion.ts`,
+ * COR-2273), which is neither and which the package does not offer either. Two
  * things are not inventoried because they are neither a comparison nor a SHA-256: the global
  * `crypto.randomUUID()` the command-line client files and `supervisor.ts` call for an identifier,
  * and `Bun.hash` in `build-info.ts`, a 64-bit non-cryptographic fingerprint of build inputs.

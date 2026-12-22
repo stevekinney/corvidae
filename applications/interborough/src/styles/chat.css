@@ -366,6 +366,12 @@
   overflow: hidden;
 }
 
+/* Under a notice that the view's refresh failed, the outlet is a column: the panes take what the
+ * notice leaves, and keep their least height in a short window. */
+.weft-view__refresh-error ~ .ib-chats {
+  flex: 1 0 28rem;
+}
+
 /* A new chat that cannot work yet: why, and the missing step, centred where the composer would be. */
 .weft-chat-not-ready {
   display: grid;

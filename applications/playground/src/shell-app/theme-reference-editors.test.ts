@@ -1,11 +1,18 @@
 /// <reference lib="dom" />
-import { describe, expect, test } from 'bun:test';
+import * as tokenRuntime from '@lostgradient/cinder/tokens/runtime';
+import { describe, expect, spyOn, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
 import { catalogueRowByPath } from './theme-builder-catalogue.ts';
 import { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
-import { editableState, THEME_CONTEXT_IDS, type JsonObject } from './theme-draft-types.ts';
+import {
+  editableState,
+  THEME_CONTEXT_IDS,
+  type JsonObject,
+  type JsonValue,
+} from './theme-draft-types.ts';
+import type { DraftEdit } from './theme-draft.ts';
 import { computeImpact, impactIsCurrent } from './theme-impact.ts';
 import {
   aliasCandidates,
@@ -14,7 +21,7 @@ import {
   proposeDetach,
   proposeRebind,
 } from './theme-reference-edits.ts';
-import { fixtureDraft } from './theme-reference-fixtures.ts';
+import { compactProjectionDraft, fixtureDraft } from './theme-reference-fixtures.ts';
 import ThemeReferencePanel from './theme-reference-panel.svelte';
 import {
   memoEvaluator,
@@ -113,6 +120,152 @@ describe('rejections carry a path-addressed diagnostic', () => {
     ]);
     expect(impact.ok).toBe(false);
     expect(impact.ok ? '' : impact.message).toContain('fx');
+  });
+});
+
+describe('impact projection reuse', () => {
+  test('the compact corpus evaluates real source tokens in six distinct contexts', () => {
+    const evaluated = evaluatedThemeOf(compactProjectionDraft().envelope);
+    expect(evaluated).toMatchObject({ ok: true });
+    if (!evaluated.ok) return;
+    expect([...evaluated.index.keys()]).toEqual([...THEME_CONTEXT_IDS]);
+    expect(Object.keys(evaluated.properties)).toEqual([...THEME_CONTEXT_IDS]);
+    expect(
+      [...evaluated.index.values()].every((tokens) => tokens.has('fx.b') && tokens.has('fx.c')),
+    ).toBe(true);
+    expect(
+      new Set(Object.values(evaluated.properties).map((properties) => JSON.stringify(properties)))
+        .size,
+    ).toBe(6);
+  });
+
+  const editFor = (value: number, extra: JsonObject = {}): DraftEdit => ({
+    kind: 'set-override',
+    scope: 'shared',
+    path: 'fx.b',
+    node: { $type: 'dimension', $value: { value, unit: 'px' }, ...extra },
+  });
+
+  test('reuses detached and repaired projections while rebuilding independent impacts', () => {
+    const original = fixtureDraft();
+    const projection = spyOn(tokenRuntime, 'evaluateThemeProperties');
+    try {
+      const detached = computeImpact(original, 'fx.b', [editFor(4)]);
+      const repaired = computeImpact(original, 'fx.b', [editFor(4), editFor(6)]);
+      expect(detached.ok).toBe(true);
+      expect(repaired.ok).toBe(true);
+      const expected = structuredClone(repaired);
+      expect(computeImpact(original, 'fx.b', [editFor(4)])).toEqual(detached);
+      if (!repaired.ok) return;
+      repaired.changed[0]!.after = 'caller mutation';
+      const node = (repaired.state.overrides.shared['fx'] as JsonObject)['b'] as JsonObject;
+      node['$value'] = { value: 99, unit: 'px' };
+      expect(computeImpact(original, 'fx.b', [editFor(4), editFor(6)])).toEqual(expected);
+      expect(projection).toHaveBeenCalledTimes(2);
+    } finally {
+      projection.mockRestore();
+    }
+  });
+
+  test('distinguishes changed documents, their order and exact original envelope identity', () => {
+    const original = compactProjectionDraft();
+    const projection = spyOn(tokenRuntime, 'evaluateThemeProperties');
+    try {
+      const first = computeImpact(original, 'fx.b', [editFor(6)]);
+      const changed = computeImpact(original, 'fx.b', [editFor(7)]);
+      expect(first.ok).toBe(true);
+      expect(changed.ok).toBe(true);
+      expect(changed).not.toEqual(first);
+      const reordered: DraftEdit = {
+        kind: 'set-override',
+        scope: 'shared',
+        path: 'fx.b',
+        node: { $value: { value: 7, unit: 'px' }, $type: 'dimension' },
+      };
+      expect(computeImpact(original, 'fx.b', [reordered])).toEqual(changed);
+      expect(computeImpact(compactProjectionDraft(), 'fx.b', [editFor(6)])).toEqual(first);
+      expect(projection).toHaveBeenCalledTimes(4);
+    } finally {
+      projection.mockRestore();
+    }
+  });
+
+  test('overlays current CSS values without reusing caller-owned state', () => {
+    const original = fixtureDraft();
+    const projection = spyOn(tokenRuntime, 'evaluateThemeProperties');
+    try {
+      expect(computeImpact(original, 'fx.b', [editFor(6)]).ok).toBe(true);
+      const css: DraftEdit = {
+        kind: 'set-css-override',
+        path: 'surface.canvas',
+        context: 'light/default',
+        value: '#123456',
+      };
+      const changed = computeImpact(original, 'fx.b', [editFor(6), css]);
+      expect(changed.ok).toBe(true);
+      if (!changed.ok) return;
+      expect(changed.changed).toContainEqual(
+        expect.objectContaining({
+          path: 'surface.canvas',
+          context: 'light/default',
+          after: '#123456',
+        }),
+      );
+      expect(projection).toHaveBeenCalledTimes(1);
+    } finally {
+      projection.mockRestore();
+    }
+  });
+
+  test('retains only the two recent projections per original envelope', () => {
+    const original = compactProjectionDraft();
+    const projection = spyOn(tokenRuntime, 'evaluateThemeProperties');
+    try {
+      const first = computeImpact(original, 'fx.b', [editFor(6)]);
+      computeImpact(original, 'fx.b', [editFor(7)]);
+      computeImpact(original, 'fx.b', [editFor(8)]);
+      expect(computeImpact(original, 'fx.b', [editFor(6)])).toEqual(first);
+      expect(projection).toHaveBeenCalledTimes(4);
+    } finally {
+      projection.mockRestore();
+    }
+  });
+
+  test('reruns rejected projections and preserves their diagnostics', () => {
+    const original = fixtureDraft();
+    const invalid: DraftEdit = {
+      kind: 'set-override',
+      scope: 'shared',
+      path: 'fx.b',
+      node: { $type: 'dimension', $value: '{fx.c}' },
+    };
+    const projection = spyOn(tokenRuntime, 'evaluateThemeProperties');
+    try {
+      const first = computeImpact(original, 'fx.b', [invalid]);
+      expect(first.ok).toBe(false);
+      expect(computeImpact(original, 'fx.b', [invalid])).toEqual(first);
+      expect(projection).toHaveBeenCalledTimes(2);
+    } finally {
+      projection.mockRestore();
+    }
+  });
+
+  test('does not equate non-JSON metadata with its lossy serialization', () => {
+    const original = compactProjectionDraft();
+    const projection = spyOn(tokenRuntime, 'evaluateThemeProperties');
+    const metadata = (value: JsonValue) => ({ $extensions: { 'com.example.vendor': { value } } });
+    try {
+      expect(computeImpact(original, 'fx.b', [editFor(6, metadata(null))]).ok).toBe(true);
+      computeImpact(original, 'fx.b', [editFor(6, metadata(Number.NaN))]);
+      expect(projection).toHaveBeenCalledTimes(2);
+      expect(computeImpact(original, 'fx.b', [editFor(6, metadata([null]))]).ok).toBe(true);
+      const sparse: JsonValue[] = [];
+      sparse.length = 1;
+      computeImpact(original, 'fx.b', [editFor(6, metadata(sparse))]);
+      expect(projection).toHaveBeenCalledTimes(4);
+    } finally {
+      projection.mockRestore();
+    }
   });
 });
 
