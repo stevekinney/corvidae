@@ -47,6 +47,9 @@ async function exercisePackedConsumers() {
       '-C',
       extracted,
     ]);
+    expect(await Bun.file(join(extracted, 'package/README.md')).text()).toBe(
+      await Bun.file(join(repository, 'components/core/README.public.md')).text(),
+    );
     const dist = join(extracted, 'package/dist');
     const facts = await Bun.file(
       join(repository, 'components/button/.metadata/component-facts.json'),

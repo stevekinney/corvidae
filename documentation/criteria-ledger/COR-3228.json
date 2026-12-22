@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3228",
+  "branch": "steve/cor-3228-worker-eligibility",
+  "checkedAt": "bdca1f77e5a13174cb170702122842c88dd7654f",
+  "briefVersion": "232ed416efcd",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-eligibility.test.ts 'equivalent Weft and Temporal descriptors give identical decisions'; worker-contracts.test.ts import scan allows only zod and sibling files; backchannel typecheck exit 0."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-eligibility.test.ts refusal and pair tables, several-candidates suite and running-attempt suite; 59 of 59 guard mutants failed the file."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-eligibility.test.ts dispatchWorkerActivity and unsafe-request suites: every refused dispatch records zero adapter invocations, offline or exhausted connections never fall back, reasons are fixed literals."
+    }
+  ]
+}
