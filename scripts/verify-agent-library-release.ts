@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { z } from 'zod';
 import { catalog } from '../package.json';
+import { verifyInstalledBackchannel } from '../packages/backchannel/scripts/verify-installed.ts';
 import { verifyInstalledBureauSdk } from '../packages/bureau-sdk/scripts/verify-installed.ts';
 import { verifyInstalledCredentials } from '../packages/credentials/scripts/verify-installed.ts';
 import { verifyInstalledModelConnections } from '../packages/model-connections/scripts/verify-installed.ts';
@@ -1059,6 +1060,8 @@ try {
         throw new Error(browser.logs.map((log) => log.message).join('\n'));
       }
     }
+    // COR-3230: the released reader of revision 1 and this package, reading each other's events.
+    await verifyInstalledBackchannel(consumer);
   } else if (library === 'backchannel-svelte') {
     // Svelte components load only through a Svelte-aware bundler, so Node cannot import this
     // package by itself. The consumer bundles it as an application would, renders the provider on

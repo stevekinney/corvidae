@@ -1,5 +1,13 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -97,7 +105,15 @@ const workspaceLane = await runLane({
   paths: ['src/a.test.ts'],
   config: './bunfig.ui.toml',
 });
-const plainWorkspaceLane = await runLane({ workspace: 'packages/armorer', paths: ['x.test.ts'] });
+const plainWorkspaceLane = await runLane({
+  workspace: 'packages/component-tooling',
+  paths: ['x.test.ts'],
+});
+const serverLanes = await Promise.all(
+  ['packages/bureau', 'packages/armorer'].map((workspace) =>
+    runLane({ workspace, paths: ['src/'] }),
+  ),
+);
 const bureauSdkLane = await runLane({
   workspace: 'packages/bureau-sdk',
   paths: ['scripts/generate.test.ts'],
@@ -198,7 +214,40 @@ const ignoredCurated = await runWithHangGuard(
   { cwd: repositoryRoot },
 );
 
+// Exercise Bun's path matching itself. A bare "scripts/" also matches packages/other/scripts/.
+const selectionRoot = join(temporaryDirectory, 'workspace');
+mkdirSync(join(selectionRoot, 'scripts', 'chef'), { recursive: true });
+mkdirSync(join(selectionRoot, 'packages', 'other', 'scripts'), { recursive: true });
+for (const file of ['bun-test.ts', 'test-deadlines.ts']) {
+  symlinkSync(join(repositoryRoot, 'scripts', file), join(selectionRoot, 'scripts', file));
+}
+for (const path of ['scripts/root', 'scripts/chef/local', 'packages/other/scripts/foreign']) {
+  writeFileSync(
+    join(selectionRoot, `${path}.test.ts`),
+    `import {test} from 'bun:test'; test('${path}', () => {});\n`,
+  );
+}
+const folderSelection = await runWithHangGuard(['bash', scriptPath], {
+  cwd: selectionRoot,
+  env: {
+    PATH: environment['PATH'] ?? '',
+    HOME: environment['HOME'] ?? '',
+    RUNNER_TEMP: selectionRoot,
+    UNIT_WORKSPACE: '.',
+    UNIT_PATHS: 'scripts/ scripts/chef/',
+    UNIT_CONFIG: '',
+  },
+});
+
 describe('targeted-unit.sh', () => {
+  test('explicit folders run their tests without matching another workspace’s scripts', () => {
+    expect(folderSelection.exitCode, String(folderSelection.stderr)).toBe(0);
+    const report = readFileSync(join(selectionRoot, 'ci-replay-junit-raw.xml'), 'utf8');
+    expect(report).toContain('scripts/root');
+    expect(report).toContain('scripts/chef/local');
+    expect(report).not.toContain('packages/other/scripts/foreign');
+  });
+
   test('the root lane runs from the root with the deadline, the JUnit reporter and the paths', () => {
     expect(rootLane.exitCode).toBe(0);
     const [call, ...rest] = testCalls(rootLane.calls);
@@ -207,7 +256,7 @@ describe('targeted-unit.sh', () => {
     expectDeadline(call!);
     expect(call?.argumentsList).toContain('--reporter=junit');
     expect(reporterOutput(call!.argumentsList)).toBe(true);
-    expect(call?.argumentsList.slice(-2)).toEqual(['scripts/a.test.ts', 'b']);
+    expect(call?.argumentsList.slice(-2)).toEqual(['./scripts/a.test.ts', './b']);
   });
 
   test('an isolated workspace lane runs in its workspace with the deadline, conditions and config', () => {
@@ -217,18 +266,28 @@ describe('targeted-unit.sh', () => {
     expect(call?.argumentsList).toContain('--isolate');
     expect(call?.argumentsList).toContain('--config=./bunfig.ui.toml');
     expect(call?.argumentsList.join(' ')).toContain('--conditions browser --conditions svelte');
-    expect(call?.argumentsList.at(-1)).toBe('src/a.test.ts');
+    expect(call?.argumentsList.at(-1)).toBe('./src/a.test.ts');
     expect(reporterOutput(call!.argumentsList)).toBe(true);
   });
 
   test('a workspace without isolation or config gets the deadline, conditions and paths only', () => {
     const [call] = testCalls(plainWorkspaceLane.calls);
-    expect(call?.directory).toBe(join(repositoryRoot, 'packages', 'armorer'));
+    expect(call?.directory).toBe(join(repositoryRoot, 'packages', 'component-tooling'));
     expectDeadline(call!);
     expect(call?.argumentsList).not.toContain('--isolate');
     expect(call?.argumentsList.some((argument) => argument.startsWith('--config='))).toBe(false);
     expect(call?.argumentsList.join(' ')).toContain('--conditions browser --conditions svelte');
-    expect(call?.argumentsList.at(-1)).toBe('x.test.ts');
+    expect(call?.argumentsList.at(-1)).toBe('./x.test.ts');
+  });
+
+  test('server tests resolve server-only exports under their declared conditions', () => {
+    for (const lane of serverLanes) {
+      expect(lane.exitCode).toBe(0);
+      const [call] = testCalls(lane.calls) as [Call];
+      expectDeadline(call);
+      expect(call.argumentsList).not.toContain('--conditions');
+      expect(call.argumentsList.at(-1)).toBe('./src/');
+    }
   });
 
   test('the Bureau SDK lane runs without browser conditions, as its own test script does', () => {
@@ -238,7 +297,7 @@ describe('targeted-unit.sh', () => {
     expect(call.directory).toBe(join(repositoryRoot, 'packages', 'bureau-sdk'));
     expectDeadline(call);
     expect(call.argumentsList).not.toContain('--conditions');
-    expect(call.argumentsList.at(-1)).toBe('scripts/generate.test.ts');
+    expect(call.argumentsList.at(-1)).toBe('./scripts/generate.test.ts');
   });
 
   test('the Interborough host lane runs under the default config and the UI lane under the UI config', () => {
