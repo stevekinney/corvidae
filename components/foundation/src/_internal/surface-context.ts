@@ -31,7 +31,8 @@ export type SurfaceContextValue = {
   readonly tone: SurfaceTone;
 };
 
-const [getSurfaceContextStrict, setSurfaceContextRaw] = createContext<SurfaceContextValue>();
+const [getSurfaceContextStrict, setSurfaceContextRaw, hasSurfaceContext] =
+  createContext<SurfaceContextValue>();
 
 /** Publish the surface context for descendants. */
 export function setSurfaceContext(context: SurfaceContextValue): void {
@@ -42,10 +43,8 @@ export function setSurfaceContext(context: SurfaceContextValue): void {
  * Read the nearest enclosing `<Surface>` context. Returns `undefined` when no
  * `<Surface>` ancestor exists. All readers MUST handle the `undefined` case;
  * cinder makes no implicit "default" assumption when there is no parent.
- *
- * Svelte 5's `createContext` getter throws when no provider exists;
- * `optionalContext` converts that throw to `undefined` so the consumer
- * contract — `undefined` on no provider — is preserved.
  */
-export const getSurfaceContext: () => SurfaceContextValue | undefined =
-  optionalContext(getSurfaceContextStrict);
+export const getSurfaceContext: () => SurfaceContextValue | undefined = optionalContext(
+  getSurfaceContextStrict,
+  hasSurfaceContext,
+);

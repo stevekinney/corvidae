@@ -34,7 +34,8 @@ export type DataListContextValue = {
   readonly statusColumn: boolean | undefined;
 };
 
-const [getDataListContextStrict, setDataListContextRaw] = createContext<DataListContextValue>();
+const [getDataListContextStrict, setDataListContextRaw, hasDataListContext] =
+  createContext<DataListContextValue>();
 
 /** Publish the DataList context for descendant rows. */
 export function setDataListContext(context: DataListContextValue): void {
@@ -46,5 +47,7 @@ export function setDataListContext(context: DataListContextValue): void {
  * `<DataList>` ancestor exists (a standalone `StackedListItem` in a
  * consumer-owned list is a supported, first-class state).
  */
-export const getDataListContext: () => DataListContextValue | undefined =
-  optionalContext(getDataListContextStrict);
+export const getDataListContext: () => DataListContextValue | undefined = optionalContext(
+  getDataListContextStrict,
+  hasDataListContext,
+);

@@ -42,8 +42,11 @@ export type SideNavigationGroupContext = {
   readonly reasonId: string;
 };
 
-const [getSideNavigationGroupContextStrict, setSideNavigationGroupContext] =
-  createContext<SideNavigationGroupContext>();
+const [
+  getSideNavigationGroupContextStrict,
+  setSideNavigationGroupContext,
+  hasSideNavigationGroupContext,
+] = createContext<SideNavigationGroupContext>();
 
 export { setSideNavigationGroupContext };
 
@@ -52,4 +55,4 @@ export { setSideNavigationGroupContext };
  * missing context resolves to `undefined` instead of throwing.
  */
 export const tryGetSideNavigationGroupContext: () => SideNavigationGroupContext | undefined =
-  optionalContext(getSideNavigationGroupContextStrict);
+  optionalContext(getSideNavigationGroupContextStrict, hasSideNavigationGroupContext);

@@ -33,7 +33,7 @@ export type StaleRegionContextValue = {
   readonly reasonId: string | undefined;
 };
 
-const [getStaleRegionContextStrict, setStaleRegionContextRaw] =
+const [getStaleRegionContextStrict, setStaleRegionContextRaw, hasStaleRegionContext] =
   createContext<StaleRegionContextValue>();
 
 /** Publish the StaleRegion context for descendant controls. */
@@ -47,6 +47,7 @@ export function setStaleRegionContext(context: StaleRegionContextValue): void {
  */
 export const getStaleRegionContext: () => StaleRegionContextValue | undefined = optionalContext(
   getStaleRegionContextStrict,
+  hasStaleRegionContext,
 );
 
 /** Whether a control that opted in with `mutating` is inert under this region right now. */
