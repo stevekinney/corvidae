@@ -64,7 +64,12 @@ async function succeed(command: string[], cwd = repositoryRoot): Promise<string>
   return result.stdout;
 }
 
-const head = (await succeed(['git', 'rev-parse', 'HEAD'])).trim();
+async function headOf(cwd: string): Promise<string> {
+  const printed = await succeed(['git', 'rev-parse', 'HEAD'], cwd);
+  return printed.trim();
+}
+
+const head = await headOf(repositoryRoot);
 const clone = join(output, 'repository');
 await succeed(['git', 'clone', '--quiet', '--shared', '--no-checkout', repositoryRoot, clone]);
 await succeed(['git', 'checkout', '--quiet', '--detach', head], clone);
@@ -247,6 +252,18 @@ const credentialsRefusals = [
     ),
   },
   {
+    // Every specifier still imports, so only the compiled fixture can see this.
+    failure: 'credential exports that answer a denied call wrongly',
+    message: 'Expected values to be strictly deep-equal',
+    result: await verifyCredentials(
+      await tampered(packedArchive('credentials'), 'credentials-denial', (root) => {
+        const file = join(root, 'dist/outbound.js');
+        const text = readFileSync(file, 'utf8');
+        writeFileSync(file, text.replaceAll("fail('forbidden')", "fail('not-found')"));
+      }),
+    ),
+  },
+  {
     failure: 'a secret planted in the Storage archive beside credentials',
     message: 'Secret-shaped value in dist/index.js',
     result: await verifyCredentials(
@@ -297,7 +314,7 @@ for (const { failure, message, tarball } of refused) {
 // The tree moves past the commit the receipt names.
 const identity = ['-c', 'user.name=candidate', '-c', 'user.email=candidate@example.invalid'];
 await succeed(['git', ...identity, 'commit', '--quiet', '--allow-empty', '-m', 'later'], clone);
-const laterHead = (await succeed(['git', 'rev-parse', 'HEAD'], clone)).trim();
+const laterHead = await headOf(clone);
 const movedSince = await run(
   [...verifier, 'model-connections', archive, '--receipt', receiptPath],
   clone,
