@@ -77,7 +77,17 @@
   {@html data.metadata.tags}
 </svelte:head>
 
-<div id="theme-builder-root">
+<fieldset
+  id="theme-builder-root"
+  aria-labelledby="theme-builder-heading"
+  disabled={controller === undefined}
+>
   <ThemeWorkbench {workbench} {controller} />
-</div>
+</fieldset>
 <noscript>The theme builder needs JavaScript.</noscript>
+
+<style>
+  fieldset {
+    display: contents;
+  }
+</style>

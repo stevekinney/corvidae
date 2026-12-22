@@ -64,6 +64,10 @@ test.describe('loading the theme builder', () => {
       await expect(locator, `${name} is in the server's page`).toBeVisible();
       before[name] = await boxOf(locator);
     }
+    // The static controls cannot accept edits yet. Keep native navigation available.
+    await expect(landmarksOf(first).start).toBeDisabled();
+    await expect(first.getByLabel('Search tokens')).toBeDisabled();
+    await expect(first.getByTestId('back-to-components')).toHaveAttribute('href', '/');
     await served.close();
 
     await resizeAndSettle(page, DESKTOP);
@@ -78,6 +82,10 @@ test.describe('loading the theme builder', () => {
     }
     // The list opens on the brand color's own section at the top: it has nothing to scroll to.
     await expect(page.locator('.tokens__list')).toHaveJSProperty('scrollTop', 0);
+    await expect(page.getByLabel('Search tokens')).toBeEnabled();
+    const other = page.locator('[data-token-path="accent.text"]');
+    await other.click();
+    await expect(other).toHaveAttribute('aria-current', 'true');
   });
 
   test('the preview waits for the theme instead of showing Cinder’s colors first', async ({
