@@ -104,6 +104,82 @@ function serialize(error: unknown): string {
 
 type HomeSignInStore = ReturnType<typeof homeCredentialsOver>['signInStore'];
 
+/**
+ * One-shot barriers on the store's reads: the value is read, then its answer waits, so a test
+ * decides what happens between an operation reading a record and acting on it.
+ */
+function readBarriers() {
+  type Barrier = {
+    skip: number;
+    readonly reached: PromiseWithResolvers<void>;
+    readonly answer: PromiseWithResolvers<void>;
+  };
+  const armed = new Map<string, Barrier>();
+  const counts = new Map<string, number>();
+  return {
+    wrapStore: (inner: HomeSignInStore): HomeSignInStore => ({
+      ...inner,
+      read: async (key) => {
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+        const value = await inner.read(key);
+        const barrier = armed.get(key);
+        if (barrier === undefined) return value;
+        if (barrier.skip > 0) {
+          barrier.skip -= 1;
+          return value;
+        }
+        armed.delete(key);
+        barrier.reached.resolve();
+        await barrier.answer.promise;
+        return value;
+      },
+    }),
+    /** Holds the next read of `key`, after letting `skip` of them through. */
+    hold(key: string, skip = 0) {
+      const barrier: Barrier = {
+        skip,
+        reached: Promise.withResolvers<void>(),
+        answer: Promise.withResolvers<void>(),
+      };
+      armed.set(key, barrier);
+      return {
+        reached: barrier.reached.promise,
+        release: () => barrier.answer.resolve(),
+        fail: () => barrier.answer.reject(new Error('the record cannot be read')),
+      };
+    },
+    count: (key: string) => counts.get(key) ?? 0,
+  };
+}
+
+/** A removal of older records that a test can hold, to stop a sign-out after its transition. */
+function heldRemoval() {
+  let armed:
+    | { readonly reached: PromiseWithResolvers<void>; readonly done: PromiseWithResolvers<void> }
+    | undefined;
+  return {
+    async remove() {
+      const held = armed;
+      armed = undefined;
+      held?.reached.resolve();
+      await held?.done.promise;
+    },
+    hold() {
+      const held = {
+        reached: Promise.withResolvers<void>(),
+        done: Promise.withResolvers<void>(),
+      };
+      armed = held;
+      return { reached: held.reached.promise, release: () => held.done.resolve() };
+    },
+  };
+}
+
+const newModel = { slug: 'gpt-6', display_name: 'GPT-6', visibility: 'list' };
+const ELIGIBILITY_KEY = 'eligibility-state';
+/** The fake issuer's first client, under whose key the credential is saved. */
+const CREDENTIAL_KEY = 'issued-client-1';
+
 const harnesses: Array<{ close(): Promise<void> }> = [];
 afterEach(async () => {
   for (const harness of harnesses.splice(0)) await harness.close();
@@ -746,6 +822,211 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
     await h.plan.idle();
 
     expect(await slugs()).toEqual(['gpt-6']);
+  });
+
+  test('a status read from before a sign-in, finishing while it records the selection, leaves its list requested once and published (COR-3428 AC1)', async () => {
+    const reads = readBarriers();
+    let selecting: (() => Promise<void>) | undefined;
+    const h = await createHarness({
+      policy: {},
+      wrapStore: (inner) => {
+        const held = reads.wrapStore(inner);
+        return {
+          ...held,
+          write: async (key, value, expected) => {
+            const interleave = key === ELIGIBILITY_KEY ? selecting : undefined;
+            if (interleave !== undefined) {
+              selecting = undefined;
+              await interleave();
+            }
+            return held.write(key, value, expected);
+          },
+        };
+      },
+    });
+    await h.signInThroughBrowser();
+    await h.plan.signOut();
+    const lists = h.modelRequests.length;
+    h.listed.models = [newModel];
+    const { authorizationUrl } = await h.plan.startSignIn();
+    const session = reads.hold(CHATGPT_ACCOUNT_KEY);
+    const stale = h.plan.status();
+    await session.reached;
+    const decision = Promise.withResolvers<() => void>();
+    selecting = async () => {
+      const asked = reads.hold(ELIGIBILITY_KEY);
+      session.release();
+      // The stale read has done what it will to the shared session, and is asking the policy.
+      await asked.reached;
+      decision.resolve(asked.release);
+    };
+
+    await h.browser(authorizationUrl);
+    await h.plan.idle();
+    const release = await decision.promise;
+    release();
+    await stale;
+
+    expect(h.modelRequests.length - lists).toBe(1);
+    expect(h.chatgptRows().map((row) => row.model)).toEqual(['gpt-6']);
+  });
+
+  test('a status read from before a sign-out, finishing during it, does not make the plan look signed in, available or eligible (COR-3428 AC2)', async () => {
+    const reads = readBarriers();
+    const removal = heldRemoval();
+    const h = await createHarness({
+      policy: {},
+      wrapStore: reads.wrapStore,
+      removeSupersededRecords: removal.remove,
+    });
+    await h.signInThroughBrowser();
+    const session = reads.hold(CREDENTIAL_KEY);
+    const stale = h.plan.status();
+    await session.reached;
+    const removing = removal.hold();
+    const signedOut = h.plan.signOut();
+    await removing.reached;
+
+    session.release();
+    const answer = await stale;
+
+    expect(answer.signedIn).toBe(false);
+    expect(answer.planUse).toBeUndefined();
+    expect(h.plan.hostProviders()[0]?.signedIn).toBe(false);
+    removing.release();
+    await signedOut;
+  });
+
+  test('a status read straddling two credential changes reads once more and no further, and claims no session it cannot vouch for (COR-3428 AC2, AC4)', async () => {
+    const reads = readBarriers();
+    const removal = heldRemoval();
+    const h = await createHarness({
+      wrapStore: reads.wrapStore,
+      removeSupersededRecords: removal.remove,
+    });
+    await h.signInThroughBrowser();
+    await h.plan.signOut();
+    const first = reads.hold(CHATGPT_ACCOUNT_KEY);
+    const stale = h.plan.status();
+    await first.reached;
+    await h.signInThroughBrowser();
+    const second = reads.hold(CREDENTIAL_KEY);
+    first.release();
+    expect(
+      await Promise.race([
+        second.reached.then(() => 'read again'),
+        stale.then(() => 'answered from the first read'),
+      ]),
+    ).toBe('read again');
+    const removing = removal.hold();
+    const signedOut = h.plan.signOut();
+    await removing.reached;
+    const before = reads.count(CHATGPT_ACCOUNT_KEY);
+
+    second.release();
+    const answer = await stale;
+
+    // No third read of the account, though the credential changed under the second too.
+    expect(reads.count(CHATGPT_ACCOUNT_KEY)).toBe(before);
+    expect(answer.signedIn).toBe(false);
+    expect(answer.planUse).toBeUndefined();
+    removing.release();
+    await signedOut;
+  });
+
+  test('an eligibility decision begun while signed out does not replace the one from the sign-in after it (COR-3428 AC3)', async () => {
+    const reads = readBarriers();
+    const h = await createHarness({ policy: {}, wrapStore: reads.wrapStore });
+    await h.signInThroughBrowser();
+    await h.plan.signOut();
+    const { authorizationUrl } = await h.plan.startSignIn();
+    // A denying decision reads the record to build its request, then once to judge it.
+    const decision = reads.hold(ELIGIBILITY_KEY, 1);
+    const stale = h.plan.status();
+    await decision.reached;
+    await h.browser(authorizationUrl);
+    await h.plan.idle();
+
+    decision.release();
+
+    expect(await stale).toMatchObject({ signedIn: true, planUse: 'granted' });
+    expect(h.plan.hostProviders()[0]?.signedIn).toBe(true);
+  });
+
+  test('an eligibility decision answered late does not replace a later one under the same credential (COR-3428 AC3)', async () => {
+    const reads = readBarriers();
+    const h = await createHarness({ policy: {}, wrapStore: reads.wrapStore });
+    await h.signInThroughBrowser();
+    // An admitting decision reads the record four times: hold its last judgement.
+    const decision = reads.hold(ELIGIBILITY_KEY, 3);
+    const older = h.plan.status();
+    await decision.reached;
+    await spendElsewhere(h);
+    expect(await h.plan.status()).toMatchObject({ signedIn: false, denied: 'selection' });
+
+    decision.release();
+
+    expect(await older).toMatchObject({ signedIn: false, denied: 'selection' });
+    expect(h.plan.hostProviders()[0]?.signedIn).toBe(false);
+  });
+
+  test('of two overlapping status reads with no credential change, the later-begun one stands and both answer (COR-3428 AC4)', async () => {
+    const reads = readBarriers();
+    const h = await createHarness({ wrapStore: reads.wrapStore });
+    await h.signInThroughBrowser();
+    const session = reads.hold(CHATGPT_ACCOUNT_KEY);
+    const older = h.plan.status();
+    await session.reached;
+    // Another process over the same store marks the account signed out: no transition is told.
+    const pointer = await h.store.read(CHATGPT_ACCOUNT_KEY);
+    await h.store.write(
+      CHATGPT_ACCOUNT_KEY,
+      { version: 1, clientId: 'issued-client-1', signedOut: true },
+      pointer?.revision,
+    );
+
+    expect(await h.signedIn()).toBe(false);
+    session.release();
+
+    expect(await older).toMatchObject({ signedIn: false });
+    expect(h.plan.hostProviders()[0]?.signedIn).toBe(false);
+  });
+
+  test('a read that fails late does not clear the session a later read found, and one that fails alone is no session (COR-3428 AC4)', async () => {
+    const reads = readBarriers();
+    const h = await createHarness({ wrapStore: reads.wrapStore });
+    await h.signInThroughBrowser();
+    const late = reads.hold(CHATGPT_ACCOUNT_KEY);
+    const older = h.plan.status();
+    await late.reached;
+    expect(await h.signedIn()).toBe(true);
+
+    late.fail();
+
+    expect(await older).toMatchObject({ signedIn: true, planUse: 'granted' });
+    const alone = reads.hold(CHATGPT_ACCOUNT_KEY);
+    const unread = h.plan.status();
+    await alone.reached;
+    alone.fail();
+    expect(await unread).toMatchObject({ signedIn: false });
+  });
+
+  test('a saved list read late does not replace the list fetched meanwhile (COR-3428)', async () => {
+    const reads = readBarriers();
+    const h = await createHarness({ wrapStore: reads.wrapStore });
+    await h.signInThroughBrowser();
+    const restarted = h.makePlan();
+    const saved = reads.hold('chatgpt-plan-catalog');
+    const first = restarted.status();
+    await saved.reached;
+    h.listed.models = [newModel];
+    await restarted.refresh();
+
+    saved.release();
+    const answer = await first;
+
+    expect(answer.models.map((model) => model.slug)).toEqual(['gpt-6']);
+    await restarted.close();
   });
 
   test('a sign-out that cannot remove an older record fails, and signing out again tries it again', async () => {

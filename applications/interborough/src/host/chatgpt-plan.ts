@@ -23,6 +23,9 @@
  *   sign-in, sign-out and reauthorization. An operation that straddles an advance publishes
  *   nothing: a late refresh cannot undo a sign-out, and a list fetched before one cannot make the
  *   connection usable. What a row says is recomputed from the account after the last await.
+ * - **Overlapping reads publish in the order they began.** The saved account and the eligibility
+ *   decision are each read outside any queue, so a late answer never replaces that of a
+ *   later-begun read. A read that a sign-in or a sign-out overtook is made once more.
  * - **A pending sign-in lives in memory,** with its loopback listener. A second start closes the
  *   first; a restart leaves nothing pending.
  * - **No token leaves.** A token is passed to the provider factory and nowhere else. A failure
@@ -450,6 +453,24 @@ function asSignInError(error: unknown): unknown {
   return new ChatgptSignInError('retryable', 'The ChatGPT credential could not be read now.', true);
 }
 
+/**
+ * Orders the answers of overlapping reads of one piece of shared state. Call it as a read begins;
+ * the function it returns says, once the answer is in, whether to publish it: not after a
+ * later-begun read has published. A later read still in flight drops nothing.
+ */
+function publicationOrder(): () => () => boolean {
+  let begun = 0;
+  let published = 0;
+  return () => {
+    const turn = (begun += 1);
+    return () => {
+      if (turn < published) return false;
+      published = turn;
+      return true;
+    };
+  };
+}
+
 /** Create the plan of a home. */
 export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   const { available } = options;
@@ -465,6 +486,10 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
 
   // What the host knows now, in memory: the saved account's view, the last list and its freshness.
   let view: AccountView | undefined;
+  /** The `connectionRevision` under which the read that published `view` began. */
+  let viewRevision = 0;
+  const sessionOrder = publicationOrder();
+  const decisionOrder = publicationOrder();
   let models: readonly OpenAIPlanModel[] | undefined;
   let freshness = new Date(now()).toISOString();
   type Pending = { readonly id: string; readonly authorizationUrl: string };
@@ -490,14 +515,19 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
 
   /** Asks the policy again, with the same function a call is gated by. Any failure denies. */
   async function refreshEligibility(): Promise<void> {
+    const publishes = decisionOrder();
+    let allowed = false;
+    let refusal: SafeExplanation | undefined = 'unavailable';
     try {
       const decision = await policy.decide(connectionId, 'direct');
-      eligible = decision.eligible;
-      denied = decision.eligible ? undefined : decision.explanation;
+      allowed = decision.eligible;
+      refusal = decision.eligible ? undefined : decision.explanation;
     } catch {
-      eligible = false;
-      denied = 'unavailable';
+      // The denial above stands.
     }
+    if (!publishes()) return;
+    eligible = allowed;
+    denied = refusal;
   }
 
   /** Whether a person may connect or disconnect the plan here: the home can hold it and the policy allows it. */
@@ -652,6 +682,8 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
         stored === undefined ? await pointerCatalog() : cachedPlanCatalog(stored.value);
       // An expired sign-in names no account: its own list is shown, and the next fetch replaces it.
       if (cached === undefined || (subject !== undefined && cached.subject !== subject)) return;
+      // A list fetched while this one was being read is newer.
+      if (models !== undefined) return;
       models = cached.models;
       freshness = cached.freshness;
     } catch {
@@ -684,20 +716,37 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     }
   }
 
-  /** The saved account's view, from storage alone. A record that cannot be read is no session. */
-  async function loadSession(): Promise<AccountView | undefined> {
+  /** Reads the saved account from storage alone and judges it. An unreadable one is no session. */
+  async function readSession(): Promise<void> {
+    const revision = connectionRevision;
+    const publishes = sessionOrder();
+    let next: AccountView | undefined;
     try {
-      const next = await account.active();
-      // One account per home: signing in again as another is refused, so a list once held stays
-      // this account's.
-      view = next;
-      if (models === undefined && (next.accountId !== undefined || next.state === 'reauthorize'))
-        await readCatalog(next.accountId);
+      next = await account.active();
     } catch {
-      view = undefined;
+      next = undefined;
     }
+    if (publishes()) {
+      view = next;
+      viewRevision = revision;
+    }
+    // One account per home: signing in again as another is refused, so a list once held stays
+    // this account's.
+    if (models === undefined && (view?.accountId !== undefined || view?.state === 'reauthorize'))
+      await readCatalog(view.accountId);
     await refreshEligibility();
-    return view;
+  }
+
+  /**
+   * The saved account's view under the current credential. A sign-in or a sign-out during the read
+   * means one more read and no further: if the credential changed again and nothing newer has
+   * answered, there is no session to vouch for.
+   */
+  async function loadSession(): Promise<AccountView | undefined> {
+    const revision = connectionRevision;
+    await readSession();
+    if (revision !== connectionRevision) await readSession();
+    return viewRevision === connectionRevision ? view : undefined;
   }
 
   /** The access token of the saved account, renewed first when it is in the renewal window. */
@@ -709,8 +758,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
         // The credential is no longer usable: the rows say so from the next load on. A call made
         // while the plan is already unusable changes nothing, so it does not touch the catalog.
         const was = usable(view);
-        await loadSession();
-        if (usable(view) !== was) void queueChange();
+        if (usable(await loadSession()) !== was) void queueChange();
       }
       throw asSignInError(error);
     }
@@ -825,10 +873,11 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   ): Promise<unknown> {
     // A call refused while the plan was already unusable changes nothing the catalog shows.
     const wasUsable = usable(view);
-    await loadSession();
+    const current = await loadSession();
     if (wasUsable) void queueChange();
     // An account that is no longer signed in is told to sign in again, not that the call was refused.
-    if (!usable(view)) return tokenFailure(asSignInError(new ChatgptAccountError('not_signed_in')));
+    if (!usable(current))
+      return tokenFailure(asSignInError(new ChatgptAccountError('not_signed_in')));
     if (reason === 'provider-failure') {
       const { kind } = detail;
       // The plan's own error, rebuilt from what the connection entry kept of it: no vendor text.
