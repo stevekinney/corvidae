@@ -210,10 +210,9 @@ const ignoredCurated = await runWithHangGuard(
 const selectionRoot = join(temporaryDirectory, 'workspace');
 mkdirSync(join(selectionRoot, 'scripts', 'chef'), { recursive: true });
 mkdirSync(join(selectionRoot, 'packages', 'other', 'scripts'), { recursive: true });
-symlinkSync(
-  join(repositoryRoot, 'scripts', 'bun-test.ts'),
-  join(selectionRoot, 'scripts', 'bun-test.ts'),
-);
+for (const file of ['bun-test.ts', 'test-deadlines.ts']) {
+  symlinkSync(join(repositoryRoot, 'scripts', file), join(selectionRoot, 'scripts', file));
+}
 for (const path of ['scripts/root', 'scripts/chef/local', 'packages/other/scripts/foreign']) {
   writeFileSync(
     join(selectionRoot, `${path}.test.ts`),
@@ -227,14 +226,14 @@ const folderSelection = await runWithHangGuard(['bash', scriptPath], {
     HOME: environment['HOME'] ?? '',
     RUNNER_TEMP: selectionRoot,
     UNIT_WORKSPACE: '.',
-    UNIT_PATHS: 'scripts/ ./scripts/chef/',
+    UNIT_PATHS: 'scripts/ scripts/chef/',
     UNIT_CONFIG: '',
   },
 });
 
 describe('targeted-unit.sh', () => {
   test('folded folders run their tests without matching another workspace’s scripts', () => {
-    expect(folderSelection.exitCode).toBe(0);
+    expect(folderSelection.exitCode, String(folderSelection.stderr)).toBe(0);
     const report = readFileSync(join(selectionRoot, 'ci-replay-junit-raw.xml'), 'utf8');
     expect(report).toContain('scripts/root');
     expect(report).toContain('scripts/chef/local');
