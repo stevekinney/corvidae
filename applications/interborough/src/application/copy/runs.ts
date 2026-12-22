@@ -556,7 +556,7 @@ export const RUN_DETAIL_COPY = {
       runsOn: (version: string): string => `runs on ${version}`,
       runAgain: 'Run again',
       openStep: (at: number): string => `Open step ${String(at)}`,
-      errorDetails: 'Show the error details',
+      errorDetails: 'Error details',
       /** The Tries row of the explanation when the history says how long the tries took (row 55b). */
       triesIn: (tries: string, took: string): string => `${tries}, ${took} in all`,
     },

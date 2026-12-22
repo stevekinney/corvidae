@@ -313,7 +313,7 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
   const lineTwo: RowSegment[] = [
     [{ text: 'Workflow' }],
     workflowSegment,
-    ...(blockers.some((blocker) => blocker.kind === 'provider') ? [PROVIDER_REASON] : []),
+    ...(phoneBlockers.some((blocker) => blocker.kind === 'provider') ? [PROVIDER_REASON] : []),
     ...whoRuns,
     [{ text: cadence.full }],
     ...(fixedInput ? [definedInFile] : []),

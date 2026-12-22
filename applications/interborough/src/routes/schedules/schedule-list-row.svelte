@@ -34,9 +34,8 @@
       .map((segment) => segment.map((part) => part.text).join(''))
       .join(', '),
   );
-  // On a desktop an active schedule that will not start is not called Active: its status is the
-  // blocking state its second line names. A phone keeps the word it had.
-  const blocked = $derived(!phone && row.statusKey === 'active' && row.blockers.length > 0);
+  // An active schedule that will not start names its blocking state at every width.
+  const blocked = $derived(row.statusKey === 'active' && row.blockers.length > 0);
   const shownWord = $derived(blocked ? 'Needs attention' : row.statusWord);
   const phoneReasonsText = $derived(
     row.phoneLineThree.map((segment) => segment.map((part) => part.text).join('')).join(', '),
@@ -54,7 +53,7 @@
       .join(', ');
   }
   const statusText = $derived(
-    row.statusKey === 'missed' ? `${row.statusWord} ${row.missedCount}` : row.statusWord,
+    row.statusKey === 'missed' ? `${shownWord} ${row.missedCount}` : shownWord,
   );
 </script>
 
@@ -103,7 +102,8 @@
       metaTooltip={phone
         ? `${statusText} ${phoneWhole(lastRunText)}`
         : `${lineTwoText}, ${lastRunText}`}
-      {...phone ? { wrapMeta: true } : { time: nextTime }}
+      {...phone || row.allBlockers.length > 0 ? { wrapMeta: true } : {}}
+      {...phone ? {} : { time: nextTime }}
       data-schedule={row.id}
       data-kind={row.kind.kind}
       data-status={row.status}

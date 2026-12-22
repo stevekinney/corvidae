@@ -154,9 +154,10 @@ describe('a failed run’s explanation', () => {
     await withStack.findByText(FAILED_RUN_EXPLANATION.summary);
     // Cinder's Collapsible toggles through a transition happy-dom cannot drive: the trigger is the
     // disclosure, and the stack is never in the open text of the section.
-    const trigger = withStack.getByRole('button', { name: 'Show the error details' });
+    const trigger = withStack.getByRole('button', { name: 'Error details' });
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     await fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(part(withStack.container, 'stack')?.textContent).toContain(
       'doThing ([path]/file.ts:1:1)',
     );
@@ -167,7 +168,7 @@ describe('a failed run’s explanation', () => {
 
     const without = show({ runId: 'run-1' });
     await without.findByText(FAILED_RUN_EXPLANATION.summary);
-    expect(without.queryByRole('button', { name: 'Show the error details' })).toBeNull();
+    expect(without.queryByRole('button', { name: 'Error details' })).toBeNull();
   });
 
   test('AC2: the cause names the server’s category, and no sentence is the browser’s', async () => {

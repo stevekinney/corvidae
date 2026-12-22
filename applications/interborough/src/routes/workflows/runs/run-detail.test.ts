@@ -303,7 +303,7 @@ describe('where a run came from', () => {
 });
 
 describe('a run parked on an approval (COR-2023 row 06e)', () => {
-  test('keeps the approval decision and links to the authorized Chat composer without sending', async () => {
+  test('keeps approval context and the Chat link on a phone', async () => {
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = ((query: string) => ({
       matches: query === '(width < 640px)',
@@ -313,20 +313,20 @@ describe('a run parked on an approval (COR-2023 row 06e)', () => {
       addListener: () => {},
       removeListener: () => {},
     })) as unknown as typeof window.matchMedia;
+    const runId = 'run-refund';
+    const reviewId = `approval:${runId}:call-1`;
     const task = taskFixture({
-      id: 'run-refund',
+      id: runId,
       contextId: 'refund-chat',
       status: 'input-required',
-      openWaits: [
-        { kind: 'tool-approval', reviewId: 'approval:run-refund:call-1', callId: 'call-1' },
-      ],
+      openWaits: [{ kind: 'tool-approval', reviewId, callId: 'call-1' }],
     });
     try {
-      const view = open('/runs/run-refund', {
+      const view = open(`/runs/${runId}`, {
         tasks: [task],
         reviews: [
           toolApprovalFixture({
-            id: 'approval:run-refund:call-1',
+            id: reviewId,
             runId: task.id,
             sessionId: task.contextId,
             agentName: 'tool-runner',

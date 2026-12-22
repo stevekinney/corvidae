@@ -328,9 +328,9 @@ describe('a schedule that is a workflow file’s trigger', () => {
     expect(row.blockers).toEqual([
       { kind: 'cannot-load', workflowType: 'release-notes', label: 'Release notes' },
     ]);
-    // One reason on a desktop row, the file; the provider is the second, on the schedule's page.
+    // Both reasons remain visible on a desktop row, in the same order as the schedule's page.
     expect(text(row.lineTwo)).toMatch(
-      /^Workflow, Release notes can’t load, Tool runner, Every Friday at /,
+      /^Workflow, Release notes can’t load, won’t run until a provider is connected, Tool runner, Every Friday at /,
     );
     // The reason is plain words in the line's own style: no slug in monospace, no red.
     expect(row.lineTwo[1]).toEqual([{ text: 'Release notes can’t load' }]);

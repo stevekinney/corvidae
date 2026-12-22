@@ -99,7 +99,7 @@ test('/runs/:run desktop content width keeps the failed alert and Details togeth
   expect(railBox.x + railBox.width).toBeLessThanOrEqual(layoutBox.x + layoutBox.width + 1);
   expect(Math.abs(headerBox.width - layoutBox.width)).toBeLessThanOrEqual(1);
   expect(headerBox.x + headerBox.width).toBeLessThanOrEqual(layoutBox.x + layoutBox.width + 1);
-  const disclosure = alert.getByRole('button', { name: 'Show the error details' });
+  const disclosure = alert.getByRole('button', { name: 'Error details' });
   await disclosure.click();
   await expect(alert.locator('[data-explanation="stack"]')).toBeVisible();
 });
@@ -194,15 +194,18 @@ for (const width of WIDTHS) {
     const alert = page.getByTestId('run-step-failure');
     const header = page.locator('[data-run-header]');
     await expect(alert.locator('[data-explanation="summary"]')).toBeVisible();
+    await expect(alert.locator('.cinder-alert__icon')).toHaveCount(1);
+    await expect(alert.locator('.ib-run-happened__failure-heading svg')).toHaveCount(0);
     await expect(header.getByRole('button', { name: 'Retry from this step' })).toHaveCount(1);
     await expect(header.getByRole('link', { name: 'Run again' })).toHaveCount(1);
     await expect(header.locator('[data-run-beside]')).toContainText('Retry from this step runs on');
     await expect(header.locator('[data-run-beside]')).toContainText('Run again runs on');
     await expect(alert.getByRole('button', { name: /Retry from step/ })).toHaveCount(0);
     await expect(alert.getByRole('link', { name: 'Run again' })).toHaveCount(0);
-    const details = alert.getByRole('button', { name: 'Show the error details' });
+    const details = alert.getByRole('button', { name: 'Error details' });
     await details.focus();
     await details.press('Enter');
+    await expect(details).toHaveAttribute('aria-expanded', 'true');
     await expect(alert.locator('[data-explanation="stack"]')).toBeVisible();
     await expect(alert.locator('[data-explanation="stack"]')).not.toContainText('/Users/');
     await expect(alert.locator('[data-explanation="stack"]')).not.toContainText('file:///');
@@ -438,7 +441,7 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
     await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
     const alert = page.getByTestId('run-step-failure');
-    const details = alert.getByRole('button', { name: 'Show the error details' });
+    const details = alert.getByRole('button', { name: 'Error details' });
     await expect(alert.locator('[data-explanation="summary"]')).toBeVisible();
     await expect
       .poll(() => failureDataReads)
@@ -743,6 +746,13 @@ for (const width of WIDTHS) {
         'data-section',
         'waiting',
       );
+      const approval = page.locator('[data-approval-decision]');
+      await expect(approval).toContainText('Issue refund');
+      await expect(approval).toContainText('issue-refund');
+      await expect(approval).toContainText('Dangerous');
+      await expect(approval).toContainText("Can't be undone");
+      await expect(approval.getByRole('button', { name: 'Approve' })).toBeVisible();
+      await expect(approval.getByRole('button', { name: 'Deny' })).toBeVisible();
       await captureForDesignReview(page, {
         route: '/runs/:run',
         state: 'waiting on you',

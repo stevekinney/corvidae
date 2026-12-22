@@ -30,15 +30,14 @@ async function listed(page: Page, rows: number): Promise<void> {
   const list = page.locator('main li[data-schedule]');
   await expect(list).toHaveCount(rows);
   // The workflow that can't load names its agent from its last saved version, and says a provider is
-  // missing once the agent's model is read; both come after the list. A desktop row says the agent
-  // on line two and a phone's third line says the provider, so each is read where it is said.
+  // missing once the agent's model is read; both come after the list.
   const refund = list.filter({ hasText: 'Weekly refund audit' });
   const phone = (page.viewportSize()?.width ?? 1280) < 640;
   await expect(
     phone
       ? refund.getByTestId('schedule-line-three')
       : refund.locator('.cinder-stacked-list-item__meta'),
-  ).toContainText(phone ? 'provider' : 'Tool runner');
+  ).toContainText('provider');
 }
 
 for (const width of WIDTHS) {
@@ -71,11 +70,10 @@ for (const width of WIDTHS) {
     const words = main.locator('li[data-schedule]');
     await expect(words.nth(0)).toHaveAttribute('data-status-word', 'Missed runs');
     await expect(words.nth(0).locator('.cinder-status-dot__qualifier')).toHaveText('4');
-    // A desktop row of a schedule that will not start says so as its status; a phone keeps Active.
-    await expect(words.nth(phone ? 3 : 1)).toHaveAttribute(
-      'data-status-word',
-      phone ? 'Active' : 'Needs attention',
-    );
+    // An active schedule that will not start names its blocking state on both layouts.
+    await expect(words.nth(phone ? 3 : 1)).toHaveAttribute('data-status-word', 'Needs attention');
+    await expect(words.nth(phone ? 3 : 1)).toHaveAttribute('data-status-key', 'active');
+    await expect(words.nth(phone ? 3 : 1).locator('[data-cinder-status="warning"]')).toBeVisible();
     await expect(words.nth(phone ? 1 : 3)).toHaveAttribute('data-status-word', 'Paused');
 
     const refund = words.nth(phone ? 3 : 1);
@@ -96,10 +94,14 @@ for (const width of WIDTHS) {
       expect(await release.getAttribute('title')).toBe(`Release notes digest\n${visibleMetadata}`);
     }
     if (width >= 640) {
-      // The problem is said once, on line two; the time says only when the run is due.
+      // Both problems are said on line two; the time says only when the run is due.
       await expect(refund.getByTestId('schedule-next')).toHaveText(/^Due /);
       await expect(refund.getByTestId('schedule-next')).not.toContainText('won’t start');
-      await expect(refund).not.toContainText('provider');
+      await expect(refund).toContainText('won’t run until a provider is connected');
+      await expect(refund.locator('.cinder-stacked-list-item__meta')).toHaveCSS(
+        'white-space',
+        'normal',
+      );
     } else {
       // A phone says each fact on a line of its own: the cadence, the workflow, then the provider.
       const facts = refund.getByTestId('schedule-line-three').locator('.ib-schedule-fact');
@@ -125,6 +127,12 @@ for (const width of WIDTHS) {
       }
     }
     await captureForDesignReview(page, { route: '/schedules', state: 'ready', source: SOURCE });
+    if (!phone) {
+      await main.getByRole('radio', { name: /^Active\s*,\s*3$/ }).click();
+      await expect(
+        main.locator('li[data-schedule]').filter({ hasText: 'Weekly refund audit' }),
+      ).toHaveCount(1);
+    }
   });
 }
 

@@ -8,7 +8,6 @@
    */
   import { Alert, Button, Section } from '@lostgradient/cinder';
   import type { WorkflowState } from '@lostgradient/weft';
-  import { TriangleAlert } from '@lucide/svelte';
 
   import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
   import { clockTimeWithSeconds } from '~/src/lib/format/clock.ts';
@@ -173,7 +172,6 @@
   {#if failed && heading !== undefined}
     <Alert variant="danger" class="weft-overview-tab__failure" data-testid="run-step-failure">
       <p class="ib-run-happened__failure-heading">
-        <TriangleAlert aria-hidden="true" size={20} />
         <span class="ib-run-happened__failure-title">{heading}</span>
         {#if failedEntry?.offsetMilliseconds !== undefined}
           <span class="ib-run-happened__offset"

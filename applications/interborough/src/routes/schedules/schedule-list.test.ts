@@ -456,6 +456,9 @@ describe('on a phone', () => {
       'Weekly refund audit',
     ]);
     const [daily, inbox, release, refund] = rows(container);
+    expect(refund?.dataset['statusWord']).toBe('Needs attention');
+    expect(refund?.dataset['statusKey']).toBe('active');
+    expect(refund?.querySelector('[data-cinder-status="warning"]')).not.toBeNull();
 
     // Each fact is a line of its own: the workflow and agent open it, with no "Workflow" before
     // them, and the next run is a line after them with no comma between.
