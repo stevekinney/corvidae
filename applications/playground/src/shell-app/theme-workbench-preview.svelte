@@ -403,6 +403,7 @@
   /* Motion measures its parent to choose between segments and a select. Give it only the
      space left beside Color mode, and the full width when it wraps onto a row of its own. */
   .preview__motion {
+    display: flex;
     /* An explicit width lets the picker grow back into segments after a resize. */
     flex: 1 1 auto;
     inline-size: 14rem;

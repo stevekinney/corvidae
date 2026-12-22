@@ -163,10 +163,13 @@ function settleTransitions(document: Document): void {
 export function measureChange(root: Element, apply: () => void): Element[] {
   const document = root.ownerDocument;
   settleTransitions(document);
-  const before = read(measured(root));
+  // Applying theme variables is synchronous and does not replace any nodes. Only
+  // elements with an original box can change, and shownBox checks the result.
+  const elements = measured(root);
+  const before = read(elements);
   apply();
   settleTransitions(document);
-  const after = read(measured(root));
+  const after = read(elements);
   return changedBetween(before, after).filter((element) => shownBox(element) !== null);
 }
 

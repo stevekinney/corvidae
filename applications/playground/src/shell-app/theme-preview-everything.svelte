@@ -69,7 +69,8 @@
 
   import Example from './theme-preview-example.svelte';
 
-  let { chat, onShown }: { chat: Snippet; onShown?: (() => void) | undefined } = $props();
+  let { chat, onShown }: { chat: Snippet<[boolean]>; onShown?: (() => void) | undefined } =
+    $props();
   let filtered = $state(true);
 
   const lastStage = 10;
@@ -245,10 +246,11 @@
     </section>
   {/if}
 
-  {#if stage >= 8}
+  <!-- Draw the state picker with feedback. Give the transcript and composer their own turn. -->
+  {#if stage >= 7}
     <section class="everything__section" aria-labelledby="everything-chat">
       <h2 id="everything-chat">Chat</h2>
-      <div>{@render chat()}</div>
+      <div>{@render chat(stage >= 8)}</div>
     </section>
   {/if}
 
