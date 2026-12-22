@@ -221,8 +221,9 @@
         id="theme-builder-color-mode"
         label="Color mode"
         selectionMode="single"
-        size="sm"
+        density="toolbar"
         spacing="compact"
+        overflow="select"
         value={workbench.requestedContext.colorMode}
         onValueChange={(next) => setColorMode(next as ThemePreviewColorMode)}
       >
@@ -233,8 +234,9 @@
         id="theme-builder-motion"
         label="Motion"
         selectionMode="single"
-        size="sm"
+        density="toolbar"
         spacing="compact"
+        overflow="select"
         value={workbench.requestedContext.motion}
         onValueChange={(next) =>
           workbench.setContext({

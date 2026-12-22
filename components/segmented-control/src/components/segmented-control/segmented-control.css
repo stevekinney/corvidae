@@ -51,6 +51,18 @@
     margin: calc(-1 * var(--_cinder-segmented-control-ring-room));
   }
 
+  /* A toolbar puts the strip beside other labeled fields. Use the same caption
+     and gap as FormField and Combobox so both the labels and controls line up. */
+  .cinder-segmented-control-container:has(> [data-cinder-density='toolbar']) {
+    gap: var(--cinder-space-1-5);
+  }
+
+  .cinder-segmented-control-container:has(> [data-cinder-density='toolbar'])
+    > .cinder-segmented-control-label {
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-snug);
+  }
+
   .cinder-segmented-control-container::-webkit-scrollbar {
     display: none;
   }

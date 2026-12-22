@@ -139,6 +139,21 @@ test.describe('a first visit', () => {
     }
   });
 
+  test('a short landscape window keeps the color field and Apply reachable below the preview', async ({
+    page,
+  }) => {
+    await openBuilder(page, { width: 844, height: 390 });
+    await expect(page.getByTestId('theme-preview-frame')).toBeInViewport();
+    const field = colorText(page);
+    await field.scrollIntoViewIfNeeded();
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await field.click();
+    await expect(field).toBeFocused();
+    await changeBrandColor(page, 'oklch(0.6 0.2 30)');
+    await expect(apply(page)).toBeDisabled();
+    await expect(apply(page)).toBeInViewport({ ratio: 1 });
+  });
+
   test('a brand color edit visibly changes Everything and says how many places changed', async ({
     page,
   }) => {

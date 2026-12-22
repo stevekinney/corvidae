@@ -399,7 +399,18 @@ test.describe('responsive layout', () => {
       } else expect(Math.abs(motion.x - color.x)).toBeLessThanOrEqual(1);
       const wrapped = context.y >= show.y + show.height;
       if (wrapped) expect(Math.abs(context.x - show.x)).toBeLessThanOrEqual(1);
-      else expect(context.x).toBeGreaterThan(show.x + show.width);
+      else {
+        expect(context.x).toBeGreaterThan(show.x + show.width);
+        const labels = await page
+          .getByTestId('preview-pane')
+          .evaluate((pane) =>
+            [
+              ...pane.querySelectorAll('.cinder-combobox__label, .cinder-segmented-control-label'),
+            ].map((label) => label.getBoundingClientRect().top),
+          );
+        expect(labels).toHaveLength(3);
+        expect(Math.max(...labels) - Math.min(...labels)).toBeLessThanOrEqual(1);
+      }
     });
   }
 

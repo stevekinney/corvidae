@@ -385,6 +385,7 @@
     }
     .app-bar__end {
       flex: 0 1 auto;
+      margin-inline-start: auto;
       flex-wrap: wrap;
       justify-content: flex-end;
       gap: 4px;
@@ -428,6 +429,7 @@
     .app-bar :global([data-testid='open-checks']) {
       position: relative;
       overflow: visible;
+      padding-inline: var(--cinder-space-2);
     }
     /* The bar has no width to spare at 375px, so the button keeps its width: the label moves
        toward the start, and the count sits in the top-end corner, over the button's edge and the
