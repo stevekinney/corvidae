@@ -6060,6 +6060,7 @@
       "name": "@lostgradient/worker-host",
       "dependencies": {
         "@lostgradient/backchannel": "workspace:*",
+        "@lostgradient/lifecycle": "workspace:*",
         "@lostgradient/storage": "workspace:*",
         "zod": "catalog:",
       },

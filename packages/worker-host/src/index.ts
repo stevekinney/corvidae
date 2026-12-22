@@ -16,3 +16,4 @@ export {
 export { ENROLLMENT_STORAGE_KEY } from './enrollment-store.ts';
 export type * from './types.ts';
 export { createWorkerBinding } from './worker-binding.ts';
+export { createWorkerHost, type WorkerHost } from './worker-host.ts';
