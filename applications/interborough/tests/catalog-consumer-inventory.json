@@ -575,7 +575,7 @@
       "expressions": [
         "createChatgptPlan fetch(input, init)",
         "planFetch (options.planFetch ?? fetch)(input, init)",
-        "planFetch sha256:96e3543133c7fa8f1b2a735e7906c142b21afcc33b88ad73346cd10801c5983a"
+        "planFetch sha256:a960a9ec224d04fcc9edb59d0df0362e1bac5975d99d3381a9d7fa272bfe0283"
       ]
     },
     {
