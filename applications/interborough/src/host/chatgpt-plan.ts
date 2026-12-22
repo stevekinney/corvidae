@@ -41,6 +41,7 @@ import {
   ChatgptAccountError,
   ChatgptSignInError,
   createChatgptAccount,
+  parseAccountPointer,
   type AccountSignInOutcome,
   type AccountTransition,
   type AccountView,

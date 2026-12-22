@@ -1109,12 +1109,25 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
     expect(await h.plan.status()).toMatchObject({ signedIn: false, accountUnknown: true });
   });
 
+  test('a saved account record that parses, with no credential left, is nobody signed in (COR-3428)', async () => {
+    const h = await createHarness();
+    await h.store.write(CHATGPT_ACCOUNT_KEY, { version: 1, clientId: 'removed' }, undefined);
+    const { codex, started } = codexOver(h.plan);
+
+    await codex.modelChoices().catch((error: unknown) => error);
+
+    expect(started).toEqual(['api-key']);
+    const status = await h.plan.status();
+    expect(status.accountUnknown).toBeUndefined();
+  });
+
   test('an account never connected, or signed out, still bills the saved API key (COR-3428)', async () => {
     const h = await createHarness();
     const never = codexOver(h.plan);
     await never.codex.modelChoices().catch((error: unknown) => error);
     expect(never.started).toEqual(['api-key']);
-    expect((await h.plan.status()).accountUnknown).toBeUndefined();
+    const status = await h.plan.status();
+    expect(status.accountUnknown).toBeUndefined();
 
     await h.signInThroughBrowser();
     await h.plan.signOut();
