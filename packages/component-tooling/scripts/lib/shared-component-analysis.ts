@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, relative, sep } from 'node:path';
 import { Project, ts } from 'ts-morph';
 import { generateSchemaForComponent } from '../generate-component-schema.ts';
 import { analyzeComponent } from './component-analysis.ts';
+import { isSourceTypeModule } from './component-control-analysis.ts';
 
 /** Resolve owned workspace modules through their source exports, even when declarations exist. */
 export function createComponentProject(repositoryRoot: string, types?: string[]): Project {
@@ -29,7 +30,9 @@ export function createComponentProject(repositoryRoot: string, types?: string[])
                 !isAbsolute(within) &&
                 within !== '..' &&
                 !within.startsWith(`..${sep}`) &&
-                !within.split(sep).includes('node_modules')
+                // The alias reader also reads source subpaths from installed packages.
+                // Resolve the same file even when an exports.types target exists.
+                (!within.split(sep).includes('node_modules') || isSourceTypeModule(name))
               ) {
                 return { resolvedFileName: path, extension, isExternalLibraryImport: false };
               }

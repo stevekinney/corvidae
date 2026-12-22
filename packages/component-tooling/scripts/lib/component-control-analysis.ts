@@ -388,7 +388,7 @@ function inferControlKindFromRelativeTypeAlias(
  * siblings of the components before they moved there. Other packages keep resolving through the
  * compiler.
  */
-function isSourceTypeModule(moduleSpecifier: string): boolean {
+export function isSourceTypeModule(moduleSpecifier: string): boolean {
   return (
     moduleSpecifier.startsWith('.') ||
     moduleSpecifier.startsWith('@lostgradient/foundation/') ||

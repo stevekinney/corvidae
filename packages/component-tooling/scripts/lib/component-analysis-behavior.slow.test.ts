@@ -294,15 +294,13 @@ describe('analyzeComponent — imported prop type aliases', () => {
 </script>
 <p>{claims.length}</p>`,
       );
-      resetProject();
+      // Every call creates a fresh project, so the second resolution sees the new file.
       const withoutDeclarations = await analyzeComponent(component);
       expect(JSON.stringify(withoutDeclarations.props)).toContain('/src/claims');
       await Bun.write(join(packageDirectory, '.types/src/claims.d.ts'), source);
-      resetProject();
       const withDeclarations = await analyzeComponent(component);
       expect(withDeclarations).toEqual(withoutDeclarations);
     } finally {
-      resetProject();
       rmSync(directory, { recursive: true, force: true });
     }
   });
