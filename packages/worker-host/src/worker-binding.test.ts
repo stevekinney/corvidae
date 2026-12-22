@@ -815,16 +815,17 @@ async function faultsOf(
   return cases;
 }
 
-async function interrupt(
+async function interrupt<Value>(
   installation: Installation,
   fault: Fault,
   fromControl: boolean,
-  operate: () => Promise<unknown>,
-): Promise<void> {
+  operate: () => Promise<Value>,
+): Promise<Value> {
   const faults = fromControl ? installation.control.faults : installation.faults;
   faults.plan(fault);
-  await operate();
+  const result = await operate();
   faults.plan(undefined);
+  return result;
 }
 
 describe('every failed step of an enrollment', async () => {
@@ -914,16 +915,29 @@ describe('every failed step of an unpair', async () => {
     }
   });
 
+  /**
+   * The only steps that leave revocation unproven: the revoke never arrived, or the secrets that
+   * could have proved it were deleted before the outcome was written.
+   */
+  const unproven = new Set(['send 1 fail', 'write 2 fail']);
+
   test.each(cases)('%s admits nothing once recorded, and a retry completes', async (...row) => {
-    const [, fault, control] = row;
+    const [name, fault, control] = row;
     const installation = await alreadyEnrolled();
-    await interrupt(installation, fault, control, () => unpair(installation));
+    const first = await interrupt(installation, fault, control, () => unpair(installation));
     const { binding } = await installation.record();
     if (binding.state !== 'active') {
       expect(await installation.host().open()).toMatchObject({ ok: false });
     }
-    await expectRetryCompletes(() => unpair(installation));
-    await unpair(installation);
+    const retried = await unpair(installation);
+    const settled = retried.ok ? retried : await unpair(installation);
+    const remoteRevocation = unproven.has(name) ? 'unconfirmed' : 'confirmed';
+    expect(first.ok ? first : settled).toMatchObject({ ok: true, remoteRevocation });
+    expect(await unpair(installation)).toMatchObject({ ok: true, remoteRevocation });
+    if (remoteRevocation === 'confirmed') {
+      const [entry] = [...installation.control.bindings.values()];
+      expect(entry!.record.state).toBe('revoked');
+    }
     expect(await bindingOf(installation)).toEqual({ state: 'unpaired' });
     expect(await discardOf(installation)).toEqual([]);
     expect(installation.secrets.entries.size).toBe(0);
@@ -961,7 +975,7 @@ describe('unpair', () => {
     expect(await installation.first.unpair()).toEqual({
       ok: true,
       local: 'not_bound',
-      remoteRevocation: 'not_applicable',
+      remoteRevocation: 'confirmed',
       secrets: 'retained',
     });
     installation.faults.plan(undefined);

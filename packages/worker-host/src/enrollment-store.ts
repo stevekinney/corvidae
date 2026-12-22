@@ -1,4 +1,4 @@
-import { storageConditionalBatch, storageValuesEqual, type Storage } from '@lostgradient/storage';
+import { storageConditionalBatch, type Storage } from '@lostgradient/storage';
 
 import {
   decodeEnrollmentRecord,
@@ -38,13 +38,20 @@ export type LoadedEnrollment =
 
 export type EnrollmentContents = Omit<EnrollmentRecord, 'version' | 'revision'>;
 
-export function createEnrollmentStore(storage: Storage, secrets: WorkerSecretStore) {
+/** `notice` hears every record this store reads or commits, before the caller acts on it. */
+export function createEnrollmentStore(
+  storage: Storage,
+  secrets: WorkerSecretStore,
+  notice: (loaded: LoadedEnrollment) => void = () => undefined,
+) {
   async function load(): Promise<LoadedEnrollment> {
     const bytes = await port('storage_unavailable', () => storage.get(ENROLLMENT_STORAGE_KEY));
     if (bytes === null) return { bytes: null, record: undefined };
     const decoded = decodeEnrollmentRecord(bytes);
     if (!decoded.ok) throw new Refusal(decoded.code);
-    return { bytes, record: decoded.record };
+    const loaded = { bytes, record: decoded.record };
+    notice(loaded);
+    return loaded;
   }
 
   /** Replaces exactly the record that was read. A newer write refuses this one. */
@@ -66,6 +73,7 @@ export function createEnrollmentStore(storage: Storage, secrets: WorkerSecretSto
       ),
     );
     if (!committed) throw new Refusal('conflict');
+    notice({ bytes, record });
     return { bytes, record };
   }
 
@@ -104,11 +112,7 @@ export function createEnrollmentStore(storage: Storage, secrets: WorkerSecretSto
     return write(loaded, { ...loaded.record, discard: failed });
   }
 
-  function unchanged(left: LoadedEnrollment, right: LoadedEnrollment): boolean {
-    return storageValuesEqual(left.bytes, right.bytes);
-  }
-
-  return { load, write, readSecret, putSecret, deleteSecrets, sweep, unchanged };
+  return { load, write, readSecret, putSecret, deleteSecrets, sweep };
 }
 
 export type EnrollmentStore = ReturnType<typeof createEnrollmentStore>;

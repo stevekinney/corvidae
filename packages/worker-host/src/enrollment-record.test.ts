@@ -62,6 +62,16 @@ const vectors: ReadonlyArray<readonly [EnrollmentRecord['binding'], string]> = [
     { state: 'unpairing', ...handle, attemptId: id(5), revokeGeneration: 2 },
     `{"state":"unpairing",${HANDLE},${ATTEMPT},"revokeGeneration":2}`,
   ],
+  [
+    {
+      state: 'unpairing',
+      ...handle,
+      attemptId: id(5),
+      revokeGeneration: 2,
+      staged: { keyId: id(7), secretReference: reference(8) },
+    },
+    `{"state":"unpairing",${HANDLE},${ATTEMPT},"revokeGeneration":2,"staged":{"keyId":"30000000-0000-4000-8000-000000000007","secretReference":"worker-host/30000000-0000-4000-8000-000000000008"}}`,
+  ],
 ];
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -74,6 +84,21 @@ describe('the version 1 enrollment record', () => {
     expect(new TextDecoder().decode(encodeEnrollmentRecord(record))).toBe(text);
     expect(decodeEnrollmentRecord(bytes(text))).toEqual({ ok: true, record });
   });
+
+  test.each(['confirmed', 'unconfirmed'] as const)(
+    'encodes and reads back an unpair whose revocation was %s',
+    (unpairedRevocation) => {
+      const record: EnrollmentRecord = {
+        ...base,
+        discard: [...base.discard],
+        unpairedRevocation,
+        binding: { state: 'unpaired' },
+      };
+      const text = `${HEAD.replace('"binding":', `"unpairedRevocation":"${unpairedRevocation}","binding":`)}{"state":"unpaired"}}`;
+      expect(new TextDecoder().decode(encodeEnrollmentRecord(record))).toBe(text);
+      expect(decodeEnrollmentRecord(bytes(text))).toEqual({ ok: true, record });
+    },
+  );
 
   test('writes fields in schema order, whatever order the caller used', () => {
     const { version, ...rest } = base;

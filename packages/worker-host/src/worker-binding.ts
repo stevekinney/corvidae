@@ -26,7 +26,12 @@ import type {
   WorkerHostSession,
   WorkerUnpairResult,
 } from './types.ts';
-import { closedAuthority, createSessionAuthority, type AdmittedRecord } from './worker-session.ts';
+import {
+  createSessionAuthority,
+  replaced,
+  terminal,
+  type AdmittedRecord,
+} from './worker-session.ts';
 
 const DEFAULT_REVALIDATION_WINDOW = 60_000;
 const version = WORKER_CONTRACT_VERSION;
@@ -43,6 +48,7 @@ type Loaded<State extends EnrollmentBinding['state']> = Readonly<{
   record: RecordIn<State>;
 }>;
 type Attempting = 'pairing' | 'confirmed';
+type SessionClosure = (typeof terminal)[keyof typeof terminal];
 type Confirm = (request: WorkerEnrollmentConfirmation) => Promise<boolean>;
 
 const credentialSchema = z.strictObject({ keyId: z.uuid(), secret: z.string().min(1) });
@@ -96,15 +102,42 @@ export function createWorkerBinding(
   const { controller, now } = ports;
   const createCredential = ports.createCredential.bind(ports);
   const randomId = ports.randomId ?? (() => crypto.randomUUID());
-  const store = createEnrollmentStore(ports.storage, ports.secrets);
+  const store = createEnrollmentStore(ports.storage, ports.secrets, notice);
   let live: ReturnType<typeof createSessionAuthority> | undefined;
-  /** Grows when this instance starts replacing the binding, so an admission in flight is refused. */
-  let replacements = 0;
+  /** The highest revision this instance has read or committed. A late, older read adds nothing. */
+  let newest: LoadedEnrollment | undefined;
+  /** `rotate` and `unpair` calls of this instance: how many have started, and how many run. */
+  let replacementsStarted = 0;
+  let replacing = 0;
+  /** How often the controller has said a binding is gone. */
+  let supersessions = 0;
 
-  function closeSession(reason: Parameters<NonNullable<typeof live>['close']>[0]): void {
-    replacements += 1;
+  /** Every record passes here, so a change by any operation or process closes the live session. */
+  function notice(loaded: LoadedEnrollment): void {
+    if ((newest?.record?.revision ?? 0) >= loaded.record!.revision) return;
+    newest = loaded;
+    const reason = live && replaced(loaded, live.admitted);
+    if (reason) live!.close(reason);
+  }
+
+  /** The controller says this generation is gone, whether or not that can be written down. */
+  function supersede({ record }: Loaded<'active'>, reason: SessionClosure): void {
+    supersessions += 1;
+    if (live && live.admitted.generation <= record.generation) live.close(reason);
+  }
+
+  /** Runs `rotate` or `unpair`: the live session closes now, and none is admitted until it ends. */
+  function replacingBinding<Value>(
+    reason: SessionClosure,
+    work: () => Promise<Value>,
+  ): Promise<Value | WorkerBindingRefusal> {
+    replacementsStarted += 1;
+    replacing += 1;
     live?.close(reason);
     live = undefined;
+    return answer(work).finally(() => {
+      replacing -= 1;
+    });
   }
 
   const configured = { origin: config.origin, scopeId: config.scopeId };
@@ -129,25 +162,33 @@ export function createWorkerBinding(
   }
 
   /**
-   * Writes the secret the record already names, then writes the record again. The second write
-   * fails if anyone replaced the record meanwhile, and the secret is then deleted.
+   * Writes the secret the record already names, then writes the record again, which fails if anyone
+   * replaced the record meanwhile. After any failure the secret is deleted unless the record still
+   * names it, because the put may have taken effect.
    */
   async function storeSecret(
     intent: LoadedEnrollment & { record: EnrollmentRecord },
     reference: string,
     secret: string,
   ) {
-    await store.putSecret(reference, secret);
     try {
+      await store.putSecret(reference, secret);
       return await store.write(intent, intent.record);
     } catch (error) {
-      if (error instanceof Refusal && error.code === 'conflict') await abandonSecret(reference);
+      await releaseSecret(reference);
       throw error;
     }
   }
 
-  /** Deletes a secret that lost its place. A failed delete stays named in the current record. */
-  async function abandonSecret(reference: string): Promise<void> {
+  /**
+   * Deletes a secret unless the record as it is now holds it: another host may have resumed the
+   * same attempt and made it current. A failed delete stays named in the record.
+   */
+  async function releaseSecret(reference: string): Promise<void> {
+    const current = await store.load();
+    const binding = current.record?.binding;
+    if (binding && 'secretReference' in binding && binding.secretReference === reference) return;
+    if (binding && 'staged' in binding && binding.staged?.secretReference === reference) return;
     const failed = await store.deleteSecrets([reference]);
     if (failed.length === 0) return;
     const latest = await store.load();
@@ -173,6 +214,7 @@ export function createWorkerBinding(
   async function recordRevocation(loaded: LoadedEnrollment): Promise<void> {
     if (!holds(loaded, 'active')) return;
     const { binding } = loaded.record;
+    supersede(loaded, terminal.revoked);
     const references = [binding.secretReference, binding.staged?.secretReference].filter(
       (reference) => reference !== undefined,
     );
@@ -214,6 +256,7 @@ export function createWorkerBinding(
       generation: known,
       session: loaded.record?.session ?? 0,
       discard: loaded.record?.discard ?? [],
+      unpairedRevocation: loaded.record?.unpairedRevocation,
       binding: {
         state: 'pairing',
         attemptId: randomId(),
@@ -348,6 +391,7 @@ export function createWorkerBinding(
     const promoted = await store.write(approved, {
       ...approved.record,
       generation: previousGeneration + 1,
+      unpairedRevocation: undefined,
       binding: { ...binding, state: 'active' },
     });
     return success(promoted);
@@ -413,6 +457,7 @@ export function createWorkerBinding(
   /** Makes the staged key current. The old secret is deleted only after that write. */
   async function promoteRotation(loaded: Loaded<'active'>) {
     const { staged, secretReference, ...binding } = loaded.record.binding;
+    supersede(loaded, terminal.superseded);
     const written = await store.write(loaded, {
       ...loaded.record,
       generation: loaded.record.generation + 1,
@@ -454,8 +499,7 @@ export function createWorkerBinding(
 
   /** Replaces the machine key. A retry sends the same replacement key again. */
   function rotate() {
-    closeSession(closedAuthority('changed', 'generation_changed'));
-    return answer(async () => {
+    return replacingBinding(terminal.superseded, async () => {
       const active = requireActive(await store.sweep(await store.load()));
       const { binding } = active.record;
       const secret = await store.readSecret(binding.secretReference);
@@ -480,16 +524,19 @@ export function createWorkerBinding(
     });
   }
 
-  /** Whether the controller's answer for any held key says this attempt is revoked. */
-  async function reportsRevoked(
-    destination: WorkerDestination,
-    attemptId: string,
+  /** The state the controller shows this key's attempt in at this generation, if it shows one. */
+  async function stateAt(
+    record: RecordIn<'unpairing'>,
     credential: WorkerCredential,
-  ): Promise<boolean> {
-    const view = await observeAttempt(controller, destination, attemptId, credential).catch(
-      () => undefined,
-    );
-    return view?.status.state === 'revoked';
+    generation: number,
+  ) {
+    const view = await observeAttempt(
+      controller,
+      destinationOf(record),
+      record.binding.attemptId,
+      credential,
+    ).catch(() => undefined);
+    return view?.status.generation === generation ? view.status.state : undefined;
   }
 
   async function revokeGeneration(
@@ -519,15 +566,19 @@ export function createWorkerBinding(
     const current = await held(binding);
     const replacement = await held(binding.staged);
     const generation = binding.revokeGeneration;
-    if (await revokeGeneration(destination, generation, current)) return generation;
-    if (current && (await reportsRevoked(destination, binding.attemptId, current))) {
-      return generation;
+    // A generation can be taken by another attempt until the controller has held ours at it, so
+    // revoke only what an admitted binding reached or the controller shows as this key's.
+    const ours =
+      generation === record.generation ||
+      (current !== undefined && (await stateAt(record, current, generation)) !== undefined);
+    if (ours) {
+      if (await revokeGeneration(destination, generation, current)) return generation;
+      if (current && (await stateAt(record, current, generation)) === 'revoked') return generation;
     }
-    if (!replacement) return undefined;
-    if (await revokeGeneration(destination, generation + 1, replacement)) return generation + 1;
-    return (await reportsRevoked(destination, binding.attemptId, replacement))
-      ? generation + 1
-      : undefined;
+    const next = generation + 1;
+    if (!replacement || (await stateAt(record, replacement, next)) === undefined) return undefined;
+    if (await revokeGeneration(destination, next, replacement)) return next;
+    return (await stateAt(record, replacement, next)) === 'revoked' ? next : undefined;
   }
 
   /** Records that the binding is being removed, which closes admission for every instance. */
@@ -549,8 +600,12 @@ export function createWorkerBinding(
     return written as Loaded<'unpairing'>;
   }
 
-  function cleared(record: EnrollmentRecord, discard: string[]): EnrollmentContents {
-    return { ...record, discard, binding: { state: 'unpaired' } };
+  function cleared(
+    record: EnrollmentRecord,
+    discard: string[],
+    unpairedRevocation: 'confirmed' | 'unconfirmed',
+  ): EnrollmentContents {
+    return { ...record, discard, unpairedRevocation, binding: { state: 'unpaired' } };
   }
 
   /**
@@ -558,12 +613,11 @@ export function createWorkerBinding(
    * reached, and the result says whether revocation there was confirmed.
    */
   function unpair(): Promise<WorkerUnpairResult> {
-    closeSession(closedAuthority('revoked', 'grant_revoked'));
-    return answer<WorkerUnpairResult>(async () => {
+    return replacingBinding<WorkerUnpairResult>(terminal.revoked, async () => {
       const loaded = await store.sweep(await store.load());
       const leftover = (loaded.record?.discard.length ?? 0) > 0;
       if (holds(loaded, 'revoked')) {
-        await store.write(loaded, cleared(loaded.record, loaded.record.discard));
+        await store.write(loaded, cleared(loaded.record, loaded.record.discard, 'confirmed'));
         return {
           ok: true,
           local: 'removed',
@@ -575,7 +629,7 @@ export function createWorkerBinding(
         return {
           ok: true,
           local: 'not_bound',
-          remoteRevocation: 'not_applicable',
+          remoteRevocation: loaded.record?.unpairedRevocation ?? 'not_applicable',
           secrets: leftover ? 'retained' : 'removed',
         };
       }
@@ -589,14 +643,15 @@ export function createWorkerBinding(
         (reference) => reference !== undefined,
       );
       const failed = await store.deleteSecrets(references);
+      const outcome = revoked === undefined ? 'unconfirmed' : 'confirmed';
       await store.write(marked, {
-        ...cleared(marked.record, [...marked.record.discard, ...references]),
+        ...cleared(marked.record, [...marked.record.discard, ...references], outcome),
         generation: Math.max(marked.record.generation, revoked ?? 0),
       });
       return {
         ok: true,
         local: 'removed',
-        remoteRevocation: revoked === undefined ? 'unconfirmed' : 'confirmed',
+        remoteRevocation: outcome,
         secrets: leftover || failed.length > 0 ? 'retained' : 'removed',
       };
     });
@@ -615,13 +670,18 @@ export function createWorkerBinding(
 
   /** Revalidates the binding with the controller and admits one new session, fencing older ones. */
   function open() {
-    const replacementsAtStart = replacements;
+    const startedBefore = replacementsStarted;
+    /** A `rotate` or `unpair` of this instance is running, or started after this call did. */
+    const overtaken = () => replacing > 0 || replacementsStarted !== startedBefore;
     return answer<Readonly<{ ok: true; session: WorkerHostSession }>>(async () => {
+      // Before anything is written, so this call cannot make the running operation conflict.
+      if (overtaken()) throw new Refusal('conflict');
       const active = await finishRotation(requireActive(await store.sweep(await store.load())));
       const { binding } = active.record;
       const secret = await store.readSecret(binding.secretReference);
       if (secret === undefined) throw new Refusal('secret_unavailable');
       const validatedAt = now();
+      const supersessionsBefore = supersessions;
       const view = await observeAttempt(
         controller,
         destinationOf(active.record),
@@ -636,32 +696,59 @@ export function createWorkerBinding(
         await recordRevocation(active);
         throw new Refusal('revoked');
       }
-      if (judgement.kind === 'superseded') throw new Refusal('stale_generation');
-      if (judgement.kind === 'principal') throw new Refusal('principal_changed');
+      if (judgement.kind === 'superseded' || judgement.kind === 'principal') {
+        supersede(active, terminal[judgement.kind]);
+        throw new Refusal(
+          judgement.kind === 'superseded' ? 'stale_generation' : 'principal_changed',
+        );
+      }
       if (judgement.kind === 'unusable') throw new Refusal('controller_unavailable');
+      if (overtaken()) throw new Refusal('conflict');
       // The write succeeds only if nothing changed while the controller was asked.
-      const admitted = await store.write(active, {
+      const written = await store.write(active, {
         ...active.record,
         session: active.record.session + 1,
       });
-      const fresh = await store.load();
-      if (!store.unchanged(fresh, admitted) || replacements !== replacementsAtStart) {
+      const admitted = written.record as AdmittedRecord;
+      await store.load();
+      // Nothing may await between these checks and publishing the session.
+      if (
+        overtaken() ||
+        supersessions !== supersessionsBefore ||
+        replaced(newest!, admitted) !== undefined
+      ) {
         throw new Refusal('conflict');
       }
       if (now() >= judgement.grantExpiresAt) throw new Refusal('expired');
-      live?.close(closedAuthority('changed', 'generation_changed'));
       live = createSessionAuthority({
         store,
         controller,
         now,
         windowMilliseconds: config.windowMilliseconds,
-        admitted: admitted.record as AdmittedRecord,
+        admitted,
         validatedAt,
         grantExpiresAt: judgement.grantExpiresAt,
         recordRevocation,
       });
       return { ok: true, session: live.session };
     });
+  }
+
+  /**
+   * How many discarded references still hold a secret. A reference stays in the record for one more
+   * operation after its secret is gone, so the record alone would overstate. One that cannot be
+   * looked up is counted.
+   */
+  async function countHeld(references: readonly string[]): Promise<number> {
+    const held = await Promise.all(
+      references.map((reference) =>
+        store.readSecret(reference).then(
+          (secret) => secret !== undefined,
+          () => true,
+        ),
+      ),
+    );
+    return held.filter(Boolean).length;
   }
 
   /** A read-only view with no secret, key handle or secret reference. */
@@ -679,7 +766,7 @@ export function createWorkerBinding(
         ...record.controlPlane,
         ...('principalId' in binding ? { principalId: binding.principalId } : {}),
         generation: record.generation,
-        pendingSecretDeletions: record.discard.length,
+        pendingSecretDeletions: await countHeld(record.discard),
       };
     });
   }

@@ -37,7 +37,6 @@ describe('the enrollment store', () => {
     expect(await rejectionOf(store.write(empty, { ...contents }))).toEqual(new Refusal('conflict'));
     const second = await store.write(first, { ...contents });
     expect(second.record.revision).toBe(2);
-    expect(store.unchanged(first, second)).toBe(false);
     expect(await rejectionOf(store.write(first, { ...contents }))).toEqual(new Refusal('conflict'));
   });
 

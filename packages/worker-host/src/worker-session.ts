@@ -20,7 +20,7 @@ type ActiveBinding = Extract<EnrollmentRecord['binding'], { state: 'active' }>;
 export type AdmittedRecord = EnrollmentRecord & { binding: ActiveBinding };
 
 /** Why the stored record no longer admits this session, if it does not. */
-function replaced(loaded: LoadedEnrollment, admitted: AdmittedRecord): Closed | undefined {
+export function replaced(loaded: LoadedEnrollment, admitted: AdmittedRecord): Closed | undefined {
   const binding = loaded.record?.binding;
   if (binding?.state !== 'active') return closedAuthority('revoked', 'grant_revoked');
   // A new principal only ever arrives with a new attempt.
@@ -36,7 +36,8 @@ function replaced(loaded: LoadedEnrollment, admitted: AdmittedRecord): Closed | 
   return undefined;
 }
 
-const terminal = {
+/** How a session closes for each controller answer that says its binding is gone. */
+export const terminal = {
   revoked: closedAuthority('revoked', 'grant_revoked'),
   superseded: closedAuthority('changed', 'generation_changed'),
   principal: closedAuthority('revoked', 'grant_principal_mismatch'),
@@ -97,8 +98,8 @@ export function createSessionAuthority(source: SessionSource) {
     if (judgement.kind === 'current') return { grantExpiresAt: judgement.grantExpiresAt };
     if (judgement.kind === 'unusable') return undefined;
     if (judgement.kind === 'revoked') {
-      // The session closes whether or not this write succeeds, and `open` asks again.
-      await source.recordRevocation(loaded).catch(() => undefined);
+      // The host closes the session before it writes, so a failed write leaves it closed too.
+      await source.recordRevocation(loaded);
     }
     return { closed: terminal[judgement.kind] };
   }
@@ -132,6 +133,7 @@ export function createSessionAuthority(source: SessionSource) {
 
   return {
     session,
+    admitted,
     close(reason: Closed): void {
       closed ??= reason;
     },

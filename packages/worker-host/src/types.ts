@@ -113,7 +113,10 @@ export type WorkerUnpairResult =
   | Readonly<{
       ok: true;
       local: 'removed' | 'not_bound';
-      /** `confirmed` only when the controller accepted or reported the revocation. */
+      /**
+       * `confirmed` only when the controller accepted or reported the revocation. With
+       * `not_bound`, it is what the last completed unpair recorded, or `not_applicable` if none did.
+       */
       remoteRevocation: 'confirmed' | 'unconfirmed' | 'not_applicable';
       secrets: 'removed' | 'retained';
     }>;
@@ -128,7 +131,7 @@ export type WorkerBindingStatus =
       scopeId?: string;
       principalId?: string;
       generation: number;
-      /** How many discarded secrets still await deletion. */
+      /** How many discarded secrets the secret store still holds, or cannot be asked about. */
       pendingSecretDeletions: number;
     }>;
 

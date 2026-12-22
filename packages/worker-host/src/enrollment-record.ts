@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * The stored enrollment record, version 1. This is a persisted format: a released field is never
- * renamed, reordered or given a new meaning, and a change needs a new version. It holds opaque
+ * renamed, reordered or given a new meaning, and a change after release needs a new version. It holds opaque
  * handles only. A secret is never a field of it; `secretReference` names a secret-store entry.
  *
  * @module enrollment-record
@@ -68,6 +68,11 @@ const EnrollmentRecordSchema = z.strictObject({
   session: counter,
   /** Secret references that are no longer used and may still hold a secret. */
   discard: z.array(reference).max(1024),
+  /**
+   * What the last completed unpair learned from the controller, so a retry can report it. Absent
+   * when nothing was unpaired, and removed when a new binding becomes active.
+   */
+  unpairedRevocation: z.enum(['confirmed', 'unconfirmed']).optional(),
   binding: EnrollmentBindingSchema,
 });
 export type EnrollmentRecord = z.infer<typeof EnrollmentRecordSchema>;
