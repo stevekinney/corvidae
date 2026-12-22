@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   chooseCategory,
   chromeSnapshot,
@@ -112,7 +113,7 @@ test.describe('enlarged text', () => {
     await expect(motion).toBeVisible();
     expect(await hasNoHorizontalOverflow(page)).toBe(true);
     await enlarged.evaluate((style) => style.remove());
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await expect(page.getByRole('radiogroup', { name: 'Motion', exact: true })).toBeVisible();
     await expect(motion).toHaveCount(0);
   });
