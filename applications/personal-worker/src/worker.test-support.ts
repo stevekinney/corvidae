@@ -68,6 +68,13 @@ export async function invoke(
       requests.push(request);
       return Promise.reject(new Error('No command should reach the network.'));
     },
+    input: {
+      isTerminal: false,
+      readTerminal: () => Promise.reject(new Error('No command should prompt.')),
+      readProtected: () => Promise.reject(new Error('No command should read input.')),
+      end: () => undefined,
+    },
+    startDeadline: () => ({ signal: new AbortController().signal, cancel: () => undefined }),
     writeOutput: (text) => {
       output += text;
     },
