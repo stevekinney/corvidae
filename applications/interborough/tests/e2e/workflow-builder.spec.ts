@@ -15,6 +15,7 @@ import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { bureau } from './agent-support.ts';
 import { expect, test } from './fixtures.ts';
 import { jsonEditor, jsonEditorSource } from './json-editor-support.ts';
+import { readBoxes } from './read-boxes.ts';
 import { expectEngineMissesForFileRuns } from './task-support.ts';
 import {
   createWorkflowFile,
@@ -111,8 +112,7 @@ test.describe('a workflow built from cards', () => {
     await addStep(root, BUILDER.add.signal);
     const remove = root.getByRole('button', { name: BUILDER.remove(step(1)) });
     const later = root.getByRole('button', { name: BUILDER.moveLater(step(1)) });
-    const removeBox = await remove.boundingBox();
-    const laterBox = await later.boundingBox();
+    const { removeBox, laterBox } = await readBoxes(page, { removeBox: remove, laterBox: later });
     expect(removeBox).not.toBeNull();
     expect(laterBox).not.toBeNull();
     expect(removeBox!.x - (laterBox!.x + laterBox!.width)).toBeGreaterThanOrEqual(8);
