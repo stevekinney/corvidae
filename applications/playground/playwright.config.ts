@@ -1,10 +1,7 @@
+import { PLAYGROUND_METADATA_COMMAND } from '@lostgradient/testing/browser/playground-metadata';
 import { defineConfig, devices } from '@playwright/test';
 
-import { ensureCinderGenerated } from '../../components/core/scripts/ensure-cinder-generated.ts';
 import { browserTestEnvironment } from './scripts/environment-configuration.ts';
-
-// `bun run test:browser` bypasses Turbo, and the playground serves Cinder's generated files.
-await ensureCinderGenerated();
 
 // Playwright forces color in its workers and web servers. Remove the conflicting inherited
 // opt-out in this test process before those children are created.
@@ -27,6 +24,7 @@ const staticPort = Number(environment.browserStaticPort ?? 54232);
 const devOrigin = `http://127.0.0.1:${devPort}`;
 const staticOrigin = `http://127.0.0.1:${staticPort}`;
 const includeStatic = environment.browserStatic;
+const prepareMetadata = PLAYGROUND_METADATA_COMMAND.join(' ');
 
 export default defineConfig({
   testDir: './tests',
@@ -41,7 +39,7 @@ export default defineConfig({
   use: { trace: 'retain-on-failure' },
   webServer: [
     {
-      command: 'bun src/playground-server.ts',
+      command: `${prepareMetadata} && bun src/playground-server.ts`,
       cwd: import.meta.dirname,
       env: { PORT: String(devPort) },
       url: `${devOrigin}/ready`,
@@ -51,7 +49,7 @@ export default defineConfig({
     ...(includeStatic
       ? [
           {
-            command: `PLAYGROUND_BASE_URL=https://playground.test bun scripts/static-export.ts && bun scripts/serve-static-export.ts --port ${staticPort}`,
+            command: `${prepareMetadata} && PLAYGROUND_BASE_URL=https://playground.test bun scripts/static-export.ts && bun scripts/static-playground-server.ts --directory build --port ${staticPort}`,
             cwd: import.meta.dirname,
             url: `${staticOrigin}/ping`,
             reuseExistingServer: environment.browserReuse,

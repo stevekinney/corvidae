@@ -8,7 +8,7 @@ import { resolvePreviewSelection } from './theme-preview-selection.ts';
 
 const load = async () => ({ default: null });
 const TABLE = {
-  button: { component: load, scenarios: { variants: load } },
+  button: { label: 'Button', component: load, scenarios: { variants: load } },
 };
 
 describe('the examples the theme builder can load', () => {
@@ -33,7 +33,10 @@ describe('the examples the theme builder can load', () => {
   });
 
   it('lists components that draw something and leaves out those that draw nothing', () => {
-    const table = { ...TABLE, portal: { component: load, scenarios: { basic: load } } };
+    const table = {
+      ...TABLE,
+      portal: { label: 'Portal', component: load, scenarios: { basic: load } },
+    };
     expect(exampleComponentsIn(table).map((component) => component.name)).toEqual(['button']);
   });
 

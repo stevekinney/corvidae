@@ -8,8 +8,11 @@
     "A detail region is owned by another component and several surfaces need the same trigger treatment."
   ],
   "avoidWhen": [
-    { "reason": "The trigger and content are a self-contained block; use Collapsible." }
+    {
+      "reason": "The trigger and content are a self-contained block; use Collapsible."
+    }
   ],
   "related": ["collapsible", "accordion"],
-  "rationale": "Nearest alternative: Collapsible. DisclosureTrigger owns only the accessible compact trigger so hosts can preserve their existing detail layout and state."
+  "rationale": "Nearest alternative: Collapsible. DisclosureTrigger owns only the accessible compact trigger so hosts can preserve their existing detail layout and state.",
+  "exampleOrder": ["details", "basic"]
 }

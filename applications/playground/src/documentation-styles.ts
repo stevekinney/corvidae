@@ -6,24 +6,29 @@ import {
   CINDER_COMPONENT_SOURCE,
   DOCUMENTATION_CINDER_COMPONENTS,
   LANDING_CINDER_COMPONENTS,
+  themeBuilderStylesheetComponents,
 } from './component-sources.ts';
+import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
 
-/**
- * Cinder primitives rendered by the documentation chrome and its colour-token
- * panel. Their styles are bundled once for every documentation route; the
- * documented component and its example dependencies are added separately.
- */
-export type PlaygroundStylesheetName = 'documentation' | 'landing';
+export const playgroundStylesheetNames = [
+  'documentation',
+  'landing',
+  'theme-builder',
+  'theme-preview',
+] as const;
+export type PlaygroundStylesheetName = (typeof playgroundStylesheetNames)[number];
 
-const componentsByStylesheet: Readonly<Record<PlaygroundStylesheetName, readonly string[]>> = {
-  documentation: DOCUMENTATION_CINDER_COMPONENTS,
-  landing: LANDING_CINDER_COMPONENTS,
+const componentsByStylesheet = {
+  documentation: () => DOCUMENTATION_CINDER_COMPONENTS,
+  landing: () => LANDING_CINDER_COMPONENTS,
+  'theme-builder': themeBuilderStylesheetComponents,
 };
 const stylesheetPromiseByName = new Map<PlaygroundStylesheetName, Promise<string>>();
 
 /** Drop cached styles after a source invalidation so live reload serves fresh CSS. */
-export function resetPlaygroundStylesheetBuilds(): void {
-  stylesheetPromiseByName.clear();
+export function resetPlaygroundStylesheetBuilds(name?: PlaygroundStylesheetName): void {
+  if (name === undefined) stylesheetPromiseByName.clear();
+  else stylesheetPromiseByName.delete(name);
 }
 
 /**
@@ -58,18 +63,28 @@ ${imports}
 }
 
 /** Bundle the documentation CSS graph so each page needs one shared stylesheet. */
-export function buildPlaygroundStylesheet(name: PlaygroundStylesheetName): Promise<string> {
-  const existing = stylesheetPromiseByName.get(name);
+export function buildPlaygroundStylesheet(
+  name: PlaygroundStylesheetName,
+  stagedFiles?: ReadonlyMap<string, string>,
+): Promise<string> {
+  const existing = stagedFiles === undefined ? stylesheetPromiseByName.get(name) : undefined;
   if (existing !== undefined) return existing;
 
   const stylesheetPromise = (async () => {
     // Bun caches a virtual build by its entrypoint path. Keep that path unique
     // per stylesheet or a landing request can receive the documentation graph.
     const virtualEntrypoint = join(CINDER_COMPONENT_SOURCE.packageRoot, `.${name}-styles.css`);
+    const entrypoint =
+      name === 'theme-preview'
+        ? join(CINDER_COMPONENT_SOURCE.packageRoot, 'src/styles/all.css')
+        : virtualEntrypoint;
     const result = await coordinatedBuild(() =>
       Bun.build({
-        entrypoints: [virtualEntrypoint],
-        files: { [virtualEntrypoint]: stylesheetEntry(componentsByStylesheet[name]) },
+        entrypoints: [entrypoint],
+        ...(name === 'theme-preview'
+          ? {}
+          : { files: { [virtualEntrypoint]: stylesheetEntry(componentsByStylesheet[name]()) } }),
+        plugins: [generatedFilesPlugin(stagedFiles ?? liveGeneratedFiles)],
         minify: true,
         // `target: 'browser'` makes Bun lower CSS for legacy browsers, and it expands every `:is()`
         // selector into `:-webkit-any()`, `:-moz-any()` and `:is()` copies. Table's generated stack
@@ -91,9 +106,23 @@ export function buildPlaygroundStylesheet(name: PlaygroundStylesheetName): Promi
     }
     return await stylesheet.text();
   })().catch((error: unknown) => {
-    stylesheetPromiseByName.delete(name);
+    if (stagedFiles === undefined && stylesheetPromiseByName.get(name) === stylesheetPromise)
+      stylesheetPromiseByName.delete(name);
     throw error;
   });
-  stylesheetPromiseByName.set(name, stylesheetPromise);
+  if (stagedFiles === undefined) stylesheetPromiseByName.set(name, stylesheetPromise);
   return stylesheetPromise;
+}
+
+/** Build shared sheets against candidate token bytes before publishing them. */
+export async function stagePlaygroundStylesheets(
+  files: ReadonlyMap<string, string>,
+): Promise<() => void> {
+  const names = playgroundStylesheetNames;
+  const styles = await Promise.all(names.map((name) => buildPlaygroundStylesheet(name, files)));
+  return () => {
+    stylesheetPromiseByName.clear();
+    for (const [index, name] of names.entries())
+      stylesheetPromiseByName.set(name, Promise.resolve(styles[index]!));
+  };
 }

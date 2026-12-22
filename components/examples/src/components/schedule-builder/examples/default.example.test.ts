@@ -33,10 +33,7 @@ describe('ScheduleBuilder "Default schedule" example', () => {
   test('the published example source does not seed a value', () => {
     const entries: { id: string; code: string }[] = JSON.parse(
       readFileSync(
-        new URL(
-          '../../../../../schedule-builder/src/components/schedule-builder/schedule-builder.examples.json',
-          import.meta.url,
-        ),
+        new URL('../../../../../core/.metadata/schedule-builder/examples.json', import.meta.url),
         'utf8',
       ),
     ).examples;

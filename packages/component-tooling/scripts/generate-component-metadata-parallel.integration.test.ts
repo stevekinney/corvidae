@@ -42,6 +42,7 @@ const failure = await failedGeneration();
 async function successfulGeneration(names: string[]) {
   const root = await mkdtemp(join(tmpdir(), 'metadata-workers-success-'));
   try {
+    await writeFile(join(root, 'package.json'), JSON.stringify({ name: '@lostgradient/fixture' }));
     const components = [];
     for (const name of names) {
       const directory = join(root, name);
@@ -50,6 +51,12 @@ async function successfulGeneration(names: string[]) {
         join(directory, `${name}.types.ts`),
         `export interface ${name[0]!.toUpperCase() + name.slice(1)}Props { label: string }`,
       );
+      if (name === 'alpha') {
+        await writeFile(
+          join(directory, `${name}.svelte`),
+          '<script>let { label } = $props();</script>',
+        );
+      }
       components.push({ directory, name });
     }
     const modulePath = join(import.meta.dir, 'generate-component-metadata-parallel.ts');
@@ -210,6 +217,12 @@ test('a failed worker reports its error and leaves previous metadata untouched',
   expect(failure.stderr).toContain('broken.types.ts');
   expect(failure.stderr).toContain('BrokenProps');
   expect(failure.previous).toBe('previous metadata');
+});
+test('workers return prepared component facts', () => {
+  const output = JSON.parse(success.stdout);
+  expect(output.results[0].facts.playground.importPath).toBe('@lostgradient/fixture');
+  expect(output.results[0].facts.bindings[0].name).toBe('label');
+  expect(output.results[1].facts).toBeNull();
 });
 test('two real workers return the complete component set in order', () => {
   expect(success.exit).toBe(0);

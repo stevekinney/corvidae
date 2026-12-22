@@ -172,6 +172,27 @@ describe('the lightness grid and tie-breaking', () => {
     expect(result.chromaStep).toBe(best.step);
   });
 
+  test.each(['srgb', 'display-p3'] as const)(
+    'fixed grounds match canonical variable resolution in %s',
+    (gamut) => {
+      const direct = synthetic(
+        'oklch(0.6 0.1 250)',
+        { a: 'oklch(0.98 0 0)' },
+        [pairing('a')],
+        gamut,
+      );
+      const indirect = {
+        ...direct,
+        properties: {
+          ...direct.properties,
+          '--bg-a': 'var(--ground)',
+          '--ground': 'oklch(0.98 0 0)',
+        },
+      };
+      expect(searchForeground(direct)).toEqual(searchForeground(indirect));
+    },
+  );
+
   test('a fix keeps the color and moves its lightness instead of turning it gray', () => {
     // Green accent text a palette proposed, on the light inset surface. A near-gray at almost
     // the same lightness also passes, and the search once preferred it: the text lost its color.

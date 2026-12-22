@@ -3,6 +3,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
 
 import {
+  componentProducerInputs,
+  tokenProducerInputs,
+} from '../packages/component-tooling/scripts/lib/producer-inputs.ts';
+import {
   PACKAGE_RULES_FILE,
   ruleClaimRoots,
 } from '../packages/component-tooling/scripts/lib/rule-claims.ts';
@@ -12,6 +16,16 @@ import { discoverWorkspaces } from './affected-tests.ts';
 
 const root = resolve(import.meta.dir, '..');
 const ENSURE_CINDER_GENERATED = 'components/core/scripts/ensure-cinder-generated.ts';
+// The helper delegates its filesystem reads to the producer inventory, receipts and family
+// discovery. Review their dynamic input domains together whenever any of them changes.
+const cinderReaders = [
+  ENSURE_CINDER_GENERATED,
+  'packages/component-tooling/scripts/lib/producer-inputs.ts',
+  'packages/component-tooling/scripts/lib/producer-receipt.ts',
+  'packages/component-tooling/scripts/lib/component-families.ts',
+  'packages/component-tooling/scripts/lib/component-meta.ts',
+  'components/tokens/scripts/tokens/generated-outputs.ts',
+];
 // The rule files the helper counts: core's and each vendored workspace's, from the roots the
 // manifest reads its package-level claims from rather than a second list.
 const CINDER_RULE_FILES = ruleClaimRoots('components/core', true).map(
@@ -48,7 +62,12 @@ const dryRun = await runWithHangGuard(
 );
 if (dryRun.exitCode !== 0) throw new Error(dryRun.stderr.toString());
 const plan = JSON.parse(dryRun.stdout.toString()) as {
-  tasks: { taskId: string; dependencies: string[]; inputs: Record<string, string> }[];
+  tasks: {
+    taskId: string;
+    directory: string;
+    dependencies: string[];
+    inputs: Record<string, string>;
+  }[];
 };
 const plannedTask = (id: string) => {
   const task = plan.tasks.find((entry) => entry.taskId === id);
@@ -160,21 +179,10 @@ describe.each([
       [
         ENSURE_CINDER_GENERATED,
         {
-          // The helper walks Cinder's and the tokens workspace's `src` and `scripts` and each
-          // Cinder family workspace's `src`, reads the tokens workspace's and the families'
-          // manifests, and reads the root `workspaces` and the workspace manifests they list only
-          // to find the ones named `@lostgradient/cinder`, `@lostgradient/tokens` and the
-          // families Cinder depends on. It also counts `.metadata/guidance.json` among Cinder's
-          // outputs, and reads Cinder's `documentation` directory and `README.md` as inputs of it.
-          // The guidance's other sources (the brand book, the recipe and the page archetypes) sit
-          // under `scripts`. It also reads `rules.meta.json` at the root of core and of each
-          // workspace core vendors (`ruleClaimRoots(cinder, true)`: foundation and tokens),
-          // because the manifest takes its package-level rule claims from them. It also counts
-          // `.metadata/token-readers.json` among Cinder's outputs and reads foundation's
-          // `src/styles`, because the tokens a component reads include those of the shared partials
-          // its markup names. `.metadata/decisions.json` is written from the settled-decisions
-          // ledger beside the workspaces, so the helper counts that file's modification time too.
-          fingerprint: 'e0488d797f4c166431f8655583a2ea1ecbc6986def33623752861a76cdd7d8a0',
+          // The browser tasks cover the workspace manifests, sources, rules, guidance and
+          // decisions. The metadata graph below also covers the generator and executable
+          // examples. Receipts and generated artifacts are derived from those inputs.
+          fingerprint: '1b7cb04a949489ef1e340096c911d5d6d1bd4d140482a74e1e038ba4bd05edef',
           inputs: [
             '$TURBO_ROOT$/components/*/src/**',
             '$TURBO_ROOT$/components/*/package.json',
@@ -210,10 +218,10 @@ describe.each([
       const classification = dynamicDomains.get(path);
       if (classification === undefined)
         throw new Error(`${path} has no proven dynamic input domain`);
-      const fingerprint = new Bun.CryptoHasher('sha256')
-        .update(readFileSync(resolve(root, path), 'utf8'))
-        .digest('hex');
-      expect(fingerprint, `${path} dynamic classification drifted`).toBe(
+      const hash = new Bun.CryptoHasher('sha256');
+      for (const reader of path === ENSURE_CINDER_GENERATED ? cinderReaders : [path])
+        hash.update(readFileSync(resolve(root, reader), 'utf8'));
+      expect(hash.digest('hex'), `${path} dynamic classification drifted`).toBe(
         classification.fingerprint,
       );
       for (const input of classification.inputs) expect(inputs).toContain(input);
@@ -230,6 +238,24 @@ describe.each([
       expect(suite.dependencies).toContain(metadata.taskId);
       expect(metadata.dependencies).toContain(cinder.taskId);
       expect(cinder.dependencies).toContain(tooling.taskId);
+      expect(cinder.dependencies).toContain('@lostgradient/tokens#metadata');
+      // Check the actual task inputs, including the split family tasks and token helpers.
+      // Ignored outputs are rebuilt by their producers and have no source entry in Git.
+      const keyed = new Set(Object.keys(suite.inputs));
+      for (const candidate of plan.tasks) {
+        if (candidate !== cinder && !cinder.dependencies.includes(candidate.taskId)) continue;
+        for (const input of Object.keys(candidate.inputs))
+          keyed.add(
+            relative(root, resolve(root, candidate.directory, input))
+              .split(sep)
+              .join('/'),
+          );
+      }
+      const sources = [
+        ...tokenProducerInputs(root, resolve(root, 'components/tokens')),
+        ...componentProducerInputs(root, resolve(root, 'components/core'), true),
+      ].map((input) => relative(root, input).split(sep).join('/'));
+      expect(sources.filter((input) => paths.has(input) && !keyed.has(input))).toEqual([]);
       expect(Object.hasOwn(cinder.inputs, 'package.json')).toBe(true);
       expect(
         Object.hasOwn(

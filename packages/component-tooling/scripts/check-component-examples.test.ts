@@ -5,6 +5,7 @@ import type { ExampleArtifact } from './check-component-examples.ts';
 import {
   checkCommittedExamples,
   validateExampleArtifactValue,
+  validateGeneratedExamples,
 } from './check-component-examples.ts';
 import type { Manifest } from './generate-manifest.ts';
 import { readJsonFile } from './lib/read-json-file.ts';
@@ -42,6 +43,22 @@ async function testContext() {
 }
 
 describe('committed component examples', () => {
+  it('detects a title-only change in the executable scenario', () => {
+    const updated = {
+      ...validArtifact,
+      examples: [{ ...validArtifact.examples[0], title: 'New title' }],
+    };
+    expect(validateGeneratedExamples(validArtifact, updated, 'examples.json')).toEqual([
+      'examples.json: generated examples differ from executable scenarios',
+    ]);
+  });
+
+  it('detects an added or removed last scenario', () => {
+    const issue = ['examples.json: generated examples differ from executable scenarios'];
+    expect(validateGeneratedExamples(undefined, validArtifact, 'examples.json')).toEqual(issue);
+    expect(validateGeneratedExamples(validArtifact, undefined, 'examples.json')).toEqual(issue);
+  });
+
   it('validates every sidecar against the schema and its owning manifest entry', async () => {
     expect(await checkCommittedExamples()).toEqual([]);
   });

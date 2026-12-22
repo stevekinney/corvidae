@@ -3,6 +3,19 @@ import { describe, expect, test } from 'bun:test';
 import { readCorpusVariables, resolveRegistryPath } from './generate-component-variables.ts';
 
 describe('component variable corpus lookup', () => {
+  test('uses the staged registry instead of an earlier disk cache', async () => {
+    const directory = '/workspace/components/button/src/components/button';
+    const registry = {
+      entries: [
+        { component: 'button', cssProperty: '--cinder-new', public: true },
+        { component: 'button', cssProperty: '--cinder-private', public: false },
+        { component: 'other', cssProperty: '--cinder-other', public: true },
+      ],
+    };
+    expect(await readCorpusVariables(directory, 'button', registry)).toEqual(
+      new Set(['--cinder-new']),
+    );
+  });
   test('resolves the component registry', () => {
     expect(resolveRegistryPath('/workspace/components/button/src/components/button')).toBe(
       '/workspace/components/tokens/src/tokens/registry.generated.json',

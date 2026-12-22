@@ -14,7 +14,18 @@
     {
       "reason": "Announcing an urgent, time-sensitive message — use alert so assistive tech reads it immediately."
     },
-    { "reason": "Highlighting an inline aside next to related prose — use callout instead." }
+    {
+      "reason": "Highlighting an inline aside next to related prose — use callout instead."
+    }
   ],
-  "related": ["alert", "callout", "toast-region"]
+  "related": ["alert", "callout", "toast-region"],
+  "exampleOrder": [
+    "basic",
+    "variants",
+    "unreachable",
+    "restart-needed",
+    "presets",
+    "neutral",
+    "feature"
+  ]
 }

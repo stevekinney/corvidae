@@ -1,0 +1,372 @@
+import { existsSync, readFileSync, readdirSync, statSync, type Dirent } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { TOKENS_GENERATED_OUTPUTS } from '../../../../components/tokens/scripts/tokens/generated-outputs.ts';
+import { cinderExampleRoots, familyPackageRoots } from './component-families.ts';
+
+export type FileEvidence = { path: string; hash: string };
+export type ProducerSnapshot = {
+  files: Map<string, string[]>;
+  hashes: Map<string, string>;
+  evidence: Map<string, FileEvidence>;
+  directories: Map<string, string[]>;
+  optionalPaths: Map<string, boolean>;
+  roots: Map<string, string[]>;
+};
+export const createProducerSnapshot = (): ProducerSnapshot => ({
+  files: new Map(),
+  hashes: new Map(),
+  evidence: new Map(),
+  directories: new Map(),
+  optionalPaths: new Map(),
+  roots: new Map(),
+});
+
+/** Return portable, deterministic observations for a completed producer snapshot. */
+export function producerDiscovery(root: string, snapshot: ProducerSnapshot) {
+  const portable = (path: string) => {
+    const name = relative(root, path);
+    if (!name || name === '..' || name.startsWith(`..${sep}`) || isAbsolute(name))
+      throw new Error(`Producer path is outside the repository: ${path}`);
+    return name.split(sep).join('/');
+  };
+  return {
+    directories: [...snapshot.directories]
+      .map(([path, members]) => ({
+        path: portable(path),
+        members: members.map(portable).toSorted(),
+      }))
+      .toSorted((a, b) => a.path.localeCompare(b.path)),
+    optionalPaths: [...snapshot.optionalPaths]
+      .map(([path, exists]) => ({
+        path: portable(path),
+        exists,
+      }))
+      .toSorted((a, b) => a.path.localeCompare(b.path)),
+    roots: [...snapshot.roots]
+      .map(([kind, paths]) => ({
+        kind,
+        paths: paths.map(portable).toSorted(),
+      }))
+      .toSorted((a, b) => a.kind.localeCompare(b.kind)),
+  };
+}
+
+const ignoredDirectories = new Set([
+  'node_modules',
+  '.metadata',
+  '.types',
+  '.turbo',
+  '.cache',
+  'coverage',
+]);
+
+/** Resolve recorded paths using one directory listing per parent for this validation. */
+export function createDiscoveryResolver(root: string) {
+  const absoluteRoot = resolve(root);
+  const directories = new Map<string, Map<string, Dirent>>();
+  const resolved = new Map<string, { path: string; exists: boolean; entry: Dirent | undefined }>();
+  const absolute = (name: string) => join(absoluteRoot, ...name.split('/'));
+  const list = (name: string) => {
+    let entries = directories.get(name);
+    if (!entries) {
+      entries = new Map(
+        readdirSync(name ? (resolved.get(name)?.path ?? absolute(name)) : absoluteRoot, {
+          withFileTypes: true,
+        }).map((entry) => [entry.name, entry]),
+      );
+      directories.set(name, entries);
+    }
+    return entries;
+  };
+  const lookup = (name: string): { path: string; exists: boolean; entry: Dirent | undefined } => {
+    if (
+      typeof name !== 'string' ||
+      !name ||
+      isAbsolute(name) ||
+      /^[a-z]:/i.test(name) ||
+      /\\|\0|(^|\/)\.{1,2}(\/|$)|(^\/|\/$|\/\/)/.test(name)
+    )
+      throw new Error('Invalid discovery path');
+    const cached = resolved.get(name);
+    if (cached) return cached;
+    const separator = name.lastIndexOf('/');
+    const parentName = separator < 0 ? '' : name.slice(0, separator);
+    const parent = parentName ? lookup(parentName) : undefined;
+    if (parent?.exists && !parent.entry?.isDirectory()) throw new Error('Invalid discovery parent');
+    const entry =
+      !parent || parent.exists ? list(parentName).get(name.slice(separator + 1)) : undefined;
+    if (entry?.isSymbolicLink()) throw new Error('Discovery path contains a symlink');
+    const parentPath = parent?.path ?? absoluteRoot;
+    const item = {
+      path: `${parentPath}${parentPath.endsWith(sep) ? '' : sep}${name.slice(separator + 1)}`,
+      exists: entry !== undefined,
+      entry,
+    };
+    resolved.set(name, item);
+    return item;
+  };
+  return { lookup, list };
+}
+
+export async function producerDiscoveryFresh(
+  root: string,
+  discovery: ReturnType<typeof producerDiscovery>,
+  roots: Record<string, string[]>,
+  resolver = createDiscoveryResolver(root),
+): Promise<boolean> {
+  try {
+    const expectedRoots = Object.entries(roots)
+      .map(([kind, paths]) => ({
+        kind,
+        paths: paths.map((path) => relative(root, path).split(sep).join('/')).toSorted(),
+      }))
+      .toSorted((a, b) => a.kind.localeCompare(b.kind));
+    if (JSON.stringify(discovery.roots) !== JSON.stringify(expectedRoots)) return false;
+    for (const entry of discovery.optionalPaths) {
+      if (resolver.lookup(entry.path).exists !== entry.exists) return false;
+    }
+    const scanned = new Map<string, string[]>();
+    const scan = (name: string): string[] => {
+      const cached = scanned.get(name);
+      if (cached) return cached;
+      const found: string[] = [];
+      for (const entry of resolver.list(name).values()) {
+        if (entry.name.includes('\\')) throw new Error('Invalid discovery entry');
+        const child = `${name}/${entry.name}`;
+        if (entry.isSymbolicLink()) throw new Error('Discovery directory contains a symlink');
+        if (entry.isDirectory()) {
+          if (!ignoredDirectories.has(entry.name)) found.push(...scan(child));
+        } else if (entry.isFile()) found.push(child);
+        else throw new Error('Unsupported discovery entry');
+      }
+      scanned.set(name, found);
+      return found;
+    };
+    const matches = await Promise.all(
+      discovery.directories.map(async ({ path: name, members }) => {
+        const { exists, entry } = resolver.lookup(name);
+        let found: string[] = [];
+        if (exists) {
+          if (name.endsWith('/.metadata')) {
+            found = [...resolver.list(name).values()].map((child) => {
+              if (child.isSymbolicLink()) throw new Error('Discovery directory contains a symlink');
+              if (child.name.includes('\\')) throw new Error('Invalid discovery entry');
+              return `${name}/${child.name}`;
+            });
+          } else if (!entry?.isDirectory()) {
+            found = [name];
+          } else {
+            found = scan(name);
+          }
+        }
+        const actual = found.toSorted();
+        return JSON.stringify(actual) === JSON.stringify(members);
+      }),
+    );
+    return matches.every(Boolean);
+  } catch {
+    return false;
+  }
+}
+
+function files(
+  path: string,
+  include: (path: string) => boolean = () => true,
+  snapshot = createProducerSnapshot(),
+): string[] {
+  const scan = (directory: string): string[] => {
+    const cached = snapshot.files.get(directory);
+    if (cached !== undefined) return cached;
+    const found = !existsSync(directory)
+      ? []
+      : !statSync(directory).isDirectory()
+        ? [directory]
+        : Array.from(
+            new Bun.Glob('**/*').scanSync({
+              cwd: directory,
+              onlyFiles: true,
+              dot: true,
+              followSymlinks: false,
+            }),
+          )
+            .filter(
+              (name) =>
+                !name
+                  .split('/')
+                  .slice(0, -1)
+                  .some((part) => ignoredDirectories.has(part)),
+            )
+            .map((name) => join(directory, name));
+    snapshot.files.set(directory, found);
+    snapshot.directories.set(directory, found);
+    snapshot.optionalPaths.set(directory, existsSync(directory));
+    return found;
+  };
+  return scan(path).filter(include);
+}
+
+const source = (path: string) =>
+  !/\.(?:test|slow|integration|bench)\.[cm]?[jt]s$/.test(path) && !path.endsWith('.example.svelte');
+const existing = (paths: string[], snapshot: ProducerSnapshot) =>
+  paths.filter((path) => {
+    const exists = existsSync(path);
+    snapshot.optionalPaths.set(path, exists);
+    return exists;
+  });
+
+function componentDependencies(
+  root: string,
+  packageRoot: string,
+  snapshot: ProducerSnapshot,
+): string[] {
+  const visited = new Set([packageRoot]);
+  const dependencies: string[] = [];
+  const visit = (directory: string) => {
+    const manifest = join(directory, 'package.json');
+    if (!existing([manifest], snapshot).length) return;
+    const parsed = JSON.parse(readFileSync(manifest, 'utf8')) as {
+      dependencies?: Record<string, string>;
+    };
+    for (const [name, version] of Object.entries(parsed.dependencies ?? {})) {
+      if (!name.startsWith('@lostgradient/') || !version.startsWith('workspace:')) continue;
+      const dependency = join(root, 'components', name.slice('@lostgradient/'.length));
+      if (visited.has(dependency) || !existing([join(dependency, 'package.json')], snapshot).length)
+        continue;
+      visited.add(dependency);
+      dependencies.push(dependency);
+      visit(dependency);
+    }
+  };
+  visit(packageRoot);
+  return dependencies;
+}
+
+export function producerReceiptPath(packageRoot: string): string {
+  return join(packageRoot, '.cache', 'metadata-receipt.json');
+}
+
+export function tokenProducerInputs(
+  root: string,
+  tokens: string,
+  snapshot = createProducerSnapshot(),
+): string[] {
+  snapshot.roots.set('tokens', [tokens]);
+  const outputs = new Set(TOKENS_GENERATED_OUTPUTS.map((path) => join(tokens, path)));
+  return [
+    ...files(join(tokens, 'src/tokens'), (path) => source(path) && !outputs.has(path), snapshot),
+    ...files(join(tokens, 'scripts/tokens'), source, snapshot),
+    ...existing(
+      [
+        join(tokens, 'src/_internal/own-entry.ts'),
+        join(tokens, 'package.json'),
+        join(root, 'package.json'),
+        join(root, 'bun.lock'),
+        join(root, 'packages/component-tooling/scripts/lib/prettier-resolution.ts'),
+        join(root, 'packages/component-tooling/scripts/lib/component-families.ts'),
+        join(root, 'packages/component-tooling/scripts/lib/component-meta.ts'),
+        join(root, 'packages/component-tooling/scripts/lib/decisions-ledger.ts'),
+        join(root, 'packages/component-tooling/scripts/lib/rule-claims.ts'),
+        join(root, 'packages/component-tooling/scripts/lib/settable-variables.ts'),
+        join(root, 'packages/component-tooling/src/manifest.meta.ts'),
+        join(root, 'packages/component-tooling/src/loupe-rules.index.json'),
+        join(root, 'packages/component-tooling/scripts/lib/producer-inputs.ts'),
+        join(root, 'packages/component-tooling/scripts/lib/producer-receipt.ts'),
+      ],
+      snapshot,
+    ),
+  ];
+}
+
+export function tokenProducerOutputs(tokens: string): string[] {
+  return TOKENS_GENERATED_OUTPUTS.map((path) => join(tokens, path));
+}
+
+export function componentProducerInputs(
+  root: string,
+  packageRoot: string,
+  core: boolean,
+  tokens = join(root, 'components/tokens'),
+  snapshot = createProducerSnapshot(),
+): string[] {
+  const familyRoots = core ? familyPackageRoots(packageRoot) : [];
+  const exampleRoots = core ? cinderExampleRoots(packageRoot) : [];
+  if (core) {
+    snapshot.roots.set('core', [packageRoot]);
+    snapshot.roots.set('families', familyRoots);
+    snapshot.roots.set('examples', exampleRoots);
+    snapshot.roots.set('tokens', [tokens]);
+  }
+  const dependencies = core
+    ? []
+    : componentDependencies(root, packageRoot, snapshot).filter(
+        (dependency) => dependency !== tokens && dependency !== join(root, 'components/foundation'),
+      );
+  return [
+    ...files(join(packageRoot, 'src'), source, snapshot),
+    ...dependencies.flatMap((dependency) => [
+      ...files(join(dependency, 'src'), source, snapshot),
+      join(dependency, 'package.json'),
+    ]),
+    ...files(join(root, 'packages/component-tooling/scripts'), source, snapshot),
+    ...files(join(root, 'packages/component-tooling/src'), source, snapshot),
+    ...files(join(root, 'components/foundation/src'), source, snapshot),
+    ...familyRoots.flatMap((family) => [
+      ...files(join(family, 'src'), source, snapshot),
+      ...metadataOutputs(family, snapshot),
+      ...existing([join(family, 'package.json'), join(family, 'rules.meta.json')], snapshot),
+    ]),
+    ...(core
+      ? exampleRoots.flatMap((directory) =>
+          files(directory, (path) => path.endsWith('.example.svelte'), snapshot),
+        )
+      : []),
+    ...(core
+      ? [
+          ...files(join(packageRoot, 'documentation'), undefined, snapshot),
+          ...files(join(packageRoot, 'scripts/design-system/assets'), undefined, snapshot),
+          ...existing(
+            [join(packageRoot, 'README.md'), join(root, 'components/ui.decisions.json')],
+            snapshot,
+          ),
+        ]
+      : []),
+    ...tokenProducerOutputs(tokens),
+    ...existing(
+      [
+        join(packageRoot, 'package.json'),
+        join(packageRoot, 'rules.meta.json'),
+        join(root, 'components/core/package.json'),
+        join(root, 'components/foundation/rules.meta.json'),
+        join(tokens, 'rules.meta.json'),
+        join(root, 'packages/component-tooling/package.json'),
+        join(root, 'packages/component-tooling/families.json'),
+        join(root, 'package.json'),
+        join(root, 'bun.lock'),
+      ].filter((path, index, paths) => paths.indexOf(path) === index),
+      snapshot,
+    ),
+  ];
+}
+
+export function metadataOutputs(
+  packageRoot: string,
+  snapshot = createProducerSnapshot(),
+): string[] {
+  // Traverse the output itself, including every component sidecar, but not the receipt.
+  const metadata = join(packageRoot, '.metadata');
+  snapshot.optionalPaths.set(metadata, existsSync(metadata));
+  if (!existsSync(metadata)) {
+    snapshot.directories.set(metadata, []);
+    return [];
+  }
+  const entries = readdirSync(metadata, { withFileTypes: true });
+  snapshot.directories.set(
+    metadata,
+    entries.map((entry) => join(metadata, entry.name)),
+  );
+  return entries.flatMap((entry) => files(join(metadata, entry.name), undefined, snapshot));
+}
+
+export function repositoryRoot(packageRoot: string): string {
+  return resolve(dirname(packageRoot), '..');
+}

@@ -13,5 +13,12 @@
       "reason": "Iterating over a homogenous collection of records — use data-list or table instead."
     }
   ],
-  "related": ["data-list", "table"]
+  "related": ["data-list", "table"],
+  "exampleOrder": [
+    "basic",
+    "rich-definitions",
+    "variants",
+    "formatted-values",
+    "editable-properties"
+  ]
 }

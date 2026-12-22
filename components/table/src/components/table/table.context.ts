@@ -14,7 +14,7 @@ import type {
 // Required by TableHeaderCell (missing provider = programmer error → throw).
 // Optional in TableHeader and TableRow (they degrade gracefully without it).
 // ---------------------------------------------------------------------------
-const [getTableContextStrict, setTableContext] = createContext<TableContext>();
+const [getTableContextStrict, setTableContext, hasTableContext] = createContext<TableContext>();
 
 export { setTableContext };
 
@@ -30,15 +30,18 @@ export const getTableContext = getTableContextStrict;
  * Use inside components that degrade gracefully without a parent table (e.g.
  * TableHeader, TableRow).
  */
-export const tryGetTableContext: () => TableContext | undefined =
-  optionalContext(getTableContextStrict);
+export const tryGetTableContext: () => TableContext | undefined = optionalContext(
+  getTableContextStrict,
+  hasTableContext,
+);
 
 // ---------------------------------------------------------------------------
 // TableSectionContext — set by <TableHeader> ('header') and <TableBody> ('body').
 // Optional: a TableRow rendered directly under Table with no section is allowed
 // (it warns but does not throw).
 // ---------------------------------------------------------------------------
-const [getTableSectionContextStrict, setTableSectionContext] = createContext<TableSectionContext>();
+const [getTableSectionContextStrict, setTableSectionContext, hasTableSectionContext] =
+  createContext<TableSectionContext>();
 
 export { setTableSectionContext };
 
@@ -47,6 +50,7 @@ export { setTableSectionContext };
  */
 export const tryGetTableSectionContext: () => TableSectionContext | undefined = optionalContext(
   getTableSectionContextStrict,
+  hasTableSectionContext,
 );
 
 // ---------------------------------------------------------------------------
@@ -56,21 +60,24 @@ export const tryGetTableSectionContext: () => TableSectionContext | undefined = 
 // row renders itself (a selection cell) claim nothing on both sides, so the
 // positions still line up. After mount a cell moves to its DOM `cellIndex`.
 // ---------------------------------------------------------------------------
-const [getTableRowColumnsContextStrict, setTableRowColumnsContext] =
+const [getTableRowColumnsContextStrict, setTableRowColumnsContext, hasTableRowColumnsContext] =
   createContext<TableRowColumnsContext>();
 
 export { setTableRowColumnsContext };
 
 /** Optional read — returns `undefined` for a cell outside a TableRow. */
 export const tryGetTableRowColumnsContext: () => TableRowColumnsContext | undefined =
-  optionalContext(getTableRowColumnsContextStrict);
+  optionalContext(getTableRowColumnsContextStrict, hasTableRowColumnsContext);
 
 // ---------------------------------------------------------------------------
 // TableHeaderSelectionContext — set by <TableHeader>.
 // Optional: TableRow uses it only when a header selection context exists.
 // ---------------------------------------------------------------------------
-const [getTableHeaderSelectionContextStrict, setTableHeaderSelectionContext] =
-  createContext<TableHeaderSelectionContext>();
+const [
+  getTableHeaderSelectionContextStrict,
+  setTableHeaderSelectionContext,
+  hasTableHeaderSelectionContext,
+] = createContext<TableHeaderSelectionContext>();
 
 export { setTableHeaderSelectionContext };
 
@@ -79,4 +86,4 @@ export { setTableHeaderSelectionContext };
  * present (i.e. the row is inside a body or the table is not selectable).
  */
 export const tryGetTableHeaderSelectionContext: () => TableHeaderSelectionContext | undefined =
-  optionalContext(getTableHeaderSelectionContextStrict);
+  optionalContext(getTableHeaderSelectionContextStrict, hasTableHeaderSelectionContext);

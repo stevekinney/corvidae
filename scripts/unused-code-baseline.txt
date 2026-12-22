@@ -1414,7 +1414,6 @@
 ["files","applications/playground/scripts/fixtures/static-playground/stand-ins/stand-in-processes.ts","applications/playground/scripts/fixtures/static-playground/stand-ins/stand-in-processes.ts"]
 ["files","applications/playground/scripts/fixtures/static-playground/stand-ins/stand-in-server.ts","applications/playground/scripts/fixtures/static-playground/stand-ins/stand-in-server.ts"]
 ["files","applications/playground/scripts/fixtures/static-playground/stand-ins/stand-in-test-runner.ts","applications/playground/scripts/fixtures/static-playground/stand-ins/stand-in-test-runner.ts"]
-["files","applications/playground/scripts/serve-static-export.ts","applications/playground/scripts/serve-static-export.ts"]
 ["files","applications/terminal-example/src/client/app.svelte","applications/terminal-example/src/client/app.svelte"]
 ["files","applications/terminal-example/src/client/main.ts","applications/terminal-example/src/client/main.ts"]
 ["files","applications/terminal-example/src/client/session-model.svelte.ts","applications/terminal-example/src/client/session-model.svelte.ts"]

@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Save status, failure and lock';
   export const description =
-    'A setting saves when you leave the field and says where it has got to on its own row: Saving, Saved, Applies after restart, Saved waiting for a restart. An invalid value fails at its field and nothing is saved; a failed save keeps the value and offers a quiet Retry; a locked setting says why with a lock glyph. Below a container width the control stacks under the label.';
+    'A setting saves when you leave the field and says where it has got to on its own row: Saving, Saved, Applies after restart, Saved waiting for a restart. An invalid value fails at its field and nothing is saved; a failed save keeps the value and offers a quiet Try again; a locked setting says why with a lock glyph. Below a container width the control stacks under the label.';
 </script>
 
 <script lang="ts">

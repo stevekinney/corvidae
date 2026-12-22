@@ -228,19 +228,35 @@ test.describe('scale presets', () => {
     page,
   }) => {
     await select(page, 'space.2');
+    const space = (tab: Page) =>
+      tab.locator('[data-token-path="space.4"]').getByTestId('row-value');
+    await expect(space(page)).toHaveText('1rem');
     await review(spacing(page));
     await spacing(page).getByRole('button', { name: 'Compact (0.75)' }).click();
     await expect(proposal(page)).toContainText('Shared (all modes)');
     await expect(proposal(page).locator('tbody tr')).toHaveCount(19);
     await expect(proposal(page)).toContainText('0.1875rem');
     await expect(page.getByTestId('proposal-spacing-dependents')).toContainText('gap.inline');
-    // Nothing has changed before Apply.
-    expect(await frameVar(page, '--cinder-space-4')).toBe('1rem');
+    // Previewing Compact changes the frame alone. A fresh tab reads the saved draft.
+    await expect.poll(() => frameVar(page, '--cinder-space-4')).toBe('0.75rem');
+    await expect(page.getByTestId('proposal-preview-note')).toBeVisible();
+    await expect(space(page)).toHaveText('1rem');
+    await expect(undo(page)).toBeDisabled();
+    const saved = await page.context().newPage();
+    await openBuilder(saved);
+    await chooseCategory(saved, 'Foundations');
+    await expect(space(saved)).toHaveText('1rem');
+    await expect(undo(saved)).toBeDisabled();
     await spacing(page)
       .getByRole('button', { name: /^Apply( to \d+ tokens?)?$/ })
       .click();
     await expect.poll(() => frameVar(page, '--cinder-space-4')).toBe('0.75rem');
     await expect(page.getByTestId('presets-spacing-active')).toContainText('Compact');
+    await expect(page.getByTestId('proposal-preview-note')).toHaveCount(0);
+    await expect(space(page)).toHaveText('0.75rem');
+    await expect(undo(page)).toBeEnabled();
+    await expect(space(saved)).toHaveText('0.75rem');
+    await saved.close();
 
     // Applying it again is a no-op and adds no history entry.
     await spacing(page).getByRole('button', { name: 'Compact (0.75)' }).click();
@@ -257,12 +273,15 @@ test.describe('scale presets', () => {
     await spacing(page)
       .getByRole('button', { name: /^Apply( to \d+ tokens?)?$/ })
       .click();
+    await expect(space(page)).toHaveText('1.25rem');
     await expect.poll(() => frameVar(page, '--cinder-space-4')).toBe('1.25rem');
 
     await undo(page).click();
+    await expect(space(page)).toHaveText('0.75rem');
     await expect.poll(() => frameVar(page, '--cinder-space-4')).toBe('0.75rem');
     await undo(page).click();
     await expect.poll(() => frameVar(page, '--cinder-space-4')).toBe('1rem');
+    await expect(space(page)).toHaveText('1rem');
     await expect(undo(page)).toBeDisabled();
   });
 

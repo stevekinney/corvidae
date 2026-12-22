@@ -9,7 +9,10 @@
     "Forwarding shared required, disabled, and error state to an opted-in child control."
   ],
   "avoidWhen": [
-    { "reason": "Grouping multiple related controls under one heading — use form-section instead." }
+    {
+      "reason": "Grouping multiple related controls under one heading — use form-section instead."
+    }
   ],
-  "related": ["form-section", "label", "input"]
+  "related": ["form-section", "label", "input"],
+  "exampleOrder": ["basic", "composed-input", "with-error", "optional-labels", "errors", "note"]
 }

@@ -9,7 +9,9 @@
     "Letting the reader copy a snippet to the clipboard via the copyable prop."
   ],
   "avoidWhen": [
-    { "reason": "Annotating a single inline keystroke or shortcut — use kbd instead." },
+    {
+      "reason": "Annotating a single inline keystroke or shortcut — use kbd instead."
+    },
     {
       "reason": "Rendering rich prose that happens to include code — embed it in markdown instead."
     }
@@ -22,5 +24,13 @@
       "note": "With wrap on, punctuation after a long URL joins the URL's box instead of starting a row of its own.",
       "test": "components/code-block/src/components/code-block/code-block-breaks.test.ts"
     }
+  ],
+  "exampleOrder": [
+    "basic",
+    "delayed-highlighting",
+    "with-language",
+    "json-payload",
+    "numbered",
+    "wrapped"
   ]
 }

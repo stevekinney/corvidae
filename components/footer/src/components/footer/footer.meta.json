@@ -13,7 +13,10 @@
       "reason": "You need top-level route switching with active state handling.",
       "alternative": "navigation-bar"
     },
-    { "reason": "You need dense in-content navigation rather than page chrome." }
+    {
+      "reason": "You need dense in-content navigation rather than page chrome."
+    }
   ],
-  "related": ["navigation-bar", "side-navigation", "container", "grid", "newsletter-signup"]
+  "related": ["navigation-bar", "side-navigation", "container", "grid", "newsletter-signup"],
+  "exampleOrder": ["basic", "four-columns", "newsletter", "centered"]
 }

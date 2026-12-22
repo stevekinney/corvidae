@@ -8,6 +8,7 @@ import {
   openChecks,
   previewFrame,
   showInPreview,
+  trackConsoleProblems,
   waitForPreviewApplied,
 } from './support/theme-builder.ts';
 import { offScaleText, typePairs } from './support/type-scale.ts';
@@ -42,6 +43,82 @@ async function signUpBackground(page: Page): Promise<string> {
     .evaluate((element) => getComputedStyle(element).backgroundColor);
 }
 
+async function expectStyledFirstPaint(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => performance.getEntriesByName('first-contentful-paint', 'paint').length > 0,
+  );
+  const order = await page.evaluate(() => {
+    const [paint] = performance.getEntriesByName('first-contentful-paint', 'paint');
+    const stylesheet = performance
+      .getEntriesByType('resource')
+      .find((entry) =>
+        new URL(entry.name).pathname.endsWith('/playground-styles/theme-builder.css'),
+      ) as PerformanceResourceTiming | undefined;
+    return {
+      loadedBeforePaint: !!(paint && stylesheet && stylesheet.responseEnd <= paint.startTime),
+      token: getComputedStyle(document.documentElement)
+        .getPropertyValue('--cinder-font-sans')
+        .trim(),
+    };
+  });
+  expect(order.loadedBeforePaint).toBe(true);
+  expect(order.token).not.toBe('');
+}
+
+test('loads Cinder styles before the first contentful paint of a builder document', async ({
+  page,
+}) => {
+  const problems = trackConsoleProblems(page);
+  await page.goto('/theme-builder?filter=color');
+  await expect(page.getByTestId('draft-ready')).toBeAttached();
+  await expectStyledFirstPaint(page);
+  expect(problems).toEqual([]);
+});
+
+test('keeps the builder unpainted until its stylesheet arrives after a link click', async ({
+  page,
+}) => {
+  let releaseStyles!: () => void;
+  const stylesReleased = new Promise<void>((resolve) => {
+    releaseStyles = resolve;
+  });
+  const problems = trackConsoleProblems(page);
+  await page.route('**/playground-styles/theme-builder.css', async (route) => {
+    await stylesReleased;
+    await route.continue();
+  });
+  await page.goto('/');
+  await expect(page.locator('#svelte-announcer')).toBeAttached();
+  const link = page.getByRole('link', { name: 'Edit color tokens', exact: true });
+  await expect(link).toHaveAttribute('data-velveteen-reload');
+  // Observe the new document from outside its render-blocking stylesheet.
+  const session = await page.context().newCDPSession(page);
+  await session.send('Page.enable');
+  await session.send('Page.setLifecycleEventsEnabled', { enabled: true });
+  const painted = new Set<string>();
+  session.on('Page.lifecycleEvent', ({ name, loaderId }) => {
+    if (name === 'firstContentfulPaint') painted.add(loaderId);
+  });
+  const stylesheet = page.waitForRequest('**/playground-styles/theme-builder.css');
+  const navigation = link.click();
+  try {
+    await stylesheet;
+    const {
+      frameTree: { frame },
+    } = await session.send('Page.getFrameTree');
+    expect(new URL(frame.url).pathname).toBe('/theme-builder');
+    expect(painted.has(frame.loaderId)).toBe(false);
+  } finally {
+    releaseStyles();
+  }
+  await navigation;
+  await expect(page).toHaveURL(/\/theme-builder\?filter=color$/);
+  await expect(page.getByTestId('draft-ready')).toBeAttached();
+  await expectStyledFirstPaint(page);
+  await session.detach();
+  expect(problems).toEqual([]);
+});
+
 test.describe('a first visit', () => {
   test('says what the page is for and opens the editor on the brand color', async ({ page }) => {
     await openBuilder(page, DESKTOP);
@@ -67,6 +144,7 @@ test.describe('a first visit', () => {
     await expect(page.locator('#theme-builder-preview-show')).toContainText('Everything');
     const frame = await previewFrame(page);
     await expect(frame.locator('main.stage')).toHaveAttribute('data-scene', 'everything');
+    await expect(frame.getByTestId('preview-cover')).toHaveCount(0);
     const everything = frame.locator('[data-testid="everything"]');
     await expect(everything).toBeVisible();
     // Controls, forms, feedback, data, navigation, writing and overlays, all at once.
@@ -158,9 +236,19 @@ test.describe('a first visit', () => {
     page,
   }) => {
     await openBuilder(page, DESKTOP);
+    const frame = await previewFrame(page);
+    const signUp = frame.getByTestId('everything').getByRole('button', { name: 'Sign up' }).first();
+    await signUp.evaluate((element) => {
+      element.style.transition = 'background-color 30s';
+    });
     const before = await signUpBackground(page);
     await changeBrandColor(page, 'oklch(0.6 0.2 30)');
     await expect.poll(() => signUpBackground(page)).not.toBe(before);
+    expect(
+      await signUp.evaluate((element) =>
+        element.getAnimations().some((animation) => animation instanceof CSSTransition),
+      ),
+    ).toBe(false);
     const report = page.getByTestId('change-report');
     await expect(report).toBeVisible();
     await expect(report).toContainText(/Changed \d+ places in the preview/);
@@ -170,7 +258,6 @@ test.describe('a first visit', () => {
     expect(await offScaleText(page.getByTestId('theme-workbench'))).toEqual([]);
     const pairs = await typePairs(page.locator('body'));
     expect(pairs.length, pairs.join('\n')).toBeLessThanOrEqual(11);
-    const frame = await previewFrame(page);
     expect(await frame.locator('[data-theme-preview-marks] > *').count()).toBeGreaterThan(0);
   });
 

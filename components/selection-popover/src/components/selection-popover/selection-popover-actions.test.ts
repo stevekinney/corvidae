@@ -56,6 +56,42 @@ async function openWithActions(props: Record<string, unknown> = {}) {
 }
 
 describe('SelectionPopover actions snippet', () => {
+  test('a closed action toolbar starts inheriting direction and managing focus on open', async () => {
+    const source = document.createElement('div');
+    source.dir = 'rtl';
+    document.body.append(source);
+    const { rerender } = render(SelectionPopover, {
+      target: source,
+      props: {
+        id: 'selection-quote',
+        open: false,
+        position: basePosition,
+        actions: quoteActions(() => {}),
+      },
+    });
+    const panel = document.getElementById('selection-quote')!;
+    const share = screen.getByTestId('share');
+    expect(panel.parentElement).toBe(document.body);
+    expect(panel.hasAttribute('dir')).toBe(false);
+    expect(share.hasAttribute('tabindex')).toBe(false);
+
+    await rerender({ open: true });
+    await waitFor(() => {
+      expect(panel.dir).toBe('rtl');
+      expect(document.activeElement === screen.getByTestId('quote')).toBe(true);
+      expect(share.tabIndex).toBe(-1);
+    });
+
+    await rerender({ open: false });
+    await waitFor(() => expect(panel.hasAttribute('dir')).toBe(false));
+    source.dir = 'ltr';
+    await rerender({ open: true });
+    await waitFor(() => {
+      expect(panel.dir).toBe('ltr');
+      expect(document.activeElement === screen.getByTestId('quote')).toBe(true);
+    });
+  });
+
   test('replaces the built-in comment button and composer', async () => {
     await openWithActions();
 

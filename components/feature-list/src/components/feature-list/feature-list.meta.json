@@ -19,5 +19,6 @@
     }
   ],
   "related": ["section", "hero", "key-facts", "grid", "link"],
-  "rationale": "Nearest alternative: KeyFacts — a wrapping row of short icon-and-value facts; FeatureList is for features with a title, a sentence of description and an optional link."
+  "rationale": "Nearest alternative: KeyFacts — a wrapping row of short icon-and-value facts; FeatureList is for features with a title, a sentence of description and an optional link.",
+  "exampleOrder": ["tiles", "split", "inline-icons"]
 }

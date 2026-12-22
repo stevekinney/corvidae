@@ -9,9 +9,21 @@
     "Letting a person answer a call that is waiting on them, with a note, without leaving the conversation."
   ],
   "avoidWhen": [
-    { "reason": "Showing an arbitrary payload on its own — use payload-inspector." },
-    { "reason": "Showing supplementary navigation or settings from a page edge — use drawer." }
+    {
+      "reason": "Showing an arbitrary payload on its own — use payload-inspector."
+    },
+    {
+      "reason": "Showing supplementary navigation or settings from a page edge — use drawer."
+    }
   ],
   "related": ["tool-call-rail", "drawer", "approval-card", "payload-inspector"],
-  "rationale": "Nearest alternative: Drawer — a drawer is always an overlay, while this panel docks in the page where there is room, shares its header, status line and sections across every kind of call, and uses a Drawer only below the docking width."
+  "rationale": "Nearest alternative: Drawer — a drawer is always an overlay, while this panel docks in the page where there is room, shares its header, status line and sections across every kind of call, and uses a Drawer only below the docking width.",
+  "exampleOrder": [
+    "failed-docked",
+    "each-kind",
+    "overlay",
+    "bottom-sheet",
+    "bottom-sheet-json",
+    "beside-the-rail"
+  ]
 }

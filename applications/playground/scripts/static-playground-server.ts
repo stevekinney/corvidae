@@ -168,19 +168,29 @@ async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
       directory: { type: 'string' },
+      port: { type: 'string' },
       'port-file': { type: 'string' },
       'static-host-config': { type: 'string' },
     },
     strict: true,
   });
-  if (values.directory === undefined || values['port-file'] === undefined) {
-    throw new Error('usage: static-playground-server.ts --directory <dir> --port-file <file>');
+  const portFile = values['port-file'];
+  const port = values.port === undefined ? 0 : Number(values.port);
+  if (
+    values.directory === undefined ||
+    (values.port === undefined) === (portFile === undefined) ||
+    (values.port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535))
+  ) {
+    throw new Error(
+      'usage: static-playground-server.ts --directory <dir> (--port <port> | --port-file <file>)',
+    );
   }
   const server = startStaticServer({
     directory: values.directory,
+    port,
     configuration: await loadStaticHostConfiguration(values['static-host-config']),
   });
-  await writePortFile(values['port-file'], server.port);
+  if (portFile !== undefined) await writePortFile(portFile, server.port);
   process.stdout.write(`[static-playground] static server listening at ${server.origin}\n`);
 }
 
